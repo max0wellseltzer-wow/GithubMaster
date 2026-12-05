@@ -26,7 +26,7 @@ Each holder is one line: how strongly it holds, the file, the name in that file,
 An article is as strong as its strongest holder. The tally below is checked against the articles, so this page
 cannot claim more enforcement than it has.
 
-Tally: 17 articles. 5 refused, 7 built, 5 checked, 0 told, 0 promised. 4 promises inside held articles.
+Tally: 18 articles. 5 refused, 7 built, 6 checked, 0 told, 0 promised. 4 promises inside held articles.
 
 ## The articles
 
@@ -174,6 +174,17 @@ correction replaces what it corrects.
 - told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 8.
 - checked `workshop/bench/heardGHM.py` `heard_report`: each row of `loadout/practices/README.md` has a line in `holders.txt` naming the file and name that hold it, or `none`; a renamed or deleted holder is a fault.
 - promised: 6 of the 10 practice rows are words only (`none`): no code holds them yet; and the links are a session's reading, not yet read by Max.
+
+### 17. GithubMaster is judged from outside.
+
+The inside is too big to read whole, so nobody has to: `CONTRACT.md` says what every `ghm` command takes, prints and
+writes, and sessions that only use GithubMaster read that page instead of the code. The inside may be rewritten
+freely while the outside holds. (Max, 2026-12-05: "githubmaster is becoming a gordian-knot-blackbox; use that to our
+advantage".)
+
+- checked `workshop/bench/surfaceGHM.py` `sweep`: each pinned `ghm` command runs in a throwaway sandbox and must print its saved snapshot, exit code included.
+- checked `workshop/bench/checkupGHM.py` `contract`: a `ghm` command with no row in CONTRACT.md, a case named in no row, a case with no snapshot or a snapshot with no case is a fault.
+- told `CLAUDE.md` `USING GHM (not changing it)`: a session using GHM, not changing it, reads that page and not `loadout/` or `workshop/`.
 
 ## Amending
 

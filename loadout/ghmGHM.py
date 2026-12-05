@@ -25,11 +25,13 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
     ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
     ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
+    ghm spell '<a-b-c = word>'       word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
     ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
     ghm where | version
+    ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
 (settings_merge.start_hook), so that path must hold across updates. In order: $GHM_HOME; the folder named in
@@ -68,7 +70,7 @@ __version__ = "0.1.0"
 LOADOUT = Path(__file__).resolve().parent
 SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
-CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md")   # what the package carries
+CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
 SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
@@ -806,6 +808,13 @@ def main(argv: list | None = None) -> int:
     if word == "where":
         print(home().as_posix())
         return 0
+    if word == "contract":
+        page = home() / "CONTRACT.md"
+        if not page.is_file():
+            print(f"REFUSED: {page.as_posix()} is missing: run `ghm setup --force`")
+            return 1
+        print(page.read_text(encoding="utf-8"), end="")
+        return 0
     if word == "api":
         try:
             print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
@@ -816,7 +825,7 @@ def main(argv: list | None = None) -> int:
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
-               "pulse": "pulseGHM.py"}
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             own_tools()[2].fresh_path()                      # in the registry only, until a new terminal

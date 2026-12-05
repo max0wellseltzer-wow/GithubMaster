@@ -30,6 +30,7 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 OUT = ROOT / "graphify-out"
 GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+TOOK = OUT / ".fresh.took"         # seconds the last rebuild took: a start does not wait for one that never fits in WAIT
 HOME = GRAPH      # the graph of the checkout this file is in: what a new worktree is mapped from until its own is built
 # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
 # is a dead one. STUCK is longer than LONGEST, so a lock is never taken from a rebuild that is still running.
@@ -59,9 +60,10 @@ def aim(event: dict) -> Path:
 
 def turn(root: Path) -> Path:
     """Make `root` the checkout whose graph is kept, and return it."""
-    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED, TOOK
     ROOT, OUT = Path(root), Path(root) / "graphify-out"
     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+    TOOK = OUT / ".fresh.took"
     return ROOT
 
 
@@ -136,7 +138,7 @@ def rebuild() -> None:
     try:
         if not stale():
             return                     # another rebuild finished between the check and this one starting
-        before, failed = nodes(), ""
+        before, failed, t0 = nodes(), "", time.time()
         if before:
             shutil.copyfile(GRAPH, KEPT)
         try:
@@ -148,6 +150,7 @@ def rebuild() -> None:
         if before and after * 2 < before:
             shutil.copyfile(KEPT, GRAPH)
             failed = f"the rebuild lost more than half of it ({before} nodes before, {after} after), so the old graph is kept"
+        TOOK.write_text(str(round(time.time() - t0)), encoding="utf-8")
         if failed:
             REFUSED.write_text(failed, encoding="utf-8")
         else:
@@ -169,7 +172,11 @@ def git_hooks() -> None:
 
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
-    In a folder of repos with no code of its own, each repo's graph instead, one line for each."""
+    In a folder of repos with no code of its own, each repo's graph instead, one line for each.
+    A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
+    session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds."""
+    if os.environ.get("GHM_SUBAGENT") == "1":
+        return ""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()
@@ -177,7 +184,7 @@ def keep(wait: int = WAIT) -> str:
         why, first = begin()
         return told(why, first, wait)
     started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
-    end = time.time() + wait           # every repo rebuilds at once: the session waits WAIT once, not once a repo
+    end = time.time() + (0 if all(slow(kid, wait) for kid, b in started if b) else wait)   # every repo rebuilds at once: the session waits WAIT once, not once a repo
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
         time.sleep(0.5)
     lines = [f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"]
@@ -187,6 +194,14 @@ def keep(wait: int = WAIT) -> str:
         lines.append(f"  {kid.name}: " + (said or "The code graph is fresh."))
     turn(home)
     return "\n".join(lines)
+
+
+def slow(kid: Path, wait: int) -> bool:
+    """Whether this repo's last rebuild took longer than a start is willing to wait."""
+    try:
+        return float((kid / "graphify-out" / ".fresh.took").read_text()) > wait
+    except (OSError, ValueError):
+        return False
 
 
 def begin() -> tuple:
@@ -200,19 +215,30 @@ def begin() -> tuple:
         LOCK.unlink(missing_ok=True)
     if why:
         OUT.mkdir(exist_ok=True)
-        try:
-            os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-        except FileExistsError:
-            pass                       # another hook of this same session start is already rebuilding it
-        else:                          # the rebuild is told its checkout: started alone it would take this file's
-            quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-            flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
+        for attempt in range(100):
+            try:
+                os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            except FileExistsError:
+                break                  # another hook of this same session start is already rebuilding it
+            except PermissionError:    # Windows, while another rebuild deletes its lock (as in ledger.record): again
+                if attempt == 99:
+                    raise              # a folder that always refuses: the hook says it was not checked
+                time.sleep(0.05)
+            else:                      # the rebuild is told its checkout: started alone it would take this file's
+                quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+                flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
+                break
     return why, first
 
 
 def told(why: str, first: bool, wait: int) -> str:
     """Wait up to `wait` seconds for ROOT's rebuild, then say how its graph stands ('' when nothing changed)."""
+    try:                               # measured 2026-12-04: brain's rebuild never fits in 20 s, so every start
+        if float(TOOK.read_text()) > wait:   # waited 20 s (twice: fractal.py calls keep too) for nothing
+            wait = 0
+    except (OSError, ValueError):
+        pass
     end = time.time() + (0 if first else wait)
     while LOCK.is_file() and time.time() < end:
         time.sleep(0.5)
@@ -227,13 +253,19 @@ def told(why: str, first: bool, wait: int) -> str:
 
 def selftest() -> int:
     """A folder with code keeps its own graph; a folder of two repos with none keeps both repos' graphs, through
-    a stand-in graphify (posix only), and says each is fresh with no fault."""
+    a stand-in graphify (posix only), and says each is fresh with no fault. The first 3 tries at the lock are
+    refused as Windows refuses it while another rebuild deletes it: the lock must be taken after 3 sleeps. A lock
+    always refused must raise after 100 tries (else the hook would say a rebuild ran); a lock another hook holds
+    must be left at once, with no sleep and no rebuild."""
     import tempfile
     bad, top = [], Path(tempfile.mkdtemp())
+    def repo(at: Path) -> Path:    # a git repo with one code file and no graph yet
+        (at / "src").mkdir(parents=True)
+        (at / "src" / "main.py").write_text("def go():\n    return 1\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(at)], capture_output=True)
+        return at
     for name in ("one", "two"):
-        (top / name / "src").mkdir(parents=True)
-        (top / name / "src" / "main.py").write_text("def go():\n    return 1\n", encoding="utf-8")
-        subprocess.run(["git", "init", "-q", str(top / name)], capture_output=True)
+        repo(top / name)
     (top / ".claude" / "hooks").mkdir(parents=True)
     (top / ".claude" / "hooks" / "graph_fresh.py").write_text("", encoding="utf-8")     # hooks are not its code
     subprocess.run(["git", "init", "-q", str(top)], capture_output=True)       # as a local apply leaves it:
@@ -252,12 +284,50 @@ def selftest() -> int:
         (tools / "graphify").chmod(0o755)
         path = os.environ.get("PATH", "")
         os.environ["PATH"] = str(tools) + os.pathsep + path
+        real, nap, popen = os.open, time.sleep, subprocess.Popen
+        refusals, tries, slept, waited, spawned, awake = [PermissionError(13, "Permission denied")] * 3, [], [], [], [], [1]
+        def busy(file, flags, *more):  # the lock as Windows gives it while another rebuild is deleting it
+            if str(file).endswith(".fresh.lock"):
+                tries.append(file)
+                if refusals:
+                    raise refusals.pop()
+                waited.append(sum(seconds >= 0.05 for seconds in slept))    # retry sleeps before the lock was taken
+            return real(file, flags, *more)
+        def doze(seconds):
+            slept.append(seconds)
+            if awake:
+                nap(seconds)
+        def spawn(*args, **kwargs):
+            spawned.extend(["rebuild"] * ("--rebuild" in args[0]))      # git and graphify run through Popen too
+            return popen(*args, **kwargs)
+        os.open, time.sleep, subprocess.Popen = busy, doze, spawn
         try:
             turn(top)
             said = keep(wait=30)
             again = keep(wait=30)
+            refusals[:], awake[:], tries[:] = [PermissionError(13, "Permission denied")] * 1000, [], []
+            turn(repo(Path(tempfile.mkdtemp()) / "refused"))     # a folder that always refuses the lock
+            try:
+                hook = keep(wait=0)
+            except PermissionError:
+                hook = ""
+            refused = len(tries)
+            refusals[:], awake[:], slept[:], ran = [], [1], [], len(spawned)
+            turn(repo(Path(tempfile.mkdtemp()) / "busy"))        # behind, and another hook is rebuilding it now
+            OUT.mkdir()
+            LOCK.write_text("", encoding="utf-8")
+            clock = time.time()
+            begin()
+            clock = time.time() - clock
+        except PermissionError as error:
+            said = again = hook = f"PermissionError: {error}"
+            clock, ran, refused = 99, -1, 0
         finally:
-            os.environ["PATH"] = path
+            os.environ["PATH"], os.open, time.sleep, subprocess.Popen = path, real, nap, popen
+        bad += ["a lock another rebuild was deleting was not taken on the retry"] * bool("PermissionError" in said)
+        bad += [f"the lock was taken without waiting between tries: {waited[:1]}"] * (waited[:1] != [3])
+        bad += [f"a lock always refused did not raise after 100 tries ({refused}): {hook!r}"] * bool(hook or refused != 100)
+        bad += [f"a lock another hook holds was waited on ({clock:.2f} s) or rebuilt anyway"] * (clock > 0.5 or slept != [] or len(spawned) != ran)
         bad += [f"the folder of repos was not kept: {said!r}"] * ("NOT REBUILT" in said or said.count("was rebuilt") != 2)
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
         bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)

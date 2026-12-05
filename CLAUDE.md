@@ -1,0 +1,29 @@
+# GithubMaster: start here (short on purpose)
+
+What: pieces (guards, checks, tools) that set up a workspace for Claude sessions, plus a bench that proves they stack.
+Big repo (~13k files). Do NOT read it whole. Find, then open.
+
+## Map (top level)
+| Folder | Holds |
+|---|---|
+| `loadout/` | the pieces, by kind: guards, checks, kits, stacks, presets, starts, skills, plugins. Each kind has a README. |
+| `workshop/` | serves GithubMaster itself: `bench/` proofs, `build/` make new pieces, `maps/` indexes, `vaults/` notes, `research/`, `lab/` |
+| `apps/` | desktop, phone UI, VS Code, plugins |
+| `install/` | one-line installers |
+| `cloud-environment/` | versioned copies of cloud settings |
+| `config/` | Max's lists. Sessions cannot edit `checks.txt`, `twins-allowed.txt` |
+| `shared/` | `skill-maestro` (one shared skill) |
+| `.claude/` | this repo's own hooks, agents, settings |
+| `graphify-out/` | generated code graph. Do not edit. |
+| `CONSTITUTION.md` | 18 rules the repo holds true |
+| `CONTRACT.md` | the outside of the box: every `ghm` command, what goes in, what comes out |
+
+## Rules
+- USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it from any folder), then run `ghm`. Do not open `loadout/` or `workshop/` to use it.
+- NEVER search or read `workshop/archived/` (7.8k old files). `.ignore` hides it; open only if Max asks.
+- Read order: this file, then `README.md` (front page only), then the README of the folder you work in.
+- Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece list: `workshop/maps/PIECES.md` (generated, do not hand-edit).
+- Make a new piece: `workshop/build/README.md` first.
+- Before finishing: `python -B workshop/bench/checkupGHM.py` must print `0 faults`.
+- Changed anything `ghm` runs? `python -B workshop/bench/surfaceGHM.py` must print `SURFACE HOLDS` (or `update <case>` on purpose, and fix `CONTRACT.md`).
+- Commands in `config/checks.txt` must exit 0 before a commit.

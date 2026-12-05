@@ -1,0 +1,11 @@
+# command: ghm chain list
+[morning] Morning check
+  check health                 ghm doctor {ws}
+  full checkup                 ghm clinic {ws}
+  what did I spend             ghm usage {ws} --week
+[fix-missing] Fix what is missing
+  install missing programs     ghm ready {ws} --install-tools
+  bring the stack up to date   ghm apply {ws}
+[update-all] Update everything
+  update everything            ghm update
+[exit 0]
