@@ -1810,14 +1810,12 @@ def keys_check(repo: Path, sheet: dict) -> list[str]:
         return faults
     with tempfile.TemporaryDirectory(prefix="keys-", ignore_cleanup_errors=True) as tmp:
         copy = Path(tmp) / "repo"
-        copy.mkdir()
-        # the files a session's copy holds: the sheet's pinned base (sheet_of reads base.txt), else the newest commit
-        made = subprocess.run(["git", "archive", "--format=tar", sheet.get("base") or "HEAD"], cwd=repo, capture_output=True)
-        if made.returncode:
+        # the files a session's copy holds: the sheet's pinned base (sheet_of reads base.txt), else the newest commit;
+        # exam_base unpacks with Python's tarfile (a `tar` program failed on Windows through a symlinked temp folder)
+        if not exam_base(repo, sheet.get("base") or "HEAD", copy, set()):
             faults.append(f"its base {sheet.get('base')} cannot be read here: the keys were read on HEAD instead")
-            made = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=repo, capture_output=True, check=True)
-        archive = made.stdout
-        subprocess.run(["tar", "-x", "-C", str(copy)], input=archive, check=True)
+            if not exam_base(repo, "HEAD", copy, set()):
+                return faults + ["the repo's newest commit cannot be read either: no key was checked"]
         for one in patches:
             done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True, text=True)
             if done.returncode:
