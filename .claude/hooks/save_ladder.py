@@ -12,7 +12,7 @@ a check passed, a part done. Each rung has a soft line (told) and a hard line (h
   rung    measures                                                      soft            hard
   commit  files changed or new / lines changed / this session's turns   8 / 400 / 8     25 / 1500 / 20
           since a commit (a new session counts from 0; files and lines do not reset)
-  push    commits not on the upstream (no upstream: on no remote) /     3 / 2           10 / 24
+  push    commits on no remote (a merged-in master's are on one) /      3 / 2           10 / 24
           hours the oldest has waited
   merge   commits on this branch not in the default / lines / days      15 / 800 / 2    40 / 3000 / 5
 
@@ -22,7 +22,7 @@ Held: past a commit or push hard line, Stop is blocked once per HEAD (never whil
 saves before it ends its turn. Past any hard line, a tool call that writes a file not already changed is refused
 (Write, Edit, NotebookEdit, and Bash redirects as hookkit.writes reads them; cp/mv/scripts are not read); editing a
 file already changed is allowed (finish it, then save). The merge rung resets when the branch is merged or new work
-starts on a fresh branch cut from the default.
+starts on a fresh branch cut from the default. Nothing is held while a merge, rebase, cherry-pick or revert is under way.
 Push rung skipped with no remote; merge rung skipped on the default branch, on a detached HEAD, or with no default found (origin/HEAD,
 origin/main, origin/master, main, master). No git: told once a day that nothing there can be got back.
 The default is fetched at most once an hour (10 s cap; a failed fetch also waits the hour). GHM_SAVE=soft never holds; GHM_SAVE=off is silent. State: save-ladder.json in the git folder (.claude/ without git).
@@ -127,8 +127,7 @@ def measure(top: Path, turns: int) -> dict:
                          'the last commit -> `git add -A && git commit -m "savepoint: <what works now>"`'}
     branch = git(top, "rev-parse", "--abbrev-ref", "HEAD")
     if git(top, "remote"):
-        upstream = git(top, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
-        rev = [f"{upstream}..HEAD"] if upstream else ["HEAD", "--not", "--remotes"]
+        rev = ["HEAD", "--not", "--remotes"]   # on no remote at all: a merge brings in master's commits, already saved
         ahead = int(git(top, "rev-list", "--count", *rev) or 0)
         if ahead:
             hours = age(top, *rev, unit=3600)
@@ -167,6 +166,17 @@ def freshen(top: Path, marks: dict) -> bool:
     return True
 
 
+def midway(top: Path) -> str:
+    """A merge, rebase, cherry-pick or revert under way, by name ('' when none). Finishing it IS the save, so nothing is
+    held then (found 2026-12-05: the ladder refused the commands that resolve a merge conflict)."""
+    gitdir = kit.home(top)
+    for name, what in (("MERGE_HEAD", "merge"), ("rebase-merge", "rebase"), ("rebase-apply", "rebase"),
+                       ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")):
+        if (gitdir / name).exists():
+            return what
+    return ""
+
+
 def words(rungs: dict, held: bool) -> str:
     head = ("[save.ladder] HELD: past a hard line, new files are refused until this is saved."
             if held else "[save.ladder] SAVE POINT: work is piling up unsaved.")
@@ -197,7 +207,7 @@ def reply(ev: dict) -> dict | None:
     rungs = measure(top, mark["turns"])
     if "merge" in rungs and freshen(top, marks):
         rungs = measure(top, mark["turns"])
-    hard = mode != "soft" and any(r["level"] == 2 for r in rungs.values())
+    hard = mode != "soft" and any(r["level"] == 2 for r in rungs.values()) and not midway(top)
     answer = None
     if name in ("PreToolUse",) and hard and ev.get("tool_name") in EDITS:
         ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
@@ -315,6 +325,23 @@ def selftest() -> int:
     kit.git(top, "update-ref", f"refs/remotes/origin/{base}", old)      # ...but this clone has not heard
     kit.save(top, STATE, {**kit.load(top, STATE), "fetched": 0})
     bad += ["stale origin ref: merged work still held"] * bool(write("new3.txt"))
+    kit.git(top, "checkout", "-q", "fresh")
+    kit.git(top, "push", "-q", "origin", "fresh")
+    kit.git(top, "fetch", "-q", "origin")
+    kit.git(top, "merge", "-q", "--no-edit", f"origin/{base}")       # brings in 41 commits already on the remote
+    said = stop()
+    bad += ["a merge of pushed commits counted them as unpushed"] * ("push:" in str(said))
+    (top / "clash.txt").write_text("ours\n", encoding="utf-8")
+    commit("ours")
+    kit.git(top, "checkout", "-q", "-b", "other", f"origin/{base}")
+    (top / "clash.txt").write_text("theirs\n", encoding="utf-8")
+    commit("theirs")
+    kit.git(top, "checkout", "-q", "fresh")
+    for i in range(30):
+        (top / f"m{i}.txt").write_text("x\n", encoding="utf-8")
+    kit.git(top, "merge", "-q", "other")                               # conflicts: MERGE_HEAD is there
+    bad += ["test setup: no merge under way"] * (midway(top) != "merge")
+    bad += ["held a write in the middle of a merge"] * bool(write("resolved.txt"))
     plain = Path(tempfile.mkdtemp(prefix="ladder-nogit-"))
     first = reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"})
     bad += ["no git: not told"] * (not first or "git init" not in first.get("systemMessage", ""))
