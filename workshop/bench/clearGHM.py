@@ -15,13 +15,19 @@ not followed. The handoff, the new session, the rows and the grade are all bench
 What a row says: at the forced clear `fresh_check.speaks` is true while `rent_buy` is budget.fresh's own ratio at
 that turn (under 1 means budget.fresh itself would not have spoken). Rows carry `fresh_hop` as any hop does.
 
-Refused (exit 2, no session): a sheet with no question or more than one carrying `fresh` and a whole `clear_at` of 1
-or more; more than one `--arm`, or none. One command is one run of one arm, so "once" means once a run.
+Refused (exit 2, no session): a sheet whose questions carrying `fresh` are not exactly one, or whose one is not a
+`build` question with `fresh = "budget"` (the only value benchGHM hops on), `then` turns and a whole `clear_at` from 1
+to the number of `then` turns (benchGHM asks fresh_says before each `then` turn, when the session has had 1 to
+len(then) turns; a larger clear_at never fires); `--keep`; more than one `--arm`, or none. One command is one run of one
+arm, so "once" means once a run. After benchGHM returns, a run in which the clear did not fire exits 4 with
+`CLEAR DID NOT FIRE` on stderr: its rows carry no `fresh_hop` and are one-session rows under the cleared label, not to
+be counted (second reader, ticket 44).
 
 Costs every session: nothing (a bench tool, no hook). Quality floor, written before the selftest was run: with
 clear_at = 3 the replacement is silent at 1 and 2 turns, speaks at 3, is silent at 3 again and at 4; it ignores
 budget.fresh's own yes; it does not speak when the last turn's transcript is missing (cache.handoff needs it) and
-speaks at the next call that has one; the refusals above each refuse. Measured: ticket 44. Not measured: any other
+speaks at the next call that has one; the refusals above each refuse; main() hands benchGHM the forced caller (a stub
+benchGHM.main sees it speak) and exits 4 when the stub never lets it speak. Measured: ticket 44. Not measured: any other
 clear point than the one ticket 44 ran.
 """
 from __future__ import annotations
@@ -46,17 +52,21 @@ def forced_clear(at: int, real):
             done.append(at)
             return True, ratio, requests
         return False, ratio, requests
+    says.done = done          # main() reads it after the run: empty means the clear never fired
     return says
 
 
 def clear_plan(sheet: dict, arms: list) -> tuple[int | None, str]:
     """(clear_at, '') for a sheet and arms this tool can run; (None, why) otherwise."""
-    marked = [q for q in sheet.get("q") or [] if q.get("fresh") and "clear_at" in q]
+    marked = [q for q in sheet.get("q") or [] if "fresh" in q or "clear_at" in q]
     if len(marked) != 1:
-        return None, f"the sheet needs one question with `fresh` and `clear_at`; it has {len(marked)}"
-    at = marked[0]["clear_at"]
-    if not isinstance(at, int) or isinstance(at, bool) or at < 1:
-        return None, f"clear_at must be a whole number of turns, 1 or more; it is {at!r}"
+        return None, f"the sheet needs one question with `fresh` and `clear_at`, and no other with either; it has {len(marked)}"
+    q = marked[0]
+    if q.get("fresh") != "budget" or not q.get("build") or not q.get("then"):
+        return None, "the question needs fresh = \"budget\", build = true and `then` turns (benchGHM hops only there)"
+    at, most = q.get("clear_at"), len(q["then"])
+    if not isinstance(at, int) or isinstance(at, bool) or not 1 <= at <= most:
+        return None, f"clear_at must be a whole number of turns from 1 to {most} (the `then` turns); it is {at!r}"
     if len(arms) != 1:
         return None, f"one --arm a run (the clear fires once a run); {len(arms)} given"
     return at, ""
@@ -69,19 +79,54 @@ def clear_selftest() -> bool:
     late = forced_clear(2, yes)
     gap = [late(["t", None])[0], late(["t", None, "t"])[0], late(["t", None, "t", "t"])[0]]
     kept = forced_clear(1, lambda s: (False, 0.75, 9))(["t"])
-    one = {"q": [{"id": "a", "fresh": "budget", "clear_at": 5}, {"id": "b"}]}
-    plans = [clear_plan(one, ["lean-bone"])[0],
-             clear_plan({"q": [{"id": "a", "fresh": "budget", "clear_at": 5}] * 2}, ["x"])[0],
-             clear_plan({"q": [{"id": "a", "clear_at": 5}]}, ["x"])[0],
-             clear_plan({"q": [{"id": "a", "fresh": "budget", "clear_at": 0}]}, ["x"])[0],
-             clear_plan({"q": [{"id": "a", "fresh": "budget", "clear_at": True}]}, ["x"])[0],
+    a = {"id": "a", "build": True, "fresh": "budget", "clear_at": 5, "then": [{"id": str(n)} for n in range(9)]}
+    one = {"q": [a, {"id": "b"}]}
+    plans = [clear_plan(one, ["lean-bone"])[0], clear_plan({"q": [{**a, "clear_at": 9}]}, ["x"])[0],
+             clear_plan({"q": [a, a]}, ["x"])[0],
+             clear_plan({"q": [{k: v for k, v in a.items() if k != "fresh"}]}, ["x"])[0],
+             clear_plan({"q": [{**a, "fresh": "yes"}]}, ["x"])[0],
+             clear_plan({"q": [{**a, "clear_at": 10}]}, ["x"])[0],
+             clear_plan({"q": [{**a, "build": False}]}, ["x"])[0],
+             clear_plan({"q": [a, {"id": "b", "fresh": "budget"}]}, ["x"])[0],
+             clear_plan({"q": [{**a, "clear_at": 0}]}, ["x"])[0],
+             clear_plan({"q": [{**a, "clear_at": True}]}, ["x"])[0],
              clear_plan(one, ["x", "y"])[0], clear_plan(one, [])[0]]
     return (got == [False, False, True, False, False] and gap == [False, True, False] and kept == (True, 0.75, 9)
-            and plans == [5, None, None, None, None, None, None])
+            and plans == [5, 9] + [None] * 10 and main_selftest(a))
 
 
-def main() -> int:
-    args = sys.argv[1:]
+def main_selftest(question: dict) -> bool:
+    """main() against a stub benchGHM.main: it must hand over the forced caller, refuse --keep, and exit 4 when the
+    clear never fired. benchGHM's own main and fresh_says are put back after."""
+    import contextlib, io, tempfile
+    real_main, real_says, real_argv = bench.main, bench.fresh_says, sys.argv
+    seen = []
+
+    def stub(turns: int):
+        def run() -> int:
+            seen.append([bench.fresh_says(["t"] * n)[0] for n in range(1, turns + 1)])
+            return 0
+        return run
+    try:
+        bench.fresh_says = lambda streams: (False, 0.5, len(streams))
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            sheet = Path(tmp) / "s.toml"
+            sheet.write_text("[[q]]\nid = 'a'\nbuild = true\nfresh = 'budget'\nclear_at = 5\n"
+                             + "".join(f"[[q.then]]\nid = 't{n}'\n" for n in range(9)), encoding="utf-8")
+            run = ["--exam", ".", "--questions", str(sheet), "--arm", "lean-bone"]
+            bench.main = stub(9)
+            fired = main(run)
+            bench.main = stub(4)                  # a run that ends before turn 5: the clear never fires
+            silent = main(run)
+            bench.main = stub(9)
+            kept = main([*run, "--keep"])
+    finally:
+        bench.main, bench.fresh_says, sys.argv = real_main, real_says, real_argv
+    return (fired, silent, kept) == (0, 4, 2) and seen == [[False] * 4 + [True] + [False] * 4, [False] * 4]
+
+
+def main(argv: list | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
     if args == ["--selftest"]:
         ok = clear_selftest()
         print("CLEAR OK" if ok else "CLEAR FAILED")
@@ -96,9 +141,14 @@ def main() -> int:
     if at is None:
         print(f"REFUSED: {why}", file=sys.stderr)
         return 2
-    bench.fresh_says = forced_clear(at, bench.fresh_says)
+    forced = bench.fresh_says = forced_clear(at, bench.fresh_says)
     sys.argv = [str(HERE / "benchGHM.py"), *args]
-    return bench.main()
+    code = bench.main()
+    if not forced.done:
+        print(f"CLEAR DID NOT FIRE: no session had {at} turns with a transcript; this run's rows carry no fresh_hop "
+              "and are one-session rows under the cleared sheet's label: do not count them", file=sys.stderr)
+        return code or 4
+    return code
 
 
 if __name__ == "__main__":
