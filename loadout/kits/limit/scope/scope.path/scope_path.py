@@ -28,7 +28,7 @@ def reply(ev: dict) -> dict | None:
         got = re.match(r"\s*scope:\s*(\S+)", kit.prompt(ev), re.I)
         if not got:
             return None
-        scopes = {k: v for k, v in scopes.items() if k != sid} | ({} if got.group(1) == "off" else {sid: got.group(1)})
+        scopes = {k: v for k, v in scopes.items() if k != sid} | ({} if got.group(1).lower() == "off" else {sid: got.group(1)})
         kit.save(top, STATE, scopes)
         return kit.context("UserPromptSubmit", "[scope.path] " + (
             f"Edits are limited to {scopes[sid]}. `scope: off` lifts it." if sid in scopes else "Scope lifted: edits are not limited."))
@@ -64,6 +64,9 @@ def selftest() -> int:
     bad += ["refusal lacks scope"] * ("src/app" not in str(edit("a.py")) or "scope: off" not in str(edit("a.py")))
     bad += ["off not confirmed"] * ("lifted" not in str(say("scope: off")))
     bad += ["spoke after off"] * (edit("README.md") is not None)
+    say("scope: src/app")
+    bad += ["uppercase OFF not confirmed"] * ("lifted" not in str(say("scope: OFF")))
+    bad += ["uppercase OFF scoped a path"] * (edit("README.md") is not None)
     return kit.report("SCOPE.PATH", bad)
 
 

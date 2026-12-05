@@ -124,7 +124,7 @@ ABOUT = [
 
 
 def install(repo: Path, templates: str, new_notes: str, hide: list, dest: str = "dash", purpose: str = "") -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     base().install(repo, templates, new_notes, hide, purpose)
     vault = repo / "VAULT.md"            # said once: a vault that has these lines keeps them as they were written
     if "Dashboards in `" not in (vault.read_text(encoding="utf-8") if vault.is_file() else ""):
@@ -143,7 +143,40 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, dest: str = 
     settings_merge.allow_new(repo, [dest.rstrip("/") + "/*"], "obsidian.base+dash")
 
 
+
+def _snap(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(Path(root).rglob("*")) if p.is_file()}
+
+
+def selftest() -> int:
+    import tempfile
+    want = sorted([".claude/hooks/vault_about.py", ".claude/settings.json", ".gitignore", ".obsidian/app.json",
+                   ".obsidian/core-plugins.json", ".obsidian/templates.json", "VAULT.md", "config/allowed-new.txt",
+                   f"dash/Waiting on {OWNER}.base", "dash/Memory.base", "dash/Recent.base"])
+    with tempfile.TemporaryDirectory() as t:
+        base()._refused(lambda r: install(r, "tpl", "notes", []), t)
+        repo = Path(t) / "repo"
+        repo.mkdir()
+        install(repo, "tpl", "notes", [])
+        first = _snap(repo)
+        assert sorted(first) == want, sorted(first)
+        for name, text in DASHBOARDS.items():
+            assert first[f"dash/{name}"] == text.encode(), name
+        base_dir = settings_merge.find_piece("obsidian.base")
+        assert first[".claude/hooks/vault_about.py"] == (base_dir / "vault_about.py").read_bytes()
+        assert json.loads(first[".obsidian/core-plugins.json"])["bases"] is True
+        assert b"Dashboards in `dash/`" in first["VAULT.md"]
+        events = json.loads(first[".claude/settings.json"])["hooks"]
+        assert {k: len(v) for k, v in events.items()} == {"SessionStart": 1}, events
+        install(repo, "tpl", "notes", [])
+        assert _snap(repo) == first, "the second run changed something"
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--templates", required=True)

@@ -58,7 +58,7 @@ def selftest() -> int:
     bad += ["start not confirmed"] * ("Started: 10" not in ask("timebox: 10"))
     bad += ["other session boxed"] * bool(ask("hello", "s2"))
     texts = [ask("work") for _ in range(5)]
-    bad += ["every 5th did not say minutes left"] * ("left of 10" not in texts[4] or any(texts[:4]))
+    bad += ["every 5th did not say minutes left"] * ("[timebox] 10 minutes left of 10." not in texts[4] or any(texts[:4]))
     boxes = kit.load(top, STATE)
     boxes["s1"]["start"] -= 13 * 60
     kit.save(top, STATE, boxes)
@@ -66,6 +66,20 @@ def selftest() -> int:
     bad += ["time up not said"] * ("10 minutes are up (3 over)" not in over or "RESULT / FILES / OPEN" not in over)
     bad += ["off not confirmed"] * ("Off" not in ask("timebox: off"))
     bad += ["spoke after off"] * bool(ask("more"))
+    bad += ["uppercase TIMEBOX not started"] * ("Started: 7" not in ask("TIMEBOX: 7", "s4"))
+    bad += ["uppercase OFF not ended"] * ("Off" not in ask("TIMEBOX: OFF", "s4"))
+    ask("timebox: 10", "s3")
+    boxes = kit.load(top, STATE)
+    now = time.time()
+    boxes["s3"]["start"] = now - 600
+    kit.save(top, STATE, boxes)
+    real = time.time
+    time.time = lambda: now
+    try:
+        zero = ask("x", "s3")
+    finally:
+        time.time = real
+    bad += ["exactly zero left not up"] * ("10 minutes are up (0 over)" not in zero)
     return kit.report("TIMEBOX MINUTES", bad)
 
 

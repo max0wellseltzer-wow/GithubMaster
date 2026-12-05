@@ -20,7 +20,14 @@ import hookkit as kit  # noqa: E402
 
 def dirty(top: Path) -> set:
     """The paths git status lists, relative to the checkout (a rename counts as its new name)."""
-    return {line[3:].split(" -> ")[-1].strip('"') for line in kit.git(top, "status", "--porcelain", "-uall").splitlines()}
+    parts, out, skip = kit.git(top, "status", "--porcelain", "-z", "-uall").split("\0"), set(), False
+    for part in parts:   # -z: no quoting; a rename/copy is "XY new" then a separate "old" entry
+        if skip:
+            skip = False
+        elif len(part) > 3:
+            out.add(part[3:])
+            skip = part[0] in "RC" or part[1] in "RC"
+    return out
 
 
 def reply(ev: dict) -> dict | None:
@@ -58,6 +65,13 @@ def selftest() -> int:
     kit.git(top, "commit", "-q", "--no-verify", "-m", "save")
     bad += ["refused after the commit"] * asks("new.txt")
     bad += ["spoke on no path"] * (reply({"cwd": str(top), "tool_input": {}}) is not None)
+    bad += ["non-dict tool_input spoke"] * (reply({"cwd": str(top), "tool_input": "x"}) is not None)
+    for name in ("é.txt", "g1.txt", "g2.txt", "g3.txt"):
+        (top / name).write_text("x", encoding="utf-8")
+    bad += ["non-ASCII changed file refused"] * asks("é.txt")
+    bad += ["new file passed over the cap (non-ASCII)"] * (not asks("new.txt"))
+    outside = Path(os.path.realpath(top)).parent / "outside-repo.txt"
+    bad += ["outside path not None"] * (reply({"cwd": str(top), "tool_input": {"file_path": str(outside)}}) is not None)
     return kit.report("WIP.CAP", bad)
 
 

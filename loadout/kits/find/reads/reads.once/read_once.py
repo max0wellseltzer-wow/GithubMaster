@@ -109,7 +109,8 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        answer = reply(event if isinstance(event, dict) else {})
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

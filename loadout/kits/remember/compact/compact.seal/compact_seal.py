@@ -81,6 +81,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     try:
         told = json.loads(sys.stdin.read() or "{}")
+        told = told if isinstance(told, dict) else {}
         said = line(told, int(os.environ.get("GHM_SEAL_AT") or 0), os.environ.get("CLAUDE_PROJECT_DIR", ""))
         if said:
             print(json.dumps({"systemMessage": said}))

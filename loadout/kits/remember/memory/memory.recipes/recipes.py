@@ -176,7 +176,9 @@ if __name__ == "__main__":
         print(where.read_text(encoding="utf-8") if where and where.is_file() else "no recipes yet")
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

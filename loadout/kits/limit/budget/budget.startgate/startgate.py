@@ -34,11 +34,16 @@ def selftest() -> int:
     tmp, bad = Path(tempfile.mkdtemp()), []
     bad += ["ran with no bench"] * (gate([], tmp) != 2)
     (tmp / "workshop" / "bench").mkdir(parents=True)
-    (tmp / "workshop" / "bench" / "benchGHM.py").write_text("import sys\nsys.exit(1 if 'over' in sys.argv else 0)\n")
+    (tmp / "workshop" / "bench" / "benchGHM.py").write_text("import sys\nsys.exit(1 if 'over' in sys.argv else 3 if 'three' in sys.argv else 0)\n")
     bad += ["an in-budget preset failed"] * (gate(["fine"], tmp) != 0)
     bad += ["an over-budget preset passed"] * (gate(["over"], tmp) != 1)
+    bad += ["exit code 3 was collapsed"] * (gate(["three"], tmp) != 3)
+    sub = tmp / "a" / "b"
+    sub.mkdir(parents=True)
+    bad += ["parents search failed from a subdirectory"] * (gate(["three"], sub) != 3)
     me = [sys.executable, "-B", str(Path(__file__).resolve())]
     bad += ["exit code lost through the command line"] * (subprocess.run([*me, "over"], cwd=tmp, capture_output=True).returncode != 1)
+    bad += ["exit 3 lost from a subdirectory"] * (subprocess.run([*me, "three"], cwd=sub, capture_output=True).returncode != 3)
     print("\n".join("  " + b for b in bad))
     print("BUDGET STARTGATE FAILED" if bad else "BUDGET STARTGATE OK")
     return 1 if bad else 0

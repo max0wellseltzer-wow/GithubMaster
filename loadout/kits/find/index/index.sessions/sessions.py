@@ -58,7 +58,9 @@ def block_texts(event: dict):
         elif kind == "tool_result":
             inner = block.get("content")
             for part in inner if isinstance(inner, list) else [{"text": inner}]:
-                yield "result", str(part.get("text", "")) if isinstance(part, dict) else str(part)
+                text = part.get("text", "") if isinstance(part, dict) else part
+                if text is not None:
+                    yield "result", str(text)
 
 
 def turn_lines(transcript: Path):
@@ -150,7 +152,20 @@ def floor_check(transcript: Path, gap: int, db_path: Path) -> tuple:
     return len(picked), right
 
 
+def selftest() -> int:
+    got = list(block_texts({"type": "user", "message": {"content": [{"type": "tool_result", "content": None}]}}))
+    got += list(block_texts({"type": "user", "message": {"content": [{"type": "tool_result", "content": [{"text": None}]}]}}))
+    bad = [f"a None tool_result was indexed: {got!r}"] * bool(got)
+    ok = list(block_texts({"type": "user", "message": {"content": [{"type": "tool_result", "content": "fine text"}]}}))
+    bad += ["a string tool_result was lost"] * (ok != [("result", "fine text")])
+    print("\n".join("  " + b for b in bad))
+    print("SESSIONS FAILED" if bad else "SESSIONS OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--selftest"]:
+        return selftest()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="do", required=True)
     b = sub.add_parser("build")

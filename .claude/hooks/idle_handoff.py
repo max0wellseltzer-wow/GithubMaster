@@ -352,6 +352,8 @@ if __name__ == "__main__":
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         sys.exit(0)
+    if not isinstance(told, dict):
+        sys.exit(0)
     if sys.argv[1:2] == ["--wait"]:
         text = when_idle(told)
         if text:

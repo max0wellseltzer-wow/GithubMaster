@@ -68,8 +68,16 @@ def selftest() -> int:
     rows += [row("overlap", c) for c in (1.05, 0.9, 1.3)]
     rows += [row("short", c, q="q2") for c in (0.1, 0.2)] + [row("bare", c, q="q2") for c in (1.0, 1.0, 1.0)]
     rows += [row("good", 9.0, "NO KEY", q="q3")]
+    rows += [row("tie", c) for c in (1.0, 0.5, 0.6)]      # arm max == bare min: a cost tie is no receipt
+    rows += [row("under", c) for c in (0.99, 0.5, 0.6)]   # arm max just under bare min: a receipt
     out = "\n".join(judge(rows))
     bad = []
+    got = {line[15:37].strip(): line[:14].strip() for line in judge(rows) if " q1 " in line or "runs 3/3" in line}
+    for arm_, want_ in (("good", "RECEIPT"), ("wrong", "NOT ALL RIGHT"), ("overlap", "NO RECEIPT"),
+                        ("tie", "NO RECEIPT"), ("under", "RECEIPT")):
+        bad += [] if got.get(arm_) == want_ else [f"arm {arm_}: want {want_}, got {got.get(arm_)}"]
+    short = [line for line in judge(rows) if line[15:37].strip() == "short"]
+    bad += [] if len(short) == 1 and short[0].startswith("TOO FEW") else [f"arm short: {short}"]
     for want in ("RECEIPT", "NOT ALL RIGHT", "NO RECEIPT", "TOO FEW"):
         bad += [] if want in out else [f"missing verdict {want}"]
     bad += [] if "NO KEY" not in out else ["a NO KEY row was judged"]

@@ -159,7 +159,8 @@ if __name__ == "__main__":
         print("\n".join(report()) or "no session counted yet")
         sys.exit(0)
     try:
-        record(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        record(event if isinstance(event, dict) else {})
     except Exception:                                   # a count that fails must never stop a tool call
         pass
     sys.exit(0)

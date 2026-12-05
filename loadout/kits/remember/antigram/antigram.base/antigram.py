@@ -502,6 +502,7 @@ def main() -> int:
     # the hook: stdin is the call's JSON. Never raise: a broken hook must not stop a session.
     try:
         told = json.loads(sys.stdin.read() or "{}")
+        told = told if isinstance(told, dict) else {}
         said = reply(told, SIGNATURES)
     except Exception:
         return 0

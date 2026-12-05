@@ -79,6 +79,10 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     return answer
 
 
+def _dict(event):
+    return event if isinstance(event, dict) else {}
+
+
 def selftest() -> int:
     bad, home = [], Path(tempfile.mkdtemp())
     def say(event, command="pytest -q", tool="Bash", session="s1", **more):
@@ -127,7 +131,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     try:
         limit = os.environ.get("GHM_BREAKER_AFTER") or ""
-        answer = reply(json.loads(sys.stdin.read() or "{}"), int(limit) if limit.isdigit() and int(limit) else TRIP)
+        answer = reply(_dict(json.loads(sys.stdin.read() or "{}")), int(limit) if limit.isdigit() and int(limit) else TRIP)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

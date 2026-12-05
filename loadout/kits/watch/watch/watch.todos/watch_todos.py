@@ -61,6 +61,18 @@ def selftest() -> int:
     kit.git(top, "commit", "-q", "--no-verify", "-m", "add b")
     text = reply(ev)["hookSpecificOutput"]["additionalContext"]
     bad += ["more than 8 shown"] * (text.count("b.py") != SHOWN or "and 5 more" not in text)
+    two = kit.sandbox()
+    for rel, body, msg in (("sub/dir/h.py", "a = 1  # HACK one\n", "c1"), ("x.py", "# XXX two\nb = 2  # note\n", "c2"),
+                           ("plain.py", "c = 3\n", "c3")):
+        (two / rel).parent.mkdir(parents=True, exist_ok=True)
+        (two / rel).write_text(body, encoding="utf-8")
+        kit.git(two, "add", rel)
+        kit.git(two, "commit", "-q", "--no-verify", "-m", msg)
+    got = [(rel, text) for _, rel, text in added(two, "-10")]
+    bad += ["HACK/XXX markers or exact paths wrong"] * (sorted(got) != [("sub/dir/h.py", "a = 1  # HACK one"), ("x.py", "# XXX two")])
+    bad += ["the older commits were not counted"] * (len(added(two, "-10")) != 2)
+    text = reply({"hook_event_name": "SessionStart", "cwd": str(two)})["hookSpecificOutput"]["additionalContext"]
+    bad += ["oldest commit's marker lost"] * ("sub/dir/h.py (" not in text or "2 marker" not in text)
     return kit.report("WATCH TODOS", bad)
 
 

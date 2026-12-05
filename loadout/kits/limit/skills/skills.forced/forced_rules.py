@@ -42,6 +42,12 @@ def selftest() -> int:
         bad += ["a language is missing"] * ("rule A" not in out or "rule B" not in out)
         bad += ["not in name order"] * (out.find("## a") > out.find("## b"))
         bad += ["one language was not cut at EACH"] * ("x" * EACH in out)
+        bad += ["HEAD text changed"] * (not out.startswith(HEAD) or out[len(HEAD):len(HEAD) + 15] != "\n## a (forced)\n")
+        for n in "cdefg":
+            (root / ".claude" / "forced" / f"{n}.md").write_text(n * 10_000, encoding="utf-8")
+        big = text(root)
+        bad += ["total not cut at CAP"] * (len(big) != CAP)
+        bad += ["cap kept the late files"] * ("## g (forced)" in big or not big.startswith(HEAD))
     for item in bad:
         print("  " + item)
     print("FORCED RULES FAILED" if bad else "FORCED RULES OK")

@@ -20,8 +20,8 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-SECRET = re.compile(r"TOKEN|KEY|SECRET|PASS", re.I)          # PASSWORD holds PASS
-DOTENV = re.compile(r"(^|/)\.env(\.(?!example$|sample$|template$)[\w.-]+)?$")
+SECRET = re.compile(r"TOKEN|KEY|SECRET|PASS|(^|_)PAT$", re.I)          # PASSWORD holds PASS
+DOTENV = re.compile(r"(^|/)\.env(rc|\.(?!example$|sample$|template$)[\w.-]+)?$|^/proc/[^/]+/environ$")
 VARIABLE = re.compile(r"\$\{?(\w+)")
 
 
@@ -31,6 +31,8 @@ def leak(part: str) -> str:
         words = shlex.split(part)
     except ValueError:
         return ""
+    while words and words[0] in ("sudo", "command", "exec", "time", "(", "{"):
+        words = words[1:]
     if not words:
         return ""
     head, rest = words[0], words[1:]
@@ -40,9 +42,10 @@ def leak(part: str) -> str:
         return "the whole environment"
     if head == "printenv" and (not names or any(SECRET.search(n) for n in names)):
         return "the environment"
-    if head == "set" and not rest or head == "export" and "-p" in flags:
+    if head == "set" and not rest or head == "export" and (not rest or "-p" in flags) \
+            or head == "declare" and "-p" in flags:
         return "the shell's variables"
-    if head in ("cat", "less", "more", "head", "tail") and any(DOTENV.search(n) for n in names):
+    if head in ("cat", "less", "more", "head", "tail", "grep", "sed", "awk", "cut", "xxd") and any(DOTENV.search(n) for n in names):
         return "a .env file"
     if head in ("echo", "printf") and any(SECRET.search(v) for v in VARIABLE.findall(part)):
         return "a secret variable"
@@ -50,7 +53,7 @@ def leak(part: str) -> str:
 
 
 def reply(ev: dict) -> dict | None:
-    for part in re.split(r"&&|\|\||[;|\n]", kit.command(ev)):
+    for part in re.split(r"&&|\|\||\$\(|[;|\n`()]", kit.command(ev)):
         found = leak(part.strip())
         if found:
             return kit.deny(f"[envdump.refuse] That would print {found} into the transcript. Test whether a variable "
@@ -61,10 +64,14 @@ def reply(ev: dict) -> dict | None:
 def selftest() -> int:
     bad = []
     for cmd in ("env", "env | sort", "printenv", "printenv GITHUB_TOKEN", "set", "export -p", "cat .env", "tail -n 5 app/.env.local",
-                "echo $API_KEY", 'printf "%s" "${DB_PASSWORD}"', "ls && env", "echo $MY_PASS"):
+                "echo $API_KEY", 'printf "%s" "${DB_PASSWORD}"', "ls && env", "echo $MY_PASS",
+                "sudo env", "echo $(env)", "echo `printenv`", "( env )", "{ env; }", "export", "declare -p", "cat .envrc",
+                "grep . .env", "sed p .env", "awk 1 .env", "cat /proc/self/environ", "echo $GITHUB_PAT", "env -0",
+                "echo $AWS_SECRET_ACCESS_KEY", "cat .env.production.bak", "ls; env", "ls\nenv", "echo a; ls\nprintenv TOKEN",
+                "head .env", "less .env", "more .env", "cut -c1-9 .env", "xxd .env", "time env", "exec env", "command env"):
         bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)
     for cmd in ("env FOO=1 python x.py", "printenv PATH", "set -e", "cat .env.example", "cat environment.md", "echo $HOME",
-                "echo hello", "export FOO=1", "head README.md", "ls -la"):
+                "echo hello", "export FOO=1", "head README.md", "ls -la", "ls", "echo hi", "git status", "cat README.md", "ls; echo hi\npwd", "(cd x && ls)"):
         bad += [f"refused: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is not None)
     bad += ["spoke on no input"] * (reply({}) is not None)
     return kit.report("ENVDUMP.REFUSE", bad)

@@ -33,7 +33,8 @@ def is_test(name: str) -> bool:
 
 def tests_of(top: Path, path: Path) -> list:
     """The tracked test files that cover `path`, nearest first (fewest folders apart)."""
-    mod = path.stem
+    mod = re.escape(path.stem)
+    plain = path.stem
     uses = re.compile(rf"^\s*(?:import\s+[\w., ]*?\b(?:[\w.]+\.)?{mod}\b|from\s+[\w.]*\.?{mod}\s+import\b"
                       rf"|from\s+[\w.]+\s+import\s+[\w, ()]*\b{mod}\b)", re.M)
     found = []
@@ -48,7 +49,7 @@ def tests_of(top: Path, path: Path) -> list:
             text = (top / rel).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if name in (f"test_{mod}.py", f"{mod}_test.py") or uses.search(text):
+        if name in (f"test_{plain}.py", f"{plain}_test.py") or uses.search(text):
             apart = len(set(Path(rel).parent.parts) ^ set(path.resolve().relative_to(top.resolve()).parent.parts))
             found.append((apart, rel))
     return [rel for _, rel in sorted(found)][:MAX_SHOWN]
@@ -91,7 +92,8 @@ def selftest() -> int:
              "tests/test_none.py": "import pkg.other\n",
              "notes/calc_notes.py": "from pkg.calc import add\n",
              "pkg/rel.py": "R = 1\n", "pkg/test_rel.py": "from . import rel\n",
-             "pkg/multi.py": "M = 1\n", "tests/test_many.py": "import os, multi\n"}
+             "pkg/multi.py": "M = 1\n", "tests/test_many.py": "import os, multi\n",
+             "pkg/a.b.py": "AB = 1\n", "tests/test_axb.py": "import axb\n", "pkg/a+b.py": "P = 1\n"}
     for rel, text in files.items():
         (top / rel).parent.mkdir(parents=True, exist_ok=True)
         (top / rel).write_text(text, encoding="utf-8")
@@ -122,6 +124,11 @@ def selftest() -> int:
     (top / "pkg/fresh.py").write_text("F = 1\n", encoding="utf-8")
     (top / "tests/test_fresh.py").write_text("from pkg import fresh\n", encoding="utf-8")   # neither is added to git
     bad += ["an uncommitted test file was not named"] * ("test_fresh" not in str(reply(ev("pkg/fresh.py", "s6"))))
+    bad += ["a.b.py covered by a test importing axb"] * ("test_axb" in str(reply(ev("pkg/a.b.py", "s7"))))
+    try:
+        reply(ev("pkg/a+b.py", "s7"))
+    except re.error:
+        bad += ["a regex special in a stem raised"]
     return kit.report("TESTS.NEAR", bad)
 
 

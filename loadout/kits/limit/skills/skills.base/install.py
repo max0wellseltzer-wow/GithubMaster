@@ -1,6 +1,7 @@
 """Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session.
 
     python <GithubMaster>/loadout/kits/limit/skills/skills.base/install.py <repo> [--skill <name> ...] [--library <folder>]
+    python install.py --selftest
 
 The library is GithubMaster's own clone, workshop/vendor/skill-libraryGHM (Max, 2026-11-17: clone it, and
 let it drift from the one it was cloned from). It is not installed in Claude Code, so it costs no context;
@@ -46,7 +47,54 @@ def install(repo: Path, skills: list, library: Path = LIBRARY) -> None:
                          [f"Edit({FILE})", f"Write({FILE})"])
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo, lib = Path(t) / "r", Path(t) / "lib"
+        repo.mkdir()
+        for n in ("alpha", "beta"):
+            (lib / n).mkdir(parents=True)
+            (lib / n / "SKILL.md").write_text(f"---\nname: {n}\n---\n", encoding="utf-8")
+
+        def files() -> dict:
+            return {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+
+        try:
+            install(repo, ["nope"], lib)
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED") and "nope" in str(e), e
+        else:
+            raise AssertionError("a skill the library lacks was not refused")
+        assert files() == {}
+        install(repo, ["alpha", "beta"], lib)
+        first = files()
+        assert (repo / ".claude" / "hooks" / "skills_start.py").read_bytes() == (HERE / "skills_start.py").read_bytes()
+        lines = (repo / FILE).read_text(encoding="utf-8").splitlines()
+        assert lines.count("alpha") == 1 and lines.count("beta") == 1 and f"library = {lib.resolve().as_posix()}" in lines
+        assert FILE in (repo / "config" / "do-not-edit.txt").read_text(encoding="utf-8").splitlines()
+        assert "config/skills.txt" in (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8").splitlines()
+        cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        assert "Edit(config/skills.txt)" in cfg["permissions"]["deny"] and "Write(config/skills.txt)" in cfg["permissions"]["deny"]
+        hooks = cfg["hooks"]
+        assert list(hooks) == ["SessionStart"] and "skills_start.py" in hooks["SessionStart"][0]["hooks"][0]["command"]
+        install(repo, ["alpha", "beta"], lib)
+        assert files() == first   # twice is safe
+        ghost = Path(t) / "ghost"
+        try:
+            install(ghost, ["alpha", "beta"], lib)
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and sorted(p.name for p in Path(t).iterdir()) == ["lib", "r"]
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--skill", action="append", default=[], help="a library skill this repo's work needs")

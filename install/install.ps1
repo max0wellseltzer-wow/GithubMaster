@@ -27,7 +27,12 @@ function Refresh-Path {
     # A program winget or uv just installed is on the PATH of new terminals; this one is given it here.
     $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $user = [Environment]::GetEnvironmentVariable("Path", "User")
-    $env:Path = "$Bin;$user;$machine"
+    # $Bin first, then this session's entries, then user/machine entries not already present (case-insensitive).
+    $seen = @{}
+    $parts = foreach ($p in (@($Bin) + @($env:Path, $user, $machine | ForEach-Object { $_ -split ";" }))) {
+        if ($p -and -not $seen.ContainsKey($p.TrimEnd("\").ToLower())) { $seen[$p.TrimEnd("\").ToLower()] = $true; $p }
+    }
+    $env:Path = $parts -join ";"
 }
 function Python-Ok {
     # The Store stub is python.exe in WindowsApps; it opens the Store instead of running, so it is not counted.
@@ -72,9 +77,11 @@ if (-not (Have ghm)) { Fail "ghm was installed but is not on PATH yet. Open a ne
 
 Say "5/5 ghm setup"
 ghm setup --source $Source --force
+if ($LASTEXITCODE -ne 0) { Fail "ghm setup could not finish from $Source" }
 if ($env:GHM_TOOLS -eq "1") {
     Say "the programs the pieces run"
     ghm ready --all --install-tools
+    if ($LASTEXITCODE -ne 0) { Fail "ghm ready --all --install-tools failed" }
 }
 
 Write-Host ""

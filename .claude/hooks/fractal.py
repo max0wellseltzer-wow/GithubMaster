@@ -411,6 +411,7 @@ def hook() -> int:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         told = {}
+    told = told if isinstance(told, dict) else {}
     repo = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
     source, db = repo / GRAPH, connect(repo)
     if not source.is_file():

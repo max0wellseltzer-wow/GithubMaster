@@ -154,7 +154,8 @@ if __name__ == "__main__":
         print("\n".join(outline(target, target.read_text(encoding="utf-8", errors="replace"))))
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        answer = reply(event if isinstance(event, dict) else {})
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

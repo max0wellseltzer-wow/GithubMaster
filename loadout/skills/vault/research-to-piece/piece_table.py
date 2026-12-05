@@ -52,8 +52,15 @@ def selftest() -> int:
              "| a | b | `fractal.base` and `fractal.py find` |\n"
              "| c | d | `loadout/kits/fractal.base/fractal.py` |\n"
              "| e | f | `gone.base` and `nothere.py` |\n")
-    _, missing = check(table, root)
+    lines, missing = check(table, root)
     problems = [] if missing == ["MISSING line 5: gone.base", "MISSING line 5: nothere.py"] else [f"got {missing}"]
+    want = ["line 1: (no names)", "line 3: fractal.base, fractal.py",
+            "line 4: loadout/kits/fractal.base/fractal.py", "line 5: gone.base, nothere.py"]
+    problems += [] if lines == want else [f"lines {lines}"]
+    problems += [] if not any("line 2" in line for line in lines) else ["separator row was not skipped"]
+    odd_lines, odd_missing = check("| a | `unclosed.py |\nnot a row `gone.py`\n|:--|--:|\n", root)
+    problems += [] if odd_lines == ["line 1: (no names)"] and odd_missing == [] else [f"malformed {odd_lines} {odd_missing}"]
+    problems += [] if check("", root) == ([], []) else ["empty table not empty"]
     print("\n".join(problems) or "selftest: ok")
     return 1 if problems else 0
 

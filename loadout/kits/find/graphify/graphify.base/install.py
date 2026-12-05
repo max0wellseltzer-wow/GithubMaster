@@ -2,6 +2,7 @@
 graph as MCP tools for Claude sessions (.mcp.json; other servers there are kept).
 
     python <GithubMaster>/loadout/kits/find/graphify/graphify.base/install.py <repo> [--no-graph]
+    python install.py --selftest
 
 Needs graphify installed (uv tool) and git initialised. --no-graph writes the config only.
 Two things keep the graph true: graphify's own git hooks rebuild it after a commit, checkout or merge, and
@@ -55,7 +56,38 @@ def install(repo: Path, build: bool = True) -> None:
         subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        install(repo, build=False)                       # no graphify run: config only
+        for name in ("graph_serve.py", "graph_fresh.py"):
+            assert (repo / ".claude" / "hooks" / name).read_bytes() == (HERE / name).read_bytes()
+        assert "graphify" in json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+        assert (repo / ".graphifyignore").read_text(encoding="utf-8").count("archived/") == 1
+        assert (repo / ".gitignore").read_text(encoding="utf-8").count("graphify-out/") == 1
+        groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        assert [g["hooks"][0]["command"] for g in groups] == [HOOK]
+        before = {p.name: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+        install(repo, build=False)                       # twice is safe: nothing changes
+        assert before == {p.name: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+    with tempfile.TemporaryDirectory() as t:
+        ghost = Path(t) / "ghost-dir"
+        try:
+            install(ghost, build=False)
+        except SystemExit as e:
+            assert str(e.code).startswith("REFUSED"), e.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and not list(Path(t).iterdir()), "refusal left something behind"
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--no-graph", action="store_true")
