@@ -8,11 +8,11 @@
 03-list-empty     | list
 04-chain-list     | chain list
 05-compile        | compile "Friday: check health, then what did I spend"
-06-plan-lean      | plan {ws} lean
+06-plan-stack     | plan {ws} handoff
 07-doctor-bare    | doctor {ws}
 08-usage-none     | usage {ws}
 09-pulse-none     | pulse {ws}
-10-apply-lean     | apply {ws} lean
+10-apply-stack    | apply {ws} handoff
 11-doctor-applied | doctor {ws}
 12-list-tracked   | list
 13-uninstall-show | uninstall {ws}
@@ -23,8 +23,8 @@
 18-untrack        | untrack {ws}
 19-list-untracked | list
 20-track          | track {ws}
-21-apply-plan     | apply {ws} lean --plan
-22-apply-again    | apply {ws} lean
+21-apply-plan     | apply {ws} handoff --plan
+22-apply-again    | apply {ws} handoff
 23-apply-update   | apply {ws}
 24-compile-save   | compile "Friday: check health, then what did I spend" --save
 25-chain-show     | chain show friday

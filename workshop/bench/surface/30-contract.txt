@@ -21,7 +21,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm version` | nothing | `githubmaster <version>` | 0 | 02-version |
 | `ghm contract` | nothing | this page, from any folder (the label of the box) | 0 | 30-contract |
 | `ghm list` | nothing | one line per tracked workspace: `ok <path>`; none: `no workspace tracked yet: ghm init` | 0 | 03-list-empty, 12-list-tracked, 19-list-untracked |
-| `ghm plan <ws> <stack>` | folder, stack | numbered pieces with one line each, ends `PLAN ONLY: nothing was installed` | 0 | 06-plan-lean |
+| `ghm plan <ws> <stack>` | folder, stack | numbered pieces with one line each, ends `PLAN ONLY: nothing was installed` | 0 | 06-plan-stack |
 | `ghm doctor [<ws>...]` | folders (default: here) | per folder `alive` or `N faults` + one line per fault; ends `ALIVE: 0 faults` or `NOT ALIVE: N faults` | 0 alive, 1 faults | 07-doctor-bare, 11-doctor-applied, 15-doctor-removed |
 | `ghm usage <ws> [--week]` | folder | what its sessions spent; none: `No Claude Code transcripts found ...` | 0 | 08-usage-none |
 | `ghm pulse [<ws>]` | folder | where the last session leaked usage vs the norm; none: `no session transcript` | 0 | 09-pulse-none |
@@ -38,7 +38,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 
 | Command | You give | You get | Writes | Exit | Case |
 |---|---|---|---|---|---|
-| `ghm apply <ws> [<stack>]` | folder, stack (default: its recorded one, the update) | the plan, then each piece installed; ends `STACK OK <stack>`. With `--plan`: the plan only | pieces into `<ws>/.claude/`, `<ws>/config/stack.txt`; tracks `<ws>` | 0 | 10-apply-lean, 21-apply-plan, 22-apply-again, 23-apply-update |
+| `ghm apply <ws> [<stack>]` | folder, stack (default: its recorded one, the update) | the plan, then each piece installed; ends `STACK OK <stack>`. With `--plan`: the plan only | pieces into `<ws>/.claude/`, `<ws>/config/stack.txt`; tracks `<ws>` | 0 | 10-apply-stack, 21-apply-plan, 22-apply-again, 23-apply-update |
 | `ghm uninstall <ws> --yes` | folder | same list as without `--yes`; ends `UNINSTALLED ... saved in <backup>.zip` | removes only what GHM wrote; changed files kept and named; zip in `~/.githubmaster/backups/` | 0 | 14-uninstall-yes |
 | `ghm new <seed\|prototype\|project> <dir> --purpose "<sentence>"` | kind, new folder, purpose | `seeded N files`, guard checks, then `SEEDED <dir> (nothing committed, nothing pushed)` and what to read first | a new folder; tracks it | 0 | 16-new-seed |
 | `ghm compile "..." --save` | sentence | the button, then `saved` | `~/.githubmaster/chains.txt` | 0 | 24-compile-save |
