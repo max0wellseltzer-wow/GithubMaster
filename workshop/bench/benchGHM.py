@@ -75,6 +75,8 @@ SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
+SELFTEST_TIMEOUT = 900     # seconds one piece's --selftest may take (2026-12-01: ghmGHM's waited for ever on a console)
+ALONE = {"stdin": subprocess.DEVNULL, "timeout": SELFTEST_TIMEOUT}   # a selftest run by the bench: nobody answers, it ends
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 
@@ -638,6 +640,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
     # are held to each other there, and config/checks.txt, which only Max edits, runs this
     plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
+    plugins += sorted((G.parent / "cloud-environment").glob("*.py"))     # record.py: the cloud records' one tool
     # and this repo's own hooks and skill scripts (.claude/hooks, .claude/skills/<skill>/): they run in every session
     # here, and nothing tested them before 2026-12-04 (skill_cue.py, ci_triage.py, hot.py, already.py were added then)
     plugins += sorted([*(G.parent / ".claude" / "hooks").glob("*.py"), *(G.parent / ".claude" / "skills").glob("*/*.py")])
@@ -646,8 +649,15 @@ def selftests_in() -> list[tuple[str, bool]]:
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # a session's project dir would aim a selftest's hooks at the real repo
 
     def one(path):
-        return path, subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", env=env)
+        try:                # no stdin and a limit: a selftest that waits on a question, or never ends, fails by name
+            return path, subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                        encoding="utf-8", errors="replace", env=env, stdin=subprocess.DEVNULL,
+                                        timeout=SELFTEST_TIMEOUT)
+        except subprocess.TimeoutExpired as late:
+            said = [(t or b"").decode("utf-8", "replace") if isinstance(t, bytes) else (t or "")
+                    for t in (late.stdout, late.stderr)]
+            return path, subprocess.CompletedProcess(late.cmd, 124, said[0],
+                                                     said[1] + f"\nstill running after {SELFTEST_TIMEOUT} seconds: stopped")
     # Side by side, results kept in file order: each selftest is its own process in its own temp folders. Serial, the
     # whole --selftests took 4m37s on 4 CPUs, past a session's 2-minute command limit, so a commit through the gate
     # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
@@ -672,7 +682,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                   + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
-                                                       cwd=G.parent).returncode == 0))
+                                                       cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
@@ -696,22 +706,22 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
-                                                         capture_output=True).returncode == 0))
+                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("bench tune (tuneGHM)", subprocess.run([sys.executable, "-B", str(here / "tuneGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard")):
         out.append((f"{label} ({tool})", subprocess.run([sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"],
-                                                        capture_output=True).returncode == 0))
+                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
-                                                       capture_output=True).returncode == 0))
+                                                       capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
-                                                        capture_output=True).returncode == 0))
+                                                        capture_output=True, **ALONE).returncode == 0))
     return out
 
 
