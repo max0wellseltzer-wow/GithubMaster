@@ -28,8 +28,8 @@ nothing recorded and no stack named, it asks which stack, what to leave out, and
 script gets the guide and a refusal instead: nobody is there to answer.
 A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
 
-Every stack gets the FLOOR pieces last (now breath.ladder: save points at commit, push and merge, so no session piles
-up unsaved or unmerged work, whatever the workspace holds); --without leaves one out.
+Every stack gets the FLOOR pieces last (settings_merge.FLOOR: breath.ladder, save points at commit, push and merge;
+doctor.base, which refreshes hook copies older than GithubMaster's at each start); --without leaves one out.
 
 Before the first piece is installed, the programs the pieces run (rtk, graphify, Obsidian...) are looked for
 (readyGHM.py). One that is missing is shown in a banner that moves for a moment at a terminal: what it stops
@@ -67,8 +67,7 @@ ME = f'python "{(G / "applyGHM.py").as_posix()}"'    # this tool where it is now
 NOTED = "# The stacks applied here."
 NOTE = f"{NOTED} To apply them again: {ME} <this folder>"
 MAP = G.parent / "workshop" / "maps" / "PIECES.md"
-FLOOR = ["kits/limit/breath/breath.ladder"]  # under every stack, last; `--without breath.ladder` leaves it out. Work is
-                                            # told, then held, at commit, push and merge (Max, 2026-12-05)
+FLOOR = settings_merge.FLOOR                # under every stack, last; `--without <name>` leaves one out
 
 
 def stacks_here() -> list[str]:
