@@ -264,7 +264,11 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    bytes and turned into text the way a file name is.
    (z) A hook acts for the project that wired it. The event's folder says where the session is now, and after a
    cd that is any folder on the disk. A table that makes code run is read only in the project the hook is wired
-   in ($CLAUDE_PROJECT_DIR) and that repository's worktrees; elsewhere the hook is silent and keeps nothing.`
+   in ($CLAUDE_PROJECT_DIR) and that repository's worktrees; elsewhere the hook is silent and keeps nothing.
+   (aa) A check is run with what the gate that decides will have. The duplicate check reads the code graph where
+   a checkout has one; the worktree had none, so it passed there and failed at the merge on a nested helper whose
+   name ended in a number. Before a commit, run it once with the main checkout's graphify-out/graph.json copied
+   in (and removed after), and give no helper a name that is another name plus a number or "new".`
 
 const CENSUS = {
   type: 'object',

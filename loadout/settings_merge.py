@@ -2113,7 +2113,7 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp11:
         root11 = Path(tmp11)
 
-        def made11(name: str) -> Path:                   # not make(): the folder it builds in is gone by now, and it made that
+        def late_repo(name: str) -> Path:                   # not make(): the folder it builds in is gone by now, and it made that
             (root11 / name / ".claude").mkdir(parents=True)          # folder anew and left it behind on every run
             return root11 / name
         forget()
@@ -2264,7 +2264,7 @@ def selftest() -> int:
             problems.append(f"the record of what was written: {took:.2f} s for 4,000 writes in 2,000 repos, {len(WRITTEN)} kept, names {sorted(set(names))[:3]}")
         forget()
         # round 12. place() takes a file's own name: one with a folder part or a root is refused with nothing written
-        repo = made11("apart")
+        repo = late_repo("apart")
         (root11 / "abs.py").write_text("x = 1\n", encoding="utf-8")
         for piece, name in ((LOADOUT / "kits" / "find", "../hookkit.py"), (LOADOUT, "kits/hookkit.py"), (root11, str(root11.resolve() / "abs.py")), (LOADOUT / "kits", "..")):
             # each name IS a file of the piece (but for ".."), so only this rule refuses it: without it ../hookkit.py lands in .claude/
@@ -2276,7 +2276,7 @@ def selftest() -> int:
                 "if sys.argv[3] == 'after': m.place(Path(sys.argv[1]) / 'kits', Path(sys.argv[2]), 'hookkit.py')\n"
                 "raise RuntimeError('the disk is full')\n")
         for when in ("after", "before"):
-            repo = made11("stopped " + when)
+            repo = late_repo("stopped " + when)
             done = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(LOADOUT), str(repo), when], capture_output=True, text=True, timeout=120)
             told = "Already written" in done.stderr and "hookkit.py" in done.stderr.split("Already written")[-1]
             if done.returncode != 1 or "RuntimeError: the disk is full" not in done.stderr or told != (when == "after"):
