@@ -375,6 +375,14 @@ Wave 9, second half (2026-12-04): eight more, chosen for what they make measurab
    restarts) leave the graph old, so gate.still's nested `sent_back` passed here and failed in every race clone
    (whose post-commit rebuilt the graph): 2 send-backs a run that were the check's, not the job's. Renamed. The
    check is not changed (a question for Max: should top-level only be the rule both ways?).
+   Answered (Max, 2026-12-04: option D): dupes_guard's index() reads every live code file for the names a line
+   starts with, and no longer reads the graph. Measured on GithubMaster: 0.03 s against 0.44 s for each write the
+   guard sees (and defs_map 0.74 s against 1.35 s); the graph had 41 nested names and missed 11 real ones (seed.py's
+   check_layout, check_startup, stamp_matches, ...); names of two words in 2+ files: 0 both ways. A nested copy is
+   still caught by its body (dupes.clones walks every function). dupes.graph no longer needs graphify installed.
+   Every dependent selftest passes (guard 22, clones 6, island 8, judge 9, merge 28, seed, prototype, notice,
+   index.defs). Weak spot, stated: a language whose functions do not start a line with def/class/function/func/fn
+   (Go methods: `func (r *T) Name`) is read less than the graph read it.
 7. gate.still (loadout/checks/gate/gate.still, opt-in, in no preset): the gate, but when a check fails exactly as
    it did at the last send-back (the same output, the same commit, the same bytes in every changed file) the
    response stops and Max is shown it, instead of the same answer again. 3 v 3, haiku:

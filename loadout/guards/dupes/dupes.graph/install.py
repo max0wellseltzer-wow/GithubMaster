@@ -2,7 +2,8 @@
 
     python <GithubMaster>/loadout/guards/dupes/dupes.graph/install.py <repo>
 
-Needs graphify.base (or graphify.base+map) installed first: what exists is read from its graph. Creates
+Needs nothing else: what exists is read from the repo's code files at each write (it read graphify's graph
+until 2026-12-04, which went stale; the name stays). Creates
 config/twins-allowed.txt, empty, which sessions cannot edit: a deliberate twin is one line Max adds there.
 What it refuses and what it cannot catch: dupes_guard.py's docstring. Its verdict half is two checks,
 checks/dupes/dupes.clones and checks/rebuild/rebuild.island. Safe to run again; it only adds.
@@ -11,7 +12,6 @@ On a workspace that has the older guard, the Stop hook that guard carried is ret
 dupes.clones for the check that replaced it.
 """
 
-import json
 import shutil
 import sys
 from pathlib import Path
@@ -28,9 +28,6 @@ LIST = "config/twins-allowed.txt"
 
 def install(repo: Path) -> None:
     repo = Path(repo).resolve()
-    mcp = repo / ".mcp.json"
-    if not (mcp.is_file() and "graphify" in json.loads(mcp.read_text(encoding="utf-8")).get("mcpServers", {})):
-        raise SystemExit("REFUSED: dupes.graph needs graphify.base installed first.")
     dest = repo / FILE
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "dupes_guard.py", dest)

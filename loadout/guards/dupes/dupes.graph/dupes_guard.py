@@ -18,8 +18,8 @@ a line in config/twins-allowed.txt, which sessions cannot write.
 The verdicts (a copied body, a twin that arrived by another route, new code that uses nothing the repo had)
 are checks: checks/dupes/dupes.clones and checks/rebuild/rebuild.island. They import this file.
 
-What exists is read from graphify's graph (every language it parses) and checked against the file itself,
-plus a fresh scan of every code file the graph does not know or that changed since it was built. What no
+What exists is read from every live code file at each call (index(): the names a line starts with, never a
+graph that can be stale). What no
 piece here can prove, stated: that new code with new names does a job existing code already does. The
 hint, the island check and the session-start map (graphify.base+map) are what stand against that.
 """
@@ -130,28 +130,15 @@ def defined(name: str, text: str) -> bool:
 
 
 def index() -> dict[str, set]:
-    """name -> the live files that define it. The graph first, then every code file the graph does not
-    hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
+    """name -> the live files that define it at the start of a line (a function or class of the file, not one
+    nested in another): every code file, read now. graphify's graph used to come first; it was as old as its last
+    rebuild, so the verdict depended on it: it missed 12 real names of GithubMaster's (seed.py's load,
+    check_layout, ...) and added 92 nested ones, at 0.35 s against 0.03 s (ticket 22 wave 9, option D, Max:
+    2026-12-04). A copy nested in a function is still caught by its body (dupes.clones walks every function)."""
     found: dict[str, set] = defaultdict(set)
-    graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
-    if graph.is_file():
-        try:
-            nodes = json.loads(read(graph) or "{}").get("nodes", [])
-            built = graph.stat().st_mtime
-        except (ValueError, AttributeError):
-            nodes = []          # half-written by a rebuild, or broken: the files are read instead. A graph
-            #                     that cannot be parsed must not take the guard down with it (it did: exit 1).
-        for node in nodes:
-            label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")
-            name = label[:-2] if label.endswith("()") else label
-            if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
-                    and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
-                    and defined(name, read(ROOT / source)):
-                found[name].add(source)
-                held.add(source)
     for path in live():
-        rel = path.relative_to(ROOT).as_posix()
-        if path.suffix in CODE and (rel not in held or path.stat().st_mtime > built):
+        if path.suffix in CODE:
+            rel = path.relative_to(ROOT).as_posix()
             for name in TOP.findall(read(path)):
                 found[name].add(rel)
     return found

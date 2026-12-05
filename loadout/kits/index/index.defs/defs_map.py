@@ -2,8 +2,8 @@
 
     python .claude/hooks/defs_map.py [--tokens N] [--repo R]
 
-The definitions are dupes_guard's (dupes.graph): graphify's graph where there is one, then a scan of every code file
-it does not hold or that changed since. A name defined in COMMON files or more says nothing about any one of them
+The definitions are dupes_guard's (dupes.graph): the functions and classes every live code file defines at the start
+of a line, read now (nested ones are left out: no other file can call them). A name defined in COMMON files or more says nothing about any one of them
 and is left out, as the start map leaves it out; so are __dunder__ and test_ names, names under 3 characters and
 Python's own (`print` defined in a .tsx file is not what a call to print calls). Each name left is ranked by how many
 other files refer to it: call it (`name(`), import it, or reach it through one of the repo's own modules
