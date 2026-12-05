@@ -126,7 +126,8 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
 
 def selftest() -> bool:
     """A fake bench that writes a line per run: the series runs each arm to N, fewest first, and resumes from what
-    exams.txt holds; an arm whose run writes nothing stops it with 1; lines before --since and other sheets don't count."""
+    exams.txt holds; an arm whose run writes nothing stops it with 1; lines before --since, other sheets and runs
+    that never reached the model (0 tokens, or a `no run`) don't count."""
     with tempfile.TemporaryDirectory(prefix="series-test-") as tmp:
         exams, order = Path(tmp) / "exams.txt", []
         exams.write_text("2026-01-01T00:00 | r | m | 1/1 right | x.toml abc | arm a\n"          # before --since
