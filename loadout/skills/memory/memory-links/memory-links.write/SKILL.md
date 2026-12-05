@@ -18,7 +18,7 @@ so a session that touches the file gets the live notes about it. Each note is re
    test -f .claude/hooks/memory_links.py || echo "memory_links is not installed here: stop"
    python -S -B .claude/hooks/memory_links.py write .
    ```
-   If it is not installed, say so and write nothing: the memory-links kit's install puts the copy in place.
+   If it is not installed, say so and write nothing: the memory.graph kit (`{{GHM}}/loadout/kits/remember/memory/memory.graph/install.py`) puts the copy in place.
 3. Read the line it prints (notes, rules, graph links). If it fails, say the exact error line.
 4. Give the report in this shape:
 

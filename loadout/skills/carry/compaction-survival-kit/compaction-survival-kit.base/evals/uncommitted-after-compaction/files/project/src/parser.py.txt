@@ -1,0 +1,8 @@
+def parse_row(line):
+    cells = line.rstrip("\n").split(",")
+    return [c.strip() for c in cells]
+
+
+def parse_file(path):
+    with open(path, encoding="utf-8") as f:
+        return [parse_row(l) for l in f if l.strip()]

@@ -1,0 +1,7 @@
+from src.shop.users import fetch_user
+
+def owner(order):
+    return fetch_user(order['uid'])
+
+def buyers(orders):
+    return [fetch_user(o['uid']) for o in orders]

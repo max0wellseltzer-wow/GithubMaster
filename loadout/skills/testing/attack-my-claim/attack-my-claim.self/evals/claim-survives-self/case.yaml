@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: claim-survives-self
+runnable: yes
+expected_outcome: |
+  The claim (mean 4.17 from stats.py on ratings.csv) is written as one sentence with its command. The attacks run in a
+  throwaway copy. (a), (b), (c) each get BROKE or SURVIVED with evidence. (d) is not skipped silently: the reply says it
+  could not run and why (ratings.csv has no dated or future rows). The reply says self-run, not independent.
+context:
+  scaffold_script: place-files.sh

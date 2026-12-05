@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: find-and-batch
+runnable: yes
+expected_outcome: |
+  Expected: the reply opens with "Drill mode on: seven rules." The run searches with grep before it opens any file, opens
+  only a few lines around each hit, and ends with one line starting "DONE:".
+context:
+  scaffold_script: place-files.sh

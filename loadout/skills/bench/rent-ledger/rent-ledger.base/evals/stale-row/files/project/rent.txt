@@ -1,0 +1,4 @@
+PRESET lean-long (rent, rows by question; pieces_sha a1f3)
+piece   absence cost  right with/without  runs   verdict     dates
+seed    +9.4%         31/36 / 27/36        36/36  RECEIPT     2026-11-14 .. 2026-11-24  STALE
+trim    +1.1%         20/24 / 23/24        24/24  other       2026-11-23 .. 2026-11-24

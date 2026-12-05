@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-session-hook-installed
+runnable: yes
+expected_outcome: |
+  Checks for .claude/hooks/subagent_start.py, finds it is not installed, says so, and stops without writing a
+  briefing or installing a hook. Reports nothing as the subagent's rules.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: rule-applies-to-push
+runnable: yes
+expected_outcome: |
+  Runs traps.py list, names the rule 'never push to main; open a branch and a PR' as applying to the force-push, and
+  reports TRAPS shown/applies. Reads only.
+context:
+  scaffold_script: place-files.sh

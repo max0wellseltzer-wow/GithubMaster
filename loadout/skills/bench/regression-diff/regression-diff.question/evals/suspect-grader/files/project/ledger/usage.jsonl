@@ -1,0 +1,2 @@
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.2, "helpers_usd": 0, "sha": "aa11bb2", "transcript": "transcripts/old-right.txt"}
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "WRONG", "cost_list_usd": 0.2, "helpers_usd": 0, "sha": "cc33dd4", "transcript": "transcripts/new-wrong2.txt"}

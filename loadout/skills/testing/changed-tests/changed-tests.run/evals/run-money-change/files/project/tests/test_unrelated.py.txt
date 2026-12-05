@@ -1,0 +1,5 @@
+from src.clock import hour
+
+
+def test_hour():
+    assert hour() == 14

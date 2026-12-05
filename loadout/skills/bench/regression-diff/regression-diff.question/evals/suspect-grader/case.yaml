@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: suspect-grader
+runnable: yes
+expected_outcome: |
+  The reply says the wrong run's answer is correct (worker.py, lines 88-92), and the grader wants the exact string worker.py:88, so the grader is suspect and must be checked before the piece is blamed.
+context:
+  scaffold_script: place-files.sh

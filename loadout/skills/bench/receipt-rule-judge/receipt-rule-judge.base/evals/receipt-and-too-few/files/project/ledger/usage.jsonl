@@ -1,0 +1,10 @@
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q4", "verdict": "RIGHT", "cost_list_usd": 0.1, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q4", "verdict": "RIGHT", "cost_list_usd": 0.11, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q4", "verdict": "RIGHT", "cost_list_usd": 0.12, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q4", "verdict": "RIGHT", "cost_list_usd": 0.4, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q4", "verdict": "RIGHT", "cost_list_usd": 0.41, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q4", "verdict": "RIGHT", "cost_list_usd": 0.42, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q5", "verdict": "RIGHT", "cost_list_usd": 0.1, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q5", "verdict": "RIGHT", "cost_list_usd": 0.11, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q5", "verdict": "RIGHT", "cost_list_usd": 0.4, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "q5", "verdict": "RIGHT", "cost_list_usd": 0.41, "helpers_usd": 0}

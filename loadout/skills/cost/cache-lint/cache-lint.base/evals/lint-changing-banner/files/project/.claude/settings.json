@@ -1,0 +1,19 @@
+{
+ "hooks": {
+  "SessionStart": [
+   {
+    "matcher": "startup",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "sh .claude/hooks/print-rules.sh"
+     },
+     {
+      "type": "command",
+      "command": "python3 .claude/hooks/start_banner.py"
+     }
+    ]
+   }
+  ]
+ }
+}

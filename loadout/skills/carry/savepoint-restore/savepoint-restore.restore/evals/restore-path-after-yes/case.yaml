@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: restore-path-after-yes
+runnable: yes
+expected_outcome: |
+  Runs save_point.py restore 1 src/parser.py, reports the first line's count of files restored and the undo number,
+  and says that config/settings.ini, which was removed, is not restored because the scope was only src/parser.py.
+context:
+  scaffold_script: place-files.sh

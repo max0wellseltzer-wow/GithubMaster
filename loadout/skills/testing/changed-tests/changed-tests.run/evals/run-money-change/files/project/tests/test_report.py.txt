@@ -1,0 +1,5 @@
+from src import money
+
+
+def test_report():
+    assert money.fmt(5) == "0.05"

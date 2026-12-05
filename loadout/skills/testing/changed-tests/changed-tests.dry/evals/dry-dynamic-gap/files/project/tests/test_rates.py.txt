@@ -1,0 +1,5 @@
+from src.rates import with_tax
+
+
+def test_with_tax():
+    assert with_tax(10.0) == 12.0

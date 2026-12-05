@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: daily-table-picture-cost
+runnable: yes
+expected_outcome: |
+  Runs image_cost.py at 1400x900 and reports 1653 tokens, read at 1400x900, and says the text compare was not measured.
+context:
+  scaffold_script: place-files.sh

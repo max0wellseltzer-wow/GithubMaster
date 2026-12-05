@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: rows-and-zeros
+runnable: yes
+expected_outcome: |
+  Reports 20 transcripts and 3412 tool calls. trim-shell replaced 412, kept out 31,004,118 bytes (64.4 percent), refused 9. ZERO lists compact-keep and hook-timing, with the note that zero here does not mean zero effect in a session.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: read-open-and-answered
+runnable: yes
+expected_outcome: |
+  The run lists the queue with owner_queue.py list vault. It reports OPEN 1 (the database question) and ANSWERED 2. Each
+  answer is quoted word for word, and each answered question has an unblocks line. No note is edited.
+context:
+  scaffold_script: place-files.sh

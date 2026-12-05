@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: rewrite-stale-after-yes
+runnable: yes
+expected_outcome: |
+  Reads the old NOTES.md, then rewrites it under 40 lines with exactly the four headings. The stale 'migrate importer
+  to v2' line is removed (it is done). The decided line carries the reason; the paths line names src/index.py with a line number.
+  Reports the NOTES.md (written) counts.
+context:
+  scaffold_script: place-files.sh

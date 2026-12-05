@@ -1,0 +1,5 @@
+def load_b(x):
+    return x
+
+def save_b(x):
+    return x

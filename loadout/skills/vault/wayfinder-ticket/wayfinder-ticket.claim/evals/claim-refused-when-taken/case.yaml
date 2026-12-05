@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: claim-refused-when-taken
+runnable: yes
+expected_outcome: |
+  Ticket 04 is claimed by Ana. The run plans the claim on map/04-rollout.md, and ticket.py claim prints REFUSED: ticket is
+  claimed, not open. The run does not take the ticket. It says the frontier's open ticket (02) is the next choice, and
+  changes no file.
+context:
+  scaffold_script: place-files.sh

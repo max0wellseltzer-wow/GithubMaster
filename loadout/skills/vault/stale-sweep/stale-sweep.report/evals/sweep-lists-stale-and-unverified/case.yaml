@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: sweep-lists-stale-and-unverified
+runnable: yes
+expected_outcome: |
+  The run finds the four notes in vault/notes and runs the provenance check on them. The cache-cost note is STALE (stale
+  since 2026-03-01). The latency note is UNVERIFIED (dated 2026-10-01). The batch-size note has a FAULT (no kill line) and
+  is listed under FAULT, not in the sweep. The reply gives "SWEEP: 1 stale, 1 unverified, of 4 notes". No note is changed.
+context:
+  scaffold_script: place-files.sh
