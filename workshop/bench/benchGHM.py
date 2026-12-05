@@ -1705,10 +1705,11 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
-    proven = len(verdicts) - verdicts.count("NO KEY")
+    proven = len(verdicts) - verdicts.count("NO KEY") - verdicts.count("NO RUN")
     score = f"{verdicts.count('RIGHT')}/{proven} right" if proven else "no score: the repo's code proved no answer"
+    norun = f"{verdicts.count('NO RUN')} no run | " if "NO RUN" in verdicts else ""
     line = (f"{time.strftime('%Y-%m-%dT%H:%M')} | {repo.as_posix()} | {model} | {score} | {verdicts.count('NO KEY')} "
-            f"no key | {verdicts.count('NO ANSWER')} no answer | {spent['tokens']:,} tokens | {spent['seconds']} s | "
+            f"no key | {verdicts.count('NO ANSWER')} no answer | {norun}{spent['tokens']:,} tokens | {spent['seconds']} s | "
             f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
