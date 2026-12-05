@@ -44,6 +44,8 @@ def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int
         cells = [c.strip() for c in line.split("|")]
         if len(cells) < 2 or cells[0] <= since or not any(c.split(" ")[0] == name for c in cells):
             continue
+        if "0 tokens" in cells or any(c.endswith(" no run") and c != "0 no run" for c in cells):
+            continue   # the model never answered (API error, bad key): not a finished run, so the series runs it again
         arm = cells[-1][4:] if cells[-1].startswith("arm ") else None
         if arm in have:
             have[arm] += 1
