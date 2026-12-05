@@ -141,7 +141,9 @@ def autopsy(path: Path, repo: Path) -> list[str]:
         top = Path(git(repo, "rev-parse", "--show-toplevel")[0] or repo).resolve()
         dirty = []
         for row in git(repo, "status", "--porcelain")[0].splitlines():
-            dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
+            name = row[3:].split(" -> ")[-1].strip().strip('"')
+            # as_posix() drops the "/" git puts after an untracked folder; keep it so the prefix match below works
+            dirty.append((top / name).as_posix() + ("/" if name.endswith("/") else ""))
         hit = []
         for f in dict.fromkeys(files):
             # resolved like `top`: a temp dir is /var -> /private/var on macOS and RUNNER~1 -> runneradmin on Windows
@@ -205,6 +207,7 @@ def start() -> int:
 
 
 def selftest() -> int:
+    import shutil
     import tempfile
     cases = []
 
@@ -254,6 +257,12 @@ def selftest() -> int:
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))
         f.unlink()
+        (repo / "new").mkdir()
+        (repo / "new" / "q.py").write_text("x")
+        inner = [use("n", "Write", file_path=str(repo / "new" / "q.py")), res("n")]
+        cases.append(("an edit inside a new untracked folder is orphaned",
+                      names(inner + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        shutil.rmtree(repo / "new")
         cases.append(("edited files no longer dirty are not orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut"]))
         dead = write(t / "dead.jsonl", [ask, use("a", "Bash", command="make")])
         found = autopsy(dead, repo)
