@@ -248,6 +248,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_CUT_SECOND", None)   # the workspace's own setting must not change what is proven
     top, bad = kit.sandbox(), []
     big = "".join(f"line {i}\n" for i in range(60))
     (top / "big.py").write_text(big, encoding="utf-8")
