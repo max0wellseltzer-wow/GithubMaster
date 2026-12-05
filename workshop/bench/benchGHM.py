@@ -1685,6 +1685,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 phases = [got]
                 verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
                            else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
+            if any((p.get("usage") or {}).get("error") for p in phases):
+                verdict = "NO RUN"     # a session never reached the model: no evidence either way, never WRONG
             for name in spent:
                 spent[name] += got[name]
             verdicts.append(verdict)
