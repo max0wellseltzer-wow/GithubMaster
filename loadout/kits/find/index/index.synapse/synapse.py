@@ -179,7 +179,7 @@ def git(*args, cwd=None) -> str:
     folder. Less its one line end and nothing else (kit.named): stripped of every space, the table of a checkout in
     `proj ` was written into the git folder of its neighbour `proj` (the kind attack round 15 found in the kit)."""
     try:
-        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8")
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True)      # bytes: text reading turns a carriage return into a line feed
     except OSError:
         return ""
     return kit.named(done.stdout) if done.returncode == 0 else ""

@@ -65,7 +65,8 @@ def reads(repo: Path) -> list:
         for group in groups:
             for hook in group.get("hooks", []):
                 cmd = hook.get("command", "")
-                rows.append((event, group.get("matcher", ""), cmd, next((owner[s] for s in SCRIPT.findall(cmd) if s in owner), None)))
+                rows.append((event, group.get("matcher", ""), cmd,       # a piece's hook RUNS its script (sm.runs): a person's
+                             next((owner[s] for s in SCRIPT.findall(cmd) if s in owner and sm.runs(hook, s)), None)))     # tools/<that name>.py is not it
     checks = Path(repo) / sm.CHECKS
     for line in checks.read_text(encoding="utf-8").splitlines() if checks.is_file() else []:
         if line.strip() and not line.startswith("#"):
@@ -84,7 +85,7 @@ def unapply(repo: Path, name: str, yes: bool) -> int:
     record, checks = repo / "config" / "stack.txt", repo / sm.CHECKS
     rows = reads(repo)
     for s in scripts:
-        n = sum(1 for r in rows if r[0] != "gate" and s in r[2])
+        n = sum(1 for r in rows if r[0] != "gate" and sm.runs({"command": r[2]}, s))
         did.append(f"hooks      remove {n} hook(s) that run {s}" if n else f"hooks      none run {s}")
     gate = [r[2] for r in rows if r[0] == "gate" and any(s in r[2] for s in scripts)]
     did += [f"gate       remove line: {g}" for g in gate]
@@ -96,16 +97,17 @@ def unapply(repo: Path, name: str, yes: bool) -> int:
     if not yes:
         return 0
     for s in scripts:
-        sm.unhook(repo, s)
+        sm.unhook(repo, s, script=True)          # the hooks that run the piece's script, not every line that holds its name: a person's
+                                                 # `python tools/<name>` and `python my_<name>` went too (the lace's attack round 16)
     if gate:
         keep = [l for l in checks.read_text(encoding="utf-8").splitlines() if l.strip() not in gate]
         checks.write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
     if stack:
         keep = [l for l in record.read_text(encoding="utf-8").splitlines() if l not in stack]
         record.write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
-    live = " ".join(r[2] for r in reads(repo) if r[0] != "gate")
+    live = [r[2] for r in reads(repo) if r[0] != "gate"]
     for s in scripts:
-        if s not in live:
+        if not any(sm.runs({"command": cmd}, s) for cmd in live):
             (repo / ".claude" / "hooks" / s).unlink(missing_ok=True)
     print("done.")
     return 0
@@ -262,8 +264,14 @@ def selftest() -> int:
     plan = said(unapply, two, "watch.since", False)
     if "PLAN" not in plan or not (two / ".claude" / "hooks" / "watch_since.py").is_file() or "SessionStart" not in (two / ".claude" / "settings.json").read_text(encoding="utf-8"):
         bad.append("unapply without --yes must change nothing")
+    theirs = [{"type": "command", "command": c} for c in ("python tools/watch_since.py", "python my_watch_since.py")]      # a person's own, of that name
+    held = json.loads((two / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    held["hooks"].setdefault("Stop", []).append({"hooks": theirs})
+    (two / ".claude" / "settings.json").write_text(json.dumps(held), encoding="utf-8")
     said(unapply, two, "watch.since", True)
     said(unapply, one, "conflict.markers", True)
+    if json.loads((two / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {}).get("Stop") != [{"hooks": theirs}]:
+        bad.append("unapply --yes removed a person's hook that has the piece's script name in another folder, or in a longer name")
     if (two / ".claude" / "hooks" / "watch_since.py").exists() or lines(two) or "with watch" in (two / "config" / "stack.txt").read_text(encoding="utf-8"):
         bad.append("unapply --yes left the piece")
     if (one / ".claude" / "hooks" / "conflict_markers.py").exists() or "conflict_markers" in (one / sm.CHECKS).read_text(encoding="utf-8"):

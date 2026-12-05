@@ -251,7 +251,24 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    did; run it with a temp folder of its own and count what is left.
    (v) A transcript holds lines nobody typed, in more forms than one mark. A summary, a slash command's name, what
    a command printed, what a hook said: each was learned from as a prompt. Tally the leading forms of the user
-   lines of real transcripts before trusting a reader of them, and list the forms taken, cut and dropped.`
+   lines of real transcripts before trusting a reader of them, and list the forms taken, cut and dropped.
+   (w) One question has one function. Whether two hook lines are one hook was asked twice in the merger, once for
+   a hook alone in its group and once for a hook beside others, and the two answers differed: alone, a person's
+   own script of a kit's name was rewritten and lost. Where a rule is asked in two places, both call one function.
+   (x) "The house relies on it" names the forms the house relies on. Three rounds found that rule and it was left
+   each time as the house's own; the fourth round it was the blocking finding. A rule kept for the house is
+   narrowed to the forms the house writes (list them, with a case each); what is outside them is a person's.
+   When an attacker finds a left item again, ask again what exactly is relied on.
+   (y) A byte that matters is read as a byte. Python's text reading makes a line feed of every carriage return,
+   so a folder named with one was read as its neighbour. Another program's answer that is a NAME is read as
+   bytes and turned into text the way a file name is.
+   (z) A hook acts for the project that wired it. The event's folder says where the session is now, and after a
+   cd that is any folder on the disk. A table that makes code run is read only in the project the hook is wired
+   in ($CLAUDE_PROJECT_DIR) and that repository's worktrees; elsewhere the hook is silent and keeps nothing.
+   (aa) A check is run with what the gate that decides will have. The duplicate check reads the code graph where
+   a checkout has one; the worktree had none, so it passed there and failed at the merge on a nested helper whose
+   name ended in a number. Before a commit, run it once with the main checkout's graphify-out/graph.json copied
+   in (and removed after), and give no helper a name that is another name plus a number or "new".`
 
 const CENSUS = {
   type: 'object',

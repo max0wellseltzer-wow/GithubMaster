@@ -519,6 +519,28 @@ def beside(exe: Path, listed: list) -> list:
     stray = sorted(name for name, _ in held(both / "store"))
     bad += [f"native hooks run in a checkout whose git folder is `store ` left {stray[:6]} in its neighbour `store`"] * bool(stray)
     bad += ["no native hook kept any state in `store `: the case above cannot fail"] * (not any(name.endswith(".json") for name, _ in held(both / "store ")))
+    # A carriage return at the end of a checkout's name is part of the name, to git and to the kit (attack round 16:
+    # both floors dropped it, the Python one by reading git's answer as text, and wrote into the neighbour).
+    try:
+        for name in ("ret", "ret\r"):
+            (both / name).mkdir()
+            git(both / name, "init", "-q", "-b", "topic")
+            (both / name / "a.py").write_text("x = 1\n", encoding="utf-8")
+        if not {"ret", "ret\r"} <= set(os.listdir(both)):
+            raise OSError("no folder whose name ends in a carriage return here")
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        print("parity: NOT RUN here: a checkout in a folder whose name ends in a carriage return")
+        shutil.rmtree(both, ignore_errors=True)
+        return bad
+    work = both / "ret\r"
+    before, own = held(both / "ret" / ".git"), held(work / ".git")
+    for stem in listed:
+        for ev in events:
+            answer([str(exe), stem], {**base, **ev, **({"tool_input": {**ev["tool_input"], "file_path": str(work / "a.py")}}
+                                                       if "file_path" in ev.get("tool_input", {}) else {})}, work, {})
+    gained = sorted(name for name, _ in held(both / "ret" / ".git") - before)
+    bad += [f"native hooks run in `ret<CR>` left {gained[:6]} in the git folder of its neighbour `ret`"] * bool(gained)
+    bad += ["no native hook kept any state in the git folder of `ret<CR>`: the case above cannot fail"] * (held(work / ".git") == own)
     shutil.rmtree(both, ignore_errors=True)
     return bad
 
