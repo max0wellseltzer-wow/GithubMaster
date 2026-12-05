@@ -53,8 +53,6 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
-        sys.path.insert(0, str(HERE))
-        import dead_weight
-        sys.exit(dead_weight.selftest())
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("budget.dead installed: python .claude/hooks/dead_weight.py <transcript.jsonl>")
