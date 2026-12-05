@@ -1329,3 +1329,7 @@
 2026-12-04T10:31 | /home/user/GithubMaster/.claude/worktrees/f-sheets | haiku | 40/40 right | 0 no key | 0 no answer | 7,417,484 tokens | 1341 s | $0.23 | sheets-lists.toml e33e9ba6ab6f | arm bare
 2026-12-04T07:19 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 914,153 tokens | 261 s | $0.03 | hard2-exam.toml 4ec385f57b26 | arm x-apex
 2026-12-04T07:27 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 1,490,020 tokens | 322 s | $0.05 | hard2-exam.toml 4ec385f57b26 | arm lean-long
+2026-12-05T13:55 | /home/user/GithubMaster/.claude/worktrees/fav | sonnet | 1/1 right | 0 no key | 0 no answer | 1,994,598 tokens | 530 s | $0.71 | clear-cloud-exam.toml 03afe4b029d4 | arm lean-bone
+2026-12-05T14:09 | /home/user/GithubMaster/.claude/worktrees/fav | sonnet | 1/1 right | 0 no key | 0 no answer | 2,155,624 tokens | 582 s | $0.67 | clear-cloud-exam.toml 03afe4b029d4 | arm lean-bone
+2026-12-05T14:10 | /home/user/GithubMaster/.claude/worktrees/fav | sonnet | 1/1 right | 0 no key | 0 no answer | 2,200,656 tokens | 681 s | $0.63 | long-cloud-exam.toml e421333d6a2b | arm lean-bone
+2026-12-05T14:31 | /home/user/GithubMaster/.claude/worktrees/fav | sonnet | 1/1 right | 0 no key | 0 no answer | 2,484,343 tokens | 979 s | $0.77 | long-cloud-exam.toml e421333d6a2b | arm lean-bone

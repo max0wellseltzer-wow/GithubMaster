@@ -23,6 +23,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -58,7 +59,14 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     path.parent.mkdir(parents=True, exist_ok=True)
     whole = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     whole.write_text(json.dumps({"text": text}), encoding="utf-8")
-    os.replace(whole, path)
+    for attempt in range(100):           # Windows refuses the swap while a parallel Read hook of the same key has the
+        try:                             # copy open (ticket 49): wait it out, as graphify.base's lock does
+            os.replace(whole, path)
+            break
+        except PermissionError:
+            if attempt == 99:
+                raise                    # always refused: no diff this time, rather than a diff against a stale copy
+            time.sleep(0.05)
     if before is None or before == text:
         return None
     shift = int(file.get("startLine") or 1) - 1
@@ -210,6 +218,35 @@ def selftest() -> int:
         rebuilt("a\nb\n", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n a\n-b\n+b\n" + mark) != "a\nb")
     bad += ["an unchanged last line with no newline was changed"] * (
         rebuilt("a\nb", "--- before\n+++ now\n@@ -1,2 +1,2 @@\n-a\n+A\n b\n" + mark) != "A\nb")
+    # Windows refuses the swap while a parallel Read hook of the same key holds the copy (ticket 49)
+    real, nap, slept, tries, left = os.replace, time.sleep, [], [], [0]
+    def held(src, dst):
+        tries.append(dst)
+        if left[0]:
+            left[0] -= 1
+            raise PermissionError(13, "Permission denied")
+        real(src, dst)
+    os.replace, time.sleep = held, slept.append
+    try:
+        read(body, session="w1")
+        left[0] = 3
+        try:
+            swapped = read(changed, session="w1") or {}
+        except PermissionError:
+            swapped, left[0] = {}, 0
+        bad += ["a swap refused 3 times was not taken on the retry"] * ("+line 150 edited" not in swapped.get("content", ""))
+        bad += ["the retry did not wait 0.05 s or more before each try"] * (len(slept) != 3 or min(slept, default=0) < 0.05)
+        bad += ["the copy taken on the retry is not the one kept"] * (read(changed, session="w1") is not None)
+        left[0], tries[:], slept[:] = 10 ** 6, [], []
+        try:
+            read(body, session="w1")
+            bad += ["a swap always refused was swallowed, so the next diff is against a stale copy"]
+        except PermissionError:
+            bad += [f"a swap always refused gave up after {len(tries)} tries, not 100"] * (len(tries) != 100)
+        bad += [f"a swap always refused held the Read hook {sum(slept):.1f} s, naps up to {max(slept, default=0)} s "
+                "(at most 0.1 s each, 6 s in all)"] * (max(slept, default=0) > 0.1 or sum(slept) > 6)
+    finally:
+        os.replace, time.sleep = real, nap
     shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)

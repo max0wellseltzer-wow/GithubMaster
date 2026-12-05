@@ -2,6 +2,7 @@
 # Kept here, not in the sheets, so each sheet's label (the hash of its text) and its rounds stay the same.
 # Move it only after --refs passes on every sheet named here at the new commit.
 # Only the sheets that run on GithubMaster: long-exam, long-exam-5m and resume-exam run on another repo (autotrade3).
+clear-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
 compact-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
 hard-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
 long-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
