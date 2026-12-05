@@ -309,11 +309,21 @@ def person(exe: Path) -> list:
     # the next escape on its own (attack round 6: the native reader joined the two and the block's "<" was lost)
     texts += ["a\ud800<wake>x</wake>y", "\ud800\ud800<wake>x</wake>z", "\udc00<wake>x</wake>", "\udbff\udfff<wake>x</wake>", "a\ud83d\ude00<wake>x</wake>b",
               "\ud800\u00e9<wake>x</wake>", "\udbff<system-reminder>q</system-reminder>!"]
+    # attack round 11: a block that closes another name, then an opening of that name (the search for a closing tag
+    # must start after the opening; starting at the opening, or at the cut, leaves one of these wrong)
+    texts += ["<system-reminder>a</wake></system-reminder>KEEP<wake>x</wake>", "<wake>a</system-reminder></wake>KEEP<system-reminder>x</system-reminder>"]
+    # a lone surrogate that stays in the person's words: the native side must print its escape, not its bytes (round 11)
+    texts += ["\ud800 alone", "a\udfff\u00e9b", "\ud800\ud800"]
     heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
              "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
     began = time.perf_counter()
     for text in texts + heavy:
         done = subprocess.run([str(exe), "--from-person"], input=json.dumps({"prompt": text}).encode(), capture_output=True)
+        try:
+            done.stdout.decode("utf-8")              # the bytes, not only their parsed value: a surrogate must be an escape
+        except UnicodeDecodeError:
+            bad.append(f"from_person: native printed bytes that are not UTF-8 for {text[:80]!r}")
+            break
         try:
             got = json.loads(done.stdout.decode("utf-8", "surrogatepass"))["person"]   # half a pair comes back as it went in
         except (ValueError, KeyError, TypeError):

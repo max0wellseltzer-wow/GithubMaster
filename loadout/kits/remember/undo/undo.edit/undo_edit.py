@@ -17,7 +17,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 STATE, KEEP, BIG = "undo-edit.json", 50, 2 * 1024 * 1024

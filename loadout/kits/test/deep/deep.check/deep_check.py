@@ -35,8 +35,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LOADOUT = [p for p in HERE.parents if p.name == "loadout"][:1]
-sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in LOADOUT] + [
-    str(p / "kits/test" / sub) for p in LOADOUT for sub in ("tests/tests.near", "twice/twice.diff", "mutate/mutate.flip")]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folders, after the standard library
+    sys.path += [str(p / "kits") for p in LOADOUT] + [
+        str(p / "kits/test" / sub) for p in LOADOUT for sub in ("tests/tests.near", "twice/twice.diff", "mutate/mutate.flip")]
 import hookkit as kit  # noqa: E402
 import mutate_flip  # noqa: E402
 import tests_near  # noqa: E402

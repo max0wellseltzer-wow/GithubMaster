@@ -107,6 +107,34 @@ def selftest() -> int:
     under = run("fix the invoice total", below)
     bad += [f"installed below a folder named loadout, the hook gave rc {under.returncode}, {under.stdout[:80]!r} / {under.stderr[-160:]!r}"] * (
         under.returncode != 0 or bool(under.stderr) or b"billing.py" not in under.stdout)
+    # ... and no file of a folder above it is loaded for a module of the standard library: the folder named kits went on the
+    # path ahead of it, so a bisect.py there ended every prompt with a traceback, or was run (attack round 11). The same
+    # for a checkout that is itself named kits and holds such a file.
+    trap = "from pathlib import Path\nPath(__file__).with_name(Path(__file__).stem + '.ran').write_text('x')\nprint('trap')\n"
+    named = Path(tempfile.mkdtemp()).resolve() / "kits"
+    named.mkdir()
+    kit.git(named, "init", "-q")
+    install(named)
+    (named / "billing.py").write_text("x = 1\n", encoding="utf-8")
+    synapse.save(table, named / ".git" / synapse.STORE)
+    for label, where, folders in (("below folders named loadout and kits that hold", below, (below.parent, below.parents[1])), ("in a checkout named kits that holds", named, (named,))):
+        for folder in folders:
+            for name in ("bisect", "tempfile", "random", "subprocess"):
+                (folder / f"{name}.py").write_text(trap, encoding="utf-8")
+        got = run("fix the invoice total", where)
+        ran = sorted(f.name for folder in folders for f in folder.glob("*.ran"))
+        bad += [f"{label} files named like the standard library's, the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, ran {ran}"] * (
+            got.returncode != 0 or bool(got.stderr) or b"billing.py" not in got.stdout or b"trap" in got.stdout or bool(ran))
+    # half an install (synapse.py gone from beside the hook): silence, and a line where watch.swallowed finds it. It was a
+    # traceback at every prompt (attack round 11).
+    half = kit.sandbox().resolve()
+    install(half)
+    synapse.save(table, half / ".git" / synapse.STORE)
+    (half / ".claude" / "hooks" / "synapse.py").unlink()
+    got = run("fix the invoice total", half)
+    logged = (half / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (half / ".git" / kit.ERRORS).is_file() else ""
+    bad += [f"with synapse.py gone the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
+        got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "synapse" not in logged)
     card, quiet = run("fix the invoice total"), run("quokka xylophone zeppelin")
     said = (json.loads(card.stdout)["hookSpecificOutput"]["additionalContext"] if card.stdout.strip().startswith(b"{") else "")
     bad += [f"the installed hook gave {card.stdout[:120]!r} / {card.stderr[-120:]!r}"] * (
