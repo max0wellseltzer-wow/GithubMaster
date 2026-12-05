@@ -5,6 +5,7 @@
     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
     python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
     python <GithubMaster>/loadout/presets/presetGHM.py restore <repo>      a fresh clone gets its recorded preset's limits back
+    python <GithubMaster>/loadout/presets/presetGHM.py live <repo>         what one real session there runs under (haiku, ~$0.003)
     python <GithubMaster>/loadout/presets/presetGHM.py --selftest
 
 A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
@@ -23,10 +24,19 @@ how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step 
 such as typing a user-only skill). `show` and `apply` check each plugin on this PC and print `ok`, or
 `MISSING` with the how, and print every `hand:` step as BY HAND.
 
+`apply` refuses, with nothing changed, a folder that is no git repository (half the pieces need its git folder) and
+a preset whose piece needs another piece that comes later in it or not at all (applyGHM.needed reads the refusal).
+
+`live` is the check of a claim about a setting: one headless haiku turn in the workspace, and what the CLI itself
+says it runs under: the output style, compaction on or off, its window and the size it compacts at (and which
+settings source chose it), the tools and MCP servers it loaded, the hooks that started and the first request's
+prefix in tokens. A workspace with cache.handoff whose compaction comes before the handoff's size is a clash.
+
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
 """
 
+import os
 import shutil
 import subprocess
 import json
@@ -100,12 +110,21 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     preset["pieces"] = [piece for piece in preset["pieces"] if piece.split()[0] not in without]
     if not repo.is_dir():
         raise SystemExit(f"{repo} is not a folder")
+    if subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-dir"], capture_output=True).returncode:
+        raise SystemExit(f"nothing was changed: {repo} is not a git repository, and pieces keep their state in its git "
+                         "folder (git init it first, or use `apply ... --local` from a folder of repos)")
     found, missing = [], []
     for piece in preset["pieces"]:
         try:
             found.append((settings_merge.find_piece(piece.split()[0], root), piece.split()[1:]))
         except LookupError as why:
             missing.append(str(why))
+    import applyGHM                                          # needed(): what a piece refuses to go without
+    for at, (folder, _) in enumerate(found):
+        before = [earlier.name for earlier, _ in found[:at]]
+        missing += [f"{folder.name} needs {need} installed first, and the preset does not name it before"
+                    for need in applyGHM.needed(folder.relative_to(root).as_posix()) if root == G
+                    and not any(name.startswith(need) for name in before)]
     if missing:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
@@ -139,10 +158,8 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
         settings.pop(key, None)
     held = [key for key in wanted if key in settings]       # a setting Max set by hand is his
     settings.update({key: value for key, value in wanted.items() if key not in held})
-    local.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    settings_merge.save(local, settings)                    # whole beside it, then swapped in
     if (repo / ".git").exists():        # this clone's own file: git must not offer it for a commit
-        sys.path.insert(0, str(G))
-        import settings_merge
         settings_merge.ignore(repo, [".claude/settings.local.json"], "a preset: its limits are this clone's own, put back by readyGHM")
     (claude / "preset.md").write_text("\n".join(preset["workflow"]) + "\n", encoding="utf-8")
     record.write_text(name + "\n" + json.dumps([key for key in preset["env"] if key not in kept]) + "\n"
@@ -169,6 +186,109 @@ def restore(repo: Path) -> str:
         return ""
     limits(name, Path(repo).resolve())
     return f"preset {name}: its limits were put back in .claude/settings.local.json (the file is not in git, and this clone had none)"
+
+
+def compacts_at(window: int, pct: int | None = None) -> int:
+    """The size a window compacts at, the CLI's own rule (the same one doctorGHM.py uses): the window less 20,000, then
+    13,000 under that, or that times CLAUDE_AUTOCOMPACT_PCT_OVERRIDE where it is lower. Read off the CLI's
+    autocompact_state event 2026-11-28 (2.1.332): 100,000 -> 67,000; 300,000 -> 267,000, at 92% 257,600, at 70% 196,000."""
+    whole = window - 20000
+    return whole - 13000 if pct is None else min(whole - 13000, whole * pct // 100)
+
+
+def handoff_first(preset: dict) -> str:
+    """'' or why a preset with cache.handoff would compact before the handoff speaks. The handoff holds the stop at
+    GHM_HANDOFF_SIZE (290,000 by default) or 40,000 under where the window compacts, whichever is lower
+    (idle_handoff.limit()); so only a window too small to leave it room is a clash. A preset that sets no window or
+    turns compaction off is not judged here; `live` judges the workspace as it really is."""
+    names = [piece.split()[0] for piece in preset.get("pieces", [])]
+    window, on = preset.get("settings", {}).get("autoCompactWindow"), preset.get("settings", {}).get("autoCompactEnabled", True)
+    if "cache.handoff" not in names or not window or on is False:
+        return ""
+    env = preset.get("env", {})
+    pct = str(env.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", ""))
+    at = compacts_at(int(window), int(pct) if pct.isdigit() else None)
+    size = min(int(env.get("GHM_HANDOFF_SIZE", 290000)), at - 40000)
+    return "" if size > 0 else f"window {window} compacts at {at:,}: no room for the handoff 40,000 under it, compaction comes first"
+
+
+def read_live(lines: list[str]) -> dict:
+    """What a stream-json session says it ran under, from its own events (system/init, autocompact_state,
+    hook_started, the first assistant message's usage)."""
+    seen = {"hooks": []}
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        kind = (event.get("type"), event.get("subtype"))
+        if kind == ("system", "init"):
+            seen.update(output_style=event.get("output_style"), tools=len(event.get("tools", [])), cli=event.get("claude_code_version"),
+                        mcp=[f"{s.get('name')}:{s.get('status')}" for s in event.get("mcp_servers", [])], model=event.get("model"))
+        elif event.get("type") == "autocompact_state":
+            seen["compaction"] = event.get("value") or {}
+        elif kind == ("system", "hook_started"):
+            seen["hooks"].append(event.get("hook_event") or event.get("hook_name"))
+        elif event.get("type") == "assistant" and "prefix" not in seen:
+            use = event.get("message", {}).get("usage", {})
+            seen["prefix"] = sum(use.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        elif event.get("type") == "result":
+            seen["cost"] = event.get("total_cost_usd")
+    return seen
+
+
+def live(repo: Path, model: str = "haiku", run=None) -> tuple[int, list[str]]:
+    """One headless turn in `repo` and the rows of what it ran under; exit 1 on a clash (cache.handoff's size at or
+    over the threshold the CLI really uses). `run` stands in for the CLI in the selftest."""
+    repo = Path(repo).resolve()
+    command = ["claude", "-p", "--model", model, "--output-format", "stream-json", "--verbose", "--include-hook-events",
+               "--max-turns", "1", "Reply with the word OK and nothing else."]
+    out = (run or (lambda: subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=300,
+                                          stdin=subprocess.DEVNULL).stdout))()
+    seen = read_live(out.splitlines())
+    if "output_style" not in seen:
+        return 1, [f"live       no session started in {repo}: nothing to read"]
+    state = seen.get("compaction", {})
+    rows = [f"cli        {seen.get('cli')} {seen.get('model')}",
+            f"style      {seen.get('output_style')}",
+            f"compaction enabled {state.get('enabled')}, effective window {state.get('effective_window')}, threshold "
+            + (f"{state['threshold']:,}" if isinstance(state.get("threshold"), int) else str(state.get("threshold")))
+            + f", source {state.get('source')}",
+            f"tools      {seen.get('tools')}",
+            f"mcp        {', '.join(seen.get('mcp') or []) or 'none'}",
+            f"hooks      {', '.join(sorted(set(filter(None, seen['hooks'])))) or 'none started'}",
+            f"prefix     {seen.get('prefix', 0):,} tokens in the first request (cost ${seen.get('cost') or 0:.4f})"]
+    files = {}
+    for name in ("settings.json", "settings.local.json"):
+        path = repo / ".claude" / name
+        files[name] = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+    # A settings file holding one value the CLI refuses is dropped whole: seen live 2026-11-28 (2.1.332),
+    # skillListingBudgetFraction 0 took outputStyle, the window and every env limit of that file with it. A text-mode -p
+    # warns on stderr ("These settings did not load"); stream-json says nothing at all (seen the same day), so the
+    # drop is read from what the file set and the session did not get: its outputStyle, or its autoCompactWindow.
+    window = {name: held.get("autoCompactWindow") for name, held in files.items() if held.get("autoCompactWindow")}
+    if window and state.get("source") == "model-default":
+        name = next(iter(window))
+        return 1, rows + [f"IGNORED    {name} sets autoCompactWindow {window[name]} and the session took the model's default: "
+                          "the CLI dropped that whole file (a value it refuses, such as skillListingBudgetFraction 0)"]
+    for name, held in files.items():
+        style = held.get("outputStyle")
+        if style and style != seen.get("output_style") and not (name == "settings.json" and files["settings.local.json"].get("outputStyle")):
+            return 1, rows + [f"IGNORED    {name} sets outputStyle {style} and the session runs {seen.get('output_style')}: "
+                              "the CLI dropped that whole file (a value it refuses, such as skillListingBudgetFraction 0)"]
+    handoff = (repo / ".claude" / "hooks" / "idle_handoff.py").is_file()
+    if handoff and state.get("enabled") and isinstance(state.get("threshold"), int):
+        # the size the installed hook itself holds the stop at (its limit(): SIZE, or 40,000 under the window it reads),
+        # asked of the hook with the env the settings give it, against the threshold the CLI really uses
+        env = {**files["settings.json"].get("env", {}), **files["settings.local.json"].get("env", {})}
+        ask = subprocess.run([sys.executable, "-S", "-B", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                              "import idle_handoff; print(idle_handoff.limit(Path(sys.argv[2])))", str(repo / ".claude" / "hooks"), str(repo)],
+                             capture_output=True, text=True, env={**os.environ, **{k: str(v) for k, v in env.items()}})
+        size = int(ask.stdout.strip()) if ask.stdout.strip().isdigit() else int(env.get("GHM_HANDOFF_SIZE", 290000))
+        if state["threshold"] <= size:
+            return 1, rows + [f"CLASH      compaction at {state['threshold']:,} comes before cache.handoff's {size:,}"]
+        rows.append(f"handoff    at {size:,}, before compaction at {state['threshold']:,}")
+    return 0, rows
 
 
 def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
@@ -261,6 +381,8 @@ def selftest() -> int:
     bad, tmp = [], Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"
     repo.mkdir()
+    bare = tmp / "not-git"
+    bare.mkdir()
     for kind, family, piece in [("kits", "a", "a.base"), ("guards", "b", "b.base"), ("kits", "twin", "c.base"), ("guards", "twin", "c.base")]:
         folder = root / kind / family / piece
         folder.mkdir(parents=True)
@@ -272,6 +394,12 @@ def selftest() -> int:
                                     "two": {"pieces": ["a.base"], "env": {"Y": "9", "Z": "3"}, "workflow": ["TWO"]},
                                     "gap": {"pieces": ["a.base", "nope.base"], "env": {"Q": "1"}, "workflow": ["GAP"]},
                                     "dup": {"pieces": ["c.base"], "env": {}, "workflow": ["DUP"]}}
+    try:
+        apply("one", bare, root)
+        bad.append("a folder that is no git repository was given the preset")
+    except SystemExit:
+        bad += ["a refused non-git folder was changed"] * any(bare.iterdir())
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
     (repo / ".claude").mkdir()
     (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}, "model": "mine"}', encoding="utf-8")
     apply("one", repo, root)
@@ -356,7 +484,36 @@ def selftest() -> int:
                                    {"needs": "hand:type a skill", "how": "/x"}]}, repo, home)
     bad += ["`outside` judged a plugin or a step by hand wrongly: " + "; ".join(checked)] * (
         [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
+    bad += ["compacts_at() is not the threshold seen live"] * ([compacts_at(100000), compacts_at(300000), compacts_at(300000, 92), compacts_at(300000, 70)]
+                                                               != [67000, 267000, 257600, 196000])
+    clash = {"pieces": ["cache.handoff"], "settings": {"autoCompactWindow": 60000}, "env": {}}   # compacts at 27,000
+    bad += ["a window of 60000 with cache.handoff was not called a clash"] * (not handoff_first(clash))
+    bad += ["a window of 300000 with cache.handoff was called a clash (the handoff moves to 217,600)"] * bool(
+        handoff_first({**clash, "settings": {"autoCompactWindow": 300000}}))
+    stream = "\n".join(json.dumps(e) for e in [
+        {"type": "system", "subtype": "hook_started", "hook_event": "SessionStart"},
+        {"type": "system", "subtype": "init", "output_style": "Concise", "tools": ["Read"] * 16, "mcp_servers": [], "claude_code_version": "2"},
+        {"type": "autocompact_state", "value": {"enabled": True, "effective_window": 280000, "threshold": 257600, "source": "settings"}},
+        {"type": "assistant", "message": {"usage": {"input_tokens": 2, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 900}}},
+        {"type": "result", "total_cost_usd": 0.002}])
+    (repo / ".claude" / "hooks").mkdir(exist_ok=True)
+    (repo / ".claude" / "hooks" / "idle_handoff.py").write_text("def limit(repo):\n    return 270000\n", encoding="utf-8")
+    code, rows = live(repo, run=lambda: stream)
+    bad += ["live did not read the session, or missed the clash: " + "; ".join(rows)] * (
+        code != 1 or not any("257,600" in row and "source settings" in row for row in rows)
+        or not any(row.startswith("prefix") and "1,002" in row for row in rows) or not any("SessionStart" in row for row in rows))
+    code, rows = live(repo, run=lambda: stream.replace("257600", "349600"))
+    bad += ["live called a threshold above the handoff's size a clash"] * (code != 0)
+    (repo / ".claude" / "settings.json").write_text('{"outputStyle": "Explanatory"}', encoding="utf-8")
+    code, rows = live(repo, run=lambda: stream.replace("257600", "349600"))
+    bad += ["live did not say a settings file the CLI dropped"] * (code != 1 or not rows[-1].startswith("IGNORED"))
+    (repo / ".claude" / "settings.json").unlink()
+    (repo / ".claude" / "settings.local.json").write_text('{"autoCompactWindow": 400000}', encoding="utf-8")
+    code, rows = live(repo, run=lambda: stream.replace('"settings"', '"model-default"'))
+    bad += ["live did not say a window the CLI dropped"] * (code != 1 or "autoCompactWindow 400000" not in rows[-1])
+    (repo / ".claude" / "settings.local.json").unlink()
     for name, preset in real.items():
+        bad += [f"{name}: {handoff_first(preset)}"] * bool(handoff_first(preset))
         size = len("\n".join(preset["workflow"]).encode())
         bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
@@ -445,6 +602,10 @@ if __name__ == "__main__":
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
         print("\n".join(apply(args[1], Path(args[2]))))
+    elif args[:1] == ["live"] and len(args) == 2:
+        code, rows = live(Path(args[1]))
+        print("\n".join(rows))
+        sys.exit(code)
     elif args[:1] == ["restore"] and len(args) == 2:
         print(restore(Path(args[1])) or "nothing to put back")
     else:

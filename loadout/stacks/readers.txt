@@ -1,0 +1,4 @@
+# Helpers that start small: subagents told the card index once, and two helper types whose start is a short tool
+# list (lean-reader reads, lean-worker edits), each returning a card, not the files. Stacks on anything.
+kits/limit/subagents/subagents.base
+kits/limit/subagents/subagents.lean
