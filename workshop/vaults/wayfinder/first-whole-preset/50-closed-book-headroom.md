@@ -18,7 +18,7 @@ shape where bare haiku is wrong on 15-40% of questions for a fair reason. Shapes
 | (b) closed book: same questions, Bash and PowerShell denied by the sheet's `settings`, answer written to `answer.txt` | **killed** | `sheets-headroom-closed.toml`: bare haiku 25 of 25 right; `sheets-lists-closed.toml`: 25 of 25 right; 0 misses in 50 (0%) |
 | (c) answer budgets (turn or tool-call limit) | **killed before building** | benchGHM fixes `--max-turns` (200 for build work, 20 for a question; `exam_ask`); a sheet cannot set it, and the task forbids editing benchGHM.py |
 | (a) prose and join questions with code keys | **killed before paying** | see below: no structured field to key on, and the tickets sit in the folder every sheet here hides |
-| `--close` in `workshop/bench/sheetsGHM.py` | done | selftest 22 of 22 ok (2 new checks); 3 mutations each fail it |
+| `--close` in `workshop/bench/sheetsGHM.py` | done | selftest 24 of 24 ok (6 checks for closed book and `--close`, 2 of them new since the second reader); 10 mutations each fail it (see Second reader) |
 | Paid spend | | $0.6456 list of the $3 cap, 50 rows, haiku, arm bare |
 
 Same 25 questions a sheet, open (ticket 42 rows) against closed (this ticket):
@@ -63,7 +63,8 @@ Result:
   python; it needed only Grep and Read, and it used them well. Ticket 42's guess (the traps never fired because
   haiku scripted) is wrong: with scripting gone the traps still did not fire.
 - The closed keys are sound: each kept question's closed key passed the right answer and failed a wrong one and no
-  file (`closed_holds`), 82 of 82.
+  file (`closed_holds`), 82 of 82. `close_sheet` keeps a question only on that verdict; since the second reader the
+  selftest proves the guard refuses a key a wrong answer passes and one no file passes (it did not before).
 
 Lead (not a result):
 - Closed book costs about twice as much as open on the same questions (headroom $0.3616 against $0.1402, lists
@@ -92,10 +93,40 @@ shape (c). (a) costs nothing more; (b) costs a benchGHM change and about $0.4 a 
 - `workshop/vaults/wayfinder/first-whole-preset/base.txt`: two pin lines, the open sheets' base `4aa7bbe4`
 - `workshop/bench/usage.txt`: the bench's 50 rows
 
-Mutations of the `--close` checks, each in a scratch copy outside the repo, each failing the selftest:
-1. a question whose key proves no answer is not dropped: "--close: a question whose key proves no answer..." FAILS
-2. the closed twin drops the sheet's `settings` line: "--close: the open hard sheet closed after the fact..." FAILS
-3. the closed twin keeps the open ask (no closed-book words): the same check FAILS
+Mutations, each in a scratch copy of the code outside the repo (the second reader's `mut.py`), each failing the
+selftest after the fixes below: M1 no wrong-answer check in `closed_holds`; M2 no no-file check; M3 the truth from
+the first line the key prints, not the last; M4 the sheet's folder not left out of the copy; M5 base.txt ignored;
+M6 the ask no longer names `answer.txt`; M7 numbers compared as strings; M8 the answer from the file's first line,
+not its last; M9 `close_sheet` keeps a question that fails `closed_holds`; M10 no lead-in strip. Before the fixes
+M1-M6, M8 and M9 survived.
+
+## Second reader
+
+A skeptic planted mutants in a copy of the commit and found three holes in the selftest. Each reproduced: on a
+`git archive` of commit 94606a32, `mut.py` printed SURVIVED for M1, M2, M4, M5, M6 and M9 (and M3 and M8, not
+listed by the reader), with the selftest at 22 of 22.
+
+1. `closed_holds`' wrong-answer and no-file guards, and `close_sheet` dropping a question that fails them, were not
+   tested (M1, M2, M9). Fixed: a check runs `closed_holds` on two hand-made keys, one that exits 0 before the grade
+   (verdict "closed: a wrong answer passes") and one that exits 0 when `answer.txt` is missing ("closed: no answer
+   passes"), and on a sound key that prints twice (kept; this also catches M3). Both bad keys are added to the sheet
+   `--close` runs on, and the check asserts the exact `dropped` map: the bent pick "no key", the two bad keys with
+   their verdicts, and every other id kept in order.
+2. Nothing checked that the closed ask names the answer file (M6). Fixed: the stand-in session now writes where the
+   ask tells it (the file named after "as the only line of a new file"), so an ask without the file name scores 0;
+   and the closed-sheet check asserts every ask holds `` `answer.txt` `` and "(Bash and PowerShell are off)". A
+   two-line answer form also checks that the last line is graded (M8).
+3. `close_sheet`'s base and hidden-folder paths were never reached (M4, M5). Fixed: the `--close` drop test now runs
+   on a git copy of the made-up repo. Commit A holds the sheet in `sheets/`, with `sheets/hold.py` defining
+   `ghost_maker`; commit B (HEAD) adds `pkg/ghost.py` defining it too; `sheets/base.txt` pins A. The check asserts
+   ghost_maker reads "none" through `close_sheet` (base A, folder left out) and "pkg/ghost.py" in a copy of HEAD,
+   and that every kept answer equals the one read from the made-up repo itself. To see the answers, `close_sheet`
+   now also returns `truth` (each question's answer in its copy); the sheet it writes is unchanged.
+
+After the fixes: selftest 24 of 24 ok (`python -B workshop/bench/sheetsGHM.py --selftest`), and all 10 mutants of
+`mut.py` fail it. Re-closing the real headroom sheet with the fixed code printed `kept 42, dropped 0`, label
+`ace02f5cf631`, a file byte for byte the committed `sheets-headroom-closed.toml` (`cmp`); the reader did the same
+for the lists sheet.
 
 ## Not verified
 

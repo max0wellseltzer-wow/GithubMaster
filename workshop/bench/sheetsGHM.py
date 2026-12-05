@@ -575,7 +575,8 @@ def close_sheet(repo: Path, opened: Path, out: Path, workers: int = 3) -> dict:
     """The closed-book twin of a sheet already written (`--close`): the same questions, ids and order, each made
     closed() and kept only when its key computes an answer and closed_holds, in a copy made as the exam makes it
     (the sheet's base from base.txt, its folder left out). Far cheaper than generate(book=True): no candidate is drawn
-    again. Writes `out` (its header says which sheet it closes) and returns {"kept", "dropped", "_label"}."""
+    again. Writes `out` (its header says which sheet it closes) and returns {"kept", "dropped", "truth", "_label"}:
+    `truth` is each question's answer in the copy, so a caller can see which commit and which files it was read from."""
     from concurrent.futures import ThreadPoolExecutor
     import queue
     text = opened.read_text(encoding="utf-8")
@@ -597,15 +598,15 @@ def close_sheet(repo: Path, opened: Path, out: Path, workers: int = 3) -> dict:
             try:
                 truth = exam_truth(copy, q, {})
                 if truth is None:
-                    return q["id"], None, "no key"
+                    return q["id"], None, "no key", None
                 cand = closed({"ask": q["ask"], "key": q["key"], "pick": q["pick"], "expected": truth})
-                return q["id"], cand, closed_holds(cand, copy)
+                return q["id"], cand, closed_holds(cand, copy), truth
             finally:
                 copies.put(copy)
         with ThreadPoolExecutor(max(1, workers)) as pool:
             done = list(pool.map(one, sheet.get("q") or []))
     body, dropped = [], {}
-    for qid, cand, verdict in done:
+    for qid, cand, verdict, _ in done:
         if verdict != "kept":
             dropped[qid] = verdict
             continue
@@ -615,7 +616,7 @@ def close_sheet(repo: Path, opened: Path, out: Path, workers: int = 3) -> dict:
                     f"work and the answer goes in {ANSWER}.", CLOSED_TOML, ""] + body
     result = "\n".join(lines)
     out.write_text(result, encoding="utf-8", newline="\n")
-    return {"kept": len(done) - len(dropped), "dropped": dropped,
+    return {"kept": len(done) - len(dropped), "dropped": dropped, "truth": {qid: truth for qid, _, _, truth in done},
             "_label": f"{out.name} {hashlib.sha256(result.encode()).hexdigest()[:12]}"}
 
 
@@ -867,28 +868,32 @@ def selftest() -> bool:
         generate(repo, shut / "closed.toml", 42, 30, 16, (), HARD_KINDS, True)
         sheet = benchGHM.sheet_of(shut / "closed.toml", (shut / "closed.toml").read_text(encoding="utf-8"))
         truth = {q["ask"] + CLOSED_ASK: exam_truth(copy, q, {}) for q in asked}
-        checks.append(("closed: the same questions as the open sheet of that seed, each build work, Bash denied",
+        checks.append(("closed: the same questions as the open sheet of that seed, each build work, Bash denied, each ask "
+                       f"saying so and naming `{ANSWER}`",
                        [q["id"] for q in sheet.get("q", [])] == [q["id"] for q in asked] and all(q.get("build") for q in sheet["q"])
+                       and all(f"`{ANSWER}`" in q["ask"] and "(Bash and PowerShell are off)" in q["ask"] for q in sheet["q"])
                        and set(truth) == {q["ask"] for q in sheet["q"]} and sheet.get("settings") == CLOSED_SETTINGS))
         given, said = [], {}
 
         def sit(work: Path, ask: str, model: str = "", sources: str = "", build=False, **how) -> dict:   # a session that writes
-            given.append(how.get("settings"))
-            if said["form"] is not None:
-                (work / ANSWER).write_text(said["form"].format(truth[ask]) + "\n", encoding="utf-8")
+            given.append(how.get("settings"))  # where the ask says to write, as a model would: no file named, none written
+            told = re.search(r"as the only line of a new file `([^`]+)` at the repo root", ask)
+            if said["form"] is not None and told:
+                (work / told.group(1)).write_text(said["form"].format(truth[ask]) + "\n", encoding="utf-8")
             return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
         scores = {}
-        for form in ("{}", "Answer: `{}`.", "{}9", "about {} of them", None):
+        for form in ("{}", "Answer: `{}`.", "{}9", "about {} of them", "{0}9\n{0}", None):
             said["form"] = form
             record = shut / f"record-{len(scores)}.txt"
             benchGHM.exam(repo, sheet, "none", record, ask=sit, quiet=True)
             scores[form] = record.read_text(encoding="utf-8").split(" | ")[3]
         n, counts = len(sheet.get("q", [])), sum(str(t).isdigit() for t in truth.values())
-        checks.append((f"closed: graded by the bench, the truth passes {n} of {n}, said with a lead-in too; words around it "
+        checks.append((f"closed: graded by the bench, the truth passes {n} of {n}, said with a lead-in too or as the last of two lines; words around it "
                        f"pass only a number ({counts}), as exam_grade has it; a wrong answer and no file pass none (got {scores})",
                        0 < counts < n and scores == {"{}": f"{n}/{n} right", "Answer: `{}`.": f"{n}/{n} right", "{}9": f"0/{n} right",
-                                                     "about {} of them": f"{counts}/{n} right", None: f"0/{n} right"}
-                       and given == [CLOSED_SETTINGS] * (5 * n)))
+                                                     "about {} of them": f"{counts}/{n} right", "{0}9\n{0}": f"{n}/{n} right",
+                                                     None: f"0/{n} right"}
+                       and given == [CLOSED_SETTINGS] * (6 * n)))
         # --close: an open sheet already written gives the same closed questions as the closed generate of its seed.
         twin = close_sheet(repo, hard, shut / "twin.toml", workers=2)
         made = tomllib.loads((shut / "twin.toml").read_text(encoding="utf-8"))
@@ -897,12 +902,46 @@ def selftest() -> bool:
                        not twin["dropped"] and made.get("settings") == CLOSED_SETTINGS
                        and [{k: q.get(k) for k in ("id", "ask", "build", "key", "pick")} for q in made["q"]]
                        == [{k: q.get(k) for k in ("id", "ask", "build", "key", "pick")} for q in sheet["q"]]))
-        bent = hard.read_text(encoding="utf-8").replace('pick = "^n ', 'pick = "^nope ', 1)
-        (shut / "bent.toml").write_text(bent, encoding="utf-8")
-        refused = close_sheet(repo, shut / "bent.toml", shut / "bent-closed.toml", workers=2)
-        checks.append((f"--close: a question whose key proves no answer is dropped, not closed ({refused['dropped']})",
-                       len(refused["dropped"]) == 1 and set(refused["dropped"].values()) == {"no key"}
-                       and refused["kept"] == twin["kept"] - 1))
+        # closed_holds, on two hand-made keys (a key's code ends in a new line, as every drawn key's does): one ends before the grade (any answer passes), one passes with no file.
+        loose = {"ask": "a", "key": key_of("print('n', 3)\nraise SystemExit(0)\n"), "pick": "^n (.+)$", "expected": "3"}
+        blind = {**loose, "key": key_of("print('n', 3)\nimport os\nif not os.path.exists('answer.txt'):\n    raise SystemExit(0)\n")}
+        holds = [closed_holds(closed(c), copy) for c in (loose, blind, {**loose, "key": key_of("print('n', 9)\nprint('n', 3)\n")})]
+        checks.append((f"closed_holds refuses a key a wrong answer passes and one no file passes, keeps a sound one that prints twice and means the last ({holds})",
+                       holds == ["closed: a wrong answer passes", "closed: no answer passes", "kept"]))
+        # --close on a repo with history: the sheet's folder pins commit A in base.txt and holds a def of ghost_maker;
+        # commit B (HEAD) adds pkg/ghost.py with another. Read at A with the folder left out, ghost_maker is still none.
+        # The sheet is the open hard sheet with one pick bent (its key proves no answer) and the two keys above added.
+        based = Path(tmp, "based")
+        shutil.copytree(repo, based)
+        (based / "sheets").mkdir()
+        (based / "sheets" / "hold.py").write_text("def ghost_maker(x):\n    return x\n", encoding="utf-8")
+        bent = hard.read_text(encoding="utf-8").replace('pick = "^n ', 'pick = "^nope ', 1) + "".join(
+            f"\n[[q]]\nid = {json.dumps(qid)}\nask = {json.dumps(c['ask'])}\nkey = {json.dumps(c['key'])}\npick = {json.dumps(c['pick'])}\n"
+            for qid, c in (("loose-1", loose), ("blind-1", blind)))
+        (based / "sheets" / "open.toml").write_text(bent, encoding="utf-8")
+        git = ["git", "-c", "user.name=sheets", "-c", "user.email=sheets@localhost"]
+        subprocess.run(["git", "add", "-A"], cwd=based, check=True, capture_output=True)
+        subprocess.run(git + ["commit", "-q", "--no-verify", "-m", "A"], cwd=based, check=True, capture_output=True)
+        first = subprocess.run(["git", "rev-parse", "HEAD"], cwd=based, capture_output=True, text=True).stdout.strip()
+        (based / "sheets" / "base.txt").write_text(f"open.toml = {first}\n", encoding="utf-8")
+        (based / "pkg" / "ghost.py").write_text("def ghost_maker(x):\n    return x\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=based, check=True, capture_output=True)
+        subprocess.run(git + ["commit", "-q", "--no-verify", "-m", "B"], cwd=based, check=True, capture_output=True)
+        refused = close_sheet(based, based / "sheets" / "open.toml", shut / "bent-closed.toml", workers=2)
+        bent_id = next(q["id"] for q in benchGHM.sheet_of(based / "sheets" / "open.toml", bent)["q"] if q["pick"].startswith("^nope "))
+        checks.append((f"--close: a question whose key proves no answer, one a wrong answer passes and one no file passes "
+                       f"are dropped, not closed ({refused['dropped']})",
+                       refused["dropped"] == {bent_id: "no key", "loose-1": "closed: a wrong answer passes",
+                                              "blind-1": "closed: no answer passes"}
+                       and refused["kept"] == twin["kept"] - 1
+                       and [q["id"] for q in tomllib.loads((shut / "bent-closed.toml").read_text(encoding="utf-8"))["q"]]
+                       == [q["id"] for q in asked if q["id"] != bent_id]))
+        ghost = next(q for q in asked if "`ghost_maker`" in q["ask"])
+        now = exam_truth(copy_for_bare_arm(based, ("sheets/",), Path(tmp, "now")), ghost, {})
+        checks.append((f"--close: each answer is read at the base in base.txt with the sheet's folder left out (ghost_maker: "
+                       f"{refused['truth'].get(ghost['id'])} at the base, {now} at HEAD)",
+                       now == "pkg/ghost.py" and refused["truth"][ghost["id"]] == "none"
+                       and all(refused["truth"][q["id"]] == exam_truth(copy, q, {}) for q in asked if q["id"] != bent_id)))
     for name, ok in checks:
         print(("ok   " if ok else "FAIL ") + name)
     return all(ok for _, ok in checks)
