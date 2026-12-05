@@ -23,6 +23,7 @@ Safe to run again.
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -80,6 +81,7 @@ def quiet(repo: Path, tool: Path, log: Path) -> list:
 
 def selftest() -> int:
     import tempfile
+    os.environ["GHM_CUT_FILE"] = os.devnull     # this piece is on cut.txt (Max, 2026-12-05); its own test wires it on purpose
     bad, repo = [], Path(tempfile.mkdtemp())
     subprocess.run(["git", "init", "-q"], cwd=repo)
     tool = install(repo)

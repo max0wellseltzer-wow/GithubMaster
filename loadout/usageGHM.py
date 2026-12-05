@@ -5,6 +5,7 @@ only: no hook, no model, nothing written anywhere.
     python <GithubMaster>/loadout/usageGHM.py <repo> --last 40
     python <GithubMaster>/loadout/usageGHM.py <repo> --week       # one row per week instead of per session
     python <GithubMaster>/loadout/usageGHM.py <repo> --anatomy [<session id>]    # one session: where its context came from
+    python <GithubMaster>/loadout/usageGHM.py <repo> --replies    # the owner's replies a session could have prevented
     python <GithubMaster>/loadout/usageGHM.py --selftest
 
 Why it exists. People misjudge their own time: METR's developers felt 20% faster with AI and measured 19% slower
@@ -191,6 +192,66 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
             row["helper_tokens"] += sum(num(usage.get(key)) for key in
                                         ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
     return row
+
+
+REPLY_KINDS = [   # (kind, pattern) on the reply's first 400 characters, lower-cased; the first match wins
+    ("frustration", r"\bwtf\b|\bffs\b|what the (hell|fuck)|\bugh\b|!!|\bseriously\b|come on\b|\bstupid\b|\bgoofy\b|\bdumb"),
+    ("correction", r"^(no|nope|wrong|not that|stop|don'?t|undo|revert)\b|\bi said\b|\bi told you\b|\bnot what i\b|"
+                   r"\bthat'?s not\b|\byou (didn'?t|forgot|missed|ignored)\b|\bwhy did you\b|\bwho told you\b"),
+    ("repeat", r"\bagain\b|\balready (said|told|asked|have)\b|\bas i said\b"),
+    ("clarification", r"\bi mean[t]?\b|\bwhat i mean\b|\bto clarify\b|\bi was asking\b|\bthe point is\b|\bis that clear\b"),
+]
+LOGISH = re.compile(r"^\s*(at |file |traceback|error|warning|exit \d|[a-z]:\\|/home/|create mode|\$ |ps |>>>)|exit code \d|\.py:\d+")
+
+
+def reply_kind(text: str, before: str) -> str:
+    """Why the owner had to write this: resend, paste, frustration, correction, repeat, clarification, or ''."""
+    low = text.strip().lower()
+    if before and low == before.strip().lower():
+        return "resend"                      # the same words at once: the first try was lost or blocked
+    lines = [line for line in low.splitlines() if line.strip()]
+    if len(lines) >= 3 and sum(1 for line in lines if LOGISH.search(line)) >= max(3, len(lines) // 3):
+        return "paste"                       # output a session could have read itself
+    if not before or len(low) > 1200:        # the opening task, or a written-out prompt
+        return ""
+    return next((name for name, pattern in REPLY_KINDS if re.search(pattern, low[:400])), "")
+
+
+def replies(path: Path) -> list[dict]:
+    """The owner's typed replies that a session could have prevented, each with the tokens of the work it started
+    (fresh input, cache writes and output, plus a tenth of cache reads: what preventing it would have saved)."""
+    out, before, cur = [], "", None
+    for item in read_jsonl(path)[0]:
+        message = item.get("message") if isinstance(item.get("message"), dict) else {}
+        if item.get("isSidechain") or item.get("isMeta"):
+            continue
+        if item.get("type") == "user":
+            content = message.get("content")
+            if isinstance(content, list) and any(isinstance(p, dict) and p.get("type") == "tool_result" for p in content):
+                continue
+            text = message_text(content)
+            if not text.strip() or text.lstrip().startswith(("<", "[Request interrupted", "Caveat:")):
+                continue
+            kind = reply_kind(text, before)
+            cur = {"at": item.get("timestamp", "")[:16], "kind": kind, "text": " ".join(text.split())[:160], "cost": 0} if kind else None
+            out += [cur] if cur else []
+            before = text
+        elif item.get("type") == "assistant" and cur and isinstance(message.get("usage"), dict):
+            u = message["usage"]
+            cur["cost"] += num(u.get("input_tokens")) + num(u.get("cache_creation_input_tokens")) + num(u.get("output_tokens")) \
+                + num(u.get("cache_read_input_tokens")) // 10
+    return out
+
+
+def replies_lines(paths: list[Path]) -> list[str]:
+    said, total = [], {}
+    for path in paths:
+        for reply in replies(path):
+            said.append(f"{path.stem[:8]} {reply['at']} {reply['kind']:13} {k(reply['cost']):>6}  {reply['text']}")
+            n, cost = total.get(reply["kind"], (0, 0))
+            total[reply["kind"]] = (n + 1, cost + reply["cost"])
+    return said + ["", "by kind (tokens of the work each started):"] + [
+        f"  {kind:13} {n:4}  {k(cost)}" for kind, (n, cost) in sorted(total.items(), key=lambda kv: -kv[1][1])]
 
 
 def rows_for(repo: Path) -> list[dict]:
@@ -474,8 +535,13 @@ def main() -> int:
     ap.add_argument("--week", action="store_true", help="one row per week")
     ap.add_argument("--anatomy", nargs="?", const="", metavar="SESSION",
                     help="where one session's context came from (the newest, or the one whose id starts with SESSION)")
+    ap.add_argument("--replies", action="store_true", help="the owner's replies a session could have prevented")
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
+    if a.replies:
+        print("\n".join(replies_lines(sorted((p for folder in held_by(repo)[1] for p in folder.glob("*.jsonl")),
+                                             key=lambda p: p.stat().st_mtime)[-a.last:])))
+        return 0
     rows = rows_for(repo)
     if not rows:
         print(f"No Claude Code transcripts found for {repo.as_posix()}, its worktrees or any folder above it.")

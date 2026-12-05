@@ -101,10 +101,47 @@ def name_owner(name: str) -> str:
     return name
 
 
+CUT_FILE = Path(__file__).resolve().parent / "cut.txt"
+
+
+def cuts(path: Path | None = None) -> list:
+    """cut.txt as (event or "*", [words]) pairs: hooks Max cut, which no installer may write back.
+    GHM_CUT_FILE names another file (a selftest that wires a cut hook on purpose sets it to os.devnull)."""
+    path, rows = Path(path or os.environ.get("GHM_CUT_FILE") or CUT_FILE), []
+    for line in (path.read_text(encoding="utf-8").splitlines() if path.is_file() else []):
+        words = line.split("#")[0].split()
+        if len(words) > 1:
+            rows.append((words[0], words[1:]))
+    return rows
+
+
+def drop_cut(settings: dict, rows: list | None = None) -> list:
+    """Remove every hook cut.txt names from `settings`, in place; return what went, as "event: command"."""
+    rows, gone = cuts() if rows is None else rows, []
+    for event, groups in list((settings.get("hooks") or {}).items()):
+        for group in groups:
+            keep = []
+            for hook in group.get("hooks", []):
+                command = hook.get("command", "")
+                if any(want in ("*", event) and all(word in command for word in words) for want, words in rows):
+                    gone.append(f"{event}: {command}")
+                else:
+                    keep.append(hook)
+            group["hooks"] = keep
+        settings["hooks"][event] = [group for group in groups if group.get("hooks")]
+        if not settings["hooks"][event]:
+            del settings["hooks"][event]
+    if "hooks" in settings and not settings["hooks"] and gone:
+        del settings["hooks"]
+    return gone
+
+
 def save(target: Path, settings: dict) -> None:
     """Write the settings whole beside the file, then swap it in: a session starting meanwhile never reads
     half a file. A settings file is read as utf-8-sig, so one PowerShell saved with a mark still parses;
     one that does not parse raises here in the installer, and is never written over."""
+    for line in drop_cut(settings):          # a cut Max approved stays cut, whatever stack is applied again
+        print(f"cut.txt: not written back: {line}", file=sys.stderr)
     target.parent.mkdir(parents=True, exist_ok=True)
     whole = target.with_name(target.name + ".tmp")
     whole.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
@@ -629,6 +666,18 @@ def selftest() -> int:
                     problems.append(f"repo_arg refused {args} without the usage lines: {stop}")
         if absent.parent.exists():
             problems.append("repo_arg made a folder for a path it refused")
+    with tempfile.TemporaryDirectory() as tmp:         # a cut hook is never written back; its neighbours stay
+        sample = {"hooks": {"SessionStart": [{"hooks": [{"command": 'python "x/readyGHM.py" --start "r"'}]},
+                                             {"hooks": [{"command": 'python "x/memory.py" --start'}, {"command": "python keep.py"}]}],
+                            "Stop": [{"hooks": [{"command": 'python "x/hooks/decider.py"'}]},
+                                     {"hooks": [{"command": 'python "x/hooks/stop_decider.py"'}]}],
+                            "PreToolUse": [{"matcher": "Edit", "hooks": [{"command": 'python "x/memory.py"'}]}]}}
+        save(Path(tmp) / "settings.json", sample)
+        left = json.loads((Path(tmp) / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        if left != {"SessionStart": [{"hooks": [{"command": "python keep.py"}]}],
+                    "Stop": [{"hooks": [{"command": 'python "x/hooks/stop_decider.py"'}]}],      # not decider.py
+                    "PreToolUse": [{"matcher": "Edit", "hooks": [{"command": 'python "x/memory.py"'}]}]}:
+            problems.append(f"cut.txt was not honoured on save: {left}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
