@@ -131,7 +131,11 @@ def selftest() -> bool:
         exams, order = Path(tmp) / "exams.txt", []
         exams.write_text("2026-01-01T00:00 | r | m | 1/1 right | x.toml abc | arm a\n"          # before --since
                          "2026-06-01T00:00 | r | m | 1/1 right | other.toml abc | arm a\n"      # another sheet
-                         "2026-06-01T00:00 | r | m | 1/1 right | x.toml abc | arm b\n", encoding="utf-8")
+                         "2026-06-01T00:00 | r | m | 1/1 right | x.toml abc | arm b\n"
+                         # never reached the model: neither counts as a finished run of a
+                         "2026-06-01T00:00 | r | m | 0/1 right | 0 no key | 0 no answer | 0 tokens | x.toml abc | arm a\n"
+                         "2026-06-01T00:00 | r | m | no score | 0 no key | 0 no answer | 1 no run | 9 tokens | x.toml abc"
+                         " | arm a\n", encoding="utf-8")
         def run_one(arm):
             order.append(arm)
             if arm != "broken":
