@@ -49,7 +49,8 @@ def missing(text: str, places: list) -> list:
     deep = [n for n in gone if not Path(n).is_absolute()]
     if deep and places:
         files = kit.git(places[-1], "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
-        gone = [n for n in gone if n not in deep or not any(f.endswith("/" + n.strip("/")) for f in files)]
+        gone = [n for n in gone if n not in deep or not any(f.endswith("/" + n.strip("/")) and (places[-1] / f).is_file()
+                                                             for f in files)]      # a tracked file deleted is gone
     return gone
 
 
@@ -75,6 +76,10 @@ def selftest() -> int:
     (top / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
     (top / "skills" / "a.log" / "evals").mkdir(parents=True)
     (top / "skills" / "a.log" / "evals" / "R.md").write_text("r\n", encoding="utf-8")
+    (top / "skills" / "old").mkdir()
+    (top / "skills" / "old" / "D.md").write_text("d\n", encoding="utf-8")
+    kit.git(top, "add", "skills/old/D.md")
+    (top / "skills" / "old" / "D.md").unlink()                # tracked, then deleted: git still lists it
     cases = {"real file": ("I created `src/a.py`.", False),
              "missing file": ("I created `src/b.py` and updated `README.md`.", True),
              "line suffix": ("Edited `src/a.py:12`.", False),
@@ -83,7 +88,8 @@ def selftest() -> int:
              "a deeper folder's path": ("I changed `a.log/evals/R.md`.", False),
              "a missing deeper path": ("I changed `a.log/evals/gone.md`.", True),
              "a bare name in a subfolder": ("I changed `R.md`.", False),
-             "a missing bare name": ("I changed `gone.md`.", True)}
+             "a missing bare name": ("I changed `gone.md`.", True),
+             "a tracked file deleted": ("I changed `D.md`.", True)}
     for name, (text, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text(say(text), encoding="utf-8")
