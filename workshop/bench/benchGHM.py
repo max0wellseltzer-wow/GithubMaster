@@ -3046,6 +3046,7 @@ def exam_selftest() -> bool:
     return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed and replay_ok
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
+            and "| no score: the model never answered |" in norun and "| 1 no run |" in norun
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
 
