@@ -28,5 +28,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("memory.errors installed")

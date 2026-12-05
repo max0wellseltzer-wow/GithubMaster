@@ -64,8 +64,17 @@ def tree(path: Path) -> ast.Module:
     return TREES[path]
 
 
+NODES: dict = {}                   # each tree is walked once, however many checks look through its nodes
+
+
+def nodes(path: Path) -> list:
+    if path not in NODES:
+        NODES[path] = list(ast.walk(tree(path)))
+    return NODES[path]
+
+
 def start(args: tuple) -> subprocess.Popen:
-    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE,
+    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
 
 
@@ -79,7 +88,7 @@ def ask() -> None:
 def git(*args: str) -> str:
     """git's answer in GithubMaster, from the process faults() started early when it did."""
     run = RUNNING.pop(args, None) or start(args)
-    return run.communicate()[0]
+    return run.communicate(timeout=300)[0]     # git answering a local question; one that waits fails loudly
 
 
 def read(name: str) -> str:
@@ -143,7 +152,7 @@ def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
     ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
-    return [f"{rel(path)} imports {name}" for path in HOOKS for node in ast.walk(tree(path))
+    return [f"{rel(path)} imports {name}" for path in HOOKS for node in nodes(path)
             for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
                          [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
             if name.split(".")[0] not in sys.stdlib_module_names and name.split(".")[0] not in ours]
@@ -207,7 +216,7 @@ def no_cache() -> list:
     """Every hook command runs python with -B, so no __pycache__ is left in a workspace."""
     out = []
     for path in [path for path, text in TEXT.items() if "$CLAUDE_PROJECT_DIR" in text]:   # no other file can hold one
-        for node in ast.walk(tree(path)):
+        for node in nodes(path):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("python ") \
                     and "$CLAUDE_PROJECT_DIR" in node.value and not re.match(r"python (-S )?-B ", node.value):
                 out.append(f"{rel(path)}: `{node.value[:50]}` has no -B")
@@ -392,7 +401,7 @@ def pages() -> dict:
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
         for path in CODE:
-            said = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree(path))
+            said = [ast.get_docstring(node, clean=False) or "" for node in nodes(path)
                     if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
             WORDS[rel(path)] = "\n".join(said)
     return WORDS
@@ -411,7 +420,8 @@ def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
     # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
-    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL, timeout=120)
     common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
     common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
@@ -439,7 +449,7 @@ def retired() -> list:
     code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
     for path in CODE:
         lines = TEXT[path].splitlines()
-        for node in ast.walk(tree(path)):
+        for node in nodes(path):
             if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
                     and ast.get_docstring(node, clean=False) is not None:
                 lines[node.body[0].lineno - 1:node.body[0].end_lineno] = [""] * (node.body[0].end_lineno - node.body[0].lineno + 1)
@@ -498,7 +508,8 @@ def defines(path: Path, name: str) -> bool:
     """A Python file defines the name (a function, class or assignment at any depth); any other file holds the words."""
     if path.suffix != ".py":
         return name in path.read_text(encoding="utf-8", errors="replace")
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
+    found = nodes(path) if path in TEXT else ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace")))
+    for node in found:                 # a code file the checkup already parsed is not parsed again
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
             return True
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
@@ -554,19 +565,71 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, 
           paths, retired, tables, generated, constitution, windows]
 
 
-def faults() -> list[str]:
-    out = []
-    ask()
-    for check in CHECKS:
-        try:
-            out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
-        except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
-            out.append(f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}")
-    return out
+# The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
+# needs no parse and starts first; the rest wait for every file to be parsed once, then share the trees.
+EARLY = ("loads",)
+GROUPS = (("paths", "retired"), ("compiles", "docstring", "stdlib", "no_cache"))
 
+
+def run(check) -> list[str]:
+    try:
+        return [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
+    except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
+        return [f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}"]
+
+
+def fork(group: list) -> tuple:
+    """Run a group of checks in a child process; its lines come back through a pipe. git's answers (RUNNING) are
+    each read by the one check that asked, in whichever process that check runs."""
+    read_end, write_end = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(read_end)
+        try:
+            data = json.dumps({check.__name__: run(check) for check in group}).encode()
+            with os.fdopen(write_end, "wb") as pipe:
+                pipe.write(data)
+        finally:
+            os._exit(0)
+    os.close(write_end)
+    return pid, read_end, group
+
+
+def collect(child: tuple) -> dict:
+    pid, read_end, group = child
+    with os.fdopen(read_end, "rb") as pipe:
+        data = pipe.read()
+    os.waitpid(pid, 0)
+    try:
+        return json.loads(data)
+    except ValueError:                  # a child that died is a fault of each of its checks, never a silent pass
+        return {c.__name__: [f"{c.__name__.strip('_'):11} COULD NOT RUN: its process died"] for c in group}
+
+
+def faults(parallel: bool = True) -> list[str]:
+    """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
+    answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
+    ask()
+    if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
+        return [line for check in CHECKS for line in run(check)]
+    named = {check.__name__: check for check in CHECKS}
+    pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
+    children = [fork(pick(EARLY))]
+    for path in TEXT:                   # parsed once, before the next forks: every process shares the trees
+        try:
+            nodes(path)
+        except (SyntaxError, ValueError, RecursionError):
+            pass                        # compiles reports it
+    children += [fork(pick(group)) for group in GROUPS]
+    taken = set(EARLY).union(*GROUPS)
+    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken}
+    for child in children:
+        found.update(collect(child))
+    return [line for check in CHECKS for line in found[check.__name__]]
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    found = faults()
+    found = faults(parallel="--serial" not in sys.argv)
     print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
-    sys.exit(1 if found else 0)
+    sys.stdout.flush()
+    os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)

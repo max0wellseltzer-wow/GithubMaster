@@ -1,6 +1,7 @@
 """Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner.
 
     python <GithubMaster>/loadout/kits/limit/subagents/subagents.base/install.py <repo>
+    python install.py --selftest
 
 A subagent begins with a blank page. Whatever the workspace's SessionStart hooks print for the session
 (house rules, the map of what exists, what the vault is for, memory, questions for Max) a subagent never
@@ -8,6 +9,8 @@ sees, so it is the instance most likely to build a second copy or decide what wa
 subagent_start.py runs those same hooks when a subagent starts and gives it their output, cut to 4,000
 bytes. It holds no rule of its own, so it stacks on anything and stays right as pieces are added.
 Safe to run again.
+No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the two lines above are
+printed (selftest).
 """
 
 import shutil
@@ -30,6 +33,27 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {"SubagentStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": "echo house rules"}]}]})
+    install(repo)
+    install(repo)
+    hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    starts = [hook["command"] for group in hooks.get("SubagentStart", []) for hook in group["hooks"]]
+    bad += [f"SubagentStart holds {starts} after two installs, not the hook once"] * (starts != [HOOK])
+    bad += ["the repo's own SessionStart hook was lost"] * (len(hooks.get("SessionStart", [])) != 1)
+    bad += ["subagent_start.py was not copied"] * (not (repo / ".claude" / "hooks" / "subagent_start.py").is_file())
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/hooks/
+    for item in bad:
+        print("  " + item)
+    print("SUBAGENTS BASE INSTALL FAILED" if bad else "SUBAGENTS BASE INSTALL OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("subagents.base installed")

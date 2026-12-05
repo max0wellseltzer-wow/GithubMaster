@@ -57,10 +57,11 @@ def selftest() -> int:
     # Every installer calls settings_merge's merge() or kit() (kit() calls merge()). Which of the two has more
     # references moves with the repo: on 2026-11-30, merge() led in the full repo and kit() in a copy with
     # folders hidden (an exam's copy, where the old merge-only check sent a session fixing it for 9 minutes), so the
-    # test asks for the pair, not one name, and the 300-token map must hold the leader.
-    top = [name for _, name, file in entries if file == "loadout/settings_merge.py"][:2]
-    bad += [f"settings_merge's merge and kit, which every installer calls, are not its file's top two: {top}"] * (
-        set(top) != {"merge", "kit"})
+    # test asks for the pair, not one name, and the 300-token map must hold the leader. Since 2026-12-04 every
+    # installer also reads its repo through repo_arg(), so the three of them lead.
+    top = [name for _, name, file in entries if file == "loadout/settings_merge.py"][:3]
+    bad += [f"settings_merge's repo_arg, merge and kit, which every installer calls, are not its file's top three: {top}"] * (
+        set(top) != {"repo_arg", "merge", "kit"})
     bad += ["a name defined in three files or more was ranked"] * bool({"install", "selftest", "main"} & set(names))
     for tokens in (300, 2000):
         text = defs_map.build(G.parent, tokens)

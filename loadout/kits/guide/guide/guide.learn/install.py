@@ -31,6 +31,8 @@ G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any de
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402   repo_arg: a flag or a mistyped path is refused, nothing written
 PAGE = HERE / "SKILL.md"
+sys.path.insert(0, str(HERE.parents[3]))
+import settings_merge  # noqa: E402  repo_folder: a repo that is no folder is refused, not made
 LIMIT = 2600      # bytes: read whole each time /learn is typed
 RUNGS = 7         # 0, a question ... 6, the whole answer
 
@@ -38,7 +40,7 @@ RUNGS = 7         # 0, a question ... 6, the whole answer
 def install(repo: Path) -> Path:
     if not PAGE.is_file():
         raise SystemExit(f"REFUSED: {PAGE} is missing")
-    target = Path(repo).resolve() / ".claude" / "skills" / "learn" / "SKILL.md"
+    target = settings_merge.repo_folder(repo).resolve() / ".claude" / "skills" / "learn" / "SKILL.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(PAGE, target)
     return target
