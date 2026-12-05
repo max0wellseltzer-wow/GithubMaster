@@ -1,0 +1,31 @@
+{
+  "name": "lean-quick",
+  "for": "Race entry (2026-12-05), Max: \"we need githubmaster to load far less and see who wins then\". lean-long cut to what loads nothing at start: tool denies, plugin switch-offs, env limits, skill-listing caps. No SessionStart text (fractal, packet, graphify, rtk), no 1-hour cache (write costs 2x vs 1.25x for 5 minutes), no output style. For short tasks; lean-long stays the preset for long or paused work.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "tools.core",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET lean-quick (nothing is shown at start; these steps are only in .claude/preset.md)",
+    "1. Batch independent reads and commands into one message.",
+    "2. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "leaves_out": "every SessionStart piece (fractal.base, fractal.rules, packet.state, graphify, rtk), trim.pointer, cache.keep, compact.*, subagents.*, run.lean, the 1-hour cache, outputStyle"
+}
