@@ -37,7 +37,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
-Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
+Every `ghm` command, what goes in and what comes out: `CONTRACT.md` (proven by `workshop/bench/surfaceGHM.py`). The code: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
 Claude Code plugin): `apps/README.md`. The commands below run the same tools from a clone of this folder.
 
 ## Do this first
