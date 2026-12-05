@@ -13,7 +13,11 @@ Rules (why, in a line; the safe form is what the selftest checks):
     shlex-split      shlex.split reads backslashes as escapes, so C:\\Users\\max becomes C:Usersmax.
                      Safe: posix=False.
     rename-no-retry  os.replace, os.rename, shutil.move and a one-argument Path.replace/rename raise when another
-                     process holds the file open (Windows will not replace an open file). Safe: inside a try or a loop.
+                     process holds the file open (Windows will not replace an open file). Safe: inside a try that
+                     catches PermissionError (or OSError, Exception, a bare except). A loop alone is not (a loop over
+                     files tries each once), nor a try that catches only other errors. A hit in a hook's file (the
+                     usage lines atop its docstring name a hook event) says so: hooks of one start, or of parallel calls,
+                     run at once, so there two processes can really meet (ticket 49).
     no-encoding      open() in text mode, read_text and write_text without encoding=: Windows reads the locale code
                      page (cp1252), so UTF-8 text comes back wrong or fails. Safe: encoding=, or binary mode.
     print-content    print of file text: a cp1252 stdout raises on characters outside it. Safe: the file calls
@@ -53,7 +57,8 @@ POSIX_PATH = re.compile(r"^/(tmp|home|root|usr|var|etc|opt|Users)(/|$)")
 SUBPROCESS = {"run", "call", "check_call", "check_output", "Popen"}
 RENAME = {"os.replace", "os.rename", "shutil.move"}
 PATH_RENAME = {"replace", "rename"}
-RETRY = (ast.Try, ast.For, ast.While)
+CAUGHT = {"PermissionError", "OSError", "Exception", "BaseException", "IOError", "EnvironmentError"}
+HOOK = re.compile(r"\b(PreToolUse|PostToolUse|SessionStart|UserPromptSubmit|PreCompact|SubagentStop|Stop hook)\b")
 
 
 def dotted(node: ast.AST) -> str:
@@ -95,9 +100,12 @@ def reads_file(node: ast.AST) -> bool:
 
 
 def in_retry(node: ast.AST, parents: dict) -> bool:
+    """True when a try around node (in its body, not its handlers) catches the error Windows raises for a held file."""
     while node in parents:
-        node = parents[node]
-        if isinstance(node, RETRY):
+        node, inner = parents[node], node
+        if isinstance(node, ast.Try) and inner in node.body and any(
+                h.type is None or {dotted(e) for e in (h.type.elts if isinstance(h.type, ast.Tuple) else [h.type])} & CAUGHT
+                for h in node.handlers):
             return True
     return False
 
@@ -110,11 +118,13 @@ def hits_shlex(tree, text, parents):
 
 
 def hits_rename(tree, text, parents):
+    usage = "\n".join((ast.get_docstring(tree) or "").splitlines()[:6])     # the usage lines at the top, not prose below
+    where = " (in a hook: other processes run at once)" if HOOK.search(usage) else ""
     for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         path_style = attr_of(call) in PATH_RENAME and len(call.args) == 1
         if (name in RENAME or path_style) and not in_retry(call, parents):
-            yield call, f"{name or attr_of(call)} with no try or loop around it"
+            yield call, f"{name or attr_of(call)} with no try around it that catches PermissionError{where}"
 
 
 def hits_encoding(tree, text, parents):
@@ -203,6 +213,12 @@ CASES = [
     ("shlex-split", "import shlex\nargs = shlex.split(cmd)\n", "import shlex\nargs = shlex.split(cmd, posix=False)\n"),
     ("rename-no-retry", "import os\nos.replace(a, b)\n",
      "import os\ntry:\n    os.replace(a, b)\nexcept PermissionError:\n    pass\n"),
+    ("rename-no-retry", "import os\nfor a in files:\n    os.replace(a, b)\n",            # a loop over files, not a retry
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except (OSError, ValueError):\n        pass\n"),
+    ("rename-no-retry", "import os\ntry:\n    os.replace(a, b)\nexcept FileNotFoundError:\n    pass\n",
+     "import os\ntry:\n    os.replace(a, b)\nexcept:\n    raise\n"),
+    ("rename-no-retry", "import os\ntry:\n    pass\nexcept OSError:\n    os.replace(a, b)\n",     # in the handler: unguarded
+     "import os\ntry:\n    os.replace(a, b)\nexcept Exception:\n    pass\n"),
     ("no-encoding", "text = open(p).read()\n", "text = open(p, encoding='utf-8').read()\ndata = open(p, 'rb').read()\n"),
     ("print-content", "import sys\nprint(open(p, encoding='utf-8').read())\n",
      "import sys\nsys.stdout.reconfigure(errors='replace')\nprint(open(p, encoding='utf-8').read())\n"),
@@ -274,6 +290,11 @@ def selftest() -> int:
             problems.append(f"{rule} does not fire on its planted example")
         if quiet:
             problems.append(f"{rule} fires on its safe form: {quiet[0]['note']} at line {quiet[0]['line']}")
+    hooked = scan_text('"""PostToolUse hook for Read."""\nimport os\nos.replace(a, b)\n', "hook", ["rename-no-retry"])
+    plain = scan_text('"""A command a person runs.\n\n\n\n\n\nIt is not a PostToolUse hook."""\nimport os\nos.replace(a, b)\n', "cli",
+                      ["rename-no-retry"])
+    if not hooked or "in a hook" not in hooked[0]["note"] or not plain or "in a hook" in plain[0]["note"]:
+        problems.append("rename-no-retry does not say which unretried rename is in a hook's file")
     if set(RULES) != {rule for rule, _, _ in CASES}:
         problems.append("a rule has no planted case, or a case has no rule")
     hits, unread = scan_all()
@@ -281,7 +302,7 @@ def selftest() -> int:
         problems.append("the scan of the repo found nothing at all")
     for p in problems:
         print("FAIL:", p)
-    print(f"wintrapsGHM selftest: {len(CASES)} rules fire on their planted examples and not on the safe forms; "
+    print(f"wintrapsGHM selftest: {len(RULES)} rules fire on their {len(CASES)} planted examples and not on the safe forms; "
           f"the repo scan reads {len(files()) - unread} files")
     return 1 if problems else 0
 
@@ -301,7 +322,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.rule:
         for h in hits:
             print(f"{h['file']}:{h['line']}  {h['note']}\n    {h['code']}")
-        print(f"\n{len(hits)} hits for {a.rule}")
+        print(f"\n{len(hits)} hits for {a.rule}" + (f", {sum('in a hook' in h['note'] for h in hits)} of them in a hook's file"
+                                                    if a.rule == "rename-no-retry" else ""))
         return 0
     by_rule = Counter(h["rule"] for h in hits)
     print(f"{len(hits)} candidate hits in {len({h['file'] for h in hits})} files ({unread} files not read)\n")

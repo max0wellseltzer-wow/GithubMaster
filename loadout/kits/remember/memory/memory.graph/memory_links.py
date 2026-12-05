@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -148,7 +149,14 @@ def write_graph(root: Path, tied: dict[str, list[dict]]) -> int:
     graph["nodes"], graph[edges] = nodes + list(added.values()), links_
     temp = graph_file.with_suffix(".memory.tmp")
     temp.write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
-    os.replace(temp, graph_file)
+    for attempt in range(100):         # Windows refuses the swap while graph_fresh (the same session start) or another
+        try:                           # session's hook reads graph.json (ticket 49): wait it out, as graph_fresh does
+            os.replace(temp, graph_file)
+            break
+        except PermissionError:
+            if attempt == 99:
+                raise                  # always refused: the start hook fails as before, the graph is left as it was
+            time.sleep(0.05)
     os.utime(graph_file, (stamp, stamp))               # still as old as graphify left it: staleness is graph_fresh's call
     return wrote
 
@@ -241,6 +249,33 @@ def selftest() -> int:
     bad += ["the code's own nodes or links were lost"] * (len(saved["nodes"]) - len(ours) != 4 or
                                                          {"source": "core_f", "target": "core", "relation": "contains"} not in saved["links"])
     bad += ["the graph's date moved, so it would look rebuilt"] * ((tmp / GRAPH).stat().st_mtime != 1_000_000)
+    # Windows refuses the swap while graph_fresh, at the same session start, reads graph.json (ticket 49)
+    swap, doze, naps, calls, refuse = os.replace, time.sleep, [], [], [3]
+    def busy(src, dst):
+        calls.append(dst)
+        if len(calls) <= refuse[0]:
+            raise PermissionError(13, "Permission denied")
+        swap(src, dst)
+    os.replace, time.sleep = busy, naps.append
+    try:
+        (tmp / GRAPH).write_text(json.dumps(graph), encoding="utf-8")
+        try:
+            put = write_graph(tmp, tied)
+        except PermissionError:
+            put = -1
+        kept = [n for n in json.loads((tmp / GRAPH).read_text(encoding="utf-8"))["nodes"] if n.get("file_type") == KIND]
+        bad += ["a swap refused 3 times was not taken on the retry"] * (put != first[2] or len(kept) != 2)
+        bad += ["the retry did not wait 0.05 s or more before each try"] * (len(naps) != 3 or min(naps, default=0) < 0.05)
+        (tmp / GRAPH).write_text(json.dumps(graph), encoding="utf-8")
+        calls[:], refuse[0] = [], 10 ** 6
+        try:
+            write_graph(tmp, tied)
+            bad += ["a swap always refused was swallowed: the start would say the graph holds the notes"]
+        except PermissionError:
+            bad += [f"a swap always refused gave up after {len(calls)} tries, not 100"] * (len(calls) != 100)
+        bad += ["a refused swap changed the graph"] * ("memory" in (tmp / GRAPH).read_text(encoding="utf-8"))
+    finally:
+        os.replace, time.sleep = swap, doze
     (tmp / LOCK).write_text("", encoding="utf-8")
     bad += ["the graph was written during a rebuild"] * (write_graph(tmp, tied) != 0)
     long = [{"date": "2026-11-20", "type": "facts", "title": "t" * 80, "path": "memory/x.md", "stale": False}] * 40
