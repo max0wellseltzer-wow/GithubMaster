@@ -52,6 +52,8 @@ PATCHES = {   # file: [(old text, new text)]; every old text must be found
 
 def tracked() -> list[str]:
     out = subprocess.run(["git", "-C", str(GM), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8")
+    if out.returncode != 0:
+        raise SystemExit("REFUSED: git ls-files failed: " + out.stderr.strip()[:120])
     return [n for n in out.stdout.split("\0") if n]
 
 
@@ -59,8 +61,10 @@ def dropped_skills(names: list[str]) -> set[str]:
     """A skill folder is dropped when a file in it names workshop/bench: its steps run the bench, which is not here."""
     out = set()
     for name in names:
-        if name.startswith("loadout/skills/") and "workshop/bench" in (GM / name).read_text(encoding="utf-8", errors="ignore"):
-            out.add(name.rsplit("/", 1)[0] + "/")
+        folder = name.rsplit("/", 1)[0] + "/"
+        if name.startswith("loadout/skills/") and folder != "loadout/skills/" and (GM / name).stat().st_size < 1_000_000 \
+                and "workshop/bench" in (GM / name).read_text(encoding="utf-8", errors="ignore"):
+            out.add(folder)
     return out
 
 
@@ -69,7 +73,7 @@ def build(dest: Path) -> list[str]:
         raise SystemExit(f"REFUSED: {dest} is not empty")
     names = tracked()
     gone = tuple(DROP_DIRS) + tuple(dropped_skills([n for n in names if (GM / n).is_file()]))
-    kept = [n for n in names if (GM / n).is_file() and n not in DROP_FILES and not n.startswith(gone) and "/evals/" not in n and "/eval/" not in n]
+    kept = [n for n in names if (GM / n).is_file() and n not in DROP_FILES and not n.startswith(gone) and "/evals/" not in "/" + n and "/eval/" not in "/" + n]
     for name in kept:
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(GM / name, dest / name)
@@ -96,6 +100,8 @@ def build(dest: Path) -> list[str]:
 def check(folder: Path) -> list[str]:
     bad = []
     stacks = sorted(p.stem for p in (folder / "loadout" / "stacks").glob("*.txt"))
+    if not stacks:
+        return [f"{folder} has no stacks: not a pocket"]
     with tempfile.TemporaryDirectory() as tmp:
         for stack in stacks:
             run = subprocess.run([sys.executable, "-B", str(folder / "loadout" / "applyGHM.py"), tmp, stack, "--plan"],
@@ -122,6 +128,8 @@ def selftest() -> int:
         bad += ["bench is in the pocket"] * (dest / "workshop" / "bench").exists()
         bad += ["no README.md in the pocket"] * (not (dest / "README.md").is_file())
         bad += check(dest)
+        bad += ["memory/ is in the pocket"] * (dest / "memory").exists()
+        bad += ["check passed an empty folder"] * (not check(Path(tmp) / "empty"))
         try:
             build(dest)
             bad.append("a second build into a full folder was not refused")
