@@ -147,12 +147,14 @@ def swallowed(ev: dict, err: BaseException) -> None:
 def git(top, *args: str, given: dict | None = None) -> str:
     """git run in `top`. Every GIT_* variable is dropped: git exports its index, folder, author and date to its own
     hooks, so from pre-commit a selftest's sandbox would reach the real repo. The folder alone decides. `given`
-    adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
-    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
+    adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...}). "" on any failure, and a word
+    or a folder the system cannot be handed is one: Python raises ValueError for a zero byte in either, which was
+    not caught, so "any failure" had been proven for the failures tried (attack round 18)."""
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given if isinstance(given, dict) else {})}
     try:
         return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
         return ""
 
 
@@ -163,7 +165,7 @@ def git_path(top, *args: str) -> str:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
         return named(subprocess.run(["git", *args], cwd=str(top), capture_output=True, timeout=60, env=env).stdout)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):      # a zero byte in the folder or a word: git()
         return ""
 
 
@@ -176,7 +178,7 @@ def gh(args: list) -> str:
     try:
         done = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=15)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):      # a zero byte in a word too: git()
         return ""
     return done.stdout if done.returncode == 0 else ""
 
@@ -200,9 +202,24 @@ def named(answer: bytes) -> str:
         return answer.decode("utf-8", "replace")
 
 
+def _folder(text) -> str:
+    """`text` where it can be a folder's name, else "": text of 1 to MAX_PATH characters with no zero byte."""
+    return text if isinstance(text, str) and 0 < len(text) <= MAX_PATH and "\0" not in text else ""
+
+
 def root(ev: dict) -> Path:
-    """The checkout the session works in: a worktree's own folder, not the main checkout's."""
-    start = Path(ev.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    """The checkout the session works in: a worktree's own folder, not the main checkout's. An event's cwd that
+    is no folder's name is no cwd, and the project's folder is used, as for an event with none: no text, text with
+    a zero byte (no system takes one), or text longer than MAX_PATH. The last was resolved like any other: Python
+    walks a path part by part and joins as it goes, the square of its length, and a cwd of 1 MB held every hook
+    that asks for its checkout for 57 s (attack round 18; 4,096 characters take 2 ms). The project's folder is
+    read by the same rule (it is input too: round 19), an event that is no dict is an event with no cwd, and where
+    the folder cannot be resolved at all (the process's own folder was deleted) it comes back as it was written."""
+    start = Path(_folder(ev.get("cwd") if isinstance(ev, dict) else None) or _folder(os.environ.get("CLAUDE_PROJECT_DIR")) or ".")
+    try:
+        start = start.resolve()
+    except (OSError, RuntimeError):                     # the process's own folder is gone, or a loop of links
+        return start
     top = git_path(start, "rev-parse", "--show-toplevel")
     return Path(top) if top else start
 
@@ -235,6 +252,8 @@ def served(top) -> bool:
     project = os.environ.get("CLAUDE_PROJECT_DIR")
     if not project:
         return True
+    if not _folder(project):                            # no folder's name (root): a project that is no place serves none
+        return False
     if os.path.realpath(project) == os.path.realpath(top):
         return True
     mine = root({"cwd": project})
@@ -551,10 +570,13 @@ def command(ev: dict) -> str:
 
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHELL_TOOLS = ("Bash", "PowerShell")
-_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*['\"]?(\w+)['\"]?")     # never a here-string (<<<) (attack round 10)
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(?:\\|['\"])?(\w+)['\"]?")     # never a here-string (<<<) (attack round 10); <<\EOF too (round 19)
+_ANSI = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)                  # $'..': a quoted string with C's escapes
+_ANSI_ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|[0-7]{1,3}|.)", re.S)
+_ANSI_NAMED = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "e": "\x1b", "f": "\f", "v": "\v"}
 _WORD_BREAK = " \t\r\n;&|()<>"                    # what may come before a # that starts a comment
 # where a scan of a heredoc stops, by the innermost open construct (see heredocs)
-_HEREDOC_STOPS = {"": re.compile(r"[\\'\"`$()<#\n]"), "(": re.compile(r"[\\'\"`$()<#\n]"),
+_HEREDOC_STOPS = {"": re.compile(r"[\\'\"`$()<#\n]"), "(": re.compile(r"[\\'\"`$()<#\n]"), "`": re.compile(r"[\\'\"`$()<#\n]"),
                   '"': re.compile(r"[\\\"`$]"), "((": re.compile(r"[()'\"`\\]"), "a(": re.compile(r"[()'\"`\\]"),
                   "{": re.compile(r"[{}()'\"`\\]")}
 _PLAIN_RUN = re.compile(r"[^ \t\r\n'\"\\]+")          # characters that go into a word as they are
@@ -564,45 +586,71 @@ _IN_DOUBLE = re.compile(r"[\"\\]")                    # where a double-quoted ru
 # sign: the sign is an operator there too (`echo hi>out.txt` writes out.txt). Quoted text is taken whole, so a sign
 # inside quotes is never met (attack round 11). Before that: a # where a word can start, and the rest of its line, is
 # a comment (`cp a b  # keep it` copied to "it").
-_GLUED = re.compile(r"""(?:(?<=\s)|^)#[^\n]*|('[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s>&'"\\]+)(&?>)?""", re.S)
+# A < is set apart from the word before it as well (`>out</dev/null` named "out</dev/null", round 19), and a
+# $'..' is taken whole like the other quoted strings.
+_GLUED = re.compile(r"""(?:(?<=\s)|^)#[^\n]*|(\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s<>&'"\\$]+|\$)(&?>|<+)?""", re.S)
 _REDIRECT = re.compile(r"[\d&]?>>?(&?)(.*)", re.S)     # > f, >> f, >f, 1>f, &>f, >&f: the sign and what is written after it
-_TAKES_IN = re.compile(r"\d?<{1,3}(.*)", re.S)          # < f, <f, <<< word: read, not written, and never an argument
+_TAKES_IN = re.compile(r"\d?(<{1,3})(.*)", re.S)        # < f, <f, << WORD, <<< text: read, not written, and never an argument
 _NO_FILE = re.compile(r"\d+-?|-")                       # after >& : another output (2>&1) or a close, not a file
 _NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
 _TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 _ALL_PLAIN = {"touch": "drt", "tee": "", "truncate": "sr"}       # every plain argument is written; the options that take a value
+_LONG_VALUED = {"touch": ("--date", "--reference", "--time"), "truncate": ("--size", "--reference")}    # and their long options that do
+# A sign that is no redirect: inside (( )), $(( )) and [[ ]] a > and a < compare (see _unsigned). Group 1 opens
+# arithmetic, group 2 a [[ where a command can start.
+_SIGNLESS = re.compile(r"""(?:(?<=[\s;&|()<>])|^)#[^\n]*|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|\\.|(\$?\(\()|((?:(?<=[\s;&|(){}!])|^)\[\[(?=\s))""", re.S)
+_ARITHMETIC = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.|([()])""", re.S)
+_TEST_END = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.|(?<=\s)(\]\])(?=[\s;&|)]|$)""", re.S)
+MAX_UNSURE = 64                                         # openings of (( that turn out to be no arithmetic, read in one line
+_DIRECTIVE = re.compile(r"%(?:%|[-+ #0]*\d*(?:\.\d+)?[sbdiqcuxXoeEfgG])")      # what printf puts an argument in place of
 # Where one command ends, read as the shell reads it: a comment, a quoted string ($'...' too) and an escaped
 # character are taken whole, so a separator inside one is text; group 1 is a separator that stands outside them.
 # A lone & ends a command too: `serve & touch x` (attack round 11).
-_CUT = re.compile(r"""(?:(?<=[\s;&|()<>])|^)#[^\n]*|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|\\.|(\|\||&&|[;|\n]|(?<![>&])&(?![>&]))""", re.S)
+_CUT = re.compile(r"""(?:(?<=[\s;&|()<>])|^)#[^\n]*|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|\\.|(\|\||&&|[;|\n()`]|(?<![>&])&(?![>&]))""", re.S)
 _ASSIGNS = re.compile(r"[A-Za-z_]\w*\+?=.*", re.S)     # NAME=value in front of a command
 # A wrapper runs the command written after it. The letters are its one-letter options that take a value.
 _WRAPS = {"sudo": "ugpCDhRTUrt", "doas": "uC", "env": "uCS", "time": "fo", "nohup": "", "command": "", "builtin": "", "exec": "a",
           "nice": "n", "ionice": "cnpP", "stdbuf": "ioe", "timeout": "ks", "setsid": "", "xargs": "nIPLsdEa"}
 _SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+# Words of the shell's own grammar that stand before a command: the command is the words after them
+_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "coproc"}
+_GT, _LT = "\ue000", "\ue001"                           # a > and a < that are text (quoted, escaped), while a line's signs are read
+MAX_PATH = 4096                                         # a folder's name written longer than this is no place on any system (root)
 MAX_SHELL_DEPTH = 3                                     # how deep `sh -c "sh -c ..."` is read
 FED, FOUND, FETCHED = "(xargs)", "(find)", "(download)"   # a write whose names are made while the command runs
-_PY_WRITES, _PY_OPEN, _PY_MODE = re.compile(r"\.write_(?:text|bytes)\("), re.compile(r"\bopen\("), re.compile(r",\s*['\"][wax]")
+_PY_WRITES = re.compile(r"\.write_(?:text|bytes)\(|\bshutil\.(?:copy\w*|move)\(|\bos\.(?:rename|replace)\(|\.touch\(")
+_PY_MODE = r"""(?:mode\s*=\s*)?['"][wax]"""
+# What matters to "does an open( get a writing mode": a string (group 1, skipped), a .open( with the mode first
+# (group 2), an open( (group 3), a mode after a comma (group 4), and the brackets that say whose argument it is.
+_PY_TOKENS = [re.compile(strings + r"(\.open\(\s*" + _PY_MODE + r")|(\bopen\()|(,\s*" + _PY_MODE + r")|[()]")
+              for strings in (r"""('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\\.)|""", "(\0\0)|")]      # \\. : an escaped quote opens no string
 
 
 def py_writes(code: str) -> bool:
-    """True when a Python one-liner writes a file: `.write_text(` or `.write_bytes(`, or an `open(` with a mode that
-    starts w, a or x before its first `)`. One pass. It was one pattern, `open\\([^)]*,\\s*['"][wax]`, which began again
-    from every `open(` that had no `)` after it: 280,000 characters of `open(x,` held every hook that reads a
-    transcript for 22 s (attack round 9). Now each stretch from an `open(` to the next `)` is searched once: an
-    `open(` inside a stretch already searched without a find can add nothing (its stretch ends at the same `)`)."""
+    """True when a Python one-liner writes a file: `.write_text(` or `.write_bytes(`, `shutil.copy*(` or
+    `shutil.move(`, `os.rename(` or `os.replace(`, `.touch(`, or an `open(` whose own arguments give a mode that
+    starts w, a or x, by place or as mode= (`open(f, 'w')`, `open(os.path.join(a, b), 'w')`, `Path(f).open('w')`,
+    `p.open(mode='a')`). The list is whole: a program it runs (os.system, subprocess) and a library's own writers
+    (sqlite3, a DataFrame's to_csv) are not read. The brackets are counted, so the mode may stand after a call in
+    the file's own argument: until round 19 it was looked for "before the first )", and the usual ways to write a
+    path, `open(os.path.join(d, f), 'w')` and `Path(f).open('w')`, were not seen (68 of an attacker's generated
+    writes). Read twice, each in one pass over the tokens that matter: once with quoted strings skipped (a
+    bracket inside a name is text), once without (the code as a shell line holds it, inside quotes of its own).
+    It was once one pattern, `open\\([^)]*,\\s*['"][wax]`, which began again from every `open(` that had no `)`
+    after it: 280,000 characters of `open(x,` held every hook that reads a transcript for 22 s (attack round 9)."""
     if _PY_WRITES.search(code):
         return True
-    done = close = 0
-    for found in _PY_OPEN.finditer(code):
-        start = found.end()
-        if start < done:
-            continue
-        if close != -1 and close < start:
-            close = code.find(")", start)
-        done = len(code) if close == -1 else close
-        if _PY_MODE.search(code, start, done):
-            return True
+    for tokens in _PY_TOKENS:
+        opened = []                                     # for each bracket still open: whether it is an open( call's
+        for found in tokens.finditer(code):
+            if found.group(1) is not None:
+                continue
+            if found.group(2) is not None or (found.group(4) is not None and opened and opened[-1]):
+                return True
+            if found.group(3) is not None or found.group() == "(":
+                opened.append(found.group(3) is not None)
+            elif found.group() == ")" and opened:
+                opened.pop()
     return False
 
 
@@ -645,21 +693,33 @@ def heredocs(command: str) -> tuple:
     `$((`, `${`. A `<<` inside single quotes, double quotes, a comment (a # that starts a word), `(( ))`, `$(( ))` or
     `${ }` is text, and so is a here-string (`<<<`). Outside those, the operator is a heredoc when a line after it is
     the word alone; the rest of its line is kept, the body runs from the next line outside quotes to that line, and
-    the search goes on after it. The state after a body is the state before it (attack round 11: `echo "a <<EOF"`
+    the search goes on after it. "The word alone" is the shell's rule: the line is the word and nothing else, no
+    blank before or after it; only `<<-` lets tabs stand before it, and a CR before the line end belongs to the
+    line end (a command pasted with CR LF). Until round 19 any line that was the word once
+    its blanks were cut closed a body, so an indented `  EOF` inside a body ended it early: the lines after it were
+    named as written, and a quote in them could hide the commands that follow.
+    The state after a body is the state before it (attack round 11: `echo "a <<EOF"`
     and a `# see <<EOF` hid the writes on the lines after them, which the shell runs).
-    Anything the scan does not model (a backtick, `$'`, a `)` with nothing open, a quote inside `(( ))`) stops it:
+    A `$'..'` is a quoted string, backticks hold commands as `$( )` does, and a `)` with nothing open is a `case`
+    pattern's: until round 19 each of the three stopped the scan, so after `IFS=$'\\n\\t'` or a `case` every
+    heredoc's body was read as commands and its lines named as written files. Several operators on one line
+    (`cat <<A <<B`) take their bodies in turn, and `<<\\EOF` is an operator like `<<'EOF'`.
+    Anything the scan does not model (a quote inside `(( ))`, a bracket inside `${ }`) stops it:
     the rest of the text is returned as it is, so a body can be seen as text but never hidden. An operator with no
     closing line is no heredoc, and nothing after it is hidden (attack round 10). Each character is looked at once:
     the scan jumps between the characters that matter, and a body is read once (attack round 9: 20,000 heredocs in one
     transcript row held every hook that reads the transcript for 13 s)."""
     size = len(command)
-    ends, last, start = [], {}, 0       # where each line ends, and where the last line that is each word starts
-    for line in command.split("\n"):
-        last[line.strip()] = start
-        start += len(line) + 1
+    ends, last, start = [], ({}, {}), 0     # where each line ends; where the last line that is each word starts:
+    for whole in command.split("\n"):        # the line as it is (for `<<`), and with its leading tabs gone (for `<<-`)
+        line = whole[:-1] if whole.endswith("\r") else whole       # a line end of CR LF is a line end
+        last[0][line] = start
+        last[1][line.lstrip("\t")] = start
+        start += len(whole) + 1
         ends.append(start - 1)          # the last line's entry is the end of the text: no newline after it
     kept, bodies, at, cursor, i = [], [], 0, 0, 0
-    stack, pending = [""], None         # the open constructs, innermost last; the operator whose body comes next
+    stack, pending = [""], []           # the open constructs, innermost last; the operators whose bodies come next
+    code = ("", "(", "`")               # the constructs in which commands are read
     while i < size:
         top = stack[-1]
         found = _HEREDOC_STOPS[top].search(command, i)
@@ -668,23 +728,33 @@ def heredocs(command: str) -> tuple:
         j, char, nxt = found.start(), found.group(), command[found.start() + 1:found.start() + 2]
         i = j + 1
         if char == "\\":                                    # an escape takes the next character as it is
-            if top not in ("", "(", '"'):
+            if top not in (*code, '"'):
                 break
             i = j + 2
         elif char == "'":                                   # single quotes run to the next one, nothing escaped
             close = command.find("'", j + 1)
-            if top not in ("", "(") or close < 0:
+            if top not in code or close < 0:
                 break
             i = close + 1
         elif char == '"':
             if top == '"':
                 stack.pop()
-            elif top in ("", "("):
+            elif top in code:
                 stack.append('"')
             else:
                 break
-        elif char == "`" or (char == "$" and nxt == "'" and top != '"'):     # not modelled: stop
-            break
+        elif char == "`":                                   # backticks hold commands, and close at the next one
+            if top == "`":
+                stack.pop()
+            elif top in ("", "(", '"'):
+                stack.append("`")
+            else:
+                break
+        elif char == "$" and nxt == "'" and top != '"':     # $'..' is a quoted string with escapes
+            quoted = _ANSI.match(command, j) if top in code else None
+            if quoted is None:
+                break
+            i = quoted.end()
         elif char == "$" and nxt in ("(", "{") and top != "{":
             if nxt == "{":
                 stack.append("{")
@@ -709,51 +779,69 @@ def heredocs(command: str) -> tuple:
             elif top == "((" and nxt == ")":
                 stack.pop()
                 i = j + 2
-            else:
+            elif top not in ("", "`"):                      # with nothing open it closes a `case` pattern: `a) ... ;;`
                 break
         elif char == "{":
             stack.append("{")
         elif char == "}":
             stack.pop()
         elif char == "#":                                   # a comment runs to the end of its line, when it starts a word
-            if top in ("", "(") and (j == 0 or command[j - 1] in _WORD_BREAK):
+            if top in code and (j == 0 or command[j - 1] in _WORD_BREAK):
                 end = command.find("\n", j)
                 i = size if end < 0 else end
         elif char == "<":
-            if top not in ("", "(") or nxt != "<" or pending is not None or command[j + 2:j + 3] == "<" or \
-                    (j and command[j - 1] == "<"):
+            if top not in code or nxt != "<" or command[j + 2:j + 3] == "<" or (j and command[j - 1] == "<"):
                 continue
             operator = _HEREDOC.match(command, j)
             if operator is None:
                 continue
             while ends[cursor] < operator.end():            # the searches only move on, so the cursor does too
                 cursor += 1
-            quotes = operator.group(0)[2:]
-            if last.get(operator.group(1), -1) <= ends[cursor] or quotes.count("'") % 2 or quotes.count('"') % 2:
+            quotes, dash = operator.group(0)[2:], operator.group(0)[2:3] == "-"
+            if last[dash].get(operator.group(1), -1) <= ends[cursor] or quotes.count("'") % 2 or quotes.count('"') % 2:
                 continue                                    # no line after it is the word alone, or a quote is open
-            pending, i = (j, operator.end(), operator.group(1)), operator.end()
-        elif char == "\n" and pending is not None:         # the operator's line is over: its body starts here
-            op_start, op_stop, word = pending
-            pending = None
-            begin = j + 1
-            if last.get(word, -1) < begin:
-                continue
-            close = begin
-            while True:
-                stop = command.find("\n", close)
-                stop = size if stop < 0 else stop
-                if command[close:stop].strip() == word:
+            pending.append((j, operator.end(), operator.group(1), dash))
+            i = operator.end()
+        elif char == "\n" and pending:                      # the operators' line is over: their bodies start here, in turn
+            line, prev, close, took = [], at, j + 1, 0
+            for op_start, op_stop, word, dash in pending:
+                if last[dash].get(word, -1) < close:        # no closing line after the bodies before it: no heredoc
                     break
-                close = stop + 1
-            kept.append(command[at:op_start] + command[op_stop:j] + "\n")
-            bodies.append(command[begin:max(begin, close - 1)])
-            at = i = min(size, stop + 1)
+                begin = close
+                while True:
+                    stop = command.find("\n", close)
+                    stop = size if stop < 0 else stop
+                    text = command[close:stop - 1] if stop > close and command[stop - 1] == "\r" else command[close:stop]
+                    if (text.lstrip("\t") if dash else text) == word:
+                        break
+                    close = stop + 1
+                bodies.append(command[begin:max(begin, close - 1)])
+                line.append(command[prev:op_start])
+                prev, close, took = op_stop, min(size, stop + 1), took + 1
+            pending = []
+            if took:
+                kept.append("".join(line) + command[prev:j] + "\n")
+                at = i = close
     kept.append(command[at:])
     return "".join(kept), bodies
 
 
-def shell_words(text: str) -> list:
-    """shlex.split(text, posix=True), in one pass: the same words, and ValueError exactly where shlex raises it. shlex
+def _ansi(body: str) -> str:
+    """The text of a $'..' string: C's escapes read (\\n, \\t, \\x41, \\101, \\u00e9; any other escaped character is itself)."""
+    def one(found) -> str:
+        escape = found.group(1)
+        if escape[0] in "xu" and len(escape) > 1:
+            return chr(int(escape[1:], 16) or 32)
+        return chr(int(escape, 8) % 256 or 32) if escape[0] in "01234567" else _ANSI_NAMED.get(escape, escape)
+    return _ANSI_ESCAPE.sub(one, body) if "\\" in body else body
+
+
+def shell_words(text: str, bash: bool = False) -> list:
+    """shlex.split(text, posix=True), in one pass: the same words, and ValueError exactly where shlex raises it. With
+    `bash`, the two places where bash reads a word otherwise are read its way (shell_commands asks for that): inside
+    double quotes a backslash before $ or a backtick gives that character alone and before a line end gives nothing
+    (`touch "a\\$b"` makes a$b; shlex keeps the backslash), $'..' is a quoted string with C's escapes, and a
+    backslash at the very end is dropped (bash runs `touch x \\`; round 19: such a line named nothing). shlex
     builds each word one character at a time, and one word of 1,000,000 characters took 16 s (attack round 10), so
     runs of plain characters are taken whole. The rules are shlex's: space, tab, CR and LF separate words; a single
     quote runs to the next single quote, nothing escaped inside; a double quote runs to the next unescaped double
@@ -791,17 +879,21 @@ def shell_words(text: str) -> list:
                 if at + 1 >= size:
                     raise ValueError("No escaped character")
                 after = text[at + 1]
-                parts.append(after if after in "\"\\" else "\\" + after)
+                parts.append(after if after in "\"\\" or (bash and after in "$`") else "" if bash and after == "\n" else "\\" + after)
                 at += 2
         elif char == "\\":
             if at + 1 >= size:
-                raise ValueError("No escaped character")
+                if not bash:
+                    raise ValueError("No escaped character")
+                parts = parts or None       # bash runs a line that ends in a backslash: the backslash is no word
+                break
             parts.append(text[at + 1])
             at += 2
         else:
             run = _PLAIN_RUN.match(text, at).end()
-            parts.append(text[at:run])
-            at = run
+            quoted = _ANSI.match(text, run - 1) if bash and text[run - 1] == "$" and text[run:run + 1] == "'" else None
+            parts.append(text[at:run - 1] + _ansi(quoted.group(1)) if quoted else text[at:run])
+            at = quoted.end() if quoted else run
     if parts is not None:
         words.append("".join(parts))
     return words
@@ -828,30 +920,57 @@ def commands(body: str) -> list:
     return parts
 
 
-def _values(args: list, short: str, long: str) -> list:
-    """What an option of a command is given: `-o x`, `-ox`, `--output x` and `--output=x` give x."""
+def _values(args: list, short: str, long: str, valued: str = "") -> list:
+    """What an option of a command is given: `-o x`, `-ox`, `--output x` and `--output=x` give x, and so does the
+    letter in a cluster of one-letter options (`curl -fsSLo x`, `cp -rt dir`, `sort -uo x`): the rest of the word,
+    or the next word. A letter of `valued` (the program's other options that take a value) earlier in the cluster
+    takes the rest of the word for itself. Read at the start of a word only, `curl -fsSLo f` named nothing and
+    `cp -rt sub a` named a, the source (attack round 18)."""
     out = []
     for n, word in enumerate(args):
-        if word in ("-" + short, "--" + long):
+        if word == "--" + long:
             out += args[n + 1:n + 2]
         elif word.startswith("--" + long + "="):
             out.append(word[len(long) + 3:])
-        elif word.startswith("-" + short) and not word.startswith("--"):
-            out.append(word[2:])
+        elif word.startswith("-") and not word.startswith("--"):
+            for at, letter in enumerate(word[1:], 1):
+                if letter == short:
+                    out += [word[at + 1:]] if word[at + 1:] else args[n + 1:n + 2]
+                    break
+                if letter in valued:
+                    break
     return out
 
 
-def _plain(args: list, valued: str = "") -> list:
+def _flag(args: list, letter: str, valued: str = "") -> bool:
+    """Whether a one-letter option that takes no value is given, alone or in a cluster. A letter of `valued` earlier
+    in the word takes the rest of it: the d of `install -tdir2 a` and of `install -m755 -td a` is a folder's name,
+    and read as -d the line named nothing (round 19, my own test of `install -d`)."""
+    for word in args:
+        if word.startswith("-") and not word.startswith("--"):
+            for char in word[1:]:
+                if char == letter:
+                    return True
+                if char in valued:
+                    break
+    return False
+
+
+def _plain(args: list, valued: str = "", long: tuple = ()) -> list:
     """The arguments that are no option. After `--` every word is one (`touch -- -odd`); the word after a one-letter
-    option listed in `valued` is that option's value (`truncate -s 0 f` names f, not 0)."""
+    option listed in `valued` is that option's value (`truncate -s 0 f` names f, not 0), also where the letter ends
+    a cluster (`truncate -cs 0 f`, `touch -cd DATE f`); glued to it, the value is in the option's own word. So is
+    the word after a long option listed in `long` (`truncate --size 3 f`). A `-` alone is an argument (stdin or
+    stdout to most programs), not an option."""
     out, at = [], 0
     while at < len(args):
         word = args[at]
         if word == "--":
             out += args[at + 1:]
             break
-        if word.startswith("-"):
-            at += 2 if len(word) == 2 and word[1] in valued else 1
+        if word.startswith("-") and word != "-":
+            first = next((n for n, letter in enumerate(word[1:], 1) if letter in valued), 0) if not word.startswith("--") else 0
+            at += 2 if word in long or (first and first == len(word) - 1) else 1
             continue
         out.append(word)
         at += 1
@@ -863,9 +982,10 @@ def _sed(args: list) -> list:
     or an i in a cluster of one-letter options before any e or f: -Ei, -ni). The files are the plain arguments,
     less the first where the script is one of them; a script given with -e or -f (glued, apart, or as
     --expression= and --file=) is no plain argument, so then every plain argument is a file (`sed -i -es/a/b/ f`
-    named nothing while the first plain argument was always taken for the script)."""
+    named nothing while the first plain argument was always taken for the script). With a suffix (-i.bak) each
+    file's copy is written too."""
     in_place = scripted = False
-    files, at = [], 0
+    files, at, kept = [], 0, ""
     while at < len(args):
         word = args[at]
         at += 1
@@ -875,13 +995,14 @@ def _sed(args: list) -> list:
         if word.startswith("--"):
             name = word.split("=", 1)[0]
             in_place = in_place or name == "--in-place"
+            kept = word.partition("=")[2] if name == "--in-place" else kept
             if name in ("--expression", "--file"):
                 scripted = True
                 at += "=" not in word
         elif word.startswith("-") and len(word) > 1:
             for n, letter in enumerate(word[1:], 1):
                 if letter == "i":                        # the rest of the word is the backup's suffix
-                    in_place = True
+                    in_place, kept = True, word[n + 1:]
                     break
                 if letter in "efl":                      # the rest of the word, or the next word, is its value
                     scripted = scripted or letter != "l"
@@ -889,70 +1010,287 @@ def _sed(args: list) -> list:
                     break
         else:
             files.append(word)
-    return (files if scripted else files[1:]) if in_place else []
+    files = (files if scripted else files[1:]) if in_place else []
+    return files + [name + kept for name in files if kept and "*" not in kept]       # -i.bak keeps a copy: a.bak is written too
 
 
 def _unwrap(words: list) -> tuple:
-    """(the words of the command that is really run, whether xargs hands it more names): assignments in front
-    (`A=1 touch x`) and the wrappers of _WRAPS (`sudo -u me env A=1 nohup touch x`) are taken off, each wrapper with
-    its options and the value of those that take one."""
-    at, fed = 0, False
+    """(the words of the command that is really run, whether xargs hands it more names, the text xargs puts each name
+    in place of): assignments in front (`A=1 touch x`), the shell's own words that stand before a command (`then
+    touch x`, `do cp a b`, `{ touch x`, `! touch x`, `function f`) and the wrappers of _WRAPS (`sudo -u me env A=1
+    nohup touch x`) are taken off, each wrapper with its options and the value of those that take one. `command -v`
+    and `command -V` ask where a program is and run nothing: no words."""
+    at, fed, hole = 0, False, ""
     for _ in range(8):                                   # wrappers stack, a few deep at most
-        while at < len(words) and _ASSIGNS.fullmatch(words[at]):
-            at += 1
+        while at < len(words) and (words[at] in _KEYWORDS or words[at] == "function" or _ASSIGNS.fullmatch(words[at])):
+            at += 2 if words[at] == "function" else 1
         name = words[at].replace("\\", "/").rsplit("/", 1)[-1] if at < len(words) else ""
         if name not in _WRAPS:
             break
         at, in_place = at + 1, False
         while at < len(words) and words[at].startswith("-") and words[at] != "-":
             word = words[at]
-            in_place = in_place or (name == "xargs" and (word[:2] in ("-I", "-i") or word.startswith("--replace")))
+            if name == "command" and re.fullmatch(r"-[pvV]*[vV][pvV]*", word):
+                return [], False, ""
+            if name == "xargs" and (word[:2] in ("-I", "-i") or word.startswith("--replace")):
+                in_place = True                          # -I X, -IX, -i, -iX, --replace, --replace=X: X (or {}) is the place
+                hole = (word[2:] or (words[at + 1] if word == "-I" and at + 1 < len(words) else "{}")) if word[1] != "-" else word.partition("=")[2] or "{}"
             at += 1 if word == "--" or len(word) != 2 or word[1] not in _WRAPS[name] else 2
             if word == "--":
                 break
         if name == "timeout":                            # its time comes before the command
             at += 1
         fed = fed or (name == "xargs" and not in_place)
-    return words[at:], fed
+    return words[at:], fed, hole
+
+
+def program(words: list) -> tuple:
+    """(the name of the program a command runs, its arguments): the words after the assignments, the shell's own
+    words and the wrappers in front (_unwrap), the name without its folder. ("", []) where nothing is run. The ONE
+    answer to "which program is this command", for every reader of a command's words: the first word is the
+    shell's own after `then`, `do`, `{`, `!` and a wrapper's after `env` or `time` (round 18 in shell_writes; in
+    round 19 the ledger still read the first word, and `then echo billing.py` opened billing.py)."""
+    words = _unwrap(words)[0]
+    return (words[0].replace("\\", "/").rsplit("/", 1)[-1], words[1:]) if words else ("", [])
+
+
+def shell_script(words: list):
+    """The text a command hands a shell to run: the word after -c for sh, bash, zsh, dash and ksh (`bash -lc '...'`,
+    `sh -c -- '...'`), the words of eval joined. None for any other command."""
+    name, args = program(words)
+    if name == "eval":
+        return " ".join(args)
+    for n, word in enumerate(args if name in _SHELLS else ()):
+        if word.startswith("-") and not word.startswith("--") and "c" in word:
+            return next((w for w in args[n + 1:n + 3] if w != "--"), None)
+    return None
+
+
+def _nowhere(name: str) -> bool:
+    """A redirect's or a program's target that is no file a session leaves: /dev/null and its kin, a terminal, a
+    file descriptor (/dev/tty, /dev/fd/3). /dev/shm holds real files."""
+    return name in _NOWHERE or (name.startswith("/dev/") and not name.startswith("/dev/shm/"))
+
+
+def _unsigned(text: str) -> str:
+    """`text` with each > and < that compares, and so is no redirect, made text (_GT, _LT): those inside `(( ))`
+    and `$(( ))`, where the two closing brackets stand together as bash asks, and those between `[[` and `]]`.
+    `(( n > 0 ))`, `for ((i=3; i>0; i--))`, `$(( a > b ))` and `[[ $a > $b ]]` are daily bash, and each named the
+    word after its > as a written file (attack round 19: 167 false names in 1,706 generated commands). An opening
+    with no closing in the text ends the reading there, and so do MAX_UNSURE openings that close apart
+    (`((a) > f)` is two subshells and its > a redirect): the rest is left as it is, which names more, not less.
+    Each character is read once."""
+    if "((" not in text and "[[" not in text:
+        return text
+    out, at, pos, unsure = [], 0, 0, 0
+    while unsure < MAX_UNSURE:
+        found = _SIGNLESS.search(text, pos)
+        if found is None:
+            break
+        pos = found.end()
+        if found.group(1) is None and found.group(2) is None:
+            continue
+        end = None
+        if found.group(2) is not None:
+            close = next((m for m in _TEST_END.finditer(text, pos) if m.group(1)), None)
+            end = close.start() if close else None
+        else:
+            depth, last = 2, -1
+            for inner in _ARITHMETIC.finditer(text, pos):
+                if inner.group(1) == "(":
+                    depth += 1
+                elif inner.group(1) == ")":
+                    depth -= 1
+                    if depth == 0:
+                        end = inner.start() if last == inner.start() - 1 else -1
+                        break
+                    last = inner.start() if depth == 1 else -1
+        if end is None:
+            break                                       # never closed: nothing after it is sure
+        if end < 0:
+            unsure += 1                                 # closed apart: two subshells, read as commands
+            continue
+        out.append(text[at:pos] + text[pos:end].replace(">", _GT).replace("<", _LT))
+        at = pos = end
+    out.append(text[at:])
+    return "".join(out)
+
+
+class Command(tuple):
+    """One command of a shell line as the shell reads it (shell_commands): `words` its own words, `wrote` the files
+    its signs write, `read` the files its signs read, `strings` the text of its here-strings, `text` the command as
+    written, `sure` False where its quotes do not close (the words are then a guess: its text cut at blanks)."""
+    __slots__ = ()
+    words, wrote, read, strings, text, sure = (property(lambda self, n=n: self[n]) for n in range(6))
+
+
+def shell_commands(command: str) -> tuple:
+    """(the commands of a shell line, its heredoc bodies): the ONE reading of a line that shell_writes and a
+    reader of what a line touches (synapse.named_apart) share. Heredoc bodies are taken out (heredocs), the line is
+    cut where the shell ends a command (commands), a comment goes, and each sign is set apart from the word it is
+    glued to; what a sign takes is no word of the command: `> f` and `>> f` are written (not /dev/null and its kin,
+    not `2>&1`), `< f` is read, `<<< text` is a string, the word of a `<<` is neither. A sign is one only outside
+    quotes: the words were tested after their quotes were gone, so `grep '>' a` wrote a and `echo "> x"` wrote
+    " x". named_apart read a line by its words alone, so a word in a comment, in a heredoc's body or after a `<<<`
+    counted as a file the command touched (both attack round 18). Nor is a > or a < a sign where it compares
+    (_unsigned), and a sign right after a sign has no file (`2> >(tee log)` named ">"). The words are bash's
+    (shell_words with bash), and a target under /dev other than /dev/shm is no file (_nowhere)."""
+    def apart(m) -> str:
+        if m.group(1) is None:                  # a comment goes
+            return ""
+        word, sign = m.group(1), m.group(2) or ""
+        if (word[0] in "'\"\\" or word[:2] == "$'") and (">" in word or "<" in word):       # quoted or escaped: text, not a sign, until the
+            word = word.replace(">", _GT).replace("<", _LT)             # words are read (put back below)
+        glued = not sign or (word.isdigit() and len(word) == 1 and (m.start() == 0 or m.string[m.start() - 1].isspace()))
+        return word + sign if glued else word + " " + sign      # a space before a sign glued to a word; `2>` after a space keeps its digit
+
+    def plain(word: str) -> str:
+        return word.replace(_GT, ">").replace(_LT, "<") if _GT in word or _LT in word else word
+    kept, bodies = heredocs(command or "")
+    out = []
+    for segment in commands(_unsigned(kept).replace(">|", ">")):
+        if not segment or segment.isspace():
+            continue
+        if ">" in segment or "#" in segment or "<" in segment:
+            segment = _GLUED.sub(apart, segment)
+        sure = True
+        try:
+            words = shell_words(segment.strip(), bash=True)
+        except ValueError:
+            words, sure = segment.split(), False
+        if not words:
+            continue
+        own, wrote, read, strings, takes = [], [], [], [], None    # takes: what the next word is to the sign before it:
+        if ">" not in segment and "<" not in segment:              # no sign: every word is the command's own
+            out.append(Command(([plain(word) for word in words] if _GT in segment or _LT in segment else words, wrote, read, strings, plain(segment), sure)))
+            continue
+        for word in words:                      # ">" its file, ">&" its file unless it is a number, "<" what it reads,
+            sign, reads = _REDIRECT.fullmatch(word), _TAKES_IN.fullmatch(word)        # "<<" a heredoc's word, "<<<" a string
+            if takes is not None and ((sign and not sign.group(2)) or (reads and not reads.group(2))):
+                takes = ">" + sign.group(1) if sign else reads.group(1)      # a sign after a sign: the first has no file here
+            elif takes is not None or (sign and sign.group(2)):
+                both, target = (takes == ">&", word) if takes is not None else (bool(sign.group(1)), sign.group(2))
+                target = plain(target)
+                if takes in ("<", "<<", "<<<"):
+                    (read if takes == "<" else strings if takes == "<<<" else []).append(target)
+                elif not _nowhere(target) and not (both and _NO_FILE.fullmatch(target)):
+                    wrote.append(target)
+                takes = None
+            elif sign:
+                takes = ">" + sign.group(1)
+            elif reads and reads.group(2):
+                (read if reads.group(1) == "<" else strings if reads.group(1) == "<<<" else []).append(plain(reads.group(2)))
+            elif reads:
+                takes = reads.group(1)
+            else:
+                own.append(plain(word))
+        out.append(Command((own, wrote, read, strings, plain(segment), sure)))
+    return out, bodies
+
+
+def _stdin(words: list) -> str:
+    """"sh" where the command is a shell that reads its commands from stdin, "py" where it is python reading its
+    program there, "" otherwise. A shell does when it is given no script: no -c, and no plain argument unless -s
+    says the arguments are not the script (`bash`, `bash -e`, `bash -s a b`, `sudo bash -o pipefail`). Python does
+    with no -c, no -m and no script, or with `-` for its script. A program that is only asked something reads no
+    program: `bash --version`, `python3 -V`, `python --help`, and `command -v bash`, which runs nothing (round 19:
+    with one of these in a line, every heredoc's body and every echo of the line was read as commands)."""
+    return _reads_stdin(*program(words))
+
+
+def _reads_stdin(name: str, args: list) -> str:
+    """_stdin for a program and its arguments (program)."""
+    if not name or any(w in ("--version", "--help") for w in args):
+        return ""
+    letters = "".join(w[1:] for w in args if w.startswith("-") and not w.startswith("--"))
+    if name in _SHELLS:
+        return "sh" if "c" not in letters and ("s" in letters or not [w for w in _plain(args, "oO") if w != "-"]) else ""
+    if re.fullmatch(r"python[\d.]*", name) and not any(re.fullmatch(r"-(?:V+|h|\?)", w) for w in args):
+        plain = _plain(args, "WX")
+        return "py" if "c" not in letters and "m" not in letters and plain[:1] in ([], ["-"]) else ""
+    return ""
+
+
+def _said(name: str, args: list) -> str:
+    """The text an echo or a printf writes, as far as its words say: echo's own options (-n, -e, -E) are no text;
+    printf's first word is a format, used again for as long as arguments are left, each %s (%d, %b and their kin)
+    taking one. `\\n` and `\\t` are a line end and a tab in both (sh's echo reads them, and so does echo -e).
+    Until round 19 the words were joined as they stood: `printf '%s\\n' 'touch a' 'touch b' | sh` named "touch",
+    `printf 'touch %s\\n' f | sh` named "%s", and `echo -e 'touch a\\ntouch b' | sh` missed a."""
+    def escapes(text: str) -> str:
+        return text.replace("\\n", "\n").replace("\\t", "\t")
+    if name == "echo":
+        while args and re.fullmatch(r"-[neE]+", args[0]):
+            args = args[1:]
+        return escapes(" ".join(args))
+    args = args[1:] if args[:1] == ["--"] else args
+    if not args:
+        return ""
+    form, takes, out, at = escapes(args[0]), sum(m.group() != "%%" for m in _DIRECTIVE.finditer(args[0])), [], 1
+    while True:
+        given = iter(args[at:at + takes])
+        out.append(_DIRECTIVE.sub(lambda m: "%" if m.group() == "%%" else next(given, ""), form))
+        at += takes
+        if not takes or at >= len(args):
+            return "".join(out)
 
 
 def _wrote(words: list, text: str, depth: int) -> list:
     """The files one command writes by its own words (its redirects are read before, in shell_writes)."""
-    words, fed = _unwrap(words)
+    return _unwrapped(*_unwrap(words), text, depth)
+
+
+def _unwrapped(words: list, fed: bool, hole: str, text: str, depth: int) -> list:
+    """_wrote for a command whose wrappers are off already (_unwrap's answer)."""
     if not words:
         return []
     if fed:
         words = words + [FED]                            # xargs puts the names it is fed at the end
+    names = _names(words, text, depth)                   # xargs -I{} touch {}: the name is made while it runs
+    return [FED if hole in name else name for name in names] if hole else names
+
+
+def _names(words: list, text: str, depth: int) -> list:
+    """_wrote for the words of one program, its wrappers gone (no call back into _wrote for the same words: a line
+    of 8,000 `xargs -I{}` ended in RecursionError, round 19)."""
     name, args = words[0].replace("\\", "/").rsplit("/", 1)[-1], words[1:]
     plain = [w for w in args if not w.startswith("-")]
     if name in _SHELLS or name == "eval":
-        script = " ".join(args) if name == "eval" else next(
-            (args[n + 1] for n, w in enumerate(args[:-1]) if w.startswith("-") and not w.startswith("--") and "c" in w), None)
+        script = shell_script(words)
         return shell_writes(script, depth + 1) if script and depth < MAX_SHELL_DEPTH else []
     if name in _TAKES_LAST:
-        into = _values(args, "t", "target-directory") if name != "rsync" else []      # rsync's -t takes nothing
-        return into[:1] if into else plain[-1:] if len(plain) >= 2 else []
+        valued = "gmoS" if name == "install" else "S"    # the one-letter options that take a value, beside -t
+        if name == "install" and ("--directory" in args or _flag(args, "d", valued + "t")):
+            return []                                    # install -d makes folders, no file
+        into = _values(args, "t", "target-directory", valued) if name != "rsync" else []   # rsync's -t takes nothing
+        last = into[:1] if into else plain[-1:] if len(plain) >= 2 else []
+        return [w for w in last if not (name == "rsync" and re.match(r"[\w.@-]{2,}:", w))]      # host:path is another machine's
     if name in _ALL_PLAIN:
-        return [w for w in _plain(args, _ALL_PLAIN[name]) if w not in _NOWHERE]
+        return [w for w in _plain(args, _ALL_PLAIN[name], _LONG_VALUED.get(name, ())) if w != "-" and not _nowhere(w)]
     if name == "sed":
         return _sed(args)
     if name == "perl" and any(w.startswith("-") and "i" in w for w in args):
-        return plain[1:]
+        kept = [m.group(1) for m in (re.fullmatch(r"-[A-Za-hj-z0-9]*i([.~][^*]*)", w) for w in args) if m]     # -i.bak, -pi.bak: a copy is kept
+        return plain[1:] + [w + kept[0] for w in plain[1:] if kept]
     if name == "dd":
-        return [w[3:] for w in args if w.startswith("of=") and w[3:] not in _NOWHERE]
+        return [w[3:] for w in args if w.startswith("of=") and not _nowhere(w[3:])]
     if name == "sort":
-        return [w for w in _values(args, "o", "output") if w and w not in _NOWHERE]
+        return [w for w in _values(args, "o", "output", "kStT") if w and not _nowhere(w)]
     if name in ("curl", "wget"):
-        named = [w for w in _values(args, "O" if name == "wget" else "o", "output-document" if name == "wget" else "output") if w and w not in _NOWHERE | {"-"}]
+        valued = "oPtTUeQlLwBiab" if name == "wget" else "dHuxAebcFKmrTwXyYzCEtQPU"
+        given = _values(args, "O", "output-document", valued) if name == "wget" else _values(args, "o", "output", valued)
+        also = _values(args, "o", "output-file", valued) + _values(args, "a", "append-output", valued) if name == "wget" else \
+            _values(args, "D", "dump-header", valued) + _values(args, "c", "cookie-jar", valued)       # its log, its headers, its cookies
+        named = [w for w in given + also if w and w != "-" and not _nowhere(w)]
         fetched = name == "wget" or any(w == "--remote-name" or (w.startswith("-") and not w.startswith("--") and "O" in w) for w in args)
-        return named or ([FETCHED] if fetched and plain else [])
+        return named + ([FETCHED] if fetched and plain and not [w for w in given if w] else [])
     if name == "tar":
         modes = "".join(w.lstrip("-") for n, w in enumerate(args) if (n == 0 or w.startswith("-")) and not w.startswith("--"))
         files = _values(args, "\0", "file") + [args[n + 1] for n, w in enumerate(args[:-1]) if (n == 0 or w.startswith("-")) and not w.startswith("--") and "f" in w]
         makes = any(c in modes for c in "cru") or any(w in ("--create", "--append", "--update") for w in args)
         return [w for w in files[:1] if makes and w != "-"]
-    if name == "zip":
-        return _plain(args)[:1]
+    if name == "zip":                                    # its first plain argument, and zip adds .zip to a name with no dot
+        return [w if "." in w.replace("\\", "/").rsplit("/", 1)[-1] else w + ".zip" for w in _plain(args, "xibtnOP")[:1] if w != "-"]
     if name == "find":
         found, at = [args[n + 1] for n, w in enumerate(args[:-1]) if w in ("-fprint", "-fprint0", "-fprintf", "-fls")], 0
         while at < len(args) and depth < MAX_SHELL_DEPTH:      # each -exec ... ; is one command, read once
@@ -963,8 +1301,9 @@ def _wrote(words: list, text: str, depth: int) -> list:
                 if _wrote(args[start:at], " ".join(args[start:at]), depth + 1):
                     found.append(FOUND)
         return found
-    if re.fullmatch(r"python[\d.]*", name) and py_writes(text):
-        return ["(python)"]
+    if re.fullmatch(r"python[\d.]*", name):              # the program as python is handed it (the -c word, its quotes
+        code = _values(args, "c", "\0", "WXm")[:1]       # gone: `open(\"f\", \"w\")` in the line), and the line too
+        return ["(python)"] if any(py_writes(given) for given in (*code, text)) else []
     return []
 
 
@@ -972,18 +1311,38 @@ def shell_writes(command: str, depth: int = 0) -> list:
     """The files a shell command writes, as written in it (not resolved). This is a reader of commands as people and
     models write them, not a shell, and it reads a fixed list of forms:
     - a redirect, read where the shell reads one: after a word with no space between too (`echo hi>out.txt`,
-      `a\\ >f`, `"a">f`), never inside quotes; a digit alone before it is its own (`2>err`). The sign and its target
+      `a\\ >f`, `"a">f`), never inside quotes and never where it compares (`(( n > 0 ))`, `$(( a > b ))`,
+      `[[ $a > $b ]]`: _unsigned); a digit alone before it is its own (`2>err`); a target under /dev is no file
+      (/dev/null, /dev/tty, /dev/fd/3; /dev/shm is). The sign and its target
       are not the command's arguments, wherever they stand: `cp a b > log` and `> log cp a b` write b and log;
       `>&f` writes f, `2>&1` writes nothing; what a `<` or a `<<<` takes is read, not written;
     - by the program's name: cp, mv, install, ln, rsync (the last argument, or the folder given with -t); touch, tee,
-      truncate (every argument that is no option); sed and perl with -i (the files after the script); dd (of=);
-      sort -o; curl -o and wget -O; tar that creates (its -f); zip (the archive); find (-fprint and its kin);
-    - a Python one-liner that writes a file: "(python)", the name is not read;
+      truncate (every argument that is no option); sed and perl with -i (the files after the script, and the copy
+      a suffix keeps: -i.bak); dd (of=); sort -o; curl -o, -D and -c and wget -O, -o and -a; tar that creates
+      (its -f); zip (the archive, with the .zip it adds); find (-fprint and its kin). An option's letter is read
+      in a cluster of letters too (`curl -fsSLo f`, `cp -rt dir a`). `install -d` makes folders and names none;
+      rsync's `host:path` is another machine's;
+    - a Python one-liner that writes a file (py_writes, asked of the -c word as python is handed it and of the
+      line): "(python)", the name is not read;
     - a command behind an assignment or a wrapper (`A=1 touch x`, `sudo touch x`, env, time, nohup, command, exec,
       nice, timeout, stdbuf, xargs) and the text given to a shell (`sh -c '...'`, bash, zsh, dash, ksh, eval), read
       MAX_SHELL_DEPTH levels deep. Where a wrapper makes the names while it runs, the name is a mark: "(xargs)" for
       what xargs is fed, "(find)" for a find -exec that writes, "(download)" for a curl -O or a wget that names
-      no file.
+      no file;
+    - a program given to a shell or to python on its stdin, where the text stands in the line: a heredoc
+      (`bash <<EOF`, `python - <<'PY'`, and `cat <<EOF | sh`), a here-string (`sh <<< 'touch x'`) and what an echo
+      or a printf of the line says (`echo 'touch x' | sh`, `printf 'touch %s\\n' a b | sh`: _said). A shell's is
+      read as commands, python's is "(python)"
+      where it writes. Where any command of the line is such a shell, every heredoc body and every echo of the
+      line is read (which one feeds which command is not worked out). Before this a heredoc's body was always
+      taken for data, and `bash <<EOF` with a `cp a b` in it named nothing (round 18);
+    - a command inside the shell's own grammar: after if, then, else, elif, do, while, until, ! and {, in a
+      subshell `( )`, in `$( )` and backticks outside quotes, in a function's body and in a `case` branch. The cut
+      is made at ( ) and a backtick too, and the grammar's words before a command are taken off. Until round 18
+      the first word of each piece was taken for the program, so `for f in a b; do touch $f; done` and
+      `if x; then cp a b; fi` named nothing: 278 of the 280 files an attacker's own generator found unnamed, with
+      real bash beside it. My generator in round 17 had drawn commands from the forms I had just written, and
+      found none.
     Commands are cut apart as the shell cuts them (commands): at ; | || && a line end and a lone &, never inside
     quotes; a # where a word can start is a comment to the end of its line. (Round 11, found by running real bash
     beside this function: of about 2,340 files bash made from 2,000 made-up commands, 89 were not named before
@@ -991,37 +1350,32 @@ def shell_writes(command: str, depth: int = 0) -> list:
     Not read, and so not named: any other program's writes (git, make, an unpacker, an editor, a PowerShell
     cmdlet such as Set-Content: only its redirects are read); a name the shell makes while it runs
     (`> $(date).txt`, a variable, a glob); a long option's value written as a word of its own after a wrapper
-    (`sudo --user me touch x`); a quoted string that runs over a line and has a sign glued to its end; a > written
+    (`sudo --user me touch x`); a script a shell reads from a file or from another program's output (`sh x.sh`,
+    `cat x.sh | sh`, `source x`); a command inside `$( )` or backticks inside double quotes; what stands after a
+    `>( )` or a `<( )` in its command (`tee >(cat) f`); a `<>`, which opens for both and makes the file; a
+    quoted string that runs over a line and has a sign glued to its end; a > written
     as text right before a real sign (`\\> >f` is named ">f"); text built to hide a write. Among the forms it
-    reads, where it cannot tell, it names more, not less."""
-    body, _ = heredocs(command or "")
+    reads, where it cannot tell, it names more, not less: a branch the shell never runs is named, and so is a
+    command after an `((` that never closes.
+    Cost: one pass, in step with the line. A line that is nothing but separators is the dearest: 1 MB of `;` or
+    of `$(` is 500,000 commands and takes about 3 s here (6 millionths of a second a command); no bound is set."""
     found = []
-    for segment in commands(body.replace(">|", ">")):
-        if ">" in segment or "#" in segment:    # a space before each sign glued to a word (`2>` after a space keeps its
-            segment = _GLUED.sub(lambda m: "" if m.group(1) is None else m.group(0) if not m.group(2) or (     # digit); a comment goes
-                m.group(1).isdigit() and len(m.group(1)) == 1 and (m.start() == 0 or m.string[m.start() - 1].isspace()))
-                else m.group(1) + " " + m.group(2), segment)
-        try:
-            words = shell_words(segment.strip())
-        except ValueError:
-            words = segment.split()
-        if not words:
-            continue
-        own, takes = [], None           # the command's own words; what the next word is to the sign before it:
-        for word in words:              # ">" its file, ">&" its file unless it is a number, "<" what it reads
-            sign, reads = _REDIRECT.fullmatch(word), _TAKES_IN.fullmatch(word)
-            if takes is not None or (sign and sign.group(2)):
-                both, target = (takes == ">&", word) if takes is not None else (bool(sign.group(1)), sign.group(2))
-                if takes != "<" and target not in _NOWHERE and not (both and _NO_FILE.fullmatch(target)):
-                    found.append(target)
-                takes = None
-            elif sign:
-                takes = ">" + sign.group(1)
-            elif reads:
-                takes = None if reads.group(1) else "<"
-            else:
-                own.append(word)
-        found += _wrote(own, segment, depth)     # a sign and its file are no arguments, wherever they stand (`> log cp a b`)
+    parts, bodies = shell_commands(command)
+    shell = python = False                      # whether a command of the line takes its program from stdin
+    said = []                                   # the text each echo and printf of the line writes out
+    for part in parts:
+        words, fed, hole = _unwrap(part.words)            # once for each command: a line can hold 500,000 of them
+        own = _unwrapped(words, fed, hole, part.text, depth)        # a sign and its file are no arguments, wherever they stand (`> log cp a b`)
+        found += part.wrote + own
+        name, args = (words[0].replace("\\", "/").rsplit("/", 1)[-1], words[1:]) if words else ("", [])
+        kind = _reads_stdin(name, args)
+        shell, python = shell or kind == "sh", python or kind == "py"
+        for text in part.strings if depth < MAX_SHELL_DEPTH else ():
+            found += shell_writes(text, depth + 1) if kind == "sh" else ["(python)"] if kind == "py" and not own and py_writes(text) else []
+        if name in ("echo", "printf"):
+            said.append(_said(name, args))
+    for text in [*bodies, *said] if depth < MAX_SHELL_DEPTH else ():
+        found += (shell_writes(text, depth + 1) if shell else []) + (["(python)"] if python and py_writes(text) else [])
     return found
 
 
@@ -1176,10 +1530,17 @@ def _shell_cases() -> list:
     timed_child, in a child process with a time limit (a transcript row can hold a command of any size)."""
     bad = []
     for command, want in (("cat <<EOF > a.txt\nbody 1\nbody 2\nEOF\necho done > b.txt\n", ("cat  > a.txt\necho done > b.txt\n", ["body 1\nbody 2"])),
-                          ("cat <<-'A'\n\tx\n  A  \ny", ("cat \ny", ["\tx"])), ("a <<A\nA\nb", ("a \nb", [""])),
+                          ("cat <<-'A'\n\tx\n\t\tA\ny", ("cat \ny", ["\tx"])), ("a <<A\nA\nb", ("a \nb", [""])),
+                          ("cat <<-'A'\n\tx\n  A  \ny", ("cat <<-'A'\n\tx\n  A  \ny", [])),      # blanks beside the word: bash does not close there (round 19)
+                          ("cat <<A\n  A\nx\nA\ny", ("cat \ny", ["  A\nx"])),
+                          ("cat <<E > f\r\nbody\r\nE\r\ntouch h\r\n", ("cat  > f\r\ntouch h\r\n", ["body\r"])), ("a <<A\n\rA\nb\nA", ("a \n", ["\rA\nb"])),
                           ("a <<A", ("a <<A", [])),                                     # no closing line: no heredoc (round 10)
                           ("a <<A\nnever closed\nmore", ("a <<A\nnever closed\nmore", [])),
-                          ("a <<A b <<B\n1\nA\n2\nB\n", ("a  b <<B\n2\nB\n", ["1"])),
+                          ("a <<A b <<B\n1\nA\n2\nB\n", ("a  b \n", ["1", "2"])),          # round 19: each operator of a line takes its body
+                          ("cat <<\\EOF\nmv x y\nEOF\n", ("cat \n", ["mv x y"])),
+                          ("case x in a) cat <<E\nbody\nE\n;; esac", ("case x in a) cat \n;; esac", ["body"])),
+                          ('echo "`date`"\ncat <<E\nbody\nE', ('echo "`date`"\ncat \n', ["body"])),
+                          ("a <<A b <<B\n1\nA\n2\n", ("a  b <<B\n2\n", ["1"])),
                           ("x <<A\n1\nA\ny <<B\n2\nB\nz", ("x \ny \nz", ["1", "2"])), ("no heredoc here < a", ("no heredoc here < a", [])),
                           ("a <<\n\nA\nbody\nA\n", ("a \n", ["body"])), ("", ("", [])),
                           ("cat <<< hi\necho x > out.txt\n", ("cat <<< hi\necho x > out.txt\n", [])),      # a here-string (round 10)
@@ -1199,13 +1560,19 @@ def _shell_cases() -> list:
                           ('echo "x" | cat <<EOF\nbody\nEOF\necho x', ('echo "x" | cat \necho x', ["body"])),
                           ('x="$(cat <<\'EOF\'\nbody\nEOF\necho x > out\n)"', ('x="$(cat \necho x > out\n)"', ["body"])),
                           ("cat <<E > a.py\nbody\nE\n", ("cat  > a.py\n", ["body"])),                        # the redirect stays
-                          ('echo `date`\ncat <<E > x\nbody\nE', ('echo `date`\ncat <<E > x\nbody\nE', [])),  # not modelled
-                          ("echo $'a' <<EOF\nmv x y\nEOF", ("echo $'a' <<EOF\nmv x y\nEOF", []))):
+                          ('echo `date`\ncat <<E > x\nbody\nE', ('echo `date`\ncat  > x\n', ["body"])),    # modelled since round 19
+                          ("echo $'a' <<EOF\nmv x y\nEOF", ("echo $'a' \n", ["mv x y"]))):
         got = heredocs(command)
         bad += [f"heredocs({command!r}) gave {got!r}, wanted {want!r}"] * (got != want)
     for code, want in (("open('f', 'w')", True), ('open(f,"a")', True), ("open(f,\t'x')", True), ("open(f, 'r')", False), ("open(f)", False), ("open(f), 'w'", False),
-                       ("p.write_text(x)", True), ("p.write_bytes(x)", True), ("reopen(f, 'w')", False), ("open(a(b), 'w')", False), ("open(open(f, 'w'))", True),
-                       ("open(f\n, 'w')", True), ("open(", False), ("open(f, 'w", True), ("", False), ("open(a) + open(b, 'a')", True)):
+                       ("p.write_text(x)", True), ("p.write_bytes(x)", True), ("reopen(f, 'w')", False), ("open(a(b), 'w')", True), ("open(open(f, 'w'))", True),
+                       ("Path(f).open('w')", True), ("p.open(mode='a')", True), ("open(f).read(); x(1, 'w')", False), ("f(open(a), 'w')", False),
+                       ("open('a(b', 'w')", True), ("open(os.path.join(d, 'f'), 'w')", True), ("Path(f).open()", False), ("open(f, 'rb')", False),
+                       ("open(f\n, 'w')", True), ("open(", False), ("open(f, 'w", True), ("", False), ("open(a) + open(b, 'a')", True),
+                       ("open('f', mode='w')", True), ("open(f, mode = \"a\")", True), ("open(f, mode='r')", False), ("open(f, encoding='w')", False),
+                       ("shutil.copy('a', 'f')", True), ("shutil.copyfile(a, b)", True), ("shutil.move(a, b)", True), ("shutil.which('x')", False),
+                       ("os.rename('a', 'f')", True), ("os.replace(a, b)", True), ("os.remove(a)", False), ("Path('f').touch()", True), ("retouch(x)", False),
+                       ("subprocess.run(['touch', 'f'])", False), ("os.system('touch f')", False)):
         bad += [f"py_writes({code!r}) is {py_writes(code)}, wanted {want}"] * (py_writes(code) is not want)
     bad += [f"shell_writes of a heredoc, a redirect and a python one-liner gave {shell_writes(c)!r}"
             for c in ("cat <<EOF > a.txt\nx > not-a-file\nEOF\npython -c \"open('f', 'w')\" && echo hi >> b.txt",) if shell_writes(c) != ["a.txt", "(python)", "b.txt"]]
@@ -1253,9 +1620,9 @@ def _shell_cases() -> list:
                           ("curl http://h/y", []), ("curl -o - URL", []), ("wget http://h/y", ["(download)"]), ("wget -O x http://h/y", ["x"]), ("wget", []),
                           ("tar cf x.tar a", ["x.tar"]), ("tar -czf x.tgz a b", ["x.tgz"]), ("tar -c -f x.tar a", ["x.tar"]), ("tar --create --file=x.tar a", ["x.tar"]),
                           ("tar xf x.tar", []), ("tar tf x.tar", []), ("tar cf - a", []), ("zip -r out.zip a b", ["out.zip"]),
-                          ("sed --in-place=.bak s/a/b/ f", ["f"]), ("sed -Ei s/a/b/ f", ["f"]), ("sed -ni.bak s/a/b/p f", ["f"]), ("sed -n -e s/i/x/p f", []),
+                          ("sed --in-place=.bak s/a/b/ f", ["f", "f.bak"]), ("sed -Ei s/a/b/ f", ["f"]), ("sed -ni.bak s/a/b/p f", ["f", "f.bak"]), ("sed -n -e s/i/x/p f", []),
                           ("sed -es/i/x/ f", []), ("sed -es/i/x/ g f", []), ("sed -i -es/a/b/ f", ["f"]), ("sed -i --expression=s/a/b/ f g", ["f", "g"]),
-                          ("sed -i -e s/a/b/ -e s/c/d/ f g", ["f", "g"]), ("sed -i.safe s/a/b/ f", ["f"]), ("sed -f s.sed -i f", ["f"]), ("sed -fs.sed -i f", ["f"]),
+                          ("sed -i -e s/a/b/ -e s/c/d/ f g", ["f", "g"]), ("sed -i.safe s/a/b/ f", ["f", "f.safe"]), ("sed -f s.sed -i f", ["f"]), ("sed -fs.sed -i f", ["f"]),
                           ("sed -i --expression s/a/b/ f", ["f"]), ("sed -l 5 -i s/a/b/ f", ["f"]), ("sed -i -- s/a/b/ -f", ["-f"]), ("sed s/a/b/ f", []), ("sed -i", []),
                           ("sort -O in", []), ("sort --remote-name in", []), ("touch -- -odd", ["-odd"]), ("touch -d '2 days ago' x", ["x"]), ("touch -r ref x y", ["x", "y"]),
                           ("cp -t dest in.txt", ["dest"]), ("mv --target-directory=dest a b", ["dest"]), ("mv --target-directory dest a b", ["dest"]),
@@ -1263,6 +1630,95 @@ def _shell_cases() -> list:
                           ("find . -exec grep x {} +", []), ("find . -type f -fprint list.txt", ["list.txt"]), ("find . -exec touch {} \\; -exec rm {} +", ["(find)"]),
                           ("find . -exec", []), ("find . -exec sed -i s/a/b/ {} + -exec cp {} bak/ ';'", ["(find)", "(find)"])):
         bad += [f"shell_writes({command!r}) gave {shell_writes(command)!r}, wanted {want!r}"] * (shell_writes(command) != want)
+    # attack round 18: the shell's own grammar before a command, grouping, a program on stdin, option letters in a
+    # cluster, a sign inside quotes, the xargs placeholder, backup copies. Each line was run in real bash beside this
+    # function (the attacker's generator and lists, and mine).
+    for command, want in (
+        ('bash <<EOF\ncp a b\nEOF', ['b']), ("bash -s <<'EOF'\ntouch x\nEOF\ntouch y", ['y', 'x']), ('cat <<EOF | sh\ntouch p\nEOF', ['p']),
+        ('sudo bash -o pipefail <<EOF\ntouch q\nEOF', ['q']), ('bash script.sh <<EOF\ntouch no\nEOF', []), ("bash -c 'touch c' <<EOF\ntouch no\nEOF", ['c']),
+        ("sh <<< 'touch hs'", ['hs']), ("sh <<<'touch hs2; cp a b2'", ['hs2', 'b2']), ("cat <<< 'touch not'", []),
+        ('python3 - <<\'PY\'\nopen(\'f\',\'w\').write("it\'s")\nPY\ntouch after', ['after', '(python)']), ('python <<PY\nprint(1)\nPY', []),
+        ("python3 -u <<PY\nfrom pathlib import Path; Path('z').write_text('x')\nPY", ['(python)']), ("python3 x.py <<PY\nopen('f','w')\nPY", []),
+        ("python3 -m mod <<PY\nopen('f','w')\nPY", []), ('python3 <<< "open(\'f\',\'w\')"', ['(python)']),
+        ('cat <<EOF > notes.txt\ncp inner1 inner2\nEOF', ['notes.txt']), ('cat < in.txt > out.txt', ['out.txt']), ('bash <<A\nbash <<B\ntouch deep\nB\nA', ['deep']),
+        ('env X=1 zsh <<EOF\ntee t1 t2\nEOF', ['t1', 't2']), ('bash <<EOF > log\ntouch k\nEOF', ['log', 'k']), ('for i in 1 2; do touch f; done', ['f']),
+        ('if true; then touch f; fi', ['f']), ('if true; then cp a f; else touch g; fi', ['f', 'g']), ('while true; do cp a f; break; done', ['f']),
+        ('{ touch f; }', ['f']), ('( touch f )', ['f']), ('true && (touch f)', ['f']), ('echo a && { touch f; }', ['f']), ('! touch f', ['f']),
+        ('echo $(touch f)', ['f']), ('g() { touch f; }; g', ['f']), ('case a in a) touch f;; esac', ['f']), ('time { touch f; }', ['f']),
+        ("sh -c 'for i in 1; do tee f < a; done'", ['f']), ("bash -c 'if true; then touch f; fi'", ['f']), ('x=`touch f`', ['f']), ('function g { touch f; }', ['f']),
+        ('until false; do truncate -s 0 f; break; done', ['f']), ('if cp a b; then echo ok; elif mv c d; then :; fi', ['b', 'd']),
+        ('for f in a b; do cat $f > $f.out; done', ['$f.out']), ('(cd x && touch f) > log', ['f', 'log']), ('tee >(gzip > x.gz)', ['x.gz']),
+        ('curl -fsSLo f URL', ['f']), ('curl -sLo f URL', ['f']), ('curl -o f URL', ['f']), ('curl -fsSLof URL', ['f']), ('curl -H o -o f URL', ['f']), ('curl -Hx-o:1 -o f URL', ['f']), ('sort -t-o -o out in', ['out']),
+        ("bash -sc 'touch c' <<EOF\ntouch no\nEOF", ['c']), ("python3 -mmod <<PY\nopen('f','w')\nPY", []), ("python3 -c'print(1)' <<PY\nopen('f','w')\nPY", []),
+        ('curl -sO URL', ['(download)']), ('curl -s URL', []), ('wget -qO f URL', ['f']), ('wget -qO- URL', []), ('wget -q URL', ['(download)']),
+        ('sort -uo out in', ['out']), ('sort -t, -k2 -o out in', ['out']), ("grep '>' a", []), ("grep -c '>' src.py", []), ('echo "> quoted arrow"', []),
+        ("echo '>= 3'", []), ("sh -c '> out'", ['out']), ('echo \\> x', []), ("grep '<' a > b", ['b']), ('echo ">" > f', ['f']), ('echo a">"b', []),
+        ("echo 'x' >'f g'", ['f g']), ('cp -rt sub a', ['sub']), ('cp -at sub a b', ['sub']), ('mv -ft sub a', ['sub']), ('cp -r a b', ['b']), ('zip -r f a', ['f.zip']),
+        ('zip -x a -r f.zip b', ['f.zip']), ('zip out.zip a', ['out.zip']), ('xargs -I{} touch {}', ['(xargs)']), ('xargs -I % touch %', ['(xargs)']),
+        ('xargs -i touch {}', ['(xargs)']), ('xargs --replace=X touch X', ['(xargs)']), ('ls | xargs -I{} mv {} sub/{}', ['(xargs)']),
+        ('xargs -I{} cp {} fixed', ['fixed']), ('xargs touch', ['(xargs)']), ('sed -i.bak s/a/b/ f', ['f', 'f.bak']),
+        ('sed --in-place=.orig s/a/b/ f g', ['f', 'g', 'f.orig', 'g.orig']), ('sed -i s/a/b/ f', ['f']), ('perl -pi.bak -e s/a/b/ f', ['f', 'f.bak']),
+        ('perl -i -pe s/a/b/ f', ['f']), ('truncate -cs 0 f', ['f']), ('touch -cd 2020-01-01 f', ['f']), ('touch -d 2020-01-01 f', ['f']),
+        ('python3 -c "open(\'f\', mode=\'w\').write(\'x\')"', ['(python)']), ("python3 - <<EOF\nopen('f','w').write('x')\nEOF", ['(python)']),
+        ('bash <<EOF\ntouch f\nEOF', ['f']), ('bash <<< "touch f"', ['f']), ('echo "touch f" | bash', ['f']), ('echo "touch f" | cat', []),
+        ('printf "cp a b\\n" | sh -s', ['b']), ('arr=(a b c); echo ${arr[@]}', []), ('echo $((1+2)) > n', ['n']),
+        ('find . \\( -name a -o -name b \\) -fprint out', ['out']),
+        ('cat <<EOF > a.txt\nx > not-a-file\nEOF\npython -c "open(\'f\', \'w\')" && echo hi >> b.txt', ['a.txt', '(python)', 'b.txt'])):
+        bad += [f"shell_writes({command!r}) gave {shell_writes(command)!r}, wanted {want!r} (round 18)"] * (shell_writes(command) != want)
+    # attack round 19: a > that compares, where the heredoc scan stopped, a program that is only asked something, what a
+    # printf says, Python's open( with a call in its file argument, and the smaller forms (see the docstrings)
+    for command, want in (
+        ("n=3; if (( n > 0 )); then echo y; fi", []), ("echo $(( 5 > 3 ))", []), ("[[ b > a ]] && echo y", []), ("for ((i=3; i>0; i--)); do :; done", []),
+        ("((a) > f)", ["f"]), ("(( n > 0 )) && echo hi > out", ["out"]), ("if [[ $a > $b ]]; then touch x; fi", ["x"]), ("(( n > 0", ["0"]),
+        ("IFS=$'\\n\\t'\ncat > run.sh <<'EOF'\necho done > log.txt\nEOF", ["run.sh"]),
+        ("x=`date`\ncat > run.sh <<'EOF'\necho done > log.txt\nEOF", ["run.sh"]),
+        ("case x in x) :;; esac\ncat > run.sh <<'EOF'\necho done > log.txt\nEOF", ["run.sh"]),
+        ("case x in x) cat > f <<EOF\necho hi > decoy\nEOF\n;; esac", ["f"]),
+        ("cat <<\\EOF > run.sh\necho done > log.txt\nEOF", ["run.sh"]),
+        ("cat <<A <<B > run.sh\nx\nA\necho done > log.txt\nB", ["run.sh"]),
+        ("command -v bash >/dev/null && cat > run.sh <<'EOF'\necho done > log.txt\nEOF", ["run.sh"]),
+        ("python3 --version; echo \"open('f','w')\" > t.py", ["t.py"]), ('bash --version | head -1; echo "touch x" > a.txt', ["a.txt"]),
+        ("python3 -V; echo \"open('f','w')\"", []), ("command -V sh; echo touch x", []),
+        ("printf '%s\\n' 'touch a1' 'touch a2' | sh", ["a1", "a2"]), ("printf 'touch %s\\n' b1 | sh", ["b1"]), ("echo -e 'touch c1\\ntouch c2' | bash", ["c1", "c2"]),
+        ("printf 'touch 100%%\\n' | sh", ["100%"]), ("echo -n touch d1 | sh", ["d1"]), ("env echo 'touch e1' | sh", ["e1"]),
+        ('python3 -c "with open(\\"o1.txt\\", \\"w\\") as f: f.write(1)"', ["(python)"]),
+        ("python3 -c \"import os; open(os.path.join('d','o2.txt'), 'w').write('y')\"", ["(python)"]),
+        ("python3 -c \"from pathlib import Path; Path('o3.txt').open('w').write('y')\"", ["(python)"]),
+        ("python3 -c \"print(open('f').read())\"", []), ("python3 -c \"open('f', 'r'); print('w')\"", []),
+        ("truncate --size 3 e1.txt", ["e1.txt"]), ("touch --reference ref.txt o6.txt", ["o6.txt"]), ('touch "w1\\$d.txt"', ["w1$d.txt"]),
+        ("ls src >/dev/null</dev/null", []), ("ls nonexist 2> >(tee o7.log >&2)", ["o7.log"]), ("install -d a b c", []), ("echo hi > /dev/tty", []),
+        ("echo hi > /dev/shm/x", ["/dev/shm/x"]), ("zip -r - src > o8.zip", ["o8.zip"]), ("wget -q -o o239.log -O o239.txt URL", ["o239.txt", "o239.log"]),
+        ("bash -c -- 'touch f'", ["f"]), ("curl -sD h.txt -o b.txt URL", ["b.txt", "h.txt"]), ("touch $'a\\x41b.txt'", ["aAb.txt"]),
+        ("rsync -a src/ me@host:/srv/x", []), ("rsync -a src/ dest/", ["dest/"]), ("cat<in>out", ["out"]), ("xargs -I{} xargs -I{} touch {}", ["(xargs)"]),
+        # found by the round 19 attacker's own generator, run again on the fixed reader: a d in the value of -t is no -d,
+        ("install -tdir2 c.txt", ["dir2"]), ("install -td a.txt", ["d"]), ("install -m755 -d a", []), ("install -dm755 a", []), ("install -vd x", []),
+        ("install -gstaff f dir", ["dir"]), ("install -Dm644 a b", ["b"]), ("install --directory x", []), ("install --directory a b", []),
+        # a body's closing line is the word alone (tabs before it for <<- only), and a line that ends in a backslash runs
+        ("cat << E > w.log\n  E\necho hi > x.txt\nE", ["w.log"]), ("cat <<E > f\n\tE\necho x > g\nE", ["f"]), ("cat <<-E > f\n\tbody\n\tE\necho x > g", ["f", "g"]),
+        ("cat <<-E > f\n  E\necho x > g\nE\ntouch h", ["f", "h"]), ("cat <<E > f\nit's\n  E\nE\ntouch h", ["f", "h"]), ("cat <<A <<-B > f\na\nA\n\tb\n\tB\ntouch z", ["f", "z"]),
+        ("touch x \\", ["x"]), ("bash -c 'touch x' \\", ["x"]), ("echo hi > f \\", ["f"]), ("touch \\", [])):
+        bad += [f"shell_writes({command!r}) gave {shell_writes(command)!r}, wanted {want!r} (round 19)"] * (shell_writes(command) != want)
+    for text, want in (('touch "a\\$b" "c\\`d" "e\\\\f" "g\\nh"', ["touch", "a$b", "c`d", "e\\f", "g\\nh"]),
+                       ("a$'b\\tc' $'\\x41\\101\\u00e9' x$y", ["ab\tc", "AAé", "x$y"]), ("a b \\", ["a", "b"]), ("a b\\", ["a", "b"]), ("\\", [])):
+        bad += [f"shell_words({text!r}, bash=True) gave {shell_words(text, bash=True)!r}, wanted {want!r}"] * (shell_words(text, bash=True) != want)
+    for words, want in ((["then", "A=1", "sudo", "-u", "me", "/bin/echo", "hi"], ("echo", ["hi"])), (["{", "time", "cat", "f"], ("cat", ["f"])),
+                        (["command", "-v", "bash"], ("", [])), ([], ("", []))):
+        bad += [f"program({words!r}) gave {program(words)!r}, wanted {want!r}"] * (program(words) != want)
+    for words, want in ((["bash", "-lc", "touch f"], "touch f"), (["sh", "-c", "--", "a b"], "a b"), (["eval", "a", "b"], "a b"), (["bash", "x.sh"], None), (["cat", "-c", "x"], None)):
+        bad += [f"shell_script({words!r}) gave {shell_script(words)!r}, wanted {want!r}"] * (shell_script(words) != want)
+    try:
+        shell_writes("xargs -I{} " * 8000 + "touch {}")
+    except RecursionError:
+        bad.append("shell_writes of 8,000 times `xargs -I{}` ended in RecursionError")
+    for command, want in (("cat billing.py # other.py", [(["cat", "billing.py"], [], [], [])]), ("wc -l < a.txt", [(["wc", "-l"], [], ["a.txt"], [])]),
+                          ("echo x<in>out 2>&1 <<< str", [(["echo", "x"], ["out"], ["in"], ["str"])]), ("grep '<' a >b", [(["grep", "<", "a"], ["b"], [], [])]),
+                          ("(( a > b )) && [[ c < d ]]", [(["a", ">", "b"], [], [], []), (["[[", "c", "<", "d", "]]"], [], [], [])]),
+                          ("ls 2> >", [(["ls"], [], [], [])]),
+                          ("(cd x; ls) | tee 'a>b'", [(["cd", "x"], [], [], []), (["ls"], [], [], []), (["tee", "a>b"], [], [], [])]),
+                          ("cat 'never closed", [(["cat", "'never", "closed"], [], [], [])])):
+        got = [tuple(part[:4]) for part in shell_commands(command)[0]]
+        bad += [f"shell_commands({command!r}) gave {got!r}, wanted {want!r}"] * (got != want)
+    bad += ["shell_commands does not say that the words of a line with a quote never closed are a guess"] * (shell_commands("cat 'never closed")[0][0].sure is not False)
     for text, want in (("a; b", ["a", " b"]), ("a 'x;y' | b", ["a 'x;y' ", " b"]), ('a "x\\";y" && b || c', ['a "x\\";y" ', " b ", " c"]),
                        ("a \\\nb\nc", ["a b", "c"]), ("a # x; y\nb", ["a # x; y", "b"]), ("a & b &", ["a ", " b ", ""]), ("a >& b 2>&1", ["a >& b 2>&1"]),
                        ("", [""]), ("'never closed; b", ["'never closed", " b"])):
@@ -1674,7 +2130,14 @@ def timed_child() -> None:
                    ("40,000 times open(x,", lambda: py_writes("open(x," * 40_000)), ("200,000 times open(", lambda: py_writes("open(" * 200_000)),
                    ("open( and 500,000 commas", lambda: py_writes("open(" + ", " * 500_000)),
                    ("shell_writes of 20,000 heredocs", lambda: shell_writes("<<A\nx\nA\n" * 20_000)),
-                   ("shell_writes of python and 40,000 times open(x,", lambda: shell_writes("python " + "open(x," * 40_000)))
+                   ("shell_writes of python and 40,000 times open(x,", lambda: shell_writes("python " + "open(x," * 40_000)),
+                   ("shell_writes of 200,000 ( and )", lambda: shell_writes("(" * 200_000 + ")" * 200_000)),
+                   ("shell_writes of 100,000 times `if x; then (touch f); fi`", lambda: shell_writes("if x; then (touch f); fi\n" * 100_000)),
+                   ("shell_writes of 100,000 quoted signs", lambda: shell_writes("grep '>' a '<' " * 100_000)),
+                   ("shell_writes of 3 shells each fed 20,000 heredocs", lambda: shell_writes("bash\nsh\nzsh\n" + "cat <<A\ntouch x\nA\n" * 20_000)),
+                   ("shell_writes of 50,000 echoes into a shell", lambda: shell_writes("echo touch x\n" * 50_000 + "bash")),
+                   ("shell_writes of a cluster of 400,000 letters", lambda: shell_writes("curl -" + "f" * 400_000 + "o f u; cp -" + "r" * 400_000 + "t d a")),
+                   ("shell_writes of 100,000 keywords", lambda: shell_writes("then " * 100_000 + "touch f")))
     for label, run in shell_heavy:                        # each is under 0.2 s when the cost is in step; the old code took 13 s to minutes
         mark(label)
         took = timed(run)
@@ -1970,6 +2433,35 @@ def selftest() -> int:
     os.environ["CLAUDE_PROJECT_DIR"] = str(top)
     try:
         bad += ["root() of an event with no cwd did not take CLAUDE_PROJECT_DIR"] * (root({}).resolve() != top.resolve())
+        # a cwd that is no folder's name is no cwd (attack round 18: 1 MB of it took 57 s, the square of its length)
+        for label, cwd in (("a number", 5), ("a list", ["x"]), ("text with a zero byte", str(top) + "\0x"), ("the empty text", ""), ("True", True),
+                           ("1 MB of /a", "/a" * 500_000), ("1 MB of ../", "../" * 333_334), ("1 MB of one name", "a" * 1_000_000),
+                           (f"{MAX_PATH + 1:,} characters", "/" + "a" * MAX_PATH)):
+            began = time.process_time()
+            got = root({"cwd": cwd})
+            bad += [f"root() of a cwd that is {label} gave {str(got)[:60]!r} in {time.process_time() - began:.1f} s, wanted the project's folder at once"] * (
+                got.resolve() != top.resolve() or time.process_time() - began > 1)
+        bad += ["root() no longer takes a cwd of MAX_PATH characters for a folder's name"] * (str(root({"cwd": "/" + "a" * (MAX_PATH - 1)})) != "/" + "a" * (MAX_PATH - 1))
+        for label, call in (("git() with a zero byte in the folder", lambda: git("a\0b", "status")), ("git() with a zero byte in a word", lambda: git(top, "a\0b")),
+                            ("git_path() with a zero byte in the folder", lambda: git_path("a\0b", "rev-parse", "--show-toplevel")),
+                            ("git_path() with a zero byte in a word", lambda: git_path(top, "rev-parse", "a\0b")), ("gh() with a zero byte in a word", lambda: gh(["a\0b"])),
+                            ("repository() of a folder with a zero byte", lambda: repository("a\0b"))):
+            try:
+                bad += [f"{label} gave {call()!r}, wanted ''"] * (call() != "")
+            except Exception as error:                   # the promise is "" on ANY failure
+                bad.append(f"{label} raised {type(error).__name__}")
+        for label, call in (("root(None)", lambda: root(None)), ("root([])", lambda: root([])),      # round 19: outside a hook too
+                            ("git() given a list for its variables", lambda: git(top, "rev-parse", "--git-dir", given=[1]))):
+            try:
+                call()
+            except Exception as error:
+                bad.append(f"{label} raised {type(error).__name__}")
+        os.environ["CLAUDE_PROJECT_DIR"] = "/a" * 500_000    # the project's folder is input too: resolved, 1 MB of it took 31 s (round 19)
+        began = time.process_time()
+        got, mine = root({}), served(top)
+        bad += [f"with a project folder of 1 MB root({{}}) gave {str(got)[:40]!r} and served() {mine} in {time.process_time() - began:.1f} s, "
+                "wanted the process's own folder and False at once"] * (got != Path(".").resolve() or mine is not False or time.process_time() - began > 1)
+        os.environ["CLAUDE_PROJECT_DIR"] = str(top)
     finally:
         if before is None:
             del os.environ["CLAUDE_PROJECT_DIR"]

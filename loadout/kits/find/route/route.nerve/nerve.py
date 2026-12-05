@@ -51,7 +51,7 @@ What a workspace gets: nerve.py, reflex.py (from route.reflex) and hookkit.py in
 table untracked: git ignores every new file named so there, and says so in that one line; install REMOVES only the
 names it writes itself, lace-nerve, lace-nerve.exe, lace-nerve.tab and the build's lace-nerve-new, each whole);
 ONE UserPromptSubmit hook that runs the program when it is there and the Python line when it is not, or when the
-shell could not start it (it ends 126 or 127: another machine's build, a folder mounted noexec);
+shell could not start it (it ends 126 or 127: another machine's build, a folder mounted noexec; the program itself never ends so, an interpreter's 126 or 127 is passed on as 1, and so is its 2, which Claude Code would read as "block this prompt": python ends 2 when nerve.py is gone);
 where git does not ignore the program after that line (a person's own `!` line later in .gitignore) nothing is built
 and the Python line runs alone (asked of git, `check-ignore`, at install);
 the default .claude/reflexes.json when missing. It is wired INSTEAD of route.reflex: install refuses, before writing,
@@ -959,6 +959,22 @@ def _differential(base: Path, count: int, note: list) -> list:
     step("idle 57 minutes, large", "fix the parser", idle(3420, {"input_tokens": 200_000}), transcript_path=edge)
     step("idle two hours, exactly the line", "fix the parser", idle(7200, {"input_tokens": 150_000}), transcript_path=edge)
     step("idle two hours, one token over the line", "fix the parser", idle(7200, {"input_tokens": 150_001}), transcript_path=edge)
+    # the tail's own edge: a transcript that is ONE due row of exactly the bytes the tail reads, one fewer and one more.
+    # At exactly the bound the whole file is read and its first line is a row; one byte over, the first line is cut
+    # off and nothing is due. `size > TAIL_BYTES` written as `>=` passed every case here before (attack round 18).
+    def one_row(size):
+        def change(tops):
+            import datetime
+            when = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=7200 + size % 7)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            row = {"type": "assistant", "timestamp": when, "message": {"role": "assistant", "content": [], "usage": {"input_tokens": 400_000}}, "pad": ""}
+            row["pad"] = "x" * (size - len(json.dumps(row).encode("utf-8")) - 1)
+            Path(edge).write_bytes(json.dumps(row).encode("utf-8") + b"\n")       # bytes: the size is the case
+            for top in tops:                             # no marker of this session: with one the program hands off before it reads the tail
+                (top / ".git" / reflex.marker_name(edge)).unlink(missing_ok=True)
+            assert Path(edge).stat().st_size == size, Path(edge).stat().st_size
+        return change
+    for size in (reflex.TAIL_BYTES - 1, reflex.TAIL_BYTES, reflex.TAIL_BYTES + 1):
+        step(f"a transcript that is one due row of {size:,} bytes (the tail reads {reflex.TAIL_BYTES:,})", "fix the parser", one_row(size), transcript_path=edge)
     step("after the edges", "fix the parser")
     events.append(("the default table back", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": "fix the parser"})))
     changes[len(events) - 1] = ("the default again", json.dumps(reflex.DEFAULT))
@@ -1309,6 +1325,20 @@ def _wiring(base: Path) -> list:
         bad += [f"the wired line, {label}, did not answer 'what changed': {done.stdout[:80]!r} {done.stderr[:200]!r}"] * (
             out.get("decision") != "block" or "untracked.txt" not in out.get("reason", ""))
     built = mod.install(w)                               # the program is back (the loop above removed it)
+    if built and os.name != "nt":                        # the Python hook's file gone: python ends 2, and a hook's 2 blocks the prompt (round 19)
+        away = (w / ".claude" / "hooks" / "nerve.py").rename(w / "nerve.py.away")
+        done = subprocess.run(["sh", "-c", line], input=asked.replace("what changed", "status"), capture_output=True, text=True, cwd=str(w), env=env, timeout=120)
+        bad += [f"with nerve.py gone the wired line ended {done.returncode} for a prompt that is handed off: wanted 1 (2 blocks the prompt)"] * (done.returncode != 1)
+        away.rename(w / ".claude" / "hooks" / "nerve.py")
+    for code in (126, 127, 2) if built and os.name != "nt" else ():   # an interpreter that itself ends 126, 127 or 2: the hook runs ONCE, and no prompt is blocked
+        fake = w / f"fake-python-{code}"
+        fake.write_text(f"#!/bin/sh\ncat > /dev/null\necho FAKE\nexit {code}\n", encoding="utf-8")
+        fake.chmod(0o755)
+        done = subprocess.run(["sh", "-c", line], input=asked.replace("what changed", "status"), capture_output=True, text=True, cwd=str(w),
+                              env={**env, "LACE_NERVE_PYTHON": str(fake)}, timeout=120)
+        bad += [f"with an interpreter that ends {code} the wired line ended {done.returncode} and printed {done.stdout[:80]!r}: wanted 1 and FAKE once, "
+                "or the Python hook runs a second time"] * (done.returncode != 1 or done.stdout != "FAKE\n")
+        fake.unlink()
     if built:
         hooks, quiet = w / ".claude" / "hooks", json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(w), "prompt": "fix the parser"})
         run = lambda value: subprocess.run([str(built)], input=quiet, capture_output=True, text=True, cwd=str(w),  # noqa: E731
