@@ -15,11 +15,11 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 | `shared/` | `skill-maestro` (one shared skill) |
 | `.claude/` | this repo's own hooks, agents, settings |
 | `graphify-out/` | generated code graph. Do not edit. |
-| `CONSTITUTION.md` | 17 rules the repo holds true |
+| `CONSTITUTION.md` | 18 rules the repo holds true |
 | `CONTRACT.md` | the outside of the box: every `ghm` command, what goes in, what comes out |
 
 ## Rules
-- USING GHM (not changing it)? Read `CONTRACT.md` only, then run `ghm`. Do not open `loadout/` or `workshop/` to use it.
+- USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it from any folder), then run `ghm`. Do not open `loadout/` or `workshop/` to use it.
 - NEVER search or read `workshop/archived/` (7.8k old files). `.ignore` hides it; open only if Max asks.
 - Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece list: `workshop/maps/PIECES.md` (generated, do not hand-edit).
 - Make a new piece: `workshop/build/README.md` first.
