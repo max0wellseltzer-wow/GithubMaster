@@ -991,6 +991,15 @@
    "height": 70
   },
   {
+   "id": "kits/limit/goal/goal.word",
+   "type": "text",
+   "text": "**goal.word**\nOne-word starts: type `deep` (or batch, plan, review, away) alone and the sessio",
+   "x": 1200,
+   "y": 6030,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/limit/plugins/plugins.drift",
    "type": "text",
    "text": "**plugins.drift**\nInstall the plugin drift note (plugins_drift.py): an edit a plugin is built from",
