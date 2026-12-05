@@ -1,0 +1,12 @@
+diff -ru a/ledger/handlers/transfer.py b/ledger/handlers/transfer.py
+--- a/ledger/handlers/transfer.py	2026-12-04 06:39:04.268277625 +0000
++++ b/ledger/handlers/transfer.py	2026-12-04 06:39:04.272197210 +0000
+@@ -12,7 +12,7 @@
+         raise LedgerError("cannot transfer an account to itself")
+     if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+         raise LedgerError("amount must be a positive integer number of cents")
+-    if accounts[src] <= amount:
++    if accounts[src] < amount:
+         raise InsufficientFunds(f"{src} holds {accounts[src]}, cannot move {amount}")
+     accounts[src] -= amount
+     accounts[dst] += amount
