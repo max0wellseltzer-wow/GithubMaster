@@ -534,7 +534,7 @@
   },
   "autoCompactEnabled": true,
   "idleCompaction": true,
-  "autoCompactWindow": 200000,
+  "autoCompactWindow": 500000,
   "skillOverrides": {
     "anthropic-skills:internal-comms": "user-invocable-only",
     "anthropic-skills:theme-factory": "user-invocable-only",
