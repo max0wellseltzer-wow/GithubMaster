@@ -16,6 +16,8 @@
   --bad: #a51d1d;
   --bad-bg: #fde3e3;
   --info-bg: #e3ecfb;
+  --warn: #7a4a00;
+  --warn-bg: #fdecc8;
   --focus: #b45309;
   --code-bg: #e9edf3;
   --header: #15263a;
@@ -39,6 +41,8 @@
     --bad: #ffa5a5;
     --bad-bg: #4a1818;
     --info-bg: #1b2e4d;
+    --warn: #fcd34d;
+    --warn-bg: #45320a;
     --focus: #fbbf24;
     --code-bg: #0b1322;
     --header: #0b1626;
@@ -577,6 +581,80 @@ table.data tr.over td {
 .facts {
   margin: 0;
   padding-left: 1.2rem;
+}
+
+/* The Buttons page: a big button per chain, its steps under it, and a run drawn step by step */
+
+.btn.big {
+  width: 100%;
+  min-height: 3.4rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.button-card .actions {
+  margin-top: 0.6rem;
+}
+
+.cards + .panel {
+  margin-top: 1rem;
+}
+
+.steps {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+}
+
+.steps li {
+  margin: 0.25rem 0;
+}
+
+.per-workspace + .per-workspace {
+  margin-top: 0.8rem;
+}
+
+.steps .cmd {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.steps summary {
+  cursor: pointer;
+}
+
+.maker-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.maker-steps .input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.result.amber {
+  background: var(--warn-bg);
+  border-color: var(--warn);
+}
+
+.badge.state-ok {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.badge.state-findings {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.badge.state-stopped {
+  background: var(--bad-bg);
+  color: var(--bad);
 }
 
 /* Phones: a little more room for touch, and a narrower header */

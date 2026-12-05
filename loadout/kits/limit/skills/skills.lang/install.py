@@ -35,7 +35,7 @@ def install(repo: Path, skills: list[str] | None = None) -> list[str]:
     if missing:
         raise SystemExit(f"REFUSED: not in {VAULT}: {', '.join(missing)}. It has: {', '.join(languages())}.")
     for name in chosen:
-        target = Path(repo).resolve() / ".claude" / "skills" / name / "SKILL.md"
+        target = settings_merge.repo_folder(repo).resolve() / ".claude" / "skills" / name / "SKILL.md"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(VAULT / f"{name}.md", target)
     return chosen

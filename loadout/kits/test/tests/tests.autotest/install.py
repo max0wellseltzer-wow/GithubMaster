@@ -85,6 +85,7 @@ def selftest() -> int:
     bare = Path(tempfile.mkdtemp())
     install(bare)
     bad += ["a repo with no tests/ folder got a message"] * bool(fire(bare, "--edit", {"tool_input": {"file_path": "x.py"}}))
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("TESTS AUTOTEST FAILED" if bad else "TESTS AUTOTEST OK")
@@ -94,7 +95,7 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         sys.exit("usage: install.py <repo>   |   install.py --selftest")
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("tests.autotest installed")

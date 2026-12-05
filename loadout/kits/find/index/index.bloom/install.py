@@ -39,7 +39,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/seen_bloom.py"'
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "seen_bloom.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "seen_bloom.py").read_bytes())

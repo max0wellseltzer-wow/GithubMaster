@@ -22,7 +22,8 @@ def install(repo: Path, paths: list) -> None:
 
 
 if __name__ == "__main__":
+    repo = settings_merge.repo_arg(sys.argv[1:], __doc__)
     if len(sys.argv) < 3:
         sys.exit("usage: install.py <repo> PATH...  (the append-only files, from the repo root)")
-    install(Path(sys.argv[1]), sys.argv[2:])
+    install(repo, sys.argv[2:])
     print("logs.append installed")
