@@ -5,7 +5,8 @@ The one web page of GithubMaster. It is both the frontend of the desktop app (Ta
 
 Pages: Workspaces (health, faults, missing programs, doctor, untrack), Buttons (press a button and its steps run in
 order; make one from plain phrases; an Advanced switch shows the commands, a step's options to edit, a sentence
-box, run at session start and a command box that asks twice before a command that changes things), Add workspace (track a folder, or make a new one),
+box and a button copied as its sentence, run at session start and a command box that asks twice before a command
+that changes things; each card shows its last run, and the workspace list ends in "Every workspace"), Add workspace (track a folder, or make a new one),
 Stacks (the stack builder: pieces on and off, the plan, apply), Usage (tokens per week and per session), Programs
 (what the pieces run, installed or not), Settings, and Keys (desktop app only: API keys in the system keychain).
 
@@ -58,8 +59,11 @@ from the address bar. Open the link that `ghm serve` prints; a missing or wrong 
 Tested with Playwright and Chromium against a stand-in server that returns the contract JSON: every page renders at
 1280px and 390px wide with no console errors and no horizontal scrolling on phones; the stack builder, track, make,
 doctor, untrack, copy and the no-token message work. The desktop mode was tested with a mocked `window.__TAURI__`
-bridge (keys, settings, checks). The Buttons page has its own test, `node apps/ui/test/buttons.test.js` (needs Playwright with Chromium): 31 checks
-against the real `ghm serve` at 1280px and 390px, among them no workspace chosen, make and run, the three verdicts
-(green, amber, red), the two-click button, the Advanced switch, a sentence, the command box and its two refusals,
-start on and off, copy and delete. It runs in a browser only: inside the desktop app the page is not tested, and
-there the app itself puts no limit on what `ghm_run` runs, so the command box's limit is the page's own. See `apps/desktop/README.md` for the desktop build.
+bridge (keys, settings, checks). The Buttons page has its own test, `node apps/ui/test/buttons.test.js` (needs Playwright with Chromium): 42 checks
+against the real `ghm serve` at 1280px and 390px, among them no workspace chosen, make and run, a button's last run,
+the three verdicts (green, amber, red), the two-click button, the Advanced switch, a sentence in and a sentence out,
+the command box and its two refusals, start on and off (the hook put in and taken out), every workspace at once, the
+Morning check on a workspace's card, copy and delete. Its last part is desktop mode with the app's bridge
+(`window.__TAURI__`) stood in for: the buttons are drawn and run through `ghm_api` and `ghm_run`, and the command box
+refuses `uninstall` without asking the bridge. The app itself puts no limit on what `ghm_run` runs, so that limit is
+the page's own. The built desktop app (Tauri) is still not run by any test. See `apps/desktop/README.md` for the desktop build.

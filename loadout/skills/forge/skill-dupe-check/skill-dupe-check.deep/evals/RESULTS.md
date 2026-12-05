@@ -45,3 +45,5 @@ None to SKILL.md. All 3 with-skill runs passed every grader. No iteration 2.
   template. It is substituted only in the installed copy. Not a bug, but the run was told what it meant.
 - The graph (graphify) is missing in the worktree, so the runs said `graph: missing` and used grep.
 - Grading was done by hand with evidence in grading.json. Not an independent grader.
+
+Fixture note: after the runs, src/app.py got a module docstring so the docstring check passes. No grader reads it.
