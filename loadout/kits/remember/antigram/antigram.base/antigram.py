@@ -208,6 +208,16 @@ def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
                                                         f"before. {said}"}}
 
 
+def hits(values: list[float], t: float) -> int:
+    """How many scores are at or above t: a score equal to the threshold matches, as in matches()."""
+    return sum(v >= t for v in values)
+
+
+def verdict(k: int, total: int, target: int) -> str:
+    """A target "under 1 in target": PASS or FAIL; with nothing to judge (0 of 0) neither: it is not judged."""
+    return "not judged" if not total else "PASS" if k * target < total else "FAIL"
+
+
 def first_version(incidents: list[dict], background_commands: list[str], k: int = 4) -> list[set[str]]:
     """The signatures of 2026-11-28, for the bench only: the k rarest trigrams over whole lines, all must be present."""
     counts: Counter = Counter()
@@ -247,30 +257,30 @@ def bench(incidents_path: Path, transcripts: Path) -> int:
     pick = None
     for t in steps:
         (oa, ga), (ob, gb) = sets["A"], sets["B"]
-        fa, xa = sum(v >= t for v in oa), sum(v >= t for v in ga)
-        ok = fa * TARGET_ORDINARY < len(oa) and xa * TARGET_GIT < len(ga)
+        fa, xa = hits(oa, t), hits(ga, t)
+        ok = "FAIL" not in (verdict(fa, len(oa), TARGET_ORDINARY), verdict(xa, len(ga), TARGET_GIT))
         pick = t if pick is None and ok else pick
         print(f"   {t:.2f} | A {fa}/{len(oa)}, {xa}/{len(ga)} {'meets' if ok else '     '} | "
-              f"B {sum(v >= t for v in ob)}/{len(ob)}, {sum(v >= t for v in gb)}/{len(gb)} | "
-              f"{sum(v >= t for v in loo.values())}/{len(loo)}")
+              f"B {hits(ob, t)}/{len(ob)}, {hits(gb, t)}/{len(gb)} | {hits(list(loo.values()), t)}/{len(loo)}")
     print(f"the rule on half A picks {pick}; shipped THRESHOLD {THRESHOLD}")
     for c, v in loo.items():
         print(f"   leave-one-out {v:.2f} {'caught' if v >= THRESHOLD else 'lost  '} {c[:70]!r}")
     ob, gb = sets["B"]
-    fb, xb = sum(v >= THRESHOLD for v in ob), sum(v >= THRESHOLD for v in gb)
+    fb, xb = hits(ob, THRESHOLD), hits(gb, THRESHOLD)
     t1 = own == len(sigs)
-    t2 = fb * TARGET_ORDINARY < len(ob)
-    t3 = xb * TARGET_GIT < len(gb)
-    print(f"HALF B at {THRESHOLD}: own recall {own}/{len(sigs)} {'PASS' if t1 else 'FAIL'}; ordinary false {fb}/{len(ob)} "
-          f"(target under 1 in {TARGET_ORDINARY}) {'PASS' if t2 else 'FAIL'}; git commit/push/reset lines matched "
-          f"{xb}/{len(gb)} (target under 1 in {TARGET_GIT}) {'PASS' if t3 else 'FAIL'}")
+    t2 = verdict(fb, len(ob), TARGET_ORDINARY)
+    t3 = verdict(xb, len(gb), TARGET_GIT)
+    print(f"HALF B at {THRESHOLD}: own recall {own}/{len(sigs)} {'PASS' if t1 else 'FAIL'}; ordinary false "
+          f"{fb}/{len(ob)} (target under 1 in {TARGET_ORDINARY}) {t2}; git commit/push/reset lines matched "
+          f"{xb}/{len(gb)} (target under 1 in {TARGET_GIT}) {t3}")
     old = first_version(incidents, half[0])
     hit = lambda c: any(s <= grams(norm(c)) for s in old)  # noqa: E731
     ob_old = [c for c in half[1] if not SAME_ACT.search(norm(c))]
     gb_old = [c for c in half[1] if GIT_ACT.search(norm(c))]
     old_loo = sum(any(s <= grams(k) for j, s in enumerate(old) if sorted(keys)[j] != k) for k in keys)
-    print(f"HALF B, first version (K=4 rarest of half A, all present): ordinary false {sum(map(hit, ob_old))}/"
-          f"{len(ob_old)}; git lines matched {sum(map(hit, gb_old))}/{len(gb_old)}; leave-one-out {old_loo}/{len(keys)}")
+    print(f"HALF B, first version (K=4 rarest of half A, all present): ordinary false "
+          f"{sum(map(hit, ob_old))}/{len(ob_old)}; git lines matched {sum(map(hit, gb_old))}/{len(gb_old)}; "
+          f"leave-one-out {old_loo}/{len(keys)}")
     for c in [c for c in half[1] if GIT_ACT.search(norm(c)) and top(c) >= THRESHOLD][:5]:
         print(f"   still matched: {norm(c)[:100]!r}")
     times = []
@@ -280,7 +290,7 @@ def bench(incidents_path: Path, transcripts: Path) -> int:
         times.append((time.perf_counter() - t0) * 1e6)
     print(f"time for one match against {len(sigs)} signatures: median {statistics.median(times):.0f} microseconds "
           f"(max {max(times):.0f}), over {len(times)} commands")
-    return 0 if t1 and t2 and t3 else 1
+    return 0 if t1 and "FAIL" not in (t2, t3) else 1           # a target not judged (0 of 0) fails nothing
 
 
 SELFTEST_BACKGROUND = [
@@ -308,8 +318,8 @@ REAL_DF = {
 REAL_INCIDENTS = ("git commit -m probe", "git push", "git reset --hard", "hc exec git add -A")
 EDGE_MATCH = ("git reset --hard origin/claude/x",   # 0.400 (uniform 0.467)
               "git push --tags")                    # 0.402 (uniform 0.462)
-EDGE_SILENT = ("git add -A",                        # 0.366 (uniform 0.500): only the weights keep it silent
-               "git add -A && git commit -q -F - <<EOF\nwave 3\nEOF",  # 0.366, its parts 0.366 and 0.334
+EDGE_SILENT = ("git add -A",                        # 0.360 (uniform 0.500): only the weights keep it silent
+               "git add -A && git commit -q -F - <<EOF\nwave 3\nEOF",  # 0.360, its parts 0.360 and 0.334
                "git commit -q -F -")                # 0.334 (uniform 0.409)
 
 
@@ -332,6 +342,10 @@ def selftest() -> int:
                                   capture_output=True, text=True, timeout=30)
             bad += [f"the hook on {stdin[:30]!r} exited {done.returncode}, printed {done.stdout[:80]!r}"] * (
                 done.returncode != 0 or (want not in done.stdout if want else done.stdout.strip() != ""))
+        far = subprocess.run([sys.executable, "-S", "-B", str(hook / "antigram.py"), "--bench", str(root / "inc.txt"),
+                              str(root / "t")], capture_output=True, text=True, timeout=60)
+        bad += [f"--bench with its files given, run from the hook's copy, said {far.stderr.strip()[-120:]!r}"] * (
+            "HALF B at" not in far.stdout or bool(far.stderr.strip()))
         built = subprocess.run([sys.executable, "-S", "-B", str(hook / "antigram.py"), "build", str(root / "inc.txt"),
                                 "-", str(root / "cli.json")], capture_output=True, text=True, timeout=30)
         kept = json.loads((root / "cli.json").read_text(encoding="utf-8")) if (root / "cli.json").is_file() else {}
@@ -339,6 +353,10 @@ def selftest() -> int:
                 f"said {built.stdout!r}"] * (
             built.returncode != 0 or len(kept.get("signatures", [])) != 3 or kept["corpus_commands"] != 0
             or "'signatures': 3" not in built.stdout)
+        given = subprocess.run([sys.executable, "-S", "-B", str(hook / "antigram.py"), "build", str(root / "inc.txt"),
+                                str(root / "t"), str(root / "cli2.json")], capture_output=True, text=True, timeout=30)
+        bad += [f"build from the command line with a transcripts folder said {given.stdout!r}"] * (
+            f"'corpus_commands': {2 * len(SELFTEST_BACKGROUND)}" not in given.stdout)
         return bad
 
     def bench_selftest(root: Path) -> list[str]:
@@ -349,6 +367,7 @@ def selftest() -> int:
         exit 1. Then one that fires on that git line alone: one target fails, exit 1."""
         import contextlib
         import io
+        import shutil
         import subprocess
         bad = []
         (root / "t").mkdir(parents=True)
@@ -401,6 +420,44 @@ def selftest() -> int:
                 "git commit/push/reset lines matched 1/3 (target under 1 in 10) FAIL")
         bad += [f"with the git target alone failed the bench exited {code!r}, did not say {want!r}"] * (
             code != 1 or want not in said.getvalue())
+        # one incident: leave-one-out has no other signature, so it is lost at 0.00, and the bench ends normally
+        (root / "inc1.txt").write_text("asked | project | Bash | rm -rf build/zzz | lesson Z\n", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc1.txt", root / "t")
+        want = "   leave-one-out 0.00 lost   'rm -rf build/zzz'\n"
+        bad += [f"with one incident the bench exited {code!r}, did not say {want!r}"] * (
+            code != 0 or want not in said.getvalue() or "own recall 1/1 PASS" not in said.getvalue())
+        # an incident shorter than 3 characters has no trigram: it cannot match even itself, and the bench says so
+        (root / "inc4.txt").write_text("asked | project | Bash | rm -rf build/zzz | lesson Z\n"
+                                       "asked | project | Bash | ls | lesson S\n", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc4.txt", root / "t")
+        bad += [f"with an incident `ls` (no trigram) the bench exited {code!r} without 'own recall 1/2 FAIL'"] * (
+            code != 1 or "own recall 1/2 FAIL;" not in said.getvalue())
+        # no git lines at all: that target is not judged (0 of 0 cannot fail "under 1 in 10"), and the bench exits 0
+        (root / "nogit").mkdir()
+        shutil.copyfile(root / "t" / "a.jsonl", root / "nogit" / "a.jsonl")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc.txt", root / "nogit")
+        want = "git commit/push/reset lines matched 0/0 (target under 1 in 10) not judged\n"
+        bad += [f"with no git lines the bench exited {code!r}, did not say {want!r} and pick 0.2"] * (
+            code != 0 or want not in said.getvalue() or "the rule on half A picks 0.2;" not in said.getvalue())
+        # which lines count: ordinary (no commit, push, reset, hc call or probe) and git commit/push/reset lines
+        (root / "acts").mkdir()
+        (root / "acts" / "a.jsonl").write_text("\n".join(json.dumps({"message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}) for c in (
+                "ls src", "cat notes.txt", "python -m pytest -q", "hc send term ls", "ls probe-dir",
+                "git reset -q --soft HEAD~1", "git push origin main", "git -c x=y commit -m wip")), encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            bench(root / "inc1.txt", root / "acts")
+        row = re.search(r"   0\.20 \| A \d+/(\d+), \d+/(\d+) .*\| B \d+/(\d+), \d+/(\d+) ", said.getvalue())
+        counts = (int(row[1]) + int(row[3]), int(row[2]) + int(row[4])) if row else None
+        bad += [f"of 3 ordinary lines and 3 git lines (and an hc call and a probe, neither) the bench counted "
+                f"{counts}"] * (counts != (3, 3))
         cli = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "--bench",
                               str(root / "inc.txt"), str(root / "t")], capture_output=True, text=True, timeout=60)
         bad += [f"--bench from the command line exited {cli.returncode}"] * (
@@ -429,7 +486,8 @@ def selftest() -> int:
         df, n = data["df"], data["parts"]
         bad += ["a common trigram weighs as much as a rare one"] * (
             score({"git", "zzq"}, {"git"}, df, n) >= score({"git", "zzq"}, {"zzq"}, df, n))
-        bad += ["the split missed a simple command"] * ("git push -q origin claude/feature-x" not in pieces(SELFTEST_BACKGROUND[10]))
+        bad += ["the split missed a simple command"] * (
+            "git push -q origin claude/feature-x" not in pieces(SELFTEST_BACKGROUND[10]))
         bad += ["a quoted command was not scored"] * ("git push" not in pieces('hc send term "git push"'))
         call = lambda c, p=out: reply({"tool_name": "Bash", "tool_input": {"command": c}}, p)  # noqa: E731
         # recall: the incident, its variants, inside a longer line
@@ -449,7 +507,11 @@ def selftest() -> int:
             bad += [f"precision lost: {c!r} matched"] * (call(c) is not None)
         heredoc = "cat > notes.md <<'E'\ngit commit -m probe\nE\nls"
         bad += ["a heredoc's text matched as a command"] * (call(heredoc) is not None)
-        bad += ["a Read call matched"] * (reply({"tool_name": "Read", "tool_input": {"file_path": mistake}}, out) is not None)
+        quoted_heredoc = "cat > notes.md <<'E'\necho \"git commit -m probe\"\nE\nls"
+        bad += ["a quoted string inside a heredoc matched as a command"] * (call(quoted_heredoc) is not None)
+        bad += ["a command inside $( ) was not cut out of its line"] * (call("before_this_push=$(git push)") is None)
+        bad += ["a Read call matched"] * (
+            reply({"tool_name": "Read", "tool_input": {"file_path": mistake}}, out) is not None)
         after = [s for s in json.loads(out.read_text(encoding="utf-8"))["signatures"] if s["command"] == mistake][0]
         bad += [f"fired count is {after['fired']}, not 4"] * (after["fired"] != 4)
         bad += ["a missing file was not silent"] * (call(mistake, root / "none.json") is not None)
@@ -465,6 +527,30 @@ def selftest() -> int:
                                   {"command": "rm -rf build", "lesson": "A"}])
         bad += [f"one command with lessons A, B, A made {[(t['command'], t['lesson']) for t in twice]}"] * (
             [(t["command"], t["lesson"]) for t in twice] != [("rm -rf build", "A / B")])
+        # the whole line is scored (an incident that holds && is matched by its own line), and a 3-letter part is a part
+        joined = root / "joined.json"
+        joined.write_text(json.dumps({"parts": n, "df": df, "signatures": build_signatures(
+            [{"command": c, "lesson": c} for c in ("git stash && git pull", "pwd")])}), encoding="utf-8")
+        for c in ("git stash && git pull", "cd /w && pwd"):
+            bad += [f"{c!r} did not match a signature that is its own text or one of its parts"] * (
+                call(c, joined) is None)
+        # the df table keeps a trigram held by 2 simple commands and drops one held by 1
+        (root / "t2").mkdir()
+        (root / "t2" / "a.jsonl").write_text("\n".join(json.dumps({"message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}) for c in ("abc xyz", "abc qqq")),
+            encoding="utf-8")
+        build(root / "inc.txt", root / "t2", root / "two.json")
+        kept = json.loads((root / "two.json").read_text(encoding="utf-8"))
+        bad += [f"the df table of 'abc xyz', 'abc qqq' is {kept['df']}, n {kept['parts']}"] * (
+            (kept["df"], kept["parts"]) != ({"abc": 2, "bc ": 2}, 2))
+        # the bench counts a score equal to the threshold as a match, and 0 of 0 is not judged, never FAIL
+        bad += ["the first version is not the 4 rarest trigrams"] * (
+            first_version([{"command": "abcdefgh"}], ["abc"]) != [{"bcd", "cde", "def", "efg"}])
+        bad += ["hits() did not count a score equal to the threshold once"] * (hits([0.38, 0.37], 0.38) != 1)
+        for k, total, want in ((0, 0, "not judged"), (0, 27, "PASS"), (2, 27, "PASS"), (1, 10, "FAIL"),
+                               (3, 27, "FAIL")):
+            bad += [f"verdict({k}, {total}, 10) is {verdict(k, total, 10)!r}, not {want!r}"] * (
+                verdict(k, total, 10) != want)
         # the edge, through the hook's own path (reply reads df, parts and threshold from the file), real weights
         real = root / "real.json"
         real.write_text(json.dumps({"threshold": THRESHOLD, "parts": REAL_PARTS, "df": REAL_DF, "signatures":
@@ -494,9 +580,9 @@ def main() -> int:
         print(info)
         return 0
     if sys.argv[1:2] == ["--bench"]:
-        here = HERE.parents[4] / "workshop" / "bench" / "incidents.txt"
-        a = sys.argv[2:]
-        inc = Path(a[0]) if a else here
+        a = sys.argv[2:]                    # GithubMaster's own list only when none is given (a hook copy may
+        #                                     sit too shallow for parents[4])
+        inc = Path(a[0]) if a else HERE.parents[4] / "workshop" / "bench" / "incidents.txt"
         tr = Path(a[1]) if len(a) > 1 else Path.home() / ".claude" / "projects"
         return bench(inc, tr)
     # the hook: stdin is the call's JSON. Never raise: a broken hook must not stop a session.
