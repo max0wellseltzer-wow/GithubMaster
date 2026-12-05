@@ -1,5 +1,7 @@
 """The watch.ci cause check behind README.md: for the newest cancelled and failed Actions runs of a repo, what the
-hook's old rule said (the first annotation of the first failed job, whatever its level) against what reason() says now.
+hook's old rule said against what reason() says now. The old rule is watch_ci.py as it stood just before this fix
+(master at 2026-12-05, after the earlier change that left cancelled runs out): the first non-empty annotation of the
+first failure/timed_out job, whatever its level; with none, a job count (shown here as "(no annotation)").
     python3 -B cause_check.py [owner/repo] [N]     (default max0wellseltzer-wow/GithubMaster, 6 of each)
 Needs `gh`. Reads only."""
 import json, subprocess, sys
@@ -26,6 +28,6 @@ for sha in dict.fromkeys(shas):
     old = ""
     if failed:
         notes = api(f"repos/{slug}/check-runs/{failed[0]['id']}/annotations")
-        notes = notes if isinstance(notes, list) else []
+        notes = [x for x in notes if isinstance(x, dict) and str(x.get("message") or "").strip()] if isinstance(notes, list) else []
         old = f"{notes[0].get('annotation_level')}: {notes[0].get('message', '')[:60]}" if notes else "(no annotation)"
     print(f"{sha[:10]} failed={len(failed)} OLD {old or '(silent)'}\n           NEW {watch_ci.reason(owner, repo, sha)[:140] or '(silent)'}")
