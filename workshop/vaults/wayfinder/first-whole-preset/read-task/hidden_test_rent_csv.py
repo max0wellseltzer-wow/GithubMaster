@@ -32,5 +32,6 @@ assert list(csv.reader(bench.rent_csv(receipt)))[1][-1] == "RECEIPT"
 done = subprocess.run([sys.executable, "-B", "workshop/bench/benchGHM.py", "--rent-csv"], capture_output=True, text=True,
                       encoding="utf-8", errors="replace")
 assert done.returncode == 0 and next(csv.reader(done.stdout.splitlines()))[:3] == ["piece", "preset", "question"], done.stdout[:200] + done.stderr[-400:]
-assert bench.rent_selftest() and bench.exam_selftest()
+for name in ("rent_selftest", "exam_selftest"):
+    assert getattr(bench, name)(), f"bench.{name}() returned False: run benchGHM.py --selftests for the list"
 print("rent_csv ok")

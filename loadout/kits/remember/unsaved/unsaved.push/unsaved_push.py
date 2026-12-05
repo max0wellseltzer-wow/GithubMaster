@@ -173,7 +173,7 @@ def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
     return commit, secrets
 
 
-def default_branch(repo: Path, remote: str) -> str:
+def remote_default_branch(repo: Path, remote: str) -> str:
     named = out(repo, "rev-parse", "--abbrev-ref", f"{remote}/HEAD")
     return named if named and named != f"{remote}/HEAD" else next(
         (f"{remote}/{b}" for b in ("main", "master") if out(repo, "rev-parse", "-q", "--verify", f"{remote}/{b}")), "")
@@ -201,7 +201,7 @@ def survey(repo: Path, session: str, push: bool) -> dict:
             if count:
                 found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
                 found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
-    base = default_branch(repo, remote) if remote else ""
+    base = remote_default_branch(repo, remote) if remote else ""
     for line in out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines():
         branch, sha, upstream = (line.split("\t") + ["", ""])[:3]
         count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0)

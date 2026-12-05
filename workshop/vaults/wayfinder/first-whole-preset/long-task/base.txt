@@ -1,0 +1,11 @@
+# The commit each sheet named below makes its copies from (bench --exam, --keep, --refs: sheet_of in benchGHM.py).
+# Kept here, not in the sheets, so each sheet's label (the hash of its text) and its rounds stay the same.
+# Move it only after --refs passes on every sheet named here at the new commit.
+# Only the sheets that run on GithubMaster: long-exam, long-exam-5m and resume-exam run on another repo (autotrade3).
+compact-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+hard-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+long-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+race-cloud-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+race-wide-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+repay-exam.toml = 13fd8793d733b496cf348e3427dd51148459895f
+# compact-exam is a memory exam: its build turn always passes, so --refs and --keep have nothing to prove there.
