@@ -798,7 +798,13 @@ fn defer(input: &[u8]) -> ! {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(input);
     }
-    exit(child.wait().ok().and_then(|s| s.code()).unwrap_or(0))
+    // 126 and 127 are the wired line's sign that THIS program could not be started, and the line then runs the
+    // Python hook itself. An interpreter that ends so (a `python` that is a broken shim) had the hook run twice
+    // (attack round 18): its failure is passed on as 1, a hook's plain error. So is 2: Claude Code reads a hook's 2
+    // as "block this prompt", the Python hook never ends 2 by itself (it blocks with its JSON answer), and python
+    // ends 2 when nerve.py is not there, so with the file gone every prompt handed off was refused (round 19).
+    let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0);
+    exit(if code == 126 || code == 127 || code == 2 { 1 } else { code })
 }
 
 // ------------------------------------------------------------------ the probe (tests only, built with --cfg lace_probe)

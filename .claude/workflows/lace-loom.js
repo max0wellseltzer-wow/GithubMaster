@@ -284,7 +284,47 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    (ad) "It names more, not less" is a promise only over a list. A reader of commands that is not a shell says
    which forms it reads and which it does not, and is run beside the real shell on made-up commands before the
    list is believed. The cut between two commands is made the way the shell makes it, after quoting is read:
-   cut first, and the usual one-liner with a semicolon inside its quotes comes apart.`
+   cut first, and the usual one-liner with a semicolon inside its quotes comes apart.
+   (ae) The made-up inputs that prove a reader are written by someone who has not read the reader. A generator
+   written by the reader's author draws from the forms just written: mine named every one of 2,647 files, and a
+   fresh attacker's, drawn from the shell's grammar (if, for, while, braces, a subshell, a function), found 280
+   of 991 files unnamed in the same code the same day. Give the next reviewer the task "write your own
+   generator from the other program's manual", not the last generator.
+   (af) A time bound is proven for every field of the input, not for the fields the code means to read. The
+   prompt and the transcript had bounds and tests; the event's folder had none, Python resolves a path part by
+   part in the square of its length, and a cwd of 1 MB held the prompt hook for 57 s. Send each field of the
+   event, long, in a dozen shapes (slashes, dots, backslashes, blanks, a zero byte, digits, quotes, line ends),
+   through each hook as it is wired, and time every run.
+   (ag) A rule that says "not known" is counted on real lines before it is kept. "A word with a variable could
+   be any file" read true and fired on 22 of 100 commands of a real session, which leaves no card to count; with
+   the variable-alone case taken out and the folder asked, 3 of 100. A rule nobody has counted is a guess.
+   (ah) A size is counted, never built. To learn whether a file would fit when written out, the text was written
+   out: 16 MB of small lists became 480 MB of indent and 1.7 GB of memory to say "refused". Count the pieces as
+   the writer makes them and stop at the first one past the bound.
+   (ai) A kind fixed in one reader is looked for in every reader of the same input before the round is closed.
+   Round 18 fixed "the first word of a command is its program" in the shell reader (after then, do and a
+   wrapper the first word is not the program) and left the ledger reading the first word: round 19 found it
+   there. The cure is one function that answers the question, and a search for every place that still answers
+   it alone.
+   (aj) An oracle is read in both directions. Real bash beside the reader was counted for files written and not
+   named; names given for which nothing was written were not counted, and a greater-than sign inside (( )) and
+   [[ ]] named a file in 167 of 1,706 made-up commands. A reader that names too much is as wrong as one that
+   names too little.
+   (ak) A time limit in a test is a ratio, the long input against the short one; an absolute limit beside it
+   is set far away. A limit of 0.3 s failed at 0.301 s beside another job.
+   (al) A brief quotes the spec's own words for what a number means. Mine said "2: a command opened the file"
+   where the docstring says "names the file", and an attacker's strace counted 74 right answers as wrong.
+   (am) A pattern that skips quoted strings takes an escaped character first, or it starts again at every
+   quote: the fix of round 19 for Python one-liners was quadratic for an hour, and the growth table that runs
+   each reader on each shape at two sizes caught it before any commit. Every reader of free text is in that
+   table, and a new pattern is run through it before anything else.
+   (an) Before a fix is called closed, the generator that found the fault is run again on the fixed code, with
+   a seed it has not used. It costs no helper: the attacker left its generator and its oracle in the scratch
+   folder. After round 19's fixes it showed three more faults in an hour, two of them in the fixes themselves
+   (a test for one option letter that also matched a letter inside another option's value; a body's closing
+   line taken more loosely than the shell takes it). What still differs is read line by line and sorted into
+   the rig's own effects, forms the docstring lists, and faults. A reducer that prints a cut-off command hides
+   the cause: print the whole command.`
 
 const CENSUS = {
   type: 'object',

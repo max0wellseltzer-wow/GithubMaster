@@ -351,7 +351,11 @@ def strip_heredocs(command: str) -> str:
     `<<` inside single quotes, double quotes, a comment (a # that starts a word), `(( ))`, `$(( ))` or `${ }` is text,
     and so is a here-string (`<<<`). Outside those, the operator is a heredoc when a line after it is the word alone:
     the body runs from the next line outside quotes to that line, and the search goes on after it. The state after a
-    body is the state before it. `cat <<E "` is a heredoc whose body follows the quote's close.
+    body is the state before it. `cat <<E "` is a heredoc whose body follows the quote's close. "The word alone" is
+    the shell's rule: the line is the word and nothing else, only `<<-` lets tabs stand before it, and a CR before
+    the line end belongs to the line end. Until attack
+    round 19 a line that was the word once its blanks were cut closed a body, so an indented `  EOF` inside a body
+    ended it early, and a quote on the body's next lines hid the commands after the real end.
     Anything the scan does not model (a backtick, `$'`, a `)` with nothing open, a quote inside `(( ))`) stops it: the
     rest of the text is returned as it is, so a body can be seen as text but never hidden (attack round 11: `echo
     "a <<EOF"` and a `# see <<EOF` hid the writes on the lines after them). An operator with no closing line is no
@@ -361,10 +365,12 @@ def strip_heredocs(command: str) -> str:
     of 240,000 characters with 20,000 heredocs.
     """
     size = len(command)
-    ends, last, start = [], {}, 0           # where each line ends; where the last line that is each word starts
-    for line in command.split(NL):
-        last[line.strip()] = start
-        start += len(line) + 1
+    ends, last, start = [], ({}, {}), 0     # where each line ends; where the last line that is each word starts:
+    for whole in command.split(NL):          # the line as it is (for `<<`), and with its leading tabs gone (for `<<-`)
+        line = whole[:-1] if whole.endswith("\r") else whole       # a line end of CR LF is a line end
+        last[0][line] = start
+        last[1][line.lstrip("\t")] = start
+        start += len(whole) + 1
         ends.append(start - 1)              # the last line's entry is the end of the text: no newline after it
     kept, at, cursor, taken, i = [], 0, 0, False, 0
     stack, pending = [""], None         # the open constructs, innermost last; the operator whose body comes next
@@ -437,26 +443,28 @@ def strip_heredocs(command: str) -> str:
             while ends[cursor] < operator.end():            # the searches only move on, so the cursor does too
                 cursor += 1
             word, quotes, line_end = operator.group(1), operator.group(0)[2:], ends[cursor]
+            dash = quotes[:1] == "-"
             rest = SAME_LINE_WORD.match(command, operator.end())      # anchored: no copy of the rest of a long line
             if rest and rest.group(1) == word:                       # the word on the operator's own line closes it
                 kept += [command[at:j], NL]
                 taken, at = True, min(size, line_end + 1)
                 i = at
                 continue
-            if last.get(word, -1) <= line_end or quotes.count("'") % 2 or quotes.count('"') % 2:
+            if last[dash].get(word, -1) <= line_end or quotes.count("'") % 2 or quotes.count('"') % 2:
                 continue                                    # no line after it is the word alone, or a quote is open
-            pending, i = (j, operator.end(), word), operator.end()
+            pending, i = (j, operator.end(), word, dash), operator.end()
         elif char == NL and pending is not None:           # the operator's line is over: its body starts here
-            op_start, op_stop, word = pending
+            op_start, op_stop, word, dash = pending
             pending = None
             begin = j + 1
-            if last.get(word, -1) < begin:
+            if last[dash].get(word, -1) < begin:
                 continue
             close = begin
             while True:
                 stop = command.find(NL, close)
                 stop = size if stop < 0 else stop
-                if command[close:stop].strip() == word:
+                text = command[close:stop - 1] if stop > close and command[stop - 1] == "\r" else command[close:stop]
+                if (text.lstrip("\t") if dash else text) == word:
                     break
                 close = stop + 1
             kept += [command[at:op_start], command[op_stop:j], NL]
@@ -721,8 +729,16 @@ def selftest() -> int:
     stripped = {
         'cat <<A\nx\nA\nls':
             'cat \nls',
-        "a <<-'E'\n b\n E \nc <<E\nd\nE\ne\n\n":
+        "a <<-'E'\n b\n\tE\nc <<E\nd\nE\ne\n\n":
             'a \nc \ne',
+        "a <<-'E'\n b\n E \nc <<E\nd\nE\ne\n\n":        # blanks beside the word do not close a body (attack round 19): the
+            'a \ne',                                    # first body runs to the next line that is E alone
+        "cat <<E\n  E\nit's\nE\ngit mv loadout/a loadout/b":     # an indented word inside a body is body
+            'cat \ngit mv loadout/a loadout/b',
+        "cat <<E\n\tE\nx\nE\ny":                        # tabs before the word close only a `<<-`
+            'cat \ny',
+        "x <<-E\n\tb\n\tE\ny":                          # and there they do, with no bare E anywhere
+            'x \ny',
         'x <<\nE\nbody\nE\ny':
             'x \ny',
         'x <<E\nnever closed':                  # no closing line: no heredoc, and nothing after it is hidden (round 10)
@@ -770,8 +786,10 @@ def selftest() -> int:
             'echo ${x:-1<<E}\nmv a b\nE',
         'x <<E\nE\ny <<A A \nz':
             'x \ny \nz',
-        'x <<E\nE\ny <<A\n A \nz <<B\nB':
+        'x <<E\nE\ny <<A\nA\nz <<B\nB':
             'x \ny \nz \n',
+        'x <<E\nE\ny <<A\n A \nz <<B\nB':                # ` A ` is not A alone: no heredoc there, and nothing hidden
+            'x \ny <<A\n A \nz \n',
         'cat <<< hi\ngit mv loadout/a loadout/b':      # a here-string is no heredoc (attack round 10)
             'cat <<< hi\ngit mv loadout/a loadout/b',
         'cat <<< hi\nx\nhi\ngit mv loadout/a loadout/b':

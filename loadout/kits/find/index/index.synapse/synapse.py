@@ -749,31 +749,163 @@ def read_ledger(root):
         return None
 
 
+_RESPELT = re.compile(r"""[\\'"*?\[{$`]""")                # a sign with which a shell line can name a file without holding its name as text
+_TEXT_ONLY = {"echo", "printf"}                         # programs whose words are text, never a file they open
+MAX_SPELT = 16                 # words with a sign the shell fills in that one command line is matched for; past that the line is not known
+_VARIABLE = re.compile(r"\w+|.", re.S)                  # what follows a $: a name, or the one sign of `$@` and its kin
+_MOVES = {"cd", "pushd", "popd"}                        # words after which the folder a line reads its names from is not known
+_MOVED_BY = {"git", "make", "gmake", "env", "tar", "ninja", "sudo"}      # programs that work in the folder their -C (sudo: -D) names
+_MOVED_LONG = ("--directory", "--chdir", "--cwd", "--work-tree", "--git-dir")
+_HANDS_ON = re.compile(r"\s-\w*c\s|\beval\s")          # a line that may hand a shell a script (`bash -lc '..'`, eval)
+_IMPORTS = re.compile(r"\b(?:import|from)\s+([\w.]+(?:\s*,\s*[\w.]+)*)")
+
+
+def spelt(tail: str, lasts) -> list:
+    """The names of `lasts` the shell could make from `tail`, the last part of a word that holds a sign the shell fills
+    in while it runs: * ? [..] {a,b} {a..c} $name ${..} (`billing.*`, `*.py`, `{billing,auth}.py`, `${x}ing.py`). Read wide:
+    a variable and a brace list stand for any text, a [..] for any one character. But a tail that is a variable and
+    nothing else (`$f`, `"${file}"`) names nothing here: it could be any file, one command in six of a real session
+    holds such a word (measured on 6,326 commands, 2026-12-05), and a rule that calls each of them "not known" leaves
+    no card to count. A command inside the word (`$(..)`, backticks) is not read either. One pass over the tail
+    and, for each name, the two-finger match that goes back to the last * only."""
+    pattern, at, size, anchored = [], 0, len(tail), False       # a letter, "?" for any one character, "*" for any text
+    while at < size:
+        char = tail[at]
+        close = tail.find({"[": "]", "{": "}"}.get(char, "\0"), at + 2) if char in "[{" else -1
+        if char == "$":
+            close = tail.find("}", at) if tail[at + 1:at + 2] == "{" else -1
+            name = _VARIABLE.match(tail, at + 1)
+            pattern.append("*" if close >= 0 or name else "$")
+            at = close + 1 if close >= 0 else name.end() if name else at + 1
+        elif char == "*" or (char == "{" and close >= 0 and ("," in tail[at:close] or ".." in tail[at:close]) and " " not in tail[at:close]):
+            pattern.append("*")
+            anchored = True                             # a sign that stands for files that are there, or for a list written out
+            at = close + 1 if char == "{" else at + 1
+        elif char == "?" or (char == "[" and close >= 0):
+            pattern.append("?")
+            at, anchored = (close + 1 if char == "[" else at + 1), True
+        else:
+            pattern.append(char)
+            at, anchored = at + 1, True
+    if ("*" not in pattern and "?" not in pattern) or not anchored:
+        return []
+    out = []
+    for name in lasts:
+        i = j = 0
+        star, mark = -1, 0
+        while i < len(name):
+            if j < len(pattern) and pattern[j] == "*":
+                star, mark, j = j, i, j + 1
+            elif j < len(pattern) and pattern[j] in ("?", name[i]):
+                i, j = i + 1, j + 1
+            elif star >= 0:
+                mark += 1
+                i, j = mark, star + 1
+            else:
+                break
+        else:
+            if all(part == "*" for part in pattern[j:]):
+                out.append(name)
+    return out
+
+
+def _commands(command: str, depth: int = 0):
+    """Each command of a shell line (kit.shell_commands), and of the script a command hands a shell
+    (`bash -c 'wc -l *.py'`, eval), kit.MAX_SHELL_DEPTH deep: the script is one word of its command and a line of
+    commands to the shell that runs it."""
+    parts, _ = kit.shell_commands(command)
+    hands = depth < kit.MAX_SHELL_DEPTH and _HANDS_ON.search(command) is not None
+    for part in parts:
+        yield part
+        script = kit.shell_script(part.words) if hands and len(part.words) > 1 else None
+        if script:
+            yield from _commands(script, depth + 1)
+
+
+def _moves(part) -> bool:
+    """Whether a command reads its names from another folder than the line's: cd, pushd, popd, a -C of git, make,
+    env, tar or ninja (`git -C src add billing.py` names src/billing.py), sudo -D, or a long option that names a
+    folder to work in. grep's -C is a count of lines."""
+    words = part.words
+    if not _MOVES.isdisjoint(words) or any(word.startswith(_MOVED_LONG) for word in words):
+        return True
+    return any(re.fullmatch(r"-[A-Za-z]*[CD]", word) for word in words) and \
+        not _MOVED_BY.isdisjoint(word.replace("\\", "/").rsplit("/", 1)[-1] for word in words)      # env and sudo are wrappers: any word
+
+
 def named_apart(files, ep: dict) -> int:
-    """How an episode names one of a card's `files` OUTSIDE the tool calls that give a target. 2: a word of one of its
-    shell commands is that file, read from the episode's folder (`cat billing.py`, `sed -i s/x/y/ billing.py`,
-    `python billing.py`): the card was followed through the shell, a hit. Words are the shell's own (kit.shell_words,
-    so a quoted name with a space is one word), with the signs a command ends or redirects with taken off their ends.
-    1: a command holds the file's last name and that is all that is sure: it changes folder (`cd src && cat
-    billing.py`: where the shell stood is not known here), its quotes do not close, or the name is part of another
-    word. Or a path the episode touched could not be placed in the checkout and ends in that name (an edit through
-    a link that leads into the checkout): not known, so not a miss. 0: nothing names it. Before this a card followed
-    by `cat billing.py` was a miss and lowered its own links, so a card that was right went silent by itself (attack
-    round 12). One pass over each command; relative() is asked only for a word that ends in a file's last name."""
+    """How an episode names one of a card's `files` OUTSIDE the tool calls that give a target. 2: one of its shell
+    commands names that file, read from the episode's folder: as a word of the command or as what a sign reads or
+    writes (`cat billing.py`, `sed -i s/x/y/ billing.py`, `python billing.py`, `wc -l < billing.py`): the card was
+    followed through the shell, a hit. NAMES, not opens: `ls billing.py`, `git log -- billing.py`, `rm billing.py`
+    and `test -f billing.py` are hits too (the model went to the card's file; whether the program read its bytes
+    is not asked, and an attacker's strace in round 19 counted 74 such lines as wrong by the other meaning).
+    The line is read as the shell reads it (kit.shell_commands): a quoted name
+    with a space is one word, `bill\\ing.py` and `bil"l"ing.py` are the word billing.py, and a comment, a heredoc's
+    body, a here-string and the words of echo and printf are text, not a file a command opened. The program of a
+    command is kit.program's answer (`then echo billing.py`, `time echo billing.py` are echo). The script a
+    command hands a shell is read as commands too (_commands), and `python -m billing` names billing.py.
+    1: the name is there and that is all that is sure: the line holds the file's last name as text (in a comment, a
+    body, a commit message, as part of another word), the line changes folder (_moves: `cd src && cat billing.py`,
+    `git -C src add billing.py`: where the command stood is not known here), its quotes do not close, a Python
+    one-liner imports a module of that name, or the shell could fill a word in to the file
+    while it runs (spelt: `cat billing.*`, `wc -l *.py`, `cat ${x}ing.py`; the word with the name put in must be
+    the card's file, so `cat src/*.py` does not name billing.py of another folder; where the word's folder cannot
+    be placed, `../*.py` from a folder below the checkout's top or `$PWD/bill*`, it is not known, as
+    `cat ../billing.py` is). Counted on 6,559 real commands (2026-12-05): 3.4% answer 1 for a file no command
+    names, and the folder that is a variable adds 0.4%.
+    Not read, and so 0: a word that is a variable alone (`cat $f`) and a name a command makes (`cat $(ls)`,
+    `bill$(true)ing.py`). Or a path the episode touched could not be
+    placed in the checkout and ends in that name (an edit through a link that leads into the checkout): not known,
+    so not a miss. 0: nothing names it.
+    Before round 12 a card followed by `cat billing.py` was a miss and lowered its own links, so a card that was
+    right went silent by itself. Until round 18 the line's text was searched for the name first and its words were
+    all taken for files: `cat bill\\ing.py` and `cat *.py` were a miss (a right card lowered), and `# see billing.py`
+    was a hit (a wrong card kept). One reading of each line that holds the name or a sign that can spell it;
+    relative() is asked only for a word that ends in a file's last name, and spelt() for MAX_SPELT words of a line
+    at most (a line with more is not known)."""
     lasts, found = {name.rsplit("/", 1)[-1] for name in files}, 0
+    stems = {last[:-3] for last in lasts if last.endswith(".py")}     # a module's name, as python is given one
+    top = (ep["bases"][1], ep["bases"][1])
+
+    def the_file(path: str) -> bool:
+        """Whether a word, placed, is one of the card's files or cannot be told apart from one: relative() gives a
+        path under the checkout but outside the episode's folder back as it was."""
+        return path in files or ((path.startswith("/") or bool(_DRIVE.match(path))) and relative(path, top) in files)
     for command in ep["cmds"]:
-        if not any(last in command for last in lasts):
+        held = any(last in command for last in lasts)
+        python = bool(stems) and "python" in command and any(stem in command for stem in stems)
+        if not held and not python and not _RESPELT.search(command):
             continue
-        found = 1
-        try:
-            words = [word.strip("();&|<>") for word in kit.shell_words(command)]
-        except ValueError:                               # a quote that never closes: the words are not known
-            continue
-        if "cd" in words or "pushd" in words:
-            continue
-        for word in words:
-            if word.replace("\\", "/").rsplit("/", 1)[-1] in lasts and len(word) <= MAX_PATH and relative(word, ep["bases"]) in files:
-                return 2
+        found, asked = found or int(held), 0
+        parts = list(_commands(command))                 # placed: the words are known, and the folder they are read from
+        placed = all(part.sure for part in parts) and not any(_moves(part) for part in parts)
+        for part in parts:
+            words = [word.strip("();&|<>") for word in (*part.words, *part.read, *part.wrote)]
+            if not any(word.replace("\\", "/").rsplit("/", 1)[-1] in lasts or _RESPELT.search(word) for word in words) and not python:
+                continue                                 # nothing in this command to ask about (a line can hold 500,000 commands)
+            name, args = kit.program(part.words)
+            if name in _TEXT_ONLY:
+                words = [word.strip("();&|<>") for word in (*part.read, *part.wrote)]
+            elif python and re.fullmatch(r"python[\d.]*", name):
+                for n, word in enumerate(args[:-1]):     # -m billing runs billing.py; -c 'import billing' reads one of that name
+                    if word.startswith("-") and not word.startswith("--") and word.endswith("m"):
+                        words.append(args[n + 1].replace(".", "/") + ".py")
+                    elif word.startswith("-") and not word.startswith("--") and word.endswith("c"):
+                        found = found or int(any(module.strip().rsplit(".", 1)[-1] in stems for listed in _IMPORTS.findall(args[n + 1]) for module in listed.split(",")))
+            for word in words:
+                if len(word) > MAX_PATH:
+                    continue
+                if word.replace("\\", "/").rsplit("/", 1)[-1] in lasts:
+                    if placed and relative(word, ep["bases"]) in files:
+                        return 2
+                    found = 1
+                elif not found and _RESPELT.search(word):
+                    asked += 1
+                    cut = max(word.rfind("/"), word.rfind("\\")) + 1      # the word's folder, and its last part
+                    loose = not placed or _RESPELT.search(word[:cut]) is not None      # the folder is not known: the line moved, or it is a variable's
+                    names = spelt(word[cut:], lasts) if asked <= MAX_SPELT else ()
+                    found = int(asked > MAX_SPELT or any(loose or the_file(relative(word[:cut] + name, ep["bases"])) for name in names))
     if not found and any((target.startswith("/") or _DRIVE.match(target)) and target.replace("\\", "/").rsplit("/", 1)[-1] in lasts
                          for target in ep["targets"]):
         found = 1
@@ -1901,6 +2033,61 @@ def selftest() -> int:
         got = named_apart({"billing.py"}, dict(win, cmds=[command]))
         bad.extend([f"named_apart of {command!r} in a checkout on Windows was {got}, wanted {want}: a quoted path and one with / are the file, "
                     "a bare backslash is taken out by bash and the word left is no file"] * (got != want))
+    posix = {"cmds": [], "targets": {}, "bases": ("/work/repo", "/work/repo")}
+    for want, commands in (
+            (2, ("cat billing.py", "cat bill\\ing.py", 'cat bil"l"ing.py', "cat 'billing.py'", "wc -l < billing.py", "wc -l <billing.py", "echo x > billing.py",
+                 "echo x >billing.py", "(cat billing.py)", "sed -i s/x/y/ ./billing.py && true", "cat /work/repo/billing.py", "sudo cat billing.py")),
+            (1, ("cat billing.*", "cat billing.p[y]", "cat billing.p?", "cat bill*", "cat *.py", "wc -l *.py", "x=bill; cat ${x}ing.py", "cat ./*.py", "cat *",
+                 "cat {billing,auth}.py", "for f in *.py; do cat $f; done", "cat /work/repo/b*", "cat $x.py", "# see billing.py", "cat x # billing.py",
+                 "cat <<EOF\nbilling.py\nEOF", "cat <<EOF\nsee billing.py here\nEOF\nls", "echo billing.py", "printf '%s' billing.py", "cat <<< billing.py",
+                 "git commit -m 'fix billing.py'", "cat billing.py 'never closed", "cat bill$$ing.py", "git commit -m \"$(cat <<'EOF'\nfix billing.py\nEOF\n)\"", "cd src && cat billing.py",
+                 "cd src && cat bill\\ing.py", "cat 'billing.py", "cat xbilling.py", "cat other/billing.py", "bash <<EOF\ncat billing.py\nEOF",
+                 "pushd src; cat *.py")),
+            (0, ("cat *.js", "cat bill?.py", "cat b[xyz].py", "cat ${x}.js", "ls -la", "cat 'other.py'", "grep -rn foo --include=*.py .", "cd src && cat *.js",
+                 "echo hi > other.py", "test $? -eq 0 && kill $! ; echo $# $$", "cat a\\*.py", "cat [", "cat {", "cat $", "cat x.p{y", "cat illing.py*",
+                 "cat $f", "cat $1", "cat $@", "cat \"${file}\"", "cat $(ls)", "cat `ls`", "cat src/*.py", "cat /other/*.py", "awk '{print $6}' x", "cat $a$b",
+                 "for f in a b; do cat $f; done", "git commit -m \"$(cat <<'EOF'\nfix it\nEOF\n)\"",
+                 " ".join(["cat"] + ["z*"] * MAX_SPELT))),
+            (1, ("cat billing.pyc*", " ".join(["cat"] + ["z*"] * (MAX_SPELT + 1))))):
+        for command in commands:
+            got = named_apart({"billing.py"}, dict(posix, cmds=[command]))
+            bad.extend([f"named_apart of {command!r} was {got}, wanted {want}: 2 a command opened the file, 1 the name is there or could be filled in, "
+                        "0 nothing names it"] * (got != want))
+    # attack round 19, an attacker's strace beside real bash: the program is kit.program's (echo after `then`), a folder
+    # a flag moves to, a script handed to a shell, a module's name, a word whose folder cannot be placed
+    for want, commands in (
+            (2, ("grep -C 3 foo billing.py", "bash -c 'cat billing.py'", "python3 -B -m billing", "ls billing.py", "find . -name billing.py",
+                 "if (( n > 0 )); then cat billing.py; fi", "[[ -f billing.py ]] && echo y", "cat $'bill\\x69ng.py'", "sh -c \"sh -c 'cat billing.py'\"")),
+            (1, ('if [ -f auth.py ]; then echo "billing.py"; fi', "{ echo billing.py; }", "for f in a; do echo billing.py; done", "time echo billing.py",
+                 "env echo billing.py", "nice echo billing.py", "builtin echo billing.py", "/bin/echo billing.py", "env -C src cat billing.py",
+                 "git -C src add billing.py", "make -C src -n billing.py", "tar -C src -cf a.tar billing.py", "git --git-dir=x/.git log -- billing.py",
+                 "bash -c 'wc -l *.py'", "sh -c 'cat bill*'", 'bash -c "cat bill*"', "eval cat bill\\*", "python3 -B -c 'import billing'",
+                 "python3 -B -c 'from billing import x'", "python3 -c 'import os, billing'", "cat $PWD/bill*", "cat $PWD/billing.py", "cat {a..c}illing.py",
+                 "cat $DIR/*.py")),
+            (0, ("bash -c 'cat other.js'", "python3 -m pytest", "python3 -c 'import os'", "python3 -m billingx", "cat $DIR/*.js", "rm -rf /tmp/x/*",
+                 "grep -C 3 foo other.py", "cat {a..c}.js"))):
+        for command in commands:
+            got = named_apart({"billing.py"}, dict(posix, cmds=[command]))
+            bad.extend([f"named_apart of {command!r} was {got}, wanted {want} (round 19)"] * (got != want))
+    below = dict(posix, bases=("/work/repo/src", "/work/repo"))       # the session stands below the checkout's top
+    for want, commands in ((1, ("cat ../*.py", "cat ../bill*", "cat ../b?lling.py", "cat ../billing.py")), (0, ("cat ../*.js", "cat *.py", "cat ../../*.py"))):
+        for command in commands:
+            got = named_apart({"billing.py"}, dict(below, cmds=[command]))
+            bad.extend([f"named_apart of {command!r} from a folder below the top was {got}, wanted {want} (round 19)"] * (got != want))
+    for word, want in (("*", True), ("b*g.py", True), ("*.py*", True), ("b*x*.py", False), ("?" * 10, True), ("?" * 9, False), ("*" * 2000 + "z", False),
+                       ("${a}${b}", False), ("$f", False), ("${f}.py", True), ("$a*", True), ("[!a]illing.py", True), ("[]]illing.py", True), ("billing.py", False),
+                       ("", False), ("{print}", False), ("{a,billing}.py", True), ("{a b,c}", False)):
+        bad.extend([f"spelt({word!r}) for billing.py was {not want}"] * (bool(spelt(word, {"billing.py"})) != want))
+    long_names = {"a" * 250 + ".py", "a" * 251 + ".py", "a" * 252 + ".py"}
+    for label, command in (("100,000 words of stars that spell nothing", "cat " + "*a*a*a*a*b " * 100_000), ("250 words of 4,000 a's after a star", "cat " + ("*" + "a" * 4000 + "b ") * 250),
+                           ("1 MB of quotes and backslashes", "cat " + "'a' \\b \"c\" " * 80_000), ("200,000 heredoc lines that hold the name", "cat <<EOF\n" + "billing.py\n" * 200_000 + "EOF"),
+                           ("50,000 commands that hold the name", "cat x.py; " * 50_000 + "# " + "a" * 250 + ".py"),
+                           ("40,000 scripts handed to a shell", "sh -c 'cat *.py' ; " * 40_000), ("30,000 Python one-liners that import", "python -c 'import billing' ; " * 30_000),
+                           ("100,000 commands with a -C", "git -C src status; " * 100_000 + "cat bill*")):
+        began = time.process_time()
+        named_apart(long_names | {"billing.py"}, dict(posix, cmds=[command]))
+        bad.extend([f"named_apart took {time.process_time() - began:.1f} s for {label} (0.5 s at most is measured): its work is not bound by the line's length"] * (
+            time.process_time() - began > 4))
     case("a session's card is a hit when its helper touched the file", [card("S1", T + 20000, ["billing.py"])], {}, (1, 1, 0, 0))
     case("a helper that began before the session's prompt is not that prompt's", [card("S1", T + 40000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a helper's own card that missed (another helper touched the file: not counted for it)", [card("S1", T + 20005, ["auth.py"], agent="A1")], cut("auth.py"), (1, 0, 1, 3))
