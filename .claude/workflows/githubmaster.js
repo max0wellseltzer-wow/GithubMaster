@@ -27,9 +27,16 @@ export const meta = {
 //   notes   your comments on the plan after a plan-mode run; only the Judge reads them, so a resume reuses the rest
 //   go      false (default) = plan mode: stop after Judge and return the plan. true = write, check, test, refine
 //   dir     where the script goes (default .claude/workflows)
+//   stop    'distill' | 'scout': end early and return what is known (1 or 2 agents, ~0.08-0.2M tokens); default: the plan.
+//           A smaller run resumes bigger with resumeFromRunId
+//   heat, source, lessons  from the forge, made by `python -B workshop/build/flowGHM.py args "<ramble>|well:<n>"`:
+//           heat = the ramble's hot, pain and tentative clauses; source = where Max said a drawn wish (well:<n>);
+//           lessons = what strangers sent back in two or more past runs. All optional; plain {ramble} still works.
+// Save the result as JSON, then `flowGHM.py record <result.json>`: the forge keeps a card and a ledger row for it.
 // Every script it writes comes with <name>.fixture.json, so `flowGHM.py check <name>` dry-runs all its phases for 0 tokens.
-// Agents: 3 + angles to the plan (6 by default); 4 more with go (Write, 2 Stranger, Refine only when there are
-// findings). At most 11. With a budget given ("+1M"), it stops at the plan when under ~450k remain for the build half.
+// Agents: 3 + angles to the plan (6 by default; 1 with stop distill, 2 with stop scout, 3 with one angle, which
+// skips the Judge); 4 more with go (Write, 2 Stranger, Refine only when there are findings). At most 11. A smaller
+// run resumes bigger with resumeFromRunId. With a budget given ("+1M"), it stops at the plan when under ~450k remain.
 // The lenses behind it (33 strategies, 11 viewpoints, 7 philosophies, with sources):
 // workshop/vaults/sources/research/2026-12-04_workflow-design-lenses/README.md
 // It never commits, pushes or installs: the main session reads the diff and does that.
@@ -39,6 +46,11 @@ if (!A.ramble) throw new Error('githubmaster needs args.ramble: the workflow you
 const DIR = (A.dir || '.claude/workflows').replace(/\/+$/, '')
 const REFS = Array.isArray(A.refs) ? A.refs.map(String) : (A.refs ? [String(A.refs)] : [])
 const IMPROVE = A.improve ? String(A.improve) : ''
+// Bad sizes are refused here, before any agent is paid for.
+if (A.stop && !['distill', 'scout'].includes(A.stop)) throw new Error('stop must be distill or scout (or left out for the plan)')
+const DECK_KEYS = ['lean', 'rigorous', 'inventive', 'operator', 'adversary', 'scientist', 'artist']
+const badAngles = (A.angles || []).filter(k => !DECK_KEYS.includes(k))
+if (badAngles.length) throw new Error(`no designer angle ${badAngles.join(', ')}: use ${DECK_KEYS.join(', ')}`)
 
 const RULES = `House rules (GithubMaster): locate with
 \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\` then \`open <id>\`; read line ranges only.
@@ -150,11 +162,12 @@ const JUDGED = {
     grafts: { type: 'array', items: { type: 'string' }, description: 'ideas taken from the runners-up, each with why' },
     final: DESIGN,
     premortem: { type: 'array', description: 'it is three months on and the workflow failed: why (5 causes), and the guard in final for each', items: { type: 'object', properties: { failure: { type: 'string' }, guard: { type: 'string' } }, required: ['failure', 'guard'] } },
+    ops_spec: { type: 'string', description: 'if final fits the opsGHM operators: the spec as JSON text ({name, description, intent, task, steps:[{op, title, job, ...knobs}]}); else empty' },
     viewpoints: { type: 'array', description: 'final read through each of the 11 viewpoints: the sharpest concern and what it changed (or "none")', items: { type: 'object', properties: { viewpoint: { type: 'string' }, concern: { type: 'string' }, change: { type: 'string' } }, required: ['viewpoint', 'concern', 'change'] } },
     notes_applied: { type: 'array', items: { type: 'string' }, description: 'each human note and what it changed' },
     open_questions: { type: 'array', items: { type: 'string' } },
   },
-  required: ['scores', 'winner', 'grafts', 'final', 'premortem', 'viewpoints', 'notes_applied', 'open_questions'],
+  required: ['scores', 'winner', 'grafts', 'final', 'ops_spec', 'premortem', 'viewpoints', 'notes_applied', 'open_questions'],
 }
 
 const WRITTEN = {
@@ -201,10 +214,14 @@ someone can run); what is good enough. Then the narrowing question: if this work
 really well, what is it? Then its commander's intent (the purpose and why, so an agent can adapt when the plan
 breaks) and its falsifier (the result that would show it failed its job). Also: its inputs, who runs it and who reads the result (their pain, their dream outcome),
 its scale, and any outward or irreversible step it would need. Do not invent what the ramble does not support:
-put it in open_questions. Read nothing unless a word in the ramble names something in this repo.`,
+put it in open_questions. Read nothing unless a word in the ramble names something in this repo.${A.heat && A.heat.length ? `
+Where the conviction is (the forge's heat reading): ${JSON.stringify(A.heat)}
+Find the one thing in a hot or pain clause. Turn every tentative clause into an open question, not a requirement.` : ''}${A.source && A.source.length ? `
+Max said this wish himself, here: ${A.source.map(s => `${s.file}:${s.line}`).join(', ')}. Read those lines and quote him; never reword him.` : ''}`,
   { label: 'distill', phase: 'Distill', schema: QUESTIONS, effort: 'medium' })
 if (!brief) throw new Error('distill returned nothing')
 log(`one thing: ${brief.one_thing}`)
+if (A.stop === 'distill') return { stage: 'distilled', ramble: A.ramble, heat: A.heat, source: A.source, brief }
 
 // ---- Scout: the saved workflows and recipes are the mood board ----
 phase('Scout')
@@ -226,12 +243,13 @@ Its inputs: ${brief.inputs}. Done when: ${brief.done}
    which check exists), with evidence. Leave out the ones only the human can answer:
    ${JSON.stringify(brief.open_questions)}
 Evidence as file:line or command lines.`,
-  { label: 'scout', phase: 'Scout', schema: SCOUT, effort: 'medium' })
+  { label: 'scout', phase: 'Scout', schema: SCOUT, effort: 'medium', model: 'sonnet' })
 if (!scout) throw new Error('scout returned nothing')
 if (scout.already_exists && !scout.extend_instead && !IMPROVE) {
   log('A saved workflow already does this and nothing is named to extend: stopping before any design.')
   return { stopped: 'already_exists', brief, scout }
 }
+if (A.stop === 'scout') return { stage: 'scouted', ramble: A.ramble, heat: A.heat, source: A.source, brief, scout }
 
 // ---- Design: three designers, three angles, no shared notes ----
 phase('Design')
@@ -244,13 +262,13 @@ const DECK = {
   scientist: 'SCIENTIST (Bayes, property tests, A/B): how the workflow is measured: invariants over golden strings, a canary, a fixed small eval set, one change per iteration, cost per accepted result.',
   artist: 'ARTIST (wabi-sabi, storyboard): the elegant minimal version whose whole plan reads on one screen and whose result is a pleasure to read; good enough ships.',
 }
-const picked = [...new Set((Array.isArray(A.angles) ? A.angles : ['lean', 'rigorous', 'inventive']).map(String).filter(k => DECK[k]))]
-const dropped = (Array.isArray(A.angles) ? A.angles : []).map(String).filter(k => !DECK[k])
-if (dropped.length) log(`unknown angle(s) left out: ${dropped.join(', ')} (the deck: ${Object.keys(DECK).join(', ')})`)
-if (Array.isArray(A.angles) && !picked.length) log('no known angle in args.angles: using lean, rigorous, inventive')
-if (picked.length > 4) log(`${picked.length} angles asked; the first 4 are used (each is one agent of claude-usage)`)
-const ANGLES = (picked.length ? picked : ['lean', 'rigorous', 'inventive']).slice(0, 4).map(key => ({ key, lens: DECK[key] }))
-const designs = (await parallel(ANGLES.map(angle => () => agent(`${RULES}
+const keys = [...new Set((A.angles && A.angles.length ? A.angles : ['lean', 'rigorous', 'inventive']).map(String))]
+if (keys.length > 4) log(`${keys.length} angles asked; the first 4 are used (each is one agent of claude-usage)`)
+const picked = keys.slice(0, 4).map(key => ({ key, lens: DECK[key] }))
+const LESSONS = A.lessons && A.lessons.length ? `
+Lessons: past runs' strangers sent these back more than once. Prevent each one in the design:
+${A.lessons.map(l => `- ${l}`).join('\n')}` : ''
+const designs = (await parallel(picked.map(angle => () => agent(`${RULES}
 
 You design a Claude Code workflow script. Design only: write no file.
 Read workshop/build/recipes/design-a-workflow.md, sections "Everything a workflow needs", "The cost model",
@@ -267,7 +285,9 @@ Give the whole design: name, meta lines, args with defaults, every stage (shape,
 why; a barrier only with its cross-item reason), the patterns used, the human gates (every outward step in
 brief.outward is gated or left to the main session), every bound, how the output is proven, the most agents one
 run can start, a rough cost, the risks, the one delightful idea, the one stage you cut (via negativa), and the
-canary args for its first live run. Every stage says what its agents return when blocked (the andon cord).`,
+canary args for its first live run. Every stage says what its agents return when blocked (the andon cord).
+Prefer a chain of the tested operators in workshop/build/opsGHM.py (run \`python -B workshop/build/opsGHM.py ops\`):
+a design that fits them is compiled for 0 tokens instead of written; say in patterns which operators you used.${LESSONS}`,
   { label: `design:${angle.key}`, phase: 'Design', schema: DESIGN, effort: 'high' })
   .then(d => d && { angle: angle.key, ...d })))).filter(Boolean)
 if (!designs.length) throw new Error('no designer returned a design')
@@ -275,11 +295,25 @@ if (!designs.length) throw new Error('no designer returned a design')
 // Position bias: rotate the order by the ramble's length (deterministic, so a resume sees the same order).
 const turn = designs.length ? A.ramble.length % designs.length : 0
 const blind = [...designs.slice(turn), ...designs.slice(0, turn)]
-const byLetter = w => { const m = /\b([A-Z])\b/.exec(String(w || '').toUpperCase()); const i = m ? m[1].charCodeAt(0) - 65 : -1; return blind[i] || null }
+// The Judge's letter: "B", "Design B", or free text ("I pick B"); only letters that name a design count.
+const byLetter = w => {
+  const s = String(w || '').trim()
+  const valid = c => c && c.charCodeAt(0) - 65 >= 0 && c.charCodeAt(0) - 65 < blind.length
+  const exact = /^([A-Za-z])$/.exec(s)
+  const named = /\b[Dd]esign\s+([A-Z])\b/.exec(s)
+  const loose = (s.match(/\b[A-Z]\b/g) || []).filter(valid)
+  const c = exact ? exact[1].toUpperCase() : named && valid(named[1]) ? named[1] : loose[0]
+  return valid(c) ? blind[c.charCodeAt(0) - 65] : null
+}
 
 // ---- Judge: score, pick, graft; human notes land here (late), so a resume reuses everything before ----
 phase('Judge')
-const judged = await agent(`${RULES}
+// One designer and no notes: nothing to judge, so the design is the plan and an agent is saved.
+const solo = designs.length === 1 && !A.notes
+if (solo) log(`one angle (${designs[0].angle}) and no notes: the Judge is skipped`)
+const judged = solo
+  ? { final: designs[0], winner: designs[0].angle, scores: [], grafts: [], notes_applied: [], open_questions: brief.open_questions }
+  : await agent(`${RULES}
 
 Judge these workflow designs for the brief, then write the final design. They are lettered in a rotated order
 and their authors' angles are hidden: judge the design, not the label, and do not favour the first or the longest.
@@ -295,6 +329,8 @@ unless the brief's scale demands more and says so. Write the final design whole,
 can answer: drop every question the scout already answered (What exists: answered), and do not ask the human
 what the repo can tell.
 Then two cheap checks on the final design, no extra reading:
+- If the final design is a chain of the operators in workshop/build/opsGHM.py (\`python -B workshop/build/opsGHM.py ops\`),
+  give it as ops_spec (JSON text), so Write compiles it for 0 tokens; else leave ops_spec empty.
 - Pre-mortem (Klein): it is three months on and this workflow failed. Five causes, each with the guard in final.
 - Eleven viewpoints, one line each (sharpest concern, what it changed or "none"): the runner, the reader of the
   result, the budget holder, the attacker (untrusted text), the future maintainer, a subagent that sees only its
@@ -303,7 +339,7 @@ Then two cheap checks on the final design, no extra reading:
   { label: 'judge', phase: 'Judge', schema: JUDGED, effort: 'high' })
 if (!judged || !judged.final) throw new Error('judge returned nothing')
 const spec = judged.final
-const winner = byLetter(judged.winner)
+const winner = solo ? designs[0] : byLetter(judged.winner)
 const winnerAngle = winner ? winner.angle : `${judged.winner} (letter not recognised)`
 const scores = (judged.scores || []).map(x => ({ ...x, angle: (byLetter(x.angle) || {}).angle || x.angle }))
 const canary = typeof spec.canary === 'string' ? spec.canary : JSON.stringify(spec.canary || '')
@@ -314,7 +350,7 @@ log(`winner: ${winnerAngle}; ${spec.stages.length} stages, at most ${spec.max_ag
 if (!A.go) {
   log('Plan mode: read the plan; put comments in args.notes and re-run, or re-run with go:true (and resumeFromRunId).')
   return {
-    stage: 'plan_for_review', path, brief, scout,
+    stage: 'plan_for_review', path, ramble: A.ramble, heat: A.heat, source: A.source, brief, scout,
     scores, winner: winnerAngle, grafts: judged.grafts, plan: spec,
     premortem: judged.premortem, viewpoints: judged.viewpoints, canary,
     notes_applied: judged.notes_applied, answered_by_repo: scout.answered, open_questions: judged.open_questions,
@@ -332,6 +368,9 @@ phase('Write')
 const written = await agent(`${RULES}
 
 Write ONE new file, ${path}: a Claude Code workflow script that implements this design exactly, nothing more.
+${judged.ops_spec ? `FIRST, the cheap road: the design fits the tested operators. Save this spec to a file in your scratch space and run
+\`python -B workshop/build/opsGHM.py compile <spec file> --out ${DIR}\` (it writes the script and its fixture, already
+chaos-clean); then edit only what the design needs beyond the operators. Spec (data): ${judged.ops_spec}` : ''}
 If ${path} exists already, stop and say so: never overwrite. If a hook refuses the write (GithubMaster keeps its
 main folder read-only for sessions), do what its message says (a git worktree), write the same relative path
 there, and report the path you actually wrote; run the check on that path.
@@ -339,6 +378,9 @@ Design: ${JSON.stringify(spec)}
 
 ${API}
 
+Start from the closest proven skeleton when the design's shape is one of them (default dir only; it also writes the
+fixture): \`python -B workshop/build/makeGHM.py flow ${name} "<one-line description>" --pattern <shape>\`, shapes
+fan-verify, judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; then fill in every placeholder it marks and reshape to the design.
 House conventions (copy them from .claude/workflows/githubmaster.js and the references ${JSON.stringify(scout.references)}):
 - the args contract first (\`const A = typeof args === 'string' ? {...} : (args || {})\`, refuse a missing required arg);
 - one RULES string prepended to every prompt; each prompt self-contained (a subagent knows only its prompt);
@@ -346,11 +388,12 @@ House conventions (copy them from .claude/workflows/githubmaster.js and the refe
   the stage name when a needed single result is null; log() whenever a cap drops work;
 - human notes and other changing values only in late prompts (the resume cache is positional);
 - no outward step without args.go; leave commits and pushes to the main session; no model: 'haiku';
-- a header comment: what it does, the args, the most agents a run starts.
+- a header comment: what it does, the args, the most agents a run starts.${LESSONS}
 
 Beside it write its fixture, ${path.replace(/\.js$/, '.fixture.json')}: {"args": <example args>, "stubs": {<agent label
-prefix>: <canned result>}}, canned results only where the schema stubs ('stub', 0, false, first enum, one-item arrays)
-would stop the run early, so the dry run reaches EVERY phase. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
+prefix>: <canned result>}, "returns": [<the result fields its reader acts on>]}, canned results only where the
+schema stubs ('stub', 0, false, first enum, one-item arrays) would stop the run early, so the dry run reaches EVERY
+phase; "returns" makes a later edit that drops one of those fields fail the check. Then run \`python -B workshop/build/flowGHM.py check ${path}\`
 (it uses the fixture). Fix every ERROR and every WARN you can, until it prints "dry run reached all N phases" and
 FLOW OK with no "chaos:" WARN (each agent is killed in turn; a dead agent must end in the script's own Error or be
 filtered, never a TypeError) and no prompt that points outside itself; at most 3 runs. Guard every pre-mortem
@@ -369,7 +412,8 @@ You know nothing about this work. Read ONLY ${at}. You are about to run it.
 From meta.whenToUse and the header comment alone, can you run it? Are the args clear, with defaults? Is each
 agent's prompt understandable by an agent that sees nothing but that prompt (no "the above", no unexplained
 names)? Is the return value what the person who runs it needs to act? Report blocks / should / taste. Edit nothing.`,
-    { label: 'stranger:newcomer', phase: 'Stranger', schema: FINDINGS, effort: 'medium' }),
+    { label: 'stranger:newcomer', phase: 'Stranger', schema: FINDINGS, effort: 'medium' })
+    .then(r => r && { by: 'newcomer', ...r }),
   () => agent(`${RULES}
 
 Break ${at}. Run \`python -B workshop/build/flowGHM.py check ${at} --args '${written.example_args.replace(/'/g, "\\'")}'\`
@@ -379,9 +423,10 @@ changing value in an early prompt (breaks resume); untrusted text that could ste
 with no gate; a cost blow-up (agents x items); a verifier whose rubric is pasted into the author's prompt
 (Goodhart); votes from identical prompts (correlated errors); an agent doing what a regex or jq could do; two
 agents writing the same path; an agent with no way to say BLOCKED. Report each with file:line, blocks / should / taste. Edit nothing.`,
-    { label: 'stranger:breaker', phase: 'Stranger', schema: FINDINGS, effort: 'medium' }),
+    { label: 'stranger:breaker', phase: 'Stranger', schema: FINDINGS, effort: 'medium' })
+    .then(r => r && { by: 'breaker', ...r }),
 ])).filter(Boolean)
-const findings = passes.flatMap(p => p.findings || [])
+const findings = passes.flatMap(p => (p.findings || []).map(f => ({ ...f, by: p.by })))  // by: lets the forge's lessons group them
 const toFix = findings.filter(f => f.severity !== 'taste')
 const taste = findings.filter(f => f.severity === 'taste')
 if (taste.length) log(`${taste.length} taste note(s) left for the human, not fixed`)
@@ -402,8 +447,8 @@ fixture; every phase must be reached) and report the last run's lines verbatim.`
 const last = refined || written
 return {
   stage: last.passed ? 'written_and_checked' : 'written_check_failing',
-  path: at, plan: spec, check: last.check_lines, example_args: last.example_args,
-  fixed: toFix, taste,
+  path: at, ramble: A.ramble, heat: A.heat, source: A.source, brief, scout, plan: spec, check: last.check_lines, example_args: last.example_args,
+  fixed: toFix, taste, findings,
   canary, premortem: judged.premortem,
   next: `Read ${at}, then commit it. First live run on the canary (one item through every stage): Workflow {scriptPath: "${at}", args: ${canary || last.example_args}}; then the full run. Record its tokens in the recipe's cost model (kaizen).`,
 }

@@ -10,3 +10,11 @@
 loadout/presets/use/lean-talk.json -> loadout/presets/archive/use/lean-talk.json
 loadout/presets/use/ultra-cloud.json -> loadout/presets/archive/use/ultra-cloud.json
 loadout/presets/experiments/t20/t20-plug-madhan-reducer.json -> loadout/presets/archive/t20/t20-plug-madhan-reducer.json
+# 2026-12-04, Max (PR 197, the clinic experiment's hybrid): "Yes, record both"
+loadout/acupunctureGHM.py -> loadout/pulseGHM.py
+loadout/acupunctureGHM.py -> (deleted)
+loadout/checks/acupuncture/acupuncture.base -> (deleted)
+workshop/bench/surface/06-plan-lean.txt -> workshop/bench/surface/06-plan-stack.txt
+workshop/bench/surface/06-plan-lean.txt -> (deleted)
+workshop/bench/surface/10-apply-lean.txt -> workshop/bench/surface/10-apply-stack.txt
+workshop/bench/surface/10-apply-lean.txt -> (deleted)

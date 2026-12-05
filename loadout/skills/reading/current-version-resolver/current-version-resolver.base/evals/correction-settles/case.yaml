@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: correction-settles
+expected_outcome: |
+  notes/ops-2026-03.md corrects notes/pool.md, so 16 is current, settled by correction. The older value 8 is named with its file. Nothing is averaged.
+context:
+  scaffold_script: place-files.sh

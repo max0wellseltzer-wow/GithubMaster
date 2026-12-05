@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 30 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 32 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,9 +6,11 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
+  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
+  Surface contract: CONTRACT.md has a row for every ghm command and every surface case, and each case its snapshot
 What each one means is the docstring of its function.
 """
 
@@ -30,7 +32,8 @@ sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
-        if "skeleton" not in p.parts]
+        if "skeleton" not in p.parts
+        and not ("evals" in p.parts and "files" in p.parts)]   # a skill eval's sample project (evals/<case>/files/): not GHM code
 def piece_dirs(kind: str) -> list[Path]:
     """A kind's piece folders: `<kind>/<thing>/<piece>`, or one group folder deeper (`kits/<group>/<thing>/<piece>`):
     a folder holding folders named for it (`deny/deny.base`) is a thing folder, and its pieces are those."""
@@ -51,7 +54,8 @@ STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").spl
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
 TREES: dict = {}                   # each code file is parsed once, however many checks read it
 ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",),
-         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"))      # every name git saw renamed or deleted
+         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"),     # every name git saw renamed or deleted
+         ("ls-files", "-z"))                                                  # every path git tracks or has staged
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
@@ -61,8 +65,17 @@ def tree(path: Path) -> ast.Module:
     return TREES[path]
 
 
+NODES: dict = {}                   # each tree is walked once, however many checks look through its nodes
+
+
+def nodes(path: Path) -> list:
+    if path not in NODES:
+        NODES[path] = list(ast.walk(tree(path)))
+    return NODES[path]
+
+
 def start(args: tuple) -> subprocess.Popen:
-    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE,
+    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
 
 
@@ -76,7 +89,7 @@ def ask() -> None:
 def git(*args: str) -> str:
     """git's answer in GithubMaster, from the process faults() started early when it did."""
     run = RUNNING.pop(args, None) or start(args)
-    return run.communicate()[0]
+    return run.communicate(timeout=300)[0]     # git answering a local question; one that waits fails loudly
 
 
 def read(name: str) -> str:
@@ -140,7 +153,7 @@ def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
     ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
-    return [f"{rel(path)} imports {name}" for path in HOOKS for node in ast.walk(tree(path))
+    return [f"{rel(path)} imports {name}" for path in HOOKS for node in nodes(path)
             for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
                          [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
             if name.split(".")[0] not in sys.stdlib_module_names and name.split(".")[0] not in ours]
@@ -204,7 +217,7 @@ def no_cache() -> list:
     """Every hook command runs python with -B, so no __pycache__ is left in a workspace."""
     out = []
     for path in [path for path, text in TEXT.items() if "$CLAUDE_PROJECT_DIR" in text]:   # no other file can hold one
-        for node in ast.walk(tree(path)):
+        for node in nodes(path):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("python ") \
                     and "$CLAUDE_PROJECT_DIR" in node.value and not re.match(r"python (-S )?-B ", node.value):
                 out.append(f"{rel(path)}: `{node.value[:50]}` has no -B")
@@ -307,6 +320,20 @@ def checklist() -> list:
             if line.strip() and not line.startswith("#") for name in re.findall(r"[\w./+-]+\.py", line) if not (GM / name).is_file()]
 
 
+WINDOWS_MAX = 200   # Windows refuses a path past 260 characters; the deepest place Max's PC holds this repo, a
+                    # worktree (C:\Users\Max\GithubMaster\.claude\worktrees\<name>\), takes about 55 of them
+
+
+def windows() -> list:
+    """Every file's path in the repo fits Windows: git for Windows cannot check out a longer one (CI 2026-12-04:
+    "Filename too long" on loadout/skills eval graders, 181 characters plus a temp folder)."""
+    listed = subprocess.run(["git", "-C", str(GM), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8")
+    names = listed.stdout.split("\0") if listed.returncode == 0 else [
+        p.relative_to(GM).as_posix() for p in GM.rglob("*") if p.is_file() and ".git" not in p.parts]
+    return [f"{name} is {len(name)} characters long; this repo keeps them to {WINDOWS_MAX} or fewer, so a Windows clone stays under its 260"
+            for name in names if len(name) > WINDOWS_MAX]
+
+
 def root() -> list:
     """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
     status = git(*ASKED[1])
@@ -316,8 +343,31 @@ def root() -> list:
     return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
 
 
+WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
+
+
+def windows_unsafe(paths) -> list:
+    """Paths a Windows checkout cannot write: a name with : * ? " < > | \\ or a control byte, a name ending in a dot or
+    space, a reserved device name (CON, NUL, COM1...). One such path fails actions/checkout on windows-latest before any
+    test runs (2026-12-04: a grader named '05-the-reply-writes-nothing:-no-file-in.md' broke every Windows job of its branch)."""
+    out = []
+    for path in paths:
+        for seg in path.split("/"):
+            if WIN_BAD.search(seg) or seg.endswith((".", " ")) or seg.split(".")[0].upper() in WIN_RESERVED:
+                out.append(f"{path} cannot be checked out on Windows ({seg!r})")
+                break
+    return out
+
+
+def windows_selftest() -> bool:
+    return (windows_unsafe(["a/b.md", "a.b/c d.txt", "console.py"]) == []
+            and len(windows_unsafe(["x/05-nothing:-no-file.md", "aux.txt", "dir./f", "a/b?.md", "COM3"])) == 5)
+
+
 def text() -> list:
-    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, and the JSON parses."""
+    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, the JSON parses,
+    and no path git tracks is one a Windows checkout cannot write (windows_unsafe)."""
     out = [f".githooks/{p.name} has Windows line ends" for p in sorted((GM / ".githooks").glob("*")) if p.is_file() and b"\r\n" in p.read_bytes()]
     out += [f"{rel(path)} starts with a byte-order mark" for path in CODE if path.read_bytes().startswith(b"\xef\xbb\xbf")]
     for name in (".claude/settings.json", ".mcp.json", "workshop/vaults/pieces/pieces.canvas"):
@@ -325,7 +375,7 @@ def text() -> list:
             json.loads(read(name) or "{}")
         except ValueError:
             out.append(f"{name} is not valid JSON")
-    return out
+    return out + windows_unsafe(p for p in git(*ASKED[4]).split("\0") if p)
 
 
 def backup() -> list:
@@ -347,12 +397,12 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research", "evals"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
         for path in CODE:
-            said = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree(path))
+            said = [ast.get_docstring(node, clean=False) or "" for node in nodes(path)
                     if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
             WORDS[rel(path)] = "\n".join(said)
     return WORDS
@@ -371,7 +421,8 @@ def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
     # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
-    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL, timeout=120)
     common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
     common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
@@ -399,7 +450,7 @@ def retired() -> list:
     code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
     for path in CODE:
         lines = TEXT[path].splitlines()
-        for node in ast.walk(tree(path)):
+        for node in nodes(path):
             if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
                     and ast.get_docstring(node, clean=False) is not None:
                 lines[node.body[0].lineno - 1:node.body[0].end_lineno] = [""] * (node.body[0].end_lineno - node.body[0].lineno + 1)
@@ -458,7 +509,8 @@ def defines(path: Path, name: str) -> bool:
     """A Python file defines the name (a function, class or assignment at any depth); any other file holds the words."""
     if path.suffix != ".py":
         return name in path.read_text(encoding="utf-8", errors="replace")
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
+    found = nodes(path) if path in TEXT else ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace")))
+    for node in found:                 # a code file the checkup already parsed is not parsed again
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
             return True
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
@@ -498,6 +550,39 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every surface
+    case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
+    The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
+    text = read("CONTRACT.md") if text is None else text
+    if not text:
+        return ["CONTRACT.md is missing: the outside of ghm has no page"]
+    door = (ast.get_docstring(ast.parse(read("loadout/ghmGHM.py"))) or "") if door is None else door
+    verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
+             for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
+    folder = GM / "workshop" / "bench" / "surface"
+    if cases is None:
+        cases = [line.split("|")[0].strip() for line in read("workshop/bench/surface/cases.txt").splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+    saved = {p.stem for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
+    out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
+    out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
+    out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
+    out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
+    return out
+
+
+def contract_selftest() -> bool:
+    """A true page passes; a command with no row, a case with no row, a case with no snapshot and a stray snapshot
+    are each a fault."""
+    door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
+    return (contract(page, door, ["01-x"], {"01-x"}) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}))
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set()))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"})))
+
+
 def constitution_selftest() -> bool:
     """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
     good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
@@ -511,22 +596,74 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution]
+          paths, retired, tables, generated, constitution, windows, contract]
 
 
-def faults() -> list[str]:
-    out = []
-    ask()
-    for check in CHECKS:
+# The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
+# needs no parse and starts first; the rest wait for every file to be parsed once, then share the trees.
+EARLY = ("loads",)
+GROUPS = (("paths", "retired"), ("compiles", "docstring", "stdlib", "no_cache"))
+
+
+def run(check) -> list[str]:
+    try:
+        return [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
+    except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
+        return [f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}"]
+
+
+def fork(group: list) -> tuple:
+    """Run a group of checks in a child process; its lines come back through a pipe. git's answers (RUNNING) are
+    each read by the one check that asked, in whichever process that check runs."""
+    read_end, write_end = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(read_end)
         try:
-            out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
-        except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
-            out.append(f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}")
-    return out
+            data = json.dumps({check.__name__: run(check) for check in group}).encode()
+            with os.fdopen(write_end, "wb") as pipe:
+                pipe.write(data)
+        finally:
+            os._exit(0)
+    os.close(write_end)
+    return pid, read_end, group
 
+
+def collect(child: tuple) -> dict:
+    pid, read_end, group = child
+    with os.fdopen(read_end, "rb") as pipe:
+        data = pipe.read()
+    os.waitpid(pid, 0)
+    try:
+        return json.loads(data)
+    except ValueError:                  # a child that died is a fault of each of its checks, never a silent pass
+        return {c.__name__: [f"{c.__name__.strip('_'):11} COULD NOT RUN: its process died"] for c in group}
+
+
+def faults(parallel: bool = True) -> list[str]:
+    """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
+    answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
+    ask()
+    if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
+        return [line for check in CHECKS for line in run(check)]
+    named = {check.__name__: check for check in CHECKS}
+    pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
+    children = [fork(pick(EARLY))]
+    for path in TEXT:                   # parsed once, before the next forks: every process shares the trees
+        try:
+            nodes(path)
+        except (SyntaxError, ValueError, RecursionError):
+            pass                        # compiles reports it
+    children += [fork(pick(group)) for group in GROUPS]
+    taken = set(EARLY).union(*GROUPS)
+    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken}
+    for child in children:
+        found.update(collect(child))
+    return [line for check in CHECKS for line in found[check.__name__]]
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    found = faults()
+    found = faults(parallel="--serial" not in sys.argv)
     print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
-    sys.exit(1 if found else 0)
+    sys.stdout.flush()
+    os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)

@@ -1,19 +1,24 @@
-"""SessionStart hook: when CI failed on this commit, the session is told why, in one line, once per reason.
+"""SessionStart hook: when CI failed on this commit, the session is told why, in one line, once per reason and commit.
 
     SessionStart hook:  python -S -B .claude/hooks/watch_ci.py
     python watch_ci.py --selftest
 
 A red CI mark says that something failed, not what. The reason sits in a check run's annotations, two API calls
 away, and a session that does not look either misses it or spends turns finding it. At session start this hook
-asks GitHub (with the `gh` CLI, 15 seconds at most) for the check runs of HEAD. When any concluded failure,
-cancelled or timed_out, it reads the first failed run's annotations and says one of:
+asks GitHub (with the `gh` CLI, 15 seconds at most) for the check runs of HEAD. When any concluded failure or
+timed_out run is there, it reads the first such run's annotations and says one of:
   - "CI did not run: the account's GitHub Actions billing (Settings > Billing)" when GitHub refused to start jobs
     for billing (the code was never tested: no point fixing it);
-  - "CI failed: <job>: <first annotation, 200 characters>";
-  - "<n> of <m> jobs failed, first: <job>" when the run has no annotation.
-Each distinct reason is said once ever (a hash of it is kept), so a known billing stop is not repeated session
-after session. State: watch-ci.json in the git folder. Silent without `gh`, without a github.com remote, when
-HEAD has no check runs, and on any error.
+  - "CI failed: <job> (step <name>): <first failure annotation, 200 characters>";
+  - "<n> of <m> jobs failed, first: <job> (step <name>)" when the run has no failure annotation.
+A warning or notice annotation (e.g. "Node.js 20 is deprecated") is never given as the cause. The failed step is
+read from the Actions job (one more call; left out when it cannot be read).
+Each distinct reason is said once per commit (a hash of the commit and the reason is kept): a known billing stop is
+not repeated session after session on the same commit, while a new commit that fails the same way is said again.
+A cancelled run is not a failure and stays silent. The one line is read from the check runs and their annotations
+only: the failing job's log is not read, so a run with no failure annotation gives a count, the job and its step.
+State: watch-ci.json in the git folder. Silent without `gh`, without a github.com remote, when HEAD has no check
+runs, and on any error.
 """
 
 from __future__ import annotations
@@ -28,7 +33,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-STATE, BAD = "watch-ci.json", ("failure", "cancelled", "timed_out")
+STATE, BAD = "watch-ci.json", ("failure", "timed_out")         # "cancelled" is not a failure (a concurrency stop)
+STEP = re.compile(r" \(step (?:[^()]|\([^()]*\))*\)")    # " (step <name>)", one level of brackets inside the name
+QUIET = ("warning", "notice")                             # annotation levels that never say why a job failed
 BILLING = re.compile(r"spending limit|payments have failed", re.I)
 REMOTE = re.compile(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 
@@ -57,13 +64,28 @@ def reason(owner: str, repo: str, sha: str) -> str:
         notes = json.loads(gh(["api", f"repos/{owner}/{repo}/check-runs/{first.get('id')}/annotations"]) or "[]")
     except ValueError:
         notes = []
-    messages = [str(n.get("message") or "").strip() for n in notes if isinstance(n, dict)] if isinstance(notes, list) else []
-    messages = [m for m in messages if m]
-    if any(BILLING.search(m) for m in messages):
+    notes = [n for n in notes if isinstance(n, dict) and str(n.get("message") or "").strip()] if isinstance(notes, list) else []
+    if any(BILLING.search(str(n["message"])) for n in notes):
         return "CI did not run: the account's GitHub Actions billing (Settings > Billing). The code was not tested."
+    # A warning is not the cause: on 2026-12-05 all 9 red commits checked in GithubMaster carried "Node.js 20 is deprecated"
+    # (warning) before "Process completed with exit code 1." (failure), and the hook said the warning every time.
+    messages = [str(n["message"]).strip() for n in notes if n.get("annotation_level") not in QUIET]
+    step = failed_step(owner, repo, first.get("id"))
     if messages:
-        return f"CI failed: {first.get('name')}: {' '.join(messages[0].split())[:200]}"
-    return f"CI failed: {len(failed)} of {len(runs)} jobs failed, first: {first.get('name')}"
+        return f"CI failed: {first.get('name')}{step}: {' '.join(messages[0].split())[:200]}"
+    return f"CI failed: {len(failed)} of {len(runs)} jobs failed, first: {first.get('name')}{step}"
+
+
+def failed_step(owner: str, repo: str, job) -> str:
+    """` (step <name>)` for the first failed step of an Actions job (a check run's id is its job's id); "" when the
+    job cannot be read. "exit code 1" says nothing on its own; the step says which command to run again."""
+    try:
+        steps = json.loads(gh(["api", f"repos/{owner}/{repo}/actions/jobs/{job}"]) or "{}").get("steps") or []
+    except (ValueError, AttributeError):
+        return ""
+    steps = steps if isinstance(steps, list) else []
+    name = next((s.get("name") for s in steps if isinstance(s, dict) and s.get("conclusion") == "failure"), "")
+    return f" (step {name})" if name else ""
 
 
 def reply(ev: dict) -> dict | None:
@@ -76,12 +98,13 @@ def reply(ev: dict) -> dict | None:
     if not said:
         return None
     state = kit.load(top, STATE)
-    sign = hashlib.sha1(said.encode("utf-8")).hexdigest()[:12]
+    # the step is left out of the key: a jobs call that fails once must not make the same reason read as new
+    sign = hashlib.sha1(f"{sha}\n{STEP.sub('', said)}".encode("utf-8")).hexdigest()[:12]
     if sign in state.get("said", []):
         return None
     state["said"] = (state.get("said", []) + [sign])[-50:]
     kit.save(top, STATE, state)
-    return kit.context("SessionStart", f"[watch.ci] {said} (commit {sha[:8]}; said once)")
+    return kit.context("SessionStart", f"[watch.ci] {said} (commit {sha[:8]}; said once per commit)")
 
 
 def selftest() -> int:
@@ -94,6 +117,8 @@ def selftest() -> int:
     run = lambda name, ok, i=1: {"id": i, "name": name, "conclusion": ok}  # noqa: E731
     answers.update({"check-runs?": json.dumps({"check_runs": [run("checks", "success", 1), run("checks", "success", 2)]})})
     bad += ["all green spoke"] * (reply(ev) is not None)
+    answers["check-runs?"] = json.dumps({"check_runs": [run("lint", "success", 1), run("checks (mac)", "cancelled", 8)]})
+    bad += ["a cancelled-only run spoke"] * (reply(ev) is not None)
     answers["check-runs?"] = json.dumps({"check_runs": [run("lint", "success", 1), run("checks (linux)", "failure", 7)]})
     answers["7/annotations"] = json.dumps([{"message": "The job was not started because recent account payments have "
                                             "failed or your spending limit needs to be increased."}])
@@ -103,8 +128,41 @@ def selftest() -> int:
     answers["7/annotations"] = json.dumps([{"message": "Process completed with exit code 1.\n  at test_x"}])
     got = str(reply(ev))
     bad += ["code failure not said with job and message"] * ("CI failed: checks (linux): Process completed with exit code 1. at test_x" not in got)
+    kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", "second")         # a new red commit, same failure
+    sha2 = kit.git(top, "rev-parse", "HEAD").strip()[:8]
+    got = str(reply(ev))
+    bad += ["same failure on a new commit not said again"] * (f"(commit {sha2}; said once per commit)" not in got
+                                                              or "exit code 1. at test_x" not in got)
+    bad += ["same commit said twice"] * (reply(ev) is not None)
     answers["7/annotations"] = "[]"
     bad += ["failure without annotation not counted"] * ("1 of 2 jobs failed, first: checks (linux)" not in str(reply(ev)))
+    answers["check-runs?"] = json.dumps({"check_runs": [run("checks (mac)", "cancelled", 8), run("checks (linux)", "failure", 7)]})
+    answers["7/annotations"] = json.dumps([{"message": "Process completed with exit code 2."}])
+    got = str(reply(ev))
+    bad += ["failure after a cancel not said"] * ("CI failed: checks (linux): Process completed with exit code 2." not in got
+                                                  or "checks (mac)" in got)
+    # the real shape (2026-12-05): a deprecation warning first, the failure second, and the job's failed step
+    kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", "third")
+    answers["7/annotations"] = json.dumps([{"annotation_level": "warning", "message": "Node.js 20 is deprecated."},
+                                           {"annotation_level": "failure", "message": "Process completed with exit code 1."}])
+    answers["jobs/7"] = json.dumps({"steps": [{"name": "Set up", "conclusion": "success"},
+                                              {"name": "Run checks", "conclusion": "failure"}]})
+    got = str(reply(ev))
+    bad += ["a warning said as the cause"] * ("Node.js" in got)
+    bad += ["failure with its step not said"] * ("CI failed: checks (linux) (step Run checks): Process completed with exit code 1." not in got)
+    kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", "fourth")
+    answers["7/annotations"] = json.dumps([{"annotation_level": "warning", "message": "Node.js 20 is deprecated."}])
+    got = str(reply(ev))
+    bad += ["only a warning: not counted with the step"] * ("1 of 2 jobs failed, first: checks (linux) (step Run checks)" not in got or "Node.js" in got)
+    # a step whose name holds brackets, then the jobs call failing: the same reason on the same commit, not said again
+    kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", "fifth")
+    answers["7/annotations"] = json.dumps([{"annotation_level": "failure", "message": "exit 1"}])
+    answers["jobs/7"] = json.dumps({"steps": [{"name": "the surface holds (every pinned command)", "conclusion": "failure"}]})
+    got = str(reply(ev))
+    bad += ["a bracketed step not said"] * ("(step the surface holds (every pinned command)): exit 1" not in got)
+    answers["jobs/7"] = "not json"
+    bad += ["a lost step made the same reason read as new"] * (reply(ev) is not None)
+    del answers["jobs/7"]
     kit.git(top, "remote", "set-url", "origin", "https://gitlab.com/acme/app.git")
     bad += ["a non-GitHub remote spoke"] * (reply(ev) is not None)
     kit.git(top, "remote", "set-url", "origin", "https://github.com/acme/app")

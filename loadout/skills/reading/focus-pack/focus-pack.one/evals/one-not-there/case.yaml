@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: one-not-there
+expected_outcome: |
+  No SSO price is in the notes. The run reruns once at a larger budget, then says NOT IN CONTEXT. The seat price line is a different quantity and is not used.
+context:
+  scaffold_script: place-files.sh
