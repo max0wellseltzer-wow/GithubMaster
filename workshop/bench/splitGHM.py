@@ -23,7 +23,8 @@ Quality floor (written before the code): on a planted sheet with a known gap in 
 there and nowhere else; the cells of a run add up to its rows' cost_list_usd; rows of another repo, day, model or
 sheet never enter; a row whose model the table cannot price stops the tool rather than being priced at zero.
 Measured: the 250 rows of ticket 43 (2026-12-04, f-proof): every row's price equals its cost_list_usd (ticket 47).
-Not measured: rows with helpers (helpers_usd) or more than one model in a row are refused, not split.
+Not measured: rows with helpers (helpers_usd) or more than one model in a row are refused, not split (the selftest
+plants one of each; ticket 43's rows hold neither).
 """
 
 from __future__ import annotations
@@ -191,34 +192,55 @@ def selftest() -> int:
                 "models": {model: cost}, "in": 10, "out": out, "cache_read": 50000, "cache_write": write_1h + 300,
                 "cache_write_1h": write_1h, "cost_list_usd": cost, "compactions": 1 if (arm, phase, t) == ("a", 2, "07:00:00") else 0}
 
-    rows = []
+    # A's output: turn 1 900/1000/1400 (a small gap that overlaps B's 1000), turn 2 5000/5000/6800 (mean 5600 is not
+    # the median 5000, so a median in place of the mean is caught); B is 1000 in both turns.
+    rows, out1, out2 = [], {"07": 900, "08": 1000, "09": 1400}, {"07": 5000, "08": 5000, "09": 6800}
     for t in ("07:00:00", "08:00:00", "09:00:00"):
-        rows += [row("a", 1, t), row("a", 2, t, out=5000 + int(t[1]) * 100), row("b", 1, t.replace(":00:", ":30:")),
+        rows += [row("a", 1, t, out=out1[t[:2]]), row("a", 2, t, out=out2[t[:2]]), row("b", 1, t.replace(":00:", ":30:")),
                  row("b", 2, t.replace(":00:", ":30:"))]
     foreign = [row("a", 1, "10:00:00", repo="/x/other"), row("a", 1, "10:00:00", day="2026-12-03"),
-               row("a", 1, "10:00:00", sheet="s2"), row("a", 1, "10:00:00", mdl="haiku")]
+               row("a", 1, "10:00:00", sheet="s2"), row("a", 1, "10:00:00", mdl="haiku"),
+               {**row("a", 1, "10:00:00"), "phase": None}]
     kept = pick_rows(rows + foreign, "s", "sonnet", "f-proof", "2026-12-04")
-    check("rows of another repo, day, sheet or model stay out", len(kept) == len(rows))
+    check("rows of another repo, day, sheet or model, or with no phase, stay out", len(kept) == len(rows))
     grid = split_grid(kept)
     check("three runs an arm, two turns a run", [len(grid[x]["runs"]) for x in "ab"] == [3, 3]
           and all(sorted(run) == [1, 2] for x in "ab" for run in grid[x]["runs"]))
     check("the price of every row's tokens is its cost_list_usd", max(grid[x]["drift"] for x in "ab") < 1e-12)
+    off = split_grid([{**rows[0], "cost_list_usd": rows[0]["cost_list_usd"] + 0.01}] + rows[1:])
+    check("a row whose cost_list_usd is off by 0.01 shows as drift 0.01", abs(off["a"]["drift"] - 0.01) < 1e-9)
     check("the cache write is both lifetimes, each at its own price",
           abs(kind_dollars(rows[0])["cache_write"] - (2000 * rate["in"] * 2.0 + 300 * rate["in"] * 1.25) / 1e6) < 1e-12)
     gap = {line["turn"]: line for line in split_gap(grid, "a", "b")}
-    want = (statistics.mean([5700, 5800, 5900]) - 1000) * rate["out"] / 1e6
-    check("the planted gap is found in turn 2, output", abs(gap[2]["output"] - want) < 1e-12)
-    check("and nowhere else", all(abs(gap[p][k]) < 1e-12 for p in (1, 2) for k in COLUMNS if (p, k) != (2, "output")))
+    want1 = (statistics.mean(out1.values()) - 1000) * rate["out"] / 1e6
+    want2 = (statistics.mean(out2.values()) - 1000) * rate["out"] / 1e6
+    check("the planted gaps are found in turn 1 and turn 2, output, as means",
+          abs(gap[1]["output"] - want1) < 1e-12 and abs(gap[2]["output"] - want2) < 1e-12)
+    check("and nowhere else", all(abs(gap[p][k]) < 1e-12 for p in (1, 2) for k in COLUMNS if k != "output"))
     check("a turn where every run of A costs more parts", gap[2]["parts"] == "PARTS" and gap[1]["parts"] == "overlap")
-    check("the run line holds the whole gap", abs(gap["run"]["total"] - want) < 1e-12)
+    back = {line["turn"]: line for line in split_gap(grid, "b", "a")}
+    check("a turn where every run of A costs less parts the other way", back[2]["parts"] == "PARTS (cheaper)"
+          and back[1]["parts"] == "overlap")
+    check("the run line holds the whole gap, every turn", abs(gap["run"]["total"] - want1 - want2) < 1e-12)
+    short = [{1: {kind: 1.0 for kind in COLUMNS}, 2: {kind: 3.0 for kind in COLUMNS}}, {1: {kind: 1.0 for kind in COLUMNS}}]
+    check("a run missing a turn counts 0 there", turn_values(short, 2, "output") == [3.0, 0.0])
+    for label, bad in (("helpers", {**rows[0], "helpers_usd": 0.5}),
+                       ("two models", {**rows[0], "models": {model: 0.1, "claude-haiku-4-5": 0.1}})):
+        try:
+            kind_dollars(bad)
+            check(f"a row with {label} is refused", False)
+        except SystemExit:
+            check(f"a row with {label} is refused", True)
     flat = {kind: 0.0 for kind in COLUMNS}
     mixed = {"a": {"runs": [{1: {**flat, "output": 1.0, "total": 1.0}}, {1: {**flat, "output": 5.0, "total": 5.0}}]},
              "b": {"runs": [{1: {**flat, "output": 2.0, "total": 2.0}}, {1: {**flat, "output": 2.0, "total": 2.0}}]}}
     check("a dearer mean whose runs overlap does not part", split_gap(mixed, "a", "b")[0]["parts"] == "overlap")
+    tied = {"a": mixed["b"], "b": mixed["b"]}
+    check("runs that tie do not part", split_gap(tied, "a", "b")[0]["parts"] == "overlap")
     check("the compacted run is counted in its turn", any("| 2 |" in l and l.rstrip().endswith("| 1 |")
                                                           for l in split_lines({"a": grid["a"]})))
     tok = split_grid(kept, tokens=True)
-    check("--tokens counts tokens", tok["a"]["runs"][0][1]["cache_write"] == 2300 and tok["a"]["runs"][0][1]["output"] == 1000)
+    check("--tokens counts tokens", tok["a"]["runs"][0][1]["cache_write"] == 2300 and tok["a"]["runs"][0][1]["output"] == 900)
     try:
         kind_dollars({**rows[0], "models": {"claude-unknown-9": 1.0}})
         check("a model with no price stops the tool", False)
