@@ -3038,6 +3038,10 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
              "none", record, ask=kept, quiet=True)
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
+        def refused(copy: Path, text: str, model: str, sources: str, **how) -> dict:   # an API error: 0 tokens
+            return {"answer": "API Error: 400", "tokens": 0, "seconds": 0, "cost": 0.0, "usage": {"error": True}}
+        exam(repo, {"q": [{"id": "x", "build": True, "ask": "one", "key": both}]}, "none", record, ask=refused, quiet=True)
+        norun = record.read_text(encoding="utf-8").splitlines()[-1]
         helpers = helper_selftest(Path(tmp))
     return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed and replay_ok
