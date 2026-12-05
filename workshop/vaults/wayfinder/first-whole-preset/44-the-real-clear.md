@@ -1,5 +1,5 @@
 type: experiment (built and kept; the paid 5 v 5 not run)
-status: open 2026-12-05: the bench's plan guard refused the pilot (seven-day window at 92%, stop at 70%); $0 spent
+status: measured 2026-12-05: paid 5 v 5 run, $7.32 list; clearing did not pay (tokens -2.1%, dollars +11.0%, no receipt either way); not yet read by a second reader
 branch: g-clear (worktree /home/user/GithubMaster/.claude/worktrees/g-clear)
 
 # 44: the real clear
@@ -45,9 +45,9 @@ pair, keeps it, prices what the replay predicts for it, and was stopped by the p
 
 | measure | one session (lean-bone) | cleared at turn 5 (lean-bone) | command |
 |---|---|---|---|
-| paid runs this ticket | 0 | 0 | the pilot printed `STOPPED: the plan's window is at seven_day 92% (2026-12-05T05:50:15 (probe)), at or over --plan-stop 70%; no arm started`, exit 3 |
-| dollars a run | ticket 43: 0.69 0.71 0.71 0.73 0.76, mean 0.720 (quoted from 43) | not measured | - |
-| right | ticket 43: 5 of 5 | not measured | - |
+| paid runs this ticket | 5 (see "The paid 5 v 5" below) | 5 (see below) | first try, earlier the same day: the pilot printed `STOPPED: the plan's window is at seven_day 92% (2026-12-05T05:50:15 (probe)), at or over --plan-stop 70%; no arm started`, exit 3 |
+| dollars a run | ticket 43: 0.69 0.71 0.71 0.73 0.76, mean 0.720 (quoted from 43) | measured below: mean 0.770 | - |
+| right | ticket 43: 5 of 5 | measured below: 5 of 5 | - |
 | R (what the fresh session re-read) | - | not measured: no fresh session ran | - |
 | replay's prediction for one clear after turn 5, R = 0, compaction call added back | -18.6% -9.1% -8.2% -7.8% -6.9% (a clear COSTS that much) | | `predict2.py` below |
 | same, R = 20k | -22.3% -21.6% -20.2% -19.7% -7.7% | | |
@@ -68,6 +68,41 @@ auto-compact, and the pair is auto-compact against clear-plus-handoff. `predict2
 the rows' bill, and the clear after turn 5 is taken to remove the compaction when it fell in turn 6 or later (4 runs
 of 5; in the run that compacts at turn 4 it stays). That the cleared session never compacts later is assumed, not
 measured. Both scripts live in this session's scratchpad (`predict.py`, `predict2.py`), not in the repo.
+
+## The paid 5 v 5 (2026-12-05, 13:45 to 15:26 UTC)
+
+The seven-day window was back at 10%, so the plan guard let the runs start. Sonnet, arm lean-bone, both sides.
+One session = `long-cloud-exam.toml e421333d6a2b` with benchGHM. Cleared = `clear-cloud-exam.toml 03afe4b029d4`
+with clearGHM. The pilot is cleared run 1. Pairs ran 2 side by side, one of each kind.
+
+| run | one session: tokens, list $, auto-compactions | cleared: tokens, list $, hops, auto-compactions |
+|---|---|---|
+| 1 | 2,200,656, $0.633, 1 | 1,994,598, $0.711, 1 hop, 0 |
+| 2 | 2,484,343, $0.768, 1 | 2,155,624, $0.675, 1 hop, 0 |
+| 3 | 2,099,420, $0.667, 1 | 2,528,279, $1.001, 1 hop, 1 |
+| 4 | 1,920,648, $0.675, 1 | 2,017,798, $0.787, 1 hop, 1 |
+| 5 | 2,384,611, $0.726, 1 | 2,165,363, $0.675, 1 hop, 0 |
+| mean | 2,217,936, $0.694 | 2,172,332, $0.770 |
+| median | 2,200,656, $0.675 | 2,155,624, $0.711 |
+| right | 5 of 5 | 5 of 5 |
+
+- RESULT: the forced clear fired in all 5 cleared runs (clearGHM exit 0 each time; each run has exactly one row with
+  `fresh_hop`). Before today it had never run end to end.
+- RESULT: clearing did not pay. Mean tokens -2.1%, mean list dollars +11.0% (median +5.3%). No receipt for either
+  side, on tokens or on dollars: the ranges overlap.
+- RESULT: a clear does not always avoid the later auto-compaction. 2 of 5 cleared runs compacted anyway, and they are
+  the two dearest ($1.001, $0.787). The replay assumed this never happens.
+- RESULT: the 3 cleared runs that did not compact cost $0.711, $0.675, $0.675 (mean $0.687), against $0.694 for one
+  session. That is a tie, not a win.
+- RESULT: by token kind, a cleared run writes more cache (83,855 against 66,851 tokens a run, +25%) and more output
+  (22,458 against 20,710, +8%), and reads a little less. The extra cache write at the 1h rate is about the size of
+  the dollar gap.
+- LEAD: the replay said 6.9% to 18.6% more dollars at R = 0. The measured mean (+11.0%) sits inside that range, but
+  for a partly different reason (compaction not avoided in 2 runs), so do not count this as the replay being proven.
+- Paid: 10 runs, $7.32 list (cleared $3.85, one session $3.47). Under the $12 cap.
+
+Command for every number above: sum each run's rows in `workshop/bench/usage.txt` (rows of 2026-12-05T13:55 to
+15:25 whose sheet is one of the two above; a run's rows share one time stamp, give or take a second).
 
 ## What is a result, what is a lead
 
@@ -104,7 +139,9 @@ budget.fresh (when), compact.seal (the note) and packet.handbrief (the brief the
 
 ## Not verified
 
-- Any paid run: the pilot, the 5 v 5, both bills, both right counts, the receipt rule, R.
+- These paid numbers have not been attacked by a second reader yet.
+- Whether the two cleared runs that compacted would repeat; 5 runs a side is small.
+- R (the rent/buy point) from paid data.
 - That clearGHM's forced hop works end to end in a real session (the selftest uses a fake fresh_says caller and a stub
   benchGHM.main; benchGHM's own hop selftest covers the hop itself).
 - That a cleared session avoids the compaction it would have had (predict2's assumption), and the price of the
