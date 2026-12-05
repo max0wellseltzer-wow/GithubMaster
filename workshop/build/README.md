@@ -15,6 +15,7 @@ Every command is run from the GithubMaster folder.
 | what one thing is, where it lives, what uses it, what proves it | `python -B workshop/build/lookGHM.py what <name>` |
 | how two presets or stacks differ (pieces, arguments, limits, settings, steps) | `python -B workshop/build/lookGHM.py diff <a> <b>` |
 | which pieces nobody can get with one command (in no stack, no preset) | `python -B workshop/build/lookGHM.py unused` |
+| make or refresh the slim pocket copy (no bench, ~1k files) | `python -B workshop/build/pocketGHM.py build <new folder>`, then `check <folder>` |
 | whether a map's tickets are well formed | `python -B workshop/build/lookGHM.py map-check [<map>]` |
 | which recipe fits | `python -B workshop/build/lookGHM.py recipe "<words>"` |
 | the saved workflow scripts (`.claude/workflows/`): name, phases, what for | `python -B workshop/build/flowGHM.py list` (also in `lookGHM.py catalog` and `what <name>`; from anywhere: `ghm run flow list`) |

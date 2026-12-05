@@ -1,0 +1,13 @@
+1 transcripts, priced total 4,036,307, find calls 1,711,271 (42%)
+| bucket | tool calls | priced | share of find | share of all |
+|---|---|---|---|---|
+| run | 9 | 31,171 | 1.8% | 0.8% |
+| git | 35 | 152,028 | 8.9% | 3.8% |
+| named | 0 | 0 | 0.0% | 0.0% |
+| search | 90 | 447,840 | 26.2% | 11.1% |
+| chained | 35 | 176,856 | 10.3% | 4.4% |
+| doc | 15 | 224,877 | 13.1% | 5.6% |
+| compute | 31 | 470,303 | 27.5% | 11.7% |
+| other | 69 | 208,196 | 12.2% | 5.2% |
+
+prefetchable (run+git+named): 10.7% of find, 4.5% of all priced
