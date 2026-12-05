@@ -58,7 +58,7 @@ def sandbox() -> dict:
     env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
                LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_CONFIG_HOME=str(home / ".config"),
                XDG_DATA_HOME=str(home / ".local" / "share"), XDG_CACHE_HOME=str(home / ".cache"),
-               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8", PATH=bare(top / "bin"))
+               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", PATH=bare(top / "bin"))
     home.mkdir()
     return {"top": top, "ws": ws, "new": top / "new", "env": env}
 
