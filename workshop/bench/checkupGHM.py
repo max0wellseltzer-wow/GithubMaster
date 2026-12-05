@@ -342,6 +342,33 @@ def root() -> list:
     return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
 
 
+HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
+
+
+def hook_paths(settings: str, root: Path = GM) -> list:
+    """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
+    ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
+    UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
+    try:
+        hooks = json.loads(settings).get("hooks", {})
+    except ValueError as err:
+        return [f".claude/settings.json does not parse: {err}"]
+    commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
+    return [f"a hook runs {command!r}, but {name} is no file" for command in commands
+            for name in HOOK_PATH.findall(command) if not (root / name).is_file()]
+
+
+def hooks() -> list:
+    path = GM / ".claude" / "settings.json"
+    return hook_paths(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+
+def hooks_selftest() -> bool:
+    good = '{"hooks": {"Stop": [{"hooks": [{"command": "python \\"$CLAUDE_PROJECT_DIR/README.md\\" x"}]}]}}'
+    bad = good.replace('README.md\\" x', 'README.md x\\"')
+    return hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
+
+
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
 WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
 
@@ -562,7 +589,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution, windows]
+          paths, retired, tables, generated, constitution, windows, hooks]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
