@@ -1,0 +1,6 @@
+# Many Claude sessions at once, desktop and cloud: one deck process schedules them (one holds the slot to write and
+# to be instructed mid-response; the rest read and plan), keeps their shared facts so each context stays small, and
+# retires bloated sessions into fresh ones that carry only their task's notes. Start the deck first:
+# python -S -B .claude/hooks/budget_deck.py serve. No saving measured as a stack yet.
+kits/limit/budget/budget.deck
+kits/remember/shutdown/shutdown.stub
