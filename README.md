@@ -3,6 +3,8 @@
 Pieces that set up a workspace for Claude sessions, and the bench that proves they stack.
 A workspace is a folder Claude sessions work in. A piece adds one thing to it: a guard, a check or a tool.
 
+Slim version (make and apply workflows, presets, stacks; no bench, no checks): the repo max0wellseltzer-wow/githubmaster-pocket.
+
 ## Install on any computer
 
 One line installs `ghm`, GithubMaster's one command, with what it needs (git, uv, python). Safe to run again.
