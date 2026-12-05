@@ -109,7 +109,8 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/chainGHM.py` | the buttons: a chain is a named list of ghm commands run in order (`ghm chain`), kept per PC and held to a fence of commands; also `ghm clinic` (every clinician in one go), `ghm compile` (a sentence into a button), `ghm console` (a prompt), and the start hook of `chain.start` |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
-| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch), one needle each |
+| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch, and the last session's pulse), one needle each |
+| `loadout/pulseGHM.py` | the clinic: the pulse the acupuncturist reads: where the last session spent more than this workspace usually does (`ghm pulse`) |
 | `loadout/pharmacistGHM.py` | the clinic: Python imports no manifest declares, declared packages nothing imports, pins vs installed |
 | `loadout/optometristGHM.py` | the clinic: files Read and Grep see badly (too tall, too wide, minified, generated, binary, mixed line endings) |
 | `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash |

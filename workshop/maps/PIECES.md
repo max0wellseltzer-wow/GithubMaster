@@ -48,6 +48,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/entropy/entropy.zlib` | Install entropy_zlib.py: flags generated, minified and data files a session should not read whole. |  |  |
 | `kits/find/firstlook/firstlook.repo` | Install firstlook_repo.py: one-screen orientation for a newcomer to any repo. |  |  |
 | `kits/find/fractal/fractal.base` | Give a workspace the fractal recall: one small card per scale, the root card shown at session start. |  | full, knowing, max, recall, swarm |
+| `kits/find/fractal/fractal.bench` | fractal.bench: measures fractal.py find against grep -rn on ten fixed questions: output bytes and recall per question. | not benched yet: run the full bench |  |
 | `kits/find/fractal/fractal.herdr` | Let a lead hand one subtree of the fractal to a herdr helper and read one card back. |  | full, knowing, max, swarm |
 | `kits/find/fractal/fractal.obsidian` | Show the fractal in the workspace's Obsidian vault: notes for its folders and groups, and one canvas. |  | full, knowing, max |
 | `kits/find/fractal/fractal.rules` | Put each top folder's card in front of a session when it first touches a file there, at no cost before. |  | full, knowing, max, recall, swarm |

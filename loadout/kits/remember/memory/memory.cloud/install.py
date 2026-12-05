@@ -46,5 +46,5 @@ if __name__ == "__main__":
             print("MEMORY CLOUD INSTALL FAILED:", stops)
             sys.exit(1)
         sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "memory_cloud.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("memory.cloud installed")
