@@ -93,21 +93,28 @@ sys.path[:0] = [str(HERE)]
 # code are their own pieces) is a folder named kits or loadout looked for, and it goes AFTER the standard library. A folder
 # named loadout was looked for first, and a checkout kept below one (~/loadout/proj) failed on every prompt (attack round
 # 10); the folder named kits went ahead of the standard library, so a checkout named kits that holds a bisect.py failed
-# on every prompt, or ran that file (attack round 11).
-if not (HERE / "hookkit.py").is_file():
+# on every prompt, or ran that file (attack round 11). And "not beside it" is also true of half an install, so an
+# installed copy (its folder is in one named .claude) asks no folder above it whatever is missing (attack round 12).
+SOURCE = not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude"     # in GithubMaster: the kit is not beside this file, and this is no installed copy
+if SOURCE:
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-try:
-    if not (HERE / "synapse.py").is_file():
+# As a hook, synapse.py that is gone OR damaged is half an install: silence and a line where watch.swallowed finds it
+# (kit.part). Gone ended in a traceback at every prompt (attack round 11); cut short, it still did, and one that ended
+# with code 2 as it loaded blocked the prompt (attack round 12). Only in GithubMaster is the table's piece looked for:
+# installed with synapse.py gone, a folder named loadout above the checkout was asked for settings_merge.py, and
+# that file was run at every prompt (attack round 12).
+AS_HOOK = __name__ == "__main__" and sys.argv[1:2] != ["--selftest"]
+if SOURCE:
+    try:
         sys.path += [str(p) for p in HERE.parents if p.name == "loadout"][:1]
         import settings_merge  # noqa: E402
         sys.path.append(str(settings_merge.find_piece("index.synapse")))
-    import synapse  # noqa: E402   the table, the prompt's words, the ledger's own reader
-except (ImportError, LookupError) as err:    # half an install: as a hook, silence and a line where watch.swallowed finds it
-    if __name__ != "__main__" or sys.argv[1:2] == ["--selftest"]:
-        raise
-    kit.half_installed(ImportError(f"synapse.py is not beside the card hook: {err}"))      # it ended in a traceback at every prompt (attack round 11)
+    except (ImportError, LookupError):
+        if not AS_HOOK:
+            raise
+synapse = kit.part("synapse", AS_HOOK)       # the table, the prompt's words, the ledger's own reader
 
 EVENTS = ("UserPromptSubmit", "SubagentStart")
 CARD_MAX = 600               # characters of a card
@@ -638,9 +645,9 @@ def selftest() -> int:
 
     # 10. every pattern of this module on 20,000 characters of one small piece repeated
     for piece in ("a", "a ", " ", "/", ".", "a/", "-", "a.", "\n", "a./", "con/", ".a"):      # 1,000,000 characters each: a square hides at 20,000
-        began = time.perf_counter()
+        began = time.process_time()
         plain_name(piece * (1_000_000 // len(piece)))
-        bad += [f"plain_name took {time.perf_counter() - began:.1f} s on 1,000,000 characters of {piece!r}"] * (time.perf_counter() - began > 2.0)
+        bad += [f"plain_name took {time.process_time() - began:.1f} s on 1,000,000 characters of {piece!r}"] * (time.process_time() - began > 2.0)
     # The seam with every hook that blocks a prompt (route.reflex's phrases, its idle toll, anyone's): the card's mark.
     # The hook gives its card and its ledger line; `learn` counts the line only against an episode with the same mark
     # that the model answered. Both ends are run here: this hook's own line, synapse's own reader of a transcript.

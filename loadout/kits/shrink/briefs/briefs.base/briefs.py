@@ -32,7 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]   # beside it once installed; kits/ in place
-if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit  # noqa: E402
 

@@ -30,8 +30,8 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-_BUDGET = next((p for p in HERE.parents if p.name == "kits"), HERE) / "limit" / "budget"
-sys.path[:0] = [str(HERE), str(_BUDGET / "budget.price"), str(_BUDGET / "budget.window")]   # installed, then here
+_BUDGET = (HERE if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "kits"), HERE)) / "limit" / "budget"   # installed (in .claude/hooks): no folder above is asked
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(_BUDGET / "budget.price"), str(_BUDGET / "budget.window")])   # installed: beside it. Here: their pieces
 import price_tag  # noqa: E402
 
 SHARE = 0.7

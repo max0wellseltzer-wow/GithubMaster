@@ -49,8 +49,9 @@ def install(repo: Path):
     places = [f".claude/hooks/{name}" for name in ("nerve.py", "reflex.py", "hookkit.py", *nerve.PROGRAMS, nerve.TAB, nerve.NEW)]
     wired = settings_merge.ready(repo, *places, ".claude/reflexes.json", lines=(".gitignore",)).get("hooks", {}).get("UserPromptSubmit", [])
     if any(REFLEX_HOOK.search(hook.get("command", "")) for group in wired for hook in group.get("hooks", [])):
-        raise SystemExit("REFUSED: route.reflex's own hook is wired in this workspace. route.nerve runs that same hook behind "
-                         "a native first layer: take route.reflex out of the stack or preset and install route.nerve alone. "
+        raise SystemExit("REFUSED: a prompt hook that names reflex.py is wired in this workspace (route.reflex's own, or a line "   # any line that names the file: said so (attack round 12)
+                         "of yours that runs it). route.nerve runs that same hook behind a native first layer: take "
+                         "route.reflex out of the stack or preset, or that line out of the settings, and install route.nerve alone. "
                          "Nothing was written.")
     settings_merge.place(HERE, repo, "nerve.py")
     settings_merge.place(settings_merge.find_piece("route.reflex"), repo, "reflex.py")

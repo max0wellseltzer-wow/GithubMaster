@@ -81,15 +81,10 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
-if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder and the reflex's, after the standard library
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder and the reflex's, after the standard library
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1] + [str(HERE.parent / "route.reflex")]
 import hookkit as kit  # noqa: E402
-try:
-    import reflex  # noqa: E402
-except ImportError as err:                   # half an install: as a hook, silence and a line where watch.swallowed finds it
-    if __name__ != "__main__" or sys.argv[1:2] != ["--hook"]:
-        raise
-    kit.half_installed(ImportError(f"reflex.py is not beside the nerve's Python hook: {err}"))
+reflex = kit.part("reflex", __name__ == "__main__" and sys.argv[1:2] == ["--hook"])   # gone or damaged, as a hook: silence and a logged line
 
 TAB = "lace-nerve.tab"
 PROGRAM = "lace-nerve" + (".exe" if os.name == "nt" else "")
@@ -517,7 +512,9 @@ def _events(count: int, paths: dict, phrases: list) -> list:
     return out
 
 
-NO_TRANSCRIPT = reflex.marker_name("")     # the marker of a prompt event that names no transcript (the steps below)
+def no_transcript() -> str:
+    """The marker of a prompt event that names no transcript (the steps below). A function: a part is used inside functions."""
+    return reflex.marker_name("")
 
 
 def _state(top: Path) -> tuple:
@@ -692,13 +689,13 @@ def _differential(base: Path, count: int, note: list) -> list:
         for top in tops:
             heads[top] = (top / ".git" / "config").read_bytes()
             (top / ".git" / "config").write_bytes(b"garbage[[[\n")
-            (top / ".claude" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")
+            (top / ".claude" / no_transcript()).write_text("{}", encoding="utf-8")
 
     def heal_git(tops):
         for top in tops:
             (top / ".git" / "config").write_bytes(heads[top])
-            (top / ".claude" / NO_TRANSCRIPT).unlink(missing_ok=True)
-            (top / ".git" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")    # a marker where git's folder is, now that git answers
+            (top / ".claude" / no_transcript()).unlink(missing_ok=True)
+            (top / ".git" / no_transcript()).write_text("{}", encoding="utf-8")    # a marker where git's folder is, now that git answers
     step("git damaged, a marker in the fallback place", "hi", hurt_git)
     step("git damaged: again", "hi")
     step("git healed", "fix the parser", heal_git)
@@ -886,7 +883,7 @@ def _differential(base: Path, count: int, note: list) -> list:
 
     # a marker that is a link to nowhere: Python sees it (lexists) and removes it
     step("a marker that is a dangling link", "fix the parser",
-         lambda tops: [((top / ".git" / NO_TRANSCRIPT).unlink(missing_ok=True), os.symlink("nowhere", top / ".git" / NO_TRANSCRIPT)) for top in tops] if hasattr(os, "symlink") else None)
+         lambda tops: [((top / ".git" / no_transcript()).unlink(missing_ok=True), os.symlink("nowhere", top / ".git" / no_transcript())) for top in tops] if hasattr(os, "symlink") else None)
     step("after the dangling marker", "fix the parser")
 
     # the git folder moves after the table was written: hookkit.home is a new place, the table lists the old one, and
@@ -895,14 +892,14 @@ def _differential(base: Path, count: int, note: list) -> list:
         for top in tops:
             away_to = top.with_name(top.name + "-git")
             kit.git(top, "init", "-q", "--separate-git-dir", str(away_to))
-            (away_to / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")
+            (away_to / no_transcript()).write_text("{}", encoding="utf-8")
 
     def move_back(tops):
         for top in tops:
             (top / ".git").unlink()
             top.with_name(top.name + "-git").rename(top / ".git")
             kit.git(top, "config", "--unset", "core.worktree")
-            (top / ".git" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8")
+            (top / ".git" / no_transcript()).write_text("{}", encoding="utf-8")
     step("the git folder moved away, a marker in its new place", "hi", move_git)
     step("the git folder moved away: again", "hi")
     step("the git folder moved away: a phrase", "status")
@@ -940,7 +937,7 @@ def _differential(base: Path, count: int, note: list) -> list:
 
     def others_marker(tops):
         for top in tops:
-            (top / ".git" / NO_TRANSCRIPT).unlink(missing_ok=True)
+            (top / ".git" / no_transcript()).unlink(missing_ok=True)
             (top / ".git" / reflex.marker_name("/elsewhere/session.jsonl")).write_text("{}", encoding="utf-8")
             (top / ".git" / reflex.MARKER).write_text("{}", encoding="utf-8")       # the one shared name of before: nobody's now
 
@@ -955,7 +952,7 @@ def _differential(base: Path, count: int, note: list) -> list:
     alone = {len(events), len(events) + 1}               # must be silent: nothing here is Python's to do
     step("another session's marker lies in the git folder", "fix the parser", others_marker)
     step("another session's marker: a prompt with a fresh transcript", "fix the parser", transcript_path=paths["fresh_big"])
-    step("this session's own marker, no transcript", "fix the parser", lambda tops: [(top / ".git" / NO_TRANSCRIPT).write_text("{}", encoding="utf-8") for top in tops])
+    step("this session's own marker, no transcript", "fix the parser", lambda tops: [(top / ".git" / no_transcript()).write_text("{}", encoding="utf-8") for top in tops])
     events.append(("this session's own marker, its path spelled with escapes", plain("fix the parser", transcript_path="@@").replace('"@@"', '"\\/nowhere\\/s\\u00e9ance\\u0020one.jsonl"')))
     changes[len(events) - 1] = ("own marker", own_marker)
     step("the markers cleared", "fix the parser", clear_markers)
@@ -1632,6 +1629,14 @@ def _wiring(base: Path) -> list:
     logged = (k / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (k / ".git" / kit.ERRORS).is_file() else ""
     bad += [f"with reflex.py gone the Python hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
         got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "reflex" not in logged)
+    for label, body in (("cut short", b"def reply(ev:\n"), ("no text", b"\xff\xfe"), ("one that raises", b"raise RuntimeError('x')\n"),
+                        ("one that ends with code 2", b"raise SystemExit(2)\n")):     # damaged is half an install too (attack round 12)
+        (k / ".claude" / "hooks" / "reflex.py").write_bytes(body)
+        (k / ".git" / kit.ERRORS).unlink(missing_ok=True)
+        got = subprocess.run(hook, input=quiet, capture_output=True, cwd=str(k), timeout=120, env={**os.environ, "CLAUDE_PROJECT_DIR": str(k)})
+        logged = (k / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (k / ".git" / kit.ERRORS).is_file() else ""
+        bad += [f"with a reflex.py that is {label} the Python hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
+            got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "reflex.py" not in logged)
     return bad
 
 

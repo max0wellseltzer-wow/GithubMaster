@@ -404,6 +404,10 @@ inline std::string arg(const std::string& s) {               // one argument for
 
 inline std::string run(const std::string& line) {            // a command's stdout, "" when it cannot run
     std::string out;
+    // A line that holds a NUL is never handed to the shell: popen reads it as C text, which ends there, inside the quotes
+    // around a folder's name, and the shell then printed "Unterminated quoted string" for an event whose cwd held one
+    // (attack round 12; the Python kit raises on such a folder and its hook ends in silence).
+    if (line.find('\0') != std::string::npos) return out;
 #ifdef _WIN32
     FILE* p = _popen(line.c_str(), "rb");
 #else

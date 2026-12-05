@@ -161,6 +161,19 @@ def ends(said: str = "Nothing was written.") -> str:
             "again (it writes each file whole, so a second run finishes it).")
 
 
+def stopped(kind, err, trace, then=sys.excepthook) -> None:
+    """Python's own end of a program that stops on an error nobody caught, and then, when this process had written a
+    file through this module, the same sentence a refusal ends with. An installer that failed half way on something
+    it did not foresee (a full disk, a line that is no text) ended in a traceback that said nothing of the files it
+    had already written (attack round 12). Nothing is added while nothing was written."""
+    then(kind, err, trace)
+    if WRITTEN:
+        print("The install stopped on this error. " + ends(), file=sys.stderr)
+
+
+sys.excepthook = stopped
+
+
 def own_file(repo: Path, path: Path) -> Path:
     """`path`, a place inside `repo`, once it could be written as a file of the repo's own. A clone can carry any
     name as a link, a folder or a pipe. REFUSED, before anything is written, when a folder between the two is a
@@ -392,14 +405,31 @@ def save(target: Path, settings: dict) -> None:
     swap_in(target, text)
 
 
+def matched(group: dict) -> str:
+    """The group's matcher as Claude Code reads it: none, "" and "*" all mean every tool, so all three are "".
+    A line already wired under "*" was wired again in a group with no matcher and ran twice on every prompt
+    (attack round 12)."""
+    held = group.get("matcher") or ""
+    return "" if held == "*" else held
+
+
 def script(group: dict) -> tuple:
     """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
     `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
-    No two hook files share a name (checkupGHM), so the name is the hook. A missing matcher and "" are the same
-    (as kept reads them: attack round 11)."""
-    return (group.get("matcher") or "",
+    No two hook files share a name (checkupGHM), so the name is the hook. A missing matcher, "" and "*" are the same
+    (matched)."""
+    return (matched(group),
             tuple(SCRIPT_FOLDER.sub(r"\1", PYTHON_FLAGS.sub("python ", hook.get("command", "")))
                   for hook in group.get("hooks", [])))
+
+
+def same_file(held: dict, hook: dict) -> bool:
+    """Whether two hook lines run the same file, spelled two ways: python's flags, quotes, and the checkout's folder
+    written out or not (`python -B ".claude/hooks/x.py"` and `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"`).
+    A script of the same name in another folder (tools/x.py) is not the same file."""
+    def plain(item: dict) -> str:
+        return PYTHON_FLAGS.sub("python ", item.get("command", "")).replace('"', "").replace("$CLAUDE_PROJECT_DIR/", "")
+    return plain(held) == plain(hook)
 
 
 def respells(old: dict, group: dict) -> bool:
@@ -446,11 +476,10 @@ def runs_where_it_lives(group: dict) -> bool:
 def kept(old: dict, group: dict, hook: dict) -> bool:
     """Whether the group `old` already holds `hook` as the group `group` would add it: the same command, letter for
     letter, of the same type (a missing type is "command", as Claude Code reads it: attack round 10, an old
-    {"type": "prompt", "command": X} hid a new command hook), under the same matcher, a missing matcher and "" being
-    the same. A group that holds it beside other hooks is not added again, or the hook runs twice on every event. An
-    OLD spelling of the line (other flags, another folder) beside other hooks is not this: the new line is still
-    added, so the hook that is wired works."""
-    return (old.get("matcher") or "") == (group.get("matcher") or "") and \
+    {"type": "prompt", "command": X} hid a new command hook), under the same matcher (matched). A group that holds it beside
+    other hooks is not added again, or the hook runs twice on every event. An OLD spelling of the line (other flags,
+    another folder) beside other hooks is not this: merge respells that one hook where it stands."""
+    return matched(old) == matched(group) and \
         any(had.get("command") == hook.get("command") and had.get("type", "command") == hook.get("type", "command")
             for had in old.get("hooks", []))
 
@@ -483,6 +512,21 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
                 hook.setdefault("timeout", limit(event, hook))
             same = [i for i, old in enumerate(have) if respells(old, group)]
             wired = [any(kept(old, group, hook) for old in have) for hook in group.get("hooks", [])]
+            for n, hook in enumerate(group.get("hooks", [])):
+                # An old spelling of this hook that shares its group with another hook (a person's): the group is not
+                # the same group, so the new line was added beside it and the script ran twice on every event (attack
+                # round 12). That ONE hook is respelled where it stands; its neighbours and its own fields are kept.
+                # Only where both lines name the SAME file (same_file): a script of that name in another folder may be
+                # a person's own, and beside their other hooks it is left alone and the working line is added.
+                lone = {**group, "hooks": [hook]}
+                spot = next(((old, at) for old in have for at, held in enumerate(old.get("hooks", []))
+                             if same_file(held, hook) and respells({**old, "hooks": [held]}, lone)), None) if not (same or wired[n]) else None
+                if spot:
+                    old, at = spot
+                    alone = {**old, "hooks": [old["hooks"][at]]}
+                    if not runs_where_it_lives(alone) or runs_where_it_lives(lone):      # else it already runs where it lives
+                        old["hooks"][at] = refreshed(alone, lone, [False])["hooks"][0]
+                    wired[n] = True
             if all(wired):
                 continue                                      # each hook is wired already: its group is left exactly as it stands (attack round 11)
             if not same and any(wired):
@@ -581,8 +625,12 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     settings that do not parse (sound: the hook could not be wired after the copy), `.claude` or `.claude/hooks`
     that is a link, or a folder where one of the copies goes (own_file, asked for every name before the first is
     copied). A copy already there is replaced, and so is a link at its name (swap_in): what the link points at is
-    not touched. Returns the first copy."""
+    not touched. A name is a file's own name: one with a folder part or a root would be written somewhere ready()
+    was not asked about. Returns the first copy."""
     repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
+    apart = [name for name in names if Path(name).name != name or name in (".", "..")]
+    if apart:          # `dest / name` with a rooted name is that name, and one with a folder part goes below or beside hooks
+        raise SystemExit(f"REFUSED: {', '.join(apart)} is not a file's own name (no folder, no root). {ends()}")
     if not repo.is_dir() or missing:
         raise SystemExit(f"REFUSED: {repo} is not a folder. {ends()}" if not repo.is_dir() else
                          f"REFUSED: {piece} lacks {', '.join(missing)}. {ends()}")
@@ -627,7 +675,7 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
         kept_groups = []
         for group in groups:
             hooks = group.get("hooks", [])
-            if matcher is not None and (group.get("matcher") or "") != matcher:     # a missing matcher is "" (as merge reads it)
+            if matcher is not None and matched(group) != matched({"matcher": matcher}):     # a missing matcher is "", and so is "*" (as merge reads it)
                 kept_groups.append(group)
                 continue
             left = [hook for hook in hooks if needle not in hook.get("command", "")]
@@ -647,11 +695,16 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
 
 def oneline(lines: list) -> None:
     """ValueError when a line holds a line feed or a carriage return. One line is one line: a line that holds one is
-    never found among a file's lines again, so every install would add it again (attack round 10: two copies). Asked
-    before the first write of every function that adds lines."""
+    never found among a file's lines again, so every install would add it again (attack round 10: two copies). Also
+    when a line is not text that UTF-8 can write: check() had written three files when the write of such a line failed
+    (attack round 12). Asked before the first write of every function that adds lines."""
     for line in lines:
         if "\n" in line or "\r" in line:
             raise ValueError(f"a line cannot hold a line feed or a carriage return, so it cannot be found again: {line[:60]!r}")
+        try:
+            line.encode("utf-8")
+        except UnicodeEncodeError:       # a lone surrogate: a file name given on a command line that is not UTF-8 arrives as one
+            raise ValueError(f"a line must be text that can be written as UTF-8: {line[:60]!r}") from None
 
 
 def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = None) -> list:
@@ -672,10 +725,11 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
     if have[-1] == b"":
         have.pop()                                       # the file ends with a line end, or is empty
     have = [line[:-1] if line.endswith(b"\r") else line for line in have]
-    missing = list(dict.fromkeys(line for line in lines if line.encode("utf-8") not in have))     # once each: a line given
+    held = set(have)                                     # asked once per line given: a list made the cost lines x lines
+    missing = list(dict.fromkeys(line for line in lines if line.encode("utf-8") not in held))     # once each: a line given
                                                          # twice in one call was written twice (round 8)
     if missing:
-        block = ([header] if header and header.encode("utf-8") not in have else []) + missing
+        block = ([header] if header and header.encode("utf-8") not in held else []) + missing
         lead = "\n" if data and (not data.endswith(b"\n") or have[-1]) else ""      # a blank line before the block, and never
                                                                                     # a line joined to a last one left open
         swap_in(Path(path), data + (lead + "\n".join(block) + "\n").encode("utf-8"))
@@ -729,7 +783,8 @@ def ignore(repo: Path, lines: list, by: str = "") -> list:
 
 
 def mcp_server(repo: Path, name: str, spec: dict) -> None:
-    """Name one MCP server in the repo's .mcp.json. REFUSED, with nothing written, when that file is a link, does not
+    """Name one MCP server in the repo's .mcp.json: the other servers are kept, one of the SAME name is replaced by
+    `spec` whole (what a person tuned in it is lost: the installer owns that name). REFUSED, with nothing written, when that file is a link, does not
     parse, holds `mcpServers` as anything but an object, or is a folder (the same rules as the settings)."""
     config = mcp_sound(repo)
     config.setdefault("mcpServers", {})[name] = spec
@@ -1394,6 +1449,24 @@ def selftest() -> int:
         kit(kits, r9, "hookkit.py", {"Stop": ""})
         if [h["command"] for g in sound(r9)["hooks"]["Stop"] for h in g["hooks"]] != ["python -B tools/hookkit.py", "echo hi", line]:
             problems.append("an old spelling of the line beside another hook stopped the working line from being added")
+        # ... and an old spelling of the SAME file beside a person's hook is respelled where it stands: the new line was
+        # added beside it and the script ran twice on every event (attack round 12). Its fields and its neighbour stay.
+        r9, _ = world("r9 old spelling of the same file", ".claude")
+        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [
+            {"hooks": [echo, {"type": "command", "command": 'python -B ".claude/hooks/hookkit.py"', "timeout": 7, "async": True}]}]}}), encoding="utf-8")
+        for _ in range(2):
+            kit(kits, r9, "hookkit.py", {"Stop": ""})
+        if sound(r9)["hooks"]["Stop"] != [{"hooks": [echo, {"type": "command", "command": line, "timeout": 7, "async": True}]}]:
+            problems.append(f"an old spelling of the same file beside another hook was not respelled where it stands: {sound(r9)['hooks']['Stop']}")
+        # ... and a line wired under "*" is wired: none, "" and "*" are one matcher (attack round 12: it ran twice on every prompt)
+        r9, _ = world("r9 star matcher", ".claude")
+        star = {"matcher": "*", "hooks": [{"type": "command", "command": line, "timeout": 3}]}
+        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [star]}}), encoding="utf-8")
+        kit(kits, r9, "hookkit.py", {"Stop": ""})
+        if sound(r9)["hooks"]["Stop"] != [star]:
+            problems.append(f"a line wired under the matcher \"*\" was added again, or its group was changed: {sound(r9)['hooks']['Stop']}")
+        if unhook(r9, "hookkit.py", "") != 1 or sound(r9).get("hooks", {}).get("Stop"):
+            problems.append('unhook(..., "") did not take the group wired under "*"')
         r9, _ = world("r9 other matcher", ".claude")
         edit = {"matcher": "Edit", "hooks": [{"type": "command", "command": line}]}
         (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [edit]}}), encoding="utf-8")
@@ -1450,11 +1523,11 @@ def selftest() -> int:
         import time                                      # no pattern here costs more than its input: each one, on 20,000
         for label, pattern in sorted((k, v) for k, v in globals().items() if isinstance(v, re.Pattern)):     # characters of
             for piece_ in ("a", "/", "a/", "a.", " ", "\\", '"', '"a/', "python ", " -B", "x.py/", ".", "-", "a/ ", "\n"):     # one piece repeated
-                began, text = time.perf_counter(), piece_ * (20_000 // len(piece_))
+                began, text = time.process_time(), piece_ * (20_000 // len(piece_))
                 pattern.sub("", text)
                 pattern.fullmatch(text)
-                if time.perf_counter() - began > 1:
-                    problems.append(f"the pattern {label} took {time.perf_counter() - began:.1f} s on 20,000 characters of {piece_!r} repeated")
+                if time.process_time() - began > 1:
+                    problems.append(f"the pattern {label} took {time.process_time() - began:.1f} s on 20,000 characters of {piece_!r} repeated")
                     break
         for one, two in (('python -B x.py --stop', 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop'), ("python a\\b\\x.py", "python x.py"),
                          ("sh -c 'cd /a && python /a/x.py:9'", "sh -c 'cd /a && python x.py:9'"),
@@ -1644,8 +1717,9 @@ def selftest() -> int:
 
         # 24: one line is one line: a line break is refused before anything is written, by every function that adds lines
         repo = make("lines")
-        for bad in (["a\nb"], ["c\r"], ["d\n"]):
-            for act in (lambda: ignore(repo, bad), lambda: check(repo, bad, "kit"), lambda: allow_new(repo, bad, "kit")):
+        for bad in (["a\nb"], ["c\r"], ["d\n"], ["caf\udce9.log"], ["ok", "bad \ud800 cmd"]):     # and a line that UTF-8 cannot write: check() had
+            for act in (lambda: ignore(repo, bad), lambda: check(repo, bad, "kit"), lambda: allow_new(repo, bad, "kit"),      # written three files by then (attack round 12)
+                        *([lambda: check(repo, ["ok"], "t\ud800")] if bad == ["d\n"] else [])):
                 try:
                     act()
                     problems.append(f"a line with a line break was added: {bad!r}")
@@ -1849,11 +1923,30 @@ def selftest() -> int:
             for text in ("a/", "/", "x.py/", '"a '):
                 chunk = (text * (n // len(text) + 1))[:n]
                 old, new = group_of("python -B " + chunk), group_of("python -S -B " + chunk)
-                began = time.perf_counter()
+                began = time.process_time()
                 respells(old, new)
-                worst[n] = max(worst.get(n, 0.0), time.perf_counter() - began)
+                worst[n] = max(worst.get(n, 0.0), time.process_time() - began)
         if worst[400_000] > 0.3 or worst[400_000] > 8 * max(worst[100_000], 0.005):
             problems.append(f"respells took {worst[400_000]:.3f} s on 400,000 characters, {worst[100_000]:.3f} s on 100,000")
+        forget()
+        # round 12. place() takes a file's own name: one with a folder part or a root is refused with nothing written
+        repo = make("apart")
+        (Path(tmp) / "abs.py").write_text("x = 1\n", encoding="utf-8")
+        for piece, name in ((LOADOUT / "kits" / "find", "../hookkit.py"), (LOADOUT, "kits/hookkit.py"), (Path(tmp), str(Path(tmp).resolve() / "abs.py")), (LOADOUT / "kits", "..")):
+            # each name IS a file of the piece (but for ".."), so only this rule refuses it: without it ../hookkit.py lands in .claude/
+            if "own name" not in said(lambda: place(piece, repo, name)) or list(repo.rglob("*")) != [repo / ".claude"]:
+                problems.append(f"place() took the name {name!r}, or wrote before it refused: {sorted(repo.rglob('*'))}")
+        # ... and an installer that stops on an error nobody caught says what it had written (it said nothing of it)
+        import subprocess
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import settings_merge as m; from pathlib import Path\n"
+                "if sys.argv[3] == 'after': m.place(Path(sys.argv[1]) / 'kits', Path(sys.argv[2]), 'hookkit.py')\n"
+                "raise RuntimeError('the disk is full')\n")
+        for when in ("after", "before"):
+            repo = make("stopped " + when)
+            done = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(LOADOUT), str(repo), when], capture_output=True, text=True, timeout=120)
+            told = "Already written" in done.stderr and "hookkit.py" in done.stderr.split("Already written")[-1]
+            if done.returncode != 1 or "RuntimeError: the disk is full" not in done.stderr or told != (when == "after"):
+                problems.append(f"a stop on an error {when} the first write ended {done.returncode} and said {done.stderr[-200:]!r}")
         forget()
     for line in problems:
         print("  " + line, file=sys.stderr)

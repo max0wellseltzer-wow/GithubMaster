@@ -802,9 +802,9 @@ def selftest() -> int:
     import time
 
     def seconds(call):
-        began = time.monotonic()
+        began = time.process_time()
         call()
-        return time.monotonic() - began
+        return time.process_time() - began
     for call, piece in ((strip_heredocs, "cat <<A" + NL + "x" + NL + "A" + NL), (strip_heredocs, "A" + NL + "<<A "),
                         (strip_heredocs, "<<A" + NL + NL + NL), (strip_heredocs, "<<A" + NL), (strip_heredocs, "<<A "),
                         (strip_heredocs, "<<A" + NL + "x" + NL),
