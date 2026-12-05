@@ -37,15 +37,24 @@ def git(repo: Path, *args: str, index: Path | None = None, path: bool = False) -
     """git's answer, or "" when it failed. With `index`, git works on that index file and not the repo's own. With
     `path`, the answer is a path git printed: its one line end is taken off and nothing else, because a folder's name
     may end in a space (a git folder named `store ` was read as its neighbour `store`, and the side index was written
-    there: attack round 15 of the neural lace, found by the native twin's parity case)."""
+    there: attack round 15 of the neural lace, found by the native twin's parity case). A path is read from the bytes
+    git wrote: as text, a carriage return in a folder's name came back as a line feed (round 16; on Windows alone the
+    one before the line end goes too, where no name holds one)."""
     try:
-        done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        done = subprocess.run(["git", *args], cwd=repo, capture_output=True,
                               timeout=80, env={**os.environ, **WHO, **({"GIT_INDEX_FILE": str(index)} if index else {})})
     except (OSError, subprocess.TimeoutExpired):
         return ""
     if done.returncode != 0:
         return ""
-    return (done.stdout[:-1] if done.stdout.endswith("\n") else done.stdout) if path else done.stdout.strip()
+    if not path:
+        return done.stdout.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n").strip()
+    raw = done.stdout[:-1] if done.stdout.endswith(b"\n") else done.stdout
+    raw = raw[:-1] if os.name == "nt" and done.stdout.endswith(b"\r\n") else raw
+    try:
+        return os.fsdecode(raw)
+    except UnicodeDecodeError:
+        return raw.decode("utf-8", "replace")
 
 
 def tree_now(repo: Path) -> str:
@@ -151,8 +160,7 @@ def selftest() -> int:
         take(repo, f"turn {turn}", keep=3)
     numbers = [row[0] for row in points(repo)]
     bad += [f"the ring kept {numbers}, not the newest 3"] * (len(numbers) != 3 or numbers != sorted(numbers) or numbers[-1] - numbers[0] != 2)
-    for item in bad:
-        print("  " + item)
+    import shutil
     both = Path(tempfile.mkdtemp())                      # a git folder whose name ends in a space, beside one without it
     try:
         (both / "work").mkdir()
@@ -166,7 +174,20 @@ def selftest() -> int:
             bool(os.listdir(both / "store")) or not (both / "store " / "ghm-savepoint.index").is_file())
     except (OSError, subprocess.CalledProcessError):
         print("savepoint: NOT RUN here: a git folder whose name ends in a space", file=sys.stderr)
-    import shutil
+    try:                                                 # a carriage return in a checkout's name, beside one with a line feed there:
+        for name in ("a\rb", "a\nb"):                    # read as text, git's answer named the neighbour (attack round 16). (A GIT
+            (both / name).mkdir()                        # folder whose own name ENDS in one is no case: git 2.43 reads the
+            subprocess.run(["git", "init", "-q", str(both / name)], capture_output=True, check=True)    # .git file without it.)
+        if not {"a\rb", "a\nb"} <= set(os.listdir(both)):
+            raise OSError
+        (both / "a\rb" / "a.py").write_text("one\n", encoding="utf-8")
+        take(both / "a\rb", "first prompt")
+        bad += ["the side index of a checkout with a carriage return in its name went to its neighbour, or nowhere"] * (
+            (both / "a\nb" / ".git" / "ghm-savepoint.index").exists() or not (both / "a\rb" / ".git" / "ghm-savepoint.index").is_file())
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        print("savepoint: NOT RUN here: a checkout with a carriage return in its name", file=sys.stderr)
+    for item in bad:
+        print("  " + item)
     shutil.rmtree(both, ignore_errors=True)
     shutil.rmtree(repo, ignore_errors=True)
     print("SAVEPOINT FAILED" if bad else "SAVEPOINT OK")

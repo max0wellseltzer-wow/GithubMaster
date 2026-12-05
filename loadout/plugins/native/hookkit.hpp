@@ -466,13 +466,18 @@ inline std::string strip(std::string s) {
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
 }
 
-// hookkit.named: the path git printed is its answer less the ONE line end git puts after it (and the carriage return
-// Python's text reading has by then made part of that line end). strip() took a folder name's own last space with it:
-// a checkout in `proj ` was read as its neighbour `proj`, and state was written into the neighbour's git folder
-// (attack round 15).
+// hookkit.named: the path git printed is its answer less the ONE line feed git puts after it. strip() took a folder
+// name's own last space with it: a checkout in `proj ` was read as its neighbour `proj`, and state was written into
+// the neighbour's git folder (attack round 15). A carriage return before that line feed is part of the name, as it is
+// to git: with it dropped, a checkout in `proj<CR>` was read as its neighbour `proj` (attack round 16). On Windows
+// alone it goes too: no file name there holds one, and a pipe may.
 inline std::string named(std::string s) {
-    if (!s.empty() && s.back() == '\n') s.pop_back();
-    if (!s.empty() && s.back() == '\r') s.pop_back();
+    if (!s.empty() && s.back() == '\n') {
+        s.pop_back();
+#ifdef _WIN32
+        if (!s.empty() && s.back() == '\r') s.pop_back();
+#endif
+    }
     return s;
 }
 

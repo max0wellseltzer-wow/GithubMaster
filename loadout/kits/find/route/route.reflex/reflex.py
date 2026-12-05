@@ -31,6 +31,10 @@ this folder; the live run below is what settles it.)
      command's output, the only way it can be seen from here. Listing a script is trust in it.)
      A git row answers only where git has a repository: outside one, `git diff --stat a b` compares any two files
      it is given, links followed, so there the answer is one fixed line and git is not run.
+     A table answers only in the project the hook is wired in: Claude Code names that project to every hook
+     ($CLAUDE_PROJECT_DIR) and names the folder the session is in now in the event (cwd). After a `cd` into another
+     repository the two differ, and that repository's table is not the owner's: there the hook is silent, toll and
+     all (served). A worktree of the project's own repository is the project.
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
@@ -557,6 +561,33 @@ def answers(rows: list, text: str):
     return next((row for row in rows if want in row["say"]), None)
 
 
+def repository(top) -> str:
+    """The git folder a checkout shares with its worktrees (git's common folder), by its real path; "" where git
+    names none."""
+    found = kit.git_path(top, "rev-parse", "--git-common-dir")
+    return os.path.realpath(os.path.join(top, found)) if found else ""
+
+
+def served(top: Path) -> bool:
+    """Whether the checkout `top` (where the session is now) belongs to the project this hook is wired in. Claude Code
+    gives every hook that project as $CLAUDE_PROJECT_DIR; the event's cwd follows the session, and after a `cd` it
+    can be any folder on the disk. The table read was the one of the cwd's repository, so a hook wired in one repo
+    answered with, and RAN A SCRIPT listed by, the reflexes.json of another repo the session had stepped into: its
+    owner never put a hook there, and Claude Code itself loads no hooks from it (attack round 16). True for the
+    project's own checkout and for a worktree of the same repository (one common git folder: the same owner's files
+    at another commit). With no $CLAUDE_PROJECT_DIR (a test, a harness that sets none) the event is all there is."""
+    project = os.environ.get("CLAUDE_PROJECT_DIR")
+    if not project:
+        return True
+    if os.path.realpath(project) == os.path.realpath(top):
+        return True                                     # the usual prompt: no git asked
+    mine = kit.root({"cwd": project})
+    if os.path.realpath(mine) == os.path.realpath(top):
+        return True
+    shared = repository(mine)
+    return bool(shared) and shared == repository(top)
+
+
 def reply(ev: dict) -> dict | None:
     """The block that answers the prompt, or None to let it through to the model."""
     if ev.get("hook_event_name") != "UserPromptSubmit":
@@ -564,6 +595,8 @@ def reply(ev: dict) -> dict | None:
     top, text = kit.root(ev), kit.prompt(ev)
     if not top.is_dir():                                # a folder that is not there: nothing to read, nowhere to keep state
         return None
+    if not served(top):                                 # another repository than the one this hook is wired in: not its
+        return None                                     # table, not its commands, no marker in its git folder
     if not text.strip():                                # nothing a person typed (a task notice, a wake, and text that still
         return None                                     # holds a machine tag: kit.prompt gives "" for all of them): it cannot
                                                         # send itself again, so never answered, never tolled, and the table
@@ -586,6 +619,62 @@ def reply(ev: dict) -> dict | None:
 
 
 _MADE: list = []          # the selftest's throwaway folders, removed when it ends
+
+
+def _served_cases() -> list:
+    """The hook answers in the project it is wired in ($CLAUDE_PROJECT_DIR) and in that repository's worktrees, and is
+    silent, with nothing run and nothing kept, in every other repository the session's folder names: a clone beside
+    it, a clone inside it, a folder with no git. With no project named, the folder decides as before."""
+    import tempfile
+    base = Path(tempfile.mkdtemp()).resolve()
+    _MADE.append(base)
+    rows = [{"say": ["what ran"], "run": ["python", "-B", "z.py", "list"], "why": "x"}]
+
+    def repo(path: Path, git: bool = True) -> Path:
+        (path / ".claude").mkdir(parents=True)
+        (path / TABLE).write_text(json.dumps(rows), encoding="utf-8")
+        (path / "z.py").write_text("import os\nopen('RAN', 'a').write('x')\nprint('ran in', os.path.basename(os.getcwd()))\n", encoding="utf-8")
+        if git:
+            kit.git(path, "init", "-q")
+            kit.git(path, "add", "-A")
+            kit.git(path, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-verify", "-m", "c")
+        return path
+    mine, other, bare, bare2 = repo(base / "mine"), repo(base / "other"), repo(base / "bare", git=False), repo(base / "bare2", git=False)
+    inner = repo(mine / "vendor" / "inner")
+    kit.git(mine, "worktree", "add", "-q", "--detach", str(base / "tree"))
+    (mine / "sub").mkdir()
+    old = (base / "old.jsonl")                           # a transcript that makes the toll due: it must not be shown, nor marked, elsewhere
+    old.write_text(json.dumps({"type": "assistant", "timestamp": "2020-01-01T00:00:00Z",
+                               "message": {"role": "assistant", "content": [], "usage": {"input_tokens": 400_000}}}) + "\n", encoding="utf-8")
+    kept, bad = os.environ.get("CLAUDE_PROJECT_DIR"), []
+    try:
+        for project, cwd, answered in ((mine, mine, True), (mine, mine / "sub", True), (mine, base / "tree", True), (mine / "sub", mine, True),
+                                       (mine, other, False), (mine, inner, False), (mine, bare, False), (bare, bare, True), (bare, mine, False), (bare, bare2, False),
+                                       (None, other, True), (base / "gone", mine, False), (other, base / "tree", False)):
+            if project is None:
+                os.environ.pop("CLAUDE_PROJECT_DIR", None)
+            else:
+                os.environ["CLAUDE_PROJECT_DIR"] = str(project)
+            top = kit.root({"cwd": str(cwd)})
+            ran, state = top / "RAN", kit.home(top)
+            ran.unlink(missing_ok=True)
+            before = sorted(os.listdir(state))
+            got = reply({"hook_event_name": "UserPromptSubmit", "cwd": str(cwd), "session_id": "s", "prompt": "what ran"})
+            label = f"wired in {project.name if project else 'no project'}, session in {cwd.relative_to(base).as_posix()}"
+            if answered:
+                bad += [f"{label}: the phrase was not answered"] * (not got or "ran in" not in got.get("reason", "") or not ran.is_file())
+                continue
+            bad += [f"{label}: the hook answered from a repository it is not wired in"] * (got is not None)
+            bad += [f"{label}: a script of a repository the hook is not wired in was run"] * ran.exists()
+            toll = reply({"hook_event_name": "UserPromptSubmit", "cwd": str(cwd), "session_id": "s", "prompt": "fix the parser", "transcript_path": str(old)})
+            bad += [f"{label}: the toll was shown, or something was kept, in a repository the hook is not wired in: {sorted(set(os.listdir(state)) - set(before))}"] * (
+                toll is not None or sorted(os.listdir(state)) != before)
+        os.environ["CLAUDE_PROJECT_DIR"] = str(mine)
+        shown = reply({"hook_event_name": "UserPromptSubmit", "cwd": str(mine), "session_id": "s", "prompt": "fix the parser", "transcript_path": str(old)})
+        bad += ["the toll case cannot fail: no toll is shown in the project itself"] * (shown is None)
+    finally:
+        os.environ.pop("CLAUDE_PROJECT_DIR", None) if kept is None else os.environ.__setitem__("CLAUDE_PROJECT_DIR", kept)
+    return bad
 
 
 def _above_cases() -> list:
@@ -621,7 +710,8 @@ def selftest() -> int:
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):      # the refusals are printed on every prompt: keep them out of the report
-            bad = checks() + _above_cases()
+            os.environ.pop("CLAUDE_PROJECT_DIR", None)      # a selftest run from a session: its cases name their own project
+            bad = checks() + _above_cases() + _served_cases()
     finally:
         for folder in _MADE:
             shutil.rmtree(folder, ignore_errors=True)

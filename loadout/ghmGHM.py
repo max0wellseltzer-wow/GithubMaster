@@ -441,14 +441,15 @@ def read_json(path: Path) -> dict:
 
 
 def unwire(settings: dict, written: dict) -> tuple[dict, int]:
-    """settings less what the rehearsal wrote: its hook groups (one script is one hook: settings_merge.script), its
-    permission rules, its env values and plugin switches where they still hold the value it wrote."""
+    """settings less what the rehearsal wrote: its hook groups (one hook spelled two ways is one hook, and a script of
+    the same name in a folder of a person's own is another: settings_merge.respells), its permission rules, its env
+    values and plugin switches where they still hold the value it wrote."""
     sys.path.insert(0, str(home() / "loadout"))
-    from settings_merge import script
+    from settings_merge import respells
     taken = 0
-    theirs = {script(group) for groups in written.get("hooks", {}).values() for group in groups}
+    theirs = [group for groups in written.get("hooks", {}).values() for group in groups]
     for event, groups in list(settings.get("hooks", {}).items()):
-        kept = [group for group in groups if script(group) not in theirs]
+        kept = [group for group in groups if not any(respells(group, one) for one in theirs)]
         taken += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
@@ -929,6 +930,13 @@ def selftest() -> int:
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)
+    # unwire takes out the hook a rehearsal wrote, however it is spelled now, and never a person's script of the same
+    # name in a folder of their own (read by the name alone, that one went too: the lace's attack round 16)
+    group = lambda line: {"hooks": [{"type": "command", "command": line}]}                       # noqa: E731
+    wrote_line, theirs = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "python tools/a.py"
+    left, taken = unwire({"hooks": {"Stop": [group(theirs), group("python -B .claude/hooks/a.py"), group(wrote_line)]}}, {"hooks": {"Stop": [group(wrote_line)]}})
+    if taken != 2 or left.get("hooks") != {"Stop": [group(theirs)]}:
+        problems.append(f"unwire took {taken} hook groups and left {left.get('hooks')}: a person's tools/a.py is not the rehearsal's a.py")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))

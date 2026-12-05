@@ -62,6 +62,7 @@ PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
 # of 40,000 characters with no .py in it, which a settings file a clone carries can hold, kept every installer
 # for 27 s (attack round 8). The matches are the same: a match that starts inside a run also starts at its start.
 SCRIPT_FOLDER = re.compile(r'"?(?<![^"\s])[^"\s]*[\\/]([\w.+-]+\.py)"?')
+SCRIPT_AT = re.compile(r'"?(?<![^"\s])([^"\s]*)[\\/][\w.+-]+\.py"?')        # the same word, for the folder it names (housed)
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
@@ -121,8 +122,9 @@ def wrote(*paths: Path) -> None:
     """Record a file this process has written or changed (or a folder it has made), once each, so that a REFUSED
     message that comes after can name it (attack round 11: a place() that copied a file, then a merge() that refused,
     said "Nothing was written.")."""
-    for path in paths:
-        WRITTEN.setdefault(Path(os.path.abspath(path)))
+    for path in paths:                    # one file is one entry, by whichever of its names it was written (a repo given once
+        WRITTEN.setdefault(os.path.realpath(path), Path(os.path.abspath(path)))     # through a link and once by its real path
+                                                                                # was named twice in one refusal: round 16)
 
 
 def made(folder: Path) -> None:
@@ -159,7 +161,7 @@ def ends(said: str = "Nothing was written.") -> str:
     if not WRITTEN:
         return said
     more = f" and {len(WRITTEN) - 4} more" if len(WRITTEN) > 4 else ""
-    named = ", ".join(shown(path) for path in list(WRITTEN)[:4])
+    named = ", ".join(shown(path) for path in list(WRITTEN.values())[:4])
     return (f"Already written before this refusal: {named}{more}. The install is half done: fix the cause and run it "
             "again (it writes each file whole, so a second run finishes it).")
 
@@ -212,11 +214,13 @@ MAX_TEXT = 16 * 1024 * 1024       # bytes of a file lines are added to: a list a
 ROOM = MAX_TEXT // 16             # free in every list an installer names to ready(), before its first write
 ROOM_CALL = MAX_TEXT // 32        # free in every list one function adds to (check, allow_new), before that function's first write
                                   # (a README's line is a courtesy: it asks for nothing, and is left out where it does not fit)
-MAX_ADD = MAX_TEXT // 64          # bytes of lines one call may give, line ends counted (oneline)
+MAX_ADD = MAX_TEXT // 64          # bytes one call may add to a list: its lines, their line ends, and the blank line
+                                  # a block is led by (oneline counts all of them)
 # One call adds at most MAX_ADD and a few fixed lines, which is under ROOM_CALL, so a function that asked is never
 # refused for size after its own first write. An installer that asked ready() is never refused for size after its
-# first write while it adds less than ROOM - ROOM_CALL bytes to one list in all (two calls of the greatest size, or
-# thousands of the size a person writes). A list left with less room than is asked for is REFUSED up front from then
+# first write while it adds at most ROOM - ROOM_CALL bytes to one list in all (two calls of the greatest size, or
+# thousands of the size a person writes; the blank line was not counted, so two such calls were two bytes over and
+# the third thing written was refused: attack round 16). A list left with less room than is asked for is REFUSED up front from then
 # on, nothing written, and is still read: a person shortens it.
 
 
@@ -453,14 +457,44 @@ def same_file(held: dict, hook: dict) -> bool:
     return plain(held) == plain(hook)
 
 
+def housed(hook: dict) -> bool:
+    """Whether every script the hook's line names is in a folder the house runs its hooks from: `.claude/hooks`
+    (where an install copies a script; the checkout written out in any way, or not at all), a `loadout` tree (where
+    GithubMaster runs its own pieces in place, and where an old line names them at another PC's path), or no folder
+    at all (the oldest lines). A script in any other folder (tools/x.py, scripts/x.py) is a person's own, whatever its
+    name."""
+    for folder in SCRIPT_AT.findall(PYTHON_FLAGS.sub("python ", hook.get("command", ""))):
+        parts = [part for part in re.split(r"[\\/]", folder) if part]
+        if "loadout" not in parts and parts[-2:] != [".claude", "hooks"]:
+            return False
+    return True
+
+
 def respells(old: dict, group: dict) -> bool:
     """True when the group `old` runs the same scripts as `group`, hook for hook, of the same types, under the same
-    matcher (script, and the type of each hook). Such a group is not added beside `old`: an install respells it
-    (refreshed). A hook of another type is another hook: a prompt hook is never replaced by a command hook, which
-    would delete a hook a person wrote (attack round 11)."""
+    matcher (script, and the type of each hook), and each pair of lines is one hook spelled two ways: the same file
+    (same_file), or the same script name in two of the house's own folders (housed). Such a group is not added
+    beside `old`: an install respells it (refreshed). A hook of another type is another hook: a prompt hook is never
+    replaced by a command hook, which would delete a hook a person wrote (attack round 11). And a script of the same
+    name in a folder of a person's own is another hook: read by its name alone, a person's `python tools/a.py` that
+    stood alone in its group was rewritten into the kit's line and lost, and a person's
+    `python -B "$CLAUDE_PROJECT_DIR/scripts/a.py"` counted as the kit's hook already wired, so the kit's was never
+    added and the install said it was done (attack round 16; three rounds before it had listed the rule as the
+    house's own). ONE question for a hook alone in its group and for one beside others (merge asks it of each)."""
     def types(item: dict) -> list:
         return [hook.get("type", "command") for hook in item.get("hooks", [])]
-    return script(old) == script(group) and types(old) == types(group)
+    return script(old) == script(group) and types(old) == types(group) and all(
+        same_file(held, hook) or (housed(held) and housed(hook)) for held, hook in zip(old.get("hooks", []), group.get("hooks", [])))
+
+
+def runs(hook: dict, name: str) -> bool:
+    """Whether the hook's line runs the house's script `name` (a file name, `guard.py`): a word of the line that is
+    that file, in one of the house's folders (housed). Not a line that only holds those letters: asked by `in`, an
+    unapply of a piece that ships `guard.py` removed a person's `python tools/guard.py` and `python my_guard.py`."""
+    for word in re.findall(r'[^"\s]+', hook.get("command", "")):
+        if re.split(r"[\\/]", word)[-1] == name and housed({"command": "python " + word}):
+            return True
+    return False
 
 
 def refreshed(old: dict, group: dict, wired: list) -> dict:
@@ -537,11 +571,12 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
                 # An old spelling of this hook that shares its group with another hook (a person's): the group is not
                 # the same group, so the new line was added beside it and the script ran twice on every event (attack
                 # round 12). That ONE hook is respelled where it stands; its neighbours and its own fields are kept.
-                # Only where both lines name the SAME file (same_file): a script of that name in another folder may be
-                # a person's own, and beside their other hooks it is left alone and the working line is added.
+                # Only where both lines are ONE hook (respells: the same file, or the same name in two of the house's
+                # folders): a script of that name in another folder is a person's own, and it is left alone and the
+                # working line is added, beside their other hooks or not.
                 lone = {**group, "hooks": [hook]}
                 spot = next(((old, at) for old in have for at, held in enumerate(old.get("hooks", []))
-                             if same_file(held, hook) and respells({**old, "hooks": [held]}, lone)), None) if not (same or wired[n]) else None
+                             if respells({**old, "hooks": [held]}, lone)), None) if not (same or wired[n]) else None
                 if spot:
                     old, at = spot
                     alone = {**old, "hooks": [old["hooks"][at]]}
@@ -678,8 +713,9 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
     return copied
 
 
-def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
-    """Remove every hook whose command mentions `needle`: from each group that holds one, only those hooks go, and a
+def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
+    """Remove every hook whose command mentions `needle` (with `script`: every hook that RUNS the house's script of
+    that file name, as runs() reads a line; a tool that takes a whole piece out names its scripts so): from each group that holds one, only those hooks go, and a
     group goes once no hook is left in it. For a piece retiring its OWN old hook when it is run on an older workspace;
     never for another piece's. A hook that does not mention the needle stays, even in the same group (attack round 10:
     a group holding this piece's hook and another person's lost both). An event goes when this call emptied it.
@@ -702,7 +738,7 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
             if matcher is not None and matched(group) != matched({"matcher": matcher}):     # a missing matcher is "", and so is "*" (as merge reads it)
                 kept_groups.append(group)
                 continue
-            left = [hook for hook in hooks if needle not in hook.get("command", "")]
+            left = [hook for hook in hooks if not (runs(hook, needle) if script else needle in hook.get("command", ""))]
             removed += len(hooks) - len(left)
             if len(left) == len(hooks):
                 kept_groups.append(group)                # nothing in it names the needle
@@ -724,7 +760,7 @@ def oneline(lines: list) -> None:
     (attack round 12). Also when the lines of one call hold more than MAX_ADD bytes, each counted with its line end:
     the room a function asks for before its first write is enough only for a call of a known size (attack round 15).
     Asked before the first write of every function that adds lines."""
-    size = 0
+    size = 1                              # the blank line that leads a block
     for line in lines:
         if "\n" in line or "\r" in line:
             raise ValueError(f"a line cannot hold a line feed or a carriage return, so it cannot be found again: {line[:60]!r}")
@@ -750,7 +786,7 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
     never meets it. A `.gitignore` that is a second name
     (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
     held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
-    oneline([*lines, header])
+    oneline([*lines, *([header] if header else [])])
     data = addable(path, repo)
     # Lines end at "\n" and nowhere else, as git reads a .gitignore (a "\r" before it is not part of the line). Python's
     # splitlines() also cuts at a form feed, U+2028 and six more: a file ending in a form feed got the new line joined
@@ -779,30 +815,54 @@ def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
     """A folder's README lists what is in it: the house rule a session is told to rely on. So a piece that
     puts a file or folder somewhere says so in that folder's README, in one added line. Nothing is written
     when the folder has no README, the name is already in it, or the name starts with a dot."""
-    folder = path.endswith(("/", "/*"))
-    rel = Path(path[:-1] if path.endswith("*") else path)
-    name = rel.name
-    readme = Path(repo) / rel.parent / "README.md"
-    if not name or name.startswith(".") or "*" in name or not readme.is_file():
-        return False
-    try:                                      # a README that is a link, or lies behind one, or is no file of the repo's
-        held = addable(readme, repo)                              # own, or has no room for the line (attack round 15: one
-        if name.encode("utf-8") in held:                          # ten bytes under the bound stopped check() after three
-            return False                                          # files were written): the line is a courtesy, and it
-        append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "    # never stops an install
-                              "that piece's docstring in GithubMaster says what it is."], repo=repo)   # half way
-    except (SystemExit, ValueError):
-        return False
-    return True
+    return names_in_readmes(repo, [path], by) == 1
+
+
+def names_in_readmes(repo: Path, paths: list, by: str = "") -> int:
+    """name_in_readme for each of `paths`, in their order; returns how many lines were added. Each README is read
+    once and written once for all the names it gains (in blocks of MAX_ADD bytes at most): read and written again for
+    every name, 4,000 names of one folder took 6.5 s and twice as many four times that (attack round 16)."""
+    wanted: dict = {}
+    for path in paths:
+        folder = path.endswith(("/", "/*"))
+        rel = Path(path[:-1] if path.endswith("*") else path)
+        name = rel.name
+        if name and not name.startswith(".") and "*" not in name:
+            wanted.setdefault(Path(repo) / rel.parent / "README.md", []).append((name, folder))
+    added = 0
+    for readme, names in wanted.items():
+        if not readme.is_file():
+            continue
+        try:                                  # a README that is a link, or lies behind one, or is no file of the repo's
+            held = bytearray(addable(readme, repo))               # own, or has no room for the line (attack round 15: one
+        except (SystemExit, ValueError):                          # ten bytes under the bound stopped check() after three
+            continue                                              # files were written): the line is a courtesy, and it
+        lines, size, blocks = [], 1, []                           # never stops an install half way
+        for name, folder in names:
+            if name.encode("utf-8", "replace") in held:           # in the README already, or in a line this call adds to it
+                continue
+            line = f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; that piece's docstring in GithubMaster says what it is."
+            cost = len(line.encode("utf-8", "replace")) + 1
+            if size + cost > MAX_ADD and lines:
+                blocks.append(lines)
+                lines, size = [], 1
+            lines.append(line)
+            size += cost
+            held += b"\n" + line.encode("utf-8", "replace")
+        for block in [*blocks, lines] if lines else blocks:
+            try:
+                added += len(append_lines(readme, block, repo=repo))
+            except (SystemExit, ValueError):
+                break
+    return added
 
 
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
     header = "# added by " + by if by else ""
-    oneline([*patterns, header])          # asked before the README lines below are written (attack round 10), and with the
+    oneline([*patterns, *([header] if header else [])])          # asked before the README lines below are written (attack round 10), and with the
                                           # header as it will be written: the bound on a call's bytes is the same one then
     addable(Path(repo) / "config" / "allowed-new.txt", repo, ROOM_CALL)      # asked before the README lines below are written
-    for pattern in patterns:              # what a piece registers as its own, the folder's README names
-        name_in_readme(repo, pattern, by)
+    names_in_readmes(repo, patterns, by)  # what a piece registers as its own, the folder's README names
     return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, header, repo)
 
 
@@ -810,7 +870,7 @@ def check(repo: Path, commands: list, by: str = "") -> list:
     """Add commands to the check list, creating and protecting it. Returns the commands added."""
     repo = Path(repo)
     header = "# added by " + by if by else ""
-    oneline([*commands, header])                 # a command with a line break is refused before anything is written; the
+    oneline([*commands, *([header] if header else [])])                 # a command with a line break is refused before anything is written; the
                                                  # header as it will be written, so the last write below asks nothing new
     ready(repo, lines=(CHECKS, PROTECTED), room=ROOM_CALL)       # both lists, with room for this call's lines, and the settings: before the first of the three is written
     append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
@@ -1838,7 +1898,7 @@ def selftest() -> int:
         # byte more is refused before anything is written, and the bytes counted are the lines AS WRITTEN (the header
         # holds eleven bytes more than the name given: asked for with the name alone, the last write was the one refused).
         by = "k" * 40
-        greatest = "c" * (MAX_ADD - 1 - len("# added by " + by) - 1)
+        greatest = "c" * (MAX_ADD - 1 - len("# added by " + by) - 1 - 1)       # the blank line, the header and its line end, the line's own
         repo = make("room greatest")
         sized(repo / CHECKS, MAX_TEXT - ROOM_CALL)
         sized(repo / PROTECTED, MAX_TEXT - ROOM_CALL)
@@ -1869,10 +1929,101 @@ def selftest() -> int:
                 or (repo / "config" / "allowed-new.txt").read_bytes() != b"# added by kit\na/one.py\nb/two.py\n":
             problems.append(f"allow_new with a second README that has no room: {heard[:90]!r} {tree(repo)}")
         sized(repo / "config" / "allowed-new.txt", MAX_TEXT - ROOM_CALL + 1)
-        (repo / "a" / "README.md").write_text("# a\n", encoding="utf-8")
+        (repo / "a" / "README.md").write_bytes(b"# a\n")           # bytes: written as text, Windows put a carriage return in it and
+                                                                   # the comparison below was wrong there (CI, the second time for this kind)
         heard = refusal(lambda: allow_new(repo, ["a/three.py"], "kit"))
         if not heard.startswith("REFUSED") or (repo / "a" / "README.md").read_bytes() != b"# a\n":
             problems.append(f"allow_new wrote a README line before it found its list without room: {heard[:90]!r}")
+
+        # 24c (attack round 16): the blank line a block is led by is counted, so the sentence above the amounts holds
+        # to the byte: an installer that asked ready() adds two calls of the greatest size to a list that had exactly
+        # the room asked for, and the function that comes after them is not refused. (Two bytes over, it was.)
+        repo = make("room two greatest")
+        sized(repo / CHECKS, MAX_TEXT - ROOM)
+        ready(repo, lines=(CHECKS,))
+        for mark in "de":
+            append_lines(repo / CHECKS, [mark * (MAX_ADD - 2)], repo=repo)
+        heard = refusal(lambda: check(repo, ["python t.py"], "kit"))
+        if (repo / CHECKS).stat().st_size < MAX_TEXT - ROOM_CALL or heard or not (repo / CHECKS).read_bytes().endswith(b"python t.py\n"):
+            problems.append(f"two calls of the greatest size after ready(), then check(): {heard[:90]!r} {tree(repo)}")
+        try:
+            append_lines(repo / "one.txt", ["f" * (MAX_ADD - 1)])
+            problems.append("a call that adds MAX_ADD + 1 bytes with its blank line was taken")
+        except ValueError:
+            pass
+        # 24d (attack round 16): one file written through two names (a repo given once through a link, once by its
+        # real path) is ONE entry of the record, so a refusal names it once.
+        repo = make("room real")
+        try:
+            (root / "room link").symlink_to(repo, target_is_directory=True)
+            forget()
+            ignore(repo, ["a.txt"], "kit")
+            ignore(root / "room link", ["b.txt"], "kit")
+            if len(WRITTEN) != 1 or ends().count(".gitignore") != 1:
+                problems.append(f"one file written through two names is in the record {len(WRITTEN)} times: {ends()[:120]}")
+        except OSError:
+            print("settings_merge: NOT RUN here: a repo given through a link (no links on this system)", file=sys.stderr)
+        forget()
+        # 24e (attack round 16): the README lines of one call cost one read and one write of each README, not one per
+        # name: 4,000 names of one folder took 6.5 s. And the lines are the ones name_in_readme adds one by one.
+        repo = make("room many names")
+        (repo / "config").mkdir()
+        (repo / "config" / "README.md").write_text("# config\n\n- `file000007.py`: mine\n", encoding="utf-8")
+        many = [f"config/file{n:06}.py" for n in range(4_000)] + ["config/file000003.py", "config/sub/", "config/.hidden", "config/*", "config/000001.py"]
+        began = time.process_time()
+        allow_new(repo, many, "kit")
+        took = time.process_time() - began
+        held = (repo / "config" / "README.md").read_text(encoding="utf-8")
+        if took > 2.0 or held.count("added by kit") != 4_000 or "`file000007.py`: added" in held or held.count("`file000003.py`") != 1 \
+                or "- `sub/`: added by kit" not in held or "hidden" in held or "`000001.py`" in held:       # the last name is in a line this call added
+            problems.append(f"allow_new with 4,004 patterns of one folder: {took:.2f} s, {held.count('added by kit')} README lines")
+        one = make("room one name")
+        (one / "config").mkdir()
+        (one / "config" / "README.md").write_text("# config\n", encoding="utf-8")
+        if not name_in_readme(one, "config/x.py", "kit") or name_in_readme(one, "config/x.py", "kit") or name_in_readme(one, "nowhere/x.py", "kit") \
+                or (one / "config" / "README.md").read_text(encoding="utf-8").count("`x.py`") != 1:
+            problems.append("name_in_readme no longer adds one name once, and says whether it did")
+
+        # 44 (attack round 16): ONE hook is one FILE, or one script name in two of the house's own folders. A script of
+        # that name in a folder of a person's own is another hook, alone in its group as much as beside others: it
+        # was rewritten into the kit's line (the person's hook lost), or counted as the kit's hook already wired (the
+        # kit's hook never added, and the install said it was done).
+        kits_line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"'
+        echo44 = {"type": "command", "command": "echo hi"}
+
+        def after(held: list, new: str) -> list:
+            repo = make(f"identity {len(list(root.iterdir()))}")
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": held}]}}), encoding="utf-8")
+            for _ in range(2):                           # a second install changes nothing more
+                merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": new}]}]})
+            return [(h["command"], h.get("timeout")) for g in sound(repo)["hooks"]["Stop"] for h in g["hooks"]]
+        for theirs, tail in (("python tools/a.py", ""), ("python scripts/a.py --fast", " --fast"), ('python -B "$CLAUDE_PROJECT_DIR/scripts/a.py"', ""),
+                             ('python "C:/Users/me/tools/a.py"', ""), ("python -B ./a.py", ""), ("python hooks/a.py", ""), ("python .claude/a.py", ""),
+                             ("python my.claude/hooks/a.py", ""), ("python loadouts/a.py", "")):
+            for beside in ([], [echo44]):
+                got = after([{"type": "command", "command": theirs, "timeout": 7}, *beside], kits_line + tail)
+                want = [(theirs, 7), *[("echo hi", None)] * len(beside), (kits_line + tail, limit("Stop", {}))]
+                if got != want:
+                    problems.append(f"a person's hook {theirs!r} ({'beside another' if beside else 'alone in its group'}) and the kit's a.py: {got}")
+        in_place = 'python -B "$CLAUDE_PROJECT_DIR/loadout/kits/k/k.base/a.py"'
+        for old44, stays in (("python -B a.py", False), ("python -B .claude/hooks/a.py", False), ('python -B "D:/work/proj/.claude/hooks/a.py"', False),
+                             ('python -B "C:/GithubMaster/loadout/kits/k/k.base/a.py"', False), ("python C:\\GithubMaster\\loadout\\a.py", False), (in_place, True)):
+            for beside in ([], [echo44]):
+                got = after([{"type": "command", "command": old44, "timeout": 7}, *beside], kits_line)
+                want = [(old44 if stays else kits_line, 7), *[("echo hi", None)] * len(beside)]
+                if got != want:
+                    problems.append(f"the house's own hook spelled {old44!r} ({'beside another' if beside else 'alone'}) and an install of a.py: {got}")
+        for line, name, want in (("python tools/guard.py", "guard.py", False), ("python my_guard.py", "guard.py", False), ("python -B guard.py", "guard.py", True),
+                                 ('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" --stop', "guard.py", True), ("echo guard.py", "guard.py", True),
+                                 ('python -B "$CLAUDE_PROJECT_DIR/loadout/guards/g/guard.py"', "guard.py", True), ("python .claude/hooks/guard.pyc", "guard.py", False),
+                                 ("python a.py guard.py", "guard.py", True), ("python tools/a.py", "a.py", False), ("", "a.py", False)):
+            if runs({"command": line}, name) != want:
+                problems.append(f"runs({line!r}, {name!r}) is not {want}")
+        repo = make("identity unhook")
+        mine44 = [{"type": "command", "command": c} for c in ("python tools/guard.py", "python my_guard.py", kits_line.replace("a.py", "guard.py"), "python -B guard.py")]
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": mine44[:3]}, {"hooks": mine44[3:]}]}}), encoding="utf-8")
+        if unhook(repo, "guard.py", script=True) != 2 or hooklist(repo) != [["python tools/guard.py", "python my_guard.py"]]:
+            problems.append(f"unhook(script=True) did not remove exactly the hooks that run the house's script: {hooklist(repo)}")
 
         # 28: what json.loads takes and json.dumps cannot write back is refused at read time, before any write, and never written
         bad_numbers = ['{"x": 1e999}', '{"x": Infinity}', '{"x": -Infinity}', '{"x": ' + "Na" + "N" + '}']

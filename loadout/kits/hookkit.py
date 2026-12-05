@@ -156,6 +156,17 @@ def git(top, *args: str, given: dict | None = None) -> str:
         return ""
 
 
+def git_path(top, *args: str) -> str:
+    """The one path git answers `args` with in `top` (`rev-parse --show-toplevel`), "" where it gives none. Read as
+    the BYTES git wrote (named): git() reads text, and Python's text reading turns every carriage return into a line
+    feed, in the middle of a name too."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        return named(subprocess.run(["git", *args], cwd=str(top), capture_output=True, timeout=60, env=env).stdout)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def gh(args: list) -> str:
     """The GitHub CLI's stdout, "" without gh or on any failure (15 s at most). A selftest replaces the module's
     own `gh` name, not this function."""
@@ -170,24 +181,35 @@ def gh(args: list) -> str:
     return done.stdout if done.returncode == 0 else ""
 
 
-def named(answer: str) -> str:
-    """The path git printed: its answer without the ONE line end git puts after it, and nothing else taken off. A
-    folder's name may end in a space, and may begin with one: with every space stripped, a checkout in `proj ` was
-    read as its neighbour `proj`, and a hook's state was written into the neighbour's git folder (attack round 15).
-    git() reads text, so a carriage return before that line end is gone already; the native twin drops it too."""
-    return answer[:-1] if answer.endswith("\n") else answer
+def named(answer: bytes) -> str:
+    """The path git printed, from the BYTES it wrote: its answer without the ONE line feed git puts after it, and
+    nothing else taken off. A folder's name may end in a space, and may begin with one: with every space stripped, a
+    checkout in `proj ` was read as its neighbour `proj`, and a hook's state was written into the neighbour's git
+    folder (attack round 15). A name may hold a carriage return too, at its end or inside: read as text, where Python
+    makes a line feed of each, `proj<CR>` was read as its neighbour `proj` and `a<CR>b` as `a<LF>b` (attack round 16).
+    On Windows alone a carriage return before the line feed goes with it: no file name there holds one, and a pipe
+    may. The bytes are read the way a file's name is (os.fsdecode), so a name that is no UTF-8 stays the name it is
+    where the system can hold one."""
+    if answer.endswith(b"\n"):
+        answer = answer[:-1]
+        if os.name == "nt" and answer.endswith(b"\r"):
+            answer = answer[:-1]
+    try:
+        return os.fsdecode(answer)
+    except UnicodeDecodeError:                         # Windows reads a name strictly; git never prints such a one there
+        return answer.decode("utf-8", "replace")
 
 
 def root(ev: dict) -> Path:
     """The checkout the session works in: a worktree's own folder, not the main checkout's."""
     start = Path(ev.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
-    top = named(git(start, "rev-parse", "--show-toplevel"))
+    top = git_path(start, "rev-parse", "--show-toplevel")
     return Path(top) if top else start
 
 
 def home(top) -> Path:
     """The checkout's git folder (a worktree has its own), or .claude/ where there is no git."""
-    found = named(git(top, "rev-parse", "--absolute-git-dir"))
+    found = git_path(top, "rev-parse", "--absolute-git-dir")
     return Path(found) if found else Path(top) / ".claude"
 
 
@@ -219,7 +241,7 @@ def exclude(top, rel: str) -> None:
     60 s (attack round 10). Never raises."""
     import stat
     try:
-        where = named(git(top, "rev-parse", "--git-path", "info/exclude"))
+        where = git_path(top, "rev-parse", "--git-path", "info/exclude")
         if not where:
             return
         path = Path(where) if Path(where).is_absolute() else Path(top) / where
@@ -332,8 +354,11 @@ def save(top, name: str, value) -> None:
     one that is no JSON (NaN, Infinity: json.dumps writes those as words no strict reader takes, attack round 12; a
     set, bytes, a key that is a tuple), one over MAX_STATE or nested too deep (round 13), and one with a dict key
     that is no text (1 comes back as "1", and two keys can come back as one: round 14). ONE thing comes back as
-    another kind and is taken: a tuple is written as the list it is read back as, with the same values in it.
-    `name` is a constant of the hook that calls this, a file's own name: it is joined as it is."""
+    another kind and is taken: a tuple is written as the list it is read back as, with the same values in it. And
+    load() gives a value back only as the kind of the default it is asked with (its own rule): None, or a list
+    asked for with a dict, comes back as that default.
+    `name` is a constant of the hook that calls this, a file's own name or a path below the state folder: it is
+    joined as it is, so a hook never builds it from an event's text."""
     try:
         text = json.dumps(value, indent=1, allow_nan=False)
     except TypeError as err:
@@ -1505,13 +1530,63 @@ def _left_cases() -> list:
     return bad
 
 
+def _return_cases() -> list:
+    """A checkout in a folder whose name ends in a carriage return, beside one of the same name without it, and one
+    with a carriage return inside its name beside one with a line feed there: each is its own, state goes into its
+    own git folder, and the neighbour gains nothing."""
+    both, bad = Path(tempfile.mkdtemp(prefix="return-")), []
+    names = ("proj", "proj\r", "a\rb", "a\nb")
+    try:
+        for name in names:
+            (both / name).mkdir()
+            git(both / name, "init", "-q")
+        if sorted(os.listdir(both)) != sorted(names) or not all((both / name / ".git").is_dir() for name in names):
+            raise OSError("this system keeps no folder with a carriage return in its name")
+    except (OSError, ValueError):
+        print("hookkit: NOT RUN here: a checkout in a folder with a carriage return in its name", file=sys.stderr)
+        shutil.rmtree(both, ignore_errors=True)
+        return bad
+
+    def held(folder: Path) -> list:
+        return sorted(str(q.relative_to(folder)) for q in folder.rglob("*"))
+    for mine, other in (("proj\r", "proj"), ("a\rb", "a\nb"), ("a\nb", "a\rb"), ("proj", "proj\r")):
+        before = held(both / other / ".git")
+        top = root({"cwd": str(both / mine)})
+        bad += [f"root() of the checkout {mine!r} gave {str(top)!r}"] * (os.path.realpath(top) != os.path.realpath(both / mine))
+        bad += [f"home() of the checkout {mine!r} gave {str(home(top))!r}"] * (os.path.realpath(home(top)) != os.path.realpath(both / mine / ".git"))
+        save(top, "hookkit-test.json", {"mine": mine})
+        exclude(top, ".claude/x.json")
+        bad += [f"state of the checkout {mine!r} is not in its own git folder"] * (
+            not (both / mine / ".git" / "hookkit-test.json").is_file() or load(top, "hookkit-test.json") != {"mine": mine})
+        bad += [f"the neighbour {other!r} of {mine!r} gained {sorted(set(held(both / other / '.git')) - set(before))}"] * (
+            held(both / other / ".git") != before)
+        bad += [f"the line hidden from git in {mine!r} went elsewhere"] * (
+            b".claude/x.json" not in (both / mine / ".git" / "info" / "exclude").read_bytes())
+    # From a linked worktree git names the list by its WHOLE path, the checkout's name in it: read as text, the line
+    # went into the neighbour's list (found by putting the text reading back: the cases above did not see it).
+    git(both / "a\rb", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--no-verify", "--allow-empty", "-m", "c")
+    git(both / "a\rb", "worktree", "add", "-q", "--detach", str(both / "tree"))
+    exclude(root({"cwd": str(both / "tree")}), ".claude/y.json")
+    bad += ["the line a worktree hides from git went to the neighbour of its repository, or nowhere"] * (
+        b".claude/y.json" not in (both / "a\rb" / ".git" / "info" / "exclude").read_bytes()
+        or b".claude/y.json" in (both / "a\nb" / ".git" / "info" / "exclude").read_bytes())
+    shutil.rmtree(both, ignore_errors=True)
+    return bad
+
+
 def _named_cases() -> list:
     """git's answer is the path it printed, less ONE line end. A checkout in a folder whose name ends in a space, beside
     one of the same name without it: state goes into its own git folder, and its neighbour gains nothing. The same
     where it is the GIT folder whose name ends in a space (git init --separate-git-dir; git 2.43 prints the space)."""
+    cr = "" if os.name == "nt" else "\r"                # Windows alone drops a carriage return before the line feed
     bad = [f"named({text!r}) gave {named(text)!r}, wanted {want!r}" for text, want in (
-        ("/a/proj\n", "/a/proj"), ("/a/proj \n", "/a/proj "), (" /a\n", " /a"), ("/a\n\n", "/a\n"), ("/a", "/a"), ("", ""), ("\n", ""))
+        (b"/a/proj\n", "/a/proj"), (b"/a/proj \n", "/a/proj "), (b" /a\n", " /a"), (b"/a\n\n", "/a\n"), (b"/a", "/a"), (b"", ""),
+        (b"\n", ""), (b"/a/proj\r\n", "/a/proj" + cr), (b"/a\rb\n", "/a\rb"), (b"/a\r\r\n", "/a\r" + cr), (b"/a\r", "/a\r"),
+        (b"/a/caf\xc3\xa9\n", "/a/caf\u00e9"))
         if named(text) != want]
+    if os.name != "nt":
+        bad += ["named() did not keep a name that is no UTF-8 as the name it is"] * (os.fsencode(named(b"/a/\xff\n")) != b"/a/\xff")
+    bad += _return_cases()
     both = Path(tempfile.mkdtemp(prefix="named-"))
     try:
         for name in ("proj", "proj ", "store", "work"):
