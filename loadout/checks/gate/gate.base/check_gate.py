@@ -32,6 +32,7 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 CHECKS = "config/checks.txt"
 TAIL = 30
+CHECK_TIMEOUT = 3600       # seconds one check may take (the bench's selftests take ~10 minutes)
 LIMIT = 8        # Max, 2026-11-16: keep 8. It is also Claude Code's own cap on a Stop hook sending a session back.
 
 
@@ -50,8 +51,11 @@ def run(command: str) -> tuple[bool, str]:
     """Run one check without the variables git lends a commit's hook. With them, a check that runs git in
     another folder (a selftest's throwaway repo) writes into this commit's index and the commit fails."""
     env = {name: value for name, value in os.environ.items() if name not in GIT_LENDS}
-    done = subprocess.run(command, cwd=ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", env=env)
+    try:                # no stdin and a limit: a check that waits on a question, or never ends, fails instead of every commit hanging
+        done = subprocess.run(command, cwd=ROOT, shell=True, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env, stdin=subprocess.DEVNULL, timeout=CHECK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return False, f"still running after {CHECK_TIMEOUT} seconds: stopped"
     lines = (done.stdout + done.stderr).strip().splitlines()
     hidden = [line for line in lines[:-TAIL] if "FAILED" in line]       # a failure above the tail is still named
     return done.returncode == 0, "\n".join(hidden + lines[-TAIL:])
