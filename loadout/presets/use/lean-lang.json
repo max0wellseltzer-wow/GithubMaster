@@ -46,7 +46,7 @@
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest"
+    "skillListingBudgetFraction": "0.03 of the context for the skill listing: three times the CLI's default of 0.01 (read in the 2.1.331 binary), so it raises the room the listing gets, as in Max's own settings; the librarian finds the rest"
   },
   "workflow": [
     "PRESET lean-lang (whole; slower is allowed, more usage is not)",

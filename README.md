@@ -62,6 +62,12 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
+| `recall` | one session in one repo should find its way by cards, not by reading: `lean`, plus the code graph, the fractal cards over it and long output cut to a pointer |
+| `swarm` | a lead in herdr with helpers on subtrees: `recall`, plus the guard that keeps herdr-core inside the rules and the brief that sends a subtree out and folds its answer back |
+| `talk` | one long talk, many questions in one session: `lean`, plus the caveman plugin on in the repo |
+| `handoff` | on top of any: long work carried by a note the session writes (idle 50 minutes, or near the size it would compact at) and /clear, in place of compaction |
+| `savers` | on top of any, no graph or herdr needed: long output cut to a pointer, a repeated output cut to one line, a warning before a warm cache is thrown away |
+| `languages` | on top of any: Max's eight saving languages as skills of the repo (`workshop/vaults/languages/VAULT.md` says which is for what) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |

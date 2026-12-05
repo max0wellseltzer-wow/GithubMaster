@@ -41,7 +41,7 @@
     "outputStyle": "Skeleton (skills.skeleton): fewer turns (3.6 -> 2.5 on recall); replaces Concise",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
-    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "skillListingBudgetFraction": "0.03 of the context for the skill listing: three times the CLI's default of 0.01 (read in the 2.1.331 binary), so it raises the room the listing gets, as in Max's own settings; the librarian finds the rest",
     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
   },
   "workflow": [
