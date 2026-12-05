@@ -21,3 +21,7 @@ strand is UNMEASURED; a strand that loses here leaves the lace.
   builds the definitions index). Token saving still unmeasured: it needs bench rows with and without the hook.
 - The exam's keys scan every .py under the checkout, so a session's `.claude/worktrees/` copies make each key name
   several files and the pick matches nothing. Fixed the same day: the where keys skip `worktrees` and `archived` folders. where-replay still has no single key (four live files define `replay`): the question picks one by meaning, the key cannot.
+- 2026-12-05, defs-where MEASURED: recall-exam (5 questions), haiku, cloud, arm `x-defs-where` (dupes.graph +
+  index.defs) against `x-defs-where~index.defs`, 2 runs a side, 10/10 RIGHT on both: 339k and 406k tokens against
+  516k and 455k. `--odds`: index.defs SAVES, +31%, p 0.029. The hook stays. usage-digest and watch-ci are still
+  UNMEASURED (a Survey costs ~1M tokens a run; watch-ci needs a commit whose CI was cancelled).
