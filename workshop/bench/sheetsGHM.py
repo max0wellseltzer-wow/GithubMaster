@@ -40,6 +40,24 @@ Hard kinds (ticket 42): bare haiku got 48 of 48 on the 13 kinds above, so no pre
 (WHY_HARD says which): counts over every installer, two hops across trees, exact sorted lists, a line past 2,000,
 a def that grep also finds in a string, and "none". Their keys are checked the same way, twice. Without --kinds
 the sheet is the 13 kinds and the same bytes as before.
+
+    python -B workshop/bench/sheetsGHM.py <repo> --out <sheet.toml> --kinds ... --closed
+
+Closed book (ticket 50): bare haiku still got 81 of 82 hard questions, because it ran python in 50 of 82 transcripts
+and computed each answer the way the key does. `--closed` asks the same questions (same seed, same ids, same order)
+as build work under a sheet `settings` that denies Bash and PowerShell, the one way a sheet can take tools away
+(benchGHM gives `settings` to build sessions only; `--max-turns` is fixed there, so no sheet can set a turn budget).
+The session must find the answer with Read, Grep and Glob and write it to answer.txt; the key computes the truth with
+the question's own code and grades the file by exam_grade's rule. Each closed key is also checked to pass the right
+answer and fail a wrong one and no file. Quality floor, written before any paid run: haiku wrong on 15-40% of a sheet
+of 30 or more, each miss read and fair. Measured: the selftest, the bench driving it with a stand-in session, and
+bare haiku on the first 25 questions of each ticket 42 sheet closed: 25 of 25 and 25 of 25 right, no Bash run, about
+twice the turns and cost of the open sheet. The floor was missed: closed book gives no headroom (ticket 50).
+
+    python -B workshop/bench/sheetsGHM.py <repo> --close <sheet.toml> --out <closed.toml>
+
+`--close` closes a sheet already written: the same ids, asks and order, each key run once at the sheet's base and its
+closed key checked as above, in about 20 minutes for 42 questions in place of a new draw.
 """
 import argparse
 import ast
@@ -55,6 +73,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import benchGHM  # noqa: E402
 from benchGHM import COPY_SKIP, exam_grade, exam_truth  # noqa: E402
 
 KINDS = ("def_file", "class_file", "call_count", "defs_in_file", "param_count", "constant", "line_count",
@@ -486,6 +505,120 @@ def selftest_last_line(root: Path, rel: str):
     return lines[-1].strip() if done.returncode == 0 and lines and len(lines[-1]) <= 120 else None
 
 
+# Closed book (ticket 50). Ticket 42's bare haiku ran python in 50 of 82 transcripts and computed the answer the way
+# the key does. A closed question is the same question as `build` work, because only a build session gets the sheet's
+# `settings` (benchGHM exam(): a plain question is asked with none): the sheet denies Bash and PowerShell, so the
+# session has Read, Grep, Glob, Edit and Write, and must find the answer by reading. It writes the answer to ANSWER;
+# the key computes the truth with the question's own code (its `print` caught) and exits 0 only when the file's last
+# line is that truth, by the rule exam_grade uses (a number: the first number said; else the same words).
+ANSWER = "answer.txt"
+CLOSED_SETTINGS = {"permissions": {"deny": ["Bash", "PowerShell"]}}
+CLOSED_TOML = 'settings = {permissions = {deny = ["Bash", "PowerShell"]}}'      # the selftest reads it back
+CLOSED_ASK = ("\n\nYou cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. "
+              f"Then write the answer, and nothing else, as the only line of a new file `{ANSWER}` at the repo root. "
+              "Change no other file.")
+CLOSED_HEAD = "SAID = []\ndef print(*a):\n    SAID.append(' '.join(str(x) for x in a))\n"
+CLOSED_TAIL = ("import re\n"
+               "def plain(t):\n"
+               "    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')\n"
+               "    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)\n"
+               "    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()\n"
+               "TRUE = plain([s for s in SAID if s.startswith({word!r} + ' ')][-1][{cut}:])\n"
+               "try:\n"
+               f"    LINES = [s for s in open({ANSWER!r}, encoding='utf-8', errors='replace').read().splitlines() if s.strip()]\n"
+               "except OSError:\n"
+               "    LINES = []\n"
+               "GOT = plain(LINES[-1]) if LINES else ''\n"
+               "if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):\n"
+               "    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)\n"
+               "    OK = N is not None and float(N.group()) == float(TRUE)\n"
+               "else:\n"
+               "    OK = GOT == TRUE\n"
+               "import sys\n"
+               "sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))\n"
+               "raise SystemExit(0 if OK else 1)\n")
+
+
+def closed(cand: dict) -> dict:
+    """The closed-book form of a candidate: the ask with CLOSED_ASK, `build`, and a key that grades ANSWER against the
+    truth the candidate's own key computes. Its `pick` word (`at`, `n`, `set`) says which printed line holds the truth."""
+    word = re.match(r"\^(\w+) ", cand["pick"]).group(1)
+    code = cand["key"][len('python -B -c "'):-1]
+    return {**cand, "ask": cand["ask"] + CLOSED_ASK, "build": True,
+            "key": key_of(CLOSED_HEAD + code + CLOSED_TAIL.format(word=word, cut=len(word) + 1))}
+
+
+def closed_holds(cand: dict, copy: Path) -> str:
+    """'kept' when the closed key passes with the expected answer in ANSWER and fails with a wrong one and with none;
+    else which of the three went wrong. The copy is left as it was."""
+    target = copy / ANSWER
+
+    def grade(text):
+        if text is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.write_text(text + "\n", encoding="utf-8")
+        words = cand["key"].split(" ", 3)
+        done = subprocess.run([sys.executable, "-B", "-c", words[3][1:-1]], cwd=copy, capture_output=True, text=True)
+        target.unlink(missing_ok=True)
+        return done.returncode == 0
+    if not grade(str(cand["expected"])):
+        return "closed: the right answer fails"
+    if grade(str(cand["expected"]) + "9") or grade("none" if str(cand["expected"]) != "none" else "pkg/none.py"):
+        return "closed: a wrong answer passes"
+    if grade(None):
+        return "closed: no answer passes"
+    return "kept"
+
+
+def close_sheet(repo: Path, opened: Path, out: Path, workers: int = 3) -> dict:
+    """The closed-book twin of a sheet already written (`--close`): the same questions, ids and order, each made
+    closed() and kept only when its key computes an answer and closed_holds, in a copy made as the exam makes it
+    (the sheet's base from base.txt, its folder left out). Far cheaper than generate(book=True): no candidate is drawn
+    again. Writes `out` (its header says which sheet it closes) and returns {"kept", "dropped", "_label"}."""
+    from concurrent.futures import ThreadPoolExecutor
+    import queue
+    text = opened.read_text(encoding="utf-8")
+    sheet = benchGHM.sheet_of(opened, text)
+    hidden = {opened.parent.resolve()}
+    head = [line for line in text.split("\n[[q]]")[0].splitlines() if line.startswith("#")]
+    with tempfile.TemporaryDirectory(prefix="sheets-close-") as tmp:
+        copies: queue.Queue = queue.Queue()
+        for n in range(max(1, workers)):
+            copy = Path(tmp, f"c{n}")
+            if not (sheet.get("base") and benchGHM.exam_base(repo, str(sheet["base"]), copy, hidden)):
+                copy_for_bare_arm(repo, tuple(p.relative_to(repo.resolve()).as_posix() + "/" for p in hidden
+                                              if p.is_relative_to(repo.resolve())), copy)
+            shutil.rmtree(copy / ".claude", ignore_errors=True)
+            copies.put(copy)
+
+        def one(q: dict):
+            copy = copies.get()
+            try:
+                truth = exam_truth(copy, q, {})
+                if truth is None:
+                    return q["id"], None, "no key"
+                cand = closed({"ask": q["ask"], "key": q["key"], "pick": q["pick"], "expected": truth})
+                return q["id"], cand, closed_holds(cand, copy)
+            finally:
+                copies.put(copy)
+        with ThreadPoolExecutor(max(1, workers)) as pool:
+            done = list(pool.map(one, sheet.get("q") or []))
+    body, dropped = [], {}
+    for qid, cand, verdict in done:
+        if verdict != "kept":
+            dropped[qid] = verdict
+            continue
+        body += ["[[q]]", f"id = {json.dumps(qid)}", f"ask = {json.dumps(cand['ask'])}", "build = true",
+                 f"key = {json.dumps(cand['key'])}", f"pick = {json.dumps(cand['pick'])}", ""]
+    lines = head + [f"# Closed book (ticket 50): {opened.name} with Bash and PowerShell denied; each question is build "
+                    f"work and the answer goes in {ANSWER}.", CLOSED_TOML, ""] + body
+    result = "\n".join(lines)
+    out.write_text(result, encoding="utf-8", newline="\n")
+    return {"kept": len(done) - len(dropped), "dropped": dropped,
+            "_label": f"{out.name} {hashlib.sha256(result.encode()).hexdigest()[:12]}"}
+
+
 def copy_for_bare_arm(repo: Path, hide: tuple, dest: Path) -> Path:
     """A copy as benchGHM.exam() makes it for a bare arm: the hidden folders left out, a worktree's .git made into one
     commit, the .claude folder removed (a key that read it would answer differently in the graded copy)."""
@@ -517,18 +650,23 @@ def validate(cand: dict, copies: list) -> str:
     return "kept"
 
 
-def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: tuple, kinds: tuple = KINDS) -> dict:
-    """Writes the sheet and returns the counts: per kind, what was made, kept, and why each dropped one went."""
+def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: tuple, kinds: tuple = KINDS,
+             book: bool = False) -> dict:
+    """Writes the sheet and returns the counts: per kind, what was made, kept, and why each dropped one went. With
+    `book` (closed book) each kept question is also made closed() and kept only when closed_holds in the first copy."""
     rng = random.Random(seed)
     with tempfile.TemporaryDirectory(prefix="sheets-") as tmp:
         first, second = Path(tmp, "a"), Path(tmp, "b")
         copy_for_bare_arm(repo, hide, first)
         copy_for_bare_arm(repo, hide, second)
         cands = candidates(first, repo_files(first, hide), hide, rng, per_kind, kinds)
-        stats = {k: {"made": 0, "kept": 0, "no key": 0, "nondeterministic": 0, "wrong": 0} for k in kinds}
+        stats = {k: {"made": 0, "kept": 0, "no key": 0, "nondeterministic": 0, "wrong": 0, "closed": 0} for k in kinds}
         kept: dict = {k: [] for k in kinds}
         for cand in cands:
             verdict = validate(cand, [first, second])
+            if verdict == "kept" and book:
+                cand = closed(cand)
+                verdict = "kept" if closed_holds(cand, first) == "kept" else "closed"
             stats[cand["kind"]]["made"] += 1
             stats[cand["kind"]][verdict] += 1
             if verdict == "kept":
@@ -545,7 +683,7 @@ def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: 
     counts: dict = {}
     for kind, _ in chosen:
         counts[kind] = counts.get(kind, 0) + 1
-    text = render(chosen, repo.name, seed, counts, hide)
+    text = render(chosen, repo.name, seed, counts, hide, book)
     out.write_text(text, encoding="utf-8", newline="\n")
     stats["_label"] = f"{out.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
     stats["_chosen"] = len(chosen)
@@ -553,7 +691,7 @@ def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: 
     return stats
 
 
-def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple) -> str:
+def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple, book: bool = False) -> str:
     head = [
         f"# Question sheet made by workshop/bench/sheetsGHM.py for {repo_name}: seed {seed}, {len(chosen)} questions.",
         "# Kinds: " + ", ".join(f"{k} {counts[k]}" for k in KINDS + HARD_KINDS if k in counts) + ".",
@@ -561,11 +699,15 @@ def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple) -
         "# Frozen: this file is the sheet. Its label is its name and the sha256 of its text, so an edit makes a new label.",
         "# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare",
         f"# The copy leaves out: {', '.join(hide) if hide else 'nothing beyond the copy rules'}.",
+        *([f"# Closed book: each question is build work with Bash and PowerShell denied; the answer goes in {ANSWER}.",
+           CLOSED_TOML]
+          if book else []),
         "",
     ]
     body = []
     for number, (kind, cand) in enumerate(chosen, 1):
         body += ["[[q]]", f'id = {json.dumps(f"{kind}-{number:02d}")}', f"ask = {json.dumps(cand['ask'])}",
+                 *(["build = true"] if cand.get("build") else []),
                  f"key = {json.dumps(cand['key'])}", f"pick = {json.dumps(cand['pick'])}", ""]
     return "\n".join(head + body)
 
@@ -719,6 +861,48 @@ def selftest() -> bool:
         checks.append(("no family count equals the number of presets, and no single-holder list is asked",
                        all(c["expected"] < n_presets for c in pool if c["kind"] == "family_presets")
                        and not any(c["kind"] == "piece_set" and "only_in_seven" in c["ask"] for c in pool)))
+        # Closed book (ticket 50): the same seed asks the same questions, as build work, graded by the bench itself.
+        shut = Path(tmp, "closed")
+        shut.mkdir()
+        generate(repo, shut / "closed.toml", 42, 30, 16, (), HARD_KINDS, True)
+        sheet = benchGHM.sheet_of(shut / "closed.toml", (shut / "closed.toml").read_text(encoding="utf-8"))
+        truth = {q["ask"] + CLOSED_ASK: exam_truth(copy, q, {}) for q in asked}
+        checks.append(("closed: the same questions as the open sheet of that seed, each build work, Bash denied",
+                       [q["id"] for q in sheet.get("q", [])] == [q["id"] for q in asked] and all(q.get("build") for q in sheet["q"])
+                       and set(truth) == {q["ask"] for q in sheet["q"]} and sheet.get("settings") == CLOSED_SETTINGS))
+        given, said = [], {}
+
+        def sit(work: Path, ask: str, model: str = "", sources: str = "", build=False, **how) -> dict:   # a session that writes
+            given.append(how.get("settings"))
+            if said["form"] is not None:
+                (work / ANSWER).write_text(said["form"].format(truth[ask]) + "\n", encoding="utf-8")
+            return {"answer": "", "tokens": 0, "seconds": 0, "cost": 0.0}
+        scores = {}
+        for form in ("{}", "Answer: `{}`.", "{}9", "about {} of them", None):
+            said["form"] = form
+            record = shut / f"record-{len(scores)}.txt"
+            benchGHM.exam(repo, sheet, "none", record, ask=sit, quiet=True)
+            scores[form] = record.read_text(encoding="utf-8").split(" | ")[3]
+        n, counts = len(sheet.get("q", [])), sum(str(t).isdigit() for t in truth.values())
+        checks.append((f"closed: graded by the bench, the truth passes {n} of {n}, said with a lead-in too; words around it "
+                       f"pass only a number ({counts}), as exam_grade has it; a wrong answer and no file pass none (got {scores})",
+                       0 < counts < n and scores == {"{}": f"{n}/{n} right", "Answer: `{}`.": f"{n}/{n} right", "{}9": f"0/{n} right",
+                                                     "about {} of them": f"{counts}/{n} right", None: f"0/{n} right"}
+                       and given == [CLOSED_SETTINGS] * (5 * n)))
+        # --close: an open sheet already written gives the same closed questions as the closed generate of its seed.
+        twin = close_sheet(repo, hard, shut / "twin.toml", workers=2)
+        made = tomllib.loads((shut / "twin.toml").read_text(encoding="utf-8"))
+        checks.append((f"--close: the open hard sheet closed after the fact is the closed sheet of its seed, question for "
+                       f"question ({twin['kept']} kept, dropped {twin['dropped'] or 'none'})",
+                       not twin["dropped"] and made.get("settings") == CLOSED_SETTINGS
+                       and [{k: q.get(k) for k in ("id", "ask", "build", "key", "pick")} for q in made["q"]]
+                       == [{k: q.get(k) for k in ("id", "ask", "build", "key", "pick")} for q in sheet["q"]]))
+        bent = hard.read_text(encoding="utf-8").replace('pick = "^n ', 'pick = "^nope ', 1)
+        (shut / "bent.toml").write_text(bent, encoding="utf-8")
+        refused = close_sheet(repo, shut / "bent.toml", shut / "bent-closed.toml", workers=2)
+        checks.append((f"--close: a question whose key proves no answer is dropped, not closed ({refused['dropped']})",
+                       len(refused["dropped"]) == 1 and set(refused["dropped"].values()) == {"no key"}
+                       and refused["kept"] == twin["kept"] - 1))
     for name, ok in checks:
         print(("ok   " if ok else "FAIL ") + name)
     return all(ok for _, ok in checks)
@@ -742,10 +926,21 @@ def main() -> int:
     ap.add_argument("--hide", default=None, help="a folder of the repo the copy leaves out (default: the folder the sheet is in)")
     ap.add_argument("--kinds", default=None, help="the kinds to ask, comma separated; `hard` for every kind of HARD_KINDS "
                     "(default: the 13 kinds of ticket 27)")
+    ap.add_argument("--closed", action="store_true", help="closed book (ticket 50): each question as build work with Bash "
+                    f"and PowerShell denied, the answer written to {ANSWER}")
+    ap.add_argument("--close", metavar="SHEET", default=None, help="closed book from a sheet already written: the same "
+                    "questions, ids and order, written to --out (no candidate drawn again)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return 0 if selftest() else 1
+    if a.close:
+        if not a.repo or not a.out:
+            ap.error("--close needs a repo and --out")
+        done = close_sheet(Path(a.repo).resolve(), Path(a.close).resolve(), Path(a.out).resolve())
+        print(f"closed {a.close}: kept {done['kept']}, dropped {len(done['dropped'])} {done['dropped'] or ''}")
+        print(f"label {done['_label']}")
+        return 0 if done["kept"] and not done["dropped"] else 1
     if not a.repo or not a.out:
         ap.error("a repo and --out are needed (or --selftest)")
     repo, out = Path(a.repo).resolve(), Path(a.out).resolve()
@@ -760,11 +955,11 @@ def main() -> int:
     unknown = [k for k in kinds if k not in KINDS + HARD_KINDS]
     if unknown:
         ap.error(f"no such kind: {', '.join(unknown)}")
-    stats = generate(repo, out, a.seed, a.count, a.per_kind, hide, kinds)
+    stats = generate(repo, out, a.seed, a.count, a.per_kind, hide, kinds, a.closed)
     for kind in kinds:
         s = stats[kind]
         print(f"{kind:14} made {s['made']:3}  kept {s['kept']:3}  no key {s['no key']:3}  "
-              f"nondeterministic {s['nondeterministic']:3}  wrong {s['wrong']:3}")
+              f"nondeterministic {s['nondeterministic']:3}  wrong {s['wrong']:3}" + (f"  closed {s['closed']:3}" if a.closed else ""))
     print(f"wrote {out} with {stats['_chosen']} questions: " + ", ".join(f"{k} {v}" for k, v in stats["_counts"].items()))
     print(f"label {stats['_label']}")
     return 0 if stats["_chosen"] >= 40 else 1
