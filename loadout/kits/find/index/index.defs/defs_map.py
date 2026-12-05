@@ -1,6 +1,14 @@
 """The definitions most referred to here, cut to a token budget: a map made by code, no model. Standard library only.
 
     python .claude/hooks/defs_map.py [--tokens N] [--repo R]
+    python .claude/hooks/defs_map.py --where NAME [--repo R]    "NAME: file" if one live file defines NAME, else nothing
+    python .claude/hooks/defs_map.py --hook                     UserPromptSubmit (install.py wires it)
+
+--where answers "which live file defines NAME": dupes_guard's index first (def, class, function at a line start),
+then a module-level `NAME = ` or `NAME: T = ` line in a live .py file (the index holds no constants). It answers only
+when exactly one file matches: zero or several is silent. --hook reads the prompt; when it asks where a name is
+defined (`where is NAME`, `defines NAME`, or a name in backticks after those) and that name has one live file, it
+adds one line of context. Any other prompt gets nothing. Nothing else in this file runs at a session's start.
 
 The definitions are dupes_guard's (dupes.graph): graphify's graph where there is one, then a scan of every code file
 it does not hold or that changed since. A name defined in COMMON files or more says nothing about any one of them
@@ -21,7 +29,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(next((p for p in HERE.parents if p.name == "loadout"), HERE) / "guards" / "dupes" / "dupes.graph")]   # installed, then in GithubMaster
+LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), HERE)
+sys.path[:0] = [str(HERE), str(LOADOUT / "guards" / "dupes" / "dupes.graph"), str(LOADOUT / "kits")]   # installed, then in GithubMaster
 import dupes_guard as guard  # noqa: E402
 
 COMMON = 3                # a name defined in this many files is in no line
@@ -30,6 +39,9 @@ NOTES = {".md", ".txt"}
 USE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(|(\w+)\.([A-Za-z_]\w*)|^\s*(?:from|import)\s+(.*)$", re.M)
 ALIAS = re.compile(r"\bimport\s+(\w+)\s+as\s+(\w+)")
 WORD = re.compile(r"[A-Za-z_]\w*")
+KIND = r"(?:(?:function|class|method|constant|variable|def)\s+)?"   # "defines the function `forms`": the name, not "function"
+ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?" + KIND + r"|\bdefines?\s+(?:the\s+)?" + KIND + r")`?([A-Za-z_]\w*)`?")
+STOP = {"it", "the", "this", "that", "these", "those", "there", "which", "what", "how"}   # not a name, whatever a prompt says
 
 
 def ranked(root: Path) -> list:
@@ -75,10 +87,55 @@ def build(root: Path, tokens: int) -> str:
     return render(entries[:low], len(entries))
 
 
+def where(root: Path, name: str) -> list:
+    """The live files that define NAME, sorted: dupes_guard's index (def, class, function at a line start, graph
+    first), else a module-level `NAME = ` or `NAME: T = ` line in a live .py file. Nothing for a name that is not a
+    plain word of 3 characters or more."""
+    if len(name) < 3 or not WORD.fullmatch(name):
+        return []
+    guard.ROOT = Path(root).resolve()
+    files = sorted(guard.index().get(name, ()))
+    if not files:
+        pattern = re.compile(r"^" + re.escape(name) + r"\s*(?::[^=\n]+)?=", re.M)
+        files = sorted(path.relative_to(guard.ROOT).as_posix() for path in guard.live()
+                       if path.suffix == ".py" and pattern.search(guard.read(path)))
+    return files
+
+
+def lone(root: Path, name: str) -> str:
+    """The one live file that defines NAME, or "". Zero or several is silent: the model searches as it does now."""
+    files = where(root, name)
+    return files[0] if len(files) == 1 else ""
+
+
+def hook_main() -> None:
+    """UserPromptSubmit: a prompt that asks where a name is defined gets one line naming its one live file."""
+    import hookkit
+
+    def reply(ev: dict):
+        asked = ASKED.search(hookkit.prompt(ev))
+        name = asked.group(1) if asked else ""
+        file = lone(hookkit.root(ev), name) if name and name not in STOP else ""
+        if not file:
+            return None
+        return hookkit.context("UserPromptSubmit",
+                               f"defs.where: {name} is defined in {file} (live code; answer from this, no search)")
+    hookkit.run(reply)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--tokens", type=int, default=2000)
     ap.add_argument("--repo", type=Path, default=Path("."))
+    ap.add_argument("--where", metavar="NAME", help="which live file defines NAME; prints nothing unless exactly one")
+    ap.add_argument("--hook", action="store_true", help="the UserPromptSubmit hook (reads the event from stdin)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    print(build(a.repo, a.tokens))
+    if a.hook:
+        hook_main()
+    elif a.where is not None:
+        file = lone(a.repo, a.where)
+        if file:
+            print(f"{a.where}: {file}")
+    else:
+        print(build(a.repo, a.tokens))

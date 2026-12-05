@@ -150,7 +150,40 @@
       "TaskList",
       "TaskUpdate",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "Edit(config/memory-types.txt)",
+      "Write(config/memory-types.txt)",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__update_trigger",
+      "mcp__claude-code-remote__delete_trigger",
+      "mcp__claude-code-remote__fire_trigger",
+      "mcp__claude-code-remote__get_trigger",
+      "mcp__claude-code-remote__list_triggers",
+      "mcp__claude-code-remote__create_session",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__get_event",
+      "mcp__claude-code-remote__archive_session",
+      "mcp__claude-code-remote__unarchive_session",
+      "mcp__claude-code-remote__interrupt_session",
+      "mcp__claude-code-remote__set_session_tags",
+      "mcp__claude-code-remote__set_session_title",
+      "mcp__claude-code-remote__watch_url",
+      "mcp__claude-code-remote__unwatch_url",
+      "mcp__claude-code-remote__list_environments",
+      "mcp__claude-code-remote__switch_environment",
+      "mcp__claude-code-remote__list_computer_folders",
+      "mcp__claude-code-remote__request_computer_folder",
+      "mcp__Claude_Docs__batch",
+      "mcp__Claude_Docs__guide",
+      "mcp__Claude_Docs__update",
+      "mcp__Claude_Docs__create",
+      "mcp__Claude_Docs__delete",
+      "mcp__Claude_Docs__export",
+      "mcp__Claude_Docs__query",
+      "mcp__Claude_Docs__read",
+      "mcp__claude-code-remote__create_environment",
+      "mcp__claude-code-remote__update_environment",
+      "Workflow"
     ],
     "ask": [
       "Bash(claude plugin*)",
@@ -221,6 +254,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "Stop": [
@@ -255,6 +298,15 @@
             "async": true,
             "asyncRewake": true,
             "timeout": 3600
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
+            "timeout": 1800
           }
         ]
       }
@@ -329,6 +381,42 @@
           {
             "type": "command",
             "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/acupuncturistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/coronerGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/somnologistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 1800
           }
         ]
