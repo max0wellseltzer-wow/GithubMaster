@@ -721,11 +721,20 @@
    "height": 70
   },
   {
+   "id": "kits/guide/guide/guide.brace",
+   "type": "text",
+   "text": "**guide.brace**\nguide.brace: a prompt that matches a brace (a short thinking scaffold in .claude",
+   "x": 1200,
+   "y": 3420,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/guide/guide/guide.learn",
    "type": "text",
    "text": "**guide.learn**\nguide.learn: Give a repo the /learn skill: the owner predicts first, then gets t",
    "x": 1200,
-   "y": 3420,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -734,7 +743,7 @@
    "type": "text",
    "text": "**guide.steps**\nInstall guide_steps.py: a prompt that asks how to do something gets told to answ",
    "x": 1200,
-   "y": 3510,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -743,7 +752,7 @@
    "type": "text",
    "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its `| Word | Means |` table",
    "x": 1200,
-   "y": 3600,
+   "y": 3690,
    "width": 300,
    "height": 70
   },
@@ -752,7 +761,7 @@
    "type": "text",
    "text": "**guide.why**\nInstall guide_why.py: a tool that says why a file exists, from git history.",
    "x": 1200,
-   "y": 3690,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -761,7 +770,7 @@
    "type": "text",
    "text": "**guide.whyline**\nInstall guide_whyline.py: a tool that says why some lines of a file exist, from ",
    "x": 1200,
-   "y": 3780,
+   "y": 3870,
    "width": 300,
    "height": 70
   },
@@ -770,7 +779,7 @@
    "type": "text",
    "text": "**breath.commit**\nInstall breath_commit.py: after 8 turns with uncommitted changes and no commit, ",
    "x": 1200,
-   "y": 3870,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -779,7 +788,7 @@
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 3960,
+   "y": 4050,
    "width": 300,
    "height": 70
   },
@@ -788,7 +797,7 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 4050,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -797,7 +806,7 @@
    "type": "text",
    "text": "**budget.count**\nReal token counts for a workspace: Anthropic's own counter asked once a text, th",
    "x": 1200,
-   "y": 4140,
+   "y": 4230,
    "width": 300,
    "height": 70
   },
@@ -806,7 +815,7 @@
    "type": "text",
    "text": "**budget.dead**\nThe dead weight of a session, measured from its transcript: the file reads it ne",
    "x": 1200,
-   "y": 4230,
+   "y": 4320,
    "width": 300,
    "height": 70
   },
@@ -815,7 +824,7 @@
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 4320,
+   "y": 4410,
    "width": 300,
    "height": 70
   },
@@ -824,7 +833,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 4410,
+   "y": 4500,
    "width": 300,
    "height": 70
   },
@@ -832,15 +841,6 @@
    "id": "kits/limit/budget/budget.meter",
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
-   "x": 1200,
-   "y": 4500,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/limit/budget/budget.plan",
-   "type": "text",
-   "text": "**budget.plan**\nTell every session, once per level, how much of Max's plan window is spent (70, ",
    "x": 1200,
    "y": 4590,
    "width": 300,
@@ -985,6 +985,15 @@
    "id": "kits/limit/goal/goal.line",
    "type": "text",
    "text": "**goal.line**\nGive each session one goal, said once when it is set and again after a compactio",
+   "x": 1200,
+   "y": 6030,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/goal/goal.word",
+   "type": "text",
+   "text": "**goal.word**\nOne-word starts: type `deep` (or batch, plan, review, away) alone and the sessio",
    "x": 1200,
    "y": 6030,
    "width": 300,
