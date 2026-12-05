@@ -6,10 +6,10 @@ Run from anywhere: `python3 -B watch_ci_ab.py 5`, `python3 -B digest_ab.py 3`. R
 
 ## watch-ci (watch.ci SessionStart hook)
 
-Before the sessions, the hook's `reason()` was run against GitHub on 12 real commits (the 6 newest cancelled runs and the 6
-newest failed ones, listed by the Actions API on 2026-12-05; the run's printout is in the session, not kept in a file):
-3 cancelled-only commits: silent (right). 8 failed commits (one also had a cancel): every one was announced with the
-WRONG cause, the warning "Node.js 20 is deprecated", which GitHub puts before the real failure annotation. Fixed in
+Before the sessions, the hook was run against GitHub on 12 real commits (the 6 newest cancelled runs and the 6 newest
+failed ones, 2026-12-05; `python3 -B cause_check.py`, output in `cause_check.txt`, old rule against new):
+3 cancelled-only commits: silent (right). 9 commits with a failed job (3 of them from the cancelled list): the old rule
+announced every one with the WRONG cause, the warning "Node.js 20 is deprecated", which GitHub puts before the real failure annotation. Fixed in
 `watch_ci.py`: warning and notice annotations are never the cause, and the failed Actions step is named
 (`CI failed: checks (ubuntu-latest, python 3.13) (step every piece's own selftest): Process completed with exit code 1.`).
 Rent (`python3 -B hook_rent.py 4aa3f472caf8`, the hook as installed, in a clone): 1.4 s the first start on a red
@@ -38,7 +38,7 @@ The same three questions about `workshop/bench/usage.txt`, with and without the 
 | lean-bone cost sum | 3/3, 134k | 3/3, 115k |
 | the two graded | 6/6, 161k | 6/6, 101k |
 
-The x-apex question is void: 8 of its rows have `sheet: ""`. The prompt said rows that "have a `sheet` field"
+The x-apex question is void: 8 of its rows have `sheet: ""` (`odds.py` prints the two counts). The prompt said rows that "have a `sheet` field"
 (302 RIGHT, what every 'off' run answered); the key and the digest count only a non-empty sheet (294). Both readings
 are fair, so the question grades nothing. An independent review found this; the first write-up wrongly counted it as
 the digest buying right answers (8/9 vs 6/9).

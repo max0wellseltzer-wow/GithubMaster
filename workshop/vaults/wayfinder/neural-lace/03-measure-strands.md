@@ -26,7 +26,7 @@ strand is UNMEASURED; a strand that loses here leaves the lace.
   516k and 455k. `--odds`: index.defs SAVES, +31%, p 0.029. The hook stays. usage-digest and watch-ci are still
   UNMEASURED (a Survey costs ~1M tokens a run; watch-ci needs a commit whose CI was cancelled).
 - 2026-12-05, watch-ci and usage-digest MEASURED (live A/B, haiku; whole write-up, raw rows and `odds.py`:
-  `workshop/research/2026-12-05_lace-03-measure/README.md`). watch-ci: on 8 of 8 real red commits it named a
+  `workshop/research/2026-12-05_lace-03-measure/README.md`). watch-ci: on 9 of 9 real red commits (cause_check.txt) it named a
   Node.js deprecation WARNING as the cause; fixed (failure annotations only, plus the failed step). Asked about CI,
   5/5 right both sides, +14% tokens with the hook (p 0.17: no saving, no loss shown). Its unprompted case is unmeasured.
   usage-digest: on the two questions that grade, 6/6 right both sides, +59% tokens with it (p 0.006): it LOSES on

@@ -67,7 +67,7 @@ def reason(owner: str, repo: str, sha: str) -> str:
     notes = [n for n in notes if isinstance(n, dict) and str(n.get("message") or "").strip()] if isinstance(notes, list) else []
     if any(BILLING.search(str(n["message"])) for n in notes):
         return "CI did not run: the account's GitHub Actions billing (Settings > Billing). The code was not tested."
-    # A warning is not the cause: on 2026-12-05 all 8 red commits of GithubMaster carried "Node.js 20 is deprecated"
+    # A warning is not the cause: on 2026-12-05 all 9 red commits checked in GithubMaster carried "Node.js 20 is deprecated"
     # (warning) before "Process completed with exit code 1." (failure), and the hook said the warning every time.
     messages = [str(n["message"]).strip() for n in notes if n.get("annotation_level") not in QUIET]
     step = failed_step(owner, repo, first.get("id"))
