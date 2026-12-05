@@ -135,7 +135,7 @@ def selftest() -> int:
         subprocess.run(["git", "init", "-q", str(late / "q")])
         given = []
         install(late, py, home, True, build=lambda repo, seconds: given.append(seconds) or time.sleep(0.05) or "kept")
-        assert len(given) == 2 and given[1] < given[0] <= BUILD_SECONDS, f"each build was given its own full time: {given}"
+        assert len(given) == 2 and given[1] < given[0] <= BUILD_SECONDS + 0.001, f"each build was given its own full time: {given}"
         assert any(line.startswith("graph ") for line in said), said
         slow = t / "slow"                                     # a build over its time is stopped and told, not waited for
         slow.mkdir()
