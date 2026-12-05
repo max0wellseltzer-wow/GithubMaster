@@ -37,6 +37,7 @@ def selftest() -> int:
     bad += ["a fence rule is missing"] * (not set(RULES) <= set(deny))
     bad += ["a rule was written twice"] * (len(deny) != len(set(deny)))
     bad += ["source folders were fenced"] * any(word in rule for rule in RULES for word in ("/src/", "/build/", "/dist/", ".lock"))
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("READS FENCE FAILED" if bad else f"READS FENCE OK ({len(RULES)} rules)")
@@ -46,5 +47,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("reads.fence installed")

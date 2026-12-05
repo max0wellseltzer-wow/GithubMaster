@@ -1,0 +1,11 @@
+# workshop/bench: proofs that pieces and stacks work
+
+Programs are named `<thing>GHM.py`. Start with these:
+| File | Use |
+|---|---|
+| `checkupGHM.py` | 31 checks on this repo. Run before finishing: must print `0 faults`. |
+| `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` |
+| `nextGHM.py` | says which bench run to buy next |
+| `trimGHM.py` | trim loop: what a session carries at start |
+Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`. Readouts: `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
+Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.

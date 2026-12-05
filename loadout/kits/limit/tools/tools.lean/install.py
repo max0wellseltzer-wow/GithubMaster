@@ -74,6 +74,7 @@ def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False, least: b
 
 
 def selftest() -> int:
+    import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     bad += [f"{name} would be denied" for name in NEVER & set(OFF)]
@@ -96,6 +97,16 @@ def selftest() -> int:
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--min did not deny Grep and Task"] * (not {"Grep", "Task"} <= set(deny))
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
+    import subprocess
+    fresh = Path(tempfile.mkdtemp())
+    done = subprocess.run([sys.executable, "-B", __file__, str(fresh), "--keep", "Workflow", "--help"], capture_output=True)
+    bad += ["`install.py <repo> --help` kept --help as a tool, or wrote something"] * (done.returncode != 1 or any(fresh.iterdir()))
+    for flag, some in (("--more", MORE), ("--min", MIN)):           # presets call it with these two
+        told = Path(tempfile.mkdtemp())
+        done = subprocess.run([sys.executable, "-B", __file__, str(told), flag, "--keep", "Workflow"], capture_output=True, text=True)
+        rules = json.loads((told / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"] if done.returncode == 0 else []
+        bad += [f"`install.py <repo> {flag} --keep Workflow` did not deny its tools and keep only Workflow: exit {done.returncode}"] * (
+            not set(some) <= set(rules) or "Workflow" in rules or (told / KEPT).read_text(encoding="utf-8").split() != ["Workflow"])
     for item in bad:
         print("  " + item)
     print("TOOLS LEAN FAILED" if bad else f"TOOLS LEAN OK ({len(OFF)} tools out)")
@@ -105,6 +116,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    kept = install(settings_merge.repo_arg(sys.argv[1:], __doc__), tuple(arg for arg in sys.argv[2:] if arg not in ("--keep", "--more", "--min")),
+    kept = install(settings_merge.repo_arg(sys.argv[1:], __doc__, flags=("--keep", "--more", "--min")), tuple(arg for arg in sys.argv[2:] if arg not in ("--keep", "--more", "--min")),
                    more="--more" in sys.argv[2:], least="--min" in sys.argv[2:])
     print("tools.lean installed" + (f" (kept: {', '.join(kept)})" if kept else ""))
