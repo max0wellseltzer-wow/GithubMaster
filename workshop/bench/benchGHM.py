@@ -2901,12 +2901,16 @@ def arms_install(repo: Path, arms: list[str], apply=None) -> list[str]:
     for arm in dict.fromkeys(a for a in arms if a and a != "bare"):
         with tempfile.TemporaryDirectory(prefix="arm-trial-", ignore_cleanup_errors=True) as tmp:
             copy = Path(tmp) / "copy"
-            shutil.copytree(repo, copy, ignore=lambda folder, names: {n for n in names if n in COPY_SKIP or n == "index.lock"})
-            shutil.rmtree(copy / ".claude", ignore_errors=True)
-            try:
+            try:                               # the copy too: a copy that fails is this arm's line, not the bench's end
+                shutil.copytree(repo, copy, symlinks=True, copy_function=_copy_if_there,   # a vanished file is skipped
+                                ignore=lambda folder, names: {n for n in names if n in COPY_SKIP or n == "index.lock"})
+                if (copy / ".git").is_file():  # a worktree's pointer: left in, an installer could write the real .git
+                    (copy / ".git").unlink()
+                    subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+                shutil.rmtree(copy / ".claude", ignore_errors=True)
                 apply(arm, copy)
-            except SystemExit as why:
-                said.append(f"arm {arm}: {why}")
+            except (SystemExit, Exception) as why:     # any refusal or crash is this arm's line, not the bench's end
+                said.append(f"arm {arm}: {'' if isinstance(why, SystemExit) else type(why).__name__ + ': '}{why}")
     return said
 
 
@@ -2921,8 +2925,11 @@ def arms_install_selftest() -> bool:
             (copy / "written").write_text(arm, encoding="utf-8")
             if arm == "broken":
                 raise SystemExit("STOPPED at kits/x: needs y installed first")
-        said = arms_install(repo, ["bare", "fine", "broken", "fine", None], apply=fake)
-        return (tried == ["fine", "broken"] and len(said) == 1 and said[0].startswith("arm broken: STOPPED")
+            if arm == "crash":
+                raise ValueError("bad json")
+        said = arms_install(repo, ["bare", "fine", "broken", "crash", "fine", None], apply=fake)
+        return (tried == ["fine", "broken", "crash"] and len(said) == 2 and said[0].startswith("arm broken: STOPPED")
+                and said[1] == "arm crash: ValueError: bad json"
                 and not (repo / "written").exists() and (repo / ".claude").is_dir())
 
 
