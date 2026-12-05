@@ -15,7 +15,7 @@ run. Every number below is printed by a command run in this session, or quoted f
 
 | Item | State | The number, or the reason |
 |---|---|---|
-| 1. MAP.md made true | done | 24 decision lines (closed or resulted tickets); 26 frontier rows; 2 TESTS lines fixed |
+| 1. MAP.md made true | done | 11 decision lines in MAP.md Decisions so far (was 24, recounted 2026-12-04); 26 frontier rows; 2 TESTS lines fixed |
 | 2. Claims board | done, selftest 18 of 18 | `workshop/bench/claimGHM.py`; 3 mutations, each fails; SessionStart line not wired (integrator) |
 | 3. x22 arms | done | 6 of 61 presets have rows (not about 60); 6 arms, 1 session each, all right; results 0, leads 6 |
 | 4. Receipts by code | done, selftest 7 of 7 | 128 pieces: RECEIPT 1, COSTS 2, no receipt yet 33, never run 92; 12 disagreements with the hand list |
