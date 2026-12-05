@@ -220,7 +220,14 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    itself and lowered its own links. A record that lowers something counts only what it can place; the rest is
    "not known", never "wrong".
    (n) A test that times code counts the process's own processor time, not the clock on the wall: on a busy machine
-   the wall clock failed code that was in step. And every way an installer stops says what it had already written.`
+   the wall clock failed code that was in step. And every way an installer stops says what it had already written.
+   (o) A test one floor has, every floor has. The Python kit's functions had been timed for growth since round 10 and
+   its C++ twin never was: its reader went through all of an object's keys for every key, and an event of 100,000
+   keys held a native hook for 23.7 s where the Python hook took 0.13 s. When a piece has a twin, list each test of
+   the one and show its match on the other, or write why it has none.
+   (p) What a writer writes, its reader reads back. The kit's save() wrote a store its load() throws away (too big,
+   too deep), and load() took a number save() refuses, so that store could never be saved again and its hook went
+   silent. A bound or a refusal on one side of a file is on both sides, with one case that goes round.`
 
 const CENSUS = {
   type: 'object',

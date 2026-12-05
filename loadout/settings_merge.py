@@ -701,6 +701,8 @@ def oneline(lines: list) -> None:
     for line in lines:
         if "\n" in line or "\r" in line:
             raise ValueError(f"a line cannot hold a line feed or a carriage return, so it cannot be found again: {line[:60]!r}")
+        if "\x00" in line:                # no program that reads these lists takes one: a shell ends its text there
+            raise ValueError(f"a line cannot hold a NUL: {line[:60]!r}")
         try:
             line.encode("utf-8")
         except UnicodeEncodeError:       # a lone surrogate: a file name given on a command line that is not UTF-8 arrives as one
@@ -1727,6 +1729,19 @@ def selftest() -> int:
                     pass
         if [p for p in repo.rglob("*") if p != repo / ".claude"]:
             problems.append(f"a line with a line break was refused after something was written: {sorted(repo.rglob('*'))}")
+        # ... and allow_new asks before it writes a GOOD pattern's README line: with one good pattern ahead of a bad one the
+        # README had gained a line when the bad one was refused, and no case saw it (attack round 13). A NUL is refused too.
+        repo = make("lines readme")
+        (repo / "config").mkdir()
+        (repo / "config" / "README.md").write_text("# config\n", encoding="utf-8")
+        for bad in (["config/ok.py", "bad\nx.py"], ["config/ok.py", "bad\x00x.py"]):
+            try:
+                allow_new(repo, bad, "me")
+                problems.append(f"allow_new took {bad!r}")
+            except ValueError:
+                pass
+        if (repo / "config" / "README.md").read_text(encoding="utf-8") != "# config\n" or (repo / "config" / "allowed-new.txt").exists():
+            problems.append(f"allow_new wrote before it refused a bad pattern: {(repo / 'config' / 'README.md').read_text(encoding='utf-8')!r}")
 
         # 28: what json.loads takes and json.dumps cannot write back is refused at read time, before any write, and never written
         bad_numbers = ['{"x": 1e999}', '{"x": Infinity}', '{"x": -Infinity}', '{"x": ' + "Na" + "N" + '}']

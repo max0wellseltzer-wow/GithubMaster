@@ -146,6 +146,10 @@ def selftest() -> int:
         logged = (half / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (half / ".git" / kit.ERRORS).is_file() else ""
         bad += [f"with a synapse.py that is {label} the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
             got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "synapse.py" not in logged)
+    # ... but only as a hook: run as its selftest, a part that does not load is an error a person must see
+    (half / ".claude" / "hooks" / "synapse.py").write_bytes(b"raise RuntimeError('x')\n")
+    seen = subprocess.run([sys.executable, "-S", "-B", str(half / ".claude" / "hooks" / "route_focus.py"), "--selftest"], capture_output=True, cwd=half, env=env, timeout=60)
+    bad += [f"run as its selftest with a part that raises, the hook gave rc {seen.returncode} and said {seen.stderr[-80:]!r}"] * (seen.returncode == 0 or b"RuntimeError" not in seen.stderr)
     # ... and half an install asks no folder above it: with synapse.py gone, a folder named loadout above the checkout was
     # asked for settings_merge.py and that file was run at every prompt (attack round 12).
     (below / ".claude" / "hooks" / "synapse.py").unlink()

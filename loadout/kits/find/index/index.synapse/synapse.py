@@ -1735,9 +1735,13 @@ def selftest() -> int:
         use = [{"type": "tool_use", "name": "Bash", "input": {"command": command}}] + [{"type": "tool_use", "name": "Read", "input": {"file_path": f}} for f in also]
         return [head, {"type": "assistant", "message": {"content": use}}]
     # attack round 12: a card followed through the shell, or by a path this code cannot place, was a miss
-    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), (f"python {repo / 'billing.py'};", ()),
+    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), (f"python '{repo / 'billing.py'}';", ()),
                                          ("cd src && cat billing.py", ()), ('cat "my billing.py"', ()), ("ls", ("/elsewhere/link/billing.py",)),
-                                         ("cat billing.pyc other_billing.py.txt; ls", ()), ("ls", ("/elsewhere/auth.py",)))):
+                                         ("cat billing.pyc other_billing.py.txt; ls", ()), ("ls", ("/elsewhere/auth.py",)),
+                                         ("python " + str(repo / "billing.py").replace("/", "\\"), ()))):
+        # ^ the whole path is QUOTED, as a person writes one for bash: on Windows it holds backslashes, and bash takes an
+        #   unquoted backslash out of the word (CI on Windows, after round 12: the case wrote it bare and was no hit there).
+        #   The last command is that bare form of the same path, on every system: the word bash makes of it is no file, so it is not known.
         main_ev += sh(f"S{20 + n}", T + 200000 + 1000 * n, command, also)
     main_ev += lep("S18", T + 140000, P + " the" * (MAX_ASKED // 4) + " walrus", ["far18.py"])      # a word past MAX_ASKED: the card never heard it
     for sid, others in (("S16", MAX_NEAR - 1), ("S17", MAX_NEAR)):              # MAX_NEAR prompts in one window, and one more
@@ -1808,6 +1812,13 @@ def selftest() -> int:
                                          ("a command that holds the name inside other names is not known: not counted", (0, 0, 0, 0)))):
         case("a card followed through the shell: " + label, [card(f"S{20 + n}", T + 200000 + 1000 * n, ["billing.py"])], {}, counts)
     case("a card followed through the shell: a command and a path that name another file are a miss", [card("S27", T + 207000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("a card followed through the shell: a path with bare backslashes is not the word bash reads: not counted", [card("S28", T + 208000, ["billing.py"])], {}, (0, 0, 0, 0))
+    win = {"cmds": [], "targets": {}, "bases": ("C:\\work\\repo", "C:\\work\\repo")}      # a checkout on Windows, read here on every system
+    for command, want in (('python "C:\\work\\repo\\billing.py"', 2), ("python 'C:\\work\\repo\\billing.py';", 2), ("python C:/work/repo/billing.py", 2),
+                          ("python C:\\work\\repo\\billing.py", 1)):
+        got = named_apart({"billing.py"}, dict(win, cmds=[command]))
+        bad.extend([f"named_apart of {command!r} in a checkout on Windows was {got}, wanted {want}: a quoted path and one with / are the file, "
+                    "a bare backslash is taken out by bash and the word left is no file"] * (got != want))
     case("a session's card is a hit when its helper touched the file", [card("S1", T + 20000, ["billing.py"])], {}, (1, 1, 0, 0))
     case("a helper that began before the session's prompt is not that prompt's", [card("S1", T + 40000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a helper's own card that missed (another helper touched the file: not counted for it)", [card("S1", T + 20005, ["auth.py"], agent="A1")], cut("auth.py"), (1, 0, 1, 3))

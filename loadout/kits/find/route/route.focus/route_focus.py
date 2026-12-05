@@ -160,11 +160,13 @@ def edits(table, target: str):
 
 
 def inside(real_top: str, top, name: str) -> bool:
-    """The name is plain, and the file's real path (links followed) is a file inside the checkout's real path."""
+    """The name is plain, and the file's real path (links followed) is a file inside the checkout's real path and not in
+    its git folder: `.git/config` is inside the folder and is no file of the work tree, and a session that read it three
+    times taught the table to name it, as a link to it also did (attack round 13)."""
     if not plain_name(name):
         return False
     real = os.path.realpath(os.path.join(top, name))
-    return os.path.isfile(real) and Path(real).is_relative_to(real_top)
+    return os.path.isfile(real) and Path(real).is_relative_to(real_top) and Path(real).relative_to(real_top).parts[0].lower() != ".git"
 
 
 def common_of(home: Path) -> Path:
@@ -648,6 +650,18 @@ def selftest() -> int:
         began = time.process_time()
         plain_name(piece * (1_000_000 // len(piece)))
         bad += [f"plain_name took {time.process_time() - began:.1f} s on 1,000,000 characters of {piece!r}"] * (time.process_time() - began > 2.0)
+    # no card names a file of the git folder, by its own name or through a link to it (attack round 13)
+    gitted = kit.sandbox().resolve()
+    (gitted / "plain.py").write_text("x = 1\n", encoding="utf-8")
+    links = hasattr(os, "symlink")
+    if links:
+        try:
+            os.symlink(gitted / ".git" / "config", gitted / "cfg.link")
+        except OSError:
+            links = False
+    for name, want in (("plain.py", True), (".git/config", False), (".GIT/config", False), *([("cfg.link", False)] if links else [])):
+        got = inside(os.path.realpath(gitted), gitted, name)
+        bad += [f"inside() of {name} is {got}, wanted {want}: a file of the git folder is no file of the work tree"] * (got is not want)
     # The seam with every hook that blocks a prompt (route.reflex's phrases, its idle toll, anyone's): the card's mark.
     # The hook gives its card and its ledger line; `learn` counts the line only against an episode with the same mark
     # that the model answered. Both ends are run here: this hook's own line, synapse's own reader of a transcript.

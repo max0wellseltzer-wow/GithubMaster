@@ -249,7 +249,7 @@ def state_bytes(path, most: int = MAX_STATE):
             if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
                 return None
             raw = handle.read(most + 1)
-    except OSError:
+    except (OSError, ValueError, TypeError):             # a name that holds a NUL, or is no text: no file either
         return None
     return raw if len(raw) <= most else None
 
@@ -275,8 +275,21 @@ def put(path, text) -> None:
         raise
 
 
+def _no_json(word: str):
+    raise ValueError(f"{word} is no JSON")
+
+
+def _finite(text: str) -> float:
+    value = float(text)
+    if value in (float("inf"), float("-inf")):
+        raise ValueError(f"{text[:20]} is beyond what JSON can hold")
+    return value
+
+
 def load(top, name: str, default=None):
-    """The state file `name` of the checkout, or `default` ({} when none is given): missing, unreadable, not JSON,
+    """The state file `name` of the checkout, or `default` ({} when none is given): missing, unreadable, not JSON
+    (the words json.loads takes beyond JSON, and a number such as 1e999, are not JSON: save() refuses them, so a
+    store that held one was loaded, could never be saved again, and its hook stayed silent: attack round 13),
     nested too deep, kept behind a link (own_home), or JSON of another KIND than the default. A store that held []
     or 5 where its hook keeps an object came back as that, the hook's .get() raised on every event, and so it never
     reached the save that would have mended the store (attack round 7)."""
@@ -284,7 +297,7 @@ def load(top, name: str, default=None):
     try:
         raw = state_bytes(own_home(top) / name)
         text = raw.decode("utf-8") if raw is not None else ""
-        value = json.loads(text) if raw is not None else default
+        value = json.loads(text, parse_constant=_no_json, parse_float=_finite) if raw is not None else default
     except (OSError, ValueError, RecursionError):
         return default
     return default if raw is not None and (nested(value, text) or type(value) is not type(default)) else value
@@ -294,7 +307,10 @@ def save(top, name: str, value) -> None:
     """Write the state file `name`. ValueError for a value that is no JSON (NaN, Infinity), before anything is
     written: json.dumps writes those as words no strict reader takes (attack round 12). `name` is a constant of the
     hook that calls this, a file's own name: it is joined as it is."""
-    put(own_home(top) / name, json.dumps(value, indent=1, allow_nan=False))
+    text = json.dumps(value, indent=1, allow_nan=False)
+    if len(text.encode("utf-8")) > MAX_STATE or nested(value, text):     # what load() would throw away is not written: the hook's
+        raise ValueError(f"the state {name} would be {len(text):,} characters or nested too deep: load() would not read it back")   # whole state would reset in silence (attack round 13)
+    put(own_home(top) / name, text)
 
 
 # A path as TEXT that every system reads as the same file below a folder: `.` alone, or names joined by single `/`,
@@ -1169,7 +1185,7 @@ def _path_cases() -> list:
     loadout = Path(__file__).resolve().parent.parent
     if loadout.name != "loadout" or not (loadout / "settings_merge.py").is_file():
         return []
-    ahead = re.compile(r"^sys\.path\[:0\][^\n]*\[str\(p[^\n]*\bfor p in [^\n]*parents", re.M)      # the form that takes "no such folder": a hook's
+    ahead = re.compile(r"^[ \t]*sys\.path\[:0\][^\n]*\[str\(p[^\n]*\bfor p in [^\n]*parents", re.M)      # the form that takes "no such folder": a hook's
     bad = []
     for path in sorted(loadout.rglob("*.py")):
         try:
@@ -1390,6 +1406,22 @@ def selftest() -> int:
         bad += ["save wrote a value that is no JSON (NaN)"]
     except ValueError:
         bad += ["save refused NaN after it had changed the state"] * (load(top, "hookkit-test.json") != {"a": 1})
+    deep = []
+    for _ in range(MAX_NEST + 50):
+        deep = [deep]
+    for label, value in (("over MAX_STATE", "x" * (MAX_STATE + 1)), ("nested too deep", deep)):      # what load() would not read back
+        try:
+            save(top, "hookkit-test.json", value)
+            bad += [f"save wrote a state {label}, which load() throws away"]
+        except (ValueError, RecursionError):
+            bad += [f"save refused a state {label} after it had changed the file"] * (load(top, "hookkit-test.json") != {"a": 1})
+    for text in ('{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}', '{"a": 1e999}', '{"a": [1, -1e999]}'):     # not JSON: the default, so the
+        (home(top) / "hookkit-odd.json").write_text(text, encoding="utf-8")                                    # next save can mend the store
+        bad += [f"load took {text} for JSON"] * (load(top, "hookkit-odd.json") != {})
+    (home(top) / "hookkit-odd.json").write_text('{"a": 1.5e3, "b": -0.25}', encoding="utf-8")
+    bad += ["load lost an ordinary float"] * (load(top, "hookkit-odd.json") != {"a": 1500.0, "b": -0.25})
+    bad += ["state_bytes of a name that holds a NUL, or is no text, raised or gave bytes"] * (
+        state_bytes(str(home(top)) + "/a\x00b") is not None or state_bytes(None) is not None)
     bad += ["missing state is not {}"] * (load(top, "none.json") != {})
     bad += ["deny lost its reason"] * (deny("x")["hookSpecificOutput"]["permissionDecisionReason"] != "x")
     bad += ["replace lost stderr"] * (replace({"stderr": "e"}, "n")["hookSpecificOutput"]["updatedToolOutput"]
