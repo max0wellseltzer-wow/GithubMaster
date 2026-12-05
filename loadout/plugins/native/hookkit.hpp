@@ -24,6 +24,7 @@
 #include <regex>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #ifndef _WIN32
@@ -57,21 +58,42 @@ struct Json {
     static Json object() { Json j; j.kind = Obj; return j; }
     static Json array() { Json j; j.kind = Arr; return j; }
 
+    // Where a key is in obj; obj.size() when it is not there. A small object is looked through; a big one keeps an
+    // index (key -> place), made when it is first asked and added to by set(). Every key was looked for by going
+    // through all the keys before it: an event of 100,000 keys held a native hook for 23.7 s where hookkit.py takes
+    // 0.13 s (attack round 13). The index is made again whenever its size is not obj's (erase, or code that adds to
+    // obj itself), so it never answers for a list it was not made from.
+    mutable std::unordered_map<std::string, size_t> where;
+    size_t find(const std::string& k) const {
+        if (obj.size() < 32) {
+            for (size_t n = 0; n < obj.size(); ++n) if (obj[n].first == k) return n;
+            return obj.size();
+        }
+        if (where.size() != obj.size()) {
+            where.clear();
+            for (size_t n = 0; n < obj.size(); ++n) where.emplace(obj[n].first, n);
+        }
+        auto it = where.find(k);
+        return it == where.end() || it->second >= obj.size() || obj[it->second].first != k ? obj.size() : it->second;
+    }
     const Json& operator[](const std::string& k) const {
         static const Json none;
-        if (kind == Obj) for (auto& kv : obj) if (kv.first == k) return kv.second;
-        return none;
+        size_t n = kind == Obj ? find(k) : obj.size();
+        return kind == Obj && n < obj.size() ? obj[n].second : none;
     }
     Json& set(const std::string& k, Json v) {
         if (kind != Obj) { *this = object(); }
-        for (auto& kv : obj) if (kv.first == k) { kv.second = std::move(v); return kv.second; }
+        size_t n = find(k);
+        if (n < obj.size()) { obj[n].second = std::move(v); return obj[n].second; }
         obj.emplace_back(k, std::move(v));
+        if (where.size() + 1 == obj.size() && obj.size() > 32) where.emplace(k, obj.size() - 1);    // in step: one more
         return obj.back().second;
     }
     void erase(const std::string& k) {
         obj.erase(std::remove_if(obj.begin(), obj.end(), [&](auto& kv) { return kv.first == k; }), obj.end());
+        where.clear();
     }
-    bool has(const std::string& k) const { for (auto& kv : obj) if (kv.first == k) return true; return false; }
+    bool has(const std::string& k) const { return find(k) < obj.size(); }
     bool is_str() const { return kind == Str; }
     bool is_obj() const { return kind == Obj; }
     bool truthy() const {

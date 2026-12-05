@@ -411,6 +411,73 @@ def person(exe: Path) -> list:
     return bad
 
 
+def grown(exe: Path, listed: list) -> list:
+    """The native program's cost stays in step with the event it reads: each shape of event at about 100,000 and about
+    400,000 characters; a fault when the long one takes over a second and more than 8 times the short one (the
+    smaller of two timings each). hookkit.py's functions have had this test since attack round 10 and the native twin
+    had none: its reader went through all of an object's keys for every key, and an event of 100,000 keys held a
+    native hook for 23.7 s (attack round 13)."""
+    shapes = (("an object of many keys", lambda n: "{" + ",".join(f'"k{i}":1' for i in range(n // 9)) + "}"),
+              ("one key written many times", lambda n: "{" + ",".join('"a":1' for _ in range(n // 6)) + "}"),
+              ("a list of many numbers", lambda n: "[" + ",".join("1" for _ in range(n // 2)) + "]"),
+              ("a list of many small objects", lambda n: "[" + ",".join('{"a":1}' for _ in range(n // 8)) + "]"),
+              ("a text of many escapes", lambda n: '"' + "\\n" * (n // 2) + '"'),
+              ("a text of many \\u escapes", lambda n: '"' + "\\u00e9" * (n // 6) + '"'),
+              ("a long plain text", lambda n: '"' + "a" * n + '"'))
+    top, bad = Path(tempfile.mkdtemp(prefix="ghm-grown-")), []
+    stems = [s for s in ("secrets_write", "watch_mood") if s in listed] or listed[:2]
+
+    def took(stem: str, text: str) -> float:
+        best = None
+        for _ in range(2):                                   # the smaller of two, but one is enough when it is fast
+            start = time.perf_counter()
+            subprocess.run([str(exe), stem], input=text.encode(), capture_output=True, cwd=top, env={**GIT_ENV}, timeout=120)
+            best = min(best or 1e9, time.perf_counter() - start)
+            if best <= 1.0:
+                break
+        return best
+    for stem in stems:
+        for label, make in shapes:
+            for where in ("tool_input", "extra"):            # inside the tool's input, and as a field no hook reads
+                event = lambda n: ('{"cwd":' + json.dumps(str(top)) + ',"session_id":"s1","hook_event_name":"PreToolUse","tool_name":"Write",'  # noqa: E731
+                                   + ('"tool_input":{"file_path":"a.txt","content":"x","more":' + make(n) + "}}" if where == "tool_input"
+                                      else '"tool_input":{"file_path":"a.txt","content":"x"},"extra":' + make(n) + "}"))
+                try:
+                    long = took(stem, event(400_000))
+                    short = took(stem, event(100_000)) if long > 1.0 else long
+                except subprocess.TimeoutExpired:
+                    bad.append(f"{stem}: {label} in {where}: the native hook did not answer in 120 s")
+                    continue
+                if long > 1.0 and long > 8 * short:
+                    bad.append(f"{stem}: {label} in {where}: {long:.2f} s on 400,000 characters and {short:.3f} s on 100,000: the cost is not in step with the event")
+    # ... and every native hook, on a long text of each kind in each field a hook reads (the reader was one member of
+    # the kind "a native hook whose cost is not in step with its event"; this looks for the others: none on 2026-12-05)
+    texts = (("words", "fix the bug "), ("lines", "x = 1\n"), ("one run", "a"), ("slashes", "a/"), ("quotes", "'a' "), ("tags", "<wake></wake>"),
+             ("dotted words", "a.b "), ("spaces", " "), ("comment lines", "# TODO x\n"))
+    subprocess.run(["git", "init", "-q", str(top)], capture_output=True, env={**GIT_ENV})
+
+    def events(text: str) -> dict:
+        base = {"cwd": str(top), "session_id": "s1"}
+        return {"a prompt": {**base, "hook_event_name": "UserPromptSubmit", "prompt": text},
+                "a command": {**base, "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": text}},
+                "a file's content": {**base, "hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": "a.py", "content": text}},
+                "a command's output": {**base, "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "pytest -q"},
+                                       "tool_response": {"stdout": text, "stderr": text}}}
+    for stem in listed:
+        for label, piece in texts:
+            for field, event in events(piece * (400_000 // len(piece))).items():
+                try:
+                    long = took(stem, json.dumps(event))
+                    short = took(stem, json.dumps(events(piece * (100_000 // len(piece)))[field])) if long > 1.0 else long
+                except subprocess.TimeoutExpired:
+                    bad.append(f"{stem}: {label} as {field}: the native hook did not answer in 120 s")
+                    continue
+                if long > 1.0 and long > 8 * short:
+                    bad.append(f"{stem}: {label} as {field}: {long:.2f} s on 400,000 characters and {short:.3f} s on 100,000: the cost is not in step with the event")
+    shutil.rmtree(top, ignore_errors=True)
+    return bad[:8]
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
@@ -451,6 +518,7 @@ def main() -> int:
     bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
     if not only:
         bad += person(exe)
+        bad += grown(exe, listed)
         # An event whose folder holds a NUL: no hook hands it to a shell. The native kit's popen read the command as C
         # text, which ended inside the quotes, and the shell's own complaint went to stderr (attack round 12).
         nul = json.dumps({"cwd": "/tmp/x\u0000y", "session_id": "s1", "prompt": "hi", "hook_event_name": "UserPromptSubmit"})
