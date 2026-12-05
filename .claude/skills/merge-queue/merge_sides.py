@@ -25,7 +25,7 @@ MARKERS = ("<<<<<<< ", ">>>>>>> ")
 
 
 def git(*args: str, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+    return subprocess.run(["git", "--literal-pathspecs", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", check=check)
 
 
@@ -56,13 +56,15 @@ def check(base: str, ours: str, theirs: str, result: str | None, cwd: Path | Non
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--base", help="the real base: the commit of theirs that ours last took (default: git's merge-base)")
-    ap.add_argument("--ours", default="HEAD")
-    ap.add_argument("--theirs", default="MERGE_HEAD")
+    ap.add_argument("--ours", help="default HEAD, or the result's first parent with --result")
+    ap.add_argument("--theirs", help="default MERGE_HEAD, or the result's second parent with --result")
     ap.add_argument("--result", help="a commit; default the index (a merge in progress)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
+    a.ours = a.ours or (a.result + "^1" if a.result else "HEAD")
+    a.theirs = a.theirs or (a.result + "^2" if a.result else "MERGE_HEAD")
     base = a.base or git("merge-base", a.ours, a.theirs).stdout.strip()
     if not a.base:
         print(f"base: git's merge-base {base[:8]}; name the real one with --base if {a.ours} took {a.theirs} before")
@@ -93,7 +95,7 @@ def selftest() -> int:
         run("config", "user.email", "t@t")
         run("config", "user.name", "t")
         run("config", "commit.gpgsign", "false")
-        for name in ("a.txt", "b.txt", "c.txt", "d e.txt"):
+        for name in ("a.txt", "b.txt", "c.txt", "d e.txt", "g[1].txt"):
             put(name, name + " base\n")
         run("add", "-A")
         run("commit", "-qm", "base", "--no-verify")
@@ -101,6 +103,7 @@ def selftest() -> int:
         put("b.txt", "b theirs\n")
         put("c.txt", "c theirs\n")
         put("d e.txt", "d theirs\n")
+        put("g[1].txt", "g theirs\n")
         run("commit", "-qam", "theirs", "--no-verify")
         run("checkout", "-q", "main")
         put("a.txt", "a ours\n")
@@ -114,20 +117,30 @@ def selftest() -> int:
         if wrong or marks or n["both"] != ["c.txt"]:
             problems.append(f"a clean merge was faulted: {wrong} {marks} {n}")
         put("d e.txt", "d e.txt base\n")                     # theirs' file put back to the base by hand
+        put("g[1].txt", "g[1].txt base\n")                   # a name git would read as a glob
         put("c.txt", "<<<<<<< HEAD\nc ours\n=======\nc theirs\n>>>>>>> side\n")
         run("add", "-A")
         wrong, marks, n = check(base, "HEAD", "side", None, r)
-        if wrong != [("d e.txt", "side")]:
+        if wrong != [("d e.txt", "side"), ("g[1].txt", "side")]:
             problems.append(f"a one-side file put back to the base was not caught: {wrong}")
         if marks != ["c.txt"]:
             problems.append(f"a conflict marker left in a both-sides file was not caught: {marks}")
         put("d e.txt", "d theirs\n")
+        put("g[1].txt", "g theirs\n")
         put("c.txt", "c both\n")
         run("add", "-A")
         run("commit", "-qm", "merge", "--no-verify")
         wrong, marks, _ = check(base, "HEAD^1", "HEAD^2", "HEAD", r)
         if wrong or marks:
             problems.append(f"a committed merge (--result) was faulted: {wrong} {marks}")
+        here = Path.cwd()
+        try:
+            import os
+            os.chdir(r)
+            if main(["--result", "HEAD", "--base", base]) != 0:
+                problems.append("--result alone (no MERGE_HEAD) did not read the merge's parents")
+        finally:
+            os.chdir(here)
     for p in problems:
         print("  " + p, file=sys.stderr)
     print("MERGE SIDES SELFTEST " + ("FAILED" if problems else "OK"))

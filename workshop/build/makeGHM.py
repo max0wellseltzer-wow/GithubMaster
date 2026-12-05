@@ -406,8 +406,7 @@ def stuck(slug: str) -> dict[str, list[str]]:
     known = tickets(slug)
     out = {}
     for stem, t in known.items():
-        word = re.match(r"[a-z]*", t.get("status", "").strip().lower()).group()
-        if "status" in t and word not in KNOWN_WORDS:
+        if "status" in t and not t["status"].strip().lower().startswith(KNOWN_WORDS):   # as frontier and close read it
             out[stem] = [s for s, other in known.items() if t["number"] in blockers(other) and not is_closed(other)]
     return out
 
