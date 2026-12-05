@@ -29,10 +29,9 @@ import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed: beside it
-if LOADOUT:
-    sys.path.insert(0, str(LOADOUT))
-    import settings_merge  # noqa: E402
+if not (HERE / "trigram_index.py").is_file():   # in GithubMaster. Installed, it is beside this file, and what is BESIDE decides: a
+    sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # folder named loadout above a checkout is a person's own
+    import settings_merge  # noqa: E402                                              # (the tool failed there on every run; attack round 10)
     sys.path.insert(0, str(settings_merge.find_piece("index.trigram")))
 sys.path.insert(0, str(HERE))
 import trigram_index  # noqa: E402  its trigrams() and flat(): one definition of what a trigram is

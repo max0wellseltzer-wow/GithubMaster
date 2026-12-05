@@ -113,6 +113,11 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    is called done, time it ONCE on 1,000,000 characters: a square hides at 20,000 (one took 0.03 s there and 22.7 s
    on 280,000). A case must not be able to hurt the machine when it FAILS: no read of a device that never ends, no
    loop sized by the bound under test; a call that may never return is run in a child process with a time limit.
+   Timing each pattern is not enough: a LIBRARY call is a loop too (shlex.split builds a word one character at a
+   time: 16 s for one word of 1,000,000 characters, two rounds after every pattern was timed). So time each FUNCTION
+   that takes text of any size, on a written list of shapes (one long word, a run of each special character, an
+   opener that is never closed), at 100,000 and at 400,000 characters, and fail on GROWTH: over 0.3 s and over 8
+   times the short one. Growth is true on a busy machine; a number of seconds is not.
 5. Silence must be proven. Code that decides to do nothing instead of asking a slower, surer path may rely only on
    bytes it reads again each time; anything else it trusts (a stored verdict, a file's size or time) is a defect.
    A PLACE is trusted no more than a size: where a state file lives (the git folder) is found again each time, for it
@@ -188,7 +193,13 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    whose remote url or branch name held it; git reads a KEY of that name, and the key's grammar is the rule).
    (g) Checked here, checked there: a check is run where the change will LAND before it is called green. The
    duplicate-name check reads the repo's graph where one exists; the main checkout has one and a worktree has
-   none, so a helper inside a selftest that shared a name passed the commit and stopped the merge.`
+   none, so a helper inside a selftest that shared a name passed the commit and stopped the merge.
+   (h) A piece does not ask what another piece will do: it carries what it needs, and the join is made where both
+   records are read. The card hook asked the reflex's own file whether the prompt would be answered by code; it ran
+   whatever file had that name, it could not ask the toll, and it would have had to ask every hook that can block a
+   prompt. The card now carries a mark of its own prompt, and the reader counts it only against that prompt.
+   (i) What stands BESIDE an installed file decides what it loads, never the name of a folder above it: the folders
+   above a checkout are a person's own (one named loadout stopped a hook on every prompt).`
 
 const CENSUS = {
   type: 'object',

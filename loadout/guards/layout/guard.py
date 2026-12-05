@@ -40,7 +40,6 @@ allows the tool call or refuses it, because a printed warning is not a protectio
 
 from __future__ import annotations
 
-import bisect
 import fnmatch
 import json
 import os
@@ -313,7 +312,7 @@ def start() -> int:
 # as three commands - and a guard that fires on a commit message teaches a session to
 # work around it.
 
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*['\"]?(\w+)['\"]?")      # never a here-string (<<<) (attack round 10)
 SPLIT = re.compile(r"\|\||&&|[;|\n]")
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd"}
 TAKES_LAST = {"cp", "mv", "install"}
@@ -323,48 +322,65 @@ DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
 OPAQUE = {"patch", "dd"}
 OPAQUE_GIT = {"apply", "checkout-index"}
 NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
+SAME_LINE_WORD = re.compile(r"[^\S\n]*(\w+)[^\S\n]*(?=\n|\Z)")   # the rest of a line that is one word (attack round 10)
 
 
 def strip_heredocs(command: str) -> str:
     """Drop heredoc operators and their bodies.
 
     A commit message is not a command, and used to parse as seven. The operator goes with
-    the body: keeping it meant the next pass matched the same marker, forever. The text is
-    split into lines once and walked once. Splitting what was left again for each heredoc
-    held the guard 13 s on a command of 240,000 characters with 20,000 heredocs.
+    the body: keeping it meant the next pass matched the same marker, forever. One pass: the
+    last line that is each word is found once, so an operator with no closing line costs
+    nothing. Splitting what was left again for each heredoc held the guard 13 s on a command
+    of 240,000 characters with 20,000 heredocs.
+
+    Attack round 10: a here-string (`<<<`) is no heredoc, and neither is an operator whose word
+    is on no line after it: nothing is dropped there. The old code dropped every line after such
+    an operator, so `cat <<< hi` and then `git mv` hid the move from the guard. A word on the rest
+    of the operator's own line closes it, with an empty body, as it always did.
     """
-    found = HEREDOC.search(command)
-    if not found:
-        return command
-    kept = [command[: found.start()], NL]          # the << operator goes too, or we re-match
-    lines = command[found.end():].splitlines()
-    ends = next((n for n, line in enumerate(lines) if line.strip() == found.group(1)), None)
-    lines = [] if ends is None else lines[ends + 1:]
-    text, starts = NL.join(lines), [0]
-    for line in lines[:-1]:
-        starts.append(starts[-1] + len(line) + 1)
-    at, end = 0, len(text)
+    size = len(command)
+    ends, last, start = [], {}, 0           # where each line ends; where the last line that is each word starts
+    for line in command.split(NL):
+        last[line.strip()] = start
+        start += len(line) + 1
+        ends.append(start - 1)              # the last line's entry is the end of the text: no newline after it
+    kept, at, cursor, taken = [], 0, 0, False
     while True:
-        found = HEREDOC.search(text, at, end)
+        found = HEREDOC.search(command, at)
         if not found:
-            return "".join(kept) + text[at:end]
-        kept += [text[at: found.start()], NL]
-        if found.end() < end and text[end - 1] == NL:
-            end -= 1                                # an empty last line does not come back from a split
-            lines.pop()
-            starts.pop()
-        row = bisect.bisect_right(starts, found.end()) - 1
-        rest = text[found.end(): starts[row] + len(lines[row])]
-        ends = row if rest.strip() == found.group(1) else next(
-            (n for n in range(row + 1, len(lines)) if lines[n].strip() == found.group(1)), None)
-        if ends is None or ends + 1 == len(lines):
-            return "".join(kept)
-        at = starts[ends + 1]
+            tail = command[at:]
+            return "".join(kept) + (tail.rstrip(NL) if taken else tail)      # the old splitlines dropped these
+        word = found.group(1)
+        while ends[cursor] < found.end():
+            cursor += 1
+        rest_end = ends[cursor]             # the end of the operator's own line
+        rest = SAME_LINE_WORD.match(command, found.end())      # anchored: no copy of the rest of a long line
+        if rest and rest.group(1) == word:
+            kept += [command[at:found.start()], NL]
+            taken, at = True, min(size, rest_end + 1)
+            continue
+        if last.get(word, -1) <= rest_end:  # no line after the operator is the word alone: no heredoc
+            kept.append(command[at:found.end()])
+            at = found.end()
+            continue
+        close = rest_end + 1                # the first line that is the word; last[word] is one, so this finds it
+        while True:
+            stop = command.find(NL, close)
+            stop = size if stop < 0 else stop
+            if command[close:stop].strip() == word or stop == size:
+                break
+            close = stop + 1
+        kept += [command[at:found.start()], NL]
+        taken, at = True, min(size, stop + 1)
 
 
 def tokens(segment: str) -> list:
     """Shell-aware split. shlex unquotes, so a quoted redirect target survives and a
-    quoted sentence stays one token - which can never start a command."""
+    quoted sentence stays one token - which can never start a command.
+    shlex builds a word one character at a time: one word of 400,000 characters takes 2 s here (measured in attack
+    round 10's fixes). hookkit.shell_words is the one-pass splitter with the same answers; this file is installed
+    alone, so it cannot call it, and a copy here is a twin only the owner allows (config/twins-allowed.txt)."""
     try:
         return shlex.split(segment, posix=True)
     except ValueError:
@@ -588,29 +604,50 @@ def selftest() -> int:
             'a \nc \ne',
         'x <<\nE\nbody\nE\ny':
             'x \ny',
-        'x <<E\nnever closed':
-            'x \n',
+        'x <<E\nnever closed':                  # no closing line: no heredoc, and nothing after it is hidden (round 10)
+            'x <<E\nnever closed',
         'no heredoc here\n':
             'no heredoc here\n',
         'a <<A\nA\n\n\nb <<B\nB\n\nc <<A\nA\n\n':
             'a \n\n\nb \n\nc \n',
         'a <<A b <<B\nA\nB\nc':
             'a \nB\nc',
-        'a <<A\r\nx\r\nA\r\nb\r\nc <<B\r\nB\r\nd':
-            'a \nb\nc \nd',
+        'a <<A\r\nx\r\nA\r\nb\r\nc <<B\r\nB\r\nd':      # the text keeps its CRs now (the old splitlines dropped them)
+            'a \nb\r\nc \nd',
         'x <<E\nE\ny <<A A \nz':
             'x \ny \nz',
         'x <<E\nE\ny <<A\n A \nz <<B\nB':
             'x \ny \nz \n',
+        'cat <<< hi\ngit mv loadout/a loadout/b':      # a here-string is no heredoc (attack round 10)
+            'cat <<< hi\ngit mv loadout/a loadout/b',
+        'cat <<< hi\nx\nhi\ngit mv loadout/a loadout/b':
+            'cat <<< hi\nx\nhi\ngit mv loadout/a loadout/b',
+        'cat <<E\nnever closed\ngit mv loadout/a loadout/b':
+            'cat <<E\nnever closed\ngit mv loadout/a loadout/b',
+        'echo $((1 << n))\ncp a b':
+            'echo $((1 << n))\ncp a b',
     }
     for command, want in stripped.items():       # what the first version of strip_heredocs gave for each, written out
         expect("strip_heredocs " + repr(command), strip_heredocs(command), want)
     import time
-    for piece in () if problems else ("cat <<A" + NL + "x" + NL + "A" + NL, "A" + NL + "<<A ", "<<A" + NL + NL + NL):
+
+    def seconds(call):
         began = time.monotonic()
-        strip_heredocs(piece * (1_000_000 // len(piece)))
-        if time.monotonic() - began > 5:
-            problems.append("strip_heredocs took over 5 s on 1,000,000 characters of " + repr(piece))
+        call()
+        return time.monotonic() - began
+    for call, piece in ((strip_heredocs, "cat <<A" + NL + "x" + NL + "A" + NL), (strip_heredocs, "A" + NL + "<<A "),
+                        (strip_heredocs, "<<A" + NL + NL + NL), (strip_heredocs, "<<A" + NL), (strip_heredocs, "<<A "),
+                        (strip_heredocs, "<<A" + NL + "x" + NL)):
+        long_text = piece * (400_000 // len(piece))         # growth, not seconds (attack round 10): 400,000 against 100,000
+        took = seconds(lambda: call(long_text))
+        if took > 0.3:
+            short_text = piece * (100_000 // len(piece))
+            short = seconds(lambda: call(short_text))
+            if took > 8 * short:
+                took = min(took, seconds(lambda: call(long_text)))
+                if took > 0.3 and took > 8 * short:
+                    problems.append(f"{call.__name__} took {took:.2f} s on 400,000 characters of {piece[:12]!r} and "
+                                    f"{short:.3f} s on 100,000: the cost is not in step with the text")
     try:
         run("init", "-q")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
@@ -624,6 +661,8 @@ def selftest() -> int:
         (tmp / "config").mkdir()
         ROOT = tmp
         expect("git mv of a tracked file", names_refusal("git mv loadout/a.py loadout/z.py") is not None, True)
+        expect("a here-string does not hide a move", names_refusal("cat <<< hi\ngit mv loadout/a.py loadout/z.py") is not None, True)
+        expect("an unclosed heredoc does not hide a move", names_refusal("cat <<E\nx\ngit mv loadout/a.py loadout/z.py") is not None, True)
         expect("mv of a tracked file", names_refusal("mv workshop/w.py workshop/v.py") is not None, True)
         expect("rm -r refused", names_refusal("rm -r loadout/old") is not None, True)
         expect("rm -rf refused", names_refusal("rm -rf loadout/old") is not None, True)

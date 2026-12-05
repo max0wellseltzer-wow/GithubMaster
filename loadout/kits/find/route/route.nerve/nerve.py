@@ -50,7 +50,10 @@ What a workspace gets: nerve.py, reflex.py (from route.reflex) and hookkit.py in
 .claude/hooks/lace-nerve when rustc is on PATH (a `.claude/hooks/lace-nerve*` line in .gitignore keeps it and its
 table untracked: git ignores every new file named so there, and says so in that one line; install REMOVES only the
 names it writes itself, lace-nerve, lace-nerve.exe, lace-nerve.tab and the build's lace-nerve-new, each whole);
-ONE UserPromptSubmit hook that runs the program when it is there and the Python line when it is not;
+ONE UserPromptSubmit hook that runs the program when it is there and the Python line when it is not, or when the
+shell could not start it (it ends 126 or 127: another machine's build, a folder mounted noexec);
+where git does not ignore the program after that line (a person's own `!` line later in .gitignore) nothing is built
+and the Python line runs alone (asked of git, `check-ignore`, at install);
 the default .claude/reflexes.json when missing. It is wired INSTEAD of route.reflex: install refuses, before writing,
 where route.reflex's own hook is wired.
 
@@ -87,9 +90,15 @@ NEW = "lace-nerve-new" + (".exe" if os.name == "nt" else "")       # what rustc 
 PROGRAMS = ("lace-nerve", "lace-nerve.exe")       # the names the wired line could run: `[ -f lace-nerve ]` is true in Git Bash
                                                   # on Windows when lace-nerve.exe is there, and it then runs that file
 IGNORE = ".claude/hooks/lace-nerve*"
-LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if [ -f "$N" ] && [ -x "$N" ]; then "$N"; '   # -f: a folder passes -x
-        'else python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/nerve.py" --hook; fi')
-OLD_LINES = (LINE.replace('[ -f "$N" ] && ', ""),)     # every earlier spelling of LINE, whole: install.py rewrites these, nothing else
+# The wired line. -f: a folder passes -x. R: 126 and 127 are what a shell gives for a program it could not START (the
+# wrong machine's build, a folder mounted noexec, a loader that is missing); nothing has read the event then, so the
+# Python hook reads it. Without this such a program lost every phrase and every toll in silence (attack round 10).
+# The program itself ends 0 or with the Python hook's own code, never with those two.
+_PY = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/nerve.py" --hook'
+LINE = ('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; R=126; if [ -f "$N" ] && [ -x "$N" ]; then "$N"; R=$?; fi; '
+        'if [ "$R" -eq 126 ] || [ "$R" -eq 127 ]; then ' + _PY + '; else exit "$R"; fi')
+OLD_LINES = tuple('N="$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve"; if ' + test + '; then "$N"; else ' + _PY + "; fi"
+                  for test in ('[ -x "$N" ]', '[ -f "$N" ] && [ -x "$N" ]'))     # every earlier spelling of LINE, whole: install.py rewrites these, nothing else
 
 
 # ---------------------------------------------------------------- the table the native program reads
@@ -244,7 +253,9 @@ def compile_table(top: Path, dest: Path = HERE) -> bool:
     return True
 
 
-NO_TABLE = "its reflexes.json has a row whose fate hangs on more than that file's bytes"
+NO_TABLE = ("its reflexes.json is not one silence can be proven from: a row that is no git row, a row the reflex refuses, "
+            "or a file that is too big or no regular file")
+NOT_IGNORED = "git does not ignore the built program here (a later line of .gitignore brings it back), and it must never be tracked"
 TABLE_SAID = [""]                  # why the last compile_table() gave False
 BUILD_SAID = [""]                  # why the last build() gave None: a failed build must not look like "no rustc here"
 
@@ -1242,10 +1253,18 @@ def _wiring(base: Path) -> list:
     asked = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(w), "prompt": "what changed"})
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(w), "LACE_NERVE_PYTHON": sys.executable}
     line = LINE.replace("python -S -B", f'"{sys.executable}" -S -B')
-    for label, hide in (("as installed", False), ("with the program taken away", True)):
-        if hide:
+    for label, hide in (("as installed", ""), ("with a program that cannot start", "#!/no/such/interpreter\n"), ("with a program that is no program", "\x7fELF"),
+                        ("with a program that ends 126 by itself", "#!/bin/sh\nexit 126\n"), ("with the program taken away", None)):
+        if hide is None:
             (w / ".claude" / "hooks" / PROGRAM).unlink(missing_ok=True)
+        elif hide and os.name == "nt":
+            continue                                     # what cannot start is another matter on Windows: only Linux and macOS are tried
+        elif hide:
+            (w / ".claude" / "hooks" / PROGRAM).unlink(missing_ok=True)
+            (w / ".claude" / "hooks" / PROGRAM).write_text(hide, encoding="latin-1")
+            (w / ".claude" / "hooks" / PROGRAM).chmod(0o755)
         done = subprocess.run(["sh", "-c", line], input=asked, capture_output=True, text=True, cwd=str(w), env=env, timeout=120)
+        bad += [f"the wired line, {label}, ended {done.returncode}"] * (done.returncode != 0)
         try:
             out = json.loads(done.stdout)
         except ValueError:
@@ -1464,13 +1483,16 @@ def _wiring(base: Path) -> list:
     mod.install(near)
     groups = json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"]
     bad += [f"a hook named my_reflex.py: {len(groups)} groups after install, wanted its own and the one line"] * (len(groups) != 2)
-    old = LINE.replace('[ -f "$N" ] && ', "")            # the line as it was first written: replaced, not joined
-    settings = json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    settings["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["command"] = old
-    (near / ".claude" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
-    mod.install(near)
-    commands = [h["command"] for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"] for h in g["hooks"]]
-    bad += [f"an earlier spelling of the line was left beside the new one: {commands}"] * (commands != ["python -B my_reflex.py", LINE])
+    bad += [f"the earlier spellings of the line are not the two that were ever written: {OLD_LINES}"] * (
+        len(set(OLD_LINES)) != 2 or LINE in OLD_LINES or not all(old.endswith('--hook; fi') and old.startswith('N="$CLAUDE') for old in OLD_LINES)
+        or sum('[ -f "$N" ]' in old for old in OLD_LINES) != 1)
+    for old in OLD_LINES:                                # each line as it was once written: replaced, not joined
+        settings = json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        settings["hooks"]["UserPromptSubmit"][-1]["hooks"][0]["command"] = old
+        (near / ".claude" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+        mod.install(near)
+        commands = [h["command"] for g in json.loads((near / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["UserPromptSubmit"] for h in g["hooks"]]
+        bad += [f"an earlier spelling of the line was left beside the new one: {commands}"] * (commands != ["python -B my_reflex.py", LINE])
     # round 7: the install touches its own line only. A hook that merely mentions the program is someone else's; a
     # tuned time limit and the hook's place in the list are kept; an old and a new spelling together leave one.
     wrapper = 'sh -c \'"$CLAUDE_PROJECT_DIR/.claude/hooks/lace-nerve" --trace\''
@@ -1518,6 +1540,24 @@ def _wiring(base: Path) -> list:
     bad += [f"install after the ls row was taken out built {made}, and {plain_built} in a plain checkout: {sys.modules.get('nerve', sys.modules[__name__]).BUILD_SAID[0]!r}"] * (
         (made is None) != (plain_built is None))
     bad += ["install after the ls row was taken out built the program with no table"] * (made is not None and not (rows / ".claude" / "hooks" / TAB).is_file())
+    huge = _repo(base / "rows-huge")             # a table over the reflex's bound (70,000 spaces): refused, and the reason given is true of it
+    (huge / ".claude").mkdir(exist_ok=True)
+    (huge / reflex.TABLE).write_text(" " * 70_000, encoding="utf-8")
+    made = mod.install(huge)
+    said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]
+    bad += [f"install over a reflexes.json of 70,000 bytes built {made}, said {said!r}"] * (
+        made is not None or (not unfit(huge) and (said != NO_TABLE or "too big" not in said or "no git row" not in said)))
+    shown = _repo(base / "shown")                # a person's own line after ours brings the program back into git's sight
+    (shown / ".gitignore").write_text(IGNORE + "\n!" + IGNORE + "\n", encoding="utf-8")
+    made = mod.install(shown)
+    said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]
+    status = kit.git(shown, "status", "--porcelain", "--untracked-files=all")
+    bad += [f"install built the program where git does not ignore it: {made}, said {said!r}, git status {status!r}"] * (
+        made is not None or (not unfit(shown) and said != NOT_IGNORED) or any(x.name in PROGRAMS for x in (shown / ".claude" / "hooks").iterdir()))
+    bad += ["where the program is not built, the Python line was not wired"] * (LINE not in (shown / ".claude" / "settings.json").read_text(encoding="utf-8").replace('\\"', '"'))
+    (shown / ".gitignore").write_text(IGNORE + "\n", encoding="utf-8")
+    made = mod.install(shown)                    # the line taken out and installed again: built wherever a plain checkout is
+    bad += [f"install after the `!` line was taken out built {made}, and {plain_built} in a plain checkout"] * ((made is None) != (plain_built is None))
     config = sure / ".git" / "config"
     was = config.read_bytes()
     for label, change in (("core.worktree", lambda: kit.git(sure, "config", "core.worktree", str(sure / "inner"))),

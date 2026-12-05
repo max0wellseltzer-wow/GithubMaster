@@ -29,7 +29,6 @@ import io
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -152,13 +151,17 @@ def home(top) -> Path:
 
 
 def own_home(top) -> Path:
-    """home(top) as a place state may be kept in; OSError where it is a LINK. Git names its own folder with every link
-    resolved. The fallback is not git's: an unpacked archive can carry `.claude` as a link to a folder outside, and a
-    state file or the error file was then written out there (attack round 7; state_bytes and put guard a file's own
-    name, not the folder it is in). Where the folder is a link there is no state: nothing is read, nothing written."""
+    """home(top) as a place state may be kept in; OSError where it is a LINK, or where its folder is missing: a hook
+    makes `.claude` in a checkout that exists and nowhere else (attack round 10: an event whose cwd did not exist made
+    the folders above it). Git names its own folder with every link resolved, so where .git itself is a link, the
+    folder it points to is the checkout's git folder and state goes there. The fallback is not git's: an unpacked
+    archive can carry `.claude` as a link to a folder outside, and a state file or the error file was then written
+    out there (attack round 7; state_bytes and put guard a file's own name, not the folder it is in)."""
     where = home(top)
     if where.is_symlink():
         raise OSError(f"{where} is a link: state is kept only in a folder of the checkout's own")
+    if not where.parent.is_dir():
+        raise OSError(f"{where.parent} is not a folder: no state is made outside a checkout that exists")
     return where
 
 
@@ -171,14 +174,18 @@ def exclude(top, rel: str) -> None:
     list holding `# caf\xe9` in another encoding raised an error run() swallowed on every event; attack round 8);
     written whole under a new name and moved into place, never where it lies (a second name, a hard link, of a file
     elsewhere is left as it was); and nothing is added where the name holds a link, a folder, a pipe or more than
-    MAX_STATE bytes. Never raises."""
+    MAX_STATE bytes. The name is looked at before git is asked, since git reads the list and a pipe there held it for
+    60 s (attack round 10). Never raises."""
+    import stat
     try:
-        if git(top, "check-ignore", rel).strip():
-            return
         where = git(top, "rev-parse", "--git-path", "info/exclude").strip()
         if not where:
             return
         path = Path(where) if Path(where).is_absolute() else Path(top) / where
+        if os.path.lexists(path) and not stat.S_ISREG(os.lstat(path).st_mode):
+            return                                       # a link, a folder or a pipe: left alone, and git is not asked
+        if git(top, "check-ignore", rel).strip():
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
         old = state_bytes(path) if os.path.lexists(path) else b""
         if old is None:
@@ -253,6 +260,22 @@ def load(top, name: str, default=None):
 
 def save(top, name: str, value) -> None:
     put(own_home(top) / name, json.dumps(value, indent=1))
+
+
+# A path as TEXT that every system reads as the same file below a folder: `.` alone, or names joined by single `/`,
+# each made of letters, digits and . _ @ + , = - and not ending in a dot (Windows drops a final dot: `billing.py.` is
+# billing.py there). So no `..`, no leading `/`, no backslash, drive or colon, no `~`, no space.
+PLAIN_PATH = re.compile(r"\.|{0}(?:/{0})*".format(r"[A-Za-z0-9._@+,=-]*[A-Za-z0-9_@+,=-]"))
+# What Windows reads as a device, whatever follows the first dot: `nul`, `con.txt`, `a/lpt1.py` are no files there.
+DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?", re.I)
+
+
+def plainly_written(name) -> bool:
+    """Whether `name` is a path no system reads two ways (PLAIN_PATH matched whole, no part a DEVICE word). ONE rule for
+    every piece that hands a name from a file to a command or to the model: route.reflex wrote it, route.focus had a
+    looser one of its own that took `billing.py.` and `con.txt` (attack round 10), and nerve.rs plain_path is its
+    port (the name differs here because no two files may define one name). It says nothing about where the name leads: a plain name can still be a link out, which the caller resolves."""
+    return isinstance(name, str) and bool(PLAIN_PATH.fullmatch(name)) and not any(DEVICE.fullmatch(part) for part in name.split("/"))
 
 
 def context(name: str, text: str) -> dict:
@@ -371,8 +394,11 @@ def command(ev: dict) -> str:
 
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHELL_TOOLS = ("Bash", "PowerShell")
-_HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*['\"]?(\w+)['\"]?")     # never a here-string (<<<) (attack round 10)
 _SPLIT = re.compile(r"\|\||&&|[;|\n]")
+_PLAIN_RUN = re.compile(r"[^ \t\r\n'\"\\]+")          # characters that go into a word as they are
+_BLANKS = re.compile(r"[ \t\r\n]+")                   # what separates words, as shlex takes it
+_IN_DOUBLE = re.compile(r"[\"\\]")                    # where a double-quoted run stops (attack round 10)
 _NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
 _TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 _ALL_PLAIN = {"touch", "tee"}
@@ -435,29 +461,99 @@ def tool_uses(rows: list):
 
 def heredocs(command: str) -> tuple:
     """(the command with every heredoc body taken out, the bodies). The operator and its word are taken out too, the
-    rest of its line is kept, the body runs to the first line that is the word alone (to the end where there is
-    none), and the search goes on after that line. One pass over the command: it used to build the whole text again
-    for each heredoc, so 20,000 of them (160,000 characters) in one transcript row held every hook that reads the
-    transcript for 13 s (attack round 9)."""
-    kept, bodies, at, size = [], [], 0, len(command)
+    rest of its line is kept, the body runs to the first line that is the word alone, and the search goes on after
+    that line. An operator with no such line after it is no heredoc (attack round 10: `cat <<< hi` and a shift such
+    as `1 << n` were taken for one, and every line after them was taken for its body, so the writes there were not
+    seen): nothing is taken out there, and the search goes on after the operator. One pass: the last line that is
+    each word is found once, so an operator with no closing line costs nothing and each body is read once. It built
+    the whole text again for each heredoc, so 20,000 of them (160,000 characters) in one transcript row held every
+    hook that reads the transcript for 13 s (attack round 9)."""
+    size = len(command)
+    ends, last, start = [], {}, 0       # where each line ends, and where the last line that is each word starts
+    for line in command.split("\n"):
+        last[line.strip()] = start
+        start += len(line) + 1
+        ends.append(start - 1)          # the last line's entry is the end of the text: no newline after it
+    kept, bodies, at, cursor = [], [], 0, 0
     while True:
         found = _HEREDOC.search(command, at)
         if not found:
             kept.append(command[at:])
             return "".join(kept), bodies
-        line_end = command.find("\n", found.end())
-        kept.append(command[at:found.start()] + command[found.end():size if line_end == -1 else line_end] + "\n")
-        begin = at = size if line_end == -1 else line_end + 1
-        while at < size:                                  # line by line, each read once
-            line_end = command.find("\n", at)
-            stop = size if line_end == -1 else line_end
-            if command[at:stop].strip() == found.group(1):
-                bodies.append(command[begin:max(begin, at - 1)])
-                at = min(size, stop + 1)
+        word = found.group(1)
+        while ends[cursor] < found.end():   # the searches only move on, so the cursor does too
+            cursor += 1
+        line_end = ends[cursor]
+        begin = line_end + 1
+        if last.get(word, -1) < begin:      # no line after the operator is the word alone: no heredoc
+            kept.append(command[at:found.end()])
+            at = found.end()
+            continue
+        kept.append(command[at:found.start()] + command[found.end():line_end] + "\n")
+        close = begin                       # the first line that is the word; last[word] is one, so this finds it
+        while True:
+            stop = command.find("\n", close)
+            stop = size if stop < 0 else stop
+            if command[close:stop].strip() == word or stop == size:     # the text's end always ends the search
                 break
-            at = min(size, stop + 1) if line_end != -1 else size
+            close = stop + 1
+        bodies.append(command[begin:max(begin, close - 1)])
+        at = min(size, stop + 1)
+
+
+def shell_words(text: str) -> list:
+    """shlex.split(text, posix=True), in one pass: the same words, and ValueError exactly where shlex raises it. shlex
+    builds each word one character at a time, and one word of 1,000,000 characters took 16 s (attack round 10), so
+    runs of plain characters are taken whole. The rules are shlex's: space, tab, CR and LF separate words; a single
+    quote runs to the next single quote, nothing escaped inside; a double quote runs to the next unescaped double
+    quote, where a backslash before a double quote or a backslash gives that character alone and before anything else
+    gives the backslash and the character; outside quotes a backslash gives the next character alone, a newline too;
+    an empty quoted string is a word; a backslash at the very end, and a quote never closed, raise ValueError."""
+    words, parts, at, size = [], None, 0, len(text)     # parts: the pieces of the word being read, None between words
+    while at < size:
+        char = text[at]
+        if char in " \t\r\n":
+            at = _BLANKS.match(text, at).end()
+            if parts is not None:
+                words.append("".join(parts))
+                parts = None
+            continue
+        if parts is None:
+            parts = []
+        if char == "'":
+            close = text.find("'", at + 1)
+            if close < 0:
+                raise ValueError("No closing quotation")
+            parts.append(text[at + 1:close])
+            at = close + 1
+        elif char == '"':
+            at += 1
+            while True:
+                stop = _IN_DOUBLE.search(text, at)
+                if stop is None:
+                    raise ValueError("No closing quotation")
+                parts.append(text[at:stop.start()])
+                at = stop.start()
+                if text[at] == '"':
+                    at += 1
+                    break
+                if at + 1 >= size:
+                    raise ValueError("No escaped character")
+                after = text[at + 1]
+                parts.append(after if after in "\"\\" else "\\" + after)
+                at += 2
+        elif char == "\\":
+            if at + 1 >= size:
+                raise ValueError("No escaped character")
+            parts.append(text[at + 1])
+            at += 2
         else:
-            bodies.append(command[begin:])
+            run = _PLAIN_RUN.match(text, at).end()
+            parts.append(text[at:run])
+            at = run
+    if parts is not None:
+        words.append("".join(parts))
+    return words
 
 
 def shell_writes(command: str) -> list:
@@ -467,7 +563,7 @@ def shell_writes(command: str) -> list:
     found = []
     for segment in _SPLIT.split(body.replace(">|", ">")):
         try:
-            words = shlex.split(segment.strip(), posix=True)
+            words = shell_words(segment.strip())
         except ValueError:
             words = segment.split()
         if not words:
@@ -564,9 +660,9 @@ def _plain_from_person(text: str) -> str:
 
 
 def _person_cases() -> list:
-    """from_person: the cases by hand, 6,000 random prompts against the plain definition, and the cost."""
+    """from_person: the cases by hand, 6,000 random prompts against the plain definition (the heavy prompts are timed
+    in timed_child, in a child process with a time limit)."""
     import random
-    import time
     bad = []
     by_hand = {"": "", "fix the parser": "fix the parser", "<wake>x</wake>": "", "a<wake r='1'>x</wake>b": "ab",
                "<wakeup>x</wakeful>": "<wakeup>x</wakeful>", "<wakeup>x</wake>": "", "<wake>never closed": "",
@@ -598,26 +694,25 @@ def _person_cases() -> list:
             bad.append(f"from_person differs from its plain definition on {text!r}: {from_person(text)!r}, "
                        f"plain {_plain_from_person(text)!r}")
             break
-    heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
-             "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
-    began = time.monotonic()
-    sizes = [len(from_person(text)) for text in heavy]
-    took = time.monotonic() - began
-    bad += [f"from_person took {took:.1f} s on four prompts of up to 1.3 MB: its cost is not in step with the text"] * (took > 5)
-    bad += [f"the four heavy prompts left {sizes}, not [240000, 0, 0, 149997]"] * (sizes != [240_000, 0, 0, 149_997])
     return bad
 
 
 def _shell_cases() -> list:
-    """heredocs, py_writes and shell_writes: what they give, and that their cost is in step with the command (a
-    transcript row can hold a command of any size, and every hook that reads the transcript reads it)."""
-    import time
+    """heredocs, py_writes and shell_writes: what they give on short texts. Their cost on large ones is timed in
+    timed_child, in a child process with a time limit (a transcript row can hold a command of any size)."""
     bad = []
     for command, want in (("cat <<EOF > a.txt\nbody 1\nbody 2\nEOF\necho done > b.txt\n", ("cat  > a.txt\necho done > b.txt\n", ["body 1\nbody 2"])),
-                          ("cat <<-'A'\n\tx\n  A  \ny", ("cat \ny", ["\tx"])), ("a <<A\nA\nb", ("a \nb", [""])), ("a <<A", ("a \n", [""])),
-                          ("a <<A\nnever closed\nmore", ("a \n", ["never closed\nmore"])), ("a <<A b <<B\n1\nA\n2\nB\n", ("a  b <<B\n2\nB\n", ["1"])),
+                          ("cat <<-'A'\n\tx\n  A  \ny", ("cat \ny", ["\tx"])), ("a <<A\nA\nb", ("a \nb", [""])),
+                          ("a <<A", ("a <<A", [])),                                     # no closing line: no heredoc (round 10)
+                          ("a <<A\nnever closed\nmore", ("a <<A\nnever closed\nmore", [])),
+                          ("a <<A b <<B\n1\nA\n2\nB\n", ("a  b <<B\n2\nB\n", ["1"])),
                           ("x <<A\n1\nA\ny <<B\n2\nB\nz", ("x \ny \nz", ["1", "2"])), ("no heredoc here < a", ("no heredoc here < a", [])),
-                          ("a <<\n\nA\nbody\nA\n", ("a \n", ["body"])), ("", ("", []))):
+                          ("a <<\n\nA\nbody\nA\n", ("a \n", ["body"])), ("", ("", [])),
+                          ("cat <<< hi\necho x > out.txt\n", ("cat <<< hi\necho x > out.txt\n", [])),      # a here-string (round 10)
+                          ("a <<<'x'\nb <<A\nA\n", ("a <<<'x'\nb \n", [""])),
+                          ("cat <<< hi\necho x > out.txt\nhi\n", ("cat <<< hi\necho x > out.txt\nhi\n", [])),   # a closing line too
+                          ("echo $((1 << n))\ncp a b\n", ("echo $((1 << n))\ncp a b\n", [])),           # a shift (round 10)
+                          ("python -c 'print(1<<3)'\necho x > out.txt\n", ("python -c 'print(1<<3)'\necho x > out.txt\n", []))):
         got = heredocs(command)
         bad += [f"heredocs({command!r}) gave {got!r}, wanted {want!r}"] * (got != want)
     for code, want in (("open('f', 'w')", True), ('open(f,"a")', True), ("open(f,\t'x')", True), ("open(f, 'r')", False), ("open(f)", False), ("open(f), 'w'", False),
@@ -626,16 +721,10 @@ def _shell_cases() -> list:
         bad += [f"py_writes({code!r}) is {py_writes(code)}, wanted {want}"] * (py_writes(code) is not want)
     bad += [f"shell_writes of a heredoc, a redirect and a python one-liner gave {shell_writes(c)!r}"
             for c in ("cat <<EOF > a.txt\nx > not-a-file\nEOF\npython -c \"open('f', 'w')\" && echo hi >> b.txt",) if shell_writes(c) != ["a.txt", "(python)", "b.txt"]]
-    heavy = (("20,000 heredocs", lambda: heredocs("<<A\nx\nA\n" * 20_000)), ("125,000 heredocs", lambda: heredocs("<<A\nx\nA\n" * 125_000)),
-             ("a heredoc never closed and 500,000 lines", lambda: heredocs("<<A\n" + "x\n" * 500_000)), ("500,000 times <<", lambda: heredocs("<<" * 500_000)),
-             ("40,000 times open(x,", lambda: py_writes("open(x," * 40_000)), ("200,000 times open(", lambda: py_writes("open(" * 200_000)),
-             ("open( and 500,000 commas", lambda: py_writes("open(" + ", " * 500_000)), ("shell_writes of 20,000 heredocs", lambda: shell_writes("<<A\nx\nA\n" * 20_000)),
-             ("shell_writes of python and 40,000 times open(x,", lambda: shell_writes("python " + "open(x," * 40_000)))
-    for label, run in heavy:                              # each is under 0.2 s when the cost is in step; the old code took 13 s to minutes
-        began = time.monotonic()
-        run()
-        took = time.monotonic() - began
-        bad += [f"{label} took {took:.1f} s: the cost is not in step with the command"] * (took > 5)
+    for command, want in (("cat <<< hi\necho x > out.txt\n", ["out.txt"]), ("cat <<< hi\necho x > out.txt\nhi\n", ["out.txt"]),
+                          ("echo $((1 << n))\ncp a b\n", ["b"]),
+                          ("python -c 'print(1<<3)'\necho x > out.txt\n", ["out.txt"])):
+        bad += [f"shell_writes({command!r}) gave {shell_writes(command)!r}, wanted {want!r}"] * (shell_writes(command) != want)
     return bad
 
 
@@ -696,6 +785,8 @@ def _state_cases(top: Path) -> list:
     size = (where / "big.json").stat().st_size
     bad += ["a state file of exactly the bound was not read"] * (state_bytes(where / "big.json", size) is None)
     bad += ["a state file one byte over the bound was read"] * (state_bytes(where / "big.json", size - 1) is not None)
+    bad += [f"MAX_STATE is {MAX_STATE}, not 16 MiB: the bound is pinned by its written number (attack round 10)"] * (
+        MAX_STATE != 16 * 1024 * 1024)
     import tracemalloc
     with open(where / "vast.json", "wb") as out:          # 64 MB (a hole where the system has them): refused after the bound and
         out.seek(64 * 1024 * 1024)                        # one byte were read, not after the whole file was
@@ -812,6 +903,17 @@ def _state_cases(top: Path) -> list:
         bad += ["a pipe at a state file's name was read"] * (soon("load of a pipe", lambda: load(top, "pipe.json", {"d": 1})) != {"d": 1})
         soon("save over a pipe", lambda: save(top, "pipe.json", {"new": 2}))
         bad += ["save did not replace a pipe at the state file's name"] * (load(top, "pipe.json") != {"new": 2})
+    base = Path(tempfile.mkdtemp())                       # a checkout whose folder does not exist: nothing is made (attack round 10)
+    missing = base / "gone" / "checkout"
+    swallowed({"cwd": str(missing), "hook_event_name": "Stop"}, ValueError("no folder"))
+    try:
+        save(missing, "state.json", {"x": 1})
+        refused = False
+    except OSError:
+        refused = True
+    bad += ["state was made for a checkout whose folder does not exist"] * ((base / "gone").exists() or not refused
+                                                                          or load(missing, "state.json") != {})
+    shutil.rmtree(base, ignore_errors=True)
     left = sorted(x.name for x in where.iterdir() if x.name.endswith(".tmp"))
     return bad + [f"a temporary file was left in the state folder: {left}"] * bool(left)
 
@@ -832,6 +934,19 @@ def _exclude_cases() -> list:
         bad += [f"exclude() left a file beside the list: {sorted(x.name for x in listed.parent.iterdir())}"] * (
             [x.name for x in listed.parent.iterdir()] != ["exclude"])
         listed.unlink()
+        if hasattr(os, "mkfifo"):                        # a pipe where the list goes: git would wait on it (attack round 10)
+            os.mkfifo(listed)
+            code = "import sys; sys.path.insert(0, sys.argv[1]); import hookkit, pathlib; hookkit.exclude(pathlib.Path(sys.argv[2]), 'piped/')"
+            try:                                         # in a child with a time limit: the child can wait, the selftest cannot
+                subprocess.run([sys.executable, "-I", "-B", "-c", code, str(KITS), str(top)], capture_output=True,
+                               timeout=20, stdin=subprocess.DEVNULL)
+            except subprocess.TimeoutExpired:
+                bad.append("exclude() waited on a pipe where its list goes")
+                try:                                     # a git that waits on the pipe is released by a writer
+                    os.close(os.open(listed, os.O_WRONLY | os.O_NONBLOCK))
+                except OSError:
+                    pass
+            listed.unlink(missing_ok=True)
         exclude(top, "made/")                            # no list yet: made
         bad += ["exclude() did not make a list where there was none"] * (not listed.is_file() or listed.read_bytes() != b"made/\n")
         theirs = out / "theirs.txt"
@@ -867,6 +982,126 @@ def _exclude_cases() -> list:
     return bad
 
 
+def _words_cases() -> list:
+    """shell_words against shlex.split (attack round 10): every text of up to 6 characters made of a letter, a space,
+    a single quote, a double quote, a backslash, a newline and a `>`: the same words, or both raise ValueError. Then
+    the classes the seven do not reach (tab, CR, form feed, vertical tab) and some quoting by hand."""
+    import itertools
+    import shlex
+    bad = []
+    for size in range(7):
+        for pick in itertools.product(["a", " ", "'", '"', "\\", "\n", ">"], repeat=size):
+            text = "".join(pick)
+            try:
+                want = shlex.split(text, posix=True)
+            except ValueError:
+                want = None
+            try:
+                got = shell_words(text)
+            except ValueError:
+                got = None
+            if got != want:
+                bad.append(f"shell_words({text!r}) gave {got!r}, shlex.split gave {want!r}")
+                if len(bad) >= 5:
+                    return bad
+    for text, want in (("a\tb\rc", ["a", "b", "c"]), ("a\x0cb", ["a\x0cb"]), ("a\x0bb", ["a\x0bb"]),
+                       ("'' a", ["", "a"]), ('"a\\"b\\\\c\\d"', ['a"b\\c\\d']), ("a\\ b", ["a b"]), ("'a\\'", ["a\\"]),
+                       ("x\\\ny", ["x\ny"]), ("a\"b'", None)):
+        try:
+            got = shell_words(text)
+        except ValueError:
+            got = None
+        bad += [f"shell_words({text!r}) gave {got!r}, wanted {want!r}"] * (got != want)
+    return bad
+
+
+TIMED_LIMIT = 60       # seconds the timed cases may take in all (attack round 10): a call still running then is reported
+
+
+def timed_child() -> None:
+    """The timed cases of the selftest, run by _timed_cases in a child process (attack round 10): the heavy prompts of
+    from_person, the heavy texts of the shell functions, and the growth table, in which each function that takes text
+    of any size is run on each shape at 100,000 and at 400,000 characters. A call fails when the long one takes over
+    0.3 s and more than 8 times the short one; the smaller of two timings of the long call counts, so a pause of the
+    machine is not a failure. Prints "start <label>" before each timed call and "bad: <problem>" for each problem."""
+    import time
+
+    def mark(label):
+        print("start " + label, flush=True)
+
+    def timed(run):
+        began = time.monotonic()
+        run()
+        return time.monotonic() - began
+
+    mark("from_person heavy prompts")
+    heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
+             "<wa" * 50_000 + "<wake>x</wake>" + "ke>" * 50_000 + "</wake>"]
+    sizes = []
+    took = timed(lambda: sizes.extend(len(from_person(text)) for text in heavy))
+    if took > 5:
+        print(f"bad: from_person took {took:.1f} s on four prompts of up to 1.3 MB: its cost is not in step with the text")
+    if sizes != [240_000, 0, 0, 149_997]:
+        print(f"bad: the four heavy prompts left {sizes}, not [240000, 0, 0, 149997]")
+    shell_heavy = (("20,000 heredocs", lambda: heredocs("<<A\nx\nA\n" * 20_000)), ("125,000 heredocs", lambda: heredocs("<<A\nx\nA\n" * 125_000)),
+                   ("a heredoc never closed and 500,000 lines", lambda: heredocs("<<A\n" + "x\n" * 500_000)),
+                   ("500,000 times <<", lambda: heredocs("<<" * 500_000)),
+                   ("40,000 times open(x,", lambda: py_writes("open(x," * 40_000)), ("200,000 times open(", lambda: py_writes("open(" * 200_000)),
+                   ("open( and 500,000 commas", lambda: py_writes("open(" + ", " * 500_000)),
+                   ("shell_writes of 20,000 heredocs", lambda: shell_writes("<<A\nx\nA\n" * 20_000)),
+                   ("shell_writes of python and 40,000 times open(x,", lambda: shell_writes("python " + "open(x," * 40_000)))
+    for label, run in shell_heavy:                        # each is under 0.2 s when the cost is in step; the old code took 13 s to minutes
+        mark(label)
+        took = timed(run)
+        if took > 5:
+            print(f"bad: {label} took {took:.1f} s: the cost is not in step with the command")
+    shapes = [("a long word after echo", lambda n: "echo " + "a" * n)]
+    shapes += [(f"a run of {char!r}", lambda n, char=char: char * n) for char in "><\"'\\(;|&$\n"]
+    shapes += [("<<A and a newline, repeated", lambda n: "<<A\n" * (n // 4)),
+               ("a closed heredoc, repeated", lambda n: "<<A\nx\nA\n" * (n // 8)),
+               ("open(x, repeated", lambda n: "open(x," * (n // 7)),
+               ("an unclosed double quote before a long run", lambda n: 'echo "' + "a" * n),
+               ("an unclosed single quote before a long run", lambda n: "echo '" + "a" * n)]
+    calls = [("shell_writes", shell_writes), ("heredocs", heredocs), ("py_writes", py_writes),
+             ("lines", lambda text: lines("Bash", {"command": text})),
+             ("block_writes", lambda text: block_writes({"name": "Bash", "input": {"command": text}})),
+             ("from_person", from_person), ("machine_left", machine_left),
+             ("command", lambda text: command({"tool_input": {"command": text}})), ("nested", lambda text: nested([1], text))]
+    for name, call in calls:
+        for shape, make in shapes:
+            label = f"{name} on {shape}"
+            mark(label)
+            text = make(400_000)
+            long = timed(lambda: call(text))
+            if long > 0.3:
+                mark(label + ", the short text")
+                short = timed(lambda: call(make(100_000)))
+                if long > 8 * short:
+                    mark(label + ", the long text again")
+                    long = min(long, timed(lambda: call(text)))
+                    if long > 0.3 and long > 8 * short:
+                        print(f"bad: {label}: {long:.2f} s on 400,000 characters and {short:.3f} s on 100,000: "
+                              "the cost is not in step with the text")
+
+
+def _timed_cases() -> list:
+    """timed_child, run in a child process that is stopped after TIMED_LIMIT seconds (attack round 10): a call that never
+    returns is reported with the label it stopped at, and the selftest goes on to its report instead of waiting."""
+    import subprocess
+    code = "import sys; sys.path.insert(0, sys.argv[1]); import hookkit; hookkit.timed_child()"
+    try:
+        done = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(KITS)], capture_output=True,
+                              timeout=TIMED_LIMIT, stdin=subprocess.DEVNULL)
+        out, late = done.stdout, []
+        if done.returncode:
+            late = [f"the timed cases ended with {done.returncode}: {done.stderr.decode('utf-8', 'replace')[-300:]!r}"]
+    except subprocess.TimeoutExpired as stopped:
+        out = stopped.stdout or b""
+        started = [line for line in out.decode("utf-8", "replace").splitlines() if line.startswith("start ")]
+        late = [f"the timed cases did not finish in {TIMED_LIMIT} s: still in {started[-1][6:] if started else 'the start'}"]
+    return [line[5:] for line in out.decode("utf-8", "replace").splitlines() if line.startswith("bad: ")] + late
+
+
 def selftest() -> int:
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
@@ -881,7 +1116,31 @@ def selftest() -> int:
     os.environ["GIT_INDEX_FILE"] = str(top / "elsewhere")
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
+    for name, ok in {".": True, "a.py": True, "src/x/y.py": True, "a-b_c+d=e,f@h.py": True, "-rf": True, "a..b": True, "": False, "..": False, "a/..": False, "./a": False,
+                     "/a": False, "a//b": False, "a/": False, "billing.py.": False, "dir./x.py": False, "x.py...": False, "a\\b": False, "C:a": False, "a:b": False,
+                     "~/a": False, "a b": False, "a%b": False, "a\n": False, "na\u00efve.py": False, "nul": False, "CON.txt": False, "a/COM1.py": False, "AUX": False,
+                     "lpt9.x.y": False, "con": False, "console.py": True, "com10.py": True, "nul_.py": True, 5: False, None: False}.items():
+        bad += [f"plainly_written({name!r}) was {not ok}, wanted {ok}"] * (plainly_written(name) != ok)
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
+    try:                                                 # a tool_input that is no object: "" and no raise (attack round 10)
+        string_ask = command({"tool_input": "ls"})
+    except Exception as error:                           # noqa: BLE001: the raise itself is the fault
+        string_ask = repr(error)
+    bad += [f"command() of a tool_input that is a string gave {string_ask!r}, wanted ''"] * (string_ask != "")
+    before = os.environ.get("CLAUDE_PROJECT_DIR")        # no cwd: the folder the harness names (attack round 10)
+    os.environ["CLAUDE_PROJECT_DIR"] = str(top)
+    try:
+        bad += ["root() of an event with no cwd did not take CLAUDE_PROJECT_DIR"] * (root({}).resolve() != top.resolve())
+    finally:
+        if before is None:
+            del os.environ["CLAUDE_PROJECT_DIR"]
+        else:
+            os.environ["CLAUDE_PROJECT_DIR"] = before
+    vertical_tab, no_break = "\x0b[SYSTEM NOTIFICATION x", "\u00a0[SYSTEM NOTIFICATION x"    # SPACE is the native port's set:
+    bad += ["from_person of a machine head behind a vertical tab was not taken for machine text"] * (from_person(vertical_tab) != "")
+    bad += ["from_person of a machine head behind U+00A0 was cut: U+00A0 is no space here"] * (from_person(no_break) != no_break)
+    bad += ["from_person of a machine head behind a form feed was not taken for machine text"] * (
+        from_person("\x0c[SYSTEM NOTIFICATION x") != "")
     swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("boom"))
     logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
     bad += ["a swallowed error was not logged"] * ("ValueError: boom" not in logged or '"Stop"' not in logged)
@@ -910,7 +1169,7 @@ def selftest() -> int:
         {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}}]}}) + "\nnot json\n", encoding="utf-8")
     got = list(tool_uses(transcript({"transcript_path": str(top / "t.jsonl")})))
     bad += [f"tool_uses read {got}"] * (got != [(0, "Bash", {"command": "ls"})])
-    bad += _person_cases() + _shell_cases() + _event_cases(top) + _state_cases(top)
+    bad += _person_cases() + _shell_cases() + _words_cases() + _event_cases(top) + _state_cases(top) + _timed_cases()
     return report("HOOKKIT", bad)
 
 

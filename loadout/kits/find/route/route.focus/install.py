@@ -95,8 +95,18 @@ def selftest() -> int:
         table.learn({"terms": synapse.terms_of(prompt), "targets": {"auth.py": 3}})
     synapse.save(table, work / ".git" / synapse.STORE)
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-    run = lambda prompt: subprocess.run([sys.executable, "-S", "-B", str(work / ".claude" / "hooks" / "route_focus.py"), "--hook"], capture_output=True, cwd=work, env=env, timeout=60,  # noqa: E731
-                                        input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(work), "session_id": "S1", "prompt": prompt}).encode())
+    run = lambda prompt, work=work: subprocess.run([sys.executable, "-S", "-B", str(work / ".claude" / "hooks" / "route_focus.py"), "--hook"], capture_output=True, cwd=work, env=env, timeout=60,  # noqa: E731
+                                                   input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(work), "session_id": "S1", "prompt": prompt}).encode())
+    # a checkout kept BELOW folders named loadout and kits (a person's ~/loadout/kits/proj): what is beside the hook decides
+    below = Path(tempfile.mkdtemp()).resolve() / "loadout" / "kits" / "proj"
+    below.mkdir(parents=True)
+    kit.git(below, "init", "-q")
+    install(below)
+    (below / "billing.py").write_text("x = 1\n", encoding="utf-8")
+    synapse.save(table, below / ".git" / synapse.STORE)
+    under = run("fix the invoice total", below)
+    bad += [f"installed below a folder named loadout, the hook gave rc {under.returncode}, {under.stdout[:80]!r} / {under.stderr[-160:]!r}"] * (
+        under.returncode != 0 or bool(under.stderr) or b"billing.py" not in under.stdout)
     card, quiet = run("fix the invoice total"), run("quokka xylophone zeppelin")
     said = (json.loads(card.stdout)["hookSpecificOutput"]["additionalContext"] if card.stdout.strip().startswith(b"{") else "")
     bad += [f"the installed hook gave {card.stdout[:120]!r} / {card.stderr[-120:]!r}"] * (

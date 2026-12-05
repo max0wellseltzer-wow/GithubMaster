@@ -21,8 +21,8 @@ this folder; the live run below is what settles it.)
      system resolves them, links first), and python -B (exactly that flag) <a .py inside the repo>
      with exactly one of --selftest, --help, list, catalog, frontier. Any other row is refused at load with one line
      on stderr (at most 5 such lines a prompt, each cut to 300 characters, then one line with the count of the rest)
-     and the prompt goes to the model untouched. The table is read only when it is a regular file of at most 64 KB
-     (a repo can carry a link to a device there); its first 200 rows are read; a row has at most 20 phrases of at
+     and the prompt goes to the model untouched. The table is read only when what is opened there is a regular file of
+     at most 64 KB (a repo can carry a link to a device there; a link to a file is followed, see table_bytes); its first 200 rows are read; a row has at most 20 phrases of at
      most 200 characters and a `run` of at most 20 words and 400 characters. The command is boxed: no stdin, none of
      the session's GIT_* variables, every git transport switched off (a partial clone would otherwise fetch),
      stopped past 1,000,000 bytes of output or 20 s, and its whole process group is killed when it is stopped or
@@ -139,25 +139,22 @@ LS_FLAGS = re.compile(r"-[1AaCFdhlrStp]+")
 PY_ARGS = {"--selftest", "--help", "list", "catalog", "frontier"}
 
 
-_PATH = re.compile(r"\.|{0}(?:/{0})*".format(r"[A-Za-z0-9._@+,=-]*[A-Za-z0-9_@+,=-]"))
-# What Windows reads as a device, whatever follows the first dot: `nul`, `con.txt`, `a/lpt1.py` are no files there.
-_DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?", re.I)
 _DRIVE = re.compile(r"[A-Za-z]:")                   # how a path that leaves the folder begins on Windows: C:/Windows/win.ini
 
 
 def inside(top: Path, name: str) -> bool:
     """`name` is a path this piece will hand to a command: written plainly AND still in the checkout when the system
     resolves it, links first.
-    Plainly (_PATH, matched whole): `.` alone, or names joined by single `/`, each made of letters, digits and
+    Plainly (hookkit.plainly_written, the one rule every piece shares): `.` alone, or names joined by single `/`, each made of letters, digits and
     . _ @ + , = - and not ending in a dot. So no `..` at all, no leading `/`, no backslash, drive or colon, no `~`.
-    And no part that Windows reads as a device (_DEVICE: the one list of words here, because the systems themselves
+    And no part that Windows reads as a device (hookkit.DEVICE: the one list of words here, because the systems themselves
     disagree by a list: `nul` and `con.txt` are files on Linux and devices on Windows).
     What `..` means is not one thing: `link/..` is the repo root on paper and to Windows (which drops it before it
     looks at the link), and the folder OUTSIDE the repo that the link points into to Linux and macOS (an attacker ran
     a script outside the repo so; the Windows run of this selftest then showed the two systems disagree). A name no
     system reads two ways needs no such knowledge.
     Resolved: a plain name can still be a link that leads out."""
-    if not isinstance(name, str) or not _PATH.fullmatch(name) or any(_DEVICE.fullmatch(part) for part in name.split("/")):
+    if not kit.plainly_written(name):
         return False
     try:
         (top / name).resolve().relative_to(top.resolve())
@@ -233,8 +230,11 @@ def squash(text: str) -> str:
 
 def table_bytes(top: Path) -> tuple:
     """(the table file's bytes, "") | (None, "") when there is no table | (None, why) when it is there and unusable.
-    A repo can carry anything at this path (a link to a device, a pipe, a huge file), so only a regular file is
-    opened and only MAX_TABLE bytes of it are ever read."""
+    A repo can carry anything at this path (a link to a device, a pipe, a huge file), so only what IS a regular file
+    once opened is read, and only MAX_TABLE bytes of it. A link is followed (nerve.rs reflex_bytes follows it too): the
+    table is a file of the repo that its owner may keep elsewhere, unlike the state files, which are never read through a
+    link. What a link to a file outside the checkout can bring in is rows, and every row still passes allowed(); of a
+    file that is no table only "is not JSON" and a position are said, never its bytes (attack round 10 asked)."""
     path = top / TABLE
     try:                                             # opened without waiting, THEN asked what it is: the answer is about
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))     # the thing that is read,

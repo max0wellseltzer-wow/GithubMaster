@@ -15,8 +15,9 @@ program .claude/hooks/lace-nerve, built here with rustc when rustc is on PATH an
 loadout/README.md; without it the Python line runs and nothing is lost but the milliseconds) and its table, both
 made new by every install (a program or a table that came with a clone is replaced, or removed when nothing can
 be built here, or no table can be written for this reflexes.json (a row that runs something other than git: install
-again after changing it): only what this machine built is run); one line in
-.gitignore so the program and its table are never tracked; ONE UserPromptSubmit hook; the default
+again after changing it), or git does not ignore the program's name here after this install's line (a `!` line later
+in .gitignore): only what this machine built is run); one line in
+.gitignore so the program and its table are never tracked (asked of git afterwards, not assumed); ONE UserPromptSubmit hook; the default
 .claude/reflexes.json when missing. It is installed INSTEAD of route.reflex and refuses where that hook is wired.
 Cost every session: 0 bytes at start; one process per prompt (two when it hands off).
 Measured: milliseconds only, printed by the selftest; it changes no token, so it has no bench row.
@@ -61,6 +62,9 @@ def install(repo: Path):
     never = nerve.unfit(repo) or nerve.unsure(repo)          # where it could never be silent it is not built
     if not never and nerve.table_text(repo) is None:         # (round 9: built and wired over a table with an `ls` row,
         never = nerve.NO_TABLE                               # every prompt paid for the program AND the Python hook)
+    if not never and not nerve.kit.git(repo, "check-ignore", f".claude/hooks/{nerve.PROGRAM}").strip():
+        never = nerve.NOT_IGNORED                            # asked of git, not read off the list: a person's own `!` line after
+                                                             # ours left a 4 MB program one `git add -A` from a commit (round 10)
     built = None if never else nerve.build(dest)
     if never:
         nerve.BUILD_SAID[0] = never

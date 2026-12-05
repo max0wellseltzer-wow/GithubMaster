@@ -57,6 +57,7 @@ import argparse
 import atexit
 import bisect
 import functools
+import hashlib
 import heapq
 import json
 import math
@@ -105,8 +106,12 @@ MAX_LEDGER_LINE = 2048         # bytes of one line, not counting its line end; 1
 MAX_NAMED = 3                  # files one card names
 MAX_ID = 200                   # characters of a session or an agent id
 MAX_TIME = 10 ** 10            # seconds since 1970 (the year 2286): a later time in a line is damage
-MATCH_SECONDS = 30             # a card belongs to the episode of its session that began within this many seconds of it, and only
-                               # when that is the one such episode (two within the window: the card is not counted at all)
+MATCH_SECONDS = 30             # a card belongs to the episode of its session that began within this many seconds of it AND has the
+                               # card's mark, and only when that is the one such episode (two: the card is not counted at all)
+MAX_NEAR = 8                   # prompts of one session within that window that a card is compared with; more than this is no person
+                               # typing, and the card is not counted (a transcript is hostile text: the compare stays bounded)
+MAX_ASKED = 4000               # characters of a prompt the card hook reads: a card's words and its mark both come from these
+MARK = re.compile(r"[0-9a-f]{16}")     # a card's mark as it is written in a ledger line (fullmatch)
 # What a read-only command may carry: (letters allowed in a short cluster such as -la, patterns for whole option
 # words). An option that is on no list is a refusal. So a new spelling of a writing option (file --comp, tail --f,
 # rg --pre) cannot slip through: three attack rounds each found one more spelling a list of BAD options had missed.
@@ -202,6 +207,22 @@ def terms_of(prompt: str) -> list:
             seen.add(t)
             kept.append(t)
     return kept[:MAX_TERMS]
+
+
+def asked_terms(text: str) -> list:
+    """The words the card hook asks the table with: terms_of the prompt's first MAX_ASKED characters. One rule for the hook
+    and for `learn`, so a card's mark means the same on both sides."""
+    return terms_of(text[:MAX_ASKED])
+
+
+def card_mark(text: str) -> str:
+    """The mark a card carries for the prompt it was made for: 16 hex digits of SHA-256 over asked_terms(text). A card is
+    counted only against an episode with the same mark. Without it a card was matched by time alone: the idle toll (and
+    any hook that blocks a prompt) leaves a card for a prompt the model never saw, and that card was then counted against
+    whatever prompt the session sent within MATCH_SECONDS (attack rounds 9 and 10). The WORDS are marked, not the raw
+    text, because the words are what the card came from and what a miss lowers: two prompts with the same words are the
+    same question to the table."""
+    return hashlib.sha256("\n".join(asked_terms(text)).encode("utf-8", "backslashreplace")).hexdigest()[:16]
 
 
 def bash_head(command: str) -> str:
@@ -454,7 +475,8 @@ def _lines(fh):
 
 
 def episodes_of(paths, root: Path) -> list:
-    """Episodes in time order: dicts with prompt, terms, targets {target: weight}, cut (True when files past MAX_TARGETS were left out of targets),
+    """Episodes in time order: dicts with prompt, terms, mark (card_mark of the prompt), targets {target: weight}, cut (True when
+    files past MAX_TARGETS were left out of targets), answered (True once a row of the model follows the prompt),
     calls [(is_search, {target: w})]."""
     eps = []
     for order, path in enumerate(paths):
@@ -477,12 +499,13 @@ def episodes_of(paths, root: Path) -> list:
             if text is not None:
                 cwd = event.get("cwd")
                 sid, agent = event.get("sessionId"), event.get("agentId")      # the ledger names a card by these and by its time
-                cur = {"prompt": text, "terms": terms_of(text), "targets": {}, "cut": False, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
+                cur = {"prompt": text, "terms": terms_of(text), "mark": card_mark(text), "targets": {}, "cut": False, "answered": False, "calls": [], "cmds": [], "key": (when_of(event, mtime), order, i),
                        "sid": sid if isinstance(sid, str) and len(sid) <= MAX_ID else "", "agent": agent if isinstance(agent, str) and len(agent) <= MAX_ID else "",
                        "at": when_of(event, None),
                        "bases": (cwd, root, resolved(cwd)) if isinstance(cwd, str) and len(cwd) <= MAX_PATH and rooted(cwd) else (root, root)}
                 eps.append(cur)
             elif cur is not None:
+                cur["answered"] = cur["answered"] or event.get("type") == "assistant"
                 cur["cmds"] += commands_of(event)
                 for search, got in calls_of(event, cur["bases"]):
                     cur["calls"].append((search, got))
@@ -639,10 +662,12 @@ def load(path: Path) -> Table:
 # ---------------------------------------------------------------- the ledger of cards
 
 def ledger_card(line: bytes):
-    """(session, agent, time, files) of ONE ledger line, or None when anything about it is off: over MAX_LEDGER_LINE bytes,
+    """(session, agent, time, files, mark) of ONE ledger line, or None when anything about it is off: over MAX_LEDGER_LINE bytes,
     not UTF-8, not JSON, nested deeper than the kit's bound, not an object, a session id that is empty or over MAX_ID
     characters, an agent id over MAX_ID, a time that is not a number from 0 to MAX_TIME, files that are not a list of 1 to
-    MAX_NAMED different names of 1 to MAX_NAME characters (one card lowers a link once). A line is hostile text: a damaged one is skipped, never an error. The card
+    MAX_NAMED different names of 1 to MAX_NAME characters (one card lowers a link once), none a `$ ` command target (the hook
+    names files only: a hand-made line could lower a command's links, attack round 10), a mark `p` that is not 16 hex digits
+    (card_mark; a line without one is not a card). A line is hostile text: a damaged one is skipped, never an error. The card
     hook writes a line only after this function took it, so the two ends agree by construction."""
     if len(line) > MAX_LEDGER_LINE:
         return None
@@ -652,14 +677,17 @@ def ledger_card(line: bytes):
         return None
     if not isinstance(row, dict) or kit.nested(row, line):
         return None
-    sid, agent, when, files = row.get("sid"), row.get("agent", ""), row.get("t"), row.get("files")
+    sid, agent, when, files, mark = row.get("sid"), row.get("agent", ""), row.get("t"), row.get("files"), row.get("p")
     if not (isinstance(sid, str) and 1 <= len(sid) <= MAX_ID and isinstance(agent, str) and len(agent) <= MAX_ID):
         return None
     if type(when) not in (int, float) or not 0 <= when <= MAX_TIME:          # NaN and infinity fail this too, and a bool is no number
         return None
-    if not (isinstance(files, list) and 1 <= len(files) <= MAX_NAMED and all(isinstance(f, str) and 1 <= len(f) <= MAX_NAME for f in files) and len(set(files)) == len(files)):
+    if not (isinstance(files, list) and 1 <= len(files) <= MAX_NAMED and len(set(map(str, files))) == len(files)
+            and all(isinstance(f, str) and 1 <= len(f) <= MAX_NAME and not f.startswith("$ ") for f in files)):
         return None
-    return sid, agent, float(when), tuple(files)
+    if not (isinstance(mark, str) and MARK.fullmatch(mark)):
+        return None
+    return sid, agent, float(when), tuple(files), mark
 
 
 def ledger_cards(raw) -> list:
@@ -686,7 +714,11 @@ def read_ledger(root):
 def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
     """Lower the links of every card that missed: (cards counted, hits, misses, links lowered).
     A card belongs to the one episode of its session AND agent whose prompt began within MATCH_SECONDS of the card's time
-    (none, or two: it is not counted). One card per episode is counted: the last. A card is a HIT when a file it named was
+    AND has the card's mark (none, or two, or more than MAX_NEAR prompts in that window: it is not counted). So a card
+    made for a prompt a hook then blocked (the idle toll, a reflex phrase) can only meet that same prompt sent again,
+    never another one. An episode the model never answered (no row of the model after the prompt: blocked, cut off, or
+    still being answered) proves nothing about a card: it is not counted, like one whose files were cut.
+    One card per episode is counted: the last. A card is a HIT when a file it named was
     touched in that episode; for a card shown to the session itself (agent "") also in any helper's episode of that
     session that began before the session's next prompt, since the work may have been handed on. A miss takes 1 off each
     link (word of the prompt) -> (file the card named). What was not read is unknown, not a miss: a card with no hit whose
@@ -704,15 +736,17 @@ def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
     times = {key: [at for at, _ in rows] for key, rows in by_key.items()}
     helper_times = {sid: [at for at, _ in rows] for sid, rows in helpers.items()}
     last = {}
-    for sid, agent, when, files in cards:
+    for sid, agent, when, files, mark in cards:
         rows = by_key.get((sid, agent))
         if rows:
             lo = bisect.bisect_left(times[(sid, agent)], when - MATCH_SECONDS)
-            if bisect.bisect_right(times[(sid, agent)], when + MATCH_SECONDS) - lo == 1:
-                last[rows[lo][1]] = (files, sid, agent, rows[lo + 1][0] if lo + 1 < len(rows) else float("inf"))
+            hi = bisect.bisect_right(times[(sid, agent)], when + MATCH_SECONDS)
+            near = [n for n in range(lo, hi) if eps[rows[n][1]]["mark"] == mark] if hi - lo <= MAX_NEAR else []
+            if len(near) == 1:
+                last[rows[near[0]][1]] = (files, sid, agent, rows[near[0] + 1][0] if near[0] + 1 < len(rows) else float("inf"))
     hits = lowered = skipped = 0
     for index, (files, sid, agent, until) in last.items():
-        touched, unread = set(eps[index]["targets"]), eps[index]["cut"]
+        touched, unread = set(eps[index]["targets"]), eps[index]["cut"] or not eps[index]["answered"]
         if not agent and sid in helpers:             # shown to the session: its helpers' work on this prompt counts too
             first = bisect.bisect_left(helper_times[sid], eps[index]["at"])
             for _, other in helpers[sid][first:bisect.bisect_left(helper_times[sid], until)]:
@@ -1655,6 +1689,14 @@ def selftest() -> int:
         main_ev += lep(sid, t, P, [f"m{i:03}.py" for i in range(first)], tool="Read") + lep(sid, t, P, ["cutme.py"])[1:]
     main_ev += lep("S12", T + 90000, P, ["auth.py"])
     help_ev += lep("S12", T + 90100, P, [f"m{i:03}.py" for i in range(300)], agent="A12", tool="Read")      # a helper whose files were cut
+    main_ev += lep("S13", T + 100000, P, ["auth.py"]) + lep("S13", T + 100010, "walrus tusk", ["auth.py"])      # two prompts 10 s apart, of different words
+    main_ev += lep("S14", T + 110000, P, ["auth.py"])[:1] + [{"type": "system", "subtype": "hook"}, {"type": "user", "isMeta": True, "message": {"content": "a hook said no"}}]
+    # ^ a prompt no row of the MODEL follows (a hook blocked it, or it was cut off); rows that are not the model's do not answer it
+    main_ev += lep("S15", T + 120000, P, [])[:1] + [{"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}]}}]      # answered, no file touched
+    for sid, others in (("S16", MAX_NEAR - 1), ("S17", MAX_NEAR)):              # MAX_NEAR prompts in one window, and one more
+        for n in range(others):
+            main_ev += lep(sid, T + 130000 + n, "walrus tusk", ["auth.py"])
+        main_ev += lep(sid, T + 130000 + others, P, ["auth.py"])
     nostamp = lep("S8", 0, P, ["auth.py"])                                      # an episode with no time: no card can belong to it
     del nostamp[0]["timestamp"]
     main_ev += nostamp
@@ -1687,8 +1729,8 @@ def selftest() -> int:
                     del out[t]
         return out
 
-    def card(sid, t, files, agent="", **more):
-        return json.dumps({"t": t, "sid": sid, "agent": agent, "files": files, **more}).encode()
+    def card(sid, t, files, agent="", p=None, **more):
+        return json.dumps({"t": t, "sid": sid, "agent": agent, "files": files, "p": card_mark(P) if p is None else p, **more}).encode()
 
     def cut(f, n=1, words=terms):
         return {(t, f): n for t in words}
@@ -1723,7 +1765,7 @@ def selftest() -> int:
     case("a card at time 10**10 + 1 is damage", [card("S7", 10 ** 10 + 1, ["billing.py"])], {}, (0, 0, 0, 0))
     case("a card at time 10**10 as a float", [card("S7", 10.0 ** 10, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a card for an episode that has no time", [card("S8", 0, ["billing.py"])], {}, (0, 0, 0, 0))
-    case("a card whose time is true (a bool is no number) beside an episode at 0", [json.dumps({"t": True, "sid": "S6", "agent": "", "files": ["billing.py"]}).encode()], {}, (0, 0, 0, 0))
+    case("a card whose time is true (a bool is no number) beside an episode at 0", [json.dumps({"t": True, "sid": "S6", "agent": "", "files": ["billing.py"], "p": card_mark(P)}).encode()], {}, (0, 0, 0, 0))
     case("a card naming two files, the second touched", [card("S1", T + 11000, ["rare.py", "billing.py"])], {}, (1, 1, 0, 0))
     case("a session id of exactly 200 characters", [card("S" * 200, T + 70000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a helper id of exactly 200 characters", [card("S3", T + 70500, ["auth.py"], agent="a" * 200)], cut("auth.py"), (1, 0, 1, 3))
@@ -1739,7 +1781,20 @@ def selftest() -> int:
     case("the same with 250 files first: the edit was read, a hit", [card("S11", T + 81000, ["cutme.py"])], {}, (1, 1, 0, 0))
     case("a card whose helper's files were cut, the file not touched: not counted", [card("S12", T + 90000, ["cutme.py"])], {}, (0, 0, 0, 0))
     case("a card on a cut episode whose named file WAS read is still a hit", [card("S10", T + 80000, ["m000.py"])], {}, (1, 1, 0, 0))
-    zeb = [card("S4", T + 53000 + 1000 * j, ["aaa_decoy.py"]) for j in range(5)]
+    walrus = card_mark("walrus tusk")
+    case("a card with another prompt's mark belongs to no episode", [card("S1", T + 10000, ["billing.py"], p=walrus)], {}, (0, 0, 0, 0))
+    case("a card between two prompts of different words belongs to the one it was made for", [card("S13", T + 100005, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case("the same card with the second prompt's mark belongs to the second (no link of its words to lower)", [card("S13", T + 100005, ["billing.py"], p=walrus)], {}, (1, 0, 1, 0))
+    case("a card on a prompt the model never answered is not counted", [card("S14", T + 110000, ["billing.py"])], {}, (0, 0, 0, 0))
+    case("a card on a prompt answered with words alone, no file touched, is a miss", [card("S15", T + 120000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case(f"a card with {MAX_NEAR} prompts in its window is compared with each", [card("S16", T + 130000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
+    case(f"a card with {MAX_NEAR + 1} prompts in its window is not counted", [card("S17", T + 130000, ["billing.py"])], {}, (0, 0, 0, 0))
+    bad += ["card_mark is not 16 hex digits over the asked words"] * (
+        card_mark(P) != hashlib.sha256("\n".join(terms_of(P)).encode()).hexdigest()[:16] or not MARK.fullmatch(card_mark(P)) or MAX_ASKED != 4000 or MAX_NEAR != 8)
+    bad += ["card_mark read past MAX_ASKED characters, or not up to them"] * (
+        card_mark("x" * 3989 + " invoice walrus") != card_mark("x" * 3989 + " invoice") or card_mark("x" * 3988 + " invoice walrus") == card_mark("x" * 3988 + " invoice"))
+    bad += ["card_mark tells two spellings of the same words apart"] * (card_mark("Fix  the INVOICE total\n") != card_mark("fix the invoice total"))
+    zeb = [card("S4", T + 53000 + 1000 * j, ["aaa_decoy.py"], p=card_mark("zebra")) for j in range(5)]
     case("2 misses take 2 off a link of 3", zeb[:2], cut("aaa_decoy.py", 2, ["zebra"]), (2, 0, 2, 2))
     got, table, said = ran(*zeb[:2])
     bad += ["ledger: a link at 1 left the habits (ask would stop offering it)"] * ("aaa_decoy.py" not in table.habits.get("zebra", ()))
@@ -1750,17 +1805,20 @@ def selftest() -> int:
     bad += ["ledger: a link at 0 is still in the table's links"] * ("aaa_decoy.py" in table.w.get("zebra", {}))
 
     # a damaged line is skipped, never an error: each is the miss card of the first prompt of S1 with ONE thing wrong
-    good = {"t": T + 10000, "sid": "S1", "agent": "", "files": ["billing.py"]}
+    good = {"t": T + 10000, "sid": "S1", "agent": "", "files": ["billing.py"], "p": card_mark(P)}
     wrong = {"sid empty": {"sid": ""}, "sid a number": {"sid": 5}, "sid of 201 characters": {"sid": "s" * 201}, "agent a number": {"agent": 5},
              "agent of 201 characters": {"agent": "a" * 201}, "t a string": {"t": str(T + 10000)}, "t true": {"t": True}, "t NaN": {"t": float("nan")},
              "t infinity": {"t": float("inf")}, "files a string": {"files": "billing.py"}, "files empty": {"files": []},
              "files of 4": {"files": ["billing.py", "a.py", "b.py", "c.py"]}, "files hold a number": {"files": [5]}, "a file name empty": {"files": [""]},
-             "a file name of 301 characters": {"files": ["n" * 301]}, "files null": {"files": None}, "no files": {"files": ...}}
+             "a file name of 301 characters": {"files": ["n" * 301]}, "files null": {"files": None}, "no files": {"files": ...},
+             "a command target for a file": {"files": ["$ git status"]}, "no mark": {"p": ...}, "a mark that is a number": {"p": 5}, "a mark of 15 digits": {"p": "a" * 15},
+             "a mark of 17 digits": {"p": "a" * 17}, "a mark in capitals": {"p": "A" * 16}, "a mark that is no hex": {"p": "g" * 16}, "a mark with a line end": {"p": "a" * 16 + "\n"}}
     junk = {"not json": b"not json", "bytes that are no text": b'\xff\xfe{"t": 1}', "a list": b"[]", "a number": b"5", "an empty line": b"", "cut short": card("S1", T + 10000, ["billing.py"])[:-9]}
     for label, change in wrong.items():
         row = {**good, **change}
         row = {k: v for k, v in row.items() if v is not ...}
         case("a line with " + label, [json.dumps(row).encode()], {}, (0, 0, 0, 0))
+        bad += [f"ledger_card took a line with {label}"] * (ledger_card(json.dumps(row).encode()) is not None)      # asked directly too: a line with no usable mark meets no episode either way
     for label, line in junk.items():
         case("a line that is " + label, [line], {}, (0, 0, 0, 0))
     case("damaged lines all round one good line change only the good line", [*(b"not json" for _ in range(3)), card("S1", T + 10000, ["billing.py"]), b"[]"], cut("billing.py"), (1, 0, 1, 3))
@@ -1774,7 +1832,7 @@ def selftest() -> int:
     case("a card naming 3 files", [card("S1", T + 10000, ["billing.py", "rare.py", "ghost.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a card naming a file of 300 characters", [card("S1", T + 10000, ["billing.py", "n" * 300])], cut("billing.py"), (1, 0, 1, 3))
     for depth, took in ((899, 1), (900, 0)):   # the row is level 1, so 899 + 1 = 900 levels is the kit's bound
-        deep = ('{"t": %d, "sid": "S1", "agent": "", "files": ["billing.py"], "deep": ' % (T + 10000) + "[" * depth + "]" * depth + "}").encode()
+        deep = ('{"t": %d, "sid": "S1", "agent": "", "files": ["billing.py"], "p": "%s", "deep": ' % (T + 10000, card_mark(P)) + "[" * depth + "]" * depth + "}").encode()
         case(f"a line nested {depth + 1} levels deep", [deep], cut("billing.py", took), (took, 0, took, 3 * took))
     other = card("S9", T, ["other.py"])        # a good line that belongs to no episode
     for count, took in ((1000, 1), (1001, 0)):
