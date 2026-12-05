@@ -55,7 +55,13 @@ def selftest() -> int:
         repo = Path(t) / "repo"
         repo.mkdir()
         install(repo, "docs/t")
-        got = sorted(p.name for p in (repo / "docs" / "t").iterdir())
+        assert not (repo / "VAULT.md").exists(), "VAULT.md was made from nothing"
+        (repo / "VAULT.md").write_text("# Vault\n", encoding="utf-8")
+        install(repo, "docs/t")
+        install(repo, "docs/t")
+        vault = (repo / "VAULT.md").read_text(encoding="utf-8")
+        assert vault.startswith("# Vault\n") and vault.count(VAULT_LINE) == 1, vault
+        got =sorted(p.name for p in (repo / "docs" / "t").iterdir())
         assert got == want, (got, want)
         assert all("PROJOWNER" not in (repo / "docs" / "t" / n).read_text(encoding="utf-8") for n in want)
         (repo / "docs" / "t" / want[0]).write_text("mine", encoding="utf-8")

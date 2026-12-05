@@ -3,7 +3,8 @@ import json, os, subprocess, sys
 ev = json.load(sys.stdin)
 ev = ev if isinstance(ev, dict) else {}
 root = os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd())
-f = str((ev.get("tool_input") or {}).get("file_path", ""))
+ti = ev.get("tool_input")
+f = str((ti if isinstance(ti, dict) else {}).get("file_path", ""))
 if not f.endswith(".py") or not os.path.isdir(os.path.join(root, "tests")): sys.exit(0)
 try:
     p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=line", "-p", "no:cacheprovider"], cwd=root,

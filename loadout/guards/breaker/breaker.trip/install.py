@@ -54,6 +54,15 @@ def selftest() -> int:
         assert (repo / ".claude" / "hooks" / 'breaker_trip.py').read_text(encoding="utf-8") == (HERE / 'breaker_trip.py').read_text(encoding="utf-8")
         hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
         assert 'breaker_trip.py' in json.dumps(hooks), hooks
+        cmd = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py"'
+        shell = "Bash|PowerShell"
+        expect = {"PreToolUse": shell, "PostToolUseFailure": shell,
+                  "PostToolUse": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit"}
+        assert sorted(hooks) == sorted(expect), sorted(hooks)
+        for event, matcher in expect.items():
+            assert len(hooks[event]) == 1 and hooks[event][0]["matcher"] == matcher, (event, hooks[event])
+            cmds = [h["command"] for h in hooks[event][0]["hooks"]]
+            assert cmds == [cmd], (event, cmds)
         install(repo)
         assert tree() == made, "a second run changed something"
         install(repo, after=5)

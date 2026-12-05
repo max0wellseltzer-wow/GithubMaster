@@ -627,6 +627,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("no piece makes a repo that is no folder", stray_selftest()))
+    out.append(("bench --meter: a missing or bad settings.json is refused", meter_settings_selftest()))
     out.append(("bench --odds", odds_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
@@ -2315,6 +2316,29 @@ def stray_selftest() -> bool:
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
     return bool(scripts) and not any(found)
+
+
+def meter_settings_selftest() -> bool:
+    """--meter on a repo whose .claude/settings.json is missing or invalid JSON (a JSON list is not guarded): a REFUSED line, no raise."""
+    ok = True
+    for body in (None, "{not json"):
+        with tempfile.TemporaryDirectory(prefix="meterset-", ignore_cleanup_errors=True) as tmp:
+            repo = Path(tmp) / "r"
+            (repo / ".claude").mkdir(parents=True)
+            (repo / "f.txt").write_text("x", encoding="utf-8")
+            if body is not None:
+                (repo / ".claude/settings.json").write_text(body, encoding="utf-8")
+            git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], capture_output=True)
+            subprocess.run(git + ["add", "-A"], capture_output=True)
+            subprocess.run(git + ["commit", "-qm", "x"], capture_output=True)
+            try:
+                lines = meter(repo, runs=1)
+            except Exception as error:
+                print(f"meter raised {type(error).__name__} for settings {body!r}", file=sys.stderr, flush=True)
+                return False
+            ok = ok and len(lines) == 1 and lines[0].startswith("REFUSED:")
+    return ok
 
 
 def odds_selftest() -> bool:

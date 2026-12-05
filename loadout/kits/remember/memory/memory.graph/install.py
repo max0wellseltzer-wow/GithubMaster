@@ -46,7 +46,17 @@ def selftest() -> int:
         repo = Path(t) / "repo"
         repo.mkdir()
         runpy.run_path(str(HERE.parent / "memory.base" / "install.py"))["install"](repo)
+        (repo / "src").mkdir()
+        (repo / "src" / "core.py").write_text("x = 1\n", encoding="utf-8")
+        note = repo / "memory" / "decisions" / "2026" / "01_pick-core.md"
+        note.parent.mkdir(parents=True)
+        note.write_text("---\ntype: decisions\ndate: 2026-11-01T10:00:00Z\nsources:\n  - src/core.py\n---\n# pick-core\n\nWhy.\n",
+                        encoding="utf-8")
         install(repo)
+        rule = repo / ".claude" / "rules" / "memory" / "src_core.py.md"
+        assert rule.is_file(), "memory_links.write left no rule in .claude/rules/memory/"
+        rule_text = rule.read_text(encoding="utf-8")
+        assert '"src/core.py"' in rule_text and "pick-core" in rule_text, rule_text
         hooks = repo / ".claude" / "hooks"
         assert sorted(p.name for p in hooks.iterdir()) == ['memory.py', 'memory_links.py'], list(hooks.iterdir())
         assert (hooks / "memory_links.py").read_bytes() == (HERE / "memory_links.py").read_bytes()

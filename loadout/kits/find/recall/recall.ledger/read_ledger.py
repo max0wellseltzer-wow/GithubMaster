@@ -47,7 +47,8 @@ SHELL_READ = re.compile(r"(?:^|[;&|]\s*)(?:cat|nl|head(?:\s+-n?\s*\d+)?|tail(?:\
 
 def entries(event: dict) -> list[tuple[str, str]]:
     """(path, what) for one tool call: what is `read a-b`, `read whole` or `edited`."""
-    tool, given = event.get("tool_name"), event.get("tool_input") or {}
+    tool, given = event.get("tool_name"), event.get("tool_input")
+    given = given if isinstance(given, dict) else {}
     if tool == "Read" and given.get("file_path"):
         start = int(given.get("offset") or 1)
         return [(given["file_path"], f"read {start}-{start + int(given['limit']) - 1}" if given.get("limit") else "read whole")]
@@ -129,6 +130,7 @@ def selftest() -> int:
                  {"tool_name": "Grep", "tool_input": {"pattern": "x"}}]
         counts = [record(root, {**c, "session_id": "s1"}) for c in calls]
         bad += [f"recorded {counts}, not 1, 2, 1, 0"] * (counts != [1, 2, 1, 0])
+        bad += ["a non-dict tool_input was recorded"] * (record(root, {"tool_name": "Bash", "tool_input": [1], "session_id": "s1"}) != 0)
         said = recall(root, "s1")
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)

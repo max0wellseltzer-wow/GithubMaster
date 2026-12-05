@@ -47,8 +47,21 @@ def selftest() -> int:
         assert [p.name for p in repo.iterdir()] == [".claude"] and [p.name for p in (repo / ".claude").iterdir()] == ["settings.json"]
         first = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
         perms = json.loads(first)["permissions"]
-        assert "Bash(git push --force*)" in perms["deny"] and "Read(**/*.pem)" in perms["deny"]
-        assert "Bash(git commit*)" in perms["ask"] and "Bash(claude plugin*)" in perms["ask"]
+        lit_deny = ["Read(./.env)", "Read(./.env.*)", "Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)",
+                    "Read(~/.ssh/**)", "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)",
+                    "Bash(git push * -f*)", "Bash(git push --delete*)", "Bash(git push * --delete*)", "Bash(git push --mirror*)",
+                    "Bash(git reset --hard*)", "Bash(git clean -f*)", "Bash(git checkout -- .*)", "Bash(git restore .*)",
+                    "Bash(git stash drop*)", "Bash(git stash clear*)", "Bash(git filter-branch*)", "Bash(git filter-repo*)",
+                    "Bash(gh repo delete*)", "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)", "Bash(git add -A*)",
+                    "Bash(git add --all*)", "Edit(data/records/**)", "Write(data/records/**)"]
+        lit_ask = ["Bash(git commit*)", "Bash(git push*)", "Bash(claude plugin*)"]
+        assert len(lit_deny) == 30 and len(set(lit_deny)) == 30 and len(DENY) == 30
+        for rule in lit_deny:
+            assert rule in perms["deny"], rule
+        for rule in lit_ask:
+            assert rule in perms["ask"], rule
+        assert len(perms["deny"]) == len(set(perms["deny"])) == len(set(settings_merge.forms(lit_deny)))
+        assert len(perms["ask"]) == len(set(perms["ask"])) == len(set(settings_merge.forms(lit_ask)))
         assert not set(perms["deny"]) & set(perms["ask"])
         install(repo)
         assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == first   # twice is safe

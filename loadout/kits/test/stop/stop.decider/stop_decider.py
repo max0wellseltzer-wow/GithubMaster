@@ -29,7 +29,8 @@ SAY = ("stop.decider: the checks you just ran pass. If every part of the task is
 
 
 def verdict(event: dict, seen: Path) -> str:
-    command = str((event.get("tool_input") or {}).get("command", ""))
+    ti = event.get("tool_input")
+    command = str((ti if isinstance(ti, dict) else {}).get("command", ""))
     out = event.get("tool_response")
     text = json.dumps(out) if not isinstance(out, str) else out
     if not CHECK.search(command) or FAILED.search(text) or not PASSED.search(text):
@@ -51,6 +52,7 @@ def selftest() -> int:
         bad += ["a passing check was not told"] * (verdict(ev("python -B x.py --selftests", "ok a\nok b\n"), seen) != SAY)
         bad += ["the same pass was told twice"] * (verdict(ev("python -B x.py --selftests", "ok a\nok b\n"), seen) != "")
         bad += ["a failing check was told to stop"] * (verdict(ev("pytest -q", "1 failed, 3 passed"), seen) != "")
+        bad += ["a non-dict tool_input was told"] * (verdict({"tool_input": [1]}, seen) != "")
         bad += ["a command that is no check was told"] * (verdict(ev("sed -n 1,5p a.py", "ok"), seen) != "")
     for line in bad:
         print("  " + line)

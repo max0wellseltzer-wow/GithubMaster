@@ -144,7 +144,8 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError):
         return 0
     event = event if isinstance(event, dict) else {}
-    command = str((event.get("tool_input") or {}).get("command") or "")
+    ti = event.get("tool_input")
+    command = str((ti if isinstance(ti, dict) else {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
         return 0
     denied = covered(command, "deny") if re.search(r"(^|[;&|]\s*)rtk\s", command) else ""

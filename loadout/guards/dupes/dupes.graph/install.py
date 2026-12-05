@@ -61,6 +61,10 @@ def selftest() -> int:
         assert (repo / ".claude" / "hooks" / 'dupes_guard.py').read_text(encoding="utf-8") == (HERE / 'dupes_guard.py').read_text(encoding="utf-8")
         hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
         assert 'dupes_guard.py' in json.dumps(hooks), hooks
+        assert sorted(hooks) == ["PreToolUse"], sorted(hooks)
+        assert len(hooks["PreToolUse"]) == 1 and hooks["PreToolUse"][0]["matcher"] == "Edit|Write|MultiEdit", hooks
+        cmds = [h["command"] for h in hooks["PreToolUse"][0]["hooks"]]
+        assert cmds == ['python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/dupes_guard.py"'], cmds
         install(repo)
         assert tree() == made, "a second run changed something"
         ghost = repo / "ghost-dir"

@@ -25,12 +25,43 @@ def install(repo: Path) -> None:
     if not (repo / ".git").exists():
         raise SystemExit(f"index.cold: {repo} is not a git repository; nothing installed")
     tool = settings_merge.place(HERE, repo, "cold_files.py")
-    subprocess.run([sys.executable, "-B", str(tool), str(repo)])
+    done = subprocess.run([sys.executable, "-B", str(tool), str(repo)], capture_output=True, text=True)
+    print(done.stdout, end="")
+    if done.returncode:
+        raise SystemExit(f"index.cold: the plan failed: {done.stderr.strip()}")
 
 
 def selftest() -> int:
-    import json
+    import contextlib
+    import io
+    import os
     import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t) / "repo"
+        git = lambda *a, when=None: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True,  # noqa: E731
+                                                   env={**os.environ, **({"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when} if when else {})})
+        repo.mkdir()
+        git("init", "-q"), git("config", "user.email", "t@t"), git("config", "user.name", "t")
+        for n in range(6):
+            (repo / "vendor").mkdir(exist_ok=True)
+            (repo / "vendor" / f"lib{n}.py").write_text("x = 1\n", encoding="utf-8")
+        git("add", "vendor"), git("commit", "-qm", "old", when="2020-01-01T00:00:00")
+        snap = lambda: {str(p.relative_to(repo)): p.read_bytes() for p in repo.rglob("*") if p.is_file() and ".git" not in p.relative_to(repo).parts}  # noqa: E731
+        before = snap()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert [p.name for p in hooks.iterdir()] == ["cold_files.py"]
+        assert (hooks / "cold_files.py").read_bytes() == (HERE / "cold_files.py").read_bytes()
+        assert not (repo / ".ignore").exists() and not (repo / ".graphifyignore").exists()   # a plan, no .ignore
+        assert "vendor/  6 files" in out.getvalue() and "1 cold folders" in out.getvalue(), out.getvalue()   # the plan step ran
+        assert set(snap()) - set(before) == {".claude/hooks/cold_files.py"}, "install wrote more than the hook"
+        first = snap()
+        again = io.StringIO()
+        with contextlib.redirect_stdout(again):
+            install(repo)                                # twice is safe: same bytes, same plan
+        assert snap() == first and again.getvalue() == out.getvalue(), "a rerun changed something"
     with tempfile.TemporaryDirectory() as t:
         repo = Path(t) / "repo"
         repo.mkdir()
@@ -41,14 +72,6 @@ def selftest() -> int:
         else:
             raise AssertionError("a folder that is no git repository was not refused")
         assert not list(repo.iterdir()), "refusal left something behind"
-        (repo / ".git").mkdir()
-        install(repo)
-        hooks = repo / ".claude" / "hooks"
-        assert [p.name for p in hooks.iterdir()] == ["cold_files.py"]
-        assert (hooks / "cold_files.py").read_bytes() == (HERE / "cold_files.py").read_bytes()
-        assert not (repo / ".ignore").exists()           # it prints a plan, it writes no .ignore
-        install(repo)                                    # twice is safe
-        assert [p.name for p in hooks.iterdir()] == ["cold_files.py"] and not (repo / ".ignore").exists()
     with tempfile.TemporaryDirectory() as t:
         ghost = Path(t) / "ghost-dir"
         try:

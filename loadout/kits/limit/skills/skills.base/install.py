@@ -53,8 +53,9 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as t:
         repo, lib = Path(t) / "r", Path(t) / "lib"
         repo.mkdir()
-        (lib / "alpha").mkdir(parents=True)
-        (lib / "alpha" / "SKILL.md").write_text("---\nname: alpha\n---\n", encoding="utf-8")
+        for n in ("alpha", "beta"):
+            (lib / n).mkdir(parents=True)
+            (lib / n / "SKILL.md").write_text(f"---\nname: {n}\n---\n", encoding="utf-8")
 
         def files() -> dict:
             return {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*") if p.is_file()}
@@ -66,19 +67,22 @@ def selftest() -> int:
         else:
             raise AssertionError("a skill the library lacks was not refused")
         assert files() == {}
-        install(repo, ["alpha"], lib)
+        install(repo, ["alpha", "beta"], lib)
         first = files()
         assert (repo / ".claude" / "hooks" / "skills_start.py").read_bytes() == (HERE / "skills_start.py").read_bytes()
         lines = (repo / FILE).read_text(encoding="utf-8").splitlines()
-        assert "alpha" in lines and f"library = {lib.resolve().as_posix()}" in lines
+        assert lines.count("alpha") == 1 and lines.count("beta") == 1 and f"library = {lib.resolve().as_posix()}" in lines
         assert FILE in (repo / "config" / "do-not-edit.txt").read_text(encoding="utf-8").splitlines()
-        hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        assert "config/skills.txt" in (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8").splitlines()
+        cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        assert "Edit(config/skills.txt)" in cfg["permissions"]["deny"] and "Write(config/skills.txt)" in cfg["permissions"]["deny"]
+        hooks = cfg["hooks"]
         assert list(hooks) == ["SessionStart"] and "skills_start.py" in hooks["SessionStart"][0]["hooks"][0]["command"]
-        install(repo, ["alpha"], lib)
+        install(repo, ["alpha", "beta"], lib)
         assert files() == first   # twice is safe
         ghost = Path(t) / "ghost"
         try:
-            install(ghost, ["alpha"], lib)
+            install(ghost, ["alpha", "beta"], lib)
         except SystemExit as e:
             assert str(e).startswith("REFUSED"), e
         else:
