@@ -18,7 +18,9 @@ savepoint are pushed in one `git push --force` per repo to refs/backup/<session>
 there is one). Those refs are not branches: no PR, no branch list, and a real branch is never written. A file
 that looks like a secret (.env, *.pem, *.key, id_rsa, credentials, ... or text that looks like a token or a
 private key) is left out of the snapshot and named; a branch, stash or savepoint whose changed files have such a
-name is not pushed and is named. Then ONE line, shown to the owner and never to the model (systemMessage), names
+name is not pushed and is named. So is any of them whose unpushed commits carry a personal email address (gmail.com
+and other webmail, PERSONAL): a push would publish it; the address is never printed. The pushes run the repo's own
+pre-push hook (no --no-verify). Then ONE line, shown to the owner and never to the model (systemMessage), names
 only what is still not saved: a repo whose push was refused or that has no remote, the secrets left out, files in
 the scan folder outside any repo changed since the session began, and every branch with an upstream that has
 fallen behind its remote's default branch (the 2026-11-28 "integrating-aligning" words). Silent when all is saved.
@@ -61,6 +63,11 @@ WHO = {"GIT_AUTHOR_NAME": "unsaved", "GIT_AUTHOR_EMAIL": "unsaved@localhost",
 SECRET_NAME = re.compile(r"(^|/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)"
                          r"|credentials(\.[^/]*)?|\.netrc|\.npmrc|\.pypirc|secrets?\.(json|ya?ml|toml|txt|env))$", re.I)
 HARMLESS = re.compile(r"\.(example|sample|template|dist)$", re.I)
+# A personal address on a commit is published by a push (2026-11-30: GithubMaster's history was rewritten to take one
+# out). Work whose unpushed commits carry one is left here and named; the address itself is never shown.
+# Matched on the domain's first label (gmail.com, yahoo.co.uk, outlook.fr) or the whole domain (me.com, pm.me).
+PERSONAL = {"gmail", "googlemail", "yahoo", "ymail", "hotmail", "outlook", "live", "msn", "icloud", "aol", "gmx",
+            "proton", "protonmail", "fastmail", "zoho", "yandex", "me.com", "mac.com", "pm.me"}
 SECRET_TEXT = re.compile(rb"(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{32,}"
                          rb"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----")
 
@@ -153,6 +160,14 @@ def changed_names(repo: Path, sha: str, base: str = "") -> list[str]:
     return [n for n in names if n]
 
 
+def personal(repo: Path, sha: str, remote: str = "origin") -> bool:
+    """True when a commit that a push of `sha` to `remote` would send (one none of that remote's tracking refs
+    reaches) has a personal address as its author or committer."""
+    span = ["--not", f"--remotes={remote}"] if remote else []
+    mails = out(repo, "log", "--format=%ae%n%ce", sha, *span).lower().split()
+    return any(d in PERSONAL or d.split(".")[0] in PERSONAL for d in (m.rpartition("@")[2] for m in mails))
+
+
 def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
     """(a commit of the worktree's files with secrets left out, or "", the secrets left out)."""
     folder = out(tree, "rev-parse", "--absolute-git-dir")
@@ -173,7 +188,7 @@ def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
     return commit, secrets
 
 
-def default_branch(repo: Path, remote: str) -> str:
+def remote_default(repo: Path, remote: str) -> str:
     named = out(repo, "rev-parse", "--abbrev-ref", f"{remote}/HEAD")
     return named if named and named != f"{remote}/HEAD" else next(
         (f"{remote}/{b}" for b in ("main", "master") if out(repo, "rev-parse", "-q", "--verify", f"{remote}/{b}")), "")
@@ -184,24 +199,29 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     remotes = out(repo, "remote").split()
     remote = "origin" if "origin" in remotes else (remotes[0] if remotes else "")
     unpushed = ["--not", "--remotes"] if remote else []
-    found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "behind": [], "specs": [], "tips": []}
+    found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "personal": [], "behind": [], "specs": [],
+             "tips": []}
     for row in worktrees(repo):
         tree = Path(row["worktree"])
         paths = dirty(tree)
         if paths:
             commit, secrets = snapshot(tree, paths)
             found["secrets"] += [f"{tree.name}/{p}" if tree != repo else p for p in secrets]
-            if commit:
+            if commit and personal(repo, commit, found["remote"]):
+                found["personal"].append(f"files in {tree.name}")
+            elif commit:
                 name = row.get("branch", "detached").replace("refs/heads/", "") if isinstance(row.get("branch"), str) else "detached"
                 found["specs"].append(f"{commit}:refs/backup/{session}/files/{tree.name}")
                 found["what"].append(f"{len(paths) - len(secrets)} file{'s' * (len(paths) - len(secrets) != 1)} uncommitted in {tree.name}")
                 found["tips"].append((name, commit, str(tree)))
         if row.get("detached") and row.get("HEAD"):
             count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0)
-            if count:
+            if count and personal(repo, row["HEAD"], found["remote"]):
+                found["personal"].append(f"detached {tree.name}")
+            elif count:
                 found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
                 found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
-    base = default_branch(repo, remote) if remote else ""
+    base = remote_default(repo, remote) if remote else ""
     for line in out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines():
         branch, sha, upstream = (line.split("\t") + ["", ""])[:3]
         count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0)
@@ -209,6 +229,8 @@ def survey(repo: Path, session: str, push: bool) -> dict:
             secret = [n for n in changed_names(repo, sha) if secret_name(n)]
             if secret:
                 found["secrets"].append(f"branch {branch} ({', '.join(secret[:SHOWN])})")
+            elif personal(repo, sha, found["remote"]):
+                found["personal"].append(f"branch {branch}")
             else:
                 found["specs"].append(f"{sha}:refs/backup/{session}/heads/{branch}")
                 found["what"].append(f"branch {branch} {count} commit{'s' * (count != 1)}")
@@ -221,6 +243,8 @@ def survey(repo: Path, session: str, push: bool) -> dict:
         secret = [x for x in changed_names(repo, sha, f"{sha}^1") if secret_name(x)]
         if secret:
             found["secrets"].append(f"stash@{{{n}}} ({', '.join(secret[:SHOWN])})")
+        elif personal(repo, sha, found["remote"]):
+            found["personal"].append(f"stash@{{{n}}}")
         else:
             found["specs"].append(f"{sha}:refs/backup/{session}/stash/{n}")
     if stashes:
@@ -230,11 +254,13 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     for line in points:
         name, sha = line.split("\t")
         secret = [x for x in changed_names(repo, sha, head) if secret_name(x)] if head else []
-        if not secret:
+        if not secret and personal(repo, sha, found["remote"]):
+            found["personal"].append(f"savepoint {name}")
+        elif not secret:
             found["specs"].append(f"{sha}:refs/backup/{session}/savepoints/{name}")
     if points:
         found["what"].append(f"{len(points)} savepoint{'s' * (len(points) != 1)}")
-    found["digest"] = hashlib.sha1(json.dumps([sorted(found["specs"]), found["secrets"]]).encode()).hexdigest()
+    found["digest"] = hashlib.sha1(json.dumps([sorted(found["specs"]), found["secrets"], found["personal"]]).encode()).hexdigest()
     found["outcome"] = "nothing" if not found["specs"] else ("no remote" if not remote else "")
     return found
 
@@ -247,7 +273,9 @@ def backup(repo: Path, found: dict, done: dict) -> None:
     if done.get(key, {}).get("digest") == found["digest"]:
         found["outcome"] = done[key]["outcome"]
         return
-    code, text = git(repo, "push", "--no-verify", "--force", "--quiet", found["remote"], *found["specs"])
+    # --force: the refs are this session's own backups, moved as the work moves. No --no-verify: the repo's pre-push
+    # hook (GithubMaster's refuses a retired address) has its say on every push.
+    code, text = git(repo, "push", "--force", "--quiet", found["remote"], *found["specs"])
     refused = next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
                     or "rejected" in line or "error" in line.lower()), "refused")[:80]
     found["outcome"] = "pushed" if code == 0 else f"refused ({refused})"
@@ -287,6 +315,8 @@ def line(found: list[dict], loose: list[str]) -> str:
     for f in found:
         if f["outcome"] not in ("pushed", "nothing"):
             parts.append(f"{f['repo']}: {f['outcome']}, so {few(f['what'])} exist only here")
+        if f["personal"]:
+            parts.append(f"{f['repo']}: a commit carries a personal email address, not saved: {few(f['personal'])}")
         if f["secrets"]:
             parts.append(f"{f['repo']}: looks secret, not saved: {few(f['secrets'])}")
         if f["behind"]:
@@ -302,7 +332,8 @@ def last_resort(repo: Path, found: dict) -> None:
         return
     for branch, commit, tree in found["tips"]:
         if branch.startswith("claude/") and Path(tree).resolve() == repo.resolve():
-            git(repo, "push", "--no-verify", "--quiet", found["remote"], f"{commit}:refs/heads/{branch}")
+            if not personal(repo, commit, found["remote"]):
+                git(repo, "push", "--quiet", found["remote"], f"{commit}:refs/heads/{branch}")
 
 
 def reply(ev: dict, push: bool = True) -> dict | None:
@@ -419,6 +450,40 @@ def selftest() -> int:
     git(top, "push", "-q", "origin", "master")
     text = (reply(ev(sid="s3")) or {}).get("systemMessage", "")
     bad += [f"a branch behind master was not named: {text!r}"] * ("side is 1 behind origin/master" not in text)
+
+    ran = top / ".git" / "prepush-ran"                   # the repo's pre-push hook runs: no --no-verify
+    (top / ".git" / "hooks" / "pre-push").write_text(f"#!/bin/sh\ntouch '{ran.as_posix()}'\n", encoding="utf-8")
+    (top / ".git" / "hooks" / "pre-push").chmod(0o755)
+    git(top, "checkout", "-q", "-b", "mine")
+    (top / "p.txt").write_text("p\n", encoding="utf-8")
+    git(top, "add", "p.txt")
+    who = {**os.environ, "GIT_AUTHOR_NAME": "o", "GIT_AUTHOR_EMAIL": "owner@gmail.com",
+           "GIT_COMMITTER_NAME": "o", "GIT_COMMITTER_EMAIL": "owner@gmail.com"}
+    subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "personal"], cwd=top, env=who, capture_output=True)
+    git(top, "checkout", "-q", "-b", "under", "master")       # older, committer only, in yahoo.co.uk; a clean tip on it
+    (top / "u.txt").write_text("u\n", encoding="utf-8")
+    git(top, "add", "u.txt")
+    subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "under"], cwd=top, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@work.example",
+                        "GIT_COMMITTER_NAME": "o", "GIT_COMMITTER_EMAIL": "owner@yahoo.co.uk"})
+    (top / "v.txt").write_text("v\n", encoding="utf-8")
+    git(top, "add", "v.txt")
+    git(top, "commit", "-q", "--no-verify", "-m", "clean tip")
+    git(top, "checkout", "-q", "mine")
+    (top / "q.txt").write_text("q\n", encoding="utf-8")     # files on top of it: the snapshot would carry it too
+    text = (reply(ev(sid="s8")) or {}).get("systemMessage", "")
+    refs = remote_refs()
+    bad += ["a branch with a personal address was pushed"] * ("refs/backup/s8/heads/mine" in refs)
+    bad += ["a snapshot over a personal address was pushed"] * ("refs/backup/s8/files/work" in refs)
+    bad += [f"the personal address was not named: {text!r}"] * ("personal email" not in text or "branch mine" not in text)
+    bad += ["a branch whose older commit carries a personal address was pushed"] * ("refs/backup/s8/heads/under" in refs)
+    bad += ["the address itself was printed"] * ("owner@gmail.com" in text)
+    bad += ["owner@gmail.com reached the remote"] * ("owner@gmail.com" in out(origin, "log", "--all", "--format=%ae %ce"))
+    bad += ["the repo's pre-push hook did not run"] * (not ran.exists())
+    (top / "q.txt").unlink()
+    git(top, "checkout", "-q", "master")
+    git(top, "branch", "-q", "-D", "mine", "under")
+    (top / ".git" / "hooks" / "pre-push").unlink()
 
     hook = origin / "hooks" / "pre-receive"
     hook.write_text("#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")

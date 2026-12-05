@@ -44,7 +44,8 @@
     "guide.whyline",
     "tests.near",
     "deep.check",
-    "caveman.steps"
+    "caveman.steps",
+    "unsaved.push"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
@@ -104,6 +105,7 @@
     "guide.whyline": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
     "tests.near": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
     "deep.check": "in the quality set (see 'quality set'): Max's ruling, not measured alone (no bench arm without it): held by judgment.",
+    "unsaved.push": "2026-12-04, Max: \"Fix, then switch on\" (asked 2026-12-03: \"make sure literally all our work is saved\"). At every Stop, work only on this machine goes to hidden refs/backup/ refs on origin; work whose unpushed commits carry a personal email address, and files that look secret, stay here and are named. The repo's pre-push hook runs on every push. No model call. Not measured on the bench",
     "caveman.steps": "2026-12-02: lean-talk, the only preset with it, went to the archive. A prompt that asks how gets numbered literal steps, and what only the person can do goes under YOUR TURN (a person asking \"how do I save it\" four times got file paths, 2026-11-29). About 60 tokens at start, about 55 only on a prompt that asks how. Not measured on the bench"
   },
   "workflow": [
