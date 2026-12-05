@@ -92,6 +92,10 @@ MAX_WALK = 2000                # links one `ask` may walk, the most specific ter
 MAX_CHECK = 64                 # files one `ask` may look for on disk, best first: round five's attackers made every scored target a
                                # stat call (1,900 an ask, 76 s of replay on a 1 MB transcript); an ask that finds 64 offered files gone stops
 MAX_STORE = 64 * 1024 * 1024   # bytes of the table that are read; a bigger file is not a table this tool wrote for real transcripts
+MAX_PROMPT_TABLE = 4 * 1024 * 1024  # bytes of the table a reader at PROMPT time takes: route.focus parses the table whole at every prompt
+                               # and is silent for a bigger one (its MAX_TABLE; its selftest keeps the two equal). `learn` wrote
+                               # tables up to MAX_STORE and said nothing: every card gone, and nobody told (found by following the
+                               # kind "what a writer writes, its reader reads back" after attack round 14). It says so now.
 MAX_TARGETS, MAX_NAME = 256, 300   # files one episode may teach, and the longest name kept (the largest real episode measured here
                                # touched 52 files, the longest name was 126 characters): the table holds terms x files for an
                                # episode, so without these 2 MB of made-up paths wrote a 78 MB table (an attacker did)
@@ -405,8 +409,13 @@ def _typed(body: str):
 
 
 def prompt_of(event: dict):
-    """The text of a real user prompt, else None (assistant lines, tool results, meta lines, empty ones)."""
-    if event.get("type") != "user" or event.get("isMeta"):
+    """The text of a real user prompt, else None (assistant lines, tool results, meta lines, empty ones, and the
+    summary Claude Code writes when it compacts a long session: a user line marked isCompactSummary that nobody
+    typed. It was learned from as a prompt: measured 2026-12-05 on the session that built this, 16 of the 21
+    "prompts" of the main transcript were such summaries, about 25,000 characters each, and each one names the
+    files in work, so replay scored itself against its own notes. The work after a summary still belongs to the
+    prompt before it. The house reads the same mark in compact.base, packet.state and budget.meter.)"""
+    if event.get("type") != "user" or event.get("isMeta") or event.get("isCompactSummary"):
         return None
     message = event.get("message")
     body = message.get("content") if isinstance(message, dict) else None
@@ -815,6 +824,13 @@ def do_learn(paths: list, root: Path, store: Path, ledger=None) -> str:
     kept = sum(1 for c in table.seen.values() if c >= LAW_AT)
     said = (f"{table.n} episodes, {len(table.df)} terms, {len(table.seen)} targets seen, {kept} kept "
             f"(seen in {LAW_AT}+ episodes), from {len(files)} transcripts: {store}")
+    try:
+        size = Path(store).stat().st_size
+    except OSError:
+        size = 0
+    if size > MAX_PROMPT_TABLE:                            # written, and `ask` and `replay` read it; the card hook will not
+        said += (f"\nNOTE: the table is {size:,} bytes, over the {MAX_PROMPT_TABLE:,} that are read at prompt time: route.focus shows "
+                 "no card from it. Learn from fewer transcripts (name the newest folders) to get cards back.")
     return said + (f"\nledger: {len(cards)} cards read, {counted[0]} matched to an episode, {counted[1]} hit, {counted[2]} missed "
                    f"({counted[3]} links lowered by 1)" if cards else "")
 
@@ -925,6 +941,8 @@ def selftest() -> int:
         out = [{"type": "user", "timestamp": stamp, "cwd": str(cwd or repo), "message": {"content": content}}]
         if meta:
             out.append({"type": "user", "isMeta": True, "message": {"content": "meta line, not a prompt"}})
+            out.append({"type": "user", "isCompactSummary": True, "isVisibleInTranscriptOnly": True, "timestamp": stamp, "cwd": str(cwd or repo),
+                        "message": {"content": "This session is being continued from a previous conversation. Files: billing.py auth.py decoy.py"}})
         for n, (name, inp) in enumerate(calls):
             out.append({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}, {"type": "tool_use", "name": name, "input": inp}]}})
             out.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": str(n), "content": "fine"}]}})
@@ -959,6 +977,14 @@ def selftest() -> int:
 
     learned = with_store("learn", str(corpus))
     bad += [f"learn failed: {learned.stderr.strip()}"] * (learned.returncode != 0)
+    kept_bound = MAX_PROMPT_TABLE                          # a table the prompt-time reader will not take is said to be one
+    globals()["MAX_PROMPT_TABLE"] = 10
+    try:
+        noted = do_learn([str(corpus)], repo, tmp / "noted.json")
+    finally:
+        globals()["MAX_PROMPT_TABLE"] = kept_bound
+    bad += ["learn wrote a table over the prompt-time bound and did not say that no card is shown from it"] * ("no card" not in noted)
+    bad += [f"learn said NOTE for a table the prompt-time reader takes: {learned.stdout!r}"] * ("NOTE" in learned.stdout or "NOTE" in do_learn([str(corpus)], repo, tmp / "noted.json"))
     bad += [f"learn did not count 106 episodes (meta lines and tool results are not prompts): {learned.stdout!r}"] * (not learned.stdout.startswith("106 episodes,"))
     got = with_store("ask", "fix the invoice total").stdout.splitlines()
     bad += [f"fix the invoice total did not put billing.py first: {got}"] * (not got or not got[0].endswith(" billing.py"))

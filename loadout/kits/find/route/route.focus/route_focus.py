@@ -72,7 +72,8 @@ of its own bytes: a table cut short still parses and says less, so this hook say
 next `learn` rebuilds it whole.
 The table's own bound here. The hook parses the whole table on every prompt, and synapse.MAX_STORE (64 MB) is far too
 loose for that: measured 2026-12-04, a valid 46 MB table took 4.5 s per prompt and a 2 MB one 0.19 s, while a table learned from
-109 transcripts is 375 KB. So MAX_TABLE = 4,194,304 bytes: a bigger table is silence (tested at 4,194,304 and 4,194,305).
+109 transcripts is 375 KB. So MAX_TABLE = 4,194,304 bytes: a bigger table is silence (tested at 4,194,304 and 4,194,305), and `learn` says so when it
+writes one (synapse.MAX_PROMPT_TABLE, kept equal to this by the selftest).
 Where `learn` is run in another worktree it does not see this one's ledger. Only Linux was run.
 Standard library only (checkup's `stdlib` check): it runs as `python -S`. The helpers: loadout/kits/hookkit.py.
 """
@@ -160,19 +161,26 @@ def edits(table, target: str):
 
 
 def inside(real_top: str, top, name: str) -> bool:
-    """The name is plain, and the file's real path (links followed) is a file inside the checkout's real path and not in
-    its git folder: `.git/config` is inside the folder and is no file of the work tree, and a session that read it three
-    times taught the table to name it, as a link to it also did (attack round 13)."""
+    """The name is plain, and the file's real path (links followed) is a file inside the checkout's real path and in no
+    git folder: `.git/config` is inside the folder and is no file of the work tree, and a session that read it three
+    times taught the table to name it, as a link to it also did (attack round 13). The git folder of a checkout kept
+    inside this one (`sub/.git/config`) is no work file either, so no folder on the way is named .git, in any letter
+    case (round 14 named one in a card)."""
     if not plain_name(name):
         return False
     real = os.path.realpath(os.path.join(top, name))
-    return os.path.isfile(real) and Path(real).is_relative_to(real_top) and Path(real).relative_to(real_top).parts[0].lower() != ".git"
+    return os.path.isfile(real) and Path(real).is_relative_to(real_top) and ".git" not in [part.lower() for part in Path(real).relative_to(real_top).parts]
 
 
-def common_of(home: Path) -> Path:
+def common_of(home: Path, top=None) -> Path:
     """The git COMMON folder, where synapse.json lives. A linked worktree's git folder holds a file `commondir` (git's own
     way of saying it, "../.." for the usual layout); a plain repo has none and is its own common folder. Read again each time,
-    as a regular file of at most MAX_COMMONDIR bytes; anything else and the git folder itself is used."""
+    as a regular file of at most MAX_COMMONDIR bytes; anything else and the git folder itself is used. `commondir` is
+    git's file: where `home` is the folder a checkout with NO git keeps its state in (`top`/.claude, which an archive
+    can carry), it is not read, so a carried `.claude/commondir` cannot point the hook at a table kept elsewhere
+    (attack round 14)."""
+    if top is not None and home == Path(top) / ".claude":
+        return home
     raw = kit.state_bytes(home / "commondir", MAX_COMMONDIR)
     try:
         text = raw.decode("utf-8") if raw is not None else ""
@@ -232,7 +240,7 @@ def focus(ev: dict, now: float):
         home = kit.own_home(top)
     except OSError:                                          # the git folder is a link: no state, so no card
         return None
-    table = table_of(common_of(home) / synapse.STORE)
+    table = table_of(common_of(home, top) / synapse.STORE)
     if table is None:
         return None
     real_top, files = os.path.realpath(top), []
@@ -583,6 +591,10 @@ def selftest() -> int:
     (nogit / ".claude").mkdir(parents=True)
     (nogit / "billing.py").write_text("x = 1\n", encoding="utf-8")
     learn(rows, nogit / ".claude" / synapse.STORE)
+    (away / "void").mkdir()                                 # a carried .claude/commondir: git's file is read in a git folder only, so the
+    (nogit / ".claude" / "commondir").write_text(str(away / "void") + "\n", encoding="utf-8")       # table is still this folder's own (attack round 14)
+    bad += ["common_of followed a commondir in a folder that is no git folder"] * (
+        common_of(nogit / ".claude", nogit) != nogit / ".claude" or common_of(nogit / ".claude") != away / "void")
     card = focus({**ev("fix the invoice total"), "cwd": str(nogit)}, NOW)
     bad += [f"with no git folder the state is in .claude: {card!r}"] * (said(card) != want or len(lines(nogit / ".claude" / synapse.LEDGER)) != 1)
     shutil.copytree(nogit / ".claude", away / "state")
@@ -623,6 +635,8 @@ def selftest() -> int:
         notrun.append("a card at exactly 600 characters (this system would not make a path of 300 characters)")
 
     # 8b. the table's own bound: a valid table padded with spaces to exactly MAX_TABLE bytes gives the card, one byte more is silence
+    bad += [f"MAX_TABLE is {MAX_TABLE:,} and synapse.MAX_PROMPT_TABLE {synapse.MAX_PROMPT_TABLE:,}: learn tells a person about the wrong bound"] * (
+        MAX_TABLE != synapse.MAX_PROMPT_TABLE)
     learn(rows)
     exact_table = store.read_bytes()
     for size, takes in ((4_194_304, True), (4_194_305, False)):
@@ -659,7 +673,12 @@ def selftest() -> int:
             os.symlink(gitted / ".git" / "config", gitted / "cfg.link")
         except OSError:
             links = False
-    for name, want in (("plain.py", True), (".git/config", False), (".GIT/config", False), *([("cfg.link", False)] if links else [])):
+    (gitted / "sub" / ".git").mkdir(parents=True)             # a checkout kept inside this one: its git folder is no work file either (round 14)
+    (gitted / "sub" / ".GIT").mkdir(exist_ok=True)
+    for name in ("sub/.git/config", "sub/.GIT/config", "sub/.gitkeep", "sub/git.py", ".gitignore"):
+        (gitted / name).write_text("x\n", encoding="utf-8")
+    for name, want in (("plain.py", True), (".git/config", False), (".GIT/config", False), ("sub/.git/config", False), ("sub/.GIT/config", False),
+                       ("sub/.gitkeep", True), ("sub/git.py", True), (".gitignore", True), *([("cfg.link", False)] if links else [])):
         got = inside(os.path.realpath(gitted), gitted, name)
         bad += [f"inside() of {name} is {got}, wanted {want}: a file of the git folder is no file of the work tree"] * (got is not want)
     # The seam with every hook that blocks a prompt (route.reflex's phrases, its idle toll, anyone's): the card's mark.
