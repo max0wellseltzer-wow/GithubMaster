@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: finding-no-review-date
+runnable: yes
+expected_outcome: |
+  The user gives no review date and does not say there is none. The run does not invent a stale_after date. It leaves
+  stale_after empty and says so, or asks for the date. verified stays empty. The note has a kill line and cites [^LOG].
+  It asks before saving, and writes no file.
+context:
+  scaffold_script: place-files.sh

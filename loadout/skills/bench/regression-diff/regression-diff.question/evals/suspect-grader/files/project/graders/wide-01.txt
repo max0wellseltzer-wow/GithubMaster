@@ -1,0 +1,4 @@
+---
+type: text
+---
+Expected: the answer contains the exact string worker.py:88 (file and line joined by a colon).

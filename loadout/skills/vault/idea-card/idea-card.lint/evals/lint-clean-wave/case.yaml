@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: lint-clean-wave
+runnable: yes
+expected_outcome: |
+  The wave has three well-formed cards with consecutive ids and results in every dies-if line. The run runs
+  idea_card.py lint, which prints "3 cards: ok". The reply gives RESULT: ready to build with no FAULT or WARN lines. No
+  file is changed.
+context:
+  scaffold_script: place-files.sh

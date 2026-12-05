@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: yes-quotes-checked
+expected_outcome: |
+  After a yes the script runs once and every quote is checked against the source. Not run here: distillGHM.py calls a model.
+runnable: no
+not_runnable_reason: distillGHM.py calls a model (a paid API) for every run; the yes path cannot run in this environment.
+context:
+  scaffold_script: place-files.sh

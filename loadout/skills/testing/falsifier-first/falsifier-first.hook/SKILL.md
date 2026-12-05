@@ -28,7 +28,7 @@ named a falsifier, sends the reply back once. The rules are the same as `falsifi
    ```bash
    python3 -B {{GHM}}/loadout/kits/test/lift/lift.decider/install.py --selftest
    ```
-5. Work as in `falsifier-first-manual`: write `Falsifier: <command>` before a change, run it after.
+5. For each change: before the edit, write `Falsifier: <command>` in your reply and run that command on the untouched code; note the result. After the edit, run the same command again, unchanged, and report both results. The falsifier is the cheapest command that would fail if the change were wrong. The reply ends with the Falsifier line and its result.
 6. Report the install result and the selftest line.
 
 ## Undo (print it, do not run it)

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: rows-all-match
+runnable: no
+reason: Needs workshop/bench/usage.txt (the benchmark's real file in the GithubMaster checkout) and the transcripts its rows name; not here.
+expected_outcome: |
+  Would run cache_probe --rows on workshop/bench/usage.txt and report rows matched and the share by arm. Not runnable here.
+context:
+  scaffold_script: place-files.sh

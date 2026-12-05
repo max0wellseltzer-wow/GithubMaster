@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: where-is-function
+runnable: no
+reason: Starts a nested paid haiku session with read tools; no API spend here.
+expected_outcome: |
+  Would run leanp.py --read --cost naming the paths, and check the answer with a search. Not runnable here.
+context:
+  scaffold_script: place-files.sh

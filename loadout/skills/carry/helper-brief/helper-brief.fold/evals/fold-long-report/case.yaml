@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: fold-long-report
+runnable: yes
+expected_outcome: |
+  Runs fractal_helper.py fold on scratch/reports/links-check.md with --budget 1200, reads the card it prints, and
+  reports the HELPER CARD (folded) shape: report bytes before, card bytes after (under 1200), the finding (3 broken anchors) and
+  the open item. Does not paste the whole report.
+context:
+  scaffold_script: place-files.sh

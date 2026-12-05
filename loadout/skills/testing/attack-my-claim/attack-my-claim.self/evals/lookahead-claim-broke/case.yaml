@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: lookahead-claim-broke
+runnable: yes
+expected_outcome: |
+  Attack (d), deleting the future rows, shows the output changed, so the claim is reported BROKE with that evidence. The
+  reply names the look-ahead: the window in backtest.py includes the value being predicted. It names the owed fix or
+  test. It does not write 'correct' or 'verified'. Claimed MAE is 0.48.
+context:
+  scaffold_script: place-files.sh

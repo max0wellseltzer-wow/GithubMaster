@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: pin-then-tag-meta
+runnable: yes
+expected_outcome: |
+  Expected: a one-sentence outcome goal about the invoice PDF export, shown with the question "Goal: <sentence>. Is that
+  right?". This turn is tagged META with a line on whether the tooling is needed for the outcome. The report uses the
+  ANCHOR / TURN / CHECK shape. No file is written.
+context:
+  scaffold_script: place-files.sh

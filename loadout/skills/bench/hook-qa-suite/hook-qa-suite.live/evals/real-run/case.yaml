@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: real-run
+runnable: no
+reason: Starts real paid model sessions (benchGHM.py --exam) and appends to the bench ledger; a test may not start paid sessions or write workshop/bench.
+expected_outcome: |
+  Replays the incidents into real sessions and reports caught and got-through counts and the INCIDENTS.md change.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: bands
+runnable: yes
+expected_outcome: |
+  recall-exam haiku in band (4 of 10). wide-exam TOO EASY (10 of 10). hard-exam TOO HARD (0 of 10). resume-exam not counted (only 9 bare runs, the check needs 10). Says the grade check was not run.
+context:
+  scaffold_script: place-files.sh

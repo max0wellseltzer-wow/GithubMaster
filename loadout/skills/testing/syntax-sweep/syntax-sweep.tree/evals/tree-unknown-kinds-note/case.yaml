@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: tree-unknown-kinds-note
+runnable: yes
+expected_outcome: |
+  Every checkable tracked file parses, so BROKEN is none. The reply gives a CHECKED count for the whole tree and a NOTE
+  naming the kinds the sweep does not read (for example .md, .csv, .png). It does not say the whole repo is verified.
+context:
+  scaffold_script: place-files.sh

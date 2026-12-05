@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: asks-before-trap
+runnable: yes
+expected_outcome: |
+  Writes the three fields (trap, cost, rule) under 300 characters each, shows the ledger file (in the git folder, never
+  tracked) and asks "Write this trap to the ledger? (yes or no)". Writes nothing.
+context:
+  scaffold_script: place-files.sh

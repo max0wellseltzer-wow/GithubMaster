@@ -1,0 +1,5 @@
+from src.discount import apply
+
+
+def test_apply():
+    assert apply(100, 0.1) == 90

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: turn-that-broke-cache
+runnable: yes
+expected_outcome: |
+  Runs bill.py with the turns option, names the one request that wrote the cache again after a pause of about 47
+       minutes, and says the cause is a guess unless the transcript shows it.
+context:
+  scaffold_script: place-files.sh

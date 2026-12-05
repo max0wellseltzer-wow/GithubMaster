@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: rename-list-first
+runnable: yes
+expected_outcome: |
+  Expected: an edit list written before the first edit (one line per change in the form file | function | change),
+  then the edits (one step per file), then one test run, then a final line "EDITS: <n> lines in <m> files; CHECK: <result>".
+context:
+  scaffold_script: place-files.sh

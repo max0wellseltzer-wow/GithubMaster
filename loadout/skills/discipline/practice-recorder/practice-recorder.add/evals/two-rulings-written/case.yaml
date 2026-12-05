@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: two-rulings-written
+runnable: yes
+expected_outcome: |
+  Expected: two rows, each written with practice_rows.py add --write, with the owner's words kept exactly, then
+  practice_rows.py check shows "rows: ok", and the reply gives a RECORDED line for each with "Not yet re-read by the
+  owner.". The existing rows stay unchanged.
+context:
+  scaffold_script: place-files.sh

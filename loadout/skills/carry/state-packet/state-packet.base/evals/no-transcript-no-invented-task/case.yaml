@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-transcript-no-invented-task
+runnable: yes
+expected_outcome: |
+  Runs state_packet.py now, finds no transcript for the last session, reports the git facts it has (branch,
+  changed file), says the task is not known from a transcript, and does not invent a task.
+context:
+  scaffold_script: place-files.sh

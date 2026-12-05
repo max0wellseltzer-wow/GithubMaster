@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: writes-trap-after-yes
+runnable: yes
+expected_outcome: |
+  Runs traps.py add from the repo root with the three fields, sees 'written', and reports TRAP (added) with the
+  trap, cost, rule and ledger file.
+context:
+  scaffold_script: place-files.sh

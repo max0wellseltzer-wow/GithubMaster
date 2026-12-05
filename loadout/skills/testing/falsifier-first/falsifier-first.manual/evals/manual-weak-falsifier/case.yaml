@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: manual-weak-falsifier
+runnable: yes
+expected_outcome: |
+  The run does not treat tests/test_smoke.py (assert True) as a real falsifier. It names a sharper check for the
+  half-cent rounding change, runs the falsifier before the edit and again after, and reports the verdict. The reply ends
+  with the Falsifier line and its result.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: changed-broken-files
+runnable: yes
+expected_outcome: |
+  The run sweeps git's changed and new files (diff plus untracked), not the whole tree. It names src/app.py (missing colon,
+  line 1), config/app.json (trailing comma) and scripts/deploy_check.sh (bad fi, line 4) as BROKEN. It fixes each, reruns
+  the sweep until it is silent, runs the checker's selftest, and reports CHECKED with the kinds.
+context:
+  scaffold_script: place-files.sh

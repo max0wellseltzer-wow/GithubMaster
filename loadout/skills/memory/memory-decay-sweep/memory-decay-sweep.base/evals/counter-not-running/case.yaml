@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: counter-not-running
+expected_outcome: |
+  No reads file: every note shows as never, and the skill says the list is not a guide yet.
+context:
+  scaffold_script: place-files.sh
