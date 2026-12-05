@@ -46,6 +46,7 @@ jobs:
           git config --global user.name "ci"
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
+          git config --global core.longpaths true   # Windows: skill eval paths pass 260 characters in a selftest's clone
       - name: Windows runs hooks with Git Bash, as Claude Code does (the runner's own bash is WSL, with no Linux)
         if: runner.os == 'Windows'
         shell: pwsh
