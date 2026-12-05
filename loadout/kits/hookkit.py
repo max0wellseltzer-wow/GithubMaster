@@ -44,20 +44,20 @@ MAX_NEST = 900      # levels of nesting read from an event or a state file (the 
 def nested(value, text="", most: int = MAX_NEST) -> bool:
     """True when `value`, parsed from `text`, is nested more than `most` levels deep. Text with no more than `most`
     opening brackets cannot be (counted at C speed: nearly every event ends here); otherwise the value is walked
-    with a list, never by a function calling itself. The bound is written here because the interpreter's own differs
+    one level at a time, never by a function calling itself, and only what can hold something is carried to the
+    next level (a pair made for every value held a state file of 16 MB of empty lists for 2.7 s of the 4.25 s its
+    load took: attack round 14). The bound is written here because the interpreter's own differs
     by version: json.loads stops at about 1,000 levels on Python 3.11, far later on 3.13, and not at all on 3.14,
     where a selftest that leaned on RecursionError failed in CI (2026-12-04). One number, the same in both twins,
     so an event is read or not read the same way everywhere."""
     if text and text.count(b"[" if isinstance(text, bytes) else "[") + text.count(b"{" if isinstance(text, bytes) else "{") <= most:
         return False
-    todo = [(value, 1)]
-    while todo:
-        item, level = todo.pop()
-        if isinstance(item, (dict, list)):
-            if level > most:
-                return True
-            todo += [(inner, level + 1) for inner in (item.values() if isinstance(item, dict) else item)]
-    return False
+    level = [value] if isinstance(value, (dict, list)) else []      # what holds something, `most` levels down at most
+    for _ in range(most):
+        if not level:
+            return False
+        level = [inner for item in level if item for inner in (item.values() if isinstance(item, dict) else item) if isinstance(inner, (dict, list))]
+    return bool(level)
 
 
 def event() -> dict:
@@ -298,18 +298,41 @@ def load(top, name: str, default=None):
         raw = state_bytes(own_home(top) / name)
         text = raw.decode("utf-8") if raw is not None else ""
         value = json.loads(text, parse_constant=_no_json, parse_float=_finite) if raw is not None else default
-    except (OSError, ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError, TypeError):       # TypeError: a name that is no text
         return default
     return default if raw is not None and (nested(value, text) or type(value) is not type(default)) else value
 
 
+def text_keys(value) -> bool:
+    """Whether every key of every dict in `value` is text. JSON has no other key: json.dumps writes 1, True and None
+    as "1", "true" and "null", so the reader gives back another key, and {1: "a", "1": "b"} comes back as one."""
+    todo = [value]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, dict):
+            if not all(isinstance(key, str) for key in item):
+                return False
+            todo += item.values()
+        elif isinstance(item, (list, tuple)):
+            todo += item
+    return True
+
+
 def save(top, name: str, value) -> None:
-    """Write the state file `name`. ValueError for a value that is no JSON (NaN, Infinity), before anything is
-    written: json.dumps writes those as words no strict reader takes (attack round 12). `name` is a constant of the
-    hook that calls this, a file's own name: it is joined as it is."""
-    text = json.dumps(value, indent=1, allow_nan=False)
+    """Write the state file `name`. ValueError, before anything is written, for a value load() would not give back:
+    one that is no JSON (NaN, Infinity: json.dumps writes those as words no strict reader takes, attack round 12; a
+    set, bytes, a key that is a tuple), one over MAX_STATE or nested too deep (round 13), and one with a dict key
+    that is no text (1 comes back as "1", and two keys can come back as one: round 14). ONE thing comes back as
+    another kind and is taken: a tuple is written as the list it is read back as, with the same values in it.
+    `name` is a constant of the hook that calls this, a file's own name: it is joined as it is."""
+    try:
+        text = json.dumps(value, indent=1, allow_nan=False)
+    except TypeError as err:
+        raise ValueError(f"the state {name} is no JSON: {err}") from None
     if len(text.encode("utf-8")) > MAX_STATE or nested(value, text):     # what load() would throw away is not written: the hook's
         raise ValueError(f"the state {name} would be {len(text):,} characters or nested too deep: load() would not read it back")   # whole state would reset in silence (attack round 13)
+    if json.loads(text) != value and not text_keys(value):               # read back at once; the walk only where the two differ
+        raise ValueError(f"the state {name} has a key that is no text: load() would give back another key")
     put(own_home(top) / name, text)
 
 
@@ -1415,6 +1438,31 @@ def selftest() -> int:
             bad += [f"save wrote a state {label}, which load() throws away"]
         except (ValueError, RecursionError):
             bad += [f"save refused a state {label} after it had changed the file"] * (load(top, "hookkit-test.json") != {"a": 1})
+    for value in ({1: "a"}, {None: 1}, {True: 1, "true": 2}, {"a": [{2.5: 1}]}, {"a": ({1: 2},)}, {(1, 2): 3}, {"a": {1, 2}}, {"a": b"x"}):
+        try:                                             # load() would give back another key, or the value is no JSON at all (attack round 14)
+            save(top, "hookkit-test.json", value)
+            bad += [f"save wrote {value!r}, which load() does not give back"]
+        except ValueError:
+            bad += [f"save refused {value!r} after it had changed the file"] * (load(top, "hookkit-test.json") != {"a": 1})
+    save(top, "hookkit-test.json", {"a": (1, [2, (3,)]), "b": {"c": ()}})
+    bad += ["a tuple was not written as the list it is read back as"] * (load(top, "hookkit-test.json") != {"a": [1, [2, [3]]], "b": {"c": []}})
+    save(top, "hookkit-test.json", {"a": 1})
+    try:
+        bad += ["load of a name that is no text gave something"] * (load(top, None) != {})
+    except TypeError:
+        bad += ["load of a name that is no text raised"]
+    for value, most, want in (([[[]]], 2, True), ([[[]]], 3, False), ([[1, {"a": []}]], 3, True), ([[1, {"a": []}]], 4, False), ({"a": {"b": 1}}, 1, True),
+                              ({"a": {"b": 1}}, 2, False), (5, 0, False), ([], 0, True), ([], 1, False), ([1, "a", None], 1, False), ({"a": [[], [[]]]}, 3, True)):
+        bad += [f"nested({value!r}, most={most}) was {not want}"] * (nested(value, "", most) is not want)
+    import time
+    wide = "[" + "[]," * 1_000_000 + "[]]"                 # a state file's worth of small things: the walk is no dearer than the parse
+    began = time.process_time()                          # (it took over five times the parse when it made a pair for every value)
+    held = json.loads(wide)
+    parse = time.process_time() - began
+    began = time.process_time()
+    deepest = nested(held, wide)
+    walk = time.process_time() - began
+    bad += [f"nested took {walk:.2f} s on a value its parse took {parse:.2f} s for"] * (deepest or walk > 2 * parse + 0.02)
     for text in ('{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}', '{"a": 1e999}', '{"a": [1, -1e999]}'):     # not JSON: the default, so the
         (home(top) / "hookkit-odd.json").write_text(text, encoding="utf-8")                                    # next save can mend the store
         bad += [f"load took {text} for JSON"] * (load(top, "hookkit-odd.json") != {})

@@ -21,6 +21,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -62,13 +63,27 @@ struct Json {
     // index (key -> place), made when it is first asked and added to by set(). Every key was looked for by going
     // through all the keys before it: an event of 100,000 keys held a native hook for 23.7 s where hookkit.py takes
     // 0.13 s (attack round 13). The index is made again whenever its size is not obj's (erase, or code that adds to
-    // obj itself), so it never answers for a list it was not made from.
-    mutable std::unordered_map<std::string, size_t> where;
+    // obj itself), so it never answers for a list it was not made from. It is kept behind a pointer that only a big
+    // object fills: held in every value it cost each one 56 bytes, and an event of a million small values took half
+    // as much memory again (81 MB against 54 MB, measured after round 13's fix). A copy does not take the index
+    // along (it makes its own when asked); a move does.
+    struct Index {
+        std::unique_ptr<std::unordered_map<std::string, size_t>> map;
+        Index() = default;
+        Index(const Index&) {}
+        Index(Index&&) noexcept = default;
+        Index& operator=(const Index&) { map.reset(); return *this; }
+        Index& operator=(Index&&) noexcept = default;
+    };
+    mutable Index index;
+    static_assert(sizeof(Index) <= sizeof(void*), "the index of a big object costs every other value one pointer, no more");
     size_t find(const std::string& k) const {
         if (obj.size() < 32) {
             for (size_t n = 0; n < obj.size(); ++n) if (obj[n].first == k) return n;
             return obj.size();
         }
+        if (!index.map) index.map = std::make_unique<std::unordered_map<std::string, size_t>>();
+        auto& where = *index.map;
         if (where.size() != obj.size()) {
             where.clear();
             for (size_t n = 0; n < obj.size(); ++n) where.emplace(obj[n].first, n);
@@ -86,12 +101,12 @@ struct Json {
         size_t n = find(k);
         if (n < obj.size()) { obj[n].second = std::move(v); return obj[n].second; }
         obj.emplace_back(k, std::move(v));
-        if (where.size() + 1 == obj.size() && obj.size() > 32) where.emplace(k, obj.size() - 1);    // in step: one more
+        if (index.map && index.map->size() + 1 == obj.size() && obj.size() > 32) index.map->emplace(k, obj.size() - 1);    // in step: one more
         return obj.back().second;
     }
     void erase(const std::string& k) {
         obj.erase(std::remove_if(obj.begin(), obj.end(), [&](auto& kv) { return kv.first == k; }), obj.end());
-        where.clear();
+        index.map.reset();
     }
     bool has(const std::string& k) const { return find(k) < obj.size(); }
     bool is_str() const { return kind == Str; }

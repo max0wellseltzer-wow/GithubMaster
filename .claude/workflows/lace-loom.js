@@ -227,7 +227,16 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    the one and show its match on the other, or write why it has none.
    (p) What a writer writes, its reader reads back. The kit's save() wrote a store its load() throws away (too big,
    too deep), and load() took a number save() refuses, so that store could never be saved again and its hook went
-   silent. A bound or a refusal on one side of a file is on both sides, with one case that goes round.`
+   silent. A bound or a refusal on one side of a file is on both sides, with one case that goes round. The pair can
+   be two pieces: the table one piece wrote up to 64 MB, the card hook of another read up to 4 MB and was silent
+   for more, and nobody was told. List every file a piece writes and every reader of it, in any piece; where a
+   reader takes less, the writer says so to the person when it writes.
+   (q) A case must be able to fail where it runs. A case written for Windows that could not fail on Linux, and a
+   timing case loose enough for the slow code it was written against, both passed with the bug put back. Put the
+   bug back on the system the case runs on before calling it a case.
+   (r) A fix for cost is weighed again after it. The index that made a big object fast sat in every value and cost
+   each one 56 bytes: an event of a million small values took half as much memory again. Measure time AND memory,
+   before and after, on the shapes the fix was not for.`
 
 const CENSUS = {
   type: 'object',

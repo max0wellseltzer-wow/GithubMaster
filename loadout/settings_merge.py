@@ -645,6 +645,9 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
     ({event: matcher or ""}) to run the script. Returns the copied script."""
     ready(Path(repo).resolve(), f".claude/hooks/{script}", ".claude/hooks/hookkit.py")     # both, before either is copied
+    lacking = [f"{folder} lacks {name}" for folder, name in ((Path(piece), script), (LOADOUT / "kits", "hookkit.py")) if not (folder / name).is_file()]
+    if lacking:                          # both SOURCES too: with hookkit.py gone from loadout/kits the script was copied, and then the
+        raise SystemExit(f"REFUSED: {'; '.join(lacking)}. {ends()}")     # refusal named it as written (attack round 14)
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
     line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
@@ -714,7 +717,8 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
     a pipe, more than MAX_TEXT bytes; with `repo`, also a link among the folders on the way: without it only the
     file's own name is looked at, so every caller that has the repo gives it). A line holding a line feed or a carriage
     return is refused by oneline (ValueError), before anything is written. The file is written whole under a
-    new name and renamed into place (swap_in), never appended to where it lies: a `.gitignore` that is a second name
+    new name and renamed into place (swap_in), never appended to where it lies, and never longer than MAX_TEXT (REFUSED
+    then: the next call could not read it back): a `.gitignore` that is a second name
     (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
     held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
     oneline([*lines, header])
@@ -734,7 +738,11 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
         block = ([header] if header and header.encode("utf-8") not in held else []) + missing
         lead = "\n" if data and (not data.endswith(b"\n") or have[-1]) else ""      # a blank line before the block, and never
                                                                                     # a line joined to a last one left open
-        swap_in(Path(path), data + (lead + "\n".join(block) + "\n").encode("utf-8"))
+        whole = data + (lead + "\n".join(block) + "\n").encode("utf-8")
+        if len(whole) > MAX_TEXT:        # what addable refuses to read is not written: a list of exactly MAX_TEXT bytes took
+            raise SystemExit(f"REFUSED: {path} would hold more than {MAX_TEXT:,} bytes with these lines, which is more "   # one more
+                             f"than is read back. {ends('Nothing was added to it.')}")       # line, and every call after it was refused (attack round 14)
+        swap_in(Path(path), whole)
     return missing
 
 
@@ -1605,8 +1613,13 @@ def selftest() -> int:
         heard = said(lambda: append_lines(repo / "long.txt", ["x"]))
         with open(repo / "long.txt", "wb") as handle:
             handle.truncate(MAX_TEXT)
-        if not heard.startswith("REFUSED") or append_lines(repo / "long.txt", ["x"]) != ["x"] or (repo / "long.txt").stat().st_size != MAX_TEXT + 3:
-            problems.append(f"the bound on a list lines are added to is not exactly MAX_TEXT: {heard[:80]!r}")
+        full = said(lambda: append_lines(repo / "long.txt", ["x"]))      # it would be written longer than it is read back
+        kept = (repo / "long.txt").stat().st_size
+        with open(repo / "long.txt", "wb") as handle:
+            handle.truncate(MAX_TEXT - 3)                # room for a line end, x and a line end: exactly MAX_TEXT afterwards
+        if not heard.startswith("REFUSED") or not full.startswith("REFUSED") or kept != MAX_TEXT or append_lines(repo / "long.txt", ["x"]) != ["x"] \
+                or (repo / "long.txt").stat().st_size != MAX_TEXT or said(lambda: append_lines(repo / "long.txt", ["x"])) != "":
+            problems.append(f"the bound on a list lines are added to is not exactly MAX_TEXT, read and written: {heard[:80]!r} {full[:80]!r}")
         if links:
             repo, out = world("lines link")
             os.symlink(out, repo / "config", target_is_directory=True)
@@ -1886,6 +1899,24 @@ def selftest() -> int:
         if not heard.startswith("REFUSED") or ".claude/hooks/hookkit.py" not in heard or "Nothing was written." in heard \
                 or "Already written before this refusal:" not in heard:
             problems.append(f"a refusal after place() did not name the copied file: {heard[-110:]!r}")
+
+        # 38b2: kit() asks for both SOURCES before either copy: a loadout whose kits folder lacks hookkit.py leaves nothing
+        forget()
+        repo, piece, kept_loadout = root11 / "kitted", root11 / "kitpiece", LOADOUT
+        repo.mkdir()
+        piece.mkdir()
+        (piece / "foo.py").write_text("x", encoding="utf-8")
+        (root11 / "bare" / "kits").mkdir(parents=True)
+        globals()["LOADOUT"] = root11 / "bare"
+        try:
+            heard = refusal(lambda: kit(piece, repo, "foo.py", {"UserPromptSubmit": ""}))
+        finally:
+            globals()["LOADOUT"] = kept_loadout
+        if not heard.startswith("REFUSED") or "lacks hookkit.py" not in heard or not heard.endswith("Nothing was written.") or (repo / ".claude" / "hooks" / "foo.py").exists():
+            problems.append(f"kit() copied its script before it knew hookkit.py was there: {heard[-110:]!r}")
+        heard = refusal(lambda: kit(piece, repo, "bar.py", {"UserPromptSubmit": ""}))
+        if not heard.startswith("REFUSED") or "lacks bar.py" not in heard or (repo / ".claude" / "hooks" / "hookkit.py").exists():
+            problems.append(f"kit() did not refuse a script its piece lacks before any copy: {heard[-110:]!r}")
 
         # 38c: more than four written: the first four are named, then "and N more"
         forget()
