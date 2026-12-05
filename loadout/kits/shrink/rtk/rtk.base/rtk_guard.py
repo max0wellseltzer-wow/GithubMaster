@@ -13,6 +13,8 @@ added later.
 
     --start        SessionStart: says RTK is on and what it saved, or that it is off, and puts a missing
                    hook back (alive). It cannot speak if every hook was stripped from the settings.
+                   A resumed session (source=resume) is told nothing; under GHM_SUBAGENT=1 no hook is put back.
+    --selftest
 """
 
 from __future__ import annotations
@@ -56,7 +58,7 @@ def alive() -> str:
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
             loadout = ROOT / "loadout"
         installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
-        if HERE.parent.name == "hooks" and installer.is_file():
+        if HERE.parent.name == "hooks" and installer.is_file() and os.environ.get("GHM_SUBAGENT") != "1":
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
         return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
@@ -146,8 +148,34 @@ def covered(command: str, kind: str) -> str:
                  if fnmatch.fnmatchcase(part, pattern) or fnmatch.fnmatchcase(part, pattern.rstrip("*").rstrip())), "")
 
 
+def resumed() -> bool:
+    """A resumed session already holds what --start said: it is told nothing new."""
+    try:
+        event = json.loads(sys.stdin.read() or "{}") if not sys.stdin.isatty() else {}
+    except (OSError, ValueError):
+        return False
+    return isinstance(event, dict) and event.get("source") == "resume"
+
+
+def selftest() -> int:
+    bad = []
+    said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
+                                         text=True, input=json.dumps({"source": source}), timeout=60).stdout
+    bad += ["a resumed session was told about RTK again"] * bool(said("resume").strip())
+    bad += ["a fresh start was told nothing about RTK"] * (not said("startup").strip())
+    bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
+    for line in bad:
+        print("  " + line)
+    print("RTK GUARD FAILED" if bad else "RTK GUARD OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
+    if "--selftest" in sys.argv:
+        return selftest()
     if "--start" in sys.argv:
+        if resumed():
+            return 0
         try:
             print(alive())
         except Exception as error:      # a report that cannot be made must never stop a session from starting

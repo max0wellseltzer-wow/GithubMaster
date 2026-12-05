@@ -3,6 +3,7 @@ never edit it by hand.
 
     python <GithubMaster>/workshop/bench/benchGHM.py              # every pair, the named stacks, the selftests
     python <GithubMaster>/workshop/bench/benchGHM.py --stacks     # only the named stacks and their measurements (fast)
+    python <GithubMaster>/workshop/bench/benchGHM.py --stacks --only <stack>...   # just those rows (seconds)
     python <GithubMaster>/workshop/bench/benchGHM.py --selftests  # only every piece's own --selftest (seconds)
     python <GithubMaster>/workshop/bench/benchGHM.py --stack starts/seed/seed.base kits/limit/deny/deny.base ...
                                                        # install these in order, say whether the stack holds
@@ -75,6 +76,8 @@ SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
+SELFTEST_TIMEOUT = 900     # seconds one piece's --selftest may take (2026-12-01: ghmGHM's waited for ever on a console)
+ALONE = {"stdin": subprocess.DEVNULL, "timeout": SELFTEST_TIMEOUT}   # a selftest run by the bench: nobody answers, it ends
 KINDS = ("guards", "checks", "kits")      # every kind of piece that has an install.py
 INCIDENTS = Path(__file__).resolve().parent / "incidents.txt"
 
@@ -652,8 +655,15 @@ def selftests_in() -> list[tuple[str, bool]]:
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # a session's project dir would aim a selftest's hooks at the real repo
 
     def one(path):
-        return path, subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", env=env)
+        try:                # no stdin and a limit: a selftest that waits on a question, or never ends, fails by name
+            return path, subprocess.run([sys.executable, "-B", str(path), "--selftest"], capture_output=True, text=True,
+                                        encoding="utf-8", errors="replace", env=env, stdin=subprocess.DEVNULL,
+                                        timeout=SELFTEST_TIMEOUT)
+        except subprocess.TimeoutExpired as late:
+            said = [(t or b"").decode("utf-8", "replace") if isinstance(t, bytes) else (t or "")
+                    for t in (late.stdout, late.stderr)]
+            return path, subprocess.CompletedProcess(late.cmd, 124, said[0],
+                                                     said[1] + f"\nstill running after {SELFTEST_TIMEOUT} seconds: stopped")
     # Side by side, results kept in file order: each selftest is its own process in its own temp folders. Serial, the
     # whole --selftests took 4m37s on 4 CPUs, past a session's 2-minute command limit, so a commit through the gate
     # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
@@ -678,7 +688,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                   + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
-                                                       cwd=G.parent).returncode == 0))
+                                                       cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
@@ -697,28 +707,36 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
     out.append(("bench --exam: the gate runs first", preflight_selftest()))
+    out.append(("bench --exam: every arm installs before any session", arms_install_selftest()))
     out.append(("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest()))
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
-                                                         capture_output=True).returncode == 0))
+                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("bench tune (tuneGHM)", subprocess.run([sys.executable, "-B", str(here / "tuneGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard")):
         out.append((f"{label} ({tool})", subprocess.run([sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"],
-                                                        capture_output=True).returncode == 0))
+                                                        capture_output=True, **ALONE).returncode == 0))
+    out.append(("bench yield (yieldGHM)", subprocess.run([sys.executable, "-B", str(here / "yieldGHM.py"), "--selftest"],
+                                                       capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
-                                                     capture_output=True).returncode == 0))
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
-                                                       capture_output=True).returncode == 0))
+                                                       capture_output=True, **ALONE).returncode == 0))
+    out.append(("bench surface (surfaceGHM)", subprocess.run([sys.executable, "-B", str(here / "surfaceGHM.py"), "--selftest"],
+                                                            capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup contract", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                    "import checkupGHM; sys.exit(not checkupGHM.contract_selftest())", str(here)],
+                                                   capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
-                                                        capture_output=True).returncode == 0))
+                                                        capture_output=True, **ALONE).returncode == 0))
     return out
 
 
@@ -2907,6 +2925,48 @@ def fill_selftest() -> bool:
     return pasted and codes == [(2, 0), (2, 0)]
 
 
+def arms_install(repo: Path, arms: list[str], apply=None) -> list[str]:
+    """Every arm's preset installed once into a throwaway copy of `repo` before the first session of any arm: one
+    line per arm that refuses. An arm that cannot install used to be found only when its turn came, after the arms
+    before it had spent their sessions (2026-12-05: x-defs-where listed index.defs without dupes.graph; bare's
+    5 sessions ran, then the arm stopped). Whether a piece's needs are met depends on the repo too (dupes.graph
+    needs graphify in the repo's .mcp.json), so the trial is a real install, not a read of the preset. No tokens."""
+    apply, said = apply or apply_arm, []
+    for arm in dict.fromkeys(a for a in arms if a and a != "bare"):
+        with tempfile.TemporaryDirectory(prefix="arm-trial-", ignore_cleanup_errors=True) as tmp:
+            copy = Path(tmp) / "copy"
+            try:                               # the copy too: a copy that fails is this arm's line, not the bench's end
+                shutil.copytree(repo, copy, symlinks=True, copy_function=_copy_if_there,   # a vanished file is skipped
+                                ignore=lambda folder, names: {n for n in names if n in COPY_SKIP or n == "index.lock"})
+                if (copy / ".git").is_file():  # a worktree's pointer: left in, an installer could write the real .git
+                    (copy / ".git").unlink()
+                    subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+                shutil.rmtree(copy / ".claude", ignore_errors=True)
+                apply(arm, copy)
+            except (SystemExit, Exception) as why:     # any refusal or crash is this arm's line, not the bench's end
+                said.append(f"arm {arm}: {'' if isinstance(why, SystemExit) else type(why).__name__ + ': '}{why}")
+    return said
+
+
+def arms_install_selftest() -> bool:
+    """An arm that refuses is named, one that installs is not, bare is never tried, and the repo is left as it was."""
+    with tempfile.TemporaryDirectory(prefix="arm-trial-test-", ignore_cleanup_errors=True) as tmp:
+        repo, tried = Path(tmp) / "repo", []
+        (repo / ".claude").mkdir(parents=True)
+        (repo / "keep.txt").write_text("x", encoding="utf-8")
+        def fake(arm: str, copy: Path) -> None:
+            tried.append(arm)
+            (copy / "written").write_text(arm, encoding="utf-8")
+            if arm == "broken":
+                raise SystemExit("STOPPED at kits/x: needs y installed first")
+            if arm == "crash":
+                raise ValueError("bad json")
+        said = arms_install(repo, ["bare", "fine", "broken", "crash", "fine", None], apply=fake)
+        return (tried == ["fine", "broken", "crash"] and len(said) == 2 and said[0].startswith("arm broken: STOPPED")
+                and said[1] == "arm crash: ValueError: bad json"
+                and not (repo / "written").exists() and (repo / ".claude").is_dir())
+
+
 def preflight_selftest() -> bool:
     """A copy whose gate fails is refused before any session is asked, exit 2, and the copy is left as it was; one
     whose gate passes is asked; a copy with no gate is asked; a copy whose autoCompactWindow is under Claude Code's
@@ -3285,12 +3345,42 @@ def hostile() -> tuple[int, list[str]]:
     return runs, found
 
 
+def prove_only(wanted: list) -> int:
+    """--stacks --only: prove the named stacks and put just their rows into STACKS.md, in name order."""
+    names = [n for n in STACKS if n in wanted or n.removeprefix("stack ") in wanted]
+    missing = [w for w in wanted if not any(w in (n, n.removeprefix("stack ")) for n in names)]
+    if missing or not OUT.is_file():
+        print("REFUSED: " + (f"no such stack: {', '.join(missing)}" if missing else f"{OUT} is missing; run --stacks once"),
+              file=sys.stderr)
+        return 1
+    results = {}
+    for name in names:
+        verdict, at, m = stack(STACKS[name], probe=measure, given=stack_args(name.removeprefix("stack ")))
+        results[name] = (STACKS[name], verdict, at, m)
+        print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
+    lines = OUT.read_text(encoding="utf-8").split("\n")
+    for name in names:
+        row = next(line for line in render_stacks({name: results[name]}) if line.startswith(f"| **{name}** |"))
+        at = next((i for i, line in enumerate(lines) if line.startswith(f"| **{name}** |")), None)
+        if at is not None:
+            lines[at] = row
+            continue
+        group = "| **stack " if name.startswith("stack ") else "| **"
+        rows = [i for i, line in enumerate(lines) if line.startswith(group) and line.startswith("| **stack ") == name.startswith("stack ")]
+        later = [i for i in rows if lines[i] > row]
+        lines.insert(later[0] if later else (rows[-1] + 1 if rows else len(lines)), row)
+    OUT.write_text("\n".join(lines), encoding="utf-8")
+    print(f"wrote {len(names)} row(s) of {OUT}")
+    return 0 if all(results[n][1] == "ok" for n in names) else 1
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
+    ap.add_argument("--only", nargs="+", metavar="STACK", help="with --stacks: prove only these stacks (`foolproof` or `stack foolproof`) and swap only their rows in STACKS.md; every other row stays as it was (seconds, not minutes, and a PC missing rtk or graphify cannot mark other stacks failed)")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
     ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
@@ -3420,6 +3510,12 @@ def main() -> int:
         if from1 and not from1.is_dir():
             print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
             return 1
+        if a.arm and not from1 and not a.no_preflight:
+            refused = arms_install(repo, a.arm)
+            if refused:
+                print("\n".join(["ARMS REFUSED: an arm's preset does not install on this repo, so no session was "
+                                  "asked (or pass --no-preflight).", *refused]), file=sys.stderr)
+                return 2
         worst = 0
         for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
             held = plan_held(a.plan_stop)
@@ -3467,6 +3563,8 @@ def main() -> int:
         print("STACK OK  " + " + ".join(short(p) for p in a.stack) if verdict == "ok"
               else f"STACK FAILS at {short(at)}: {verdict}")
         return 0 if verdict == "ok" else 1
+    if a.only:
+        return prove_only(a.only)
     results = {}
     for name, order in STACKS.items():
         verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
