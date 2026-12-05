@@ -16,6 +16,7 @@
     "compact.window",
     "compact.haiku",
     "cache.keep",
+    "cache.handoff",
     "compact.base",
     "subagents.base",
     "subagents.lean",

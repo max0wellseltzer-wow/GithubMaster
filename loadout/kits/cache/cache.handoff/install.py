@@ -11,6 +11,8 @@ note came back whole; and with the timer set to 2 minutes, an interactive sessio
 2 seconds after it stopped and finished its note 74 seconds later (4,877 bytes, no section empty). The 50 minutes
 themselves have not been waited out. The timer's own time limit is an hour (settings_merge.LONGER). Stacks on
 anything; with packet.state the next session is given the handoff's path after /clear. Safe to run again.
+Measured (ticket 22 wave 9, idlebig: sonnet, a 65-minute pause at 110k-126k, 3 v 3, 12/12): handoff -30% against
+going on in the same session. Under its floor (idle, ~25k) a forced handoff cost +74%. In lean-long and lean-chat.
 """
 
 import shutil
