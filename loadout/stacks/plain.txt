@@ -1,6 +1,7 @@
 # On top of any stack: a session that keeps its owner told in plain words. How-to answers as numbered steps, a kept route (a brace) handed to a prompt that matches one,
 # coined words explained, a stuck-sounding owner answered slower; at start: commits that arrived, where work
-# stopped, tests that failed last, due capsules, recent decisions, prompts kept across /clear; a commit nudge;
+# stopped, tests that failed last, due capsules, recent decisions, prompts kept across /clear (commit nudges: the
+# breath.ladder floor, under every stack);
 # /learn, for when the owner wants to understand a thing and not be handed it.
 kits/guide/guide/guide.steps
 kits/guide/guide/guide.brace
@@ -13,4 +14,3 @@ kits/test/tests/tests.lastfail
 kits/remember/capsule/capsule.date
 kits/remember/decide/decide.log
 kits/remember/prompts/prompts.log
-kits/limit/breath/breath.commit
