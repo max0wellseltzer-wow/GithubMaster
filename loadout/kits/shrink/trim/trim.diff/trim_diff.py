@@ -237,12 +237,14 @@ def selftest() -> int:
         bad += ["a swap refused 3 times was not taken on the retry"] * ("+line 150 edited" not in swapped.get("content", ""))
         bad += ["the retry did not wait 0.05 s or more before each try"] * (len(slept) != 3 or min(slept, default=0) < 0.05)
         bad += ["the copy taken on the retry is not the one kept"] * (read(changed, session="w1") is not None)
-        left[0], tries[:] = 10 ** 6, []
+        left[0], tries[:], slept[:] = 10 ** 6, [], []
         try:
             read(body, session="w1")
             bad += ["a swap always refused was swallowed, so the next diff is against a stale copy"]
         except PermissionError:
             bad += [f"a swap always refused gave up after {len(tries)} tries, not 100"] * (len(tries) != 100)
+        bad += [f"a swap always refused held the Read hook {sum(slept):.1f} s, naps up to {max(slept, default=0)} s "
+                "(at most 0.1 s each, 6 s in all)"] * (max(slept, default=0) > 0.1 or sum(slept) > 6)
     finally:
         os.replace, time.sleep = real, nap
     shutil.rmtree(repo, ignore_errors=True)

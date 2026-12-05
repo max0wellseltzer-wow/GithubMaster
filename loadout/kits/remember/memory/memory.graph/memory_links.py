@@ -267,12 +267,14 @@ def selftest() -> int:
         bad += ["a swap refused 3 times was not taken on the retry"] * (put != first[2] or len(kept) != 2)
         bad += ["the retry did not wait 0.05 s or more before each try"] * (len(naps) != 3 or min(naps, default=0) < 0.05)
         (tmp / GRAPH).write_text(json.dumps(graph), encoding="utf-8")
-        calls[:], refuse[0] = [], 10 ** 6
+        calls[:], naps[:], refuse[0] = [], [], 10 ** 6
         try:
             write_graph(tmp, tied)
             bad += ["a swap always refused was swallowed: the start would say the graph holds the notes"]
         except PermissionError:
             bad += [f"a swap always refused gave up after {len(calls)} tries, not 100"] * (len(calls) != 100)
+        bad += [f"a swap always refused held the session start {sum(naps):.1f} s, naps up to {max(naps, default=0)} s "
+                "(at most 0.1 s each, 6 s in all)"] * (max(naps, default=0) > 0.1 or sum(naps) > 6)
         bad += ["a refused swap changed the graph"] * ("memory" in (tmp / GRAPH).read_text(encoding="utf-8"))
     finally:
         os.replace, time.sleep = swap, doze

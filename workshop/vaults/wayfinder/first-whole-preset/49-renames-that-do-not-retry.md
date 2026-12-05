@@ -19,13 +19,15 @@ dupes gate refuses. So each site has its own loop, inside its function.
 ## Results
 | What | Result | Command |
 |---|---|---|
-| trim.diff (PostToolUse on Read): new selftest case | TRIM DIFF OK, 3 runs of 3 | `python -B loadout/kits/shrink/trim/trim.diff/trim_diff.py --selftest` |
-| memory.graph (SessionStart, writes graph.json, which graph_fresh reads at the same start): new selftest case | MEMORY LINKS OK, 3 runs of 3 | `python -B loadout/kits/remember/memory/memory.graph/memory_links.py --selftest` |
+| trim.diff (PostToolUse on Read): new selftest case | TRIM DIFF OK, 3 runs of 3 (after the second reader's fixes) | `python -B loadout/kits/shrink/trim/trim.diff/trim_diff.py --selftest` |
+| memory.graph (SessionStart, writes graph.json, which graph_fresh reads at the same start): new selftest case | MEMORY LINKS OK, 3 runs of 3 (after the second reader's fixes) | `python -B loadout/kits/remember/memory/memory.graph/memory_links.py --selftest` |
 | each new case on the old code (one os.replace, rest of the file as now; scratch copy) | both FAILED, exit 1: "a swap refused 3 times was not taken on the retry", "a swap always refused gave up after 1 tries, not 100" (+1 or 2 more) | same, on the scratch copy |
 | mutants of each fix (scratch copies): old code; `range(3)`; last `raise` to `break`; no sleep; `range(50)`/49; catch FileNotFoundError instead | 6 of 6 FAILED, exit 1, in each file (12 of 12) | same, on each copy |
-| wintraps rename-no-retry after the change | 12 hits, 3 of them in a hook's file | `python -B workshop/bench/wintrapsGHM.py --rule rename-no-retry` |
-| wintraps selftest | 9 rules, 12 planted examples, OK | `python -B workshop/bench/wintrapsGHM.py --selftest` |
-| wintraps mutants (scratch copies): old in_retry (any try or loop); a try counts whatever it catches; hook tag dropped; hook tag read from the whole docstring; a rename in an except handler counts as guarded | 5 of 5 FAIL, exit 1 | same, on each copy |
+| the second reader's mutants of the fixes: sleep 0.5 s (trim.diff), sleep 5 s (memory.graph); last refusal returns; a fallback write | 6 of 9 FAILED; 3 still pass: catch OSError instead of PermissionError (both files), swallow FileNotFoundError (trim.diff) | `python -B mut2.py <scratch copy>` (scratchpad) |
+| wintraps rename-no-retry after the change | 18 hits, 8 of them in a hook's file | `python -B workshop/bench/wintrapsGHM.py --rule rename-no-retry` |
+| wintraps selftest | 9 rules, 18 planted examples, OK | `python -B workshop/bench/wintrapsGHM.py --selftest` |
+| wintraps mutants (scratch copies): old in_retry (any try or loop); a try counts whatever it catches; hook tag dropped; hook tag read from the whole docstring; a rename in an except handler counts as guarded | 5 of 5 FAIL, exit 1 (first commit) | same, on each copy |
+| wintraps mutants after the second reader: finally/else counts; SessionStart dropped; usage lines 2; BaseException/IOError/EnvironmentError dropped; a try alone counts; a handler that only re-raises counts; a loop outside the function counts; a try in a loop's else counts | 8 of 8 FAIL, exit 1 | `python -B mut2.py <scratch copy>` |
 | every piece's selftest | SELFTESTS OK (277) | `python -B workshop/bench/benchGHM.py --selftests` |
 
 Each new selftest case patches `os.replace` and `time.sleep`. Refused 3 times: the swap must be taken after 3 sleeps
@@ -37,10 +39,13 @@ graph holds the notes.
 
 wintraps' rule was weaker than its name. A loop counted as a retry, so a loop over files was passed
 (memory.decay's archive and unarchive, 2 sites), and a try counted whatever it caught. Now a rename is guarded only
-inside the body of a try whose handler catches PermissionError, OSError, Exception or a bare except. A hit in a file
+in the body of a try whose handler catches PermissionError, OSError, Exception or a bare except and has no raise,
+return or break at its top level, and only when that try sits in the body of a loop of the same function (the second
+reader showed a single try, or one that only re-raises, was still passed). A hit in a file
 whose usage lines (the first 6 lines of its docstring) name a hook event says "(in a hook: other processes run at
-once)". Before: 12 hits, at the commit before this one (run at the start of this session). After: 12 hits; 2 fixed
-went, 2 loop-over-files hits came.
+once)". Before: 12 hits, at the commit before this one (run at the start of this session). After the first commit:
+12 hits; 2 fixed went, 2 loop-over-files hits came. After the second reader: 18 hits, 8 in hook files; the 6 new ones
+are the report writes of doctor, acupuncturist (2), coroner, pharmacist and somnologist, a single try that gives up.
 
 ## The sites, and whether two processes can meet there
 | Site | Runs as | Can two meet? | Done |
@@ -56,11 +61,12 @@ went, 2 loop-over-files hits came.
 | trim.checkline/check_line.py:76 | `add`, a command | no (an editor holding the note could refuse it) | left |
 | ghmGHM.py:115, :116 | keep_home, folder swap when the version changes | two ghm commands at the first run after an upgrade; a retry does not help a process whose working folder is inside | left: lead |
 | benchGHM.py:3119 | bench, one run | no; and the file is not mine to edit | left |
-| doctor, acupuncturist, coroner, pharmacist, somnologist (5 report writes) | reports, once | no; they catch OSError and give up on purpose | left (not hits) |
+| doctorGHM.py:381, acupuncturistGHM.py:193, :218, coronerGHM.py:181, pharmacistGHM.py:232, somnologistGHM.py:193 | 5 of the 6 in SessionStart (`--start`) hook files | yes, at one start, but each writes its own file; they catch OSError and give up on purpose: a refused write means a note is told again next start | left (hits since the second reader; giving up is the meant outcome) |
 
 ## Result and lead
-Result: two hook sites retry, with tests that fail on the old code and on 6 mutants each, on Linux. Result: wintraps
-no longer passes a loop over files or a try that catches the wrong error, and it says which hits are in hooks.
+Result: two hook sites retry, with tests that fail on the old code and on 6 mutants each, and on a wait longer than
+0.1 s a nap or 6 s in all, on Linux. Result: wintraps no longer passes a loop over files, a single try, a try that
+only re-raises or a try that catches the wrong error, and it says which hits are in hooks.
 Lead: that it holds on Windows. Not run there; the PermissionError is simulated. Lead: unlink. 93 lines in 61 files
 call unlink, os.remove or os.unlink (`grep -rn "\.unlink(\|os\.remove(\|os\.unlink(" loadout workshop/bench
 --include=*.py`, selftest lines included); Windows refuses deleting a file another process has open. Not sorted by
@@ -79,6 +85,28 @@ error output before and after this commit.
 ## Not verified
 - Windows itself; every PermissionError here is simulated.
 - That two parallel Reads with the same key happen in real sessions (no transcript count made).
-- The real wait: 100 tries of 0.05 s is about 5 s, with sleep stubbed in the tests.
+- The real wait: 100 tries of 0.05 s is about 5 s, with sleep stubbed in the tests (the stub now bounds it: each nap
+  at most 0.1 s, at most 6 s in all).
+- A loop over files whose try skips a held file (`except PermissionError: continue`) passes wintraps as a retry.
 - The 93 unlink lines; and renames written through a variable holding os.replace, which the ast rule cannot see.
 - That changelog.replace could be shared: not tried, as it would mean one piece importing another.
+
+## Second reader
+A skeptic reviewed the first commit (7feb54c6). Each finding was reproduced with its own command before any change.
+
+1. **wintraps passed a try that only re-raises, or swallows once, as a guarded rename; the selftest planted that as the
+   safe form.** Reproduced: `except: raise`, `except OSError: raise` and one `try`/`except PermissionError: pass` with
+   no loop each gave `[]`. Fixed: `in_retry` now needs a try inside a loop of the same function, with a handler that
+   has no top-level raise, return or break (`retries()`). The planted safe form is now graph_fresh's retry loop; the
+   three forms above are planted examples that must fire, with a rename in `finally:` and a try in a loop's `else:`.
+   The repro command now gives 1 hit. The repo count went from 12 hits (3 in hook files) to 18 (8).
+2. **Neither retry selftest bounded the wait.** Reproduced: sleep 0.5 s in trim_diff.py and sleep 5 s in
+   memory_links.py both passed. Fixed: in the always-refused case each test now resets its sleep record and fails when
+   a nap is over 0.1 s or all naps are over 6 s. Both mutants now FAIL.
+3. **The hook-label tests missed SessionStart, the 6-line window and finally/else.** Reproduced: all three mutants
+   passed. Fixed: a planted docstring with `SessionStart` on its line 4 must be labelled; a rename in `finally:` after
+   `except OSError` must fire; the repo scan must hold at least one hook-labelled hit. All three mutants now FAIL; with
+   the window cut to 2 lines the repo scan prints 0 hook hits and the selftest says so.
+
+Mutants still passing (not among the findings, left as leads): the retry catching OSError instead of PermissionError
+(both files; it still retries and still raises the last refusal), and trim.diff swallowing FileNotFoundError.
