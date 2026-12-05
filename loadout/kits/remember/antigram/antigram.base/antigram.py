@@ -346,6 +346,8 @@ def selftest() -> int:
                               str(root / "t")], capture_output=True, text=True, timeout=60)
         bad += [f"--bench with its files given, run from the hook's copy, said {far.stderr.strip()[-120:]!r}"] * (
             "HALF B at" not in far.stdout or bool(far.stderr.strip()))
+        bad += ["--bench from the hook's copy did not read the transcripts folder it was given"] * (
+            "transcripts: 1 files, 30 shell commands," not in far.stdout)
         built = subprocess.run([sys.executable, "-S", "-B", str(hook / "antigram.py"), "build", str(root / "inc.txt"),
                                 "-", str(root / "cli.json")], capture_output=True, text=True, timeout=30)
         kept = json.loads((root / "cli.json").read_text(encoding="utf-8")) if (root / "cli.json").is_file() else {}
@@ -420,6 +422,27 @@ def selftest() -> int:
                 "git commit/push/reset lines matched 1/3 (target under 1 in 10) FAIL")
         bad += [f"with the git target alone failed the bench exited {code!r}, did not say {want!r}"] * (
             code != 1 or want not in said.getvalue())
+        # an incident that fires on one ordinary line of half B: 1 of 107 fails "under 1 in 200" (not "1 in 10"),
+        # the git target passes, and the ordinary target alone is enough to exit 1
+        (root / "inc5.txt").write_text("asked | project | Bash | rm -rf build/zzz | lesson Z\n"
+                                       "asked | project | Bash | cat file42.txt -n | lesson N\n", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc5.txt", root / "t")
+        want = ("ordinary false 1/107 (target under 1 in 200) FAIL; "
+                "git commit/push/reset lines matched 0/3 (target under 1 in 10) PASS")
+        bad += [f"with the ordinary target alone failed the bench exited {code!r}, did not say {want!r}"] * (
+            code != 1 or want not in said.getvalue())
+        row = "   0.38 | A 0/114, 0/4 meets | B 1/107, 0/3 | 0/2\n"   # the curve's half B column is half B's
+        bad += [f"with `cat file42.txt -n` an incident the curve did not say {row!r}"] * (row not in said.getvalue())
+        # half B's git lines are counted at THRESHOLD: `git push --tags origin` scores 0.388 here, so 2 of 3, not 1
+        (root / "inc6.txt").write_text("asked | project | Bash | git push origin master | lesson M\n", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            bench(root / "inc6.txt", root / "t")
+        want = "git commit/push/reset lines matched 2/3 (target under 1 in 10) FAIL"
+        bad += [f"with `git push origin master` an incident the bench did not say {want!r}"] * (
+            want not in said.getvalue())
         # one incident: leave-one-out has no other signature, so it is lost at 0.00, and the bench ends normally
         (root / "inc1.txt").write_text("asked | project | Bash | rm -rf build/zzz | lesson Z\n", encoding="utf-8")
         said = io.StringIO()
@@ -460,8 +483,9 @@ def selftest() -> int:
                 f"{counts}"] * (counts != (3, 3))
         cli = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "--bench",
                               str(root / "inc.txt"), str(root / "t")], capture_output=True, text=True, timeout=60)
-        bad += [f"--bench from the command line exited {cli.returncode}"] * (
-            cli.returncode != 0 or "PASS" not in cli.stdout)
+        bad += [f"--bench from the command line exited {cli.returncode} (or read another transcripts folder)"] * (
+            cli.returncode != 0 or "PASS" not in cli.stdout
+            or "transcripts: 2 files, 229 shell commands," not in cli.stdout)
         return bad
 
     bad = []
