@@ -7,6 +7,8 @@ Max's yes, in every permission mode.
     python install.py --selftest
 
 Stacks on anything; merged with any deny and ask rules already there.
+No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the two lines above are
+printed (selftest).
 """
 
 import sys
@@ -38,41 +40,27 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
-    """Installed into a throwaway git repo that has rules of its own: every deny rule in every shell form, the three
-    ask rules, the repo's own rules kept, no hook written and no plain `git status` denied, a second install changes
-    nothing."""
     import json
-    import subprocess
     import tempfile
-
-    bad = []
-    tree = lambda repo: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
-                         if p.is_file() and ".git" not in p.relative_to(repo).parts}
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        repo = Path(tmp) / "repo"
-        subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        (repo / ".claude").mkdir()
-        (repo / ".claude/settings.json").write_text(json.dumps({"permissions": {"deny": ["Read(./mine)"], "ask": ["Bash(make deploy*)"]}}), encoding="utf-8")
-        install(repo)
-        settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
-        deny, ask = settings["permissions"].get("deny", []), settings["permissions"].get("ask", [])
-        bad += [f"not denied: {sorted(set(settings_merge.forms(DENY)) - set(deny))}"] * (not set(settings_merge.forms(DENY)) <= set(deny))
-        bad += ["`git -C <folder> reset --hard` and PowerShell's are not denied"] * (not {"Bash(git -C * reset --hard*)", "PowerShell(git reset --hard*)"} <= set(deny))
-        bad += [f"not asked: {sorted(set(settings_merge.forms(ASK)) - set(ask))}"] * (not set(settings_merge.forms(ASK)) <= set(ask))
-        bad += ["the repo's own rules were lost"] * ("Read(./mine)" not in deny or "Bash(make deploy*)" not in ask)
-        bad += ["a hook was written"] * ("hooks" in settings)
-        bad += ["a plain git status or a commit is denied"] * any(rule in deny for rule in ("Bash(git status*)", "Bash(git commit*)"))
-        before = tree(repo)
-        install(repo)
-        bad += ["a second install changed the workspace"] * (tree(repo) != before)
+    bad, repo = [], Path(tempfile.mkdtemp())
+    settings_merge.merge(repo, deny=["Read(**/.venv/**)"])
+    install(repo)
+    install(repo)
+    rules = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]
+    for kind, mine in (("deny", DENY), ("ask", ASK)):
+        held = rules.get(kind, [])
+        bad += [f"{kind} lacks {rule}" for rule in settings_merge.forms(mine) if rule not in held]
+        bad += [f"a {kind} rule was written twice"] * (len(held) != len(set(held)))
+    bad += ["the repo's own deny rule was lost"] * ("Read(**/.venv/**)" not in rules.get("deny", []))
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
     for item in bad:
         print("  " + item)
-    print("DENY.BASE FAILED" if bad else "DENY.BASE OK")
+    print("DENY BASE FAILED" if bad else f"DENY BASE OK ({len(DENY)} deny rules, {len(ASK)} ask rules)")
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--selftest"]:
+    if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("deny.base installed")

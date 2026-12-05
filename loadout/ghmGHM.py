@@ -11,6 +11,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
+    ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -24,6 +25,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
     ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
     ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
+    ghm spell '<a-b-c = word>'       word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
     ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
@@ -814,11 +816,12 @@ def main(argv: list | None = None) -> int:
             return 1
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
-    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py"}
+    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
-        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word == "doctor" else [])))
+        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
         return code
