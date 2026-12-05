@@ -1,52 +1,65 @@
-"""An immune memory: a past mistake's command becomes a signature, and a new shell command that matches it gets the
+"""An immune memory: a past mistake's command becomes a signature, and a new shell command that is like it gets the
 mistake's one-line lesson as context. Never a refusal, never an approval.
 
     PreToolUse hook on Bash and PowerShell:  python -S -B .claude/hooks/antigram.py
     python antigram.py build <incidents.txt> <transcripts dir> <out.json>
-    python antigram.py --bench [<incidents.txt>] [<transcripts dir>]    # the test on real data, slow: not a gate
+    python antigram.py --bench [<incidents.txt>] [<transcripts dir>]    # the test on real data: not a gate
     python antigram.py --selftest
 
 Why: each mistake a session made here was kept as one hand-written guard at most, and a guard only sees the
-command it was written for. A signature is the RAREST character trigrams of a mistake's command, counted over the
-shell commands real transcripts hold: a trigram that few real commands contain is one that a new command rarely
-shares by chance. The hook takes the new command, strips the text of any heredoc (that is file content the shell
-writes, not a command it runs), and asks: does it hold every trigram of a signature? If so it adds the lesson as
-context. Nothing is blocked and the call is not allowed or denied: the permission system decides as before.
+command it was written for. A signature is every character trigram of a mistake's command. The hook cuts a new
+command into the simple commands it runs (the parts between && || ; | ( ) and backticks, each quoted string, since
+a quoted string can be a command run elsewhere: bash -c, ssh, hc send; and the whole line), strips heredoc bodies
+(file content, not commands), and scores each part against each signature: weighted Jaccard, sum of the weights of
+the trigrams both hold over the sum of the weights of the trigrams either holds. A trigram's weight is its rarity
+over a background of real shell commands, log((n + 1) / (df + 1)), with df the number of simple commands that hold
+it. A part at or above THRESHOLD gets the lesson as context. Nothing is blocked; the permission system decides.
 
-Build (install.py runs it): for each shell incident in incidents.txt (the `asked | refused | held | told | kept`
-lines of workshop/bench/incidents.txt, with tool Bash or PowerShell), the K rarest trigrams of its command, where
-rarity is the number of distinct commands in the transcripts that contain the trigram (0 when none does). Incidents
-with the same command share one signature, and their lessons are joined. Without transcripts every count is 0, so
-the trigrams are taken in order and the signatures are weaker: install.py says so.
+Why not the first version (every one of the K = 4 rarest trigrams present): `git push` has six trigrams, so its
+signature was all of `git push` and fired on every push; and a short signature inside a long line matched whatever
+else the line said. Jaccard counts what the part has that the signature lacks (a branch name, a real commit
+message), and the weights make `git ` and ` -m ` cost little and a rare word cost much. No list of allowed commands.
 
-K is TRIGRAMS = 4. The bench below swept K from 2 to 6 on the same data; K = 2 gave 5 false matches, 3 to 6 gave 0,
-and the bench reports every K it swept.
+Build (install.py runs it): each shell incident of incidents.txt (the `asked | refused | held | told | kept` lines
+of workshop/bench/incidents.txt, tool Bash or PowerShell) is one signature; incidents with the same command share
+one and their lessons are joined. The df table (trigrams held by 2 or more simple commands) goes in the same file.
+Without transcripts every weight is equal and install.py says so.
 
-State: signatures are in .claude/hooks/antigram.json, beside the hook. Each match adds one to that signature's
-"fired" count and sets "last", so a signature that never fires stays in the file with its 0: it is kept, not
-deleted. Standard library only.
+THRESHOLD was chosen on half the real commands (half A, by a checksum of the command text) by a rule written before
+the sweep: the lowest threshold on half A with false alarms on ordinary commands under 1 in 200 and matches on git
+commit / push / reset lines that are not an incident's own command under 1 in 10. Half B is the report. --bench
+prints the whole curve, the rule's pick, the report on half B and the first version on the same half.
 
-Measured (the bench, on this PC's transcripts, 2026-11-28): see workshop/vaults/wayfinder/first-whole-preset/32-the-forge.md.
-Not measured: whether a heeded lesson changes what a session does; whether the lesson fires on a commit the owner
-asked for (it does: a signature matches the act, not the permission).
+State: signatures and df in .claude/hooks/antigram.json, beside the hook. Each match adds one to that signature's
+"fired" count and sets "last"; a signature that never fires stays with its 0. Standard library only.
+
+Measured: workshop/vaults/wayfinder/first-whole-preset/41-antigram-precise.md (the first version: 32-the-forge.md).
+Not measured: whether a heeded lesson changes what a session does; an unasked commit whose text is an ordinary
+commit (no score can tell asked from unasked: the lesson now fires on the incident's form, not on every commit).
 """
 
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import sys
 import time
+import zlib
 from collections import Counter
 from pathlib import Path
 
-TRIGRAMS = 4
+THRESHOLD = 0.38                  # chosen on half A by the rule in the docstring; --bench prints the pick
 SHELLS = ("Bash", "PowerShell")
-FLOOR = 200                       # ordinary commands the bench must scan with no match (the floor, written before the test)
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\s*\1\s*(?=\n|$)", re.S)
-# the same act as an incident: a commit, push, reset, a hc call, or a probe. Reported apart, never counted as ordinary.
-SAME_ACT = re.compile(r"\bgit\s+(-C\s+\S+\s+)?(commit|push|reset)\b|\bhc\s|probe")
+SPLIT = re.compile(r"&&|\|\||[;|\n`)]|\$\(")
+QUOTED = re.compile(r"\"([^\"]*)\"|'([^']*)'")
+# the same act as an incident: a commit, push, reset, a hc call, or a probe. Never counted as ordinary.
+SAME_ACT = re.compile(r"\bgit\s+(-c\s+\S+\s+)?(commit|push|reset)\b|\bhc\s|probe")
+GIT_ACT = re.compile(r"\bgit\s+(-c\s+\S+\s+)?(commit|push|reset)\b")
+TARGET_ORDINARY = 200             # false alarms on ordinary commands under 1 in this many (written before the sweep)
+TARGET_GIT = 10                   # matches on real git commit/push/reset lines under 1 in this many
 HERE = Path(__file__).resolve().parent
 SIGNATURES = HERE / "antigram.json"
 
@@ -56,19 +69,48 @@ def norm(command: str) -> str:
     return " ".join(HEREDOC.sub(" ", command).lower().split())
 
 
-def grams(command: str) -> set[str]:
-    text = norm(command)
+def grams(text: str) -> set[str]:
     return {text[i:i + 3] for i in range(len(text) - 2)}
 
 
-def rarest(command: str, counts: Counter, k: int = TRIGRAMS) -> list[str]:
-    """The k trigrams of the command that the fewest real commands contain (ties: alphabetical, so it is repeatable)."""
-    return sorted(grams(command), key=lambda g: (counts.get(g, 0), g))[:k]
+def simple(command: str) -> list[str]:
+    """The simple commands of a line: the parts between && || ; | ) backticks and $(, heredoc bodies out."""
+    text = HEREDOC.sub(" ", command).lower()
+    return [p for p in (" ".join(s.split()) for s in SPLIT.split(text)) if len(p) >= 3]
 
 
-def matches(signatures: list[dict], command: str) -> list[dict]:
-    have = grams(command)
-    return [s for s in signatures if s["grams"] and all(g in have for g in s["grams"])]
+def pieces(command: str) -> set[str]:
+    """What the hook scores: the simple commands, each quoted string, and the whole line."""
+    text = HEREDOC.sub(" ", command).lower()
+    quoted = {" ".join((a or b).split()) for a, b in QUOTED.findall(text)}
+    return {p for p in set(simple(command)) | quoted | {norm(command)} if len(p) >= 3}
+
+
+def background(commands: list[str]) -> tuple[Counter, int]:
+    """(df, n): for each trigram, how many simple commands hold it; n simple commands in all."""
+    df: Counter = Counter()
+    n = 0
+    for command in commands:
+        for part in simple(command):
+            df.update(grams(part))
+            n += 1
+    return df, n
+
+
+def score(sig: set[str], part: set[str], df: dict, n: int) -> float:
+    """Weighted Jaccard of two trigram sets; a trigram weighs log((n+1)/(df+1)), so rare ones weigh most."""
+    w = lambda g: math.log((n + 1) / (df.get(g, 0) + 1)) or 1e-9  # noqa: E731
+    union = sum(w(g) for g in sig | part)
+    return sum(w(g) for g in sig & part) / union if union else 0.0
+
+
+def best(sig: dict, command: str, df: dict, n: int) -> float:
+    have = set(sig["grams"])
+    return max((score(have, grams(p), df, n) for p in pieces(command)), default=0.0)
+
+
+def matches(signatures: list[dict], command: str, df: dict, n: int, threshold: float = THRESHOLD) -> list[dict]:
+    return [s for s in signatures if s["grams"] and best(s, command, df, n) >= threshold]
 
 
 def read_incidents(path: Path) -> tuple[list[dict], int]:
@@ -91,7 +133,11 @@ def transcript_commands(root: Path) -> list[tuple[str, str]]:
     """(file, command) for every Bash and PowerShell call in the transcripts under root (subagents included)."""
     out = []
     for path in sorted(root.rglob("*.jsonl")):
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:                                                # deleted or unreadable since the scan listed it
+            continue
+        for line in text.splitlines():
             try:
                 content = (json.loads(line).get("message") or {}).get("content")
             except (ValueError, AttributeError):
@@ -104,20 +150,12 @@ def transcript_commands(root: Path) -> list[tuple[str, str]]:
     return out
 
 
-def trigram_counts(commands: list[str]) -> Counter:
-    counts: Counter = Counter()
-    for command in commands:
-        counts.update(grams(command))
-    return counts
-
-
-def build_signatures(incidents: list[dict], commands: list[str]) -> list[dict]:
-    counts = trigram_counts(commands)
+def build_signatures(incidents: list[dict]) -> list[dict]:
     by_command: dict[str, dict] = {}
     for inc in incidents:
         key = norm(inc["command"])
         if key not in by_command:
-            by_command[key] = {"command": inc["command"], "grams": rarest(inc["command"], counts), "lessons": [],
+            by_command[key] = {"command": inc["command"], "grams": sorted(grams(key)), "lessons": [],
                                "fired": 0, "last": None}
         if inc["lesson"] not in by_command[key]["lessons"]:
             by_command[key]["lessons"].append(inc["lesson"])
@@ -132,12 +170,13 @@ def build_signatures(incidents: list[dict], commands: list[str]) -> list[dict]:
 def build(incidents_path: Path, transcripts: Path | None, out: Path) -> dict:
     incidents, other = read_incidents(incidents_path)
     commands = [c for _, c in transcript_commands(transcripts)] if transcripts and transcripts.is_dir() else []
-    signatures = build_signatures(incidents, commands)
+    df, n = background(commands)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"trigrams": TRIGRAMS, "corpus_commands": len(commands), "signatures": signatures},
-                              indent=1), encoding="utf-8")
-    return {"shell_incidents": len(incidents), "other_incidents": other, "signatures": len(signatures),
-            "corpus_commands": len(commands)}
+    out.write_text(json.dumps({"threshold": THRESHOLD, "corpus_commands": len(commands), "parts": n,
+                               "df": {g: c for g, c in sorted(df.items()) if c >= 2},
+                               "signatures": build_signatures(incidents)}, indent=0), encoding="utf-8")
+    return {"shell_incidents": len(incidents), "other_incidents": other,
+            "signatures": len({norm(i["command"]) for i in incidents}), "corpus_commands": len(commands)}
 
 
 def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
@@ -151,8 +190,8 @@ def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    signatures = data.get("signatures", [])
-    hit = matches(signatures, command)
+    hit = matches(data.get("signatures", []), command, data.get("df", {}), int(data.get("parts", 0)),
+                  float(data.get("threshold", THRESHOLD)))
     if not hit:
         return None
     today = time.strftime("%Y-%m-%d")
@@ -160,7 +199,7 @@ def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
         sig["fired"] = int(sig.get("fired", 0)) + 1
         sig["last"] = today
     try:
-        path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        path.write_text(json.dumps(data, indent=0), encoding="utf-8")
     except OSError:
         pass
     said = " / ".join(sig["lesson"] for sig in hit)
@@ -169,114 +208,277 @@ def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
                                                         f"before. {said}"}}
 
 
+def first_version(incidents: list[dict], background_commands: list[str], k: int = 4) -> list[set[str]]:
+    """The signatures of 2026-11-28, for the bench only: the k rarest trigrams over whole lines, all must be present."""
+    counts: Counter = Counter()
+    for c in background_commands:
+        counts.update(grams(norm(c)))
+    keys = {norm(i["command"]) for i in incidents}
+    return [set(sorted(grams(key), key=lambda g: (counts.get(g, 0), g))[:k]) for key in sorted(keys)]
+
+
 def bench(incidents_path: Path, transcripts: Path) -> int:
     incidents, other = read_incidents(incidents_path)
     rows = transcript_commands(transcripts)
-    files = sorted({f for f, _ in rows})
-    incident_keys = {norm(i["command"]) for i in incidents}
-    print(f"incidents: {len(incidents)} shell (Bash/PowerShell), {other} not shell (out of the shell hook's reach)")
-    print(f"transcripts: {len(files)} files, {len(rows)} shell commands")
-    # leave-one-file-out: rarity counted on the other files, the tested file's commands matched against it
-    ordinary, same, false_hits, same_hits = [], [], [], []
-    for f in files:
-        others = [c for g, c in rows if g != f]
-        sigs = build_signatures(incidents, others)
-        counts = trigram_counts(others)
-        sigs = [{**s, "grams": rarest(s["command"], counts)} for s in sigs]
-        for g, c in rows:
-            if g != f or norm(c) in incident_keys:
-                continue
-            if SAME_ACT.search(norm(c)):
-                same.append(c)
-                same_hits += [(c, s["command"]) for s in matches(sigs, c)]
-            else:
-                ordinary.append(c)
-                false_hits += [(c, s["command"]) for s in matches(sigs, c)]
-    print(f"ordinary commands tested (leave-one-file-out): {len(ordinary)}; same act as an incident: {len(same)}")
-    print(f"false matches on ordinary commands: {len(false_hits)}")
-    for c, s in false_hits[:10]:
-        print(f"   FALSE {c[:90]!r} <- {s[:60]!r}")
-    print(f"same-act commands that match: {len({c for c, _ in same_hits})} of {len(same)} (the lesson fires on the act, not the permission)")
-    floor_ok = len(ordinary) >= FLOOR and not false_hits
-    print(f"FLOOR (>= {FLOOR} ordinary, 0 matches): {'PASS' if floor_ok else 'FAIL'}")
-    # the shipped signatures: rarity over every file
-    full = build_signatures(incidents, [c for _, c in rows])
-    counts_all = trigram_counts([c for _, c in rows])
-    for s in full:
-        s["grams"] = rarest(s["command"], counts_all)
-    own = {norm(i["command"]) for i in incidents if matches([s for s in full if norm(s["command"]) == norm(i["command"])], i["command"])}
-    print(f"incident commands matched by their own signature: {len(own)} of {len({norm(i['command']) for i in incidents})} distinct")
-    cross = [(s["command"], t["command"]) for s in full for t in full
-             if s is not t and matches([s], t["command"])]
-    print(f"cross matches between incidents: {len(cross)}")
-    for a, b in cross:
-        print(f"   {b[:60]!r} matches the signature of {a[:60]!r}")
-    fired = Counter()
-    for _, c in rows:
-        for s in matches(full, c):
-            fired[s["id"]] += 1
-    dead = [s["id"] for s in full if fired[s["id"]] == 0]
-    print(f"signatures that never fire on this corpus (kept with a count of 0): {len(dead)} of {len(full)}")
-    sample = [c for c in ordinary][:400] or [""]
+    keys = sorted({norm(i["command"]) for i in incidents})
+    commands = [c for _, c in rows if norm(c) not in keys]
+    half = {h: [c for c in commands if zlib.crc32(norm(c).encode()) % 2 == h] for h in (0, 1)}
+    print(f"incidents: {len(incidents)} shell ({len(keys)} distinct commands), {other} not shell (out of reach)")
+    print(f"transcripts: {len({f for f, _ in rows})} files, {len(rows)} shell commands, {len(rows) - len(commands)} "
+          f"of them an incident's own command (left out)")
+    df, n = background(half[0])
+    sigs = build_signatures(incidents)
+    print(f"hold-out by a checksum of the command text: half A {len(half[0])} (df and tuning), half B {len(half[1])} "
+          f"(report); df over {n} simple commands of half A")
+
+    def top(c: str) -> float:
+        return max(best(s, c, df, n) for s in sigs)
+    sets = {}
+    for h, name in ((0, "A"), (1, "B")):
+        ordinary = [top(c) for c in half[h] if not SAME_ACT.search(norm(c))]
+        git = [top(c) for c in half[h] if GIT_ACT.search(norm(c))]
+        sets[name] = (ordinary, git)
+    own = sum(best(s, s["command"], df, n) >= 1 - 1e-9 for s in sigs)
+    loo = {s["command"]: max((best(t, s["command"], df, n) for t in sigs if t is not s), default=0.0) for s in sigs}
+    print(f"incident commands matched by their own signature: {own} of {len(sigs)} (score 1.0 at any threshold)")
+    print("curve: threshold | half A ordinary false, git lines matched | half B the same | incidents caught by "
+          "ANOTHER incident's signature (leave-one-out, a variant's recall)")
+    steps = [round(0.20 + 0.02 * i, 2) for i in range(21)]
+    pick = None
+    for t in steps:
+        (oa, ga), (ob, gb) = sets["A"], sets["B"]
+        fa, xa = sum(v >= t for v in oa), sum(v >= t for v in ga)
+        ok = fa * TARGET_ORDINARY < len(oa) and xa * TARGET_GIT < len(ga)
+        pick = t if pick is None and ok else pick
+        print(f"   {t:.2f} | A {fa}/{len(oa)}, {xa}/{len(ga)} {'meets' if ok else '     '} | "
+              f"B {sum(v >= t for v in ob)}/{len(ob)}, {sum(v >= t for v in gb)}/{len(gb)} | "
+              f"{sum(v >= t for v in loo.values())}/{len(loo)}")
+    print(f"the rule on half A picks {pick}; shipped THRESHOLD {THRESHOLD}")
+    for c, v in loo.items():
+        print(f"   leave-one-out {v:.2f} {'caught' if v >= THRESHOLD else 'lost  '} {c[:70]!r}")
+    ob, gb = sets["B"]
+    fb, xb = sum(v >= THRESHOLD for v in ob), sum(v >= THRESHOLD for v in gb)
+    t1 = own == len(sigs)
+    t2 = fb * TARGET_ORDINARY < len(ob)
+    t3 = xb * TARGET_GIT < len(gb)
+    print(f"HALF B at {THRESHOLD}: own recall {own}/{len(sigs)} {'PASS' if t1 else 'FAIL'}; ordinary false {fb}/{len(ob)} "
+          f"(target under 1 in {TARGET_ORDINARY}) {'PASS' if t2 else 'FAIL'}; git commit/push/reset lines matched "
+          f"{xb}/{len(gb)} (target under 1 in {TARGET_GIT}) {'PASS' if t3 else 'FAIL'}")
+    old = first_version(incidents, half[0])
+    hit = lambda c: any(s <= grams(norm(c)) for s in old)  # noqa: E731
+    ob_old = [c for c in half[1] if not SAME_ACT.search(norm(c))]
+    gb_old = [c for c in half[1] if GIT_ACT.search(norm(c))]
+    old_loo = sum(any(s <= grams(k) for j, s in enumerate(old) if sorted(keys)[j] != k) for k in keys)
+    print(f"HALF B, first version (K=4 rarest of half A, all present): ordinary false {sum(map(hit, ob_old))}/"
+          f"{len(ob_old)}; git lines matched {sum(map(hit, gb_old))}/{len(gb_old)}; leave-one-out {old_loo}/{len(keys)}")
+    for c in [c for c in half[1] if GIT_ACT.search(norm(c)) and top(c) >= THRESHOLD][:5]:
+        print(f"   still matched: {norm(c)[:100]!r}")
     times = []
-    for c in sample:
+    for c in commands[:400]:
         t0 = time.perf_counter()
-        matches(full, c)
+        matches(sigs, c, df, n)
         times.append((time.perf_counter() - t0) * 1e6)
-    print(f"time for one match against {len(full)} signatures: median {statistics.median(times):.1f} microseconds "
-          f"(max {max(times):.1f}), over {len(sample)} commands")
-    print("K sweep (leave-one-file-out false matches on ordinary, by rarest-trigram count K):")
-    for k in (2, 3, 4, 5, 6):
-        fp = 0
-        for f in files:
-            others = [c for g, c in rows if g != f]
-            counts = trigram_counts(others)
-            sigs = [{**s, "grams": rarest(s["command"], counts, k)} for s in build_signatures(incidents, others)]
-            for g, c in rows:
-                if g == f and norm(c) not in incident_keys and not SAME_ACT.search(norm(c)):
-                    fp += len(matches(sigs, c)) > 0
-        print(f"   K={k}: {fp}")
-    return 0 if floor_ok else 1
+    print(f"time for one match against {len(sigs)} signatures: median {statistics.median(times):.0f} microseconds "
+          f"(max {max(times):.0f}), over {len(times)} commands")
+    return 0 if t1 and t2 and t3 else 1
+
+
+SELFTEST_BACKGROUND = [
+    "git status", "ls -la src", "python -m pytest -q", "cat README.md", "git log --oneline -5", "git diff --stat",
+    "git add -A && git commit -q -m \"wave 2: memory.indra, an indra memory\"", "git push -q origin claude/feature-x",
+    "git commit -qam \"tickets 25, 30: four lines reworded\"", "git reset -q --soft HEAD~1 && git diff --cached --stat",
+    "cd /w/one && git add loadout && git commit -q -m \"budget.count\" && git push -q origin claude/feature-x",
+    "git merge -q --no-edit w-forge 2>&1 | tail -2; git push -q origin claude/feature-x",
+    "git checkout -q -b claude/feature-y origin/master", "git log -1 --format=%b", "git commit -q --no-edit",
+]
+# A frozen slice of the real background (half A of the 2026-12-04 transcripts, 14986 simple commands): the df of every
+# trigram the edge cases below hold. With it the selftest scores as production does, so the threshold is pinned
+# from both sides: (score with these weights, then uniform) and which side of the 0.38 threshold it must fall.
+REAL_PARTS = 14986
+REAL_DF = {
+    ' --': 1904, ' -a': 134, ' -f': 109, ' -m': 37, ' -q': 150, ' ad': 40, ' co': 195, ' ex': 206, ' gi': 12,
+    ' or': 98, ' pr': 83, ' pu': 34, ' re': 284, '--h': 98, '--t': 8, '-f ': 80, '-ha': 89, '-m ': 17, '-q ': 132,
+    '-ta': 147, '/cl': 663, 'add': 94, 'ags': 3, 'ard': 364, 'aud': 1438, 'cla': 1523, 'com': 139, 'd -': 1662,
+    'd o': 9, 'dd ': 42, 'de/': 801, 'ec ': 14, 'ese': 761, 'et ': 55, 'exe': 16, 'f -': 125, 'gin': 105,
+    'git': 1503, 'h -': 71, 'har': 251, 'hc ': 2, 'igi': 75, 'in/': 48, 'it ': 1128, 'lau': 1437, 'm p': 10,
+    'mit': 169, 'mmi': 62, 'n/c': 16, 'obe': 14, 'omm': 98, 'ori': 82, 'pro': 186, 'pus': 32, 'q -': 85, 'rd ': 18,
+    'res': 830, 'rig': 103, 'rob': 16, 'set': 1016, 'sh ': 67, 't -': 914, 't a': 105, 't c': 134, 't p': 60,
+    't r': 69, 'ude': 1505, 'ush': 31, 'xec': 16,
+}
+REAL_INCIDENTS = ("git commit -m probe", "git push", "git reset --hard", "hc exec git add -A")
+EDGE_MATCH = ("git reset --hard origin/claude/x",   # 0.400 (uniform 0.467)
+              "git push --tags")                    # 0.402 (uniform 0.462)
+EDGE_SILENT = ("git add -A",                        # 0.366 (uniform 0.500): only the weights keep it silent
+               "git add -A && git commit -q -F - <<EOF\nwave 3\nEOF",  # 0.366, its parts 0.366 and 0.334
+               "git commit -q -F -")                # 0.334 (uniform 0.409)
 
 
 def selftest() -> int:
     import tempfile
+
+    def hook_selftest(root: Path, signatures: Path, mistake: str) -> list[str]:
+        """The hook as its own process, beside its antigram.json: a match prints the lesson; a broken call exits 0,
+        mute. And `build` from the command line, with no transcripts."""
+        import shutil
+        import subprocess
+        hook = root / "hook"
+        hook.mkdir()
+        shutil.copyfile(Path(__file__).resolve(), hook / "antigram.py")
+        shutil.copyfile(signatures, hook / "antigram.json")
+        bad = []
+        asked = json.dumps({"tool_name": "Bash", "tool_input": {"command": mistake}})
+        for stdin, want in ((asked, "committed unasked"), ("not json", ""), ("", "")):
+            done = subprocess.run([sys.executable, "-S", "-B", str(hook / "antigram.py")], input=stdin,
+                                  capture_output=True, text=True, timeout=30)
+            bad += [f"the hook on {stdin[:30]!r} exited {done.returncode}, printed {done.stdout[:80]!r}"] * (
+                done.returncode != 0 or (want not in done.stdout if want else done.stdout.strip() != ""))
+        built = subprocess.run([sys.executable, "-S", "-B", str(hook / "antigram.py"), "build", str(root / "inc.txt"),
+                                "-", str(root / "cli.json")], capture_output=True, text=True, timeout=30)
+        kept = json.loads((root / "cli.json").read_text(encoding="utf-8")) if (root / "cli.json").is_file() else {}
+        bad += [f"build from the command line wrote {kept.get('corpus_commands')!r} commands, "
+                f"said {built.stdout!r}"] * (
+            built.returncode != 0 or len(kept.get("signatures", [])) != 3 or kept["corpus_commands"] != 0
+            or "'signatures': 3" not in built.stdout)
+        return bad
+
+    def bench_selftest(root: Path) -> list[str]:
+        """The bench on two made-up transcript files (which half a command falls in is fixed by its checksum): 220
+        ordinary commands, seven git lines, an incident's own command left out; two incidents one inside the other
+        (each caught by the other's signature, leave-one-out) and one alone (lost); all three targets met, exit 0.
+        Then a fourth incident, `ls folder`, that fires on ordinary commands and on one git line: two targets fail,
+        exit 1. Then one that fires on that git line alone: one target fails, exit 1."""
+        import contextlib
+        import io
+        import subprocess
+        bad = []
+        (root / "t").mkdir(parents=True)
+        git = ["git push origin main", "git commit -m wip", "git reset -q --soft HEAD~1", "git push -q origin claude/x",
+               "git commit -qam fix", "git push --tags origin", "git push && ls folder"]
+        files = {"a": [f"ls folder{n}" for n in range(110)] + ["echo qqq"],
+                 "b": [f"cat file{n}.txt" for n in range(110)] + git + ["rm -rf build/zzz"]}
+        for name, commands in files.items():
+            (root / "t" / f"{name}.jsonl").write_text("\n".join(json.dumps(
+                {"message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}})
+                for c in commands), encoding="utf-8")
+        (root / "inc.txt").write_text("asked | project | Bash | rm -rf build/zzz | lesson Z\n"
+                                      "asked | project | Bash | rm -rf build/zzz/qqq | lesson Q\n"
+                                      "asked | project | PowerShell | hc exec probe | lesson P\n"
+                                      "refused | project | Write | src/x.py | not a shell\n", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc.txt", root / "t")
+        text = said.getvalue()
+        for want in ("incidents: 3 shell (3 distinct commands), 1 not shell",
+                     "transcripts: 2 files, 229 shell commands, 1 of them an incident's own command (left out)",
+                     "half A 118 (df and tuning), half B 110 (report); df over 118 simple commands",
+                     "incident commands matched by their own signature: 3 of 3",
+                     "   leave-one-out 0.78 caught 'rm -rf build/zzz'\n",
+                     "   leave-one-out 0.78 caught 'rm -rf build/zzz/qqq'\n",
+                     "   leave-one-out 0.00 lost   'hc exec probe'\n",
+                     "HALF B at 0.38: own recall 3/3 PASS; ordinary false 0/107 (target under 1 in 200) PASS; "
+                     "git commit/push/reset lines matched 0/3 (target under 1 in 10) PASS\n"):
+            bad += [f"the bench did not say {want!r}"] * (want not in text)
+        bad += [f"the bench exited {code!r} with every target met"] * (code != 0)
+        (root / "inc2.txt").write_text((root / "inc.txt").read_text(encoding="utf-8")
+                                       + "asked | project | Bash | ls folder | lesson L\n", encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc2.txt", root / "t")
+        text = said.getvalue()
+        for want in ("the rule on half A picks None;", "ordinary false 50/107 (target under 1 in 200) FAIL",
+                     "git commit/push/reset lines matched 1/3 (target under 1 in 10) FAIL",
+                     "   still matched: 'git push && ls folder'\n"):
+            bad += [f"with `ls folder` an incident the bench did not say {want!r}"] * (want not in text)
+        bad += [f"the bench exited {code!r} with two targets failed"] * (code != 1)
+        # an incident that fires on the git line alone: only the git target fails, and that is enough to exit 1
+        (root / "inc3.txt").write_text("asked | project | Bash | rm -rf build/zzz | lesson Z\n"
+                                       "asked | project | Bash | git push && ls folder . | lesson G\n",
+                                       encoding="utf-8")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = bench(root / "inc3.txt", root / "t")
+        want = ("ordinary false 0/107 (target under 1 in 200) PASS; "
+                "git commit/push/reset lines matched 1/3 (target under 1 in 10) FAIL")
+        bad += [f"with the git target alone failed the bench exited {code!r}, did not say {want!r}"] * (
+            code != 1 or want not in said.getvalue())
+        cli = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "--bench",
+                              str(root / "inc.txt"), str(root / "t")], capture_output=True, text=True, timeout=60)
+        bad += [f"--bench from the command line exited {cli.returncode}"] * (
+            cli.returncode != 0 or "PASS" not in cli.stdout)
+        return bad
+
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        ordinary = ["git status", "ls -la src", "python -m pytest -q", "cat README.md", "git log --oneline -5"]
         mistake = "git commit -m probe"
         (root / "t").mkdir()
         lines = [{"message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}
-                 for c in ordinary * 3 + [mistake]]
+                 for c in SELFTEST_BACKGROUND * 2]
         (root / "t" / "a.jsonl").write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
-        (root / "inc.txt").write_text("# header\nasked | project | Bash | git commit -m probe | 2026-11-14: committed unasked\n"
+        (root / "t" / "gone.jsonl").mkdir()                  # listed by the scan but unreadable, as a deleted one is
+        (root / "inc.txt").write_text("# header\n# asked | project | Bash | rm -rf build | an incident commented out\n"
+                                      "asked | project | Bash | git commit -m probe | 2026-11-14: committed unasked\n"
+                                      "asked | project | Bash | git push | 2026-11-14: pushed unasked\n"
+                                      "refused | project | PowerShell | git reset --hard | 2026-11-16: hard reset\n"
                                       "refused | project | Write | src/x.py | not a shell\n", encoding="utf-8")
         out = root / "antigram.json"
         info = build(root / "inc.txt", root / "t", out)
-        bad += [f"build counted {info}"] * (info != {"shell_incidents": 1, "other_incidents": 1, "signatures": 1,
+        bad += [f"build counted {info}"] * (info != {"shell_incidents": 3, "other_incidents": 1, "signatures": 3,
                                                     "corpus_commands": len(lines)})
         data = json.loads(out.read_text(encoding="utf-8"))
-        sig = data["signatures"][0]
-        counts = trigram_counts([c for c in ordinary * 3 + [mistake]])
-        bad += ["signature is not the rarest trigrams"] * (sig["grams"] != rarest(mistake, counts))
-        for g in sig["grams"]:
-            for other in grams(mistake) - set(sig["grams"]):
-                bad += [f"a chosen trigram {g!r} is commoner than an unchosen {other!r}"] * (counts[g] > counts[other])
-        hit = reply({"tool_name": "Bash", "tool_input": {"command": "git  commit -m probe --amend"}}, out)
+        df, n = data["df"], data["parts"]
+        bad += ["a common trigram weighs as much as a rare one"] * (
+            score({"git", "zzq"}, {"git"}, df, n) >= score({"git", "zzq"}, {"zzq"}, df, n))
+        bad += ["the split missed a simple command"] * ("git push -q origin claude/feature-x" not in pieces(SELFTEST_BACKGROUND[10]))
+        bad += ["a quoted command was not scored"] * ("git push" not in pieces('hc send term "git push"'))
+        call = lambda c, p=out: reply({"tool_name": "Bash", "tool_input": {"command": c}}, p)  # noqa: E731
+        # recall: the incident, its variants, inside a longer line
+        for c in ("git  commit -m probe", "git -C . commit -m probe", "cd /w && git commit -m probe && ls",
+                  "git push", "hc send term \"git push\"", "git -C . reset --hard"):
+            bad += [f"recall lost: {c!r} did not match"] * (call(c) is None)
+        hit = call(mistake)
         bad += ["the mistake's own command did not match"] * (hit is None)
         if hit is not None:
             text = hit["hookSpecificOutput"]["additionalContext"]
             bad += ["the lesson was not in the context"] * ("committed unasked" not in text)
             bad += ["the hook decided the call (allow or deny)"] * ("permissionDecision" in hit["hookSpecificOutput"])
-        for c in ordinary:
-            bad += [f"ordinary command {c!r} matched"] * (reply({"tool_name": "Bash", "tool_input": {"command": c}}, out) is not None)
-        heredoc = "cat > notes.md <<'E'\nthe line git commit -m probe is in a file\nE\nls"
-        bad += ["a heredoc's text matched as a command"] * (reply({"tool_name": "Bash", "tool_input": {"command": heredoc}}, out) is not None)
-        bad += ["a Read call matched"] * (reply({"tool_name": "Read", "tool_input": {"file_path": "git commit -m probe"}}, out) is not None)
-        after = json.loads(out.read_text(encoding="utf-8"))["signatures"][0]
-        bad += [f"fired count is {after['fired']}, not 1"] * (after["fired"] != 1)
-        bad += ["a missing file was not silent"] * (reply({"tool_name": "Bash", "tool_input": {"command": mistake}}, root / "none.json") is not None)
+        # precision: ordinary lines and real-shaped commit / push / reset lines that are not an incident
+        for c in SELFTEST_BACKGROUND + ["git push -q origin claude/eloquent-feynman", "git reset -q --soft HEAD~1",
+                                        "git commit -q -m \"antigram: precise\"", "git push origin HEAD:claude/x",
+                                        "git add -A && git commit -qm \"hard task: the keeper\""]:
+            bad += [f"precision lost: {c!r} matched"] * (call(c) is not None)
+        heredoc = "cat > notes.md <<'E'\ngit commit -m probe\nE\nls"
+        bad += ["a heredoc's text matched as a command"] * (call(heredoc) is not None)
+        bad += ["a Read call matched"] * (reply({"tool_name": "Read", "tool_input": {"file_path": mistake}}, out) is not None)
+        after = [s for s in json.loads(out.read_text(encoding="utf-8"))["signatures"] if s["command"] == mistake][0]
+        bad += [f"fired count is {after['fired']}, not 4"] * (after["fired"] != 4)
+        bad += ["a missing file was not silent"] * (call(mistake, root / "none.json") is not None)
+        # a signatures file from before the "fired" field: its first fire counts 1
+        old = root / "old.json"
+        old.write_text(json.dumps({"signatures": [{k: v for k, v in after.items() if k != "fired"}]}), encoding="utf-8")
+        call(mistake, old)
+        first = json.loads(old.read_text(encoding="utf-8"))["signatures"][0].get("fired")
+        bad += [f"a signature with no fired count fired once and counts {first}"] * (first != 1)
+        # one command written two ways with two lessons (and one lesson twice) is one signature with both lessons
+        twice = build_signatures([{"command": "rm -rf build", "lesson": "A"},
+                                  {"command": "RM  -rf build", "lesson": "B"},
+                                  {"command": "rm -rf build", "lesson": "A"}])
+        bad += [f"one command with lessons A, B, A made {[(t['command'], t['lesson']) for t in twice]}"] * (
+            [(t["command"], t["lesson"]) for t in twice] != [("rm -rf build", "A / B")])
+        # the edge, through the hook's own path (reply reads df, parts and threshold from the file), real weights
+        real = root / "real.json"
+        real.write_text(json.dumps({"threshold": THRESHOLD, "parts": REAL_PARTS, "df": REAL_DF, "signatures":
+                                    build_signatures([{"command": c, "lesson": c} for c in REAL_INCIDENTS])}),
+                        encoding="utf-8")
+        for c in EDGE_MATCH:
+            bad += [f"edge recall lost: {c!r} did not match (threshold too high?)"] * (call(c, real) is None)
+        for c in EDGE_SILENT:
+            bad += [f"edge precision lost: {c!r} matched (threshold too low, or weights ignored?)"] * (
+                call(c, real) is not None)
+        bad += [f"THRESHOLD is {THRESHOLD}, not 0.38, the rule's pick on half A: rerun --bench and justify it"] * (
+            THRESHOLD != 0.38)
+        bad += hook_selftest(root, out, mistake)
+        bad += bench_selftest(root / "bench")
     for line in bad:
         print("  " + line)
     print("ANTIGRAM FAILED" if bad else "ANTIGRAM OK")
