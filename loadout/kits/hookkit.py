@@ -52,11 +52,12 @@ def nested(value, text="", most: int = MAX_NEST) -> bool:
     so an event is read or not read the same way everywhere."""
     if text and text.count(b"[" if isinstance(text, bytes) else "[") + text.count(b"{" if isinstance(text, bytes) else "{") <= most:
         return False
-    level = [value] if isinstance(value, (dict, list)) else []      # what holds something, `most` levels down at most
-    for _ in range(most):
+    holds = (dict, list, tuple)         # every kind json writes with a bracket: a tuple is written as a list, and one that
+    level = [value] if isinstance(value, holds) else []      # was not walked let save() write 901 levels load() threw away (round 15)
+    for _ in range(most):               # what holds something, `most` levels down at most
         if not level:
             return False
-        level = [inner for item in level if item for inner in (item.values() if isinstance(item, dict) else item) if isinstance(inner, (dict, list))]
+        level = [inner for item in level if item for inner in (item.values() if isinstance(item, dict) else item) if isinstance(inner, holds)]
     return bool(level)
 
 
@@ -169,16 +170,24 @@ def gh(args: list) -> str:
     return done.stdout if done.returncode == 0 else ""
 
 
+def named(answer: str) -> str:
+    """The path git printed: its answer without the ONE line end git puts after it, and nothing else taken off. A
+    folder's name may end in a space, and may begin with one: with every space stripped, a checkout in `proj ` was
+    read as its neighbour `proj`, and a hook's state was written into the neighbour's git folder (attack round 15).
+    git() reads text, so a carriage return before that line end is gone already; the native twin drops it too."""
+    return answer[:-1] if answer.endswith("\n") else answer
+
+
 def root(ev: dict) -> Path:
     """The checkout the session works in: a worktree's own folder, not the main checkout's."""
     start = Path(ev.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
-    top = git(start, "rev-parse", "--show-toplevel").strip()
+    top = named(git(start, "rev-parse", "--show-toplevel"))
     return Path(top) if top else start
 
 
 def home(top) -> Path:
     """The checkout's git folder (a worktree has its own), or .claude/ where there is no git."""
-    found = git(top, "rev-parse", "--absolute-git-dir").strip()
+    found = named(git(top, "rev-parse", "--absolute-git-dir"))
     return Path(found) if found else Path(top) / ".claude"
 
 
@@ -210,7 +219,7 @@ def exclude(top, rel: str) -> None:
     60 s (attack round 10). Never raises."""
     import stat
     try:
-        where = git(top, "rev-parse", "--git-path", "info/exclude").strip()
+        where = named(git(top, "rev-parse", "--git-path", "info/exclude"))
         if not where:
             return
         path = Path(where) if Path(where).is_absolute() else Path(top) / where
@@ -329,9 +338,22 @@ def save(top, name: str, value) -> None:
         text = json.dumps(value, indent=1, allow_nan=False)
     except TypeError as err:
         raise ValueError(f"the state {name} is no JSON: {err}") from None
-    if len(text.encode("utf-8")) > MAX_STATE or nested(value, text):     # what load() would throw away is not written: the hook's
-        raise ValueError(f"the state {name} would be {len(text):,} characters or nested too deep: load() would not read it back")   # whole state would reset in silence (attack round 13)
-    if json.loads(text) != value and not text_keys(value):               # read back at once; the walk only where the two differ
+    except RecursionError:              # the writer's own limit, met before any bound of ours could be asked
+        raise ValueError(f"the state {name} is nested too deep: load() would not read it back") from None
+    # What load() would throw away is not written: the hook's whole state would reset in silence (attack round 13). The
+    # question is asked of the text AS LOAD READS IT, not of the value given: the value can hold what the text does
+    # not (a tuple is a list in the text, and a walk of the value that skipped tuples passed 901 levels: round 15).
+    try:
+        back = None if len(text.encode("utf-8")) > MAX_STATE else json.loads(text)
+    except RecursionError:
+        back = None
+    if back is None and text != "null" or nested(back, text):
+        raise ValueError(f"the state {name} would be {len(text):,} characters or nested too deep: load() would not read it back")
+    try:
+        same = back == value
+    except RecursionError:              # an old interpreter counts a comparison's depth against the caller's own stack
+        raise ValueError(f"the state {name} is nested too deep to be read back here") from None
+    if not same and not text_keys(value):                                # the walk only where the two differ
         raise ValueError(f"the state {name} has a key that is no text: load() would give back another key")
     put(own_home(top) / name, text)
 
@@ -806,8 +828,44 @@ def lines(name: str, ask: dict) -> int:
     return 0
 
 
+_SCRATCH: list = []                     # folders a selftest made here, removed when its process ends
+_ROOT: list = []                        # scratch()'s one folder, once it is made
+
+
+def _sweep() -> None:
+    def again(remove, path, _):                          # Windows keeps a file that is read-only, as git's objects are
+        try:
+            os.chmod(path, 0o700)
+            remove(path)
+        except OSError:
+            pass
+    for made in reversed(_SCRATCH):
+        shutil.rmtree(made, **({"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}))
+
+
+def _swept(folder: Path) -> Path:
+    if not _SCRATCH:
+        import atexit
+        atexit.register(_sweep)
+    _SCRATCH.append(folder)
+    return folder
+
+
+def scratch() -> Path:
+    """One folder for everything this process, and every process it starts, makes with tempfile from here on; it is
+    removed when this process ends. A selftest calls it first. Selftests left their folders behind (one run of
+    route.focus's installer selftest: 59 folders, 11 MB; this machine's temp folder held 80,000 entries), and what
+    a test leaves is cost paid by every later run that lists the folder (attack round 15, measured after it)."""
+    if not _ROOT:
+        _ROOT.append(_swept(Path(tempfile.mkdtemp(prefix="st-"))))
+        tempfile.tempdir = str(_ROOT[0])
+        os.environ.update({"TMPDIR": str(_ROOT[0]), "TEMP": str(_ROOT[0]), "TMP": str(_ROOT[0])})
+    return _ROOT[0]
+
+
 def sandbox() -> Path:
-    top = Path(tempfile.mkdtemp(prefix="hookkit-"))
+    """A new git checkout with one commit, in a temp folder that is removed when this process ends."""
+    top = _swept(Path(tempfile.mkdtemp(prefix="hookkit-")))
     for args in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t"),
                  ("config", "commit.gpgsign", "false")):
         git(top, *args)
@@ -1417,7 +1475,81 @@ def _timed_cases() -> list:
     return [line[5:] for line in out.decode("utf-8", "replace").splitlines() if line.startswith("bad: ")] + late
 
 
+def _left_cases() -> list:
+    """What a selftest makes is gone when its process ends: scratch() and sandbox(), the folders of a process it
+    started too, and the temp folder it was given holds nothing afterwards."""
+    given = Path(tempfile.mkdtemp(prefix="given-"))
+    code = ("import subprocess, sys, tempfile\n"
+            f"sys.path[:0] = [{str(Path(__file__).resolve().parent)!r}]\n"
+            "import hookkit as kit\n"
+            "top = kit.sandbox()\n"                       # before scratch(): its own folder, swept all the same
+            "root = kit.scratch()\n"
+            "assert kit.scratch() == root\n"
+            "a, b = tempfile.mkdtemp(), kit.sandbox()\n"
+            "c = subprocess.run([sys.executable, '-c', 'import tempfile; print(tempfile.mkdtemp())'], capture_output=True, text=True).stdout.strip()\n"
+            "print(top); print(root); print(a); print(b); print(c)\n")
+    done = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=120,
+                          env={**os.environ, "TMPDIR": str(given), "TEMP": str(given), "TMP": str(given)})
+    made = [Path(line) for line in done.stdout.splitlines()]
+    bad = [f"the scratch child failed: {done.stderr[-200:]!r}"] * (done.returncode != 0 or len(made) != 5)
+    if not bad:
+        top, root_, inner = made[0], made[1], made[2:]
+        bad += [f"scratch() is not one folder that holds what is made after it: {made}"] * (
+            top.parent != given or root_.parent != given or any(root_ not in path.parents for path in inner))
+        left = sorted(q.name for q in given.iterdir())
+        if left and os.name == "nt":                     # a file another process still holds cannot be removed there
+            print(f"hookkit: NOT HELD here: a selftest's folders were left behind: {left}", file=sys.stderr)
+        else:
+            bad += [f"a selftest's folders were left behind: {left}"] * bool(left)
+    shutil.rmtree(given, ignore_errors=True)
+    return bad
+
+
+def _named_cases() -> list:
+    """git's answer is the path it printed, less ONE line end. A checkout in a folder whose name ends in a space, beside
+    one of the same name without it: state goes into its own git folder, and its neighbour gains nothing. The same
+    where it is the GIT folder whose name ends in a space (git init --separate-git-dir; git 2.43 prints the space)."""
+    bad = [f"named({text!r}) gave {named(text)!r}, wanted {want!r}" for text, want in (
+        ("/a/proj\n", "/a/proj"), ("/a/proj \n", "/a/proj "), (" /a\n", " /a"), ("/a\n\n", "/a\n"), ("/a", "/a"), ("", ""), ("\n", ""))
+        if named(text) != want]
+    both = Path(tempfile.mkdtemp(prefix="named-"))
+    try:
+        for name in ("proj", "proj ", "store", "work"):
+            (both / name).mkdir()
+        git(both / "proj", "init", "-q")
+        git(both / "proj ", "init", "-q")
+        git(both / "work", "init", "-q", "--separate-git-dir", str(both / "store "))
+        if sorted(os.listdir(both)) != ["proj", "proj ", "store", "store ", "work"] or not (both / "proj " / ".git").is_dir():
+            raise OSError("this system keeps no folder whose name ends in a space")
+    except OSError:
+        print("hookkit: NOT RUN here: a checkout in a folder whose name ends in a space", file=sys.stderr)
+        shutil.rmtree(both, ignore_errors=True)
+        return bad
+
+    def held(folder: Path) -> list:
+        return sorted(str(q.relative_to(folder)) for q in folder.rglob("*"))
+    before = held(both / "proj" / ".git")
+    top = root({"cwd": str(both / "proj ")})
+    bad += [f"root() of a checkout whose name ends in a space gave {str(top)!r}"] * (top.resolve() != (both / "proj ").resolve())
+    bad += [f"home() of it gave {str(home(top))!r}"] * (home(top).resolve() != (both / "proj " / ".git").resolve())
+    save(top, "hookkit-test.json", {"a": 1})
+    exclude(top, ".claude/x.json")
+    bad += ["state of a checkout whose name ends in a space is not in its own git folder"] * (
+        not (both / "proj " / ".git" / "hookkit-test.json").is_file() or load(top, "hookkit-test.json") != {"a": 1})
+    bad += [f"its neighbour's git folder gained {sorted(set(held(both / 'proj' / '.git')) - set(before))}"] * (held(both / "proj" / ".git") != before)
+    bad += ["the line hidden from git went to the neighbour, or nowhere"] * (
+        b".claude/x.json" not in (both / "proj " / ".git" / "info" / "exclude").read_bytes())
+    top = root({"cwd": str(both / "work")})
+    bad += [f"home() of a checkout whose git folder's name ends in a space gave {str(home(top))!r}"] * (home(top).resolve() != (both / "store ").resolve())
+    save(top, "hookkit-test.json", {"a": 2})
+    bad += [f"its state went to the neighbour of its git folder: {held(both / 'store')}"] * (
+        bool(held(both / "store")) or not (both / "store " / "hookkit-test.json").is_file())
+    shutil.rmtree(both, ignore_errors=True)
+    return bad
+
+
 def selftest() -> int:
+    scratch()
     top = sandbox()
     bad = ["sandbox has no commit"] * (not git(top, "log", "--oneline").strip())
     bad += ["root did not find the checkout"] * (root({"cwd": str(top)}).resolve() != top.resolve())
@@ -1436,8 +1568,22 @@ def selftest() -> int:
         try:
             save(top, "hookkit-test.json", value)
             bad += [f"save wrote a state {label}, which load() throws away"]
-        except (ValueError, RecursionError):
+        except ValueError:
             bad += [f"save refused a state {label} after it had changed the file"] * (load(top, "hookkit-test.json") != {"a": 1})
+    for label, kind, depth, taken in (("tuples", tuple, MAX_NEST + 1, False), ("tuples", tuple, MAX_NEST, True), ("lists", list, MAX_NEST, True),
+                                      ("tuples in lists", None, MAX_NEST + 1, False), ("lists", list, 150_000, False)):
+        deep = kind() if kind else []                    # the question is asked of the text as load() reads it: a tuple is a
+        for level in range(depth - 1):                   # list there, and 901 of them were written and thrown away on the
+            deep = (deep,) if kind is tuple or kind is None and level % 2 else [deep]       # next load (attack round 15). The
+        try:                                             # last is past the writer's own limit: a ValueError like the rest.
+            save(top, "hookkit-deep.json", deep)
+            got = load(top, "hookkit-deep.json", [])     # [] when it is not read back: what was saved holds something
+            bad += [f"save wrote {depth} levels of {label} and load() gave {str(got)[:20]!r}"] * (not taken or not got or nested(got, "", depth - 1) is not True)
+        except ValueError:
+            bad += [f"save refused {depth} levels of {label}"] * taken
+        except RecursionError:
+            bad += [f"save of {depth} levels of {label} ended in a RecursionError, not a refusal"]
+        bad += [f"nested() of {depth} levels of {label} was {taken}"] * (depth < 10_000 and nested(deep) is taken)
     for value in ({1: "a"}, {None: 1}, {True: 1, "true": 2}, {"a": [{2.5: 1}]}, {"a": ({1: 2},)}, {(1, 2): 3}, {"a": {1, 2}}, {"a": b"x"}):
         try:                                             # load() would give back another key, or the value is no JSON at all (attack round 14)
             save(top, "hookkit-test.json", value)
@@ -1554,6 +1700,8 @@ def selftest() -> int:
     seen = [(n, name) for n, name, _ in tool_uses(rows)]
     bad += [f"tool_uses of those rows gave {seen}, wanted both writes"] * (seen != [(0, "Write"), (2, "Write")])
     bad += _person_cases() + _shell_cases() + _words_cases() + _event_cases(top) + _state_cases(top) + _timed_cases()
+    bad += _named_cases() + _left_cases()
+    bad += ["this selftest's folders are not swept when it ends (scratch)"] * (not _ROOT or tempfile.gettempdir() != str(_ROOT[0]))
     return report("HOOKKIT", bad)
 
 

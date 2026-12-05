@@ -109,8 +109,12 @@ def name_owner(name: str) -> str:
     return name
 
 
-WRITTEN: list = []      # what this process has written or made through this module, in order: ends() names it
-ROOTS: list = []        # the repos this process was asked to write in: a path is named relative to the one it is in
+# Both are asked "is this one in it" at every write, so both are kept by key, in the order they came: as lists they
+# cost a walk of everything written so far for every write, and shown() a walk of every repo for every path it named.
+# An installer has one repo and a handful of files; this module's own selftest has hundreds of each, and four fifths
+# of its minute and a half went here (measured 2026-12-05: it took twice as long again in a deeper temp folder).
+WRITTEN: dict = {}      # what this process has written or made through this module, in order: ends() names it
+ROOTS: dict = {}        # the repos this process was asked to write in, each with its turn: a path is named relative to the one it is in
 
 
 def wrote(*paths: Path) -> None:
@@ -118,9 +122,7 @@ def wrote(*paths: Path) -> None:
     message that comes after can name it (attack round 11: a place() that copied a file, then a merge() that refused,
     said "Nothing was written.")."""
     for path in paths:
-        full = Path(os.path.abspath(path))
-        if full not in WRITTEN:
-            WRITTEN.append(full)
+        WRITTEN.setdefault(Path(os.path.abspath(path)))
 
 
 def made(folder: Path) -> None:
@@ -141,10 +143,11 @@ def forget() -> None:
 def shown(path: Path) -> str:
     """`path` as a REFUSED message names it: relative to the repo it lies in when this process was given that repo,
     else the whole path."""
-    for root in reversed(ROOTS):
-        if Path(path).is_relative_to(root):
-            return Path(path).relative_to(root).as_posix() or "."
-    return Path(path).as_posix()
+    path = Path(path)
+    roots = [at for at in (path, *path.parents) if at in ROOTS]      # the repos it lies in; the one given last names it
+    if roots:
+        return path.relative_to(max(roots, key=ROOTS.get)).as_posix() or "."
+    return path.as_posix()
 
 
 def ends(said: str = "Nothing was written.") -> str:
@@ -156,7 +159,7 @@ def ends(said: str = "Nothing was written.") -> str:
     if not WRITTEN:
         return said
     more = f" and {len(WRITTEN) - 4} more" if len(WRITTEN) > 4 else ""
-    named = ", ".join(shown(path) for path in WRITTEN[:4])
+    named = ", ".join(shown(path) for path in list(WRITTEN)[:4])
     return (f"Already written before this refusal: {named}{more}. The install is half done: fix the cause and run it "
             "again (it writes each file whole, so a second run finishes it).")
 
@@ -183,8 +186,7 @@ def own_file(repo: Path, path: Path) -> Path:
     `..` in it is refused whole (round 7: allow_new(repo, ["../outside/x.py"]) added a line to a README outside)."""
     at = Path(repo)
     root = Path(os.path.abspath(repo))
-    if root not in ROOTS:
-        ROOTS.append(root)                                     # the repo a path is named relative to (shown)
+    ROOTS.setdefault(root, len(ROOTS))                         # the repo a path is named relative to (shown)
     if ".." in Path(path).relative_to(repo).parts:      # relative_to compares names only: repo/../outside/x "is inside"
         raise SystemExit(f"REFUSED: {path} climbs out of the repo with `..`, and an installer writes only inside it. "
                          f"{ends()}")
@@ -202,32 +204,47 @@ def own_file(repo: Path, path: Path) -> Path:
     return Path(path)
 
 
-def ready(repo: Path, *paths: str, lines: tuple = ()) -> dict:
+MAX_TEXT = 16 * 1024 * 1024       # bytes of a file lines are added to: a list a person keeps is kilobytes
+# A list has a size it is read at (MAX_TEXT) and room that is asked for BEFORE a first write, so no size is found out
+# after one. Attack round 15: the refusal "these lines would make the list longer than is read back" was made inside
+# append_lines, at the write; check() had by then written two lists and the settings, and a second run was refused at
+# the same place for ever. Three amounts, each asked where nothing is written yet:
+ROOM = MAX_TEXT // 16             # free in every list an installer names to ready(), before its first write
+ROOM_CALL = MAX_TEXT // 32        # free in every list one function adds to (check, allow_new), before that function's first write
+                                  # (a README's line is a courtesy: it asks for nothing, and is left out where it does not fit)
+MAX_ADD = MAX_TEXT // 64          # bytes of lines one call may give, line ends counted (oneline)
+# One call adds at most MAX_ADD and a few fixed lines, which is under ROOM_CALL, so a function that asked is never
+# refused for size after its own first write. An installer that asked ready() is never refused for size after its
+# first write while it adds less than ROOM - ROOM_CALL bytes to one list in all (two calls of the greatest size, or
+# thousands of the size a person writes). A list left with less room than is asked for is REFUSED up front from then
+# on, nothing written, and is still read: a person shortens it.
+
+
+def ready(repo: Path, *paths: str, lines: tuple = (), room: int | None = None) -> dict:
     """Ask this BEFORE THE FIRST WRITE of an installer that writes more than one thing: the settings as they stand
     (sound), once every path it will write, given from the repo's root, could be written as a file of the repo's own
     (own_file), and once every file it will add lines to (`lines`: .gitignore, a list under config/) could have them
-    added (addable: stricter, because the lines join what the file already holds). An installer that found the third
-    of its files blocked after copying two left half an install (attack round 5 of the neural lace: a folder at
-    .claude/settings.json, at .gitignore, at a hook's name; round 6: a .gitignore that is a link)."""
+    added (addable: stricter, because the lines join what the file already holds) and has `room` bytes free (ROOM
+    when not given: an installer's ask; a function that asks for itself gives ROOM_CALL). An installer that found the
+    third of its files blocked after copying two left half an install (attack round 5 of the neural lace: a folder at
+    .claude/settings.json, at .gitignore, at a hook's name; round 6: a .gitignore that is a link; round 15: a list
+    with no room for the lines)."""
     repo = Path(repo)
     settings = sound(repo)
     for path in paths:
         own_file(repo, repo / path)
     for path in lines:
-        addable(repo / path, repo)
+        addable(repo / path, repo, ROOM if room is None else room)
     return settings
 
 
-MAX_TEXT = 16 * 1024 * 1024       # bytes of a file lines are added to: a list a person keeps is kilobytes
-
-
-def addable(path: Path, repo: Path | None = None) -> bytes:
+def addable(path: Path, repo: Path | None = None, room: int = 0) -> bytes:
     """What a file that lines are added to holds now, as bytes (b"" when it is not there yet). REFUSED when it is a
     link (what a link points at is not the repo's file to add to), a folder, a pipe or a device, when the temporary
-    name beside it is one of those, when it holds more than MAX_TEXT bytes, and, where `repo` is given, when a folder
-    between the two is a link or no folder (own_file). Never refused for WHAT the bytes are: a list saved in another
-    encoding still gets its line (attack round 6: a .gitignore that was not UTF-8 ended an install in a traceback
-    after its hook files were copied)."""
+    name beside it is one of those, when it holds more than MAX_TEXT bytes or has fewer than `room` bytes free below
+    that, and, where `repo` is given, when a folder between the two is a link or no folder (own_file). Never refused
+    for WHAT the bytes are: a list saved in another encoding still gets its line (attack round 6: a .gitignore that
+    was not UTF-8 ended an install in a traceback after its hook files were copied)."""
     path = Path(path)
     if repo is not None:
         own_file(Path(repo), path)
@@ -249,6 +266,10 @@ def addable(path: Path, repo: Path | None = None) -> bytes:
     if len(data) > MAX_TEXT:
         raise SystemExit(f"REFUSED: {path} holds more than {MAX_TEXT:,} bytes, and no list lines are added to is that "
                          f"long. {ends('Nothing was added to it.')}")
+    if len(data) > MAX_TEXT - room:
+        raise SystemExit(f"REFUSED: {path} holds {len(data):,} bytes, and lines are added only to a list of "
+                         f"{MAX_TEXT - room:,} at most (room is asked for before the first write, so no list is found "
+                         f"full after one). {ends('Nothing was added to it.')}")
     return data
 
 
@@ -700,7 +721,10 @@ def oneline(lines: list) -> None:
     """ValueError when a line holds a line feed or a carriage return. One line is one line: a line that holds one is
     never found among a file's lines again, so every install would add it again (attack round 10: two copies). Also
     when a line is not text that UTF-8 can write: check() had written three files when the write of such a line failed
-    (attack round 12). Asked before the first write of every function that adds lines."""
+    (attack round 12). Also when the lines of one call hold more than MAX_ADD bytes, each counted with its line end:
+    the room a function asks for before its first write is enough only for a call of a known size (attack round 15).
+    Asked before the first write of every function that adds lines."""
+    size = 0
     for line in lines:
         if "\n" in line or "\r" in line:
             raise ValueError(f"a line cannot hold a line feed or a carriage return, so it cannot be found again: {line[:60]!r}")
@@ -710,6 +734,9 @@ def oneline(lines: list) -> None:
             line.encode("utf-8")
         except UnicodeEncodeError:       # a lone surrogate: a file name given on a command line that is not UTF-8 arrives as one
             raise ValueError(f"a line must be text that can be written as UTF-8: {line[:60]!r}") from None
+        size += len(line.encode("utf-8")) + 1
+    if size > MAX_ADD:
+        raise ValueError(f"the lines of one call hold {size:,} bytes, and one call adds {MAX_ADD:,} at most")
 
 
 def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = None) -> list:
@@ -718,7 +745,9 @@ def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = 
     file's own name is looked at, so every caller that has the repo gives it). A line holding a line feed or a carriage
     return is refused by oneline (ValueError), before anything is written. The file is written whole under a
     new name and renamed into place (swap_in), never appended to where it lies, and never longer than MAX_TEXT (REFUSED
-    then: the next call could not read it back): a `.gitignore` that is a second name
+    then: the next call could not read it back). That refusal is made at this function's one write, so it comes
+    after nothing of its own; a function that writes more than one thing asks for room first (ROOM_CALL above) and
+    never meets it. A `.gitignore` that is a second name
     (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
     held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
     oneline([*lines, header])
@@ -756,36 +785,40 @@ def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
     readme = Path(repo) / rel.parent / "README.md"
     if not name or name.startswith(".") or "*" in name or not readme.is_file():
         return False
-    try:
-        held = addable(readme, repo)
-    except (SystemExit, ValueError):          # a README that is a link, or lies behind one, or is no file of the repo's
-        return False                          # own: the line is a courtesy, and it never stops an install half way
-    if name.encode("utf-8") in held:
+    try:                                      # a README that is a link, or lies behind one, or is no file of the repo's
+        held = addable(readme, repo)                              # own, or has no room for the line (attack round 15: one
+        if name.encode("utf-8") in held:                          # ten bytes under the bound stopped check() after three
+            return False                                          # files were written): the line is a courtesy, and it
+        append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "    # never stops an install
+                              "that piece's docstring in GithubMaster says what it is."], repo=repo)   # half way
+    except (SystemExit, ValueError):
         return False
-    append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "
-                          "that piece's docstring in GithubMaster says what it is."], repo=repo)
     return True
 
 
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
-    oneline([*patterns, by])                                      # asked before the README lines below are written (attack round 10)
-    addable(Path(repo) / "config" / "allowed-new.txt", repo)      # asked before the README lines below are written
+    header = "# added by " + by if by else ""
+    oneline([*patterns, header])          # asked before the README lines below are written (attack round 10), and with the
+                                          # header as it will be written: the bound on a call's bytes is the same one then
+    addable(Path(repo) / "config" / "allowed-new.txt", repo, ROOM_CALL)      # asked before the README lines below are written
     for pattern in patterns:              # what a piece registers as its own, the folder's README names
         name_in_readme(repo, pattern, by)
-    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "", repo)
+    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, header, repo)
 
 
 def check(repo: Path, commands: list, by: str = "") -> list:
     """Add commands to the check list, creating and protecting it. Returns the commands added."""
     repo = Path(repo)
-    oneline([*commands, by])                     # a command with a line break is refused before anything is written
-    ready(repo, lines=(CHECKS, PROTECTED))       # both lists and the settings, before the first of the three is written
+    header = "# added by " + by if by else ""
+    oneline([*commands, header])                 # a command with a line break is refused before anything is written; the
+                                                 # header as it will be written, so the last write below asks nothing new
+    ready(repo, lines=(CHECKS, PROTECTED), room=ROOM_CALL)       # both lists, with room for this call's lines, and the settings: before the first of the three is written
     append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
                                  "# Only an installer adds a line. Sessions cannot edit this file."], repo=repo)
     append_lines(repo / PROTECTED, [CHECKS], repo=repo)
     merge(repo, deny=[f"Edit({CHECKS})", f"Write({CHECKS})"])
     name_in_readme(repo, CHECKS, by or "checks/gate/gate.base")
-    return append_lines(repo / CHECKS, commands, "# added by " + by if by else "", repo)
+    return append_lines(repo / CHECKS, commands, header, repo)
 
 
 def ignore(repo: Path, lines: list, by: str = "") -> list:
@@ -1756,6 +1789,91 @@ def selftest() -> int:
         if (repo / "config" / "README.md").read_text(encoding="utf-8") != "# config\n" or (repo / "config" / "allowed-new.txt").exists():
             problems.append(f"allow_new wrote before it refused a bad pattern: {(repo / 'config' / 'README.md').read_text(encoding='utf-8')!r}")
 
+        # 24b: room is asked for before the first write, so no list is found full after one (attack round 15: the size
+        # refusal was made at the write, inside append_lines; check() had written two lists and the settings by then, and
+        # a second run stopped at the same place). The three amounts fit inside one another, and the reader's bound is exact.
+        if not (0 < MAX_ADD + 1024 <= ROOM_CALL <= ROOM // 2 and ROOM < MAX_TEXT):
+            problems.append(f"the room amounts do not fit: one call {MAX_ADD}, a function {ROOM_CALL}, an installer {ROOM}")
+
+        def sized(path: Path, size: int) -> Path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "wb") as handle:
+                handle.truncate(size)
+            return path
+
+        def tree(folder: Path) -> dict:
+            return {str(q.relative_to(folder)): q.stat().st_size for q in sorted(folder.rglob("*")) if q.is_file()}
+        repo = make("room")
+        at = sized(repo / "list.txt", MAX_TEXT)
+        if len(addable(at)) != MAX_TEXT or not refusal(lambda: addable(sized(at, MAX_TEXT + 1))).startswith("REFUSED"):
+            problems.append("addable does not read a list of exactly MAX_TEXT bytes, or reads a longer one cut short")
+        if len(addable(sized(at, MAX_TEXT - ROOM), None, ROOM)) != MAX_TEXT - ROOM \
+                or not refusal(lambda: addable(sized(at, MAX_TEXT - ROOM + 1), None, ROOM)).startswith("REFUSED"):
+            problems.append("addable with room is not exact at MAX_TEXT - room")
+        sized(repo / ".gitignore", MAX_TEXT - ROOM + 1)
+        heard = refusal(lambda: ready(repo, "a.py", lines=(".gitignore",)))
+        sized(repo / ".gitignore", MAX_TEXT - ROOM)
+        if not heard.startswith("REFUSED") or "room" not in heard or refusal(lambda: ready(repo, "a.py", lines=(".gitignore",))):
+            problems.append(f"ready() does not ask every list for an installer's room: {heard[:90]!r}")
+        # the attackers' forms. A README ten bytes under the bound: the line in it is a courtesy, the install is whole.
+        repo = make("room readme")
+        sized(repo / "config" / "README.md", MAX_TEXT - 10)
+        heard = refusal(lambda: check(repo, ["python t.py"], "kit"))
+        if heard or (repo / "config" / "README.md").stat().st_size != MAX_TEXT - 10 or b"python t.py\n" not in (repo / CHECKS).read_bytes() \
+                or CHECKS.encode() not in (repo / PROTECTED).read_bytes() or f"Edit({CHECKS})" not in json.dumps(sound(repo)):
+            problems.append(f"a README with no room for its line stopped check(), or was written: {heard[:90]!r} {tree(repo)}")
+        # A list with no room: refused before the first of the three is written, whichever of the two it is, at the byte.
+        for name, full in ((PROTECTED, MAX_TEXT - 5), (CHECKS, MAX_TEXT - ROOM_CALL + 1), (PROTECTED, MAX_TEXT - ROOM_CALL + 1)):
+            repo = make(f"room {name[-8:]} {full}")
+            sized(repo / name, full)
+            before = tree(repo)
+            heard = refusal(lambda: check(repo, ["python t.py"], "kit"))
+            if not heard.startswith("REFUSED") or tree(repo) != before:
+                problems.append(f"check() with {name} of {full:,} bytes wrote before it refused: {heard[:90]!r} {tree(repo)}")
+            sized(repo / name, MAX_TEXT - ROOM_CALL)            # one byte fewer than refused: taken, and whole
+            if refusal(lambda: check(repo, ["python t.py"], "kit")) or not (repo / CHECKS).read_bytes().endswith(b"# added by kit\npython t.py\n") \
+                    or not (repo / PROTECTED).read_bytes().endswith(CHECKS.encode() + b"\n"):
+                problems.append(f"check() with {name} of exactly the room asked for was not whole: {tree(repo)}")
+        # The greatest call a function takes, onto lists with exactly the room asked for: every write of it fits. One
+        # byte more is refused before anything is written, and the bytes counted are the lines AS WRITTEN (the header
+        # holds eleven bytes more than the name given: asked for with the name alone, the last write was the one refused).
+        by = "k" * 40
+        greatest = "c" * (MAX_ADD - 1 - len("# added by " + by) - 1)
+        repo = make("room greatest")
+        sized(repo / CHECKS, MAX_TEXT - ROOM_CALL)
+        sized(repo / PROTECTED, MAX_TEXT - ROOM_CALL)
+        if refusal(lambda: check(repo, [greatest], by)) or not (repo / CHECKS).read_bytes().endswith(greatest.encode() + b"\n") \
+                or (repo / CHECKS).stat().st_size > MAX_TEXT:
+            problems.append(f"the greatest call check() takes did not fit the room it asks for: {tree(repo)}")
+        repo = make("room one more")
+        before = tree(repo)
+        try:
+            check(repo, [greatest + "c"], by)
+            problems.append("check() took a call of more than MAX_ADD bytes")
+        except ValueError:
+            pass
+        try:
+            allow_new(repo, ["config/" + greatest[7:] + "c"], by)
+            problems.append("allow_new took a call of more than MAX_ADD bytes")
+        except ValueError:
+            pass
+        if tree(repo) != before:
+            problems.append(f"a call of more than MAX_ADD bytes was refused after something was written: {tree(repo)}")
+        # allow_new: a second README with no room is skipped, the first has its line, the list has both patterns.
+        repo = make("room two readmes")
+        (repo / "a").mkdir()
+        (repo / "a" / "README.md").write_text("# a\n", encoding="utf-8")
+        sized(repo / "b" / "README.md", MAX_TEXT - 10)
+        heard = refusal(lambda: allow_new(repo, ["a/one.py", "b/two.py"], "kit"))
+        if heard or b"`one.py`" not in (repo / "a" / "README.md").read_bytes() or (repo / "b" / "README.md").stat().st_size != MAX_TEXT - 10 \
+                or (repo / "config" / "allowed-new.txt").read_bytes() != b"# added by kit\na/one.py\nb/two.py\n":
+            problems.append(f"allow_new with a second README that has no room: {heard[:90]!r} {tree(repo)}")
+        sized(repo / "config" / "allowed-new.txt", MAX_TEXT - ROOM_CALL + 1)
+        (repo / "a" / "README.md").write_text("# a\n", encoding="utf-8")
+        heard = refusal(lambda: allow_new(repo, ["a/three.py"], "kit"))
+        if not heard.startswith("REFUSED") or (repo / "a" / "README.md").read_bytes() != b"# a\n":
+            problems.append(f"allow_new wrote a README line before it found its list without room: {heard[:90]!r}")
+
         # 28: what json.loads takes and json.dumps cannot write back is refused at read time, before any write, and never written
         bad_numbers = ['{"x": 1e999}', '{"x": Infinity}', '{"x": -Infinity}', '{"x": ' + "Na" + "N" + '}']
         for n, text in enumerate(bad_numbers):
@@ -1843,6 +1961,10 @@ def selftest() -> int:
 
     with tempfile.TemporaryDirectory() as tmp11:
         root11 = Path(tmp11)
+
+        def made11(name: str) -> Path:                   # not make(): the folder it builds in is gone by now, and it made that
+            (root11 / name / ".claude").mkdir(parents=True)          # folder anew and left it behind on every run
+            return root11 / name
         forget()
         # 37a: the attacker's case: a person adds fields to a wired hook and its group; the same group merged again changes nothing
         repo = root11 / "wired"
@@ -1975,10 +2097,25 @@ def selftest() -> int:
         if worst[400_000] > 0.3 or worst[400_000] > 8 * max(worst[100_000], 0.005):
             problems.append(f"respells took {worst[400_000]:.3f} s on 400,000 characters, {worst[100_000]:.3f} s on 100,000")
         forget()
+        # 41: the record of what was written is asked at every write, and shown() at every refusal: their cost is in step
+        # with what they hold. Kept as lists, 4,000 writes in 2,000 repos took most of a minute; this selftest, which
+        # makes hundreds of repos, took 79 s where it now takes 5 (and 160 s in a temp folder nine levels deep).
+        began = time.process_time()
+        for n in range(2_000):
+            own_file(root11 / f"r{n}", root11 / f"r{n}" / "x.py")
+        for n in range(4_000):
+            wrote(root11 / f"r{n % 2_000}" / f"f{n}.py")
+        names = [shown(root11 / f"r{n}" / "deep" / "x.py") for n in range(2_000)]
+        took = time.process_time() - began
+        own_file(root11, root11 / "r7" / "x.py")         # a repo that holds another, given later: the one given last names the path
+        if took > 2.0 or len(WRITTEN) != 4_000 or set(names) != {"deep/x.py"} or shown(root11 / "r7" / "deep" / "x.py") != "r7/deep/x.py" \
+                or shown(root11 / "r7") != "r7" or shown(root11) != "." or shown(Path(os.path.abspath(os.sep)) / "elsewhere") != (Path(os.path.abspath(os.sep)) / "elsewhere").as_posix():
+            problems.append(f"the record of what was written: {took:.2f} s for 4,000 writes in 2,000 repos, {len(WRITTEN)} kept, names {sorted(set(names))[:3]}")
+        forget()
         # round 12. place() takes a file's own name: one with a folder part or a root is refused with nothing written
-        repo = make("apart")
-        (Path(tmp) / "abs.py").write_text("x = 1\n", encoding="utf-8")
-        for piece, name in ((LOADOUT / "kits" / "find", "../hookkit.py"), (LOADOUT, "kits/hookkit.py"), (Path(tmp), str(Path(tmp).resolve() / "abs.py")), (LOADOUT / "kits", "..")):
+        repo = made11("apart")
+        (root11 / "abs.py").write_text("x = 1\n", encoding="utf-8")
+        for piece, name in ((LOADOUT / "kits" / "find", "../hookkit.py"), (LOADOUT, "kits/hookkit.py"), (root11, str(root11.resolve() / "abs.py")), (LOADOUT / "kits", "..")):
             # each name IS a file of the piece (but for ".."), so only this rule refuses it: without it ../hookkit.py lands in .claude/
             if "own name" not in said(lambda: place(piece, repo, name)) or list(repo.rglob("*")) != [repo / ".claude"]:
                 problems.append(f"place() took the name {name!r}, or wrote before it refused: {sorted(repo.rglob('*'))}")
@@ -1988,12 +2125,14 @@ def selftest() -> int:
                 "if sys.argv[3] == 'after': m.place(Path(sys.argv[1]) / 'kits', Path(sys.argv[2]), 'hookkit.py')\n"
                 "raise RuntimeError('the disk is full')\n")
         for when in ("after", "before"):
-            repo = make("stopped " + when)
+            repo = made11("stopped " + when)
             done = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(LOADOUT), str(repo), when], capture_output=True, text=True, timeout=120)
             told = "Already written" in done.stderr and "hookkit.py" in done.stderr.split("Already written")[-1]
             if done.returncode != 1 or "RuntimeError: the disk is full" not in done.stderr or told != (when == "after"):
                 problems.append(f"a stop on an error {when} the first write ended {done.returncode} and said {done.stderr[-200:]!r}")
         forget()
+    if root.exists() or root11.exists():                 # a selftest leaves nothing: the next run of anything lists what it left
+        problems.append(f"the selftest left a folder behind: {[str(q) for q in (root, root11) if q.exists()]}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))

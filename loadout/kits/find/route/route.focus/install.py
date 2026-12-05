@@ -45,6 +45,7 @@ def selftest() -> int:
     import json
     sys.path.insert(0, str(G / "kits"))
     import hookkit as kit
+    kit.scratch()                                        # what this makes goes when it ends (one run left 59 folders, 11 MB)
     bad, repo = [], Path(tempfile.mkdtemp())
     install(repo)
     install(repo)                                        # twice: nothing may be added twice
@@ -196,6 +197,7 @@ def selftest() -> int:
     bad += settings_merge.unmade_repo(Path(__file__))    # no repo, an empty one, a flag, no folder: refused, nothing left behind
     found = settings_merge.wrong_kinds(install, lambda: Path(tempfile.mkdtemp()))     # a folder or a pipe where it writes: whole or nothing
     bad += [f"a wrong kind of thing where install writes: {line}" for line in found[:6]]
+    bad += ["this selftest's folders are not swept when it ends (kit.scratch)"] * (not kit._ROOT or tempfile.gettempdir() != str(kit._ROOT[0]))
     for item in bad:
         print("  " + item)
     print("route.focus install FAILED" if bad else "route.focus install OK")

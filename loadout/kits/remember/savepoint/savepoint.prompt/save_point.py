@@ -33,19 +33,24 @@ WHO = {"GIT_AUTHOR_NAME": "savepoint", "GIT_AUTHOR_EMAIL": "savepoint@localhost"
        "GIT_COMMITTER_NAME": "savepoint", "GIT_COMMITTER_EMAIL": "savepoint@localhost"}
 
 
-def git(repo: Path, *args: str, index: Path | None = None) -> str:
-    """git's answer, or "" when it failed. With `index`, git works on that index file and not the repo's own."""
+def git(repo: Path, *args: str, index: Path | None = None, path: bool = False) -> str:
+    """git's answer, or "" when it failed. With `index`, git works on that index file and not the repo's own. With
+    `path`, the answer is a path git printed: its one line end is taken off and nothing else, because a folder's name
+    may end in a space (a git folder named `store ` was read as its neighbour `store`, and the side index was written
+    there: attack round 15 of the neural lace, found by the native twin's parity case)."""
     try:
         done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=80, env={**os.environ, **WHO, **({"GIT_INDEX_FILE": str(index)} if index else {})})
     except (OSError, subprocess.TimeoutExpired):
         return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+    if done.returncode != 0:
+        return ""
+    return (done.stdout[:-1] if done.stdout.endswith("\n") else done.stdout) if path else done.stdout.strip()
 
 
 def tree_now(repo: Path) -> str:
     """The folder as it stands, as a git tree: tracked and untracked files, ignored ones left out. "" outside a repo."""
-    folder = git(repo, "rev-parse", "--absolute-git-dir")
+    folder = git(repo, "rev-parse", "--absolute-git-dir", path=True)
     if not folder:
         return ""
     side = Path(folder) / "ghm-savepoint.index"
@@ -148,6 +153,22 @@ def selftest() -> int:
     bad += [f"the ring kept {numbers}, not the newest 3"] * (len(numbers) != 3 or numbers != sorted(numbers) or numbers[-1] - numbers[0] != 2)
     for item in bad:
         print("  " + item)
+    both = Path(tempfile.mkdtemp())                      # a git folder whose name ends in a space, beside one without it
+    try:
+        (both / "work").mkdir()
+        (both / "store").mkdir()
+        subprocess.run(["git", "init", "-q", "--separate-git-dir", str(both / "store "), str(both / "work")], capture_output=True, check=True)
+        if sorted(os.listdir(both)) != ["store", "store ", "work"]:
+            raise OSError
+        (both / "work" / "a.py").write_text("one\n", encoding="utf-8")
+        take(both / "work", "first prompt")
+        bad += [f"the side index went to the neighbour of the git folder: {os.listdir(both / 'store')}"] * (
+            bool(os.listdir(both / "store")) or not (both / "store " / "ghm-savepoint.index").is_file())
+    except (OSError, subprocess.CalledProcessError):
+        print("savepoint: NOT RUN here: a git folder whose name ends in a space", file=sys.stderr)
+    import shutil
+    shutil.rmtree(both, ignore_errors=True)
+    shutil.rmtree(repo, ignore_errors=True)
     print("SAVEPOINT FAILED" if bad else "SAVEPOINT OK")
     return 1 if bad else 0
 

@@ -37,6 +37,9 @@ def install(repo: Path) -> Path:
 
 
 def selftest() -> int:
+    sys.path.insert(0, str(G / "kits"))
+    import hookkit as kit
+    kit.scratch()                                        # what this makes goes when it ends (one run left 29 folders)
     bad, repo = [], Path(tempfile.mkdtemp())
     dest = install(repo)
     install(repo)                                        # twice: nothing may be added twice
@@ -60,6 +63,7 @@ def selftest() -> int:
     bad += [f"a wrong kind of thing where install writes: {line}" for line in found[:6]]
     for item in bad:
         print("  " + item)
+    bad += ["this selftest's folders are not swept when it ends (kit.scratch)"] * (not kit._ROOT or tempfile.gettempdir() != str(kit._ROOT[0]))
     print("index.synapse FAILED" if bad else "index.synapse OK")
     return 1 if bad else 0
 
