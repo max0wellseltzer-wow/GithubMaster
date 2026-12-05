@@ -3,8 +3,8 @@ and how many times more than a bare session. Reads usage.txt only. No session, n
 
     python -B workshop/bench/yieldGHM.py                      every sheet: the bare baseline, the best pick, the multiplier
     python -B workshop/bench/yieldGHM.py pick "<the task>"    the sheets most like the task, and what to run for it
-    python -B workshop/bench/yieldGHM.py workflows            each saved workflow's agents: which phases run on the
-                                                              session's model where the bench says a cheaper one holds
+    python -B workshop/bench/yieldGHM.py workflows            each saved workflow's agents: which locating phases run on
+                                                              the session's model; pinned no lower than Sonnet (D199)
     python -B workshop/bench/yieldGHM.py workflows --apply    write those model choices into the scripts, then flowGHM check
     python -B workshop/bench/yieldGHM.py --selftest
 
@@ -193,10 +193,19 @@ def calls(text: str) -> list[tuple[int, int, str, bool]]:
     return [(m.start(), m.end(), m.group(1), "model:" in m.group(0)) for m in CALL.finditer(text)]
 
 
+# Max's ruling D199 (2026-11-02): subagents stay Sonnet or better, "very very rarely haiku"; flowGHM warns on a
+# haiku agent. A workflow's agents are subagents, so a cheaper pick is raised to this floor unless Max says otherwise.
+SUBAGENT_FLOOR = "sonnet"
+RANK = {"haiku": 0, "sonnet": 1, "fable": 2, "opus": 3}
+
+
 def workflows(rows: list[dict], apply: bool = False, root: Path = WORKFLOWS) -> list[str]:
-    model, why = recall_model(rows)
-    lines = [f"locating phases -> {model or 'unchanged'} ({why}); other phases stay on the session's model (no row says"
-             " a cheaper one reasons as well)"]
+    best, why = recall_model(rows)
+    model = best and max(best, SUBAGENT_FLOOR, key=lambda m: RANK.get(m, 1))
+    lines = [f"locating phases -> {model or 'unchanged'} ({why}"
+             + (f"; raised to {model}: Max's D199 keeps subagents Sonnet or better" if model != best else "")
+             + "); other phases stay on the session's model (no row says a cheaper one reasons as well)",
+             f"  pays only when the session runs above {model}; on a {model} session it changes nothing"]
     for path in sorted(root.glob("*.js")):
         text = path.read_text(encoding="utf-8")
         found = calls(text)
@@ -210,7 +219,9 @@ def workflows(rows: list[dict], apply: bool = False, root: Path = WORKFLOWS) -> 
             path.write_text(text, encoding="utf-8")
             ok = subprocess.run([sys.executable, "-B", str(GM / "workshop/build/flowGHM.py"), "check", path.stem],
                                 capture_output=True, text=True, cwd=GM)
+            warns = [w.strip() for w in ok.stdout.splitlines() if w.startswith("WARN")]
             lines.append(f"    written; flowGHM check: {'FLOW OK' if ok.returncode == 0 else 'FAILED: ' + ok.stdout[-300:]}")
+            lines += [f"    {w}" for w in warns]
     if not apply:
         lines.append("nothing written: add --apply to write them (each script is then checked by flowGHM)")
     return lines
@@ -249,6 +260,12 @@ def selftest() -> int:
     finally:
         globals()["recall_model"] = saved
     checks.append(("without --apply nothing is written", untouched))
+    globals()["recall_model"] = lambda rows: ("haiku", "test")
+    try:
+        said = workflows([], apply=False, root=tmp)[0]
+    finally:
+        globals()["recall_model"] = saved
+    checks.append(("a haiku pick is raised to the D199 floor for subagents", f"-> {SUBAGENT_FLOOR} (" in said and "D199" in said))
     sheet = tmp / "recall-exam.toml"
     sheet.write_text("# recall across the repo: where-is questions\n[[q]]\n", encoding="utf-8")
     other = tmp / "wide-exam.toml"

@@ -132,7 +132,7 @@ which existing thing is it opposite, adjacent, perpendicular, parallel to, or a 
 of the same kind. The house design system already exists: workshop/build/templates/ and \`makeGHM.py steps piece\`.
 Start from it; write down only what the references add to it. Give the makeGHM.py piece path,
 inside a kit group or family that exists.`,
-  { label: 'scout', phase: 'Scout', schema: SCOUT, effort: E.scout, model: 'haiku' })
+  { label: 'scout', phase: 'Scout', schema: SCOUT, effort: E.scout, model: 'sonnet' })
 if (!out.scout) throw new Error('scout returned nothing')
 if (out.scout.already_exists && !out.scout.extend_instead) { log('already built, nothing to extend'); return done('already_exists') }
 if (!reaches('plan')) return done('scout')
