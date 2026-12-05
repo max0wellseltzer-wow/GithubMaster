@@ -159,7 +159,7 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - Ask-first rule: do not fix renameGHM --do or plugins_keep.py without Max, both can rewrite .claude/settings.json. ([2GitHubMaster plugin potential optimization (fork 2)](cards/2026-11-17_EffdjL9P.md), 2026-11-17)
 - Save the settings.json hooks block himself (sessions cannot edit .claude/settings.json). The pasted hooks list sat oddly beside "Stop"; unclear if fixed. ([btw: Be honest, how risky are the following commits' and change...](cards/2026-11-16_zphXUTzm.md), 2026-11-16)
 
-## A session could do it (191)
+## A session could do it (192)
 
 - Commit and push the 22 staged files after that. ([GitHub Master maximum usage preset](cards/2026-12-05_TfzWn69i.md), 2026-12-05)
 - Read the other 11 bench runs (soup-brace running) to see if lean-long 0/1 was noise or caused by compressed steps. ([GitHub Master maximum usage preset](cards/2026-12-05_TfzWn69i.md), 2026-12-05)
@@ -238,6 +238,7 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - 6 ideas not yet built, listed in the handoff note. ([Githubmaster opposite/adjacent concepts](cards/2026-11-28_bg5Tat2z.md), 2026-11-28)
 - Two handoff notes were started by the cache.handoff hook and may not be filled in: `handoffs/2026-11-28_1127_e5fb2b9a_handoff.md` and `handoffs/2026-11-28_1521_e5fb2b9a_handoff.md` in that worktree. Whether they were finished is unclear. ([Plugin testing and layout guard fixes](cards/2026-11-28_QUxzgFRq.md), 2026-11-28)
 - Layout guard wrongly refuses `echo hi 2>&1` and does not check `install -d`; left alone on purpose (fixing loosens the guard). ([Code review and improvement exploration](cards/2026-11-28_Pgu3kABR.md), 2026-11-28)
+- 35 big ideas still open, top: #1000 GitHub checks running selftests on Linux and Windows per PR; #120 secrets-in-files guard; #155 finish-everything and open-steps-sweep depend on 3 skills not in repo; #882 trim_pointer returns whole printout on failed test runs; #895 maestro.py is 5,874 lines with no selftest. [now: #120 merged, #155 merged] ([Code review and improvement exploration](cards/2026-11-28_Pgu3kABR.md), 2026-11-28)
 - Bench the proposed "shape-router" and "one bus, pay per hit" memory design (below); none built. ([take everything new and old we have designed, concieved of and compiled from git…](cards/2026-11-28_K9PZ1p93.md), 2026-11-28)
 - Read `loadout/presets/experiments/x/` (x-apex) first; not checked. ([take everything new and old we have designed, concieved of and compiled from git…](cards/2026-11-28_K9PZ1p93.md), 2026-11-28)
 - Commit and push `claude/canvas-map-repo-arg`, open a separate draft PR, then change step 2 of `loadout/skills/vault/repo-vault-export/repo-vault-export.canvas/SKILL.md` to pass `<repo>`. ([Skills and concepts from GitHub master project](cards/2026-11-28_ExCM5BsC.md), 2026-11-28)
@@ -392,7 +393,7 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - transcript truncated: only the newest pages were read, older asks may be missing ([2GitHubMaster plugin potential optimization (fork 2)](cards/2026-11-17_EffdjL9P.md), 2026-11-17)
 - transcript truncated: only the newest pages were read, older asks may be missing ([Graphify usage and meaning storage design](cards/2026-11-17_De1B2Sxg.md), 2026-11-17)
 
-## Probably done: every PR it names is merged or closed (check, then move to Done) (58)
+## Probably done: every PR it names is merged or closed (check, then move to Done) (57)
 
 - CI result for #219 never seen (Actions queue backed up; stopped check-ins, still subscribed). [now: #219 merged] ([Route every install.py through repo_arg](cards/2026-12-04_yoBsCps3.md), 2026-12-04)
 - Merge #219; check overlap with #191 and #200. [now: #219 merged, #191 merged, #200 merged] ([Route every install.py through repo_arg](cards/2026-12-04_yoBsCps3.md), 2026-12-04)
@@ -435,7 +436,6 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - #74 fix not run on Windows. [now: #74 closed] ([Setup completion and cleanup](cards/2026-11-28_WzBjc2Zt.md), 2026-11-28)
 - Merge PR #101 (Ready for review, Merge) and archive the session. [now: #101 merged] ([Workflow optimization for Claude usage](cards/2026-11-28_R841M1jw.md), 2026-11-28)
 - Review and merge PR #81 (still draft at last check). [now: #81 closed] ([Code review and improvement exploration](cards/2026-11-28_Pgu3kABR.md), 2026-11-28)
-- 35 big ideas still open, top: #1000 GitHub checks running selftests on Linux and Windows per PR; #120 secrets-in-files guard; #155 finish-everything and open-steps-sweep depend on 3 skills not in repo; #882 trim_pointer returns whole printout on failed test runs; #895 maestro.py is 5,874 lines with no selftest. [now: #120 merged, #155 merged] ([Code review and improvement exploration](cards/2026-11-28_Pgu3kABR.md), 2026-11-28)
 - Merge PR #215 (CI was queued at last look). Session is BLOCKED; reason unclear. [now: #215 merged] ([Skills and concepts from GitHub master project](cards/2026-11-28_ExCM5BsC.md), 2026-11-28)
 - Merge PR #93 (notes only: idea list and handoff). [now: #93 closed] ([GitHub Master feature brainstorm](cards/2026-11-28_EDr2D4M2.md), 2026-11-28)
 - 3 commits had the wrong author `t <t@t>`; Max was told to squash-merge #78 (it was merged; squash not confirmed). [now: #78 merged] ([GitHub Master feature brainstorm](cards/2026-11-28_EDr2D4M2.md), 2026-11-28)
