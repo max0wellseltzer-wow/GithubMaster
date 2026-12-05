@@ -409,8 +409,13 @@ def _typed(body: str):
 
 
 def prompt_of(event: dict):
-    """The text of a real user prompt, else None (assistant lines, tool results, meta lines, empty ones)."""
-    if event.get("type") != "user" or event.get("isMeta"):
+    """The text of a real user prompt, else None (assistant lines, tool results, meta lines, empty ones, and the
+    summary Claude Code writes when it compacts a long session: a user line marked isCompactSummary that nobody
+    typed. It was learned from as a prompt: measured 2026-12-05 on the session that built this, 16 of the 21
+    "prompts" of the main transcript were such summaries, about 25,000 characters each, and each one names the
+    files in work, so replay scored itself against its own notes. The work after a summary still belongs to the
+    prompt before it. The house reads the same mark in compact.base, packet.state and budget.meter.)"""
+    if event.get("type") != "user" or event.get("isMeta") or event.get("isCompactSummary"):
         return None
     message = event.get("message")
     body = message.get("content") if isinstance(message, dict) else None
@@ -936,6 +941,8 @@ def selftest() -> int:
         out = [{"type": "user", "timestamp": stamp, "cwd": str(cwd or repo), "message": {"content": content}}]
         if meta:
             out.append({"type": "user", "isMeta": True, "message": {"content": "meta line, not a prompt"}})
+            out.append({"type": "user", "isCompactSummary": True, "isVisibleInTranscriptOnly": True, "timestamp": stamp, "cwd": str(cwd or repo),
+                        "message": {"content": "This session is being continued from a previous conversation. Files: billing.py auth.py decoy.py"}})
         for n, (name, inp) in enumerate(calls):
             out.append({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}, {"type": "tool_use", "name": name, "input": inp}]}})
             out.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": str(n), "content": "fine"}]}})
