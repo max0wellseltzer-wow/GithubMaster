@@ -28,6 +28,9 @@ nothing recorded and no stack named, it asks which stack, what to leave out, and
 script gets the guide and a refusal instead: nobody is there to answer.
 A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
 
+Every stack gets the FLOOR pieces last (now breath.ladder: save points at commit, push and merge, so no session piles
+up unsaved or unmerged work, whatever the workspace holds); --without leaves one out.
+
 Before the first piece is installed, the programs the pieces run (rtk, graphify, Obsidian...) are looked for
 (readyGHM.py). One that is missing is shown in a banner that moves for a moment at a terminal: what it stops
 and the command that installs it. --install-tools runs those commands first. The workspace also gets
@@ -64,6 +67,8 @@ ME = f'python "{(G / "applyGHM.py").as_posix()}"'    # this tool where it is now
 NOTED = "# The stacks applied here."
 NOTE = f"{NOTED} To apply them again: {ME} <this folder>"
 MAP = G.parent / "workshop" / "maps" / "PIECES.md"
+FLOOR = ["kits/limit/breath/breath.ladder"]  # under every stack, last; `--without breath.ladder` leaves it out. Work is
+                                            # told, then held, at commit, push and merge (Max, 2026-12-05)
 
 
 def stacks_here() -> list[str]:
@@ -178,6 +183,7 @@ def lineup(stacks: list, extra: dict, without: list) -> list[tuple[str, list, st
     skipped, `with` arguments follow the stack's own, and a piece only `with` names comes last."""
     rows = [(piece, arguments + extra.get(piece, []), "stack " + name) for name in stacks for piece, arguments in read_stack(name)]
     rows += [(piece, arguments, "added by --with") for piece, arguments in extra.items() if piece not in {row[0] for row in rows}]
+    rows += [(piece, [], "floor: under every stack") for piece in FLOOR if stacks and piece not in {row[0] for row in rows}]
     out = []
     for row in rows:
         if row[0] not in without and row[:2] not in [had[:2] for had in out]:      # in two stacks: installed once
