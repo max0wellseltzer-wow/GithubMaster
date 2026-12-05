@@ -492,7 +492,8 @@
     "MAX_MCP_OUTPUT_TOKENS": "8000",
     "GHM_HOME": "/home/user/GithubMaster",
     "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000",
-    "GHM_HANDOFF_DIR": "workshop/vaults/perm handoffs"
+    "GHM_HANDOFF_DIR": "workshop/vaults/perm handoffs",
+    "GHM_HANDOFF_SIZE": "480000"
   },
   "enabledPlugins": {
     "caveman@caveman": false,

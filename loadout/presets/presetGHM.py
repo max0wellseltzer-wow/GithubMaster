@@ -46,9 +46,9 @@ import settings_merge  # noqa: E402   find_piece: a piece by its name, at any de
 MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "memory.decay", "memory.changelog",
               "decide.log", "compact.probe", "memory.fractal"]
 # The checking pieces on top of those (Max, 2026-11-30, quality 40 kind A): a reply's claims are checked at Stop.
-CHECK_SET = ["claims.tests", "claims.files", "review.diff",
+CHECK_SET = ["claims.tests", "claims.files",   # review.diff, lift.decider, compact.rejected left: Max, 2026-12-05
              # Max, 2026-11-30, "build the list that is worth building": the pieces that already did a quality idea
-             "lift.changed", "lift.decider", "tests.lastfail", "memory.errors", "compact.rejected", "memory.recipes",
+             "lift.changed", "tests.lastfail", "memory.errors", "memory.recipes",
              "cache.handoff", "guide.whyline", "tests.near", "deep.check",
              # 2026-12-02: lean-talk, the one preset holding it, went to the archive; a prompt asking how still
              # gets numbered steps, and what only the person can do goes under YOUR TURN
