@@ -310,6 +310,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
+            "timeout": 1800
+          },
+          {
+            "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
             "timeout": 1800
           }
@@ -503,6 +508,17 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",
+            "timeout": 1800
           }
         ]
       }
