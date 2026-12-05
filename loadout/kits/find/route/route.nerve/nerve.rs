@@ -635,11 +635,48 @@ fn git_folder_now(top: &Path) -> Option<PathBuf> {
 /// that folder, hookkit.root with it, and Python reads THAT folder's reflexes.json while this program compared
 /// <top>'s (an attacker's finding, round 8: set after the table was written, a phrase only the other table held
 /// was passed in silence). Measured with git 2.43: the key given by -c, by ~/.gitconfig, by an included file or by
-/// the common config of a linked worktree does not move it. Stricter than git, like git_folder_sure: either file
-/// holding the word `worktree` as a key could be written (key_named_worktree), or being no regular
-/// file, or over MAX_GIT_CONFIG bytes: defer. A file that is not there says nothing. nerve.py unsure() is the same
-/// rule at the time the table is written.
+/// an included file does not move it. The common config of a linked worktree does not either, UNTIL
+/// extensions.worktreeConfig is true there: then core.worktree in the main repository's config moves every linked
+/// worktree (asked of git 2.43 on 2026-12-05 with twelve places for the key; attack round 17 set the two keys
+/// after the table was written, and the program stayed silent on a phrase only the other folder's table held). So
+/// where the git folder holds a `commondir` (a linked worktree), the folder it names is read by the same rule.
+/// Stricter than git, like git_folder_sure: either file holding the word `worktree` as a key could be written
+/// (key_named_worktree), or being no regular file, or over MAX_GIT_CONFIG bytes, or a commondir that cannot be
+/// read as one line: defer. A file that is not there says nothing. nerve.py unsure() is the same rule at the time
+/// the table is written.
 fn config_keeps_top(git: &Path) -> bool {
+    let Some(common) = commondir_names(git) else { return false };
+    config_names_no_worktree(git) && common.map_or(true, |folder| config_names_no_worktree(&folder))
+}
+
+/// The folder a git folder's `commondir` file names (Some(Some)), Some(None) where it has no such file, None where
+/// the file cannot be read as git reads it: a regular file of at most 4,096 bytes, one line, every LF and CR at its
+/// end dropped, the rest a path from the git folder (an absolute one replaces it).
+fn commondir_names(git: &Path) -> Option<Option<PathBuf>> {
+    let path = git.join("commondir");
+    if fs::symlink_metadata(&path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        return Some(None);
+    }
+    match fs::metadata(&path) {
+        Ok(meta) if meta.is_file() && meta.len() <= 4096 => {}
+        _ => return None,
+    }
+    let mut line = Vec::new();
+    let file = File::open(&path).ok()?;
+    if file.take(4097).read_to_end(&mut line).is_err() || line.len() > 4096 {
+        return None;
+    }
+    while matches!(line.last(), Some(b'\n' | b'\r')) {
+        line.pop();
+    }
+    let named = std::str::from_utf8(&line).ok()?;
+    if named.is_empty() || named.contains(['\n', '\r', '\0']) {
+        return None;
+    }
+    Some(Some(git.join(named)))
+}
+
+fn config_names_no_worktree(git: &Path) -> bool {
     for name in ["config", "config.worktree"] {
         let path = git.join(name);
         if fs::symlink_metadata(&path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {

@@ -165,10 +165,14 @@ def unsure(top: Path) -> str:
     - neither `config` nor `config.worktree` in that git folder holds the word worktree. core.worktree there makes
       `git rev-parse --show-toplevel` name ANOTHER folder, whose reflexes.json Python then reads (attack round 8:
       set after the table was written, the program stayed silent on a phrase only that other table held). Measured
-      with git 2.43: the same key given by -c, by ~/.gitconfig, by an included file, or by the common config of a
-      linked worktree does not move it. The rule is stricter than git's: the word where a key of that name could
-      stand (sets_worktree), a file over MAX_GIT_CONFIG bytes, or one that is no regular file, and there is no
-      table. nerve.rs (config_keeps_top, key_named_worktree) reads the same two files again on every prompt.
+      with git 2.43: the same key given by -c, by ~/.gitconfig or by an included file does not move it. The common
+      config of a linked worktree does not either, until extensions.worktreeConfig is true there: then
+      core.worktree in the main repository's config moves every linked worktree (asked of git with twelve places
+      for the key, 2026-12-05; attack round 17). So where the git folder holds a `commondir`, the folder it names is
+      read by the same rule (common_folder). The rule is stricter than git's: the word where a key of that name
+      could stand (sets_worktree), a file over MAX_GIT_CONFIG bytes, one that is no regular file, or a commondir
+      that is not one readable line, and there is no table. nerve.rs (config_keeps_top, key_named_worktree) reads
+      the same files again on every prompt.
     install.py builds nothing where this gives a reason: every prompt would cost the program AND Python."""
     home = kit.home(top)
     if home == Path(top) / ".claude":
@@ -178,9 +182,12 @@ def unsure(top: Path) -> str:
             return "git names another folder as the checkout (this one is inside a repository, or core.worktree is set)"
     except OSError:
         return "git names a folder that cannot be compared with this checkout"
-    for name in ("config", "config.worktree"):
+    common = common_folder(home)
+    if common is None:
+        return "the git folder's commondir is not one readable line: whose config git reads for this checkout is not known"
+    for folder, name in [(folder, name) for folder in (home, common) if folder for name in ("config", "config.worktree")]:
         why = f"the git folder's {name} may set a key named worktree, is over {MAX_GIT_CONFIG:,} bytes or is no regular file: it may move the checkout"
-        path = home / name
+        path = folder / name
         try:
             if not os.path.lexists(path):
                 continue
@@ -193,6 +200,32 @@ def unsure(top: Path) -> str:
         if len(data) > MAX_GIT_CONFIG or sets_worktree(data):
             return why
     return ""
+
+
+def common_folder(home: Path):
+    """The folder a git folder's `commondir` file names; "" where it has no such file (a plain repository is its own
+    common folder); None where the file cannot be read as git reads it: a regular file of at most 4,096 bytes, one
+    line, every LF and CR at its end dropped, the rest a path from the git folder. nerve.rs commondir_names is the
+    same rule, and both are run on the same cases."""
+    path = home / "commondir"
+    try:
+        if not os.path.lexists(path):
+            return ""
+        if not path.is_file():
+            return None
+        with open(path, "rb") as fh:
+            line = fh.read(4097)
+    except OSError:
+        return None
+    if len(line) > 4096:
+        return None
+    line = line.rstrip(b"\r\n")
+    if not line or b"\n" in line or b"\r" in line or b"\0" in line:
+        return None
+    try:
+        return home / line.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def sets_worktree(data: bytes) -> bool:
@@ -1472,7 +1505,7 @@ def _wiring(base: Path) -> list:
         not made and any(x.name.startswith("lace-nerve") for x in program.parent.iterdir()))
     bad += ["a table a clone carried was kept"] * (tab.is_file() and tab.read_text(encoding="utf-8") != table_text(carried))
     bad += ["install built the program and left no table of its own"] * (bool(made) and not tab.is_file())
-    subprocess.run(["sh", "-c", line], input=asked.replace(str(w), str(carried)), capture_output=True, text=True, cwd=str(carried),
+    subprocess.run(["sh", "-c", line], input=json.dumps({**json.loads(asked), "cwd": str(carried)}), capture_output=True, text=True, cwd=str(carried),
                    env={**env, "CLAUDE_PROJECT_DIR": str(carried)}, timeout=120)
     bad += ["the wired line ran a program that came with the clone"] * (base / "RAN").exists()
     # the hook route.reflex wires, however its path is spelled: never two UserPromptSubmit hooks
@@ -1587,6 +1620,7 @@ def _wiring(base: Path) -> list:
     config.write_bytes(was + b'# WORKTREE is a word\n[branch "worktree-x"]\n\tremote = origin\n[remote "up"]\n\turl = /srv/worktrees/x/worktree.git\n[extra]\n\tworktreeish = 1\n')
     bad += [f"unsure() gave a reason where the word stands in no key's place (a comment, a branch, a url, a longer key): {unsure(sure)!r}"] * bool(unsure(sure))
     config.write_bytes(was)
+    bad += _linked_cases(base, mod, env)
     for text, want in ((b"worktree=", True), (b"worktree =", True), (b"WORKTREE\t=", True), (b"worktree\n", True), (b"worktree\r", True), (b"worktree", True),
                        (b"worktree \t ", True), (b"x worktree \t\n", True), (b"", False), (b"worktre", False), (b"worktrees = 1", False), (b"worktree-x = 1", False),
                        (b"worktree x = 1", False), (b"worktree \tx", False), (b"worktree.git", False), (b'worktree"]', False), (b"work tree =", False),
@@ -1597,7 +1631,7 @@ def _wiring(base: Path) -> list:
     for name in ("nerve.py", "reflex.py", "hookkit.py"):
         shutil.copy(w / ".claude" / "hooks" / name, a_folder / ".claude" / "hooks" / name)
     (a_folder / reflex.TABLE).write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
-    done = subprocess.run(["sh", "-c", line], input=asked.replace(str(w), str(a_folder)).replace("what changed", "status"), capture_output=True, text=True,
+    done = subprocess.run(["sh", "-c", line], input=json.dumps({**json.loads(asked), "cwd": str(a_folder), "prompt": "status"}), capture_output=True, text=True,
                           cwd=str(a_folder), env={**env, "CLAUDE_PROJECT_DIR": str(a_folder)}, timeout=120)
     bad += [f"with a folder at the program's name the line gave exit {done.returncode}: {done.stderr[:100]!r}"] * (done.returncode != 0 or "git status" not in done.stdout)
     # every place install writes, holding the wrong kind of thing: it installs, or it refuses with nothing written
@@ -1637,6 +1671,76 @@ def _wiring(base: Path) -> list:
         logged = (k / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (k / ".git" / kit.ERRORS).is_file() else ""
         bad += [f"with a reflex.py that is {label} the Python hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
             got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "reflex.py" not in logged)
+    return bad
+
+
+def _linked_cases(base: Path, mod, env: dict) -> list:
+    """A linked worktree: git reads the MAIN repository's config for it too, and core.worktree there moves the linked
+    checkout once extensions.worktreeConfig is true (attack round 17: both set after the table was written, and the
+    program stayed silent on a phrase only the other folder's table held, which Python answered). The rule is
+    stricter than git: the key alone in the common config is a reason too."""
+    bad = []
+    main = _repo(base / "lmain")
+    linked, other = base / "linked", base / "lother"
+    for folder, phrase in ((linked, "status"), (other, "zzz")):
+        kit.git(main, "worktree", "add", "-q", "--detach", str(folder))
+        (folder / ".claude").mkdir()
+        (folder / reflex.TABLE).write_text(json.dumps([{"say": [phrase], "run": ["git", "log", "--oneline"], "why": "a case"}]), encoding="utf-8")
+    home, config = kit.home(linked), main / ".git" / "config"
+    bad += [f"a linked worktree's git folder names no common folder: {common_folder(home)!r}"] * (
+        not common_folder(home) or not os.path.samefile(common_folder(home), main / ".git"))
+    bad += [f"a plain repository's git folder names a common folder: {common_folder(main / '.git')!r}"] * (common_folder(main / ".git") != "")
+    bad += [f"unsure() gave a reason for a plain linked worktree: {unsure(linked)!r}"] * bool(unsure(linked))
+    made = mod.install(linked)
+    program = linked / ".claude" / "hooks" / PROGRAM
+    asked = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(linked), "session_id": "s", "prompt": "zzz"})
+
+    def trace() -> tuple:
+        got = subprocess.run([str(program)], input=asked, capture_output=True, text=True, cwd=str(linked),
+                             env={**env, "CLAUDE_PROJECT_DIR": str(linked), "LACE_NERVE_TRACE": "1"}, timeout=120)
+        return (got.stderr.strip().splitlines() or [""])[0], got.stdout
+
+    if made:
+        first = trace()
+        bad += [f"in a plain linked worktree a phrase of no table here was not passed natively: {first[0]!r} {first[1][:60]!r}"] * (first != ("silent", ""))
+    was = config.read_bytes()
+    moved = kit.git(linked, "rev-parse", "--show-toplevel")
+    for label, keys, moves in (("core.worktree and extensions.worktreeConfig in the main repository's config", (("core.worktree", str(other)), ("extensions.worktreeConfig", "true")), True),
+                               ("core.worktree alone in the main repository's config", (("core.worktree", str(other)),), False)):
+        for key, value in keys:
+            kit.git(main, "config", key, value)
+        now = kit.git(linked, "rev-parse", "--show-toplevel")
+        bad += [f"git 2.43 was measured to {'move' if moves else 'keep'} a linked worktree with {label}; this git names {now!r} (was {moved!r})"] * (
+            (now != moved) is not moves)
+        if made:
+            got = trace()
+            bad += [f"with {label} the program gave {got[0]!r} {got[1][:60]!r}, wanted a hand-off for git-config"
+                    + (" and Python's answer from the other folder's table" if moves else "")] * (
+                got[0] != "defer:git-config" or (moves and "git log" not in got[1]) or (not moves and got[1] != ""))
+        bad += [f"unsure() gave no reason for {label}"] * (not unsure(linked))
+        config.write_bytes(was)
+    bad += [f"after the main repository's config was put back unsure() still gave {unsure(linked)!r}"] * bool(unsure(linked))
+    if made:
+        trace()                                              # the hand-off that writes the table again
+        last = trace()
+        bad += [f"after the main repository's config was put back the program gave {last[0]!r} {last[1][:60]!r}"] * (last != ("silent", ""))
+    common = home / "commondir"
+    held = common.read_bytes()
+    for label, data, want in (("ending CR LF", held.rstrip(b"\n") + b"\r\n", True), ("with no line end", held.rstrip(b"\n"), True),
+                              ("of 4,097 bytes", b"/" * 4097, None), ("that is empty", b"", None), ("of two lines", b"a\nb\n", None),
+                              ("holding a NUL", b"a\0b\n", None), ("that is no text", b"\xff\xfe\n", None)):
+        common.write_bytes(data)
+        got = common_folder(home)
+        bad += [f"common_folder for a commondir {label} gave {got!r}"] * ((got is None) is bool(want) or bool(want and got and not os.path.samefile(got, main / ".git")))
+        if made:                                             # the program reads the file by the same rule (nerve.rs commondir_names)
+            seen = trace()[0]
+            bad += [f"with a commondir {label} the program gave {seen!r}, wanted {'silent' if want else 'a hand-off'}"] * (
+                seen != "silent" if want else not seen.startswith("defer:"))
+    common.write_bytes(held)
+    if made:
+        trace()
+        last = trace()
+        bad += [f"after the commondir was put back the program gave {last[0]!r} {last[1][:60]!r}"] * (last != ("silent", ""))
     return bad
 
 

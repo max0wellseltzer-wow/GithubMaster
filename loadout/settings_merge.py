@@ -61,8 +61,10 @@ PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
 # start (the lookbehind): without it the same run was tried again from each of its characters, and a hook command
 # of 40,000 characters with no .py in it, which a settings file a clone carries can hold, kept every installer
 # for 27 s (attack round 8). The matches are the same: a match that starts inside a run also starts at its start.
-SCRIPT_FOLDER = re.compile(r'"?(?<![^"\s])[^"\s]*[\\/]([\w.+-]+\.py)"?')
-SCRIPT_AT = re.compile(r'"?(?<![^"\s])([^"\s]*)[\\/][\w.+-]+\.py"?')        # the same word, for the folder it names (housed)
+SCRIPT_FOLDER = re.compile(r"""["']?(?<![^"'\s])[^"'\s]*[\\/]([\w.+-]+\.py)["']?""")
+SCRIPT_AT = re.compile(r"""["']?(?<![^"'\s])([^"'\s]*)[\\/][\w.+-]+\.py["']?""")        # the same word, for the folder it names (housed)
+# A quoted string (kept as it is) or a run of blanks (one space): what a hand leaves in a line it edits (tidy)
+HAND_BLANKS = re.compile(r"""("[^"]*"|'[^']*')|[ \t]+""")
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
@@ -438,13 +440,24 @@ def matched(group: dict) -> str:
     return "" if held == "*" else held
 
 
+def tidy(command: str) -> str:
+    """A hook's line as the three readers below compare it: no blank at either end, one space where a hand left
+    several between two words (blanks inside quotes are kept), and python's own flags gone. These are the forms
+    read as ONE spelling of a line, and the list is whole: blanks, python's flags, quotes of either kind around the
+    script, the folder the script is in (script, same_file, housed). A line that starts with another word is
+    another line: `python3 ...`, `py -3 ...` or `A=1 python ...` is a change of what runs, made by a person, which
+    an install does not undo, so the kit's own line is added beside it (attack round 17 listed these with the
+    blanks; the blanks were a line a hand had touched and an install doubled)."""
+    return PYTHON_FLAGS.sub("python ", HAND_BLANKS.sub(lambda m: m.group(1) or " ", command).strip(" "))
+
+
 def script(group: dict) -> tuple:
     """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
     `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
     No two hook files share a name (checkupGHM), so the name is the hook. A missing matcher, "" and "*" are the same
     (matched)."""
     return (matched(group),
-            tuple(SCRIPT_FOLDER.sub(r"\1", PYTHON_FLAGS.sub("python ", hook.get("command", "")))
+            tuple(SCRIPT_FOLDER.sub(r"\1", tidy(hook.get("command", "")))
                   for hook in group.get("hooks", [])))
 
 
@@ -453,7 +466,7 @@ def same_file(held: dict, hook: dict) -> bool:
     written out or not (`python -B ".claude/hooks/x.py"` and `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"`).
     A script of the same name in another folder (tools/x.py) is not the same file."""
     def plain(item: dict) -> str:
-        return PYTHON_FLAGS.sub("python ", item.get("command", "")).replace('"', "").replace("$CLAUDE_PROJECT_DIR/", "")
+        return tidy(item.get("command", "")).replace('"', "").replace("'", "").replace("$CLAUDE_PROJECT_DIR/", "")
     return plain(held) == plain(hook)
 
 
@@ -463,7 +476,7 @@ def housed(hook: dict) -> bool:
     GithubMaster runs its own pieces in place, and where an old line names them at another PC's path), or no folder
     at all (the oldest lines). A script in any other folder (tools/x.py, scripts/x.py) is a person's own, whatever its
     name."""
-    for folder in SCRIPT_AT.findall(PYTHON_FLAGS.sub("python ", hook.get("command", ""))):
+    for folder in SCRIPT_AT.findall(tidy(hook.get("command", ""))):
         parts = [part for part in re.split(r"[\\/]", folder) if part]
         if "loadout" not in parts and parts[-2:] != [".claude", "hooks"]:
             return False
@@ -491,7 +504,7 @@ def runs(hook: dict, name: str) -> bool:
     """Whether the hook's line runs the house's script `name` (a file name, `guard.py`): a word of the line that is
     that file, in one of the house's folders (housed). Not a line that only holds those letters: asked by `in`, an
     unapply of a piece that ships `guard.py` removed a person's `python tools/guard.py` and `python my_guard.py`."""
-    for word in re.findall(r'[^"\s]+', hook.get("command", "")):
+    for word in re.findall(r"""[^"'\s]+""", hook.get("command", "")):
         if re.split(r"[\\/]", word)[-1] == name and housed({"command": "python " + word}):
             return True
     return False
@@ -1625,7 +1638,7 @@ def selftest() -> int:
             problems.append("find_piece no longer falls back to the piece without its +option")
         import time                                      # no pattern here costs more than its input: each one, on 20,000
         for label, pattern in sorted((k, v) for k, v in globals().items() if isinstance(v, re.Pattern)):     # characters of
-            for piece_ in ("a", "/", "a/", "a.", " ", "\\", '"', '"a/', "python ", " -B", "x.py/", ".", "-", "a/ ", "\n"):     # one piece repeated
+            for piece_ in ("a", "/", "a/", "a.", " ", "\\", '"', '"a/', "python ", " -B", "x.py/", ".", "-", "a/ ", "\n", "'", "' ", "'a/", "\t", '" '):     # one piece repeated
                 began, text = time.process_time(), piece_ * (20_000 // len(piece_))
                 pattern.sub("", text)
                 pattern.fullmatch(text)
@@ -2007,13 +2020,34 @@ def selftest() -> int:
                     problems.append(f"a person's hook {theirs!r} ({'beside another' if beside else 'alone in its group'}) and the kit's a.py: {got}")
         in_place = 'python -B "$CLAUDE_PROJECT_DIR/loadout/kits/k/k.base/a.py"'
         for old44, stays in (("python -B a.py", False), ("python -B .claude/hooks/a.py", False), ('python -B "D:/work/proj/.claude/hooks/a.py"', False),
-                             ('python -B "C:/GithubMaster/loadout/kits/k/k.base/a.py"', False), ("python C:\\GithubMaster\\loadout\\a.py", False), (in_place, True)):
+                             ('python -B "C:/GithubMaster/loadout/kits/k/k.base/a.py"', False), ("python C:\\GithubMaster\\loadout\\a.py", False), (in_place, True),
+                             # a line a hand has touched: blanks at the ends or doubled, single quotes (attack round 17: each was doubled)
+                             (" python -B .claude/hooks/a.py", False), ("python -B .claude/hooks/a.py ", False), ("python  -B   .claude/hooks/a.py", False),
+                             ("python\t-B .claude/hooks/a.py", False), ("python -B '.claude/hooks/a.py'", False),
+                             ("python -S -B '$CLAUDE_PROJECT_DIR/.claude/hooks/a.py'", False)):
             for beside in ([], [echo44]):
                 got = after([{"type": "command", "command": old44, "timeout": 7}, *beside], kits_line)
                 want = [(old44 if stays else kits_line, 7), *[("echo hi", None)] * len(beside)]
                 if got != want:
                     problems.append(f"the house's own hook spelled {old44!r} ({'beside another' if beside else 'alone'}) and an install of a.py: {got}")
-        for line, name, want in (("python tools/guard.py", "guard.py", False), ("python my_guard.py", "guard.py", False), ("python -B guard.py", "guard.py", True),
+        for old44, tail in (("python -B .claude/hooks/a.py   --hook", " --hook"), ("  python -B  .claude/hooks/a.py --hook  ", " --hook")):
+            got = after([{"type": "command", "command": old44, "timeout": 7}], kits_line + tail)
+            if got != [(kits_line + tail, 7)]:
+                problems.append(f"the house's own hook spelled {old44!r}, blanks before its argument, and an install: {got}")
+        for theirs in ("python3 -B .claude/hooks/a.py", "py -3 .claude/hooks/a.py", "A=1 python -B .claude/hooks/a.py", 'python -B ".claude/hooks/a.py  "',
+                       "python -B .claude/hooks/a.py --hook"):
+            got = after([{"type": "command", "command": theirs, "timeout": 7}], kits_line)       # another interpreter, a variable, another
+            if got != [(theirs, 7), (kits_line, limit("Stop", {}))]:                               # argument: a person's change stays
+                problems.append(f"a line a person changed ({theirs!r}) and an install of a.py: {got}")
+        for one, two, want in (("python 'tools/a.py'", 'python "tools/a.py"', True), ("python -B tools/a.py", " python  tools/a.py ", True),
+                               ("python 'tools/a.py'", "python tools/b.py", False), ("python 'a  b.py'", "python 'a b.py'", False)):
+            if same_file({"command": one}, {"command": two}) is not want:
+                problems.append(f"same_file({one!r}, {two!r}) is not {want}")
+        for line, want in ((" python  -S -B\tx.py  --stop ", "python x.py --stop"), ('python "a  b.py"   c', 'python "a  b.py" c'), ("python   -B", "python -B"),
+                           ("echo  'a   b'  c", "echo 'a   b' c"), ("", ""), ("   ", ""), ('python "never closed   x', 'python "never closed x')):
+            if tidy(line) != want:
+                problems.append(f"tidy({line!r}) gave {tidy(line)!r}, wanted {want!r}")
+        for line, name, want in (("python tools/guard.py", "guard.py", False), ("python '.claude/hooks/guard.py'", "guard.py", True), ("python my_guard.py", "guard.py", False), ("python -B guard.py", "guard.py", True),
                                  ('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" --stop', "guard.py", True), ("echo guard.py", "guard.py", True),
                                  ('python -B "$CLAUDE_PROJECT_DIR/loadout/guards/g/guard.py"', "guard.py", True), ("python .claude/hooks/guard.pyc", "guard.py", False),
                                  ("python a.py guard.py", "guard.py", True), ("python tools/a.py", "a.py", False), ("", "a.py", False)):

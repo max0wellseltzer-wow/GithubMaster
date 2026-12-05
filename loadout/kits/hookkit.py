@@ -213,6 +213,37 @@ def home(top) -> Path:
     return Path(found) if found else Path(top) / ".claude"
 
 
+def repository(top) -> str:
+    """The git folder a checkout shares with its worktrees (git's common folder), by its real path; "" where git
+    names none."""
+    found = git_path(top, "rev-parse", "--git-common-dir")
+    return os.path.realpath(os.path.join(top, found)) if found else ""
+
+
+def served(top) -> bool:
+    """Whether the checkout `top` (where the session is now) belongs to the project this hook is wired in. Claude Code
+    gives every hook that project as $CLAUDE_PROJECT_DIR; the event's cwd follows the session, and after a `cd` it
+    can be any folder on the disk. A hook that reads a table of the cwd's repository, runs what it lists, or keeps
+    state in its git folder acts there for an owner who never put a hook in it, and Claude Code itself loads no
+    hooks from it (attack round 16 for route.reflex, which RAN a script the other repo's table listed; round 17 for
+    route.focus, which named that repo's files and wrote its ledger there: one question, so one function, here).
+    True for the project's own checkout and for a worktree of the same repository (one common git folder: the same
+    owner's files at another commit). With no $CLAUDE_PROJECT_DIR (a test, a harness that sets none) the event is
+    all there is. The usual prompt (the session is in the project's folder) asks git nothing. Python hooks only:
+    the native hooks of the house have no such rule, and the lace's native program acts only where the event's
+    folder is the one it was built for."""
+    project = os.environ.get("CLAUDE_PROJECT_DIR")
+    if not project:
+        return True
+    if os.path.realpath(project) == os.path.realpath(top):
+        return True
+    mine = root({"cwd": project})
+    if os.path.realpath(mine) == os.path.realpath(top):
+        return True
+    shared = repository(mine)
+    return bool(shared) and shared == repository(top)
+
+
 def own_home(top) -> Path:
     """home(top) as a place state may be kept in; OSError where it is a LINK, or where its folder is missing: a hook
     makes `.claude` in a checkout that exists and nowhere else (attack round 10: an event whose cwd did not exist made
@@ -323,7 +354,12 @@ def load(top, name: str, default=None):
     store that held one was loaded, could never be saved again, and its hook stayed silent: attack round 13),
     nested too deep, kept behind a link (own_home), or JSON of another KIND than the default. A store that held []
     or 5 where its hook keeps an object came back as that, the hook's .get() raised on every event, and so it never
-    reached the save that would have mended the store (attack round 7)."""
+    reached the save that would have mended the store (attack round 7).
+    Its time is in step with the file's size AND with how many things the file holds: at the MAX_STATE bound a file
+    of numbers or text loads in about a second, one of a million and a half small lists in 2 to 4 s, and lists
+    nested 800 deep in 7 s (measured in attack rounds 15 and 17; json's own parse is most of it). No hook of the
+    house keeps more than a few kilobytes. A bound on the number of things would hold it; it would bind every
+    hook's state, so it is the owner's to set and is not made here."""
     default = {} if default is None else default
     try:
         raw = state_bytes(own_home(top) / name)
@@ -521,7 +557,6 @@ _WORD_BREAK = " \t\r\n;&|()<>"                    # what may come before a # tha
 _HEREDOC_STOPS = {"": re.compile(r"[\\'\"`$()<#\n]"), "(": re.compile(r"[\\'\"`$()<#\n]"),
                   '"': re.compile(r"[\\\"`$]"), "((": re.compile(r"[()'\"`\\]"), "a(": re.compile(r"[()'\"`\\]"),
                   "{": re.compile(r"[{}()'\"`\\]")}
-_SPLIT = re.compile(r"\|\||&&|[;|\n]|(?<![>&])&(?![>&])")       # a lone & ends a command too: `serve & touch x` (attack round 11)
 _PLAIN_RUN = re.compile(r"[^ \t\r\n'\"\\]+")          # characters that go into a word as they are
 _BLANKS = re.compile(r"[ \t\r\n]+")                   # what separates words, as shlex takes it
 _IN_DOUBLE = re.compile(r"[\"\\]")                    # where a double-quoted run stops (attack round 10)
@@ -535,7 +570,18 @@ _TAKES_IN = re.compile(r"\d?<{1,3}(.*)", re.S)          # < f, <f, <<< word: rea
 _NO_FILE = re.compile(r"\d+-?|-")                       # after >& : another output (2>&1) or a close, not a file
 _NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
 _TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
-_ALL_PLAIN = {"touch", "tee"}
+_ALL_PLAIN = {"touch": "drt", "tee": "", "truncate": "sr"}       # every plain argument is written; the options that take a value
+# Where one command ends, read as the shell reads it: a comment, a quoted string ($'...' too) and an escaped
+# character are taken whole, so a separator inside one is text; group 1 is a separator that stands outside them.
+# A lone & ends a command too: `serve & touch x` (attack round 11).
+_CUT = re.compile(r"""(?:(?<=[\s;&|()<>])|^)#[^\n]*|\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|\\.|(\|\||&&|[;|\n]|(?<![>&])&(?![>&]))""", re.S)
+_ASSIGNS = re.compile(r"[A-Za-z_]\w*\+?=.*", re.S)     # NAME=value in front of a command
+# A wrapper runs the command written after it. The letters are its one-letter options that take a value.
+_WRAPS = {"sudo": "ugpCDhRTUrt", "doas": "uC", "env": "uCS", "time": "fo", "nohup": "", "command": "", "builtin": "", "exec": "a",
+          "nice": "n", "ionice": "cnpP", "stdbuf": "ioe", "timeout": "ks", "setsid": "", "xargs": "nIPLsdEa"}
+_SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+MAX_SHELL_DEPTH = 3                                     # how deep `sh -c "sh -c ..."` is read
+FED, FOUND, FETCHED = "(xargs)", "(find)", "(download)"   # a write whose names are made while the command runs
 _PY_WRITES, _PY_OPEN, _PY_MODE = re.compile(r"\.write_(?:text|bytes)\("), re.compile(r"\bopen\("), re.compile(r",\s*['\"][wax]")
 
 
@@ -761,23 +807,196 @@ def shell_words(text: str) -> list:
     return words
 
 
-def shell_writes(command: str) -> list:
-    """The files a shell command writes, as written in it (not resolved). "(python)" for a Python one-liner that
-    writes a file it does not name in a way that can be read here. A redirect sign is read where the shell reads one:
-    after a word with no space between too (`echo hi>out.txt`, `a\\ >f`, `"a">f`), never inside quotes; a digit alone
-    before it is its own (`2>err`). The sign and its target are not the command's arguments, wherever they stand:
-    `cp a b > log` and `> log cp a b` write b and log; `>&f` writes f, `2>&1` writes nothing; what a `<` or a `<<<`
-    takes is read, not written. A lone & ends a command as ; does, and a # where a word can start is a comment to
-    the end of its line. (b was lost, and so was every write glued to a word: attack round 11, found by running
-    real bash beside this function: of about 2,340 files bash made from 2,000 made-up commands, 89 were not named
-    before these rules and 43 after.) One pass: _GLUED takes each quoted string and each run of plain characters whole.
-    This is a reader of commands as people and models write them, not a shell. Not read, or named wrongly: a name
-    the shell makes while it runs (`> $(date).txt`, a variable, a glob); a quoted string that runs over a line and
-    has a sign glued to its end; a > written as text right before a real sign (`\\> >f` is named ">f"); text built
-    to hide a write. Where it cannot tell, it names more, not less."""
+def commands(body: str) -> list:
+    """The text of each command in a shell line, cut where the shell ends one: at ; | || && a line end and a lone &,
+    but not inside a quoted string, not at an escaped character and not in a comment. The cut used to be made
+    before quoting was read, so `python -c "import sys; open('f', 'w')"` came apart at its `;` and its write was
+    not seen: the usual way to write a one-liner (attack round 17). A backslash before a line end joins the two
+    lines, as the shell does, and both characters go (a `cp a` whose `b` stood on the next line, after a backslash,
+    named a file that was the backslash)."""
+    parts, piece, at = [], [], 0
+    for found in _CUT.finditer(body):
+        if found.group(1) is not None:
+            piece.append(body[at:found.start()])
+            parts.append("".join(piece))
+            piece, at = [], found.end()
+        elif found.group(0) == "\\\n":
+            piece.append(body[at:found.start()])
+            at = found.end()
+    piece.append(body[at:])
+    parts.append("".join(piece))
+    return parts
+
+
+def _values(args: list, short: str, long: str) -> list:
+    """What an option of a command is given: `-o x`, `-ox`, `--output x` and `--output=x` give x."""
+    out = []
+    for n, word in enumerate(args):
+        if word in ("-" + short, "--" + long):
+            out += args[n + 1:n + 2]
+        elif word.startswith("--" + long + "="):
+            out.append(word[len(long) + 3:])
+        elif word.startswith("-" + short) and not word.startswith("--"):
+            out.append(word[2:])
+    return out
+
+
+def _plain(args: list, valued: str = "") -> list:
+    """The arguments that are no option. After `--` every word is one (`touch -- -odd`); the word after a one-letter
+    option listed in `valued` is that option's value (`truncate -s 0 f` names f, not 0)."""
+    out, at = [], 0
+    while at < len(args):
+        word = args[at]
+        if word == "--":
+            out += args[at + 1:]
+            break
+        if word.startswith("-"):
+            at += 2 if len(word) == 2 and word[1] in valued else 1
+            continue
+        out.append(word)
+        at += 1
+    return out
+
+
+def _sed(args: list) -> list:
+    """The files a sed command line changes: none unless it edits in place (-i, -i.bak, --in-place, --in-place=.bak,
+    or an i in a cluster of one-letter options before any e or f: -Ei, -ni). The files are the plain arguments,
+    less the first where the script is one of them; a script given with -e or -f (glued, apart, or as
+    --expression= and --file=) is no plain argument, so then every plain argument is a file (`sed -i -es/a/b/ f`
+    named nothing while the first plain argument was always taken for the script)."""
+    in_place = scripted = False
+    files, at = [], 0
+    while at < len(args):
+        word = args[at]
+        at += 1
+        if word == "--":
+            files += args[at:]
+            break
+        if word.startswith("--"):
+            name = word.split("=", 1)[0]
+            in_place = in_place or name == "--in-place"
+            if name in ("--expression", "--file"):
+                scripted = True
+                at += "=" not in word
+        elif word.startswith("-") and len(word) > 1:
+            for n, letter in enumerate(word[1:], 1):
+                if letter == "i":                        # the rest of the word is the backup's suffix
+                    in_place = True
+                    break
+                if letter in "efl":                      # the rest of the word, or the next word, is its value
+                    scripted = scripted or letter != "l"
+                    at += n == len(word) - 1
+                    break
+        else:
+            files.append(word)
+    return (files if scripted else files[1:]) if in_place else []
+
+
+def _unwrap(words: list) -> tuple:
+    """(the words of the command that is really run, whether xargs hands it more names): assignments in front
+    (`A=1 touch x`) and the wrappers of _WRAPS (`sudo -u me env A=1 nohup touch x`) are taken off, each wrapper with
+    its options and the value of those that take one."""
+    at, fed = 0, False
+    for _ in range(8):                                   # wrappers stack, a few deep at most
+        while at < len(words) and _ASSIGNS.fullmatch(words[at]):
+            at += 1
+        name = words[at].replace("\\", "/").rsplit("/", 1)[-1] if at < len(words) else ""
+        if name not in _WRAPS:
+            break
+        at, in_place = at + 1, False
+        while at < len(words) and words[at].startswith("-") and words[at] != "-":
+            word = words[at]
+            in_place = in_place or (name == "xargs" and (word[:2] in ("-I", "-i") or word.startswith("--replace")))
+            at += 1 if word == "--" or len(word) != 2 or word[1] not in _WRAPS[name] else 2
+            if word == "--":
+                break
+        if name == "timeout":                            # its time comes before the command
+            at += 1
+        fed = fed or (name == "xargs" and not in_place)
+    return words[at:], fed
+
+
+def _wrote(words: list, text: str, depth: int) -> list:
+    """The files one command writes by its own words (its redirects are read before, in shell_writes)."""
+    words, fed = _unwrap(words)
+    if not words:
+        return []
+    if fed:
+        words = words + [FED]                            # xargs puts the names it is fed at the end
+    name, args = words[0].replace("\\", "/").rsplit("/", 1)[-1], words[1:]
+    plain = [w for w in args if not w.startswith("-")]
+    if name in _SHELLS or name == "eval":
+        script = " ".join(args) if name == "eval" else next(
+            (args[n + 1] for n, w in enumerate(args[:-1]) if w.startswith("-") and not w.startswith("--") and "c" in w), None)
+        return shell_writes(script, depth + 1) if script and depth < MAX_SHELL_DEPTH else []
+    if name in _TAKES_LAST:
+        into = _values(args, "t", "target-directory") if name != "rsync" else []      # rsync's -t takes nothing
+        return into[:1] if into else plain[-1:] if len(plain) >= 2 else []
+    if name in _ALL_PLAIN:
+        return [w for w in _plain(args, _ALL_PLAIN[name]) if w not in _NOWHERE]
+    if name == "sed":
+        return _sed(args)
+    if name == "perl" and any(w.startswith("-") and "i" in w for w in args):
+        return plain[1:]
+    if name == "dd":
+        return [w[3:] for w in args if w.startswith("of=") and w[3:] not in _NOWHERE]
+    if name == "sort":
+        return [w for w in _values(args, "o", "output") if w and w not in _NOWHERE]
+    if name in ("curl", "wget"):
+        named = [w for w in _values(args, "O" if name == "wget" else "o", "output-document" if name == "wget" else "output") if w and w not in _NOWHERE | {"-"}]
+        fetched = name == "wget" or any(w == "--remote-name" or (w.startswith("-") and not w.startswith("--") and "O" in w) for w in args)
+        return named or ([FETCHED] if fetched and plain else [])
+    if name == "tar":
+        modes = "".join(w.lstrip("-") for n, w in enumerate(args) if (n == 0 or w.startswith("-")) and not w.startswith("--"))
+        files = _values(args, "\0", "file") + [args[n + 1] for n, w in enumerate(args[:-1]) if (n == 0 or w.startswith("-")) and not w.startswith("--") and "f" in w]
+        makes = any(c in modes for c in "cru") or any(w in ("--create", "--append", "--update") for w in args)
+        return [w for w in files[:1] if makes and w != "-"]
+    if name == "zip":
+        return _plain(args)[:1]
+    if name == "find":
+        found, at = [args[n + 1] for n, w in enumerate(args[:-1]) if w in ("-fprint", "-fprint0", "-fprintf", "-fls")], 0
+        while at < len(args) and depth < MAX_SHELL_DEPTH:      # each -exec ... ; is one command, read once
+            start = at = at + 1
+            if args[at - 1] in ("-exec", "-execdir", "-ok", "-okdir"):
+                while at < len(args) and args[at] not in (";", "+"):
+                    at += 1
+                if _wrote(args[start:at], " ".join(args[start:at]), depth + 1):
+                    found.append(FOUND)
+        return found
+    if re.fullmatch(r"python[\d.]*", name) and py_writes(text):
+        return ["(python)"]
+    return []
+
+
+def shell_writes(command: str, depth: int = 0) -> list:
+    """The files a shell command writes, as written in it (not resolved). This is a reader of commands as people and
+    models write them, not a shell, and it reads a fixed list of forms:
+    - a redirect, read where the shell reads one: after a word with no space between too (`echo hi>out.txt`,
+      `a\\ >f`, `"a">f`), never inside quotes; a digit alone before it is its own (`2>err`). The sign and its target
+      are not the command's arguments, wherever they stand: `cp a b > log` and `> log cp a b` write b and log;
+      `>&f` writes f, `2>&1` writes nothing; what a `<` or a `<<<` takes is read, not written;
+    - by the program's name: cp, mv, install, ln, rsync (the last argument, or the folder given with -t); touch, tee,
+      truncate (every argument that is no option); sed and perl with -i (the files after the script); dd (of=);
+      sort -o; curl -o and wget -O; tar that creates (its -f); zip (the archive); find (-fprint and its kin);
+    - a Python one-liner that writes a file: "(python)", the name is not read;
+    - a command behind an assignment or a wrapper (`A=1 touch x`, `sudo touch x`, env, time, nohup, command, exec,
+      nice, timeout, stdbuf, xargs) and the text given to a shell (`sh -c '...'`, bash, zsh, dash, ksh, eval), read
+      MAX_SHELL_DEPTH levels deep. Where a wrapper makes the names while it runs, the name is a mark: "(xargs)" for
+      what xargs is fed, "(find)" for a find -exec that writes, "(download)" for a curl -O or a wget that names
+      no file.
+    Commands are cut apart as the shell cuts them (commands): at ; | || && a line end and a lone &, never inside
+    quotes; a # where a word can start is a comment to the end of its line. (Round 11, found by running real bash
+    beside this function: of about 2,340 files bash made from 2,000 made-up commands, 89 were not named before
+    its rules and 43 after. Round 17: the cut was made before quoting was read, and no wrapper was known.)
+    Not read, and so not named: any other program's writes (git, make, an unpacker, an editor, a PowerShell
+    cmdlet such as Set-Content: only its redirects are read); a name the shell makes while it runs
+    (`> $(date).txt`, a variable, a glob); a long option's value written as a word of its own after a wrapper
+    (`sudo --user me touch x`); a quoted string that runs over a line and has a sign glued to its end; a > written
+    as text right before a real sign (`\\> >f` is named ">f"); text built to hide a write. Among the forms it
+    reads, where it cannot tell, it names more, not less."""
     body, _ = heredocs(command or "")
     found = []
-    for segment in _SPLIT.split(body.replace(">|", ">")):
+    for segment in commands(body.replace(">|", ">")):
         if ">" in segment or "#" in segment:    # a space before each sign glued to a word (`2>` after a space keeps its
             segment = _GLUED.sub(lambda m: "" if m.group(1) is None else m.group(0) if not m.group(2) or (     # digit); a comment goes
                 m.group(1).isdigit() and len(m.group(1)) == 1 and (m.start() == 0 or m.string[m.start() - 1].isspace()))
@@ -802,21 +1021,7 @@ def shell_writes(command: str) -> list:
                 takes = None if reads.group(1) else "<"
             else:
                 own.append(word)
-        if not own:
-            continue
-        words = own                     # a sign and its file are no arguments, wherever they stand (`> log cp a b`)
-        plain = [w for w in words[1:] if not w.startswith("-")]
-        name = words[0].replace("\\", "/").rsplit("/", 1)[-1]
-        if name in _TAKES_LAST and len(plain) >= 2:
-            found.append(plain[-1])
-        elif name in _ALL_PLAIN:
-            found.extend(w for w in plain if w not in _NOWHERE)
-        elif name == "sed" and any(w == "-i" or w.startswith("-i") or w == "--in-place" for w in words[1:]):
-            found.extend(plain[1:])
-        elif name == "perl" and any(w.startswith("-") and "i" in w for w in words[1:]):
-            found.extend(plain[1:])
-        elif re.fullmatch(r"python[\d.]*", name) and py_writes(segment):
-            found.append("(python)")
+        found += _wrote(own, segment, depth)     # a sign and its file are no arguments, wherever they stand (`> log cp a b`)
     return found
 
 
@@ -1022,8 +1227,46 @@ def _shell_cases() -> list:
                           ("serve & touch x", ["x"]), ("echo a && touch b & touch c", ["b", "c"]), ("echo >f 2>&1 &", ["f"]),
                           ("echo x >&f", ["f"]), ("echo x >& f", ["f"]), ("echo x >&-", []), ("echo x 2>&1 >&2", []),
                           ("cp a b  # keep it", ["b"]), ("cp a b#c", ["b#c"]), ("echo x > f # > g", ["f"]), ("# > f", []),
-                          ("echo '# not' > f", ["f"]), ('cp a "b"#c', ["b#c"]), ("echo a#b > f", ["f"])):
+                          ("echo '# not' > f", ["f"]), ('cp a "b"#c', ["b#c"]), ("echo a#b > f", ["f"]),
+                          # a command is cut where the shell cuts it, never inside quotes (attack round 17: the usual
+                          # python one-liner came apart at its `;` and gave []); what real bash wrote is what is wanted
+                          ("python3 -c \"import sys; open('f1.txt','w').write('x')\"", ["(python)"]),
+                          ("python -c 'import json; json.dump({}, open(\"f2.json\",\"w\"))'", ["(python)"]),
+                          ('echo "a; touch b"', []), ("echo 'a | tee b'", []), ("echo a\\\\; touch b", ["b"]), ("echo a\\; touch b", []), ("echo a\\;touch b", []),
+                          ('echo "a && cp x y" > f', ["f"]), ("echo $'it\\'s; touch b'", []), ("echo \"it's\"; touch b", ["b"]),
+                          ("cp a \\\n b", ["b"]), ("touch a \\\n b", ["a", "b"]), ("echo a # it's\ntouch x; cp 'a' b", ["x", "b"]),
+                          ("echo a;# don't\ntouch 'x'", ["x"]), ('echo "unclosed; touch b', ["b"]), ("printf 'a;b|c' > f", ["f"]),
+                          # a command behind an assignment or a wrapper, and the text handed to a shell
+                          ("A=1 touch x", ["x"]), ("A=1 B='x;y' touch x", ["x"]), ("sudo touch x", ["x"]), ("sudo -u me touch x", ["x"]),
+                          ("env A=1 touch x", ["x"]), ("env -u HOME A=1 touch x", ["x"]), ("time touch x", ["x"]), ("nohup touch x &", ["x"]),
+                          ("command touch x", ["x"]), ("nice -n 5 touch x", ["x"]), ("timeout 5 touch x", ["x"]), ("timeout -k 1 5 touch x", ["x"]),
+                          ("sudo env A=1 nohup nice touch x", ["x"]), ("/usr/bin/sudo /bin/touch x", ["x"]), ("echo hi | sudo tee x", ["x"]),
+                          ("sudo apt install a b", []), ("env", []), ("sudo -u", []), ("A=1", []), ("timeout 5", []),
+                          ("bash -c 'touch x'", ["x"]), ('sh -c "echo a > x"', ["x"]), ("bash -lc 'touch x; echo 1 > y'", ["x", "y"]),
+                          ("sh -c \"sh -c 'sh -c \\\"touch deep\\\"'\"", ["deep"]), ("eval 'touch x'", ["x"]), ("bash script.sh", []), ("sh -c", []),
+                          ("sh -c \"sh -c 'sh -c \\\"sh -c \\\\\\\"touch deeper\\\\\\\"\\\"'\"", []),
+                          ("xargs touch <<< 'a b'", ["(xargs)"]), ("find . | xargs sed -i s/a/b/", ["(xargs)"]), ("xargs -I{} cp {} out/", ["out/"]),
+                          ("ls | xargs -n 1 rm", []), ("ls | xargs grep x", []), ("xargs -0 cp -t dest", ["dest"]),
+                          # more programs that name what they write on their own line
+                          ("dd if=a of=x", ["x"]), ("dd if=a of=/dev/null", []), ("truncate -s 0 x", ["x"]), ("sort -o x in", ["x"]),
+                          ("sort --output=x in", ["x"]), ("sort -ox in", ["x"]), ("sort in", []), ("curl -o x URL", ["x"]), ("curl -sSLO http://h/y", ["(download)"]),
+                          ("curl http://h/y", []), ("curl -o - URL", []), ("wget http://h/y", ["(download)"]), ("wget -O x http://h/y", ["x"]), ("wget", []),
+                          ("tar cf x.tar a", ["x.tar"]), ("tar -czf x.tgz a b", ["x.tgz"]), ("tar -c -f x.tar a", ["x.tar"]), ("tar --create --file=x.tar a", ["x.tar"]),
+                          ("tar xf x.tar", []), ("tar tf x.tar", []), ("tar cf - a", []), ("zip -r out.zip a b", ["out.zip"]),
+                          ("sed --in-place=.bak s/a/b/ f", ["f"]), ("sed -Ei s/a/b/ f", ["f"]), ("sed -ni.bak s/a/b/p f", ["f"]), ("sed -n -e s/i/x/p f", []),
+                          ("sed -es/i/x/ f", []), ("sed -es/i/x/ g f", []), ("sed -i -es/a/b/ f", ["f"]), ("sed -i --expression=s/a/b/ f g", ["f", "g"]),
+                          ("sed -i -e s/a/b/ -e s/c/d/ f g", ["f", "g"]), ("sed -i.safe s/a/b/ f", ["f"]), ("sed -f s.sed -i f", ["f"]), ("sed -fs.sed -i f", ["f"]),
+                          ("sed -i --expression s/a/b/ f", ["f"]), ("sed -l 5 -i s/a/b/ f", ["f"]), ("sed -i -- s/a/b/ -f", ["-f"]), ("sed s/a/b/ f", []), ("sed -i", []),
+                          ("sort -O in", []), ("sort --remote-name in", []), ("touch -- -odd", ["-odd"]), ("touch -d '2 days ago' x", ["x"]), ("touch -r ref x y", ["x", "y"]),
+                          ("cp -t dest in.txt", ["dest"]), ("mv --target-directory=dest a b", ["dest"]), ("mv --target-directory dest a b", ["dest"]),
+                          ("rsync -t a b", ["b"]), ("install -m 644 a b", ["b"]), ("find . -name a -exec cp {} out \\;", ["(find)"]),
+                          ("find . -exec grep x {} +", []), ("find . -type f -fprint list.txt", ["list.txt"]), ("find . -exec touch {} \\; -exec rm {} +", ["(find)"]),
+                          ("find . -exec", []), ("find . -exec sed -i s/a/b/ {} + -exec cp {} bak/ ';'", ["(find)", "(find)"])):
         bad += [f"shell_writes({command!r}) gave {shell_writes(command)!r}, wanted {want!r}"] * (shell_writes(command) != want)
+    for text, want in (("a; b", ["a", " b"]), ("a 'x;y' | b", ["a 'x;y' ", " b"]), ('a "x\\";y" && b || c', ['a "x\\";y" ', " b ", " c"]),
+                       ("a \\\nb\nc", ["a b", "c"]), ("a # x; y\nb", ["a # x; y", "b"]), ("a & b &", ["a ", " b ", ""]), ("a >& b 2>&1", ["a >& b 2>&1"]),
+                       ("", [""]), ("'never closed; b", ["'never closed", " b"])):
+        bad += [f"commands({text!r}) gave {commands(text)!r}, wanted {want!r}"] * (commands(text) != want)
     return bad
 
 
@@ -1459,7 +1702,13 @@ def timed_child() -> None:
                ("an unclosed double quote, escaped quotes, a sign", lambda n: '"' + '\\"' * (n // 2) + ">f"),
                ("escaped characters, then a sign", lambda n: "\\a" * (n // 2) + ">f"),
                ("a digit and a sign, repeated", lambda n: "2>" * (n // 2)),
-               ("a comment, repeated", lambda n: "a #b\n" * (n // 5)), ("# and a space, repeated", lambda n: "# " * (n // 2))]
+               ("a comment, repeated", lambda n: "a #b\n" * (n // 5)), ("# and a space, repeated", lambda n: "# " * (n // 2)),
+               ("find and -exec, repeated", lambda n: "find " + "-exec " * (n // 6)), ("find and -exec x ;, repeated", lambda n: "find " + "-exec cp a b ';' " * (n // 17)),
+               ("a wrapper, repeated", lambda n: "sudo " * (n // 5) + "touch x"), ("an assignment, repeated", lambda n: "A=1 " * (n // 4) + "touch x"),
+               ("a shell in a shell", lambda n: "sh -c " * (n // 6) + "x"), ("a backslash and a line end, repeated", lambda n: "\\\n" * (n // 2)),
+               ("a quote never closed, then separators", lambda n: '"' + ";" * n), ("$' never closed, repeated", lambda n: "$'a\\'" * (n // 5)),
+               ("separators in quotes, repeated", lambda n: "';' " * (n // 4)), ("tar and f, repeated", lambda n: "tar c " + "-f " * (n // 3)),
+               ("sort and -o, repeated", lambda n: "sort " + "-o " * (n // 3)), ("xargs and options, repeated", lambda n: "xargs " + "-n " * (n // 3))]
     calls = [("shell_writes", shell_writes), ("heredocs", heredocs), ("py_writes", py_writes),
              ("lines", lambda text: lines("Bash", {"command": text})),
              ("block_writes", lambda text: block_writes({"name": "Bash", "input": {"command": text}})),
@@ -1675,6 +1924,14 @@ def selftest() -> int:
     for value, most, want in (([[[]]], 2, True), ([[[]]], 3, False), ([[1, {"a": []}]], 3, True), ([[1, {"a": []}]], 4, False), ({"a": {"b": 1}}, 1, True),
                               ({"a": {"b": 1}}, 2, False), (5, 0, False), ([], 0, True), ([], 1, False), ([1, "a", None], 1, False), ({"a": [[], [[]]]}, 3, True)):
         bad += [f"nested({value!r}, most={most}) was {not want}"] * (nested(value, "", most) is not want)
+    chain = []                                           # MAX_NEST levels: one more around it is one too many, wherever it stands in
+    for _ in range(MAX_NEST - 1):                        # its level (a walk that looked at the first 1,000 of a level passed every
+        chain = [chain]                                  # case here: a mutant an attacker left alive, round 17)
+    for label, value in (("alone", [chain]), ("after 1,000 empty lists", [[] for _ in range(1000)] + [chain]), ("after 5,000 numbers and lists", [1, []] * 2500 + [chain]),
+                         ("the last value of a dict of 2,000", {**{str(n): [] for n in range(2000)}, "z": chain}),
+                         ("two levels down, each after 1,500 others", [[]] * 1500 + [[[]] * 1500 + [chain[0]]])):
+        bad += [f"nested() did not see {MAX_NEST + 1} levels {label}"] * (nested(value) is not True)
+    bad += [f"nested() took {MAX_NEST} levels after 1,000 empty lists for too many"] * nested([[] for _ in range(1000)] + chain)
     import time
     wide = "[" + "[]," * 1_000_000 + "[]]"                 # a state file's worth of small things: the walk is no dearer than the parse
     began = time.process_time()                          # (it took over five times the parse when it made a pair for every value)

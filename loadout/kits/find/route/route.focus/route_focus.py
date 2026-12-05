@@ -54,7 +54,7 @@ sessions like this one went searches for it first. index.synapse's `replay` meas
 touched and how many search calls came first; that is the number to quote (see its docstring), not a claim made here.
 
 Cost every session: nothing at start. One hook process per prompt: Python without site, synapse's table read and parsed
-(its size grows with the transcripts learned from), two git calls (hookkit.root and hookkit.own_home; an event folder over 4,000 characters is no place; the table's folder
+(its size grows with the transcripts learned from), two git calls (hookkit.root and hookkit.own_home; hookkit.served asks git only where the session has left the project's folder; an event folder over 4,000 characters is no place; the table's folder
 is read from the git folder's own `commondir` file, so a linked worktree finds the main repo's table with no third call).
 Measured 2026-12-04 on this machine, a background job running, 40 runs each: 100.2 ms median (77.5 to 141.9) and
 101.0 ms for two prompts that got no card (a prompt that gets one, with its ledger write, was not timed), with a 374,727-byte table learned from this machine's 107
@@ -160,16 +160,21 @@ def edits(table, target: str):
     return None, None
 
 
-def inside(real_top: str, top, name: str) -> bool:
+def inside(real_top: str, top, name: str, git: tuple = ()) -> bool:
     """The name is plain, and the file's real path (links followed) is a file inside the checkout's real path and in no
     git folder: `.git/config` is inside the folder and is no file of the work tree, and a session that read it three
     times taught the table to name it, as a link to it also did (attack round 13). The git folder of a checkout kept
     inside this one (`sub/.git/config`) is no work file either, so no folder on the way is named .git, in any letter
-    case (round 14 named one in a card)."""
+    case (round 14 named one in a card). `git` holds the real paths of this checkout's OWN git folders, as git names
+    them: a name says nothing where the session's folder is itself inside the git folder (after `cd .git` git names
+    no checkout, hookkit.root gives that folder, and the parts below it are `config` and `HEAD`: attack round 17
+    got a card naming both), or where the git folder is kept in the checkout under another name
+    (`git init --separate-git-dir store`). So a file at or below one of them is no work file, whatever it is called."""
     if not plain_name(name):
         return False
-    real = os.path.realpath(os.path.join(top, name))
-    return os.path.isfile(real) and Path(real).is_relative_to(real_top) and ".git" not in [part.lower() for part in Path(real).relative_to(real_top).parts]
+    real = Path(os.path.realpath(os.path.join(top, name)))
+    return (real.is_file() and real.is_relative_to(real_top) and ".git" not in [part.lower() for part in real.relative_to(real_top).parts]
+            and not any(real.is_relative_to(folder) for folder in git))
 
 
 def common_of(home: Path, top=None) -> Path:
@@ -239,16 +244,20 @@ def focus(ev: dict, now: float):
     if not terms:
         return None
     top = kit.root(ev)
+    if not kit.served(top):                                  # another repository than the one this hook is wired in: not its
+        return None                                          # table, not its file names, no ledger in its git folder
     try:
         home = kit.own_home(top)
     except OSError:                                          # the git folder is a link: no state, so no card
         return None
-    table = table_of(common_of(home, top) / synapse.STORE)
+    common = common_of(home, top)
+    table = table_of(common / synapse.STORE)
     if table is None:
         return None
     real_top, files = os.path.realpath(top), []
+    git = () if home == Path(top) / ".claude" else tuple({os.path.realpath(home), os.path.realpath(common)})
     for _, target in table.ask(terms, ASK, top):
-        if len(files) < synapse.MAX_NAMED and inside(real_top, top, target):      # a `$ ` target is a command: plain_name refuses its space
+        if len(files) < synapse.MAX_NAMED and inside(real_top, top, target, git):      # a `$ ` target is a command: plain_name refuses its space
             files.append((target, *edits(table, target)))
     made = fit(files, table.n)
     if made is None or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now, synapse.card_mark(text)):
@@ -266,6 +275,7 @@ def selftest() -> int:
     import subprocess
     import tempfile
     bad, notrun = [], []
+    os.environ.pop("CLAUDE_PROJECT_DIR", None)              # the cases name their own project, or none (a session sets one)
     kit.scratch()                                           # what this makes goes when it ends
     top = kit.sandbox().resolve()
     atexit.register(shutil.rmtree, top, True)
@@ -749,6 +759,56 @@ def selftest() -> int:
     finally:
         sys.path.remove(str(trap))
         sys.modules.pop("reflex", None)
+    # the session's folder is INSIDE a git folder (after `cd .git`): no file below it is a work file (attack round 17)
+    (gitted / ".git" / "hooks").mkdir(exist_ok=True)
+    (gitted / ".git" / "hooks" / "x.sample").write_text("x\n", encoding="utf-8")
+    learn([("gitfolder please", {"config": 3, "HEAD": 3, "hooks/x.sample": 3, "x.sample": 3, "plain.py": 3})] * 4 + noise, gitted / ".git" / synapse.STORE)
+    own = gitted / ".git" / synapse.LEDGER
+    for where in (gitted / ".git", gitted / ".git" / "hooks"):
+        got = said(focus({**ev("gitfolder please"), "cwd": str(where)}, NOW))
+        bad += [f"with the session in {where.relative_to(gitted)} a card named files of the git folder, or a line was kept: {got!r}"] * (got != "" or own.exists())
+    got = said(focus({**ev("gitfolder please"), "cwd": str(gitted)}, NOW))
+    bad += [f"the case above tested nothing: from the checkout itself the same table gives {got!r}, wanted a card naming plain.py alone"] * (
+        "plain.py" not in got or "config" in got or "HEAD" in got or "sample" in got)
+    sep = Path(tempfile.mkdtemp()).resolve()                 # the git folder kept IN the checkout under a name of its own
+    done = subprocess.run(["git", "init", "-q", "--separate-git-dir", str(sep / "store"), "."], cwd=str(sep), capture_output=True, timeout=60)
+    if done.returncode == 0 and (sep / "store" / "HEAD").is_file():
+        (sep / "plain.py").write_text("x = 1\n", encoding="utf-8")
+        learn([("gitfolder please", {"store/config": 3, "store/HEAD": 3, "plain.py": 3})] * 4 + noise, sep / "store" / synapse.STORE)
+        got = said(focus({**ev("gitfolder please"), "cwd": str(sep)}, NOW))
+        bad += [f"a git folder kept in the checkout as store/: the card is {got!r}, wanted plain.py alone"] * ("plain.py" not in got or "store/" in got)
+        bad += ["inside() takes store/config for a work file once the git folder is not told"] * (inside(str(sep), sep, "store/config", (str(sep / "store"),))
+                                                                                                or not inside(str(sep), sep, "store/config"))
+    else:
+        notrun.append("a git folder kept in the checkout under another name (this git made none)")
+    # the project rule (hookkit.served): the hook is wired in one repository and the session has stepped into another
+    learn(rows)
+    other = kit.sandbox().resolve()
+    (other / "billing.py").write_text("x = 1\n", encoding="utf-8")
+    learn(rows, other / ".git" / synapse.STORE)
+    tree = Path(tempfile.mkdtemp()).resolve() / "tree"
+    kit.git(top, "worktree", "add", "-q", "--detach", str(tree))
+    listed = sorted(os.listdir(other / ".git"))
+    os.environ["CLAUDE_PROJECT_DIR"] = str(top)
+    try:
+        for label, cwd, want in (("the project's own checkout", top, True), ("another repository", other, False), ("a worktree of the project", tree, True),
+                                 ("a folder with no git", Path(tempfile.mkdtemp()).resolve(), False)):
+            got = said(focus({**ev("fix the invoice total"), "cwd": str(cwd)}, NOW))
+            bad += [f"wired in one repository, the session in {label}: the card is {got!r}, wanted {'one' if want else 'none'}"] * (bool(got) is not want)
+        bad += [f"a ledger or anything else was kept in a repository the hook is not wired in: {sorted(set(os.listdir(other / '.git')) - set(listed))}"] * (
+            sorted(os.listdir(other / ".git")) != listed)
+        calls, real_git, real_path = [], kit.git, kit.git_path
+        kit.git = lambda *a, **k: calls.append(a) or real_git(*a, **k)
+        kit.git_path = lambda *a, **k: calls.append(a) or real_path(*a, **k)
+        try:
+            focus(ev("fix the invoice total"), NOW)
+        finally:
+            kit.git, kit.git_path = real_git, real_path
+        bad += [f"in the project's own folder the project rule cost {len(calls) - 2} more git calls, wanted none"] * (len(calls) != 2)
+    finally:
+        os.environ.pop("CLAUDE_PROJECT_DIR", None)
+    got = said(focus({**ev("fix the invoice total"), "cwd": str(other)}, NOW))
+    bad += [f"the case above tested nothing: with no project named, the other repository's table gives {got!r}"] * ("billing.py" not in got)
     for item in notrun:
         print(f"route.focus: NOT RUN here: {item}", file=sys.stderr)
     bad += ["this selftest's folders are not swept when it ends (kit.scratch)"] * (not kit._ROOT or tempfile.gettempdir() != str(kit._ROOT[0]))

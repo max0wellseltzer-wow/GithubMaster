@@ -34,7 +34,7 @@ this folder; the live run below is what settles it.)
      A table answers only in the project the hook is wired in: Claude Code names that project to every hook
      ($CLAUDE_PROJECT_DIR) and names the folder the session is in now in the event (cwd). After a `cd` into another
      repository the two differ, and that repository's table is not the owner's: there the hook is silent, toll and
-     all (served). A worktree of the project's own repository is the project.
+     all (hookkit.served). A worktree of the project's own repository is the project.
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
@@ -561,33 +561,6 @@ def answers(rows: list, text: str):
     return next((row for row in rows if want in row["say"]), None)
 
 
-def repository(top) -> str:
-    """The git folder a checkout shares with its worktrees (git's common folder), by its real path; "" where git
-    names none."""
-    found = kit.git_path(top, "rev-parse", "--git-common-dir")
-    return os.path.realpath(os.path.join(top, found)) if found else ""
-
-
-def served(top: Path) -> bool:
-    """Whether the checkout `top` (where the session is now) belongs to the project this hook is wired in. Claude Code
-    gives every hook that project as $CLAUDE_PROJECT_DIR; the event's cwd follows the session, and after a `cd` it
-    can be any folder on the disk. The table read was the one of the cwd's repository, so a hook wired in one repo
-    answered with, and RAN A SCRIPT listed by, the reflexes.json of another repo the session had stepped into: its
-    owner never put a hook there, and Claude Code itself loads no hooks from it (attack round 16). True for the
-    project's own checkout and for a worktree of the same repository (one common git folder: the same owner's files
-    at another commit). With no $CLAUDE_PROJECT_DIR (a test, a harness that sets none) the event is all there is."""
-    project = os.environ.get("CLAUDE_PROJECT_DIR")
-    if not project:
-        return True
-    if os.path.realpath(project) == os.path.realpath(top):
-        return True                                     # the usual prompt: no git asked
-    mine = kit.root({"cwd": project})
-    if os.path.realpath(mine) == os.path.realpath(top):
-        return True
-    shared = repository(mine)
-    return bool(shared) and shared == repository(top)
-
-
 def reply(ev: dict) -> dict | None:
     """The block that answers the prompt, or None to let it through to the model."""
     if ev.get("hook_event_name") != "UserPromptSubmit":
@@ -595,7 +568,7 @@ def reply(ev: dict) -> dict | None:
     top, text = kit.root(ev), kit.prompt(ev)
     if not top.is_dir():                                # a folder that is not there: nothing to read, nowhere to keep state
         return None
-    if not served(top):                                 # another repository than the one this hook is wired in: not its
+    if not kit.served(top):                                 # another repository than the one this hook is wired in: not its
         return None                                     # table, not its commands, no marker in its git folder
     if not text.strip():                                # nothing a person typed (a task notice, a wake, and text that still
         return None                                     # holds a machine tag: kit.prompt gives "" for all of them): it cannot
