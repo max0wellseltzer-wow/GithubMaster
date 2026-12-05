@@ -136,13 +136,13 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/retireGHM.py` | the pieces the bench's `--rent` calls COSTS, each with the presets and stacks that name it and the lines that would take it out; prints, never edits or runs |
 | `workshop/bench/stampGHM.py` | `stamp <preset>` prints the `pieces_sha:` line a research page that prints a verdict carries; `check` says whether each stamp is still CURRENT, and lists verdict pages with none |
 | `workshop/bench/heardGHM.py` | whether each correction in `loadout/practices/README.md` reached code: reads its sidecar `holders.txt`, faults a holder that is gone, lists the rows that are words only |
-| `workshop/bench/checkupGHM.py` | 31 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 32 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
 ## The law and the next run
 
-`CONSTITUTION.md` writes down what GithubMaster holds true, 17 articles, each with the file and name in the code that
+`CONSTITUTION.md` writes down what GithubMaster holds true, 18 articles, each with the file and name in the code that
 holds it. The checkup's 30th check reads it: a holder renamed or deleted, an article with none, or a false tally is a
 fault. `workshop/bench/nextGHM.py` reads usage.txt and says which bench run to buy next: per exam sheet, the leader,
 how sure, the risk of stopping now, which verdicts rest on pieces changed since, and the runs worth most per dollar.
