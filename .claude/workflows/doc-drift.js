@@ -41,7 +41,7 @@ Your job: list doc passages (README, recipes, docstrings) that make a checkable 
 Look through this lens: ${LENS[(round - 1) % LENS.length]}
 Already found (do not repeat): ${JSON.stringify([...seen])}
 Return only NEW items: a short unique id, what it is, evidence as file:line.`,
-      { label: `hunt:${round}`, phase: "Find", schema: LIST, effort: 'medium' })
+      { label: `hunt:${round}`, phase: "Find", schema: LIST, effort: 'medium', model: 'sonnet' })
     if (!got) { log(`hunt round ${round}: the finder died; counted as a dry round`); break }
     if (got.blocked) { log(`hunt round ${round}: blocked: ${got.blocked}`); break }
     const fresh = (got.items || []).filter(it => it && it.id && !seen.has(it.id))

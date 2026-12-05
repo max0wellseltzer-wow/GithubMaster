@@ -179,7 +179,7 @@ Read loadout/stacks/toolbox.txt, top5.txt, orbit.txt, quality.txt, safe.txt, rhy
 \`python3 ../brain/fractal-memory/fz.py\` with no arguments (its brace scaffolds). For each piece: the layer it fills,
 its name, one line on what it does, its path. Layers:
 ${LAYER_TEXT}`,
-    { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low' }),
+    { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low', model: 'sonnet' }),
   () => GIVEN ? Promise.resolve({ sites: GIVEN, read: 0, blocked: '' }) :
   agent(`${RULES}
 
@@ -196,7 +196,7 @@ ${LAYER_TEXT}
 Mark modelEssential true where the work needs judgment code cannot give; those are the core the lace must leave alone.
 Read \`workshop/vaults/wayfinder/neural-lace/MAP.md\` (Decisions so far) first: a strand kept or killed there is not a
 site again unless you bring the evidence its kill line asks for.`,
-    { label: 'survey', phase: 'Survey', schema: SITES, effort: E.survey }),
+    { label: 'survey', phase: 'Survey', schema: SITES, effort: E.survey, model: 'sonnet' }),
 ])
 const survey = surveyed
 if (!survey) throw new Error('survey returned nothing')
