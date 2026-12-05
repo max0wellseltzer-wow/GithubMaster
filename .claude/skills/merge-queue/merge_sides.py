@@ -137,7 +137,11 @@ def selftest() -> int:
         try:
             import os
             os.chdir(r)
-            if main(["--result", "HEAD", "--base", base]) != 0:
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = main(["--result", "HEAD", "--base", base])
+            if code != 0:
                 problems.append("--result alone (no MERGE_HEAD) did not read the merge's parents")
         finally:
             os.chdir(here)

@@ -53,7 +53,10 @@ def denies(repo: Path) -> list:
         f = repo / ".claude" / name
         try:
             text = f.read_text(encoding="utf-8-sig")
-            rules += json.loads(text).get("permissions", {}).get("deny", []) if text.strip() else []   # empty: none
+            deny = json.loads(text).get("permissions", {}).get("deny", []) if text.strip() else []   # empty: none
+            if not (isinstance(deny, list) and all(isinstance(rule, str) for rule in deny)):
+                raise ValueError(f"permissions.deny is {type(deny).__name__}, not a list of rules")
+            rules += deny
         except FileNotFoundError:
             pass
         except (OSError, ValueError, AttributeError) as err:     # a broken file (or not an object) is said, not dropped in silence: its rules are not held
