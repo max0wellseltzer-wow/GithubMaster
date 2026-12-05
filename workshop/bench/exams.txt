@@ -1317,5 +1317,13 @@
 2026-12-04T09:48 | /home/user/GithubMaster/.claude/worktrees/f-proof | sonnet | 0/1 right | 0 no key | 0 no answer | 2,179,962 tokens | 719 s | $0.56 | long-cloud-exam.toml e421333d6a2b | arm lean-short
 2026-12-04T09:26 | /home/user/GithubMaster/.claude/worktrees/f-sheets | haiku | 41/42 right | 0 no key | 0 no answer | 7,346,399 tokens | 716 s | $0.22 | sheets-headroom.toml dcd496ca6740 | arm bare
 2026-12-04T10:31 | /home/user/GithubMaster/.claude/worktrees/f-sheets | haiku | 40/40 right | 0 no key | 0 no answer | 7,417,484 tokens | 1341 s | $0.23 | sheets-lists.toml e33e9ba6ab6f | arm bare
+2026-12-04T06:53 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 212,034 tokens | 73 s | $0.01 | recall-exam.toml a26603da0168 | arm lean-long
+2026-12-04T06:55 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 218,260 tokens | 58 s | $0.01 | recall-exam.toml a26603da0168 | arm lever-effort-low
+2026-12-04T06:56 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 229,468 tokens | 62 s | $0.01 | recall-exam.toml a26603da0168 | arm lever-effort-low
+2026-12-04T06:58 | /home/user/GithubMaster | haiku | 4/5 right | 0 no key | 0 no answer | 214,215 tokens | 63 s | $0.01 | recall-exam.toml a26603da0168 | arm lean-long
+2026-12-04T07:00 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 218,495 tokens | 63 s | $0.01 | recall-exam.toml a26603da0168 | arm lean-long
+2026-12-04T07:01 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 193,000 tokens | 62 s | $0.01 | recall-exam.toml a26603da0168 | arm lever-effort-low
+2026-12-04T07:03 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 204,086 tokens | 62 s | $0.01 | recall-exam.toml a26603da0168 | arm lever-effort-low
+2026-12-04T07:05 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 201,499 tokens | 69 s | $0.01 | recall-exam.toml a26603da0168 | arm lean-long
 2026-12-04T07:43 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 1,968,993 tokens | 551 s | $0.09 | headroom-exam.toml d0d6ea331103 | arm x-apex
 2026-12-04T07:55 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 2,404,708 tokens | 678 s | $0.11 | headroom-exam.toml d0d6ea331103 | arm x-apex
