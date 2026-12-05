@@ -94,6 +94,9 @@ LAYOUT = LAYOUTS[PROFILE]
 PROTECTED_LIST = "config/do-not-edit.txt"
 EXTRA_LAYOUT = "config/allowed-new.txt"
 STAMP = ".claude/guard.sha256"     # this file's own hash, written when the repo was seeded
+POINTER = "ghm-handoff-pointer.json"     # in the git folder: cache.handoff names the note to read next
+DATED = re.compile(r"^\d{4}-\d\d-\d\d_.*\.md$")
+EMPTY, END = "(to write)", "<!-- end of the block written by code -->"
 
 RULES = (
     "House rules, refused by a hook and not left to your memory: "
@@ -203,6 +206,71 @@ def self_check() -> list:
         if (read_refusal(relative, size, ranged) is not None) != refuse:
             problems.append(("read no longer refused: " if refuse else "read now refused: ")
                             + relative + (" ranged" if ranged else " whole"))
+    return problems + handoff_check()
+
+
+def handoff_check() -> list:
+    """The startup note, in a throwaway repo: the pointer first, else the newest dated note of this repo with nothing
+    left to write (never VAULT.md, another repo's note or a later-named undated file), GHM_HANDOFF_DIR honoured, what
+    the session wrote printed before the block by code, and no second copy where the state packet gives it."""
+    import shutil
+    import tempfile
+    global ROOT, HANDOFFS
+    was, handoffs_were, problems, kept_env = ROOT, HANDOFFS, [], os.environ.pop("GHM_HANDOFF_DIR", None)
+    HANDOFFS = HANDOFFS or ("handoffs",)          # GithubMaster's own profile reads none: the picker is tried all the same
+    ROOT = Path(tempfile.mkdtemp(prefix="guard-handoff-")).resolve()
+    try:
+        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+        folder = ROOT / HANDOFFS[0]
+        folder.mkdir(parents=True)
+        mine = folder / "2026-11-24_090000_aaaaaaaa_handoff.md"
+        mine.write_text("---" + NL + "repo: " + json.dumps(ROOT.as_posix()) + NL + "---" + NL + "# Handoff: rsi" + NL + NL
+                        + "## Start here" + NL + "- State: rsi landed" + NL + NL + "## By code (not to be edited)" + NL
+                        + ("1. an old prompt" + NL) * 400 + END + NL + NL + "## Forks" + NL + NL + "- took A; WRITTEN-77" + NL + NL
+                        + "## Rent" + NL + NL + "<!-- what -->" + NL + "- none: nothing touched" + NL, encoding="utf-8")
+        (folder / "VAULT.md").write_text("# vault", encoding="utf-8")
+        (folder / "2026-11-25_000000_bbbbbbbb_handoff.md").write_text(
+            "---" + NL + 'repo: "/another/repo"' + NL + "---" + NL, encoding="utf-8")
+        (folder / "2026-11-26_000000_cccccccc_handoff.md").write_text("## Forks" + NL + EMPTY + NL, encoding="utf-8")
+        if newest_handoff() != mine:
+            problems.append("the startup note is not this repo's newest finished dated note: " + str(newest_handoff()))
+        shown = clip(mine)
+        if "WRITTEN-77" not in shown or shown.find("rsi landed") > shown.find("WRITTEN-77") or shown.find("WRITTEN-77") > shown.find("## By code"):
+            problems.append("the sections the session wrote are not printed first, within the cap")
+        pointed = ROOT / "elsewhere.md"
+        pointed.write_text("# pointed", encoding="utf-8")
+        git_dir = Path(git("rev-parse", "--absolute-git-dir") or ROOT / ".git")
+        (git_dir / POINTER).write_text(json.dumps({"file": pointed.as_posix(), "repo": ROOT.as_posix(), "offered_to": "s9"}), encoding="utf-8")
+        if newest_handoff() != pointed:
+            problems.append("the note the pointer names is not read first")
+        if not given_by_packet({"session_id": "s9"}) or given_by_packet({"session_id": "s1"}):
+            problems.append("a note the packet offered this session is printed again, or one it did not is not")
+        (git_dir / POINTER).unlink()
+        hook = ROOT / ".claude" / "hooks" / "state_packet.py"
+        hook.parent.mkdir(parents=True)
+        hook.write_text("def handoff(repo):" + NL + "    return None" + NL, encoding="utf-8")
+        if given_by_packet(None, mine):
+            problems.append("a note the installed state packet does not give is left unprinted")
+        hook.write_text("from pathlib import Path" + NL + "def handoff(repo):" + NL + "    return Path(" + json.dumps(mine.as_posix())
+                        + "), {}" + NL, encoding="utf-8")
+        if not given_by_packet(None, mine):
+            problems.append("a note the installed state packet gives is printed a second time")
+        hook.unlink()
+        vault =Path(tempfile.mkdtemp(prefix="guard-vault-"))
+        (vault / "2026-11-27_000000_dddddddd_handoff.md").write_text(
+            "---" + NL + "repo: " + json.dumps(ROOT.as_posix()) + NL + "---" + NL + "# in the vault", encoding="utf-8")
+        os.environ["GHM_HANDOFF_DIR"] = str(vault)
+        if newest_handoff() is None or newest_handoff().parent != vault:
+            problems.append("GHM_HANDOFF_DIR is not read")
+        shutil.rmtree(vault, ignore_errors=True)
+    except OSError as error:
+        problems.append("the handoff check could not run: " + str(error))
+    finally:
+        os.environ.pop("GHM_HANDOFF_DIR", None)
+        if kept_env is not None:
+            os.environ["GHM_HANDOFF_DIR"] = kept_env
+        shutil.rmtree(ROOT, ignore_errors=True)
+        ROOT, HANDOFFS = was, handoffs_were
     return problems
 
 
@@ -265,19 +333,103 @@ def own_handoff(relative: str, session: str, exists: bool) -> bool:
 # ------------------------------------------------------------------ session start
 
 
+def handoff_dirs() -> list:
+    """Where notes are looked for: GHM_HANDOFF_DIR (~ and a path relative to the repo allowed), then this layout's."""
+    named = os.environ.get("GHM_HANDOFF_DIR")
+    place = Path(os.path.expanduser(named)) if named else None
+    have = ([place if place.is_absolute() else ROOT / place] if place else []) + [ROOT / folder for folder in HANDOFFS]
+    return [folder for folder in have if folder.is_dir()]
+
+
+def handoff_pointer() -> dict:
+    """The line cache.handoff writes naming the note the next session should read; {} when there is none."""
+    try:
+        found = git("rev-parse", "--absolute-git-dir")
+        named = json.loads((Path(found) / POINTER).read_text(encoding="utf-8")) if found else {}
+    except (OSError, ValueError):
+        named = {}
+    return named if isinstance(named, dict) else {}
+
+
+def is_same_folder(a, b) -> bool:
+    try:
+        return os.path.normcase(str(Path(a).resolve())) == os.path.normcase(str(Path(b).resolve()))
+    except (OSError, ValueError):
+        return False
+
+
+def note_repo(text: str) -> str:
+    """The `repo` a note's front matter names, '' when it names none."""
+    head = text.split("\n---", 1)[0] if text.startswith("---") else ""
+    for line in head.splitlines():
+        key, colon, value = line.partition(":")
+        if colon and key.strip() == "repo":
+            try:
+                return str(json.loads(value.strip()))
+            except ValueError:
+                return value.strip()
+    return ""
+
+
 def newest_handoff():
-    for folder in HANDOFFS:
-        notes = sorted((ROOT / folder).glob("*.md")) if (ROOT / folder).is_dir() else []
-        if notes:
-            return notes[-1]
+    """The note the pointer names, else the newest dated note (YYYY-MM-DD_...md) with nothing left '(to write)'
+    whose front matter names this repo (a note naming none counts only in the repo's own folders)."""
+    named = handoff_pointer()
+    path = Path(str(named.get("file") or ""))
+    if path.name and path.is_file() and (not named.get("repo") or is_same_folder(named["repo"], ROOT)):
+        return path
+    notes = [note for folder in handoff_dirs() for note in folder.glob("*.md") if DATED.match(note.name)]
+    for note in sorted(notes, key=lambda p: p.name, reverse=True):
+        text = note.read_text(encoding="utf-8", errors="replace")
+        repo = note_repo(text)
+        if EMPTY not in text and (is_same_folder(repo, ROOT) if repo else ROOT in note.resolve().parents):
+            return note
     return None
 
 
+def shown_name(path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def clip(path) -> str:
-    text = path.read_text(encoding="utf-8", errors="replace")
+    """A note within CAP bytes. A cache.handoff note gives what the session wrote first (title, Start here, every
+    section with a body) and its block by code after, never 3,000 bytes of old prompts and nothing written."""
+    text = path.read_text(encoding="utf-8", errors="replace").replace("\r", "")
+    if "## By code" in text:
+        head, _, rest = text.partition("## By code")
+        block, end, after = rest.partition(END)
+        head = head.split("\n---", 1)[1].lstrip("-\n") if head.startswith("---") else head
+        written = [part for part in re.split(r"(?m)^(?=## )", re.sub(r"<!--.*?-->", "", after, flags=re.S))
+                   if part.strip() and EMPTY not in part and len(part.strip().splitlines()) > 1]
+        text = re.sub(r"\n{3,}", "\n\n", re.sub(r"<!--.*?-->\n?", "", head).rstrip() + "\n\n" + "".join(written).rstrip()
+                      + "\n\n## By code" + block + end)
     if len(text.encode("utf-8")) <= CAP:
         return text
     return text[:CAP] + "\n[cut at " + str(CAP) + " bytes; the rest is in " + path.name + "]"
+
+
+def given_by_packet(event, note=None) -> bool:
+    """The state packet already offered the pointer's note to this session, or the installed state packet hands over
+    this same note itself (its resume sections). Asked of the packet, not assumed from its being installed: it takes
+    only a note naming this repo, under a week old, so a hand-written or older note would otherwise reach nobody."""
+    named = handoff_pointer()
+    if named.get("offered_to") and named.get("offered_to") == (event or {}).get("session_id"):
+        return True
+    hook = ROOT / ".claude" / "hooks" / "state_packet.py"
+    if note is None or not hook.is_file():
+        return False
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ghm_state_packet", hook)
+        packet = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packet)
+        found = packet.handoff(ROOT)
+    except Exception:                                   # a packet that cannot say: print the note here
+        return False
+    return bool(found) and is_same_folder(found[0], note)
 
 
 def startup_load(override=None) -> int:
@@ -288,20 +440,21 @@ def startup_load(override=None) -> int:
     readme = ROOT / "README.md"
     total += min(override.get("README.md", readme.stat().st_size if readme.is_file() else 0), CAP)
     note = newest_handoff()
-    if note is not None:
-        key = note.relative_to(ROOT).as_posix()
-        total += min(override.get(key, note.stat().st_size), CAP)
+    if note is not None and not given_by_packet(None, note):
+        total += min(override.get(shown_name(note), note.stat().st_size), CAP)
     return total
 
 
-def start() -> int:
+def start(event=None) -> int:
     out = [RULES]
     readme = ROOT / "README.md"
     if readme.is_file():
         out.append("\n--- README.md ---\n" + clip(readme))
     note = newest_handoff()
-    if note is not None:
-        out.append("--- newest handoff: " + note.relative_to(ROOT).as_posix() + " ---\n" + clip(note))
+    if note is not None and given_by_packet(event, note):
+        out.append("--- newest handoff: " + shown_name(note) + " (its resume sections come with the state packet) ---")
+    elif note is not None:
+        out.append("--- newest handoff: " + shown_name(note) + " ---\n" + clip(note))
     print("\n".join(out))
     return 0
 
@@ -688,7 +841,7 @@ def startup_allowance(relative: str):
         return CAP
     note = newest_handoff()
     if HANDOFFS and relative.startswith(HANDOFFS[0] + "/") and relative.endswith(".md"):
-        if note is None or relative >= note.relative_to(ROOT).as_posix():
+        if note is None or relative >= shown_name(note):
             return CAP
     return None
 
@@ -819,7 +972,7 @@ def main() -> int:
     ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                    for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     if "--start" in sys.argv:
-        return start()
+        return start(event)
     if "--stop" in sys.argv:
         return stop()
     tool = event.get("tool_name", "")

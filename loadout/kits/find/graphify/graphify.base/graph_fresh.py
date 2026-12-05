@@ -159,7 +159,11 @@ def git_hooks() -> None:
 
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
-    In a folder of repos with no code of its own, each repo's graph instead, one line for each."""
+    In a folder of repos with no code of its own, each repo's graph instead, one line for each.
+    A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
+    session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds."""
+    if os.environ.get("GHM_SUBAGENT") == "1":
+        return ""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()

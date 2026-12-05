@@ -27,7 +27,10 @@ import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import focus  # noqa: E402
+try:
+    import focus  # noqa: E402   written beside this copy by install.py
+except ImportError:              # run where it lives (the bench fires it so): no focus.py there, so no passages
+    focus = None
 
 CONF = Path(".claude") / "recall.json"
 WORDS = 3
@@ -88,7 +91,7 @@ def reply(event: dict) -> dict | None:
 if __name__ == "__main__":
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-        out = reply(event)
+        out = reply(event) if focus is not None else None
     except (ValueError, TypeError, AttributeError, OSError):   # not an object, a bad recall.json, a file gone: no passages, not a hook error
         out = None
     if out:
