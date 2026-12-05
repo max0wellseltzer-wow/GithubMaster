@@ -90,6 +90,7 @@ def selftest() -> int:
             note = f"real transcript too short to grade ({asked} usable lines, 20 needed)"
         else:
             bad += [f"the floor failed on a real transcript: {ran.stdout.strip()!r} {ran.stderr[-100:]!r}"] * (ran.returncode != 0)
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("INDEX SESSIONS FAILED" if bad else f"INDEX SESSIONS OK (made-up talk of 40 turns, decoy dropped, 20 of 20; {note})")
@@ -99,6 +100,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         raise SystemExit(__doc__)
-    print(install(Path(sys.argv[1])))
+    print(install(settings_merge.repo_arg(sys.argv[1:], __doc__)))

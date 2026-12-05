@@ -32,6 +32,9 @@ Points, by meridian (each line reads `<point>  <what is blocked>  needle: <comma
                 by SWELL_PART and SWELL_BYTES or more since the last session start that was examined here
   disk
     scratch     scratch/ holds over SCRATCH_MAX bytes: trimmed outputs and leftovers no one reads again
+  flow (pulseGHM.py: the last session's transcript against this workspace's own norm)
+    cold, results, hooks, helpers, reread, back, breath: where the last session spent more than usual; at most
+                three, strongest first. The meridians above read the workspace; this one reads how it was used
 
 What it does not count: what start hooks print (running them costs a start; `benchGHM.py --startload <repo>` does),
 tool definitions, the system prompt and plugins. Every threshold below is the owner's to change: none is measured,
@@ -163,9 +166,10 @@ def git_points(repo: Path, now: float) -> list[str]:
     return found
 
 
-def points(repo: Path, now: float | None = None, remember: bool = False) -> list[str]:
+def points(repo: Path, now: float | None = None, remember: bool = False, session: str = "") -> list[str]:
     """Every blocked point in one checkout, one line each. remember=True keeps this start load as the pulse the
-    next examination compares with (a session start does; a look by hand does not move it)."""
+    next examination compares with (a session start does; a look by hand does not move it). session: the one now
+    starting, whose own transcript is not the last session's."""
     now = time.time() if now is None else now
     repo = Path(repo).resolve()
     found = git_points(repo, now)
@@ -197,6 +201,12 @@ def points(repo: Path, now: float | None = None, remember: bool = False) -> list
     heap = size(scratch) if scratch.is_dir() else 0
     if heap > SCRATCH_MAX:
         found.append(f"scratch     scratch/ holds {kb(heap)}  needle: `find scratch -type f -mtime +2 -delete`")
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import pulseGHM
+        found += pulseGHM.points(repo, skip=session)[1]
+    except Exception:                  # transcripts are Claude Code's format and can change: the flow goes unread
+        pass
     return found
 
 
@@ -237,7 +247,7 @@ def start() -> int:
     try:
         at = Path(event.get("cwd") or (args[0] if args else os.getcwd()))
         repo = Path(git(at, "rev-parse", "--show-toplevel")[0] or at).resolve()
-        said = report(repo, points(repo, remember=True))
+        said = report(repo, points(repo, remember=True, session=str(event.get("session_id") or "")))
     except Exception as error:                   # never stops a session from starting
         said = f"acupuncturistGHM: could not examine this workspace: {type(error).__name__}: {error}"
     if said:
