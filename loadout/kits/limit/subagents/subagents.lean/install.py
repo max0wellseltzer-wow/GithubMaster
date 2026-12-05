@@ -13,7 +13,9 @@ median 3,515 units (1-hour cache writes 2x) against general-purpose 22,708, -85%
 (lean 3,492-6,003, general 22,080-30,966). Start 3,881 vs 16,394 tokens. Wide reading (14 files, sonnet lead,
 both helpers on haiku), 5 v 5: 5/5 each, median 27k v 50k units, -45%, no overlap. Not measured: a task that needs a tool
 the lean types lack (they cannot fetch the web or use MCP: pick general-purpose for those).
-Since 2026-11-29 it installs only apex-reader.md (haiku) and apex-worker.md (sonnet) unless --with-lean is given:
+Since 2026-12-04 the default is four helpers: apex-reader.md (haiku), apex-worker.md (sonnet), apex-hand.md (haiku,
+mechanical edits only) and apex-critic.md (sonnet, read-only second reader). Each description costs ~80 tokens in every
+request; apex-hand/apex-critic are not yet benched on their own. Between 2026-11-29 and then only the first two were installed, unless --with-lean is given:
 the lean pair did the same jobs and their descriptions cost ~80 tokens in every request. The bench arms that name
 lean-reader in their steps pass --with-lean. apex-reader.md and apex-worker.md: the same tool lists with x-apex's steps, the default
 helpers since 2026-11-29 (Max: "use x-apex for all subagents that do not need to do specific tasks a different
@@ -29,7 +31,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-APEX = ("apex-reader.md", "apex-worker.md")
+APEX = ("apex-reader.md", "apex-worker.md", "apex-hand.md", "apex-critic.md")
 LEAN = ("lean-reader.md", "lean-worker.md")
 AGENTS = APEX + LEAN
 

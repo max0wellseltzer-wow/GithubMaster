@@ -1,6 +1,7 @@
 """Install the big-write guard (bigwrite_cap.py): a Write of over 1 MB, or of binary content, is refused.
 
     python <GithubMaster>/loadout/guards/bigwrite/bigwrite.cap/install.py <repo>
+    python install.py --selftest
 
 Copies bigwrite_cap.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Write. The
 paths scratch/ and data/ are exempt. One process per write; no tokens unless it refuses. Stacks on anything.
@@ -19,6 +20,37 @@ def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "bigwrite_cap.py", {"PreToolUse": "Write"})
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    want = ['.claude/hooks/bigwrite_cap.py', '.claude/hooks/hookkit.py', '.claude/settings.json']
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        def tree() -> dict:
+            return {str(p.relative_to(repo)): p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
+        before = set(tree())
+        install(repo)
+        made = tree()
+        assert sorted(set(made) - before) == sorted(set(want) - before), sorted(made)
+        assert (repo / ".claude" / "hooks" / 'bigwrite_cap.py').read_text(encoding="utf-8") == (HERE / 'bigwrite_cap.py').read_text(encoding="utf-8")
+        hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        assert 'bigwrite_cap.py' in json.dumps(hooks), hooks
+        install(repo)
+        assert tree() == made, "a second run changed something"
+        ghost = repo / "ghost-dir"
+        try:
+            install(ghost)
+        except SystemExit as stop:
+            assert str(stop.code).startswith("REFUSED"), stop.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and tree() == made
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("bigwrite.cap installed")

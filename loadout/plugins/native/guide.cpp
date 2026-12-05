@@ -555,10 +555,14 @@ GHM_HOOK(guide_terms) {
 // ---- kits/limit/breath/breath.commit -------------------------------------------------------------------------
 GHM_HOOK(breath_commit) {
     if (!args.empty() && args[0] == "--selftest") return Json();
+    if (!is(ev["hook_event_name"], "Stop")) return Json();
     fs::path top = kit::root(ev);
     std::string sid = given(ev["session_id"], "-");
     std::string head = strip(git_text(top, "rev-parse HEAD"));
-    Json marks = obj_or_raise(kit::load(top, "breath-commit.json"));
+    Json all = obj_or_raise(kit::load(top, "breath-commit.json"));
+    Json marks = Json::object();                    // drop sessions from older commits
+    for (auto& kv : all.obj)
+        if (kv.first == sid || (kv.second.is_obj() && is(kv.second["head"], head.c_str()))) marks.set(kv.first, kv.second);
     Json mark = marks[sid].truthy() ? marks[sid] : Json::object();
     if (!mark.is_obj()) raise();
     if (!is(mark["head"], head.c_str())) {

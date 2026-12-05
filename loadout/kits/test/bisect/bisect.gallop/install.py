@@ -1,6 +1,7 @@
 """Give a repo's sessions a tool that finds the commit that broke a command, by code, in one call (the first-bad skill).
 
     python <GithubMaster>/loadout/kits/test/bisect/bisect.gallop/install.py <repo>
+    python install.py --selftest
 
 Writes one skill, .claude/skills/first-bad/: first_bad.py (its docstring says how it searches and what it assumes)
 and the SKILL.md below, which is all a session is told: when to run it and how to read its answer. No hook. The
@@ -50,6 +51,44 @@ def install(repo: Path) -> None:
     settings_merge.allow_new(repo, [FOLDER + "/*"], "bisect.gallop")
 
 
+def selftest() -> int:
+    import tempfile
+    want = {
+        '.claude/skills/first-bad/SKILL.md': 'first-bad',
+        '.claude/skills/first-bad/first_bad.py': 'S:first_bad.py',
+        'config/allowed-new.txt': '# added by bisect.gallop',
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        ghost = Path(tmp) / "ghost"
+        try:
+            install(ghost)
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and not list(Path(tmp).iterdir())   # nothing created
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        install(repo)
+        made = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
+        assert made == sorted(want), made
+        for rel, how in want.items():
+            text = (repo / rel).read_bytes()
+            if how.startswith(("S:", "K:")):
+                src = (HERE if how[0] == "S" else settings_merge.LOADOUT / "kits") / how[2:]
+                assert text == src.read_bytes() and text, rel
+            else:
+                assert how.encode() in text, (rel, how)
+        before = {rel: (repo / rel).read_bytes() for rel in want}
+        install(repo)   # again: same files, same bytes, nothing doubled
+        after = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
+        assert after == made and {rel: (repo / rel).read_bytes() for rel in want} == before
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("bisect.gallop installed")

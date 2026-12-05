@@ -46,7 +46,7 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str = "") -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     write_json(repo / ".obsidian/app.json", {
         "useMarkdownLinks": True, "newLinkFormat": "relative", "alwaysUpdateLinks": True,
         "newFileLocation": "folder", "newFileFolderPath": new_notes, "showUnsupportedFiles": False,
@@ -74,7 +74,48 @@ def install(repo: Path, templates: str, new_notes: str, hide: list, purpose: str
     settings_merge.allow_new(repo, [".obsidian/*", "VAULT.md"], "obsidian.base")
 
 
+
+def _snap(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(Path(root).rglob("*")) if p.is_file()}
+
+
+def _refused(call, t):
+    try:
+        call(Path(t) / "ghost")
+        raise AssertionError("a path that is no folder was not refused")
+    except SystemExit as e:
+        assert str(e).startswith("REFUSED"), e
+    assert not any(Path(t).iterdir()), "a refused install made something"
+
+def _hooks(repo):
+    import json
+    hooks = json.loads((Path(repo) / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    return {k: sum(len(g["hooks"]) for g in v) for k, v in hooks.items()}
+
+
+def selftest() -> int:
+    import tempfile
+    want = sorted([".claude/hooks/vault_about.py", ".claude/settings.json", ".gitignore", ".obsidian/app.json",
+                   ".obsidian/core-plugins.json", ".obsidian/templates.json", "VAULT.md", "config/allowed-new.txt"])
+    with tempfile.TemporaryDirectory() as t:
+        _refused(lambda r: install(r, "tpl", "notes", []), t)
+        repo = Path(t) / "repo"
+        repo.mkdir()
+        install(repo, "tpl", "notes", ["secret"], "A test vault.")
+        first = _snap(repo)
+        assert sorted(first) == want, sorted(first)
+        assert (repo / ".claude/hooks/vault_about.py").read_bytes() == (HERE / "vault_about.py").read_bytes()
+        assert _hooks(repo) == {"SessionStart": 1}, _hooks(repo)
+        assert (repo / "notes").is_dir() and b"A test vault." in first["VAULT.md"]
+        install(repo, "tpl", "notes", ["secret"], "A test vault.")
+        assert _snap(repo) == first, "the second run changed something"
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--templates", required=True)

@@ -70,6 +70,11 @@ def selftest() -> int:
     for wanted in ("fields must be", "asks is empty", "used twice", "names a feeling"):
         problems += [] if wanted in report else [f"bad wave missed: {wanted}"]
     problems += [] if next_id(good) == "002" else ["next id wrong"]
+    card = "### {} `c.{}`\n- asks: a\n- runs: b\n- costs: c\n- rests on: d\n- floor: e\n- dies if: f\n"
+    jump = lint(card.format("001", "a") + card.format("003", "b"))
+    problems += [] if jump == ["WARN: card 003 `c.b`: id jumps from 001"] else [f"id jump not warned: {jump}"]
+    step = lint(card.format("001", "a") + card.format("002", "b"))
+    problems += [] if step == [] else [f"consecutive ids flagged: {step}"]
     print("\n".join(problems) or "selftest: ok")
     return 1 if problems else 0
 

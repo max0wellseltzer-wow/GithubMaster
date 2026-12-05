@@ -84,7 +84,8 @@ if __name__ == "__main__":
         if "--start" in sys.argv:
             print(start())
         else:
-            there = elsewhere(json.load(sys.stdin))
+            event = json.load(sys.stdin)
+            there = elsewhere(event if isinstance(event, dict) else {})
             if there:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
                       f"graph.repos: another repo already defines what this new file defines: {there}. Read it first. "

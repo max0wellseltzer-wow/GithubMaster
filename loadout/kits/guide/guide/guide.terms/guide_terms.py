@@ -33,7 +33,7 @@ def terms(top: Path) -> dict:
         return cached.get("terms", {})
     found, inside = {}, False
     for line in readme.read_text(encoding="utf-8", errors="replace").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
         if line.lstrip().startswith("|") and len(cells) >= 2:
             if [c.lower() for c in cells[:2]] == ["word", "means"]:
                 inside = True
@@ -55,10 +55,11 @@ def reply(ev: dict) -> dict | None:
 def selftest() -> int:
     top = kit.sandbox()
     (top / "README.md").write_text("# t\n\n| Word | Means |\n|---|---|\n| piece | one thing added |\n"
-                                   "| Island | a file nothing uses |\n\n| Other | x |\n|---|---|\n| zed | no |\n", encoding="utf-8")
+                                   "| Island | a file nothing uses |\n| pipe | x \\| y |\n\n| Other | x |\n|---|---|\n| zed | no |\n", encoding="utf-8")
     ask = lambda p: ((reply({"prompt": p, "cwd": str(top)}) or {}).get("hookSpecificOutput", {})).get("additionalContext", "")
     bad = ["definition missing"] * ("[guide.terms] piece: one thing added" not in ask("Add a PIECE"))
     bad += ["second word missing"] * ("island: " in ask("island and piece").lower() and "Island: a file" not in ask("island"))
+    bad += ["escaped pipe split"] * ("pipe: x | y" not in ask("the pipe"))
     bad += ["partial word matched"] * bool(ask("pieces everywhere"))
     bad += ["other table read"] * bool(ask("zed"))
     bad += ["cache not kept"] * (kit.load(top, STATE).get("terms", {}).get("piece") != "one thing added")

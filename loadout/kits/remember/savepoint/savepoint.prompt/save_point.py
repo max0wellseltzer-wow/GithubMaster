@@ -167,6 +167,7 @@ def main(argv: list[str]) -> int:
     elif not argv:                                           # the hook: never in the way of a prompt
         try:
             told = json.loads(sys.stdin.read() or "{}")
+            told = told if isinstance(told, dict) else {}
             take(Path(told.get("cwd") or "."), f"{time.strftime('%m-%d %H:%M')} {told.get('prompt') or ''}")
         except Exception:
             pass

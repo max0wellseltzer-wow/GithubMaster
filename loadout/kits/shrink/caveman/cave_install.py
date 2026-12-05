@@ -42,16 +42,33 @@ def selftest(event: str, name: str) -> int:
         bad.append("an unknown style was accepted")
     except SystemExit:
         pass
+    try:
+        install(repo / "no_such_folder", event)
+        bad.append("a non-folder was accepted")
+    except SystemExit as refused:
+        bad += ["a non-folder was not REFUSED"] * ("REFUSED" not in str(refused))
     install(repo, event, "terse")
     install(repo, event, "terse")
     settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    groups = settings["hooks"][EVENTS[event]]
+    literal = {"--start": "SessionStart", "--prompt": "UserPromptSubmit", "--sub": "SubagentStart", "--later": "UserPromptSubmit"}[event]
+    groups = settings["hooks"].get(literal, [])
+    bad += [f"the hook is not under {literal}"] * (not groups)
     bad += ["installed twice, the hook is there twice"] * (len(groups) != 1)
     bad += ["the style is not in the env"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
-    probe = {"--start": {}, "--prompt": {"prompt": "why does it cost more?"}, "--sub": {}, "--later": {}}[event]
+    log = repo / "log.jsonl"
+    log.write_text('{"type":"user","message":{"content":"hi"}}\n' * 3, encoding="utf-8")
+    probe = {"--start": {}, "--prompt": {"prompt": "why does it cost more?"}, "--sub": {},
+             "--later": {"session_id": "selftest", "transcript_path": str(log)}}[event]
+    expect = {"--start": "Reply style", "--prompt": "Reply terse", "--sub": "Report style", "--later": "Reply style"}[event]
     said = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "cave_line.py"), event],
                           input=json.dumps(probe), capture_output=True, text=True, encoding="utf-8").stdout
-    bad += ["the installed hook says nothing"] * (not said.strip() and event != "--later")
+    bad += ["the installed hook says nothing"] * (not said.strip())
+    try:
+        out = json.loads(said)["hookSpecificOutput"]
+        bad += [f"the hook output is not {expect!r} for {literal}: {out!r:.80}"] * (
+            expect not in out["additionalContext"] or out["hookEventName"] != literal)
+    except (ValueError, KeyError, TypeError):
+        bad.append(f"the hook output is not the hook JSON: {said!r:.80}")
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "cave_line.py"), "--selftest"], capture_output=True).returncode
     for item in bad:

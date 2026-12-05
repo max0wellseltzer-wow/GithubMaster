@@ -132,7 +132,10 @@ def apply(repo: Path) -> list:
     done = []
     for name, kind, held, what, receipt, act in report(repo):
         if not held and act:
-            act(repo)
+            try:
+                act(repo)
+            except ValueError:      # a malformed settings.json: left as it is, not blessed, never a crash
+                continue
             done.append(name)
     return done
 
@@ -160,6 +163,25 @@ def selftest() -> int:
         bad += ["a deny rule already there was lost"] * ("Artifact" not in s["permissions"]["deny"])
         bad += ["an env value the repo owns was lost"] * (s["env"].get("GHM_OWNER") != "Max")
         bad += ["a second apply changed something"] * (apply(r) != [])
+        bad += ["env.CLAUDE_CODE_DISABLE_THINKING (blessed away by thinking.kept, by design) is still set"] * ("CLAUDE_CODE_DISABLE_THINKING" in s["env"])
+    with tempfile.TemporaryDirectory() as t:
+        r = Path(t)
+        (r / ".claude").mkdir()
+        (r / ".claude/settings.json").write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]}, "model": "x"}))
+        apply(r)
+        s = shared(r)
+        bad += ["permissions.allow did not survive apply"] * (s.get("permissions", {}).get("allow") != ["Bash(ls)"])
+        bad += ["an unrelated top key did not survive apply"] * (s.get("model") != "x")
+    for content in (None, "{bad", ""):
+        with tempfile.TemporaryDirectory() as t:
+            r = Path(t)
+            (r / ".claude").mkdir()
+            if content is not None:
+                (r / ".claude/settings.json").write_text(content)
+            try:
+                apply(r)
+            except Exception as error:
+                bad += [f"apply crashed on settings.json={content!r}: {type(error).__name__}"]
     for b in bad:
         print("  " + b)
     print("BLESS FAILED" if bad else f"BLESS OK ({len(BLESSINGS)} blessings; apply holds them, keeps the repo's own, idempotent)")

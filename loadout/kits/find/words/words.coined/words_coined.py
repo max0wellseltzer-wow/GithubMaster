@@ -57,17 +57,18 @@ def coined(top: Path) -> list:
 
 def selftest() -> int:
     top = kit.sandbox()
-    (top / "README.md").write_text("# T\n\n## Words\n\n| word | means |\n|---|---|\n| `kit` | a thing |\n"
+    (top / "README.md").write_text("# T\n\n## Words\n\n| word | means |\n|---|---|\n| `kit` | a thing |\n| `Mixed` | cased |\n"
                                    "\n## Other\n\n| `stray` | x |\n", encoding="utf-8")
-    for i in range(3):
-        (top / f"p{i}.md").write_text("uses `kit` and `gizmo` and `abc.def` and `x.py` and `rare`\n" * (i + 1),
+    for i in range(4):
+        (top / f"p{i}.md").write_text("`alpha`\n" + ("uses `kit` `Mixed` `gizmo` `abc.def` `x.py` `stray`\n" * (i + 1) + ("`rare`\n" * (i == 0)) if i < 3 else ""),
                                       encoding="utf-8")
-    (top / "p0.md").write_text("`gizmo` `abc.def` `x.py` `kit` `stray`\n", encoding="utf-8")
     kit.git(top, "add", ".")
     got = dict((t, n) for n, t in coined(top))
     bad = ["gizmo missing or wrong count"] * (got.get("gizmo") != 3) + ["abc.def missing"] * ("abc.def" not in got)
     bad += ["defined word listed"] * ("kit" in got) + ["file name listed"] * ("x.py" in got)
     bad += ["rare word listed"] * ("rare" in got)
+    bad += [f"order wrong: {coined(top)}"] * (coined(top) != [(4, "alpha"), (4, "stray"), (3, "abc.def"), (3, "gizmo")])
+    bad += ["mixed-case defined word listed"] * ("Mixed" in got)
     return kit.report("WORDS COINED", bad)
 
 

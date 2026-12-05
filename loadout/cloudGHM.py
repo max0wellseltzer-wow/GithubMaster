@@ -291,6 +291,9 @@ def selftest() -> int:
         todo = [("one", lambda: seen.append(json.loads((repo / ".git" / RECEIPT).read_text(encoding="utf-8")).get("cut"))), ("two", ["git", "--version"])]
         run(repo, todo=todo, root=repo)
         bad += ["while a step runs, the receipt does not name it as the one a cut would land in"] * (seen != ["one"])
+        run(repo, todo=[("bad step", ["git", "no-such-subcommand-xyz"]), ("good step", ["git", "--version"])], root=repo)
+        got = json.loads((repo / ".git" / RECEIPT).read_text(encoding="utf-8")).get("failed")
+        bad += [f"a step that exited non-zero was not counted failed (receipt failed={got})"] * (got != ["bad step"])
         bad += ["a setup that ran to its end still names a cut step"] * ("cut" in json.loads((repo / ".git" / RECEIPT).read_text(encoding="utf-8")))
     for line in bad:
         print("  " + line, file=sys.stderr)

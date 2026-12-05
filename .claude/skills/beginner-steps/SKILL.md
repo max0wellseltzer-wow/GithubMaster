@@ -1,6 +1,6 @@
 ---
 name: beginner-steps
-description: Answer a "how do I..." question about a computer task (copy and paste, open a program, find a file, change a setting, install something, use a shortcut) with numbered click-by-click steps that someone who has never done it can follow, in the FIRST reply. Check the person's real setup quietly first (for a program that is open, its live window list via live_windows.py), then show steps rather than the investigation. Ships a lint that flags a draft with no numbered steps, insider text (registry keys, hex values, flags), too many alternatives, crammed steps or no "if it does not work" line. Use this whenever Max or anyone asks how to do an everyday thing on their PC, says "explain like I don't know how", "step by step", "walk me through", "it's not working", or sounds frustrated with an earlier how-to answer - even when the question is short or casual (e.g. "/btw how do I copy"). Pairs with terminal-copy-paste, plain-terms and read-as-human.
+description: Answer a "how do I..." PC question (copy and paste, open a program, find a file, change a setting, install, shortcut) with numbered click-by-click steps in the FIRST reply. Use for "step by step", "walk me through", "not working".
 ---
 
 # beginner-steps

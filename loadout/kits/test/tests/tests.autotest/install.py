@@ -75,6 +75,11 @@ def selftest() -> int:
     install(repo)
     hooks = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
     bad += ["the hook was added twice"] * (json.dumps(hooks).count("tests_hook.py") != 1)
+    entry = hooks[0] if len(hooks) == 1 else {}
+    bad += ["matcher is not Edit|Write|MultiEdit"] * (entry.get("matcher") != "Edit|Write|MultiEdit")
+    cmds = [h.get("command") for h in entry.get("hooks", [])]
+    bad += ["command text or --edit flag wrong"] * (cmds != ['python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/tests_hook.py" --edit'])
+    bad += ["hook type is not command"] * ([h.get("type") for h in entry.get("hooks", [])] != ["command"])
     bad += ["an edit to a non-.py file ran the tests"] * bool(fire(repo, "--edit", {"tool_input": {"file_path": "a.md"}}))
     said = fire(repo, "--edit", {"tool_input": {"file_path": str(repo / "shop/price.py")}})
     if importlib.util.find_spec("pytest") is None:

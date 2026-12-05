@@ -1,6 +1,6 @@
 ---
 name: decision-menu
-description: Whenever Max has to decide or do something - a list of his decisions, open items, "things only you can do", a NEEDS_MAX list, choices between options - write it as a decision menu - one block per item with what it means (one plain sentence), what he actually does (the reply, or the click and WHERE), whether he can do it NOW, LATER (when and why) or it is DONE, and the recommended default - ending with ONE reply line that answers everything doable now. menu_lint.py fails a draft that lacks any of these. Use this before sending Max any list of decisions or tasks, after max-inbox harvests them, when he asks "what do I need to do", "which can I do now", "explain my decisions", "how would I actually do that", or sounds frustrated with a list of commands. Companion to max-inbox (harvest; its walkthrough_check.py for click-level steps), beginner-steps and plain-terms.
+description: "Write anything Max must decide or do (decisions, open items, NEEDS_MAX, choices) as a decision menu: per item meaning, action, NOW/LATER/DONE, default, one reply line; menu_lint.py checks. Use before sending Max a task list, \"what do I need to do\"."
 ---
 
 # decision-menu

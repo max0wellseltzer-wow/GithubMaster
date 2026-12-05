@@ -56,6 +56,15 @@ def selftest() -> int:
             why = (said or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
             bad += [f"missed {want}"] * (want not in why)
             bad += [f"echoed {want}"] * (text in why)
+    edge = {"AWS access key": ("AKIA", "A", 16), "GitHub token": ("ghp_", "a", 20), "GitHub token pat": ("github_pat_", "a", 20),
+            "Slack token": ("xoxb-", "1", 10), "Anthropic key": ("sk-ant-", "a", 10), "OpenAI-style key": ("sk-", "a", 32)}
+    for want, (pre, ch, n) in edge.items():
+        hit, miss = pre + ch * n, pre + ch * (n - 1)
+        bad += [f"missed at minimum {want}"] * (reply({"tool_input": {"content": hit}}) is None)
+        bad += [f"flagged below minimum {want}"] * (reply({"tool_input": {"content": miss}}) is not None)
+    secret = "ghp_" + "a" * 36
+    bad += ["flagged a secret only in old_string"] * (reply({"tool_input": {"old_string": secret, "new_string": "x"}}) is not None)
+    bad += ["missed a secret in a later edit"] * (reply({"tool_input": {"edits": [{"new_string": "x"}, {"new_string": "y"}, {"new_string": secret}]}}) is None)
     for ok in ("API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123"):
         bad += [f"flagged {ok}"] * (reply({"tool_input": {"content": ok}}) is not None)
     bad += ["spoke on no input"] * (reply({}) is not None)

@@ -155,6 +155,17 @@ def selftest() -> int:
     bad += ["empty list not said"] * ("nothing is waiting" not in str(say("what's left for me")))
     bad += ["session start spoke with nothing open"] * (start("s3") is not None)
     bad += ["no transcript raised"] * (reply({"cwd": str(top), "hook_event_name": "Stop"}) is not None)
+    many = kit.sandbox()
+    mev = {"cwd": str(many), "session_id": "m0"}
+    reply({**mev, "hook_event_name": "Stop", "last_assistant_message": "\n\n".join(f"👉 YOU: job {n}" for n in range(SHOWN + 3))})
+    shown = str(reply({**mev, "hook_event_name": "SessionStart"}))
+    bad += ["more than SHOWN open: no 'and 3 more'"] * ("and 3 more" not in shown)
+    bad += ["more than SHOWN open: not capped"] * ("job 4" not in shown or "job 5" in shown)
+    for n in range(25):
+        reply({**mev, "hook_event_name": "SessionStart", "session_id": f"x{n}"})
+    bad += ["shown sessions not capped at 20"] * (len(kit.load(many, STATE)["shown"]) != 20)
+    got = str(reply({**mev, "hook_event_name": "UserPromptSubmit", "prompt": "DONE ALL"}))
+    bad += ["uppercase DONE ALL not ticked"] * (f"{SHOWN + 3} still open" in got or "0 still open" not in got)
     return kit.report("OWNER.TODO", bad)
 
 

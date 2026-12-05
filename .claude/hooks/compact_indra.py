@@ -25,6 +25,19 @@ Drop: what was tried and dropped with no decision, tool output that can be run a
 def selftest() -> int:
     bad = [f"the form does not name {layer}" for layer in ("L0:", "L1:", "L2:", "index:") if layer not in FORM]
     bad += ["the form is over 900 bytes: it is read at every compaction"] * (len(FORM.encode()) > 900)
+    import io
+    import runpy
+    import contextlib
+    buf, argv = io.StringIO(), sys.argv
+    try:
+        sys.argv = [argv[0]]
+        with contextlib.redirect_stdout(buf):
+            runpy.run_path(__file__, run_name="__main__")
+    finally:
+        sys.argv = argv
+    bad += ["the hook did not print exactly FORM"] * (buf.getvalue() != FORM + "\n")
+    bad += ["the hook lost the reason line"] * ("Every decision keeps its reason" not in " ".join(buf.getvalue().split()))
+    bad += ["the hook lost the Drop: line"] * ("\nDrop:" not in buf.getvalue())
     for line in bad:
         print("  " + line)
     print("COMPACT INDRA FAILED" if bad else f"COMPACT INDRA OK ({len(FORM.encode())} bytes)")

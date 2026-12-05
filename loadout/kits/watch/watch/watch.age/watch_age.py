@@ -45,6 +45,16 @@ def selftest() -> int:
     bad = ["oldest folder wrong"] * ("oldest: old" not in text)
     bad += ["youngest folder wrong"] * ("youngest: old" in text)
     bad += ["old folder not years old"] * (ages(top)["old"][0] < 365 * 4)
+    lines = text.splitlines()
+    epoch = int(kit.git(top, "log", "-1", "--format=%at", "--", "old/a.py").strip())
+    old_d = round((time.time() - epoch) / 86400)
+    bad += ["old row not exact"] * (not any(l.startswith("  old: ") and l.split(": ")[1] == f"{old_d} / {old_d} / 10" for l in lines))
+    bad += ["new row not exact"] * ("  new: 0 / 0 / 10" not in lines)
+    bad += ["header wrong"] * ("  folder: median days / oldest days / lines (sampled)" not in lines
+                              or not lines[0].endswith(f"; oldest: old (median {old_d}d)") or not lines[0].startswith("[watch.age] youngest: "))
+    bad += ["age math wrong"] * (abs(ages(top)["old"][0] - (time.time() - epoch) / 86400) > 0.01)
+    many = render({f"d{i:02d}": [float(i)] * 2 for i in range(25)})
+    bad += ["rows not capped at 20"] * (len(many.splitlines()) != 22 or "d19:" not in many or "d20:" in many)
     bad += ["empty not said"] * ("no tracked" not in render({}))
     return kit.report("WATCH AGE", bad)
 

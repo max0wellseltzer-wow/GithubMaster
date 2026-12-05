@@ -68,6 +68,13 @@ def selftest() -> int:
                                                                               "Dropped refs/stash@{0} (0123abcd)")))
     bad += ["rm -rf not named"] * ("cannot bring back" not in said(ev("rm -rf build")))
     bad += ["checkout -- not named"] * ("cannot bring back" not in said(ev("git checkout -- a.py")))
+    for cmd in ("git rebase main", "git commit --amend -m x", "git rebase -i HEAD~2"):
+        bad += [f"{cmd}: no way back to {second}"] * (f"git reset --hard {second}" not in said(ev(cmd)))
+    for cmd in ("git restore a.py", "git clean -fd", "rm -fr build"):
+        bad += [f"{cmd} not named gone"] * ("cannot bring back" not in said(ev(cmd)))
+    one = kit.sandbox()      # one reflog entry: HEAD@{1} does not exist, so no empty reset command
+    bad += ["amend with no HEAD@{1} gave an empty sha"] * (said({"cwd": str(one), "tool_input": {
+        "command": "git commit --amend"}, "tool_response": {"stdout": ""}}) != "")
     bad += ["spoke on ls"] * (reply(ev("ls -la")) is not None)
     bad += ["spoke on no command"] * (reply({"cwd": str(top)}) is not None)
     return kit.report("RESCUE.REFLOG", bad)

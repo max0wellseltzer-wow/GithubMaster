@@ -103,6 +103,13 @@ def selftest() -> int:
     lines = [x for x in exclude.splitlines() if x.strip()]
     bad += ["the exclude file holds a line twice"] * (len(lines) != len(set(lines)))
     bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
+    marked = exclude.splitlines()
+    bad += ["no blank line before the mark"] * (marked.index(MARK) > 0 and marked[marked.index(MARK) - 1].strip() != "")
+    (top / ".claude" / "my file.log").write_text("{}\n", encoding="utf-8")
+    os.environ["GHM_HOOKFILES"] = "my file.log"
+    said = reply(ev("SessionStart"))
+    os.environ.pop("GHM_HOOKFILES")
+    bad += ["a file name with a space was not kept out"] * ("/.claude/my file.log" not in (top / ".git" / "info" / "exclude").read_text(encoding="utf-8"))
     bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
     return kit.report("SWEEP HOOKFILES", bad)
 

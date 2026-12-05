@@ -241,7 +241,9 @@ if __name__ == "__main__":
             print(f"{cost / 1e6:6.2f}M  {' '.join(text.split())[:110]}")
         sys.exit(0)
     try:
-        said = reply(json.loads(sys.stdin.read() or "{}"), threshold)
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        said = reply(event, threshold)
         if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(said)

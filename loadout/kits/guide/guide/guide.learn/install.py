@@ -49,6 +49,13 @@ def install(repo: Path) -> Path:
 def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
+    ghost = repo / "no-such-folder"
+    try:
+        install(ghost)
+        bad.append("a path that is no folder was not refused")
+    except SystemExit as refusal:
+        bad += ["the refusal does not say REFUSED"] * ("REFUSED" not in str(refusal))
+    bad += ["a refused path was made anyway"] * ghost.exists()
     install(repo)
     target = install(repo)                               # twice: one skill, the same bytes
     made = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
