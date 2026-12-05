@@ -1,0 +1,31 @@
+# One recipe per block. `when` = trigger words (the prompt must hit 2 or more). `do` = the steps, `check` = how to know it is right.
+# Edit here, then re-run install.py. Keep each recipe under 450 bytes of do/check lines.
+[fix-bug]
+when: fix bug failing fails error traceback test tests broken crash exception regression
+do: reproduce with ONE command > grep the error text > read 40 lines around the hit > one edit > rerun only that test once
+check: say it passes only if a test ran after the last edit
+
+[find-code]
+when: where locate which file function class defined called caller imports
+do: ask the code graph or fractal.py find first > ONE Grep -n message with every pattern > Read only offset/limit around hits
+check: name file:line for each claim
+
+[edit-many]
+when: rename replace update across files refactor everywhere occurrences
+do: ONE Grep -n with all patterns > ONE message with all edits > run tests once > fix only what failed, never re-read a region already seen
+check: grep the old name again, 0 hits left
+
+[read-big]
+when: summarize summarise overview understand review audit walkthrough architecture
+do: Grep headings first > Read offset/limit under 80 lines > never Read a whole big file
+check: every claim cites a line you read
+
+[resume-long]
+when: resume handoff compact previous earlier session picking
+do: read the state packet or newest handoff first > list what is done and open > continue the open item only
+check: do not redo finished work
+
+[verify-done]
+when: done finished complete verify verified confirm double-check ready ship
+do: list every item asked > check each by file:line or a command run after the last edit
+check: a miss is fixed, not reported as done

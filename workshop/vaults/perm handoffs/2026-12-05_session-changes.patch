@@ -1,0 +1,426 @@
+diff --git a/.claude/preset.md b/.claude/preset.md
+index 54743564..e9e256d5 100644
+--- a/.claude/preset.md
++++ b/.claude/preset.md
+@@ -1,11 +1,11 @@
+-PRESET sure-quality (lean-long + quality)
++PRESET lean-long (slow ok, usage not)
++TOLL = billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.
+ 1. Locate: `fractal.py find`, then `open`; read line ranges only.
+ 2. Batch independent calls in one message.
+ 3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read "<q>"`.
+ 4. Tests `pytest -q`: a failure is cut to evidence; grep it, don't rerun.
+-5. New task: /clear. No model/effort switch mid-task.
++5. New task: /clear (the packet restores). No model/effort switch mid-task.
+ 6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.
+-7. Claim only what a line you read or a command you ran shows; else say NOT IN CONTEXT or not run.
+-8. Before End: check every asked item by file:line or a command run after the last edit. A miss: fix it, don't report it.
+-9. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.
+-10. End: RESULT / FILES / OPEN.
++7. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.
++8. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.
++9. End: RESULT / FILES / OPEN.
+diff --git a/.claude/preset.txt b/.claude/preset.txt
+index 74a0c5af..e967aa7a 100644
+--- a/.claude/preset.txt
++++ b/.claude/preset.txt
+@@ -1,3 +1,3 @@
+-sure-quality
++lean-long
+ ["BASH_MAX_OUTPUT_LENGTH", "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS", "MAX_MCP_OUTPUT_TOKENS", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_EFFORT", "ENABLE_TOOL_SEARCH", "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS", "CLAUDE_CODE_GOAL_CHECKIN_MINUTES", "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION"]
+ ["promptCacheTtl", "outputStyle", "autoMemoryEnabled", "awaySummaryEnabled", "skillListingBudgetFraction", "skillListingMaxDescChars"]
+diff --git a/CONSTITUTION.md b/CONSTITUTION.md
+index 249b102a..379c59e8 100644
+--- a/CONSTITUTION.md
++++ b/CONSTITUTION.md
+@@ -171,7 +171,7 @@ The pieces serve the person using them. When a rule of a piece and what Max said
+ correction replaces what it corrects.
+ 
+ - told `apps/caveman-plugin/skills/caveman/SKILL.md` `Max's own words`: the order of who wins, second only to safety and truth.
+-- told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 9.
++- told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 8.
+ - checked `workshop/bench/heardGHM.py` `heard_report`: each row of `loadout/practices/README.md` has a line in `holders.txt` naming the file and name that hold it, or `none`; a renamed or deleted holder is a fault.
+ - promised: 6 of the 10 practice rows are words only (`none`): no code holds them yet; and the links are a session's reading, not yet read by Max.
+ 
+diff --git a/loadout/presets/archive/use/lean-talk.json b/loadout/presets/archive/use/lean-talk.json
+index ff8240cf..060342f6 100644
+--- a/loadout/presets/archive/use/lean-talk.json
++++ b/loadout/presets/archive/use/lean-talk.json
+@@ -56,15 +56,17 @@
+     "plugins.on": "ticket 22-E2 (third-party caveman): the rule write costs more on reply 1 and less on every reply after; wins from about reply 3. caveman@githubmaster (2026-11-29) gives its full rules once at a start and one line per prompt; not measured on the bench yet"
+   },
+   "workflow": [
+-    "PRESET lean-talk (lean-long + caveman; more usage is not allowed)",
+-    "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
+-    "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
+-    "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
++    "PRESET lean-talk (lean-long + caveman)",
++    "TOLL = billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
++    "1. Locate: `fractal.py find`, then `open`; read line ranges only.",
++    "2. Batch independent calls in one message.",
+     "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
+-    "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
+-    "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
+-    "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
+-    "7. End: three lines (RESULT / FILES / OPEN)."
++    "4. Tests `pytest -q`: a failure is cut to evidence; grep it, don't rerun.",
++    "5. New task: /clear (the packet restores). No model/effort switch mid-task.",
++    "6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.",
++    "7. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.",
++    "8. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
++    "9. End: RESULT / FILES / OPEN."
+   ],
+   "outside": [
+     {
+diff --git a/loadout/presets/use/lean-long.json b/loadout/presets/use/lean-long.json
+index 4828d7f7..d8a45572 100644
+--- a/loadout/presets/use/lean-long.json
++++ b/loadout/presets/use/lean-long.json
+@@ -53,15 +53,17 @@
+     "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
+   },
+   "workflow": [
+-    "PRESET lean-long (whole; slower is allowed, more usage is not)",
+-    "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
+-    "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
+-    "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
++    "PRESET lean-long (slow ok, usage not)",
++    "TOLL = billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
++    "1. Locate: `fractal.py find`, then `open`; read line ranges only.",
++    "2. Batch independent calls in one message.",
+     "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
+-    "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
+-    "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
+-    "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
+-    "7. End: three lines (RESULT / FILES / OPEN)."
++    "4. Tests `pytest -q`: a failure is cut to evidence; grep it, don't rerun.",
++    "5. New task: /clear (the packet restores). No model/effort switch mid-task.",
++    "6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.",
++    "7. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.",
++    "8. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
++    "9. End: RESULT / FILES / OPEN."
+   ],
+   "outside": [
+     {
+diff --git a/loadout/presets/use/lean-short.json b/loadout/presets/use/lean-short.json
+index 96edaf82..3f8137ad 100644
+--- a/loadout/presets/use/lean-short.json
++++ b/loadout/presets/use/lean-short.json
+@@ -53,15 +53,17 @@
+     "promptCacheTtl": "5m, measured: a 5-minute cache write is 1.25x input, a 1-hour one 2x; with no pause over five minutes nothing is rebuilt, so the cheaper write wins (ticket 17: race-short -40% against bare, lean-long -33%; 22-23 of 25 pairings favour the 5-minute cache)"
+   },
+   "workflow": [
+-    "PRESET lean-short (whole; slower is allowed, more usage is not)",
+-    "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
+-    "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
+-    "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
++    "PRESET lean-short (slow ok, usage not)",
++    "TOLL = billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
++    "1. Locate: `fractal.py find`, then `open`; read line ranges only.",
++    "2. Batch independent calls in one message.",
+     "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
+-    "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
+-    "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
+-    "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
+-    "7. End: three lines (RESULT / FILES / OPEN)."
++    "4. Tests `pytest -q`: a failure is cut to evidence; grep it, don't rerun.",
++    "5. New task: /clear (the packet restores). No model/effort switch mid-task.",
++    "6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.",
++    "7. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.",
++    "8. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
++    "9. End: RESULT / FILES / OPEN."
+   ],
+   "outside": [
+     {
+diff --git a/loadout/kits/find/brace/brace.recipes/braces.txt b/loadout/kits/find/brace/brace.recipes/braces.txt
+new file mode 100644
+index 00000000..5e72dd7d
+--- /dev/null
++++ b/loadout/kits/find/brace/brace.recipes/braces.txt
+@@ -0,0 +1,31 @@
++# One recipe per block. `when` = trigger words (the prompt must hit 2 or more). `do` = the steps, `check` = how to know it is right.
++# Edit here, then re-run install.py. Keep each recipe under 450 bytes of do/check lines.
++[fix-bug]
++when: fix bug failing fails error traceback test tests broken crash exception regression
++do: reproduce with ONE command > grep the error text > read 40 lines around the hit > one edit > rerun only that test once
++check: say it passes only if a test ran after the last edit
++
++[find-code]
++when: where locate which file function class defined called caller imports
++do: ask the code graph or fractal.py find first > ONE Grep -n message with every pattern > Read only offset/limit around hits
++check: name file:line for each claim
++
++[edit-many]
++when: rename replace update across files refactor everywhere occurrences
++do: ONE Grep -n with all patterns > ONE message with all edits > run tests once > fix only what failed, never re-read a region already seen
++check: grep the old name again, 0 hits left
++
++[read-big]
++when: summarize summarise overview understand review audit walkthrough architecture
++do: Grep headings first > Read offset/limit under 80 lines > never Read a whole big file
++check: every claim cites a line you read
++
++[resume-long]
++when: resume handoff compact previous earlier session picking
++do: read the state packet or newest handoff first > list what is done and open > continue the open item only
++check: do not redo finished work
++
++[verify-done]
++when: done finished complete verify verified confirm double-check ready ship
++do: list every item asked > check each by file:line or a command run after the last edit
++check: a miss is fixed, not reported as done
+diff --git a/loadout/kits/find/brace/brace.recipes/brace_prompt.py b/loadout/kits/find/brace/brace.recipes/brace_prompt.py
+new file mode 100644
+index 00000000..763a26cf
+--- /dev/null
++++ b/loadout/kits/find/brace/brace.recipes/brace_prompt.py
+@@ -0,0 +1,83 @@
++"""brace_prompt - put a ready-made step recipe in front of a session, only when the prompt matches one.
++
++A UserPromptSubmit hook. Reads the prompt (JSON on stdin), scores every recipe in braces.txt (next to this
++file) by how many of its `when` words the prompt holds, and prints the best one's `do` and `check` lines when
++it holds 2 or more (words compared without a trailing s, es, ed or ing). Nothing printed (no tokens) when none match, when the prompt is under 4 words, or when
++that recipe was already shown in this session (one marker file per session in the temp folder). At most one
++recipe, at most 450 bytes. Never blocks: any error prints nothing and exits 0.
++
++    python brace_prompt.py --pick "fix the failing test"      # print what a prompt would get, no marker
++"""
++import json
++import os
++import re
++import sys
++import tempfile
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++CAP = 450
++NEED = 2
++
++
++def recipes(text):
++    out, cur = [], None
++    for line in text.splitlines():
++        line = line.strip()
++        if not line or line.startswith("#"):
++            continue
++        m = re.fullmatch(r"\[([a-z0-9-]+)\]", line)
++        if m:
++            cur = {"name": m.group(1), "when": set(), "lines": []}
++            out.append(cur)
++        elif cur is not None and line.startswith("when:"):
++            cur["when"] = {stem(w) for w in line[5:].split()}
++        elif cur is not None and line.startswith(("do:", "check:")):
++            cur["lines"].append(line)
++    return out
++
++
++def stem(word):
++    return re.sub(r"(ing|ed|es|s)$", "", word) if len(word) > 4 else word
++
++
++def pick(prompt, text):
++    words = {stem(w) for w in re.findall(r"[a-z][a-z-]+", prompt.lower())}
++    if len(words) < 4:
++        return None
++    best = max(((len(r["when"] & words), -i, r) for i, r in enumerate(recipes(text))), default=None,
++               key=lambda t: (t[0], t[1]))
++    if not best or best[0] < NEED:
++        return None
++    r = best[2]
++    body = f"[brace {r['name']}] follow unless the task says otherwise:\n" + "\n".join(r["lines"])
++    return r["name"], body.encode("utf-8")[:CAP].decode("utf-8", "ignore")
++
++
++def main():
++    text = (HERE / "braces.txt").read_text(encoding="utf-8")
++    if sys.argv[1:2] == ["--pick"]:
++        got = pick(" ".join(sys.argv[2:]), text)
++        print(got[1] if got else "")
++        return
++    data = json.loads(sys.stdin.read() or "{}")
++    got = pick(str(data.get("prompt") or ""), text)
++    if not got:
++        return
++    # one marker per session; with no session id, the parent process (the Claude Code run) stands in for it
++    sid = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("session_id") or f"ppid{os.getppid()}"))[:64]
++    folder = Path(tempfile.gettempdir()) / f"brace_prompt_{os.getuid() if hasattr(os, 'getuid') else 0}"
++    folder.mkdir(mode=0o700, exist_ok=True)
++    try:   # O_EXCL: fails if the marker exists; O_NOFOLLOW: never writes through a planted symlink
++        fd = os.open(folder / f"{sid}_{got[0]}", os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0), 0o600)
++    except OSError:
++        return
++    os.close(fd)
++    print(got[1])
++
++
++if __name__ == "__main__":
++    try:
++        main()
++    except Exception:
++        pass
+diff --git a/loadout/kits/find/brace/brace.recipes/install.py b/loadout/kits/find/brace/brace.recipes/install.py
+new file mode 100644
+index 00000000..f061c409
+--- /dev/null
++++ b/loadout/kits/find/brace/brace.recipes/install.py
+@@ -0,0 +1,80 @@
++"""Put a short step recipe in front of a session when its prompt matches one, and at no cost when none does.
++
++    python <GithubMaster>/loadout/kits/find/brace/brace.recipes/install.py <repo>
++    python install.py --selftest
++
++From the brain's fractal-memory `.brace` idea (a ready-made reasoning path for a repeat task). Copies brace_prompt.py
++and braces.txt to .claude/hooks/ and adds one UserPromptSubmit hook. It prints at most 450 bytes, once per recipe per
++session, only when a prompt holds 2 or more of a recipe's trigger words; otherwise nothing. The recipes say: batch
++the reads, edit in one message, test once, claim only what ran. braces.txt is the one file to edit; run this again to
++copy it. Stacks on anything. Safe to run again.
++"""
++
++import json
++import shutil
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
++sys.path.insert(0, str(G))
++import settings_merge  # noqa: E402
++
++HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/brace_prompt.py"'
++
++
++def install(repo: Path) -> None:
++    repo = settings_merge.repo_folder(repo).resolve()
++    dest = repo / ".claude" / "hooks"
++    dest.mkdir(parents=True, exist_ok=True)
++    for name in ("brace_prompt.py", "braces.txt"):
++        shutil.copyfile(HERE / name, dest / name)
++    settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": HOOK}]}]})
++
++
++def selftest() -> int:
++    bad, repo, checks = [], Path(tempfile.mkdtemp()), []
++    install(repo)
++    install(repo)
++    sys.path.insert(0, str(HERE))
++    import brace_prompt
++    hook = repo / ".claude" / "hooks" / "brace_prompt.py"
++    settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
++
++    def check(ok, what):
++        checks.append(what)
++        if not ok:
++            bad.append(what)
++
++    def run(prompt, sid=None):
++        data = {"prompt": prompt} if sid is None else {"prompt": prompt, "session_id": sid}
++        return subprocess.run([sys.executable, "-S", "-B", str(hook)], input=json.dumps(data),
++                              capture_output=True, text=True, timeout=20).stdout
++
++    sid = "selftest" + repo.name
++    first = run("please fix the failing test and the error in parser", sid)
++    check(json.dumps(settings).count("brace_prompt.py") == 1, "hook added exactly once after two installs")
++    check("[brace fix-bug]" in first, "fix-bug recipe shown")
++    check(len(first.rstrip("\n").encode()) <= 450, "recipe printed is 450 bytes or less")
++    check(run("fix the failing test and the error again", sid) == "", "same recipe not shown twice in one session")
++    check(run("fix error", sid + "b") == "", "prompt under 4 words gets nothing")
++    check(run("tell me a joke about cats and dogs", sid + "c") == "", "no-match prompt gets nothing")
++    check(run("please fix my cats and dogs and birds", sid + "d") == "", "one trigger word is not enough")
++    check("[brace fix-bug]" in run("these tests keep failing with an error", sid + "e"), "failing/tests match fail/test (stemming)")
++    check(run("") == "", "empty prompt and no session id prints nothing")
++    for r in brace_prompt.recipes((HERE / "braces.txt").read_text(encoding="utf-8")):
++        full = f"[brace {r['name']}] follow unless the task says otherwise:\n" + "\n".join(r["lines"])
++        check(len(full.encode()) <= 450, f"recipe {r['name']} fits 450 bytes ({len(full.encode())}): not cut mid-line")
++    for line in bad:
++        print("FAIL", line)
++    print("selftest: " + ("FAILED " + str(len(bad)) if bad else f"{len(checks)}/{len(checks)} passed"))
++    return 1 if bad else 0
++
++
++if __name__ == "__main__":
++    if sys.argv[1:] == ["--selftest"]:
++        raise SystemExit(selftest())
++    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
++    print("brace.recipes installed")
+diff --git a/loadout/presets/experiments/soup/soup-brace.json b/loadout/presets/experiments/soup/soup-brace.json
+new file mode 100644
+index 00000000..4e4fff5a
+--- /dev/null
++++ b/loadout/presets/experiments/soup/soup-brace.json
+@@ -0,0 +1,64 @@
++{
++  "name": "soup-brace",
++  "for": "Experiment 2026-12-05 (Max: a stack from the brain's principles; primordial soup = breed, then kill by falsifier). lean-long plus ONE new piece, brace.recipes (a 450-byte step recipe injected only when a prompt matches, once per session). Effort is NOT lowered. Not measured yet: it lives only if it beats lean-long on cost per RIGHT run, else it is retired.",
++  "pieces": [
++    "deny.base",
++    "tools.lean",
++    "tools.core",
++    "rtk.base",
++    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
++    "graphify.base",
++    "graphify.nomcp",
++    "fractal.base",
++    "fractal.rules",
++    "trim.pointer",
++    "packet.state",
++    "compact.window",
++    "cache.keep",
++    "compact.base",
++    "compact.indra",
++    "subagents.base",
++    "subagents.lean",
++    "run.lean",
++    "brace.recipes"
++  ],
++  "env": {
++    "BASH_MAX_OUTPUT_LENGTH": "12000",
++    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
++    "MAX_MCP_OUTPUT_TOKENS": "8000",
++    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
++    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
++    "ENABLE_TOOL_SEARCH": "true",
++    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
++    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
++    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
++  },
++  "settings": {
++    "promptCacheTtl": "1h",
++    "outputStyle": "Concise",
++    "autoMemoryEnabled": false,
++    "awaySummaryEnabled": false,
++    "skillListingBudgetFraction": 0.001,
++    "skillListingMaxDescChars": 250
++  },
++  "workflow": [
++    "PRESET soup-brace (slow ok, usage not)",
++    "TOLL = billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
++    "1. Locate: `fractal.py find`, then `open`; read line ranges only.",
++    "2. Batch independent calls in one message.",
++    "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
++    "4. Tests `pytest -q`: a failure is cut to evidence; grep it, don't rerun.",
++    "5. New task: /clear (the packet restores). No model/effort switch mid-task.",
++    "6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.",
++    "7. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.",
++    "8. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
++    "9. End: RESULT / FILES / OPEN."
++  ],
++  "outside": [
++    {
++      "needs": "hand:a conversation that must carry over",
++      "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
++    }
++  ],
++  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)"
++}
+diff --git a/loadout/stacks/brace.txt b/loadout/stacks/brace.txt
+new file mode 100644
+index 00000000..fbb51d06
+--- /dev/null
++++ b/loadout/stacks/brace.txt
+@@ -0,0 +1,4 @@
++# A short step recipe put in front of a session only when its prompt matches one (fix a bug, find code, edit many
++# files, read a big file, resume, verify done): the brain's fractal-memory .brace idea. No cost when no prompt
++# matches; one recipe of 450 bytes at most, once per session. Stacks on any stack; it adds, it removes nothing.
++kits/find/brace/brace.recipes

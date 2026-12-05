@@ -171,7 +171,7 @@ The pieces serve the person using them. When a rule of a piece and what Max said
 correction replaces what it corrects.
 
 - told `apps/caveman-plugin/skills/caveman/SKILL.md` `Max's own words`: the order of who wins, second only to safety and truth.
-- told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 9.
+- told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 8.
 - checked `workshop/bench/heardGHM.py` `heard_report`: each row of `loadout/practices/README.md` has a line in `holders.txt` naming the file and name that hold it, or `none`; a renamed or deleted holder is a fault.
 - promised: 6 of the 10 practice rows are words only (`none`): no code holds them yet; and the links are a session's reading, not yet read by Max.
 

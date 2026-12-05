@@ -1,0 +1,4 @@
+# A short step recipe put in front of a session only when its prompt matches one (fix a bug, find code, edit many
+# files, read a big file, resume, verify done): the brain's fractal-memory .brace idea. No cost when no prompt
+# matches; one recipe of 450 bytes at most, once per session. Stacks on any stack; it adds, it removes nothing.
+kits/find/brace/brace.recipes

@@ -31,8 +31,9 @@ sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed
 try:
     from hookkit import from_person  # noqa: E402  (the one rule for what a person typed)
 except ImportError:                  # a copy installed before 2026-12-04 has no hookkit beside it: as before
-    def from_person(text: str) -> str:
+    def _passthrough(text: str) -> str:
         return text
+    from_person = _passthrough
 
 HOW = re.compile(r"\bhow (do|can|could|would|should|did|does) (i|we|you|it|this)\b|\bhow to\b|\bshow me how\b|"
                  r"\bwhere (do|would|should|can)? ?(i|we) (actually )?(go|click|find|put|type|paste)\b|"
