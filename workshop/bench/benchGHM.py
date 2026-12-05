@@ -527,6 +527,8 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
             try:
                 settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+                if not isinstance(settings, dict):
+                    raise ValueError("settings.json is not a JSON object")
             except (OSError, ValueError) as error:
                 return [f"REFUSED: {repo.as_posix()} has no readable .claude/settings.json ({type(error).__name__}): no hooks to meter"]
             env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
@@ -2381,7 +2383,7 @@ def stray_selftest() -> bool:
 def meter_settings_selftest() -> bool:
     """--meter on a repo whose .claude/settings.json is missing or invalid JSON (a JSON list is not guarded): a REFUSED line, no raise."""
     ok = True
-    for body in (None, "{not json"):
+    for body in (None, "{not json", "[]", "null", "1"):
         with tempfile.TemporaryDirectory(prefix="meterset-", ignore_cleanup_errors=True) as tmp:
             repo = Path(tmp) / "r"
             (repo / ".claude").mkdir(parents=True)

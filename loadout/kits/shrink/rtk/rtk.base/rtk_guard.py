@@ -157,31 +157,69 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
+    code, out, err = reply(event)
+    if out:
+        print(out)
+    if err:
+        print(err, file=sys.stderr)
+    return code
+
+
+def reply(event) -> tuple[int, str, str]:
+    """(exit code, stdout, stderr) for one PreToolUse payload."""
     event = event if isinstance(event, dict) else {}
     ti = event.get("tool_input")
     command = str((ti if isinstance(ti, dict) else {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
-        return 0
+        return 0, "", ""
     wrapped = re.search(r"(^|[;&|]\s*)rtk\s", command)
     broken = unreadable() if wrapped else []
     if broken:                          # fail closed: a rule that cannot be read is not a rule that allows
-        print(json.dumps({"hookSpecificOutput": {
+        return 0, json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
             "permissionDecisionReason": f"{', '.join(str(b) for b in broken)} does not parse, so its deny rules "
-                                        f"cannot be checked against this rtk command. {OWNER} decides."}}))
-        return 0
+                                        f"cannot be checked against this rtk command. {OWNER} decides."}}), ""
     denied = covered(command, "deny") if wrapped else ""
     if denied:
-        print(f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that.",
-              file=sys.stderr)
-        return 2
+        return 2, "", f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that."
     asked = covered(command, "ask")
     if asked:
-        print(json.dumps({"hookSpecificOutput": {
+        return 0, json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
-            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}))
-    return 0
+            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}), ""
+    return 0, "", ""
+
+
+def selftest() -> int:
+    global rules, unreadable
+    saved = rules, unreadable
+    rules = lambda kind: ["git reset --hard*"] if kind == "deny" else []   # noqa: E731
+    unreadable = lambda: []                                                # noqa: E731
+    bad = []
+    try:
+        quiet = (0, "", "")
+        for name, ev in [("[1]", [1]), ("null", None), ('"s"', "s"), ("{}", {}),
+                         ("tool_input [1]", {"tool_name": "Bash", "tool_input": [1]}),
+                         ("tool_input x", {"tool_name": "Bash", "tool_input": "x"})]:
+            try:
+                got = reply(ev)
+            except Exception as error:
+                bad.append(f"{name} raised {type(error).__name__}")
+                continue
+            if got != quiet:
+                bad.append(f"{name} gave {got!r}")
+        got = reply({"tool_name": "Bash", "tool_input": {"command": "rtk git reset --hard"}})
+        if got[0] != 2 or "git reset --hard" not in got[2] or got[1]:
+            bad.append(f"rtk-wrapped denied command gave {got!r}")
+    finally:
+        rules, unreadable = saved
+    for line in bad:
+        print("  " + line)
+    print("RTK_GUARD FAILED" if bad else "RTK_GUARD OK")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     sys.exit(main())

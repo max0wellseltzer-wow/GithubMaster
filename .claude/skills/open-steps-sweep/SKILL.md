@@ -1,6 +1,6 @@
 ---
 name: open-steps-sweep
-description: Never let the user be the one who remembers what is left. Before you list remaining steps, say anything is done, end a long turn, or resume after a compaction, sweep the session transcript YOURSELF - every message the user typed or sent mid-turn plus your own open promises (via promise-ledger) - into a checklist where a line closes only with evidence, and `check` exits 1 while anything is open. Use this whenever the user asks "what's left", "are we done", "did you do everything I asked", "scan the transcript", "finish all old tasks", "don't move on until everything is complete", after any compaction summary, and before every final report of a multi-step session. Pairs with promise-ledger, finish-everything, max-inbox and skill-maestro.
+description: Sweep the session transcript and your open promises into a checklist that closes only with evidence; `check` exits 1 while any is open. Use on "what's left", "are we done", after compaction, and before every final report of a multi-step session.
 ---
 
 # open-steps-sweep

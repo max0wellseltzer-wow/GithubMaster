@@ -4,7 +4,7 @@
     python -S -B hygiene.py --selftest
 
 Prints one block per repo: each held item (uncommitted, stash, branch, worktree), or `clean`. Exit 1 when any
-repo holds work. The list is mergeGHM.held(), the same one the merge planner refuses on, so the two never disagree.
+repo holds work; exit 2 (ERROR line) when a path is missing or not a git repo. The list is mergeGHM.held(), the same one the merge planner refuses on, so the two never disagree.
 """
 
 from __future__ import annotations
@@ -21,6 +21,11 @@ import mergeGHM  # noqa: E402
 
 
 def block(repo: Path) -> tuple[str, int]:
+    probe = subprocess.run(["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True) \
+        if repo.is_dir() else None
+    if probe is None or probe.returncode != 0:
+        why = "path does not exist or is not a folder" if probe is None else "not a git repo"
+        return f"{repo}: ERROR unknown, {why}", 1
     held = mergeGHM.held(repo.resolve())
     if not held:
         return f"{repo}: clean", 0
@@ -72,11 +77,17 @@ def selftest() -> int:
         git("worktree", "remove", "--force", str(wt))
         git("branch", "-D", "wtb")
         checks.append(("held items gone: clean again", block(repo)[1] == 0))
-        # a path that is not a repo has no held work to see: it reports clean, exit 0 (pinned, see mergeGHM.held)
+        # a path git cannot read is UNKNOWN, never clean: ERROR line, exit 2
         with tempfile.TemporaryDirectory() as plain:
-            plain_text, plain_count = block(Path(plain))
-            checks.append(("a non-repo path reports clean", plain_count == 0 and plain_text.endswith("clean")))
-            checks.append(("a non-repo path exits 0", ran(plain).returncode == 0))
+            plain_text, _ = block(Path(plain))
+            checks.append(("a non-repo folder reports ERROR, not clean", "ERROR" in plain_text and "clean" not in plain_text))
+            plain_run = ran(plain)
+            checks.append(("a non-repo folder exits 2", plain_run.returncode == 2 and "ERROR" in plain_run.stdout))
+            gone = Path(plain) / "nope"
+            gone_run = ran(gone)
+            checks.append(("a missing path exits 2 with ERROR", gone_run.returncode == 2 and "ERROR" in gone_run.stdout
+                           and "clean" not in gone_run.stdout))
+        checks.append(("a real clean repo still reports clean", block(repo)[0].endswith("clean") and ran(repo).returncode == 0))
         bad = [name for name, ok in checks if not ok]
         print("selftest:", "PASS" if not bad else "FAIL " + ", ".join(bad))
         return 1 if bad else 0
@@ -94,6 +105,8 @@ def main() -> int:
         texts.append(text)
         total += count
     print("\n".join(texts))
+    if any(": ERROR " in t for t in texts):
+        return 2
     return 1 if total else 0
 
 

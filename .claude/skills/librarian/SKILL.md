@@ -1,6 +1,6 @@
 ---
 name: librarian
-description: Finds one of Max's ~2,500 custom skills (kept in skill-library/, not installed) or one of ~8,400 found on the internet (skills-extras/found/, marked [found], reverse engineer only). Run find.py with the task's words, then Read and follow the SKILL.md it names. Use when Max names a skill or asks for one. Often used: autotrade-start, land-a-change, mailbox-post, guard-respect, decision-menu, finish-everything, open-steps-sweep, beginner-steps, skill-maestro.
+description: Finds one of Max's ~2,500 custom skills (skill-library/, not installed) or ~8,400 found ones (skills-extras/found/). Run find.py with the task words, then Read the SKILL.md it names. Use when Max names or asks for a skill.
 ---
 
 # Librarian
