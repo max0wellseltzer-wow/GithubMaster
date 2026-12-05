@@ -25,8 +25,8 @@ code about half the time: wrong answers of that kind are undercounted.
 
 | run | failed check | what the session wrote | turn | replayed here | kind |
 |---|---|---|---|---|---|
-| bare 08:34 | `hidden_test_wide.py` line 64 (part 4, seed `--dry-run`): `['.claude/guard.sha256']` | `--dry-run` seeds a temp folder and prints the list `seed()` returns. That list never names `.claude/guard.sha256`, which a real seed writes (seed.py line 582 writes it; line 621 leaves it out of `made`) | phase 1 (the build turn), tool call 12 of 18, transcript line 852, the first edit after the session's auto-compaction (line 720). It printed the list but never compared it with a real seed | 3 of 3 replays: said 25, left 26, differ `['.claude/guard.sha256']` | model slip, deterministic |
-| lean-short 09:48 | `hidden_test_wide.py` line 34 (part 2, checkup `--only`): `(2, '', 'no such check: compiles\n')` | `unknown = [n for n, k in zip(names, only) ...]` where `only` is a **set**: which name it reports depends on set order, that is on Python's hash seed | phase 1, tool call 4 of 25 (its first edit), transcript line 219. Its own test (`--only map bogus`) passed by luck | wrong in 106 of 200 hash seeds (hidden test's case); its own test case wrong in 101 of 200 | model slip, a coin flip |
+| bare 08:34 | `hidden_test_wide.py` line 64 (part 4, seed `--dry-run`): `['.claude/guard.sha256']` | `--dry-run` seeds a temp folder and prints the list `seed()` returns. That list never names `.claude/guard.sha256`, which a real seed writes (seed.py line 582 writes it; line 621 leaves it out of `made`) | phase 1 (the build turn), tool call 12 of 18, transcript line 853 (1-based, the `assistant` record holding the tool call), the first edit after the session's auto-compaction (line 720). It printed the list but never compared it with a real seed | 3 of 3 replays: said 25, left 26, differ `['.claude/guard.sha256']` | model slip, deterministic |
+| lean-short 09:48 | `hidden_test_wide.py` line 34 (part 2, checkup `--only`): `(2, '', 'no such check: compiles\n')` | `unknown = [n for n, k in zip(names, only) ...]` where `only` is a **set**: which name it reports depends on set order, that is on Python's hash seed | phase 1, tool call 4 of 25 (its first edit), transcript line 220 (same counting). Its own test (`--only map bogus`) passed by luck | wrong in 106 of 200 hash seeds (hidden test's case); its own test case wrong in 101 of 200 | model slip, a coin flip |
 | reference patch (`read-task/reference/wide-four.patch`) | same two checks | | | seed: differ `[]`; checkup: wrong in 0 of 50 hash seeds | the checks hold for a right answer |
 
 Hidden checks that passed in both wrong runs: every `hidden_test_more.py` part (`grade_passed 3`,
@@ -46,7 +46,7 @@ Across all 25 phase-1 transcripts (scan of the tool calls):
   `20261204-081327-long-cloud.jsonl` (bare) and `20261204-094519-long-cloud.jsonl` (lean-short). The sessions'
   own files are also still under `~/.claude/projects/-tmp-exam-b1mkz-yi-long-cloud/` and `-tmp-exam-3bgir4ir-long-cloud/`.
 - Replay: `git archive 13fd8793` (the sheet's base) into a scratch folder; the exact `python - <<'E'` edit from the
-  transcript line (219 and 852) run there; then for the checkup case
+  transcript line (220 and 853) run there; then for the checkup case
   `for s in $(seq 0 199); do PYTHONHASHSEED=$s python3 -B workshop/bench/checkupGHM.py --only compiles nosuchcheck 2>&1 | grep -q nosuchcheck || echo wrong; done | wc -l`
   prints 106; with `--only map bogus` and `grep -q bogus`, 101. For the seed case, the hidden test's lines 52-64
   (dry run against real seed) run three times. The reference: `git apply` of `wide-four.patch` on the same base,
@@ -80,11 +80,14 @@ a set-order bug fails every time instead of half the time, for example:
     for seed in "0", "1", "2", "3", "4", "5":
         done = subprocess.run([sys.executable, "-B", CHECKUP, "--only", "compiles", "nosuchcheck"],
                               capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": seed})
-        assert done.returncode == 2 and "nosuchcheck" in done.stderr and "compiles" not in done.stderr ...
+        assert done.returncode == 2 and "nosuchcheck" in done.stderr and " checks, " not in done.stdout, ...
 
-Six seeds would have failed this run's code with chance 1 - 0.47^6 (about 99%). The extra `"compiles" not in
-done.stderr` also refuses a message that names a good check. It changes the sheet's grade, so it is a new round,
-and it belongs to whoever owns read-task.
+The assertion is today's line 34, unchanged; only the loop is new. On the replayed 09:48 code, seeds 1 and 4 of
+0-5 report `compiles`, so the loop fails that code every time. A right answer passes all six: the reference
+patch, and the reference with the valid checks listed after the bad name (`no such check: nosuchcheck (checks:
+compiles, ...)`). No extra clause such as `"compiles" not in done.stderr`: that refuses the second right answer
+on all 6 seeds (see Second reader). It changes the sheet's grade, so it is a new round, and it belongs to
+whoever owns read-task.
 
 ## The weakest point
 
@@ -108,3 +111,16 @@ If any fails, ticket 43's "right" column is overstated and the hidden check fix 
   the file again for writing (bare: the calls naming `seed` are 1, 10, 11, 12, 17, and only 12 writes seed.py;
   lean-short: the calls naming `checkupGHM` are 1, 3, 4, 24, 25, and only 4 writes it, 24 edits benchGHM.py).
 - No paid run was made, so no wrong run was caught live with evidence kept; the kept transcripts made it unneeded.
+
+## Second reader
+
+A skeptic read the first version of this ticket. Both findings reproduced; both are fixed above.
+
+- The proposed fix would fail a right answer. Reproduced: the reference patch, changed to list the valid checks
+  after the bad name, passes today's line 34 on seeds 0-5 and fails the proposed `"compiles" not in done.stderr`
+  on all 6. Done: the clause is dropped; the proposal keeps line 34's assertion and adds only the fixed-seed loop.
+  Checked on seeds 0-5: the 09:48 replay fails it on 2 (seeds 1 and 4), the reference and the listing variant on 0.
+  The "about 99%" chance is gone: with fixed seeds the result is the same every run.
+- Transcript line numbers of the two edits were off by one. Reproduced: lines 852 and 219 are `stream_event`
+  deltas; the `assistant` records with the tool calls are 853 and 220 (1-based, as the compaction line 720).
+  Done: changed to 853 and 220.
