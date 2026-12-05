@@ -49,6 +49,7 @@ def selftest() -> int:
     bad += ["a pass in a real call was not told"] * ("stop.decider" not in said)
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "stop_decider.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("STOP DECIDER FAILED" if bad else "STOP DECIDER OK")
@@ -58,5 +59,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("stop.decider installed")
