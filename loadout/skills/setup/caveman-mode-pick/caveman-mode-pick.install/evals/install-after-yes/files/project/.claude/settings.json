@@ -1,0 +1,6 @@
+{
+  "model": "haiku",
+  "env": {
+    "KEEP_ME": "yes"
+  }
+}

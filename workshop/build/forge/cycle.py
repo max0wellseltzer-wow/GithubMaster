@@ -49,6 +49,13 @@ def close(a: str, b: str, need: int = 3) -> bool:
     return len(x & y) >= min(need, len(x), len(y)) and len(x & y) >= 2
 
 
+def echo(a: str, b: str) -> bool:
+    """The same wish said again: the shared words are at least half of the shorter quote (and 3 or more). Stricter than
+    close(): two long quotes sharing "make", "sure" and "first" are not one wish, and Distill is told Max said it there."""
+    x, y = words(a), words(b)
+    return len(x & y) >= max(3, (min(len(x), len(y)) + 1) // 2)
+
+
 # ------------------------------------------------------------------ heat: where the conviction is
 
 
@@ -106,7 +113,7 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
                 if q.rstrip().endswith("?") or not (WISH.search(q) or (SOFT_WISH.search(q) and FIRST_PERSON.search(q))):
                     continue
                 where = {"file": str(path.relative_to(root)), "line": n, "date": _said_on(path)}
-                twin = next((w for w in wishes if close(w["text"], q)), None)
+                twin = next((w for w in wishes if echo(w["text"], q)), None)
                 if twin is None:
                     wishes.append({"text": q, "said": [where]})
                 elif all(s["file"] != where["file"] for s in twin["said"]):
@@ -200,8 +207,11 @@ def selftest() -> int:
         hand.mkdir(parents=True)
         (hand / "2026-11-30_a.md").write_text('Max: "okay make sure we don\'t lose any of our saved work"\nand "the sky is blue today"\n')
         (hand / "2026-11-24_b.md").write_text('He said "it would be cool if a glossary showed coined words"\n')
+        (hand / "2026-12-01_c.md").write_text('"make sure you read the whole session first, after we have done everything, and never skip a step"\n')
         got = well(root, pieces={}, ledger=[], mapped=[])
-        bad += [f"well did not merge the echoed wish first: {got}"] * (not got or got[0]["echoes"] != 2 or len(got) != 2)
+        bad += [f"well did not merge the echoed wish first: {got}"] * (not got or got[0]["echoes"] != 2 or len(got) != 3)
+        bad += ["well merged a different quote that shares only a few words"] * any(
+            s["file"].endswith("_c.md") for s in got[0]["said"])
         bad += ["well kept a quote that wishes nothing"] * any("sky" in w["text"] for w in got)
         forged = well(root, pieces={}, ledger=[{"slug": "s", "ramble": "make sure we never lose saved work"}], mapped=[])
         bad += ["a forged wish still ranks first"] * (forged[0]["forged"] == "s")
@@ -214,7 +224,8 @@ def selftest() -> int:
     old = {"slug": "nothing-here", "stage": "plan", "date": "2026-01-01"}
     seen = life(old, today=date(2026, 12, 2))
     bad += [f"a plan left 11 months is not stalled at planned: {seen}"] * (seen["reached"][-1] != "planned" or not seen["stalled"])
-    real = next(p for p in lookGHM.all_pieces() if any(lookGHM.users(p)))
+    real = next(p for p in lookGHM.all_pieces() if any(lookGHM.users(p))          # in a commit: life() reads HEAD, and a merge
+                and _git(GM, "ls-tree", "--name-only", "HEAD", f"loadout/{p}/install.py").strip())  # brings in pieces HEAD lacks
     install = f"loadout/{real}/install.py"
     run = life({"slug": "x", "stage": "refine", "date": str(date.today()), "files": [install], "piece": real}, stacks_md="")
     bad += [f"a real piece in a stack did not reach reachable: {run}"] * (run["reached"][-1] != "reachable")

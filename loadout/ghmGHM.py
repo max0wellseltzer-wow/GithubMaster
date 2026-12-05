@@ -23,6 +23,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
+    ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
     ghm where | version
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
@@ -833,16 +834,12 @@ def main(argv: list | None = None) -> int:
     if word == "list":
         print("".join(f"{'ok  ' if path.is_dir() else 'GONE'} {path}\n" for path in tracked()) or "no workspace tracked yet: ghm init")
         return 0
-    if word == "run" and rest[:1] == ["bench"]:
-        bench = home() / "workshop" / "bench" / "benchGHM.py"
-        if not bench.is_file():
-            raise SystemExit("REFUSED: the bench comes with a clone of GithubMaster, not with the package.")
-        return subprocess.run([sys.executable, "-B", str(bench), *rest[1:]]).returncode
-    if word == "run" and rest[:1] == ["lab"]:              # the lab: test anything from trial files (workshop/lab)
-        lab = home() / "workshop" / "lab" / "labGHM.py"
-        if not lab.is_file():
-            raise SystemExit("REFUSED: the lab comes with a clone of GithubMaster, not with the package.")
-        return subprocess.run([sys.executable, "-B", str(lab), *rest[1:]]).returncode
+    workshop = {"bench": "bench/benchGHM.py", "lab": "lab/labGHM.py", "flow": "build/flowGHM.py"}   # (lab: workshop/lab trials)
+    if word == "run" and rest[:1] and rest[0] in workshop:
+        program = home() / "workshop" / workshop[rest[0]]
+        if not program.is_file():
+            raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
+        return subprocess.run([sys.executable, "-B", str(program), *rest[1:]]).returncode
     doors = {"init": init, "update": update, "uninstall": uninstall, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
