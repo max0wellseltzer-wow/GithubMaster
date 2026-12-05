@@ -1,0 +1,252 @@
+"""yieldGHM.py: the multiplier. For a kind of task, which preset on which model gets the most RIGHT answers per dollar,
+and how many times more than a bare session. Reads usage.txt only. No session, no tokens.
+
+    python -B workshop/bench/yieldGHM.py                      every sheet: the bare baseline, the best pick, the multiplier
+    python -B workshop/bench/yieldGHM.py pick "<the task>"    the sheets most like the task, and what to run for it
+    python -B workshop/bench/yieldGHM.py workflows            each saved workflow's agents: which phases run on the
+                                                              session's model where the bench says a cheaper one holds
+    python -B workshop/bench/yieldGHM.py workflows --apply    write those model choices into the scripts, then flowGHM check
+    python -B workshop/bench/yieldGHM.py --selftest
+
+Why. The bench has 8,000+ graded runs, and nextGHM ranks arms within one model. Nothing put the two levers together:
+which preset AND which model. The spread is wide: on headroom-exam, bare on sonnet buys ~3.9 RIGHT per dollar and
+x-apex on haiku ~69; on recall-exam, haiku with low effort ~520. A session that is set up and routed by what the rows
+say, not by habit, multiplies what each dollar buys. Each multiplier printed is measured, never assumed.
+
+How. Each (sheet, model) is judged by nextGHM.judge: an arm's price per RIGHT answer, drawn from its rows (a cheap
+WRONG run is a loss, never a saving). Here those prices are put side by side across models. The baseline is `bare` on
+the dearest model that has bare rows (opus, then fable, then sonnet, then haiku). A pick must hold quality: its share
+of RIGHT may be at most FLOOR below the baseline's, and it needs MIN_RUNS whole runs. The multiplier is the baseline's
+price over the pick's; "at least" is the baseline's 5th-percentile price over the pick's 95th, the figure that holds
+even if the dice ran against the pick.
+
+What it cannot do: it knows only tasks someone wrote a sheet for; `pick` matches the task's words to the sheets' own
+first comment lines, so a task unlike every sheet gets the nearest sheet and says how near. Models are compared on
+the questions each model ran, which can differ. Phases of a workflow are matched to sheets by their words, the same way.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from nextGHM import GM, graded, groups, judge, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
+
+FLOOR = 0.10                 # a pick's share of RIGHT may fall at most this far below the baseline's
+MIN_RUNS = 2                 # whole runs an arm needs on every core question before it may be picked
+DEAR = ("opus", "fable", "sonnet", "haiku")      # the baseline is bare on the first of these with rows
+WORKFLOWS = GM / ".claude" / "workflows"
+# A workflow phase whose title holds one of these reads and locates: it is matched to the recall sheets.
+LOCATE = ("find", "scout", "survey", "probe", "rank", "classify", "compare", "hunt", "distill")
+WORD = re.compile(r"[a-z]{3,}")
+
+
+# ---- the table ---------------------------------------------------------------------------------------------------
+
+
+def priced(rows: list[dict], want: str = "", now: dict | None = None) -> dict[str, dict]:
+    """sheet -> {(model, arm): its judged numbers plus `share` (RIGHT / graded)}, for sheets as they are on disk."""
+    out: dict[str, dict] = {}
+    for sheet, model, rs, _ in groups(rows, want, now=now):
+        for arm, v in judge(sheet, model, rs).get("arms", {}).items():
+            out.setdefault(sheet, {})[(model, arm)] = {**v, "share": v["right"] / v["graded"] if v["graded"] else 0.0}
+    return out
+
+
+def base_of(cells: dict) -> tuple | None:
+    """The baseline: bare on the dearest model that has it."""
+    for model in DEAR:
+        if (model, "bare") in cells:
+            return (model, "bare")
+    return next((k for k in sorted(cells) if k[1] == "bare"), None)
+
+
+def best_of(cells: dict, base: tuple | None) -> tuple | None:
+    """The cheapest price per RIGHT among arms that hold quality against the baseline and ran enough."""
+    floor = cells[base]["share"] - FLOOR if base else 0.0
+    ok = [k for k, v in cells.items() if v["runs"] >= MIN_RUNS and v["right"] and v["share"] >= floor]
+    return min(ok, key=lambda k: (cells[k]["price"], k)) if ok else None
+
+
+def verdict(cells: dict) -> dict:
+    """One sheet: baseline, pick, multiplier, and the multiplier that holds even against the dice."""
+    base = base_of(cells)
+    best = best_of(cells, base)
+    out = {"base": base, "best": best}
+    if base and best:
+        b, p = cells[base], cells[best]
+        out.update(times=b["price"] / p["price"], at_least=b["low"] / p["high"])
+    return out
+
+
+def name(k: tuple | None) -> str:
+    return f"{k[1]}@{k[0]}" if k else "-"
+
+
+def table(rows: list[dict], want: str = "") -> list[str]:
+    lines = [f"{'sheet':32} {'baseline':16} {'$/RIGHT':>8}  {'best pick':30} {'$/RIGHT':>8} {'RIGHT':>6}  {'x':>6} {'at least':>8}"]
+    for sheet, cells in sorted(priced(rows, want).items()):
+        v = verdict(cells)
+        b, p = cells.get(v["base"]), cells.get(v["best"])
+        lines.append(f"{sheet.split()[0][:32]:32} {name(v['base']):16} {b['price'] if b else 0:8.3f}  {name(v['best'])[:30]:30} "
+                     f"{p['price'] if p else 0:8.3f} {p['share'] if p else 0:6.0%}  "
+                     + (f"{v['times']:6.1f} {v['at_least']:8.1f}" if "times" in v else f"{'-':>6} {'-':>8}"))
+    lines.append(f"x = baseline price over pick price per RIGHT. A pick keeps its RIGHT share within {FLOOR:.0%} of the baseline's"
+                 f" and has {MIN_RUNS}+ runs. 'at least' = baseline low over pick high (90% band).")
+    return lines
+
+
+# ---- pick: a task to a sheet -------------------------------------------------------------------------------------
+
+
+def about(path: Path) -> set[str]:
+    """A sheet's words: its file name and its first comment lines (each sheet says what task it is)."""
+    head = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("#"):
+            break
+        head.append(line)
+    return set(WORD.findall((path.stem.replace("-", " ") + " " + " ".join(head)).lower()))
+
+
+def nearest(task: str, now: dict | None = None) -> list[tuple[float, str]]:
+    """(likeness, sheet label) for every sheet on disk, nearest first. Likeness: the share of the task's words the sheet has."""
+    want = set(WORD.findall(task.lower()))
+    if not want:
+        return []
+    out = [(len(want & about(path)) / len(want), label) for label, path in (sheets_now() if now is None else now).values()]
+    return sorted(out, key=lambda x: (-x[0], x[1]))
+
+
+def pick(rows: list[dict], task: str, top: int = 3) -> list[str]:
+    table_ = priced(rows)
+    near = [(s, label) for s, label in nearest(task) if label in table_ and verdict(table_[label]).get("best")]
+    if not near:
+        return ["no priced sheet matches: run benchGHM.py --exam on a sheet like the task, with two arms or more"]
+    lines = [f"task: {task}"]
+    for likeness, label in near[:top]:
+        cells = table_[label]
+        v = verdict(cells)
+        model, arm = v["best"]
+        line = f"  {likeness:4.0%} like {label.split()[0]}: {arm} on {model}"
+        if "times" in v:
+            line += f", {v['times']:.1f}x the RIGHT answers per dollar of {name(v['base'])} (at least {v['at_least']:.1f}x)"
+        lines.append(line)
+    model, arm = verdict(table_[near[0][1]])["best"]
+    lines += ["do this:", f"  1. ghm preset apply {arm} <repo>     (skip if the pick is bare; a stack name: ghm apply <repo> {arm})",
+              f"  2. claude --model {model}"]
+    if near[0][0] < 0.3:
+        lines.append(f"  warning: the nearest sheet shares only {near[0][0]:.0%} of the task's words; the pick is a guess from it")
+    return lines
+
+
+# ---- workflows: phases on a model the bench says holds -----------------------------------------------------------
+
+
+CALL = re.compile(r"\{\s*label:[^{}]*?phase:\s*['\"`]([^'\"`]+)['\"`][^{}]*?\}", re.S)
+
+
+def recall_model(rows: list[dict]) -> tuple[str | None, str]:
+    """The model to send locating phases to: the cheapest per RIGHT among bare and low-effort arms on recall sheets,
+    holding quality against bare on the dearest model. (None, why) when the rows cannot say."""
+    cells = {}
+    for sheet, c in priced(rows, "recall").items():
+        cells.update({k: v for k, v in c.items() if k[1] == "bare" or "effort" in k[1]})
+    if not cells:
+        return None, "no recall rows"
+    v = verdict(cells)
+    if not v["best"]:
+        return None, "no recall arm holds quality"
+    return v["best"][0], f"{name(v['best'])} on recall sheets" + (f", {v['times']:.1f}x {name(v['base'])}" if "times" in v else "")
+
+
+def calls(text: str) -> list[tuple[int, int, str, bool]]:
+    """(start, end, phase, has a model) for each agent options object that names a phase."""
+    return [(m.start(), m.end(), m.group(1), "model:" in m.group(0)) for m in CALL.finditer(text)]
+
+
+def workflows(rows: list[dict], apply: bool = False, root: Path = WORKFLOWS) -> list[str]:
+    model, why = recall_model(rows)
+    lines = [f"locating phases -> {model or 'unchanged'} ({why}); other phases stay on the session's model (no row says"
+             " a cheaper one reasons as well)"]
+    for path in sorted(root.glob("*.js")):
+        text = path.read_text(encoding="utf-8")
+        found = calls(text)
+        move = [c for c in found if not c[3] and any(w in c[2].lower() for w in LOCATE)]
+        lines.append(f"  {path.stem:14} {len(found):2} agent calls, {sum(c[3] for c in found)} set a model; "
+                     f"{len(move)} locating to move: {', '.join(sorted({c[2] for c in move})) or '-'}")
+        if apply and model and move:
+            for start, end, _, _ in sorted(move, reverse=True):
+                obj = text[start:end]
+                text = text[:start] + obj[:-1].rstrip() + f", model: '{model}' }}" + text[end:]
+            path.write_text(text, encoding="utf-8")
+            ok = subprocess.run([sys.executable, "-B", str(GM / "workshop/build/flowGHM.py"), "check", path.stem],
+                                capture_output=True, text=True, cwd=GM)
+            lines.append(f"    written; flowGHM check: {'FLOW OK' if ok.returncode == 0 else 'FAILED: ' + ok.stdout[-300:]}")
+    if not apply:
+        lines.append("nothing written: add --apply to write them (each script is then checked by flowGHM)")
+    return lines
+
+
+# ---- selftest ----------------------------------------------------------------------------------------------------
+
+
+def selftest() -> int:
+    def cell(price, low, high, right, graded_, runs=3):
+        return {"price": price, "low": low, "high": high, "right": right, "graded": graded_, "runs": runs,
+                "share": right / graded_}
+    cells = {("sonnet", "bare"): cell(1.0, 0.8, 1.2, 9, 10), ("haiku", "x"): cell(0.1, 0.08, 0.12, 9, 10),
+             ("haiku", "cheapwrong"): cell(0.01, 0.01, 0.01, 2, 10), ("haiku", "once"): cell(0.05, 0.05, 0.05, 9, 10, runs=1)}
+    v = verdict(cells)
+    checks = [
+        ("baseline is bare on the dearest model", v["base"] == ("sonnet", "bare")),
+        ("a cheap arm that is often WRONG is never picked", v["best"] == ("haiku", "x")),
+        ("an arm with too few runs is never picked", v["best"] != ("haiku", "once")),
+        ("multiplier is baseline over pick", abs(v["times"] - 10.0) < 1e-9),
+        ("at least uses the band against the pick", abs(v["at_least"] - 0.8 / 0.12) < 1e-9),
+        ("no bare, no multiplier", "times" not in verdict({("haiku", "x"): cells[("haiku", "x")]})),
+    ]
+    js = "agent(`a`, { label: 'x', phase: \"Scout\", schema: S, effort: 'low' })\nagent(`b`, { label: 'y', phase: 'Write', model: 'opus' })"
+    found = calls(js)
+    checks += [("workflow calls are read with their phase", [c[2] for c in found] == ["Scout", "Write"]),
+               ("a call that sets a model is seen", [c[3] for c in found] == [False, True])]
+    tmp = Path(__import__("tempfile").mkdtemp())
+    (tmp / "w.js").write_text(js, encoding="utf-8")
+    saved = recall_model
+    globals()["recall_model"] = lambda rows: ("haiku", "test")
+    try:
+        workflows([], apply=False, root=tmp)
+        untouched = (tmp / "w.js").read_text(encoding="utf-8") == js
+    finally:
+        globals()["recall_model"] = saved
+    checks.append(("without --apply nothing is written", untouched))
+    sheet = tmp / "recall-exam.toml"
+    sheet.write_text("# recall across the repo: where-is questions\n[[q]]\n", encoding="utf-8")
+    other = tmp / "wide-exam.toml"
+    other.write_text("# four changes in four big files\n[[q]]\n", encoding="utf-8")
+    near = nearest("where is the recall function", {"a": ("A", sheet), "b": ("B", other)})
+    checks.append(("a task is matched to the sheet that says it", near[0][1] == "A"))
+    bad = [label for label, ok in checks if not ok]
+    for label, ok in checks:
+        print(("ok    " if ok else "FAIL  ") + label)
+    return 1 if bad else 0
+
+
+def main(argv: list[str]) -> int:
+    if "--selftest" in argv:
+        return selftest()
+    rows = graded()
+    if argv[:1] == ["pick"] and len(argv) > 1:
+        print("\n".join(pick(rows, " ".join(argv[1:]))))
+    elif argv[:1] == ["workflows"]:
+        print("\n".join(workflows(rows, apply="--apply" in argv)))
+    else:
+        print("\n".join(table(rows, argv[0] if argv else "")))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
