@@ -330,15 +330,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
             "timeout": 1800
           }

@@ -68,8 +68,10 @@ def bare(folder: Path) -> str:
     have rtk or graphify (CI 2026-12-05: `lean` needs rtk, and its snapshots held here and failed there). Windows
     gets their folders instead of links (git for Windows' own folder carries the bash its hooks need)."""
     git = shutil.which("git") or "git"
-    if os.name == "nt":
-        return os.pathsep.join(dict.fromkeys([str(Path(sys.executable).parent), str(Path(git).parent)]))
+    if os.name == "nt":      # python's real install folder, not a shim folder that also holds hc, rtk or graphify
+        real = next((p for p in (Path(sys.base_prefix), Path(sys.executable).parent) if (p / "python.exe").is_file()),
+                    Path(sys.executable).parent)
+        return os.pathsep.join(dict.fromkeys([str(real), str(Path(git).parent)]))
     folder.mkdir()
     for name, target in (("git", git), ("python", sys.executable), ("python3", sys.executable)):
         (folder / name).symlink_to(target)
@@ -88,6 +90,8 @@ def plain(text: str, box: dict) -> str:
         for form in sorted(forms | {f.replace("\\", "\\\\") for f in forms}, key=len, reverse=True):
             text = text.replace(form, mark)          # also JSON's escaped form of a Windows path
     text = re.sub(r"\d{4}-?\d{2}-?\d{2}[-T ]?\d{2}:?\d{2}:?\d{2}", "{time}", text)
+    text = re.sub(r"(\{(?:ws|new|sandbox|ghm)\}[\\\w.\-]*)",          # the rest of a placeholder path: / on any PC
+                  lambda m: m.group(1).replace("\\\\", "/").replace("\\", "/"), text)
     return text.replace("\r\n", "\n")
 
 

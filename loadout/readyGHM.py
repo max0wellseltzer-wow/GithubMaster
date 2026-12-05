@@ -314,8 +314,8 @@ if __name__ == "__main__":
             said = start(Path(args[0]).resolve()) if args else ""
         except (Exception, SystemExit) as error:       # never stops a session from starting
             said = f"readyGHM could not read this workspace: {type(error).__name__}: {error}"
-        if said:
-            print(said)
+        if said:      # to the owner only, never to the model (Max, 2026-12-05)
+            print(json.dumps({"systemMessage": said, "suppressOutput": True}))
         sys.exit(0)
     if not args:
         print(__doc__)
