@@ -1,6 +1,6 @@
 {
   "name": "soup-sutra",
-  "for": "Experiment 2026-12-05 (Max: an upgraded stack from this session's evidence). x-sutra's exact pieces and limits (the cheapest all-RIGHT normal-effort arm on wide-exam c8fc1f123a30, sonnet: 3/3 right, $0.210 against lean-long 17/25 right, $0.345), with the steps rebuilt to add the constitution's 'claim only what ran this turn' and 'newest correction wins' plus a check-before-End step. One variable against x-sutra: the steps. Effort is NOT lowered. Not measured yet.",
+  "for": "Experiment 2026-12-05 (Max: an upgraded stack from this session's evidence). x-sutra's exact pieces and limits (on wide-exam c8fc1f123a30, sonnet: 3/3 right at $0.210, with x-grep 3/3 at $0.207 the two cheapest all-RIGHT normal-effort arms; lean-long was 17/25 right at $0.345; only 3 runs of x-sutra, so a lead and not a proof), with the steps rebuilt to add the constitution's 'claim only what ran this turn' and 'newest correction wins' plus a check-before-End step. One variable against x-sutra: the steps. Effort is NOT lowered. Not measured yet.",
   "pieces": [
     "deny.base",
     "tools.lean",
