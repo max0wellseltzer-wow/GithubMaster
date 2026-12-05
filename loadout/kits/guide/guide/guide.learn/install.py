@@ -27,6 +27,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402
 PAGE = HERE / "SKILL.md"
 LIMIT = 2600      # bytes: read whole each time /learn is typed
 RUNGS = 7         # 0, a question ... 6, the whole answer
@@ -35,7 +38,7 @@ RUNGS = 7         # 0, a question ... 6, the whole answer
 def install(repo: Path) -> Path:
     if not PAGE.is_file():
         raise SystemExit(f"REFUSED: {PAGE} is missing")
-    target = Path(repo).resolve() / ".claude" / "skills" / "learn" / "SKILL.md"
+    target = settings_merge.repo_folder(repo).resolve() / ".claude" / "skills" / "learn" / "SKILL.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(PAGE, target)
     return target
