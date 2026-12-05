@@ -6,6 +6,8 @@ Why: Max wants no session's work forgotten. Each past session gets one short car
 | File | Holds |
 |---|---|
 | `UNDONE.md` | START HERE. Every undone item from every session: waits on Max / a session could do it. Generated. |
+| `AT-RISK.md` | Sessions whose machine still holds work not pushed to GitHub. Save these first. Generated. |
+| `SESSION-META.tsv` | Per session: repos, branches, unpushed flag, last summary (from the session record). |
 | `INDEX.md` | One row per session: date, status, repo, title, link to card. Generated. |
 | `LOST-BRANCHES.md` | Branches whose commits never reached master, judged LOST / ALREADY-IN / STALE. |
 | `cards/<started>_<last 8 of id>.md` | One card per session: Asked, Done, Left undone, Ideas worth keeping, Lessons. |

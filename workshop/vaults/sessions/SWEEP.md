@@ -8,6 +8,7 @@
    More than ~10 sessions: split them across Sonnet helpers, ~20 each.
 5. Lost branches: redo the check in `LOST-BRANCHES.md` ("How checked" line) for branches not already listed; add rows.
 5b. Refresh `PR-STATE.tsv`: for repo in GithubMaster brain, `gh api "repos/max0wellseltzer-wow/$repo/pulls?state=all&per_page=100&page=N"` (N=1,2,3...) -> lines `repo<TAB>number<TAB>merged|closed|open|open-draft`, header line kept.
+5c. Refresh `SESSION-META.tsv`: `get_session` for every session updated since the last sweep; same 9 columns.
 6. `python -B workshop/vaults/sessions/collect.py`, then `python -B workshop/bench/checkupGHM.py` must print `0 faults`.
 7. Commit, push, open a draft PR titled "Session sweep <date>". End with: new cards count, new undone items for Max (top 5).
 Never merge, never touch other branches, never message or archive other sessions.
