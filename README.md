@@ -37,7 +37,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
-Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
+Every `ghm` command, what goes in and what comes out: `CONTRACT.md` (proven by `workshop/bench/surfaceGHM.py`). The code: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
 Claude Code plugin): `apps/README.md`. The commands below run the same tools from a clone of this folder.
 
 ## Do this first
@@ -73,6 +73,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
+| `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
 
@@ -135,13 +136,13 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/retireGHM.py` | the pieces the bench's `--rent` calls COSTS, each with the presets and stacks that name it and the lines that would take it out; prints, never edits or runs |
 | `workshop/bench/stampGHM.py` | `stamp <preset>` prints the `pieces_sha:` line a research page that prints a verdict carries; `check` says whether each stamp is still CURRENT, and lists verdict pages with none |
 | `workshop/bench/heardGHM.py` | whether each correction in `loadout/practices/README.md` reached code: reads its sidecar `holders.txt`, faults a holder that is gone, lists the rows that are words only |
-| `workshop/bench/checkupGHM.py` | 31 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | 32 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
 ## The law and the next run
 
-`CONSTITUTION.md` writes down what GithubMaster holds true, 17 articles, each with the file and name in the code that
+`CONSTITUTION.md` writes down what GithubMaster holds true, 18 articles, each with the file and name in the code that
 holds it. The checkup's 30th check reads it: a holder renamed or deleted, an article with none, or a false tally is a
 fault. `workshop/bench/nextGHM.py` reads usage.txt and says which bench run to buy next: per exam sheet, the leader,
 how sure, the risk of stopping now, which verdicts rest on pieces changed since, and the runs worth most per dollar.
@@ -195,6 +196,7 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
+| the default (Max, 2026-11-29): everyday work, quality tripled at lean-long's usage | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
