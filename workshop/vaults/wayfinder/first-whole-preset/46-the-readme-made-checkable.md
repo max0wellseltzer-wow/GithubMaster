@@ -60,13 +60,34 @@ not met.
   MATCH into DIFFERS. Line 183's "9/9 right" is 3 lean-short + 3 bare + 3 lean-long runs of the 19:45-20:41 sitting.
 - A 12-hex sheet label in the words keeps the claim to that label.
 - A clause that says "tokens" is checked on billed tokens (input + output + cache read + cache write, ticket 43's count).
-- A cell naming `workshop/research/<folder>` reads that folder's rows; its run.py maps arms to presets and questions to sheets.
+- A cell naming `workshop/research/<folder>` reads that folder's rows; its run.py maps arms to presets and questions to
+  sheets. A question id found in two sheets is read as no sheet (it was: the first sheet wins). None of the real
+  folder's 6 ids is in both of its sheets, so the real figures do not move.
 
-Selftest: `python -B workshop/bench/readmeGHM.py --selftest`, 31 checks, ALL OK (was 23). Mutations, each in a
+Selftest: `python -B workshop/bench/readmeGHM.py --selftest`, 36 checks, ALL OK (was 23, then 31 before the second
+reader). Mutations, each in a
 scratch copy outside the repo, each made the selftest exit 1: (1) a right count always OK; (2) a DIFFERS right count
 no longer turns MATCH to DIFFERS; (3) the label filter dropped; (4) the token metric ignored; (5) the research source
 ignored; (6) the every-arm set dropped; (7) same-sitting runs not used for counting (this one first survived: a case
-was added, 6/6 from 3 preset runs and the 3 bare runs of its sitting out of 8, and it then exit 1).
+was added, 6/6 from 3 preset runs and the 3 bare runs of its sitting out of 8, and it then exit 1). The second
+reader then found 5 more holes; see below.
+
+## Second reader
+
+A skeptic planted 11 bugs in a scratch copy of commit 39ac85cd: 3 failed the selftest, 3 were equivalent (no hole),
+5 passed it and were real holes. Each of the 5 was run again here, on a scratch copy of 39ac85cd: each passed the
+selftest (`readme selftest: ALL OK`). Then each was fixed, and the same mutation run on the fixed tool:
+
+| finding | reproduced | what was done | the mutation now |
+|---|---|---|---|
+| dropping cache write (or cache read) from billed tokens passes the selftest; on the real rows bare's median falls from 3,240,324 to 3,139,772 tokens and all 16 still MATCH | yes, both; the real-row median also seen | the p-tok fixture's fields are now out of proportion (500 v 1,000 tokens: 100+100+300+0 v 100+100+100+700), and a check pins the medians at 500 and 1,000 | dropping cache write, cache read or input: each exit 1 |
+| right count `runs == n` changed to `runs >= n` passes | yes | a preset with 5 runs where README says "3/3 right": must be CANNOT | exit 1 |
+| the every-arm set pooled arms from any line | yes | a preset on two lines (bare on one, lean-long on the other); "9/9 right" on the first must be CANNOT, not 9/9 from both lines | exit 1 |
+| the same-sitting guard in counting (`mine["runs"] == c["runs"]`) untested | yes | a preset with 2 runs where README says 3, bare with 3 runs of its sitting and 2 wrong ones away; "5/5 right" must be CANNOT | exit 1 |
+| a question id in two research sheets: first sheet wins, untested | yes | rule changed: such an id is read as no sheet (its rows cannot say which sheet ran); a fixture id in two sheets is checked to be no sheet's | ignoring the two-sheet rule: exit 1. Putting first-wins back under it changes nothing (the id is still no sheet's): equivalent |
+
+The real README's audit is the same line for line before and after these fixes: 16 claims MATCH 16, right counts 11
+OK 11. The report's earlier "7 of 7 mutations killed" stands for those 7; it did not cover these 5.
 
 ## The panel's five unplaced pieces
 

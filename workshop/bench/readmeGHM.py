@@ -46,10 +46,12 @@ Quality floor, written before testing: on a built README and usage file the self
 a void sheet, and leaves the README byte for byte as it was.
 Quality floor for ticket 46, written before its tests: a right count that differs is DIFFERS, never OK; a count
 with several candidates is CANNOT; a token clause and a research cell each get their own rows.
-Measured: the selftest (31 checks, among them runs of several phase rows, the 2-point edge, touching ranges, 2 v 2
+Measured: the selftest (36 checks, among them runs of several phase rows, the 2-point edge, touching ranges, 2 v 2
 runs, a claim left one candidate by elimination, '2/3 right', a wrong right count under a matching figure, 8/9 over
-three arms, 6/6 from same-sitting runs, a label hash, a token clause, a research folder) and passes over the real
-README (tickets 38 and 46). Ticket 46: 7 mutations in a scratch copy, each made the selftest exit 1.
+three arms, 6/6 from same-sitting runs, a label hash, a token clause whose four fields are out of proportion, a
+research folder, a preset with more runs than README's, a preset on two lines, a preset short of README's runs, a
+question id in two sheets) and passes over the real README (tickets 38 and 46). Ticket 46: 7 mutations, then the
+second reader's 5 holes and 3 more, in a scratch copy: each made the selftest exit 1.
 Not measured: figures outside a table with a `Preset` column; whether a research folder's sheet is the same question
 set as usage.txt's sheet of that name (run.py's recall is recall-exam.toml, but run on its own copies).
 """
@@ -208,16 +210,21 @@ def run_tokens(run: list[dict]) -> int:
 def research_rows(folder: Path, repo: Path = REPO) -> list[dict]:
     """A research folder's results.jsonl read as usage rows. Its run.py names the preset each arm applies (its ARMS
     table, `preset="..."`) and the sheet each question comes from (its SHEETS, read for their question ids); `cost`
-    is the run's dollars. A row there is one whole run (it has no phase)."""
+    is the run's dollars. A row there is one whole run (it has no phase). A question id found in two sheets is
+    read as no sheet: its rows cannot say which sheet they ran, so they are no candidate."""
     run_py = (folder / "run.py").read_text(encoding="utf-8")
     presets = dict(re.findall(r'"([^"]+)":\s*dict\([^)]*?preset="([\w.-]+)"', run_py))
     base = re.search(r'FWP\s*=\s*REPO\s*/\s*"([^"]+)"', run_py)
-    sheet_of = {}
+    sheet_of, twice = {}, set()
     for key, rel in re.findall(r'"(\w+)":\s*FWP\s*/\s*"([^"]+)"', run_py):
         toml = repo / (base.group(1) if base else "") / rel
         if toml.exists():
             for q in tomllib.loads(toml.read_text(encoding="utf-8")).get("q", []):
-                sheet_of.setdefault(q.get("id"), key)
+                if sheet_of.get(q.get("id"), key) != key:
+                    twice.add(q.get("id"))
+                sheet_of[q.get("id")] = key
+    for qid in twice:
+        sheet_of[qid] = None
     out = []
     for line in (folder / "results.jsonl").read_text(encoding="utf-8").splitlines():
         if line.strip():
@@ -471,6 +478,10 @@ def selftest() -> int:
               "| n | `p-all` | -50% against bare, -20% against lean-long (sum task, sonnet, 3 runs each, 8/9 right) |\n"
               "| o | `p-lab` | -50% against bare (lab task, bbbbbbbbbbbb, sonnet, 3 runs each, 3 of 3 right) |\n"
               "| p | `p-tok` | against bare, billed tokens -50%, dollars -20% (tok task, sonnet, 3 runs each) |\n"
+              "| r | `p-more` | -50% against bare (more task, sonnet, 3 runs each, 3/3 right) |\n"
+              "| s | `p-dl` | -50% against bare (dl task, sonnet, 3 runs each, 9/9 right) |\n"
+              "| t | `p-dl` | -20% against lean-long (dl task, sonnet, 3 runs each) |\n"
+              "| u | `p-ss` | -50% against bare (ss task, sonnet, 3 runs each, 5/5 right) |\n"
               "| q | `p-res` | against today's p-old, haiku recall -50% (3 runs), sonnet edit (rent task) -40% (3 runs);"
               " 2026-11-28, `workshop/research/xp` |\n")
     rows = (runs("p-match", "wide-exam.toml aaa", "sonnet", [0.50, 0.49, 0.51])
@@ -516,17 +527,34 @@ def selftest() -> int:
             # p-lab: two labels of one task; the label README names gives -50%, the other -10%
             + runs("p-lab", "lab-exam.toml bbbbbbbbbbbb", "sonnet", [0.5] * 3) + runs("bare", "lab-exam.toml bbbbbbbbbbbb", "sonnet", [1.0] * 3)
             + runs("p-lab", "lab-exam.toml cccccccccccc", "sonnet", [0.9] * 3) + runs("bare", "lab-exam.toml cccccccccccc", "sonnet", [1.0] * 3)
-            # p-tok: half the tokens, four fifths of the dollars
-            + [dict(r, **{"in": 100, "out": 100, "cache_read": 200, "cache_write": 100}) for r in runs("p-tok", "tok-exam.toml t", "sonnet", [0.8] * 3)]
-            + [dict(r, **{"in": 200, "out": 200, "cache_read": 400, "cache_write": 200}) for r in runs("bare", "tok-exam.toml t", "sonnet", [1.0] * 3)])
+            # p-tok: half the billed tokens (500 v 1,000), four fifths of the dollars. The fields are not in proportion
+            # (bare carries most in cache write, p-tok in cache read), so leaving out any one field moves the figure
+            # past 2 points: without cache write +67%, without cache read -78%, without input or output -56%
+            + [dict(r, **{"in": 100, "out": 100, "cache_read": 300, "cache_write": 0}) for r in runs("p-tok", "tok-exam.toml t", "sonnet", [0.8] * 3)]
+            + [dict(r, **{"in": 100, "out": 100, "cache_read": 100, "cache_write": 700}) for r in runs("bare", "tok-exam.toml t", "sonnet", [1.0] * 3)]
+            # p-more: the preset has 5 runs where README says 3, all right; "3/3 right" has no set of 3 runs
+            + runs("p-more", "more-exam.toml m", "sonnet", [0.5] * 5) + runs("bare", "more-exam.toml m", "sonnet", [1.0] * 3)
+            # p-dl on two lines: line s names bare, line t lean-long; "9/9 right" on line s must not pool line t's arm
+            + runs("p-dl", "dl-exam.toml l", "sonnet", [0.5] * 3) + runs("bare", "dl-exam.toml l", "sonnet", [1.0] * 3)
+            + runs("lean-long", "dl-exam.toml l", "sonnet", [0.625] * 3)
+            # p-ss: 2 preset runs where README says 3; bare has 3 runs in their sitting and 2 wrong ones hours away.
+            # The sitting is not used when the preset's own count is off: 2 + 5 runs, no set of 5
+            + [{"arm": "p-ss", "sheet": "ss-exam.toml z", "model": "sonnet", "t": t, "verdict": "RIGHT", "cost_list_usd": 0.5}
+               for t in ("2026-11-28T14:00:00", "2026-11-28T15:00:00")]
+            + [{"arm": "bare", "sheet": "ss-exam.toml z", "model": "sonnet", "t": t, "verdict": v, "cost_list_usd": 1.0}
+               for t, v in (("2026-11-28T08:00:00", "WRONG"), ("2026-11-28T13:30:00", "RIGHT"), ("2026-11-28T14:30:00", "RIGHT"),
+                            ("2026-11-28T15:30:00", "RIGHT"), ("2026-11-28T21:00:00", "WRONG"))])
     # a research folder: run.py names arm -> preset and sheet -> toml; one row is one run
-    run_py = ('FWP = REPO / "fwp"\nSHEETS = {"recall": FWP / "r.toml", "rent": FWP / "e.toml"}\n'
+    run_py = ('FWP = REPO / "fwp"\nSHEETS = {"recall": FWP / "r.toml", "rent": FWP / "e.toml", "dup": FWP / "d.toml"}\n'
               'ARMS = {"resp": dict(strip=True, preset="p-res"), "oldp": dict(strip=True, preset="p-old")}\n')
     research = ([{"t": f"2026-11-28T0{i}:00:00", "arm": a, "q": "q1", "model": "haiku", "verdict": "RIGHT", "cost": c}
                  for i in range(3) for a, c in (("resp", 0.5), ("oldp", 1.0))]
                 + [{"t": f"2026-11-28T1{i}:00:00", "arm": a, "q": "rent-csv", "model": "sonnet", "verdict": "RIGHT", "cost": c}
                    for i in range(3) for a, c in (("resp", 0.6), ("oldp", 1.0))]
-                + [{"t": "2026-11-20T01:00:00", "arm": "resp", "q": "q1", "model": "haiku", "verdict": "RIGHT", "cost": 9.0}])
+                + [{"t": "2026-11-20T01:00:00", "arm": "resp", "q": "q1", "model": "haiku", "verdict": "RIGHT", "cost": 9.0}]
+                # q2 is in two sheets (r.toml and d.toml): its rows are no sheet's, so they never join recall's
+                + [{"t": f"2026-11-28T0{i}:30:00", "arm": "resp", "q": "q2", "model": "haiku", "verdict": "RIGHT", "cost": 0.1}
+                   for i in range(3)])
     with tempfile.TemporaryDirectory() as tmp:
         rpath, upath = Path(tmp) / "README.md", Path(tmp) / "usage.txt"
         rpath.write_text(readme, encoding="utf-8")
@@ -536,13 +564,15 @@ def selftest() -> int:
         (xp / "run.py").write_text(run_py, encoding="utf-8")
         (xp / "results.jsonl").write_text("\n".join(json.dumps(r) for r in research) + "\n", encoding="utf-8")
         (Path(tmp) / "fwp").mkdir()
-        (Path(tmp) / "fwp" / "r.toml").write_text('[[q]]\nid = "q1"\n', encoding="utf-8")
+        (Path(tmp) / "fwp" / "r.toml").write_text('[[q]]\nid = "q1"\n[[q]]\nid = "q2"\n', encoding="utf-8")
+        (Path(tmp) / "fwp" / "d.toml").write_text('[[q]]\nid = "q2"\n', encoding="utf-8")
         (Path(tmp) / "fwp" / "e.toml").write_text('[[q]]\nid = "rent-csv"\n', encoding="utf-8")
         before = hashlib.sha256(rpath.read_bytes()).hexdigest()
         res = audit(rpath, upath, Path(tmp))
+        rrows = research_rows(xp, Path(tmp))
         ok("README left byte for byte", hashlib.sha256(rpath.read_bytes()).hexdigest() == before)
     got = {(r["claim"]["preset"], r["claim"]["figure"]): r for r in res}
-    ok("twenty-four claims found in the preset table", len(res) == 24)
+    ok("twenty-eight claims found in the preset table", len(res) == 28)
     m = got.get(("p-match", -50.0))
     ok("MATCH: the day's rows give -50% (the other day's bare rows are left out)",
        m and m["verdict"] == "MATCH" and round(m["cands"][0]["figure"]) == -50)
@@ -621,6 +651,20 @@ def selftest() -> int:
     ok("a clause that says tokens is checked on billed tokens, the next one on dollars",
        tk and td and tk["claim"]["metric"] == "tokens" and tk["verdict"] == "MATCH"
        and td["claim"]["metric"] == "usd" and td["verdict"] == "MATCH" and td["claim"]["arm"] == "bare")
+    ok("billed tokens are input + output + cache read + cache write: median run 500 v 1,000",
+       tk and tk["cands"][0]["with"]["median"] == 500 and tk["cands"][0]["without"]["median"] == 1000)
+    mo = got.get(("p-more", -50.0))
+    ok("right count: a preset with 5 runs is not counted for README's '3/3 right' (no set of 3 runs: CANNOT)",
+       mo and mo["right"] and mo["right"]["verdict"] == "CANNOT")
+    dl = got.get(("p-dl", -50.0))
+    ok("right count: the every-arm set takes arms from the claim's own line only (9/9 has no set: CANNOT)",
+       dl and dl["right"] and dl["right"]["verdict"] == "CANNOT" and got.get(("p-dl", -20.0), {}).get("verdict") == "MATCH")
+    ss = got.get(("p-ss", -50.0))
+    ok("right count: the sitting is not used when the preset's own run count is off README's (5/5: CANNOT)",
+       ss and ss["right"] and ss["right"]["verdict"] == "CANNOT" and ss["verdict"] == "MATCH")
+    ok("a question id in two sheets is read as no sheet",
+       {r["sheet"] for r in rrows if r.get("q") == "q2"} == {None}
+       and {r["sheet"] for r in rrows if r.get("q") == "q1"} == {"recall"})
     rh, rs = got.get(("p-res", -50.0)), got.get(("p-res", -40.0))
     ok("a cell naming workshop/research/<folder> is checked on that folder's rows: arms read as their presets, "
        "questions as their sheets, the other day's row left out",
