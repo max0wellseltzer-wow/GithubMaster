@@ -8,6 +8,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     root(ev) / home(top)             the checkout a hook judges (from the event's cwd) / its git folder, for state
     git(top, *args)                  git's stdout, "" on any failure
     load(top, name) / save(...)      a small JSON state file in the git folder: never tracked, one per worktree
+    exclude(top, rel)                a state file kept in the checkout: listed once in the clone's .git/info/exclude
     context(event_name, text)        text added to what the session reads (SessionStart, UserPromptSubmit, ...)
     deny(text)                       a PreToolUse refusal, with the reason the session is shown
     block(text)                      Stop / PostToolUse: send the session back with the reason
@@ -118,6 +119,24 @@ def home(top) -> Path:
     return Path(found) if found else Path(top) / ".claude"
 
 
+def exclude(top, rel: str) -> None:
+    """List rel (a path in the checkout, a folder ending in /) once in the clone's own .git/info/exclude, unless
+    git already ignores it. For state a hook keeps in the checkout: no .gitignore line (a change to commit) and no
+    installer needed, so it works run from a plugin, where no installer runs. Nothing where there is no git."""
+    if git(top, "check-ignore", rel).strip():
+        return
+    where = git(top, "rev-parse", "--git-path", "info/exclude").strip()
+    if not where:
+        return
+    path = Path(where) if Path(where).is_absolute() else Path(top) / where
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = path.read_text(encoding="utf-8") if path.is_file() else ""
+        path.write_text(old + ("\n" if old and not old.endswith("\n") else "") + rel + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
 def load(top, name: str, default=None):
     try:
         return json.loads((home(top) / name).read_text(encoding="utf-8"))
@@ -149,8 +168,46 @@ def replace(response: dict, text: str) -> dict:
                                    "updatedToolOutput": {**response, "stdout": text}}}
 
 
+# Text the harness delivers as a prompt that no person typed: a background task's notice, a GitHub wake, a helper
+# agent's report, a system reminder. Until 2026-12-03 every prompt hook read them as the owner's words: memory filed
+# commit messages as "said earlier by the owner", and a task notice was answered as "instructions asked".
+MACHINE_TAGS = ("task-notification", "wake", "agent-message", "system-reminder", "webhook-payload",
+                "cross-session-message", "other-session")    # another session's words are not this person's
+MACHINE_HEADS = ("[SYSTEM NOTIFICATION", "[Subagent hand-back]", "[MESSAGE FROM NON-USER SOURCE")
+SPACE = " \t\r\n\f\v"          # the native port's set: str.lstrip() alone would also take U+00A0 and others
+
+
+def _block(text: str, tag: str) -> tuple[int, int]:
+    """(start, end) of the first <tag ...>...</tag> block, the tag name followed by '>' or a space so a person's
+    '<wakeup' or '<wake?' is not one; (-1, -1) when there is none."""
+    at = 0
+    while True:
+        start = text.find("<" + tag, at)
+        if start < 0:
+            return -1, -1
+        after = text[start + len(tag) + 1:start + len(tag) + 2]
+        if after == ">" or (after != "" and after in SPACE):
+            end = text.find("</" + tag + ">", start + 1)
+            return (start, end + len(tag) + 3) if end >= 0 else (-1, -1)
+        at = start + 1
+
+
+def from_person(text: str) -> str:
+    """The part of a prompt a person wrote: nothing when the prompt is machine-delivered, else the prompt without
+    its machine-delivered blocks. Plain string search, so the native port (hookkit.hpp) is the same few lines."""
+    if text.lstrip(SPACE).startswith(MACHINE_HEADS):
+        return ""
+    for tag in MACHINE_TAGS:
+        while True:
+            start, end = _block(text, tag)
+            if start < 0:
+                break
+            text = text[:start] + text[end:]
+    return text
+
+
 def prompt(ev: dict) -> str:
-    return str(ev.get("prompt") or "")
+    return from_person(str(ev.get("prompt") or ""))
 
 
 def command(ev: dict) -> str:

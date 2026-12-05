@@ -53,7 +53,10 @@ until it actually does merge". This is what that day taught, in the order to do 
    foreground sleep.
    Max may allow merging before slow runners finish (2026-11-30: "merge what you can"): add `--skip-os macos`.
    Only on his word; those checks then first run on master, so read master's results after the merges.
-6. Order: `queue_status.py OWNER/REPO <PRs> --order` lists the PRs that share no file with the others first.
+6. Before ordering, drop what needs no slot: `queue_status.py OWNER/REPO --spent` names each PR that has
+   nothing left to merge. SPENT: its work is already in the base. INSIDE #n: another open PR carries all of
+   it. It reads only; closing one is Max's call (2 of 36 open PRs on 2026-12-04).
+   Order: `queue_status.py OWNER/REPO <PRs> --order` lists the PRs that share no file with the others first.
    Then prove the order with `--train`: it merges each PR onto the ones before it (a scratch commit chain, no
    branch moves) and names the earlier PR behind each conflict. Checked one by one against the base, 15 of
    16 PRs merged cleanly on 2026-12-04; in sequence, 9 of 16 did. Fix a "(after #N)" conflict on the
