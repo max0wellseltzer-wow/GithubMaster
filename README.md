@@ -279,33 +279,6 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | ties | what GithubMaster needs outside its own folder: programs and paths |
 | GHM | ends the name of a tool that belongs to GithubMaster itself |
 
-## No second copy, no rebuild
-
-| Piece | When | Stops |
-|---|---|---|
-| `starts/*` | making a workspace | a workspace that is a version of the folder beside it (`autotrade.2` beside `Autotrade`) |
-| `guards/dupes/dupes.graph` | before a write | a versioned or reordered file, folder, function or class; a specific name that exists elsewhere. Names the existing files a new file shares words with |
-| `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
-| `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
-| `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
-
-A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
-or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not
-there until Max creates it for a first rebuild; while it is missing, every start refuses one.
-Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
-
-## A program that runs commands for a session
-
-herdr-core's `hc` runs any command in a terminal of its own. No deny or ask rule matches a command that
-starts with `hc`, and no write guard sees what it writes: on 2026-11-18 `hc exec git commit` committed in a
-workspace that asks before every commit, and `hc keys` reached a helper's permission prompt.
-`guards/herdr/herdr.verbs` lets a session look, start a Claude helper at the root of its own workspace or
-of one of its worktrees, and drive the helpers it started. Everything else through `hc` is refused, and so
-is a command that names `hc` anywhere but in a search or a message; Max is shown the refusal.
-Not caught: a variable or alias that holds the name, a copy of the program under another name, a script
-file that calls `hc`, the API pipe itself.
-
 ## Kept on by hooks, not by anyone's memory
 
 A tool that somebody has to remember to run is a tool that is off. Each kit keeps itself on at session start:
@@ -320,113 +293,17 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
 
-## Walls in time, not only in space
+## Deeper sections (read only when it is your task)
 
-The guards above decide where files go and what may run. Two kits give a session edges in time, after Cal
-Newport's Deep Work (one task per block, a shutdown ritual) and what models measurably do with crowded context
-(`workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/REPORT.md`). Neither calls a model or refuses anything.
+They live in `workshop/maps/DEEPER.md`:
 
-| Kit | What it does |
-|---|---|
-| `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
-| `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
-| `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
-
-`goal.line` and `shutdown.stub` are in `full` (so in `knowing`) and in `rhythm`: Max's ruling, 2026-11-20, said again 2026-11-27.
-The report's five session types are presets in `loadout/presets/experiments/rhythm/`: `plan`, `deep`, `batch`, `review`, `away`.
-All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
-and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
-(`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row.
-`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into a `briefs.json` in the workspace's `.claude/`
-and runs them from one hook, stable text first, under one byte budget, and on a resume shows only the parts that
-changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, under the 9 KB budget); a resume
-2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
-settings.json, so `install.py <repo> --undo` puts them all back; put it last in a stack. In no stack yet. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
-
-## The doctor
-
-Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
-
-    python loadout/doctorGHM.py <repo> [<repo> ...]   # each piece: present, current, running? One line per fault
-    python loadout/doctorGHM.py --ties                # what GithubMaster needs outside its own folder, and whether it is there
-
-`checks/doctor/doctor.base` runs it at every session start of a workspace, silent unless there is a fault.
-A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
-the owner. The next sessions get one line that says faults are known and how to list them, a resumed
-session nothing, and a fault still there a day later is told again, once.
-At a session start it also mends two things it can mend safely: a hook copy git does not track that is older
-than GithubMaster's is put back, and a hook the local settings file (`settings.local.json`, never in git) runs that `.claude/settings.json` already
-runs (a twin: both run, every time) is taken out, the old file kept as `settings.local.json.bak`.
-GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
-and every outside path it names. A workspace it set up keeps working without it; only updating one, and
-the doctor itself, need GithubMaster.
-
-## The clinic
-
-The doctor asks one question: are the pieces working? Eight colleagues ask the others. Each reads only, prints
-nothing when all is well, writes each finding as `<point>  <what>  needle: <the smallest command that fixes it>`,
-and has a `--selftest`. Those marked start have a piece in `loadout/checks/<name>/<name>.base` that runs them at
-every session start (`--start`), where a finding is told once a day.
-
-| Clinician | Examines | When |
-|---|---|---|
-| acupuncturist | flow: a stale index.lock, git midway, a detached HEAD, commits on no remote, stashes, untracked bulk, CLAUDE.md and rules over budget, a start load that swelled, scratch | start |
-| coroner | the last session here: cut mid-action, a usage limit, failing calls, a question left unanswered, edits left uncommitted | start |
-| somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
-| pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
-| optometrist | eyesight: what Read and Grep see badly | on demand |
-| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
-| allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
-| pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
-
-    python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
-    python loadout/<clinician>GHM.py --selftest
-
-## Two sessions on one project
-
-Two sessions writing in one folder overwrite each other. Give each its own git worktree: a second
-folder on its own branch that shares the repo's history. `claude -w <name>` in the repo starts a
-session in a new one; the desktop app does the same when a session is started in a worktree. Merge
-the branch when the work is done.
-
-Claude Code runs a worktree's session with the main checkout's hooks and names the worktree only in
-what it hands a hook (`cwd`). So every hook that judges or reads the workspace turns to the checkout
-that holds the file, or the session's folder: the worktree's own files are what is guarded, checked,
-mapped and summed up, each worktree keeps its own guard state, and no session is sent back for what
-another left in the main checkout. `benchGHM.py --worktree` asks every hook the same things in a
-checkout and in a worktree of it and fails when one answers differently; the checkup names a hook file
-that never turns. A hook that serves the repository and not one checkout is listed with its reason in
-`workshop/bench/checkupGHM.py` (`PROJECT`).
-
-The doctor says so at session start: a new session in a folder that already holds uncommitted work is told
-the work may be another session's, and to start in a worktree instead. It is told, not stopped.
-
-GithubMaster holds itself to this without a lock, because a lock goes stale: its layout guard refuses a
-session's edit to any file git tracks in the main folder, and answers with the commands for a worktree.
-
-## Proof
-
-    python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
-    python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
-    python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
-    python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
-    python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
-                                                   # repo's memory; its own code grades them; a line in exams.txt
-    python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
-                                                   # the usage harness: the same questions with no preset and with
-                                                   # each preset, hooks on; every measure per question in usage.txt
-                                                   # `--arm <preset>~<piece>`: the preset without that piece
-    python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
-    python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
-                                                   # piece was tried on together, by exact relabelling. No session, no tokens
-    python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
-    python workshop/bench/benchGHM.py --hindsight [N]  # every tool call in this PC's transcripts (the newest N) asked again
-                                                   # of the hooks that can answer it: what each would have replaced,
-                                                   # kept out of the context and refused. No session, no tokens
-    python workshop/bench/benchGHM.py --meter <repo>   # each hook a real workspace has, timed on its own; prints only
-
-Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
-line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
+- No second copy, no rebuild
+- A program that runs commands for a session
+- Walls in time, not only in space
+- The doctor
+- The clinic
+- Two sessions on one project
+- Proof
 
 ## GithubMaster guards itself
 
