@@ -30,8 +30,8 @@ A workspace wired by hand with only some of a piece's hooks is not a stack: appl
 
 Before the first piece is installed, the programs the pieces run (rtk, graphify, Obsidian...) are looked for
 (readyGHM.py). One that is missing is shown in a banner that moves for a moment at a terminal: what it stops
-and the command that installs it. --install-tools runs those commands first. The workspace also gets
-readyGHM's SessionStart hook, which shows the same banner at every session start until all is ready.
+and the command that installs it. --install-tools runs those commands first. The workspace gets no SessionStart
+hook from it (Max, 2026-12-05).
 
 --owner sets, once for this PC, what its owner is called (settings_merge.owner). Hooks say that name to a
 session, and the notes, templates and dashboards a piece writes carry it; with none set they say "the owner".
@@ -287,7 +287,7 @@ def main(argv: list | None = None, ask=None) -> int:
     if a.plan:
         print("PLAN ONLY: nothing was installed. The same command without --plan installs these.")
         return 0
-    settings_merge.start_hook(repo, ready.G / "readyGHM.py")
+    # no readyGHM SessionStart hook (Max, 2026-12-05: GithubMaster loads nothing into a workspace's start)
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):

@@ -15,8 +15,7 @@ installer in order, writes the steps to .claude/preset.md (fractal.base shows th
 at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
 Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
-is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
-which shows that banner at every session start until all is ready.
+is shown in a banner, and --install-tools installs it first. The workspace gets no SessionStart hook from it.
 
 What else a preset needs from outside the repo, beyond readyGHM's programs, is named under `outside` with
 how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step no file can hold (`hand:`,
@@ -120,7 +119,7 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
         said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
     import readyGHM as ready
-    ready.apply.settings_merge.start_hook(repo, ready.G / "readyGHM.py")
+    # no readyGHM SessionStart hook (Max, 2026-12-05: GithubMaster loads nothing into a workspace's start)
     return said + limits(name, repo, preset) + outside(preset, repo)
 
 
@@ -266,6 +265,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
         record = repo / RECORD
         wanted = {source: json.loads((stage / ".claude" / source).read_text(encoding="utf-8"))
+                  if (stage / ".claude" / source).is_file() else {}        # a preset with no hooks writes none
                   for source in ("settings.json", "settings.local.json")}
         try:
             before = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else None
@@ -348,7 +348,14 @@ def selftest() -> int:
         folder = root / kind / family / piece
         folder.mkdir(parents=True)
         (folder / "install.py").write_text(
-            f"import sys\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n", encoding="utf-8")
+            f"import sys, json\nfrom pathlib import Path\n(Path(sys.argv[1]) / 'got-{kind}-{piece}').write_text('x')\n"
+            # each fake piece wires one Stop hook, as a real piece does (readyGHM's start hook used to stand in for one)
+            f"s = Path(sys.argv[1]) / '.claude' / 'settings.json'\ns.parent.mkdir(exist_ok=True)\n"
+            f"d = json.loads(s.read_text()) if s.is_file() else {{}}\n"
+            f"h = {{'type': 'command', 'command': 'python {piece}.py'}}\n"
+            f"g = d.setdefault('hooks', {{}}).setdefault('Stop', [])\n"
+            f"g.append({{'hooks': [h]}}) if h not in [x for y in g for x in y['hooks']] else None\n"
+            f"s.write_text(json.dumps(d))\n", encoding="utf-8")
     real = presets()
     globals()["presets"] = lambda: {"one": {"pieces": ["a.base", "b.base+opt"], "env": {"X": "1", "Y": "2"}, "workflow": ["ONE"],
                                             "settings": {"promptCacheTtl": "1h", "model": "theirs"}},
