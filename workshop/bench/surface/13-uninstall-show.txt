@@ -1,0 +1,8 @@
+# command: ghm uninstall {ws}
+{ws}:
+  delete  .claude/hooks/herdr_guard.py
+  delete  .claude/hooks/rtk_guard.py
+  delete  config/stack.txt
+  edit    110 hook groups, rules and settings GithubMaster wrote taken out of .claude/settings.json
+WOULD DO the above. Nothing was changed: add --yes to do it.
+[exit 0]

@@ -1,0 +1,161 @@
+"""surfaceGHM: the cutbox test. GithubMaster is judged by what `ghm` prints, not by what is inside it.
+
+Each case in surface/cases.txt is one `ghm` command. All cases run in order in one throwaway sandbox (its own HOME,
+GHM_DATA and git workspace), and each must print exactly what its saved snapshot surface/<name>.txt says, exit code
+included. Paths and times are written as {ghm}, {sandbox}, {ws}, {new}, {python}, {time}, so a snapshot is the same on every PC.
+The inside of GithubMaster may be rewritten freely: while every snapshot still matches, the surface holds.
+The promises the snapshots pin down are written for people in CONTRACT.md at the repo root.
+
+    python -B workshop/bench/surfaceGHM.py                  check every case; exit 1 and a short diff on a change
+    python -B workshop/bench/surfaceGHM.py update [<name>]  rerun and keep the new output (a deliberate change only)
+    python -B workshop/bench/surfaceGHM.py --selftest
+
+Snapshots use golden.snap's format (loadout/kits/test/golden/golden.snap): a first line `# command: ghm ...`, then
+stdout and stderr, then `[exit N]`.
+"""
+
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+GHM = HERE.parents[1]
+sys.path[:0] = [str(GHM / "loadout" / "kits"), str(GHM / "loadout" / "kits" / "test" / "golden" / "golden.snap")]
+import hookkit as kit  # noqa: E402
+from golden_snap import HEAD, SHOWN  # noqa: E402
+
+FOLDER = HERE / "surface"
+CASES = FOLDER / "cases.txt"
+DOOR = GHM / "loadout" / "ghmGHM.py"
+
+
+def cases(path: Path = CASES) -> list:
+    """(name, arguments) for each line `<name> | <arguments>`, in file order."""
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.lstrip().startswith("#"):
+            name, _, rest = line.partition("|")
+            out.append((name.strip(), rest.strip()))
+    return out
+
+
+def sandbox() -> dict:
+    """A fresh folder with its own home, data and one git workspace, and the environment that points ghm at them."""
+    top = Path(tempfile.mkdtemp(prefix="surface-"))
+    ws = top / "ws"
+    ws.mkdir()
+    kit.git(ws, "init", "-q")
+    home = top / "home"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GHM_", "XDG_"))}
+    env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
+               LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_CONFIG_HOME=str(home / ".config"),
+               XDG_DATA_HOME=str(home / ".local" / "share"), XDG_CACHE_HOME=str(home / ".cache"),
+               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8")
+    home.mkdir()
+    return {"top": top, "ws": ws, "new": top / "new", "env": env}
+
+
+def plain(text: str, box: dict) -> str:
+    """Machine paths and clock times turned into placeholders, so the snapshot is the same on any PC, any day."""
+    swaps = [(box["ws"], "{ws}"), (box["new"], "{new}"), (box["top"], "{sandbox}"), (GHM, "{ghm}"),
+             (Path(sys.executable), "{python}")]
+    for path, mark in swaps:
+        forms = {str(path), str(path.resolve()), path.as_posix(), path.resolve().as_posix()}
+        for form in sorted(forms | {f.replace("\\", "\\\\") for f in forms}, key=len, reverse=True):
+            text = text.replace(form, mark)          # also JSON's escaped form of a Windows path
+    text = re.sub(r"\d{4}-?\d{2}-?\d{2}[-T ]?\d{2}:?\d{2}:?\d{2}", "{time}", text)
+    return text.replace("\r\n", "\n")
+
+
+def run(args: str, box: dict, door: Path = DOOR) -> str:
+    words = [w.format(ws=box["ws"], new=box["new"]) for w in shlex.split(args)]   # split first: Windows backslashes
+    try:
+        done = subprocess.run([sys.executable, "-B", str(door)] + words, cwd=str(box["ws"]),
+                              env=box["env"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=300, stdin=subprocess.DEVNULL)
+        said, code = done.stdout + done.stderr, done.returncode
+    except (subprocess.SubprocessError, OSError) as why:
+        said, code = f"[could not run: {why}]\n", "none"
+    said = said if said.endswith("\n") or not said else said + "\n"
+    return f"{HEAD}ghm {args}\n" + plain(said, box) + f"[exit {code}]\n"
+
+
+def sweep(folder: Path = FOLDER, keep: tuple = (), door: Path = DOOR) -> list:
+    """Run every case in order. Without `keep`, report each change; names in `keep` ('*' = all) are saved instead."""
+    box, out = sandbox(), []
+    try:
+        for name, args in cases(folder / "cases.txt"):
+            now, path = run(args, box, door), folder / f"{name}.txt"
+            if "*" in keep or name in keep:
+                path.write_text(now, encoding="utf-8", newline="\n")
+                out += [f"saved {path.name}"]
+                continue
+            if not path.exists():
+                out += [f"surface: {name} has no snapshot; `surfaceGHM.py update {name}` saves its output"]
+                continue
+            old = path.read_text(encoding="utf-8")
+            if old != now:
+                rows = list(difflib.unified_diff(old.splitlines(), now.splitlines(), "saved", "now", lineterm="", n=0))
+                out += [f"surface: {name} changed (ghm {args}); `surfaceGHM.py update {name}` keeps the new output:"]
+                out += ["  " + r for r in rows[:SHOWN]] + [f"  ... {len(rows) - SHOWN} more lines"] * (len(rows) > SHOWN)
+    finally:
+        shutil.rmtree(box["top"], ignore_errors=True)
+    return out
+
+
+def selftest() -> int:
+    """A fake door whose output depends on a file: unchanged passes, changed is caught, update accepts, paths hidden."""
+    tmp = Path(tempfile.mkdtemp(prefix="surface-test-"))
+    door, said = tmp / "door.py", tmp / "said.txt"
+    door.write_text("import sys, os\nprint(open(%r).read().strip(), os.getcwd())\nsys.exit(len(sys.argv) - 1)\n"
+                    % str(said), encoding="utf-8")
+    (tmp / "cases.txt").write_text("# a comment\none | where\ntwo | at {ws} x\n", encoding="utf-8")
+    said.write_text("a", encoding="utf-8")
+    missing = "\n".join(sweep(tmp, door=door))
+    bad = ["missing snapshot not reported"] * ("one has no snapshot" not in missing)
+    first = [s for s in sweep(tmp, keep=("*",), door=door) if not s.startswith("saved ")]
+    bad += ["update did not save both"] * (sorted(p.name for p in tmp.glob("[ot]*.txt")) != ["one.txt", "two.txt"])
+    snap = (tmp / "two.txt").read_text(encoding="utf-8") if (tmp / "two.txt").exists() else ""
+    bad += [f"snapshot not plain: {snap!r}"] * (snap != f"{HEAD}ghm at {{ws}} x\na {{ws}}\n[exit 3]\n")
+    bad += [f"first run said {first}"] * bool(first)
+    bad += ["unchanged reported"] * bool(sweep(tmp, door=door))
+    said.write_text("b", encoding="utf-8")
+    seen = "\n".join(sweep(tmp, door=door))
+    bad += ["change not caught"] * ("one changed" not in seen or "two changed" not in seen or "+b " not in seen)
+    sweep(tmp, keep=("one",), door=door)
+    seen = "\n".join(sweep(tmp, door=door))
+    bad += ["update did not accept"] * ("one changed" in seen or "two changed" not in seen)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return kit.report("SURFACE", bad)
+
+
+def main(args: list) -> int:
+    if args[:1] == ["--selftest"]:
+        return selftest()
+    if args[:1] == ["update"]:
+        known = {name for name, _ in cases()}
+        wrong = [n for n in args[1:] if n not in known]
+        if wrong:
+            print(f"REFUSED: no case named {', '.join(wrong)}; the names are in {CASES.relative_to(GHM).as_posix()}")
+            return 1
+        said = sweep(keep=tuple(args[1:]) or ("*",))
+        print("\n".join(said))
+        return 1 if [s for s in said if not s.startswith("saved ")] else 0
+    if args:
+        print(__doc__)
+        return 2
+    said = sweep()
+    print("\n".join(said) if said else f"SURFACE HOLDS: {len(cases())} ghm commands print what they promised")
+    return 1 if [s for s in said if not s.startswith("saved ")] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
