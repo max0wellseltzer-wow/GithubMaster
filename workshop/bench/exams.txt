@@ -1349,3 +1349,8 @@
 2026-12-04T09:22 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 4,956,192 tokens | 1142 s | $3.55 | compact-exam-hard.toml 33729b1a2753 | arm cx-memory
 2026-12-04T09:27 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 4,926,510 tokens | 241 s | $3.49 | compact-exam-hard.toml 33729b1a2753 | arm cx-keep
 2026-12-04T09:31 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 4,983,444 tokens | 241 s | $3.48 | compact-exam-hard.toml 33729b1a2753 | arm cx-plain
+2026-12-05T10:20 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 456,939 tokens | 40 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm bare
+2026-12-05T10:22 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 339,448 tokens | 33 s | $0.01 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where
+2026-12-05T10:22 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 515,895 tokens | 40 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where~index.defs
+2026-12-05T10:23 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 405,744 tokens | 42 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where
+2026-12-05T10:24 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 455,322 tokens | 37 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where~index.defs
