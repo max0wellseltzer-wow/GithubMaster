@@ -27,6 +27,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 (no piece has an uninstaller); the doctor still sees them.
 """
 
+import os
 import shutil
 import subprocess
 import json
@@ -339,6 +340,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
 
 
 def selftest() -> int:
+    os.environ["GHM_CUT_FILE"] = os.devnull       # its tiny presets wire readyGHM on purpose; cut.txt has its own test
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"

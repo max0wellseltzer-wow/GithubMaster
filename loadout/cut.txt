@@ -1,0 +1,9 @@
+# Hooks no installer may write back. One per line: <Event or *> <words the command must contain>.
+# settings_merge.save drops a match from every settings file it writes, so a re-applied stack or preset
+# cannot bring back a cut. Add a line only for a cut Max approved, with his words and the date.
+SessionStart readyGHM.py --start     # Max 2026-12-05: doctorGHM reports the same
+SessionStart memory.py --start       # Max 2026-12-05: start load cost more than it prevented
+SessionStart cave_hook.py --start    # Max 2026-12-05: start load cost more than it prevented
+SessionStart rejected.py             # Max 2026-12-05: start load cost more than it prevented
+* decider.py                         # Max 2026-12-05: cut from forge (prompt and Stop)
+* review_diff.py                     # Max 2026-12-05: cut from forge (Stop)
