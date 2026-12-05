@@ -1073,6 +1073,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
         **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
+        # The model never answered (an API error, a bad key: 0 tokens). Rows before 2026-12-05 lack the mark and were
+        # graded WRONG: about 80 such rows of 2026-11-25 and 3 of 2026-12-05 are no evidence about their arm.
+        **({"error": True, "error_text": str(out.get("result") or "")[:300]}
+           if out.get("is_error") or not sum(measures[name] for name in kinds) else {}),
         "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
         **helper_cost(repo, there, out.get("session_id"))})
     if not (persist or session):
