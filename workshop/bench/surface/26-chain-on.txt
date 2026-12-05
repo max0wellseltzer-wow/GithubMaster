@@ -1,0 +1,16 @@
+# command: ghm chain on friday {ws}
+{ws}: stack handoff, 3 pieces, in this order
+  1  kits/remember/packet/packet.state
+       The state packet: where the work stands, written by code at every reply's end, given back after a /clear.
+  2  kits/limit/cache/cache.handoff
+       Have a session write its handoff before the prompt cache is lost, and at the size where it would be
+       compacted.
+  3  checks/chain/chain.start   (added by --with)
+       Install the buttons' start hook: a workspace's start buttons (`ghm chain on <name> <repo>`) are run at
+       session start.
+packet.state installed
+cache.handoff installed
+chain.start installed
+STACK OK handoff
+friday is now run at every session start in {ws}
+[exit 0]

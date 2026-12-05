@@ -701,6 +701,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
     out.append(("bench --exam: the gate runs first", preflight_selftest()))
+    out.append(("bench --exam: every arm installs before any session", arms_install_selftest()))
     out.append(("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest()))
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
@@ -722,6 +723,11 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True, **ALONE).returncode == 0))
+    out.append(("bench surface (surfaceGHM)", subprocess.run([sys.executable, "-B", str(here / "surfaceGHM.py"), "--selftest"],
+                                                            capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup contract", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                    "import checkupGHM; sys.exit(not checkupGHM.contract_selftest())", str(here)],
+                                                   capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
@@ -2890,6 +2896,48 @@ def fill_selftest() -> bool:
     return pasted and codes == [(2, 0), (2, 0)]
 
 
+def arms_install(repo: Path, arms: list[str], apply=None) -> list[str]:
+    """Every arm's preset installed once into a throwaway copy of `repo` before the first session of any arm: one
+    line per arm that refuses. An arm that cannot install used to be found only when its turn came, after the arms
+    before it had spent their sessions (2026-12-05: x-defs-where listed index.defs without dupes.graph; bare's
+    5 sessions ran, then the arm stopped). Whether a piece's needs are met depends on the repo too (dupes.graph
+    needs graphify in the repo's .mcp.json), so the trial is a real install, not a read of the preset. No tokens."""
+    apply, said = apply or apply_arm, []
+    for arm in dict.fromkeys(a for a in arms if a and a != "bare"):
+        with tempfile.TemporaryDirectory(prefix="arm-trial-", ignore_cleanup_errors=True) as tmp:
+            copy = Path(tmp) / "copy"
+            try:                               # the copy too: a copy that fails is this arm's line, not the bench's end
+                shutil.copytree(repo, copy, symlinks=True, copy_function=_copy_if_there,   # a vanished file is skipped
+                                ignore=lambda folder, names: {n for n in names if n in COPY_SKIP or n == "index.lock"})
+                if (copy / ".git").is_file():  # a worktree's pointer: left in, an installer could write the real .git
+                    (copy / ".git").unlink()
+                    subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+                shutil.rmtree(copy / ".claude", ignore_errors=True)
+                apply(arm, copy)
+            except (SystemExit, Exception) as why:     # any refusal or crash is this arm's line, not the bench's end
+                said.append(f"arm {arm}: {'' if isinstance(why, SystemExit) else type(why).__name__ + ': '}{why}")
+    return said
+
+
+def arms_install_selftest() -> bool:
+    """An arm that refuses is named, one that installs is not, bare is never tried, and the repo is left as it was."""
+    with tempfile.TemporaryDirectory(prefix="arm-trial-test-", ignore_cleanup_errors=True) as tmp:
+        repo, tried = Path(tmp) / "repo", []
+        (repo / ".claude").mkdir(parents=True)
+        (repo / "keep.txt").write_text("x", encoding="utf-8")
+        def fake(arm: str, copy: Path) -> None:
+            tried.append(arm)
+            (copy / "written").write_text(arm, encoding="utf-8")
+            if arm == "broken":
+                raise SystemExit("STOPPED at kits/x: needs y installed first")
+            if arm == "crash":
+                raise ValueError("bad json")
+        said = arms_install(repo, ["bare", "fine", "broken", "crash", "fine", None], apply=fake)
+        return (tried == ["fine", "broken", "crash"] and len(said) == 2 and said[0].startswith("arm broken: STOPPED")
+                and said[1] == "arm crash: ValueError: bad json"
+                and not (repo / "written").exists() and (repo / ".claude").is_dir())
+
+
 def preflight_selftest() -> bool:
     """A copy whose gate fails is refused before any session is asked, exit 2, and the copy is left as it was; one
     whose gate passes is asked; a copy with no gate is asked; a copy whose autoCompactWindow is under Claude Code's
@@ -3433,6 +3481,12 @@ def main() -> int:
         if from1 and not from1.is_dir():
             print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
             return 1
+        if a.arm and not from1 and not a.no_preflight:
+            refused = arms_install(repo, a.arm)
+            if refused:
+                print("\n".join(["ARMS REFUSED: an arm's preset does not install on this repo, so no session was "
+                                  "asked (or pass --no-preflight).", *refused]), file=sys.stderr)
+                return 2
         worst = 0
         for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
             held = plan_held(a.plan_stop)

@@ -1,7 +1,7 @@
 """surfaceGHM: the cutbox test. GithubMaster is judged by what `ghm` prints, not by what is inside it.
 
 Each case in surface/cases.txt is one `ghm` command. All cases run in order in one throwaway sandbox (its own HOME,
-GHM_DATA and git workspace), and each must print exactly what its saved snapshot surface/<name>.txt says, exit code
+GHM_DATA, a PATH with only python and git, and a git workspace), and each must print exactly what its saved snapshot surface/<name>.txt says, exit code
 included. Paths and times are written as {ghm}, {sandbox}, {ws}, {new}, {python}, {time}, so a snapshot is the same on every PC.
 The inside of GithubMaster may be rewritten freely: while every snapshot still matches, the surface holds.
 The promises the snapshots pin down are written for people in CONTRACT.md at the repo root.
@@ -58,9 +58,25 @@ def sandbox() -> dict:
     env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
                LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_CONFIG_HOME=str(home / ".config"),
                XDG_DATA_HOME=str(home / ".local" / "share"), XDG_CACHE_HOME=str(home / ".cache"),
-               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8")
+               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8", PATH=bare(top / "bin"))
     home.mkdir()
     return {"top": top, "ws": ws, "new": top / "new", "env": env}
+
+
+def bare(folder: Path) -> str:
+    """A PATH with only python and git, as on a fresh CI runner: a case must not pass because this PC happens to
+    have rtk or graphify (CI 2026-12-05: `lean` needs rtk, and its snapshots held here and failed there). Windows
+    gets their folders instead of links (git for Windows' own folder carries the bash its hooks need)."""
+    git = shutil.which("git") or "git"
+    if os.name == "nt":
+        return os.pathsep.join(dict.fromkeys([str(Path(sys.executable).parent), str(Path(git).parent)]))
+    folder.mkdir()
+    for name, target in (("git", git), ("python", sys.executable), ("python3", sys.executable)):
+        (folder / name).symlink_to(target)
+    for name in ("sh", "bash"):                 # hook commands and installers run through a shell
+        if shutil.which(name):
+            (folder / name).symlink_to(shutil.which(name))
+    return str(folder)
 
 
 def plain(text: str, box: dict) -> str:
