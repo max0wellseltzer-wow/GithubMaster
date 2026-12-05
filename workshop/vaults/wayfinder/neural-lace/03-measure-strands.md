@@ -1,5 +1,5 @@
 type: experiment
-status: open
+status: closed 2026-12-05
 blocked-by: none
 
 ## Question
@@ -21,3 +21,7 @@ strand is UNMEASURED; a strand that loses here leaves the lace.
   builds the definitions index). Token saving still unmeasured: it needs bench rows with and without the hook.
 - The exam's keys scan every .py under the checkout, so a session's `.claude/worktrees/` copies make each key name
   several files and the pick matches nothing. Fixed the same day: the where keys skip `worktrees` and `archived` folders. where-replay still has no single key (four live files define `replay`): the question picks one by meaning, the key cannot.
+
+## Resolution
+
+Dropped, Max 2026-12-05 ("too many changes"). Not measured: the strands stay UNMEASURED.
