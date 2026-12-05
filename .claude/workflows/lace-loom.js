@@ -268,7 +268,23 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    (aa) A check is run with what the gate that decides will have. The duplicate check reads the code graph where
    a checkout has one; the worktree had none, so it passed there and failed at the merge on a nested helper whose
    name ended in a number. Before a commit, run it once with the main checkout's graphify-out/graph.json copied
-   in (and removed after), and give no helper a name that is another name plus a number or "new".`
+   in (and removed after), and give no helper a name that is another name plus a number or "new".
+   (ab) A value is never swapped inside text another writer has encoded. A test replaced a folder's path inside
+   JSON text; JSON doubles a backslash, so on Windows nothing was replaced, the event kept the old folder, and the
+   case tested another thing than it said (it passed for months, then failed when a new rule made the folder
+   matter). Build the value, then encode it once. To see such a fault on Linux, run the selftest in a temp folder
+   whose name holds a double quote.
+   (ac) A rule about a place is proven over the places, not over one. A session's folder can be the checkout, a
+   folder below it, a folder INSIDE its git folder, a linked worktree, a bare repository, a git folder kept under
+   another name, another repository, a nested clone, a folder with no git, a link, a folder that is gone. Run
+   every hook that asks "where am I" for each of these against each project it can be wired in, and check what it
+   says, names and writes (a card named the git folder's own HEAD and config after a cd into .git; the sweep that
+   found the rest took two minutes). And ask the other program for the whole table: git moved a linked worktree
+   for one of twelve places a key can stand in, the one the earlier measurement had not tried.
+   (ad) "It names more, not less" is a promise only over a list. A reader of commands that is not a shell says
+   which forms it reads and which it does not, and is run beside the real shell on made-up commands before the
+   list is believed. The cut between two commands is made the way the shell makes it, after quoting is read:
+   cut first, and the usual one-liner with a semicolon inside its quotes comes apart.`
 
 const CENSUS = {
   type: 'object',
