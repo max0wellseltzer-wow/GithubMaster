@@ -449,6 +449,28 @@ ODD = ['', ' ', '\n', 'not json at all', '[1, 2]', '"status"', '5', 'null', '{}'
        '{"hook_event_name": "UserPromptSubmit", "cwd": "{TOP}", "prompt": "statüs"}']
 
 
+# What the native program decides at its FIRST sight of each toll state whose fate is in the transcript's rows (not in
+# how its path is spelled): silent, or handed off and why. The differential shows only that both ways END the same; a
+# planted bug that hands off where the program was silent, or gives another reason, changes no output and is caught here.
+TOLL_TRACE = {
+    "bad_utf8": "defer:row-json", "bignum_301": "defer:row-json", "bignum_newest": "defer:row-json", "control_newest": "defer:row-json",
+    "crlf": "defer:idle", "dup_keys": "silent", "edge_45": "silent", "edge_61": "defer:idle", "empty": "silent", "escaped_everywhere": "defer:idle",
+    "escaped_no_type": "defer:idle", "escaped_not_a_row": "defer:idle", "escaped_role": "defer:idle", "fresh_big": "silent", "future": "silent",
+    "idle_150001": "defer:idle", "idle_bad_usage": "silent", "idle_big": "defer:idle", "idle_bool_usage": "silent", "idle_exact": "silent",
+    "idle_exponent_usage": "silent", "idle_huge_usage": "defer:usage", "idle_lone_surrogate": "defer:row-json", "idle_negative_usage": "defer:usage",
+    "idle_only_python_reads": "defer:row-json", "idle_sidechain_0": "defer:sidechain-type", "idle_sidechain_1": "defer:sidechain-type",
+    "idle_sidechain_10": "defer:sidechain-type", "idle_sidechain_11": "defer:idle", "idle_sidechain_12": "silent",
+    "idle_sidechain_2": "defer:sidechain-type", "idle_sidechain_3": "defer:sidechain-type", "idle_sidechain_4": "defer:idle",
+    "idle_sidechain_5": "defer:sidechain-type", "idle_sidechain_6": "defer:sidechain-type", "idle_sidechain_7": "defer:sidechain-type",
+    "idle_sidechain_8": "defer:sidechain-type", "idle_sidechain_9": "defer:sidechain-type", "idle_small": "silent", "idle_then_bad_usage": "silent",
+    "idle_then_float_usage": "silent", "idle_then_fresh_no_usage": "silent", "idle_then_naive": "defer:timestamp", "idle_then_no_stamp": "silent",
+    "idle_then_number_stamp": "silent", "idle_then_short": "defer:timestamp", "idle_then_sidechain": "defer:idle",
+    "idle_then_sidechain_odd": "defer:sidechain-type", "infinity": "defer:row-json", "list_rows": "silent", "no_message": "defer:idle",
+    "noise_then_idle": "defer:idle", "not_json_tail": "defer:idle", "old_200k_back": "defer:idle", "old_inside_tail": "defer:idle",
+    "old_outside_tail": "silent", "plus_form_fresh": "silent", "plus_form_idle": "defer:idle", "u2028": "silent",
+}
+
+
 def _events(count: int, paths: dict, phrases: list) -> list:
     """`count` (label, stdin template) pairs from a fixed seed: every phrase in every wrap, ordinary prompts, every
     transcript state, then the odd stdin. {TOP} in a template is the checkout."""
@@ -713,6 +735,20 @@ def _differential(base: Path, count: int, note: list) -> list:
              lambda tops: (mend(tops), [(top / ".git" / "commondir").unlink(missing_ok=True) for top in tops]))
     step("the repo above is gone", "fix the parser", no_parent)
     step("the repo above is gone: again", "upstairs")
+    # A detached HEAD: 40 or 64 hex digits and then the end or a line end (git itself reads the digits and nothing after)
+    step("HEAD is 40 hex digits", "hello", damage("HEAD", b"0123456789abcdef0123456789abcdef01234567\n"))
+    traced[len(events) - 1] = "silent"
+    step("HEAD is 64 hex digits", "hello", lambda tops: (mend(tops), damage("HEAD", b"0123456789abcdef" * 4 + b"\n")(tops)))
+    traced[len(events) - 1] = "silent"
+    step("HEAD is 40 hex digits and then a letter", "hello", lambda tops: (mend(tops), damage("HEAD", b"0123456789abcdef0123456789abcdef01234567x\n")(tops)))
+    traced[len(events) - 1] = "defer:git-folder"
+    step("HEAD is 39 hex digits", "hello", lambda tops: (mend(tops), damage("HEAD", b"0123456789abcdef0123456789abcdef0123456\n")(tops)))
+    traced[len(events) - 1] = "defer:git-folder"
+    step("HEAD as it was", "fix the parser", mend)
+    step("HEAD as it was: again", "hello")
+    traced[len(events) - 1] = "silent"
+    step("the escape hatch alone, seven characters, in an idle large session", "claude:", transcript_path=paths["idle_big"])
+    traced[len(events) - 1] = "silent"
 
     # core.worktree, set after the table was written, makes git name a sub folder as the checkout: Python reads THAT
     # folder's table (round 8: the program compared this one's and was silent on a phrase only the other one held)
@@ -970,6 +1006,8 @@ def _differential(base: Path, count: int, note: list) -> list:
             problem = f"stderr {said[:120]!r}, the hook's stderr {want_err[:120]!r}"
         elif n in traced and not trace.startswith(traced[n]):
             problem = f"traced {trace!r}, wanted {traced[n]!r}"
+        elif label[:5] == "toll " and trace != TOLL_TRACE.get(label[5:], trace):
+            problem = f"traced {trace!r}, wanted {TOLL_TRACE[label[5:]]!r}"
         elif n in quiet and trace != "silent":
             problem = "handed to Python, though no prompt event can ever be answered"
         elif n in alone and trace != "silent":
@@ -1250,6 +1288,21 @@ def _wiring(base: Path) -> list:
             odd = subprocess.run([str(built)], input=quiet.replace(json.dumps(str(w)), json.dumps(str(w) + f"/a{mark}b")), capture_output=True, text=True,
                                  cwd=str(w), env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
             bad += [f"a table whose top holds {name} was not handed off: {odd.stderr.strip()[:60]!r}"] * (not odd.stderr.strip().startswith("defer:"))
+        if os.name == "posix":                             # a real checkout whose own name holds a backslash, its table written by
+            back = _repo(base / f"own-{len(list(base.iterdir()))}" / "back\\slash")      # hand (Python writes none there): all else holds, so only the
+            (back / ".claude" / "hooks").mkdir(parents=True)                                       # rule about the path hands it off
+            shutil.copy2(built, back / ".claude" / "hooks" / built.name)
+            shutil.copy2(w / reflex.TABLE, back / reflex.TABLE)
+            (back / ".claude" / "hooks" / TAB).write_text(seal(body.replace(str(w), str(back))), encoding="utf-8", newline="\n")
+            odd = subprocess.run([str(back / ".claude" / "hooks" / built.name)], input=quiet.replace(json.dumps(str(w)), json.dumps(str(back))),
+                                 capture_output=True, text=True, cwd=str(back), env={**env, "LACE_NERVE_TRACE": "1"}, timeout=120)
+            bad += [f"a checkout whose name holds a backslash was not handed off as top-path: {odd.stderr.strip()[:60]!r}"] * (
+                odd.stderr.strip().splitlines()[:1] != ["defer:top-path"])
+        fallback = str(w / ".claude") + "/"                # a table whole by its sum that lists no marker in <top>/.claude
+        (hooks / TAB).write_text(seal("".join(x for x in lines if not (x.startswith("marker\t") and x[7:].startswith(fallback)))), encoding="utf-8", newline="\n")
+        got = run("1").stderr.strip().splitlines()[:1]
+        bad += [f"a table that lists no marker in .claude: traced {got}, wanted defer:git-moved"] * (
+            sum(x.startswith("marker\t") for x in lines) != 2 or got != ["defer:git-moved"])
         for size, reads in ((1_048_576, True), (1_048_577, False)):      # MAX_TAB by its number, in a table written by hand
             long = seal(body + "phrase\t" + "x" * (size - len(tab.encode("utf-8")) - 8) + "\n")
             (hooks / TAB).write_text(long, encoding="utf-8", newline="\n")

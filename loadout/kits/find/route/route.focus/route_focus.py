@@ -391,7 +391,7 @@ def selftest() -> int:
     before = len(lines())
     code, out, err = hook(json.dumps(ev("fix the invoice total")).encode())
     bad += [f"the hook's own run for a matching prompt: exit {code}, stdout {out!r}, stderr {err[-120:]!r}"] * bool(
-        code != 0 or err or out != (json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": want}}) + "\n").encode())
+        code != 0 or err or out != (json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": want}}) + os.linesep).encode())   # print's own line end: two bytes on Windows
     bad += ["the hook's own run did not write exactly one ledger line"] * (len(lines()) != before + 1)
     bad += ["a swallowed error was logged by the runs above"] * (home / kit.ERRORS).exists()
 
