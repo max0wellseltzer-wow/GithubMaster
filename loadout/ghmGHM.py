@@ -70,7 +70,7 @@ __version__ = "0.1.0"
 LOADOUT = Path(__file__).resolve().parent
 SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
-CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md")   # what the package carries
+CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
 SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
@@ -811,7 +811,7 @@ def main(argv: list | None = None) -> int:
     if word == "contract":
         page = home() / "CONTRACT.md"
         if not page.is_file():
-            print(f"REFUSED: {page.as_posix()} is missing: run `ghm update`")
+            print(f"REFUSED: {page.as_posix()} is missing: run `ghm setup --force`")
             return 1
         print(page.read_text(encoding="utf-8"), end="")
         return 0
