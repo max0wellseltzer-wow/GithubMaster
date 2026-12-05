@@ -200,14 +200,20 @@ def begin() -> tuple:
         LOCK.unlink(missing_ok=True)
     if why:
         OUT.mkdir(exist_ok=True)
-        try:
-            os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-        except FileExistsError:
-            pass                       # another hook of this same session start is already rebuilding it
-        else:                          # the rebuild is told its checkout: started alone it would take this file's
-            quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-            flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
+        for attempt in range(100):
+            try:
+                os.close(os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            except FileExistsError:
+                break                  # another hook of this same session start is already rebuilding it
+            except PermissionError:    # Windows, while another rebuild deletes its lock (as in ledger.record): again
+                if attempt == 99:
+                    raise              # a folder that always refuses: the hook says it was not checked
+                time.sleep(0.05)
+            else:                      # the rebuild is told its checkout: started alone it would take this file's
+                quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+                flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
+                break
     return why, first
 
 
@@ -227,13 +233,19 @@ def told(why: str, first: bool, wait: int) -> str:
 
 def selftest() -> int:
     """A folder with code keeps its own graph; a folder of two repos with none keeps both repos' graphs, through
-    a stand-in graphify (posix only), and says each is fresh with no fault."""
+    a stand-in graphify (posix only), and says each is fresh with no fault. The first 3 tries at the lock are
+    refused as Windows refuses it while another rebuild deletes it: the lock must be taken after 3 sleeps. A lock
+    always refused must raise after 100 tries (else the hook would say a rebuild ran); a lock another hook holds
+    must be left at once, with no sleep and no rebuild."""
     import tempfile
     bad, top = [], Path(tempfile.mkdtemp())
+    def repo(at: Path) -> Path:    # a git repo with one code file and no graph yet
+        (at / "src").mkdir(parents=True)
+        (at / "src" / "main.py").write_text("def go():\n    return 1\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(at)], capture_output=True)
+        return at
     for name in ("one", "two"):
-        (top / name / "src").mkdir(parents=True)
-        (top / name / "src" / "main.py").write_text("def go():\n    return 1\n", encoding="utf-8")
-        subprocess.run(["git", "init", "-q", str(top / name)], capture_output=True)
+        repo(top / name)
     (top / ".claude" / "hooks").mkdir(parents=True)
     (top / ".claude" / "hooks" / "graph_fresh.py").write_text("", encoding="utf-8")     # hooks are not its code
     subprocess.run(["git", "init", "-q", str(top)], capture_output=True)       # as a local apply leaves it:
@@ -252,12 +264,50 @@ def selftest() -> int:
         (tools / "graphify").chmod(0o755)
         path = os.environ.get("PATH", "")
         os.environ["PATH"] = str(tools) + os.pathsep + path
+        real, nap, popen = os.open, time.sleep, subprocess.Popen
+        refusals, tries, slept, waited, spawned, awake = [PermissionError(13, "Permission denied")] * 3, [], [], [], [], [1]
+        def busy(file, flags, *more):  # the lock as Windows gives it while another rebuild is deleting it
+            if str(file).endswith(".fresh.lock"):
+                tries.append(file)
+                if refusals:
+                    raise refusals.pop()
+                waited.append(sum(seconds >= 0.05 for seconds in slept))    # retry sleeps before the lock was taken
+            return real(file, flags, *more)
+        def doze(seconds):
+            slept.append(seconds)
+            if awake:
+                nap(seconds)
+        def spawn(*args, **kwargs):
+            spawned.extend(["rebuild"] * ("--rebuild" in args[0]))      # git and graphify run through Popen too
+            return popen(*args, **kwargs)
+        os.open, time.sleep, subprocess.Popen = busy, doze, spawn
         try:
             turn(top)
             said = keep(wait=30)
             again = keep(wait=30)
+            refusals[:], awake[:], tries[:] = [PermissionError(13, "Permission denied")] * 1000, [], []
+            turn(repo(Path(tempfile.mkdtemp()) / "refused"))     # a folder that always refuses the lock
+            try:
+                hook = keep(wait=0)
+            except PermissionError:
+                hook = ""
+            refused = len(tries)
+            refusals[:], awake[:], slept[:], ran = [], [1], [], len(spawned)
+            turn(repo(Path(tempfile.mkdtemp()) / "busy"))        # behind, and another hook is rebuilding it now
+            OUT.mkdir()
+            LOCK.write_text("", encoding="utf-8")
+            clock = time.time()
+            begin()
+            clock = time.time() - clock
+        except PermissionError as error:
+            said = again = hook = f"PermissionError: {error}"
+            clock, ran, refused = 99, -1, 0
         finally:
-            os.environ["PATH"] = path
+            os.environ["PATH"], os.open, time.sleep, subprocess.Popen = path, real, nap, popen
+        bad += ["a lock another rebuild was deleting was not taken on the retry"] * bool("PermissionError" in said)
+        bad += [f"the lock was taken without waiting between tries: {waited[:1]}"] * (waited[:1] != [3])
+        bad += [f"a lock always refused did not raise after 100 tries ({refused}): {hook!r}"] * bool(hook or refused != 100)
+        bad += [f"a lock another hook holds was waited on ({clock:.2f} s) or rebuilt anyway"] * (clock > 0.5 or slept != [] or len(spawned) != ran)
         bad += [f"the folder of repos was not kept: {said!r}"] * ("NOT REBUILT" in said or said.count("was rebuilt") != 2)
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
         bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)

@@ -146,7 +146,7 @@ def autopsy(path: Path, repo: Path) -> list[str]:
         for f in dict.fromkeys(files):
             # resolved like top: on macOS the temp folder /var/... is /private/var/..., and an edit's path and git's
             # toplevel then never matched (macOS CI, 2026-12-04: "edits left dirty are orphaned" failed there only)
-            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()
+            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()  # also Windows short names (RUNNER~1)
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
