@@ -13,7 +13,7 @@ graph, and gives it to the user's vault only after they say yes.
 1. Check the code graph exists: the file `graphify-out/graph.json` in the repo. If it does not, stop and say so. The canvas
    cannot be drawn without it.
 2. Draw the canvas. The drawing script writes `architecture.canvas` into the repo root and prints nothing:
-   `python3 -B {{GHM}}/loadout/kits/remember/obsidian/obsidian.base+canvas/canvas_map.py`
+   `python3 -B {{GHM}}/loadout/kits/remember/obsidian/obsidian.base+canvas/canvas_map.py <repo>`
 3. Check it was written: `ls -l <repo>/architecture.canvas`. Its time must be now. If it is missing or old, the drawing
    failed silently: say so and do not go on.
 4. Ask: "Copy architecture.canvas into <vault folder>?" Propose the vault folder the user chose before. Copy only after a yes.

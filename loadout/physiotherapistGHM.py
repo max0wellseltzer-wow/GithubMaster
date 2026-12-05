@@ -253,12 +253,14 @@ def selftest() -> int:
             cases.append(("a SessionStart hook is skipped and listed", len(skipped) == 1 and "SessionStart" in skipped[0]
                           and all(r["event"] != "SessionStart" for r in rows)))
             cases.append(("the table is slowest first", [r["ms"] for r in rows] == sorted((r["ms"] for r in rows), reverse=True)))
-            # fixed ms, not measured: a slow CI runner (macOS) put the measured total over HEAVY_MS
-            fake = [{"event": "PreToolUse", "tool": "Bash", "command": c, "ms": 200.0, "cramp": "", "stdin": ""} for c in "ab"]
-            cases.append(("heavy needs the Bash total over HEAVY_MS", not any(l.startswith("heavy") for l in findings(fake))))
+            # The line is drawn at this machine's own measured total: a slow runner (macOS CI starts python in
+            # 100+ ms) carries the same three hooks over a fixed 600 ms, and the case is about the rule, not the speed.
+            total = sum(r["ms"] for r in rows if r["event"] in PER_CALL and r["tool"] == "Bash")
             global HEAVY_MS
-            old, HEAVY_MS = HEAVY_MS, 300
-            cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(fake))))
+            old, HEAVY_MS = HEAVY_MS, total + 1
+            cases.append(("heavy needs the Bash total over HEAVY_MS", not any(l.startswith("heavy") for l in findings(rows))))
+            HEAVY_MS = total - 1
+            cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(rows))))
             HEAVY_MS = old
             rows_all, skipped_all = measure(repo, everything=True)
             cases.append(("--all probes the SessionStart hook", not skipped_all and any(r["event"] == "SessionStart" for r in rows_all)))
