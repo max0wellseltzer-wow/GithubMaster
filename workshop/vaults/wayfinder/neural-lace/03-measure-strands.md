@@ -25,9 +25,10 @@ strand is UNMEASURED; a strand that loses here leaves the lace.
   index.defs) against `x-defs-where~index.defs`, 2 runs a side, 10/10 RIGHT on both: 339k and 406k tokens against
   516k and 455k. `--odds`: index.defs SAVES, +31%, p 0.029. The hook stays. usage-digest and watch-ci are still
   UNMEASURED (a Survey costs ~1M tokens a run; watch-ci needs a commit whose CI was cancelled).
-- 2026-12-05, watch-ci and usage-digest MEASURED (live A/B, haiku; whole write-up and raw rows:
+- 2026-12-05, watch-ci and usage-digest MEASURED (live A/B, haiku; whole write-up, raw rows and `odds.py`:
   `workshop/research/2026-12-05_lace-03-measure/README.md`). watch-ci: on 8 of 8 real red commits it named a
   Node.js deprecation WARNING as the cause; fixed (failure annotations only, plus the failed step). Asked about CI,
-  5/5 right both sides, +14% tokens with the hook (no saving; p 0.84). Its unprompted case is unmeasured.
-  usage-digest: 8/9 right with it against 6/9 without, +63% tokens: it buys right answers, not tokens.
-  Neither is cut here: cutting a strand is Max's call, and both have a case the bench does not yet hold.
+  5/5 right both sides, +14% tokens with the hook (p 0.17: no saving, no loss shown). Its unprompted case is unmeasured.
+  usage-digest: on the two questions that grade, 6/6 right both sides, +59% tokens with it (p 0.006): it LOSES on
+  single-count questions. A third question was void (its wording allowed two counts). A full Survey is unmeasured.
+  Neither is cut here: cutting a strand is Max's call.

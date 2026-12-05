@@ -34,6 +34,7 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 STATE, BAD = "watch-ci.json", ("failure", "timed_out")         # "cancelled" is not a failure (a concurrency stop)
+STEP = re.compile(r" \(step (?:[^()]|\([^()]*\))*\)")    # " (step <name>)", one level of brackets inside the name
 QUIET = ("warning", "notice")                             # annotation levels that never say why a job failed
 BILLING = re.compile(r"spending limit|payments have failed", re.I)
 REMOTE = re.compile(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
@@ -98,7 +99,7 @@ def reply(ev: dict) -> dict | None:
         return None
     state = kit.load(top, STATE)
     # the step is left out of the key: a jobs call that fails once must not make the same reason read as new
-    sign = hashlib.sha1(f"{sha}\n{re.sub(r' [(]step [^)]*[)]', '', said)}".encode("utf-8")).hexdigest()[:12]
+    sign = hashlib.sha1(f"{sha}\n{STEP.sub('', said)}".encode("utf-8")).hexdigest()[:12]
     if sign in state.get("said", []):
         return None
     state["said"] = (state.get("said", []) + [sign])[-50:]
@@ -153,6 +154,14 @@ def selftest() -> int:
     answers["7/annotations"] = json.dumps([{"annotation_level": "warning", "message": "Node.js 20 is deprecated."}])
     got = str(reply(ev))
     bad += ["only a warning: not counted with the step"] * ("1 of 2 jobs failed, first: checks (linux) (step Run checks)" not in got or "Node.js" in got)
+    # a step whose name holds brackets, then the jobs call failing: the same reason on the same commit, not said again
+    kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", "fifth")
+    answers["7/annotations"] = json.dumps([{"annotation_level": "failure", "message": "exit 1"}])
+    answers["jobs/7"] = json.dumps({"steps": [{"name": "the surface holds (every pinned command)", "conclusion": "failure"}]})
+    got = str(reply(ev))
+    bad += ["a bracketed step not said"] * ("(step the surface holds (every pinned command)): exit 1" not in got)
+    answers["jobs/7"] = "not json"
+    bad += ["a lost step made the same reason read as new"] * (reply(ev) is not None)
     del answers["jobs/7"]
     kit.git(top, "remote", "set-url", "origin", "https://gitlab.com/acme/app.git")
     bad += ["a non-GitHub remote spoke"] * (reply(ev) is not None)
