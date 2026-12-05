@@ -146,6 +146,7 @@ def tool(name: str) -> Path:
 def run_tool(name: str, *args: str, alone: bool = False) -> int:
     """Run a tool of home's as its own program, the way a person would type it, and hand back its exit code.
     alone: nobody is there to answer, so the tool gets no stdin and an hour at most; one that waits stops loudly."""
+    sys.stdout.flush()      # what was printed before stays before the tool's own output, piped or not
     if not alone:
         return subprocess.run([sys.executable, "-B", str(tool(name)), *args]).returncode
     try:

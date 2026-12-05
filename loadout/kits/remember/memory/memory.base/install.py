@@ -40,7 +40,7 @@ def install(repo: Path) -> None:
     settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [FILE])
     settings_merge.allow_new(repo, ["memory/*", FILE], "memory.base")
     settings_merge.merge(repo, {
-        "SessionStart": [{"hooks": [{"type": "command", "command": HOOK + " --start"}]}],
+        # no SessionStart line (Max, 2026-12-05): it told every session to write notes nobody asked for
         "PreToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": HOOK}]}],
     }, [f"Edit({FILE})", f"Write({FILE})"])
 

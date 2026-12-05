@@ -7,6 +7,5 @@
 guards/breaker/breaker.trip
 guards/loop/loop.cycle
 kits/remember/savepoint/savepoint.prompt
-kits/test/lift/lift.decider
 kits/test/lift/lift.changed
 kits/test/bisect/bisect.gallop

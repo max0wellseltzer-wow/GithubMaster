@@ -349,5 +349,5 @@ if __name__ == "__main__":
         said = rebuild() if "--rebuild" in sys.argv else keep()
     except Exception as error:         # a graph that cannot be kept fresh must never stop a session from starting
         said = f"(the code graph was not checked: {type(error).__name__}: {error})"
-    if said:
-        print(said)
+    if said:      # to the owner only, never to the model (Max, 2026-12-05)
+        print(json.dumps({"systemMessage": said, "suppressOutput": True}) if "--rebuild" not in sys.argv else said)

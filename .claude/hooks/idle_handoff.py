@@ -212,6 +212,19 @@ def by_code(text: str) -> str:
     return hashlib.sha256(text.partition("## By code")[2].split(END)[0].encode()).hexdigest()
 
 
+def away(told: dict) -> bool:
+    """GHM_HANDOFF_DIR names a folder outside the repo (absolute, or ../ a sibling such as brain) whose parent is not
+    on this machine: then this hook writes nothing and wakes nothing (Max, 2026-12-05: forge's notes go to brain's
+    handoffs; a forge alone has nowhere to put one, and a note left in forge breaks its rule)."""
+    named = os.environ.get("GHM_HANDOFF_DIR")
+    if not named:
+        return False
+    folder = Path(named)
+    if not (folder.is_absolute() or folder.parts[:1] == ("..",)):
+        return False
+    return not (Path(told.get("cwd") or ".") / folder).parent.is_dir()
+
+
 def ask(told: dict, why: str) -> str:
     path = start(told, why)
     return (f"cache.handoff: {why} Finish the handoff that code has started at {path.as_posix()}, before anything else. "
@@ -333,6 +346,13 @@ def selftest() -> int:
     os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
     ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
     bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
+    os.environ["GHM_HANDOFF_DIR"] = "../no-such-sibling/brain/handoffs"
+    bad += ["a sibling folder that is not here did not silence the hook"] * (not away(told))
+    (tmp.parent / "sibling-here" / "brain").mkdir(parents=True, exist_ok=True)
+    os.environ["GHM_HANDOFF_DIR"] = "../sibling-here/brain/handoffs"
+    bad += ["a sibling folder that is here silenced the hook"] * away(told)
+    os.environ["GHM_HANDOFF_DIR"] = "vault/perm handoffs"
+    bad += ["a folder inside the repo silenced the hook"] * away(told)
     os.environ.pop("GHM_HANDOFF_DIR")
     said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
@@ -351,6 +371,8 @@ if __name__ == "__main__":
     try:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
+        sys.exit(0)
+    if away(told):
         sys.exit(0)
     if sys.argv[1:2] == ["--wait"]:
         text = when_idle(told)

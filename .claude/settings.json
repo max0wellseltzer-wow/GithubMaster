@@ -260,7 +260,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py edit\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" edit",
             "timeout": 10
           },
           {
@@ -330,15 +330,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
             "timeout": 1800
           }
@@ -377,24 +368,6 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" --after",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
             "timeout": 1800
           }
         ]
@@ -454,7 +427,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py bash\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" bash",
             "timeout": 10
           }
         ]
@@ -496,7 +469,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" prompt",
             "timeout": 10
           },
           {
@@ -519,7 +492,8 @@
     "MAX_MCP_OUTPUT_TOKENS": "8000",
     "GHM_HOME": "/home/user/GithubMaster",
     "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000",
-    "GHM_HANDOFF_DIR": "workshop/vaults/perm handoffs"
+    "GHM_HANDOFF_DIR": "workshop/vaults/perm handoffs",
+    "GHM_HANDOFF_SIZE": "480000"
   },
   "enabledPlugins": {
     "caveman@caveman": false,
@@ -552,7 +526,7 @@
   },
   "autoCompactEnabled": true,
   "idleCompaction": true,
-  "autoCompactWindow": 300000,
+  "autoCompactWindow": 500000,
   "skillOverrides": {
     "anthropic-skills:internal-comms": "user-invocable-only",
     "anthropic-skills:theme-factory": "user-invocable-only",

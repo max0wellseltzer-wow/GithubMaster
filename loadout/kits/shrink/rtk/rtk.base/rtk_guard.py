@@ -177,7 +177,9 @@ def main() -> int:
         if resumed():
             return 0
         try:
-            print(alive())
+            said = alive()      # to the owner only, never to the model (Max, 2026-12-05)
+            if said:
+                print(json.dumps({"systemMessage": said, "suppressOutput": True}))
         except Exception as error:      # a report that cannot be made must never stop a session from starting
             print(f"RTK WAS NOT CHECKED: {type(error).__name__}: {error}")
         return 0

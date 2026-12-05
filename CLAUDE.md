@@ -21,7 +21,6 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 ## Rules
 - USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it from any folder), then run `ghm`. Do not open `loadout/` or `workshop/` to use it.
 - NEVER search or read `workshop/archived/` (7.8k old files). `.ignore` hides it; open only if Max asks.
-- Read order: this file, then `README.md` (front page only), then the README of the folder you work in.
 - Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece list: `workshop/maps/PIECES.md` (generated, do not hand-edit).
 - Make a new piece: `workshop/build/README.md` first.
 - Before finishing: `python -B workshop/bench/checkupGHM.py` must print `0 faults`.
