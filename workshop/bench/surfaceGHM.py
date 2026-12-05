@@ -55,7 +55,9 @@ def sandbox() -> dict:
     kit.git(ws, "init", "-q")
     home = top / "home"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GHM_", "XDG_"))}
-    env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
+    # unbuffered everywhere: a child installer's lines and the parent's lines then come out in the order they were
+    # written, on CI as on a machine that sets PYTHONUNBUFFERED (CI does not; the saved outputs are in that order)
+    env.update(PYTHONUNBUFFERED="1", HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
                LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_CONFIG_HOME=str(home / ".config"),
                XDG_DATA_HOME=str(home / ".local" / "share"), XDG_CACHE_HOME=str(home / ".cache"),
                GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8", PATH=bare(top / "bin"))
