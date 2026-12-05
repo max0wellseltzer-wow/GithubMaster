@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
-if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
     sys.path += [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 

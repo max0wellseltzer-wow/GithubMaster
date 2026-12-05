@@ -135,6 +135,47 @@ def selftest() -> int:
     logged = (half / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (half / ".git" / kit.ERRORS).is_file() else ""
     bad += [f"with synapse.py gone the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
         got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "synapse" not in logged)
+    # ... and the same for a synapse.py that is there and DAMAGED: cut short by a full disk, bytes that are no text, code that
+    # raises or ends the process as it loads. Each was a traceback at every prompt, and code 2 blocked the prompt (attack round 12).
+    whole = (work / ".claude" / "hooks" / "synapse.py").read_text(encoding="utf-8")
+    for label, body in (("cut short", whole[:whole.index("def asked_terms") + 20].encode()), ("no text", b"\xff\xfe"), ("one that raises", b"raise RuntimeError('x')\n"),
+                        ("one that ends with code 2", b"raise SystemExit(2)\n"), ("one that ends with code 3", b"import sys\nsys.exit(3)\n")):
+        (half / ".claude" / "hooks" / "synapse.py").write_bytes(body)
+        (half / ".git" / kit.ERRORS).unlink(missing_ok=True)
+        got = run("fix the invoice total", half)
+        logged = (half / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (half / ".git" / kit.ERRORS).is_file() else ""
+        bad += [f"with a synapse.py that is {label} the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
+            got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "synapse.py" not in logged)
+    # ... and half an install asks no folder above it: with synapse.py gone, a folder named loadout above the checkout was
+    # asked for settings_merge.py and that file was run at every prompt (attack round 12).
+    (below / ".claude" / "hooks" / "synapse.py").unlink()
+    for folder in (below.parent, below.parents[1]):
+        for name in ("settings_merge", "synapse"):
+            (folder / f"{name}.py").write_text(trap, encoding="utf-8")
+    got = run("fix the invoice total", below)
+    ran = sorted(f.name for folder in (below.parent, below.parents[1]) for f in folder.glob("*.ran"))
+    bad += [f"half installed below folders named loadout and kits, the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, ran {ran}"] * (
+        got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or bool(ran))
+    # ... not even with the kit's own file gone: an installed copy (in .claude/hooks) asks no folder above it, so the
+    # hookkit.py of the folder named kits above the checkout is never run. Python's own error names the missing file.
+    (below / ".claude" / "hooks" / "hookkit.py").unlink()
+    (below.parent / "hookkit.py").write_text(trap, encoding="utf-8")
+    got = run("fix the invoice total", below)
+    ran = sorted(f.name for folder in (below.parent, below.parents[1]) for f in folder.glob("*.ran"))
+    bad += [f"installed below a folder named kits with its hookkit.py gone, the hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-120:]!r}, ran {ran}"] * (
+        bool(ran) or bool(got.stdout) or b"hookkit" not in got.stderr)
+    # the order of install: synapse.py is copied BEFORE the hook is wired, so a source that lacks it leaves nothing behind
+    # (wired first, the settings named a hook whose part was never copied; no case told the two orders apart: attack round 12)
+    empty, fresh, found = Path(tempfile.mkdtemp()), kit.sandbox().resolve(), settings_merge.find_piece
+    settings_merge.find_piece = lambda name: empty if name == "index.synapse" else found(name)
+    try:
+        install(fresh)
+        bad += ["install from a source that lacks synapse.py did not stop"]
+    except SystemExit as stop:
+        bad += [f"install from a source that lacks synapse.py said {str(stop)[:60]!r} and left {sorted(q.name for q in (fresh / '.claude').rglob('*'))}"] * (
+            not str(stop).startswith("REFUSED") or (fresh / ".claude").exists())
+    finally:
+        settings_merge.find_piece = found
     card, quiet = run("fix the invoice total"), run("quokka xylophone zeppelin")
     said = (json.loads(card.stdout)["hookSpecificOutput"]["additionalContext"] if card.stdout.strip().startswith(b"{") else "")
     bad += [f"the installed hook gave {card.stdout[:120]!r} / {card.stderr[-120:]!r}"] * (

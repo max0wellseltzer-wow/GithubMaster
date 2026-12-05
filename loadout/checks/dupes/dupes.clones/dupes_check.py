@@ -28,7 +28,7 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[2] / "guards" / "dupes" / "dupes.graph")]   # installed, then in GithubMaster
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(HERE.parents[2] / "guards" / "dupes" / "dupes.graph")])   # installed: beside it, and no folder above is asked. In GithubMaster: its piece
 import dupes_guard as guard  # noqa: E402
 
 MIN_NODES = 40        # a function body smaller than this is too short to call a copy

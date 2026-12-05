@@ -104,6 +104,28 @@ def half_installed(err: BaseException) -> None:
     run(reply)
 
 
+def part(name: str, hook: bool):
+    """One of a hook's own parts: the module `name`, kept beside the hook once it is installed, imported and returned.
+    `hook` says this file runs as a hook now (not its selftest, not imported by another file). Then a part that does
+    not load is half an install WHATEVER the reason, and ends through half_installed: the file gone, cut short by a
+    full disk (a SyntaxError), bytes that are no text, code that raises as it loads or ends the process. Round 11
+    caught only the missing file: a synapse.py cut short still ended every prompt in a traceback, and one that
+    ended with code 2 as it loaded blocked the prompt (attack round 12). Not as a hook, the error is raised as it is.
+    A part that loads but lacks a name the hook uses fails inside the hook's reply, which run() ends the same way;
+    so a hook uses its parts inside functions only (_part_cases refuses `part.name` at a file's top level).
+    Not covered: a part that never returns, or ends the process past Python (os._exit). That is another program,
+    not a damaged file."""
+    try:
+        import importlib
+        return importlib.import_module(name)
+    except KeyboardInterrupt:
+        raise
+    except BaseException as err:                          # SystemExit too: a part must not end the hook with its own code
+        if not hook:
+            raise
+        half_installed(ImportError(f"{name}.py, a part of this hook, did not load: {type(err).__name__}: {err}"))
+
+
 def swallowed(ev: dict, err: BaseException) -> None:
     """The error run() swallowed, one JSON line in the git folder (the newest KEEP kept), so a hook that fails in
     silence can still be found: watch.swallowed reads it. Never raises."""
@@ -112,7 +134,7 @@ def swallowed(ev: dict, err: BaseException) -> None:
         import traceback
         where = traceback.extract_tb(err.__traceback__)[-1:] or [None]
         line = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "hook": Path(sys.argv[0]).name,
-                "event": str(ev.get("hook_event_name") or ""), "error": f"{type(err).__name__}: {err}"[:300],
+                "event": str(ev.get("hook_event_name") or "")[:100], "error": f"{type(err).__name__}: {err}"[:300],
                 "line": f"{Path(where[0].filename).name}:{where[0].lineno}" if where[0] else ""}
         path = own_home(root(ev)) / ERRORS
         old = (state_bytes(path) or b"").decode("utf-8", "replace").splitlines()[-(KEEP - 1):]
@@ -269,7 +291,10 @@ def load(top, name: str, default=None):
 
 
 def save(top, name: str, value) -> None:
-    put(own_home(top) / name, json.dumps(value, indent=1))
+    """Write the state file `name`. ValueError for a value that is no JSON (NaN, Infinity), before anything is
+    written: json.dumps writes those as words no strict reader takes (attack round 12). `name` is a constant of the
+    hook that calls this, a file's own name: it is joined as it is."""
+    put(own_home(top) / name, json.dumps(value, indent=1, allow_nan=False))
 
 
 # A path as TEXT that every system reads as the same file below a folder: `.` alone, or names joined by single `/`,
@@ -1153,7 +1178,66 @@ def _path_cases() -> list:
             continue
         if ahead.search(text):
             bad.append(f"{path.relative_to(loadout).as_posix()} puts a folder found above it ahead of the standard library")
+        # ... and a file that is copied to .claude/hooks (it puts its own folder first) asks for a folder above it only where it
+        # is NOT such a copy. "hookkit.py is not beside me" was the test, which is also true of half an install: with the
+        # kit's file or a part gone, the folder named kits or loadout above the checkout was asked and a file there was
+        # run at every event (attack round 12; seven house hooks asked for `loadout` with no test at all, the failure
+        # round 10 found in two files). Read as text: the line that asks is top-level, or stands under the line that tests.
+        if path.name != "install.py" and path != Path(__file__).resolve() and "\nsys.path[:0] = [str(HERE)" in text:     # this folder first: a file that is copied
+            for line in text.splitlines():
+                asks = '(HERE / "hookkit.py").is_file()' in line or (line[:1].strip() and line[:1] != "#" and (
+                    ".parents if p.name ==" in line or (line.startswith("sys.path") and "HERE.parents[" in line)))
+                if asks and "HERE.parent.name" not in line:
+                    bad.append(f"{path.relative_to(loadout).as_posix()} asks for a folder above it without testing that it is no installed copy: {line.strip()[:70]}")
     return bad[:5]
+
+
+def _part_cases() -> list:
+    """In GithubMaster: a file that takes a part with part() uses it inside functions only. At a file's top level
+    `part.NAME` runs before run() can catch anything, so a part cut short at the end of a line (it loads, and lacks
+    the name) would end the hook in a traceback again. Also here: what part() does with a part that is cut short,
+    is no text, raises, or ends the process, as a hook and not as one."""
+    import ast
+    import subprocess
+    import tempfile
+    loadout, bad = Path(__file__).resolve().parent.parent, []
+    for path in sorted(loadout.rglob("*.py")) if loadout.name == "loadout" and (loadout / "settings_merge.py").is_file() else []:
+        try:
+            text = path.read_text(encoding="utf-8")
+            names = set(re.findall(r"^(\w+) = kit\.part\(", text, re.M))
+            tree = ast.parse(text) if names else None
+        except (OSError, UnicodeDecodeError, SyntaxError):
+            continue
+        inside = {id(n) for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  for stmt in f.body for n in ast.walk(stmt)} if names else set()
+        bad += [f"{path.relative_to(loadout).as_posix()}:{n.lineno} uses {n.value.id}.{n.attr} at the file's top level: a part is used inside functions"
+                for n in (ast.walk(tree) if names else []) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                and n.value.id in names and id(n) not in inside]
+    with tempfile.TemporaryDirectory() as tmp:
+        top = Path(tmp).resolve()
+        subprocess.run(["git", "init", "-q", str(top)], capture_output=True, timeout=60)
+        code = ("import sys; sys.path[:0] = [sys.argv[1]]; sys.path.append(sys.argv[2]); import hookkit; "
+                "mod = hookkit.part('partx', sys.argv[3] == 'hook'); print('LOADED', mod.OK)")
+        for label, body, raised in (("sound", b"OK = 7\n", ""), ("cut short", b"def f(:\n", "SyntaxError"), ("no text", b"\xff\xfe", "SyntaxError"),
+                                    ("raises", b"raise RuntimeError('x')\n", "RuntimeError"), ("ends with code 2", b"raise SystemExit(2)\n", "SystemExit"),
+                                    ("gone", None, "ModuleNotFoundError")):
+            (top / "partx.py").unlink(missing_ok=True)
+            if body is not None:
+                (top / "partx.py").write_bytes(body)
+            for how in ("hook", "tool"):
+                (home(top) / ERRORS).unlink(missing_ok=True)
+                child = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", code, str(top), str(Path(__file__).resolve().parent), how],
+                                       input=json.dumps({"cwd": str(top), "hook_event_name": "UserPromptSubmit"}).encode(), capture_output=True, timeout=60)
+                out, err = child.stdout.decode("utf-8", "replace"), child.stderr.decode("utf-8", "replace")
+                logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
+                if not raised:
+                    ok = child.returncode == 0 and out.strip() == "LOADED 7" and not err and not logged
+                elif how == "hook":                      # silence, 0, and one line that names the part and the reason
+                    ok = child.returncode == 0 and not out and not err and logged.count("\n") == 1 and "partx.py" in logged and raised in logged
+                else:                                    # not a hook: the error as it is
+                    ok = child.returncode != 0 and not out and not logged and (raised in err or raised == "SystemExit")
+                bad += [f"part() of a part that is {label}, as a {how}: ended {child.returncode}, said {out[:40]!r} / {err[-80:]!r}, logged {logged[:120]!r}"] * (not ok)
+    return bad[:6]
 
 
 def _words_cases() -> list:
@@ -1189,7 +1273,7 @@ def _words_cases() -> list:
     return bad
 
 
-TIMED_LIMIT = 60       # seconds the timed cases may take in all (attack round 10): a call still running then is reported
+TIMED_LIMIT = 240      # seconds the timed cases may take in all (attack round 10): a call still running then is reported. 60 was not enough on a machine with twice as many busy processes as processors (attack round 12)
 
 
 def timed_child() -> None:
@@ -1197,16 +1281,18 @@ def timed_child() -> None:
     from_person, the heavy texts of the shell functions, and the growth table, in which each function that takes text
     of any size is run on each shape at 100,000 and at 400,000 characters. A call fails when the long one takes over
     0.3 s and more than 8 times the short one; the smaller of two timings of the long call counts, so a pause of the
-    machine is not a failure. Prints "start <label>" before each timed call and "bad: <problem>" for each problem."""
+    machine is not a failure. What is timed is this process's own processor time, not the clock on the wall: with
+    eight busy processes on four processors every run of the selftest failed on a function that is in step (attack
+    round 12). Prints "start <label>" before each timed call and "bad: <problem>" for each problem."""
     import time
 
     def mark(label):
         print("start " + label, flush=True)
 
     def timed(run):
-        began = time.monotonic()
+        began = time.process_time()
         run()
-        return time.monotonic() - began
+        return time.process_time() - began
 
     mark("from_person heavy prompts")
     heavy = ["<wakeX" * 40_000 + "<wake></wake>" * 20_000, "<wake></wake>" * 80_000, "<wake" * 100_000 + "></wake>" * 100_000,
@@ -1299,6 +1385,11 @@ def selftest() -> int:
     bad += ["home is not the git folder"] * (home(top).name != ".git")
     save(top, "hookkit-test.json", {"a": 1})
     bad += ["state did not round-trip"] * (load(top, "hookkit-test.json") != {"a": 1})
+    try:
+        save(top, "hookkit-test.json", {"a": float("nan")})
+        bad += ["save wrote a value that is no JSON (NaN)"]
+    except ValueError:
+        bad += ["save refused NaN after it had changed the state"] * (load(top, "hookkit-test.json") != {"a": 1})
     bad += ["missing state is not {}"] * (load(top, "none.json") != {})
     bad += ["deny lost its reason"] * (deny("x")["hookSpecificOutput"]["permissionDecisionReason"] != "x")
     bad += ["replace lost stderr"] * (replace({"stderr": "e"}, "n")["hookSpecificOutput"]["updatedToolOutput"]
@@ -1334,6 +1425,10 @@ def selftest() -> int:
     swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("boom"))
     logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
     bad += ["a swallowed error was not logged"] * ("ValueError: boom" not in logged or '"Stop"' not in logged)
+    swallowed({"cwd": str(top), "hook_event_name": "E" * 5000}, ValueError("long"))      # an event's name is cut like the error is:
+    bad += ["a swallowed error kept an event name of 5,000 characters whole"] * (     # 50 lines of 5 MB each were kept (attack round 12)
+        len((home(top) / ERRORS).read_text(encoding="utf-8").splitlines()[-1]) > 600)
+    (home(top) / ERRORS).write_text(logged, encoding="utf-8")
     for n in range(60):                                  # the newest 50 are kept: the number written out, both sides of it
         swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError(f"error {n}"))
         count = (home(top) / ERRORS).read_text(encoding="utf-8").count("\n")
@@ -1347,6 +1442,7 @@ def selftest() -> int:
     bad += [f"half_installed ended {child.returncode}, said {child.stdout[:60]!r} / {child.stderr[-120:]!r}, logged {logged[-1:]}"] * (
         child.returncode != 0 or bool(child.stdout) or bool(child.stderr) or "ImportError: no part beside the hook" not in logged[-1])
     bad += _path_cases()
+    bad += _part_cases()
     bad += _exclude_cases()
     cases = {"cat > a.py <<'EOF'\nx = 1\ny = 2\nEOF": (["a.py"], 2),
              "cat >> 'my file.txt' <<EOF\nhello > world.txt\nEOF": (["my file.txt"], 1),

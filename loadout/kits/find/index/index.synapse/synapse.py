@@ -74,7 +74,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
-if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402   from_person: the one list of what the harness sends as a prompt
 
@@ -713,6 +713,37 @@ def read_ledger(root):
         return None
 
 
+def named_apart(files, ep: dict) -> int:
+    """How an episode names one of a card's `files` OUTSIDE the tool calls that give a target. 2: a word of one of its
+    shell commands is that file, read from the episode's folder (`cat billing.py`, `sed -i s/x/y/ billing.py`,
+    `python billing.py`): the card was followed through the shell, a hit. Words are the shell's own (kit.shell_words,
+    so a quoted name with a space is one word), with the signs a command ends or redirects with taken off their ends.
+    1: a command holds the file's last name and that is all that is sure: it changes folder (`cd src && cat
+    billing.py`: where the shell stood is not known here), its quotes do not close, or the name is part of another
+    word. Or a path the episode touched could not be placed in the checkout and ends in that name (an edit through
+    a link that leads into the checkout): not known, so not a miss. 0: nothing names it. Before this a card followed
+    by `cat billing.py` was a miss and lowered its own links, so a card that was right went silent by itself (attack
+    round 12). One pass over each command; relative() is asked only for a word that ends in a file's last name."""
+    lasts, found = {name.rsplit("/", 1)[-1] for name in files}, 0
+    for command in ep["cmds"]:
+        if not any(last in command for last in lasts):
+            continue
+        found = 1
+        try:
+            words = [word.strip("();&|<>") for word in kit.shell_words(command)]
+        except ValueError:                               # a quote that never closes: the words are not known
+            continue
+        if "cd" in words or "pushd" in words:
+            continue
+        for word in words:
+            if word.replace("\\", "/").rsplit("/", 1)[-1] in lasts and len(word) <= MAX_PATH and relative(word, ep["bases"]) in files:
+                return 2
+    if not found and any((target.startswith("/") or _DRIVE.match(target)) and target.replace("\\", "/").rsplit("/", 1)[-1] in lasts
+                         for target in ep["targets"]):
+        found = 1
+    return found
+
+
 def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
     """Lower the links of every card that missed: (cards counted, hits, misses, links lowered).
     A card belongs to the one episode of its session AND agent whose prompt began within MATCH_SECONDS of the card's time
@@ -721,9 +752,10 @@ def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
     never another one. An episode the model never answered (no row of the model after the prompt: blocked, cut off, or
     still being answered) proves nothing about a card: it is not counted, like one whose files were cut.
     One card per episode is counted: the last. A card is a HIT when a file it named was
-    touched in that episode; for a card shown to the session itself (agent "") also in any helper's episode of that
+    touched in that episode, by a tool that names its file or as a word of a shell command (named_apart); for a card shown to the session itself (agent "") also in any helper's episode of that
     session that began before the session's next prompt, since the work may have been handed on. A miss takes 1 off each
-    link (word of the prompt) -> (file the card named). What was not read is unknown, not a miss: a card with no hit whose
+    link (word of the prompt) -> (file the card named). What was not read is unknown, not a miss; so is a file whose
+    last name the episode holds where this code cannot place it (named_apart gives 1): a card with no hit whose
     episode, or any helper episode it looked at, had files cut at MAX_TARGETS is not counted at all (not matched, not hit,
     not missed, nothing lowered). Cost: one bisect per card, one pass over the helper episodes a
     main episode spans (those spans do not overlap), at most MAX_LEDGER_LINES x MAX_NAMED x 40 links lowered."""
@@ -749,14 +781,17 @@ def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
     hits = lowered = skipped = 0
     for index, (files, sid, agent, until) in last.items():
         touched, unread = set(eps[index]["targets"]), eps[index]["cut"] or not eps[index]["answered"]
+        looked = [eps[index]]
         if not agent and sid in helpers:             # shown to the session: its helpers' work on this prompt counts too
             first = bisect.bisect_left(helper_times[sid], eps[index]["at"])
             for _, other in helpers[sid][first:bisect.bisect_left(helper_times[sid], until)]:
                 touched.update(eps[other]["targets"])
                 unread = unread or eps[other]["cut"]
-        if touched.intersection(files):
+                looked.append(eps[other])
+        apart = 0 if touched.intersection(files) else max(named_apart(set(files), ep) for ep in looked)
+        if touched.intersection(files) or apart == 2:
             hits += 1
-        elif unread:
+        elif unread or apart:
             skipped += 1
         else:
             lowered += table.demote(asked_terms(eps[index]["prompt"]), files)      # the words the card was asked with, no others
@@ -1217,9 +1252,9 @@ def selftest() -> int:
 
     bad += [f"terms: {terms_of('Fix the invoice total in src/app/billing.py now')}"] * (terms_of("Fix the invoice total in src/app/billing.py now")
            != ["src/app/billing.py", "billing.py", "fix", "invoice", "total", "src", "app", "billing"])
-    began = time.perf_counter()
+    began = time.process_time()
     blob = terms_of("a" * 100_000) + terms_of("a/" * 50_000) + terms_of("x" * 300 + ".py")
-    bad += [f"terms: a 100,000-character unbroken run took {time.perf_counter() - began:.1f} s or gave terms: {blob[:3]}"] * (time.perf_counter() - began > 2 or bool(blob))
+    bad += [f"terms: a 100,000-character unbroken run took {time.process_time() - began:.1f} s or gave terms: {blob[:3]}"] * (time.process_time() - began > 2 or bool(blob))
     odd = tmp / "odd"                        # a Bash call whose command is null or a number is not a command
     write(odd, "o.jsonl", [e for _ in range(4) for e in episode("weird types here", [("Bash", {"command": None}), ("Bash", {"command": 7}), ("Edit", {"file_path": str(repo / "billing.py")})])
                            + episode("something else entirely", [("Edit", {"file_path": str(repo / "auth.py")})])])
@@ -1695,6 +1730,15 @@ def selftest() -> int:
     main_ev += lep("S14", T + 110000, P, ["auth.py"])[:1] + [{"type": "system", "subtype": "hook"}, {"type": "user", "isMeta": True, "message": {"content": "a hook said no"}}]
     # ^ a prompt no row of the MODEL follows (a hook blocked it, or it was cut off); rows that are not the model's do not answer it
     main_ev += lep("S15", T + 120000, P, [])[:1] + [{"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}]}}]      # answered, no file touched
+    def sh(sid, t, command, also=()):        # an episode whose model ran one shell command (and touched `also` by whole paths)
+        head = {"type": "user", "timestamp": iso(t), "cwd": str(repo), "sessionId": sid, "message": {"content": P}}
+        use = [{"type": "tool_use", "name": "Bash", "input": {"command": command}}] + [{"type": "tool_use", "name": "Read", "input": {"file_path": f}} for f in also]
+        return [head, {"type": "assistant", "message": {"content": use}}]
+    # attack round 12: a card followed through the shell, or by a path this code cannot place, was a miss
+    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), (f"python {repo / 'billing.py'};", ()),
+                                         ("cd src && cat billing.py", ()), ('cat "my billing.py"', ()), ("ls", ("/elsewhere/link/billing.py",)),
+                                         ("cat billing.pyc other_billing.py.txt; ls", ()), ("ls", ("/elsewhere/auth.py",)))):
+        main_ev += sh(f"S{20 + n}", T + 200000 + 1000 * n, command, also)
     main_ev += lep("S18", T + 140000, P + " the" * (MAX_ASKED // 4) + " walrus", ["far18.py"])      # a word past MAX_ASKED: the card never heard it
     for sid, others in (("S16", MAX_NEAR - 1), ("S17", MAX_NEAR)):              # MAX_NEAR prompts in one window, and one more
         for n in range(others):
@@ -1757,6 +1801,13 @@ def selftest() -> int:
     case("the last card of an episode is the one counted", [card("S1", T + 10000, ["billing.py"]), card("S1", T + 10001, ["auth.py"])], {}, (1, 1, 0, 0))
     case("a card between two prompts 10 s apart belongs to neither", [card("S5", T + 60005, ["billing.py"])], {}, (0, 0, 0, 0))
     case("a card of another session belongs to no episode", [card("S9", T + 10000, ["billing.py"]), card("S0", T + 10000, ["billing.py"])], {}, (0, 0, 0, 0))
+    for n, (label, counts) in enumerate((("`cat billing.py` is a hit", (1, 1, 0, 0)), ("`sed -i ... ./billing.py &&` is a hit", (1, 1, 0, 0)),
+                                         ("`python <the whole path>;` is a hit", (1, 1, 0, 0)), ("`cd src && cat billing.py` is not known: not counted", (0, 0, 0, 0)),
+                                         ("a quoted name that holds the file's name is not known: not counted", (0, 0, 0, 0)),
+                                         ("a touched path outside the checkout that ends in the file's name is not known: not counted", (0, 0, 0, 0)),
+                                         ("a command that holds the name inside other names is not known: not counted", (0, 0, 0, 0)))):
+        case("a card followed through the shell: " + label, [card(f"S{20 + n}", T + 200000 + 1000 * n, ["billing.py"])], {}, counts)
+    case("a card followed through the shell: a command and a path that name another file are a miss", [card("S27", T + 207000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a session's card is a hit when its helper touched the file", [card("S1", T + 20000, ["billing.py"])], {}, (1, 1, 0, 0))
     case("a helper that began before the session's prompt is not that prompt's", [card("S1", T + 40000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case("a helper's own card that missed (another helper touched the file: not counted for it)", [card("S1", T + 20005, ["auth.py"], agent="A1")], cut("auth.py"), (1, 0, 1, 3))

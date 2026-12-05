@@ -451,6 +451,13 @@ def main() -> int:
     bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
     if not only:
         bad += person(exe)
+        # An event whose folder holds a NUL: no hook hands it to a shell. The native kit's popen read the command as C
+        # text, which ended inside the quotes, and the shell's own complaint went to stderr (attack round 12).
+        nul = json.dumps({"cwd": "/tmp/x\u0000y", "session_id": "s1", "prompt": "hi", "hook_event_name": "UserPromptSubmit"})
+        for stem in listed:
+            got = subprocess.run([str(exe), stem], input=nul, capture_output=True, text=True, encoding="utf-8", errors="replace", env={**GIT_ENV})
+            if got.returncode != 0 or got.stderr.strip():
+                bad.append(f"{stem}: an event whose cwd holds a NUL ended {got.returncode} and said {got.stderr[:120]!r}")
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")

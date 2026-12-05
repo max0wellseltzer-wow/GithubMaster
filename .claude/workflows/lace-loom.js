@@ -203,12 +203,24 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    looked for at all (in GithubMaster, when the part is not beside the file), it goes on the path AFTER the standard
    library: a folder named kits went ahead of it, and a bisect.py in a checkout of that name ended every prompt in a
    traceback or was run. The test installs below folders of those names that hold files named like the standard
-   library's, and sees none of them run.
-   (j) Whatever an installed hook can fail at, it fails where the kit catches it: a part missing from beside it ends
-   in silence and a line in the error file, never in a traceback at every prompt.
+   library's, and sees none of them run. And "the part is not beside me" is also true of half an install: an
+   installed copy (its folder is in one named .claude) asks no folder above it whatever is missing. With a part gone,
+   the folder named loadout above the checkout was asked and a file in it was run at every prompt.
+   (j) Whatever an installed hook can fail at, it fails where the kit catches it: a part that does not load ends in
+   silence and a line in the error file, never in a traceback at every prompt. A part is loaded with kit.part and
+   used inside functions only, so the kit's run() is around every use of it.
    (k) Text is read the way the program that runs it reads it. An operator inside quotes or a comment is no operator
    (a heredoc sign inside a quoted string hid every write after it). Where the code cannot be sure, it takes the side
-   that shows more, never the side that hides.`
+   that shows more, never the side that hides.
+   (l) A fix is for the KIND of failure, and its test names every member of the kind it can. "The part is missing"
+   was one member of "the part does not load": cut short by a full disk, bytes that are no text, code that raises or
+   ends the process as it loads were the others, and the round after the fix found them at once. Before a fix is
+   called done, write the kind in one sentence and list its members; a member with no case is not fixed.
+   (m) What is not known is not a miss. A card followed with a shell command (cat billing.py) was counted against
+   itself and lowered its own links. A record that lowers something counts only what it can place; the rest is
+   "not known", never "wrong".
+   (n) A test that times code counts the process's own processor time, not the clock on the wall: on a busy machine
+   the wall clock failed code that was in step. And every way an installer stops says what it had already written.`
 
 const CENSUS = {
   type: 'object',

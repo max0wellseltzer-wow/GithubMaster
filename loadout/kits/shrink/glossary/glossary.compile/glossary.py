@@ -53,7 +53,7 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[2] / "remember" / "compact" / "compact.drop")]   # installed, then here
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(HERE.parents[2] / "remember" / "compact" / "compact.drop")])   # installed: beside it, and no folder above is asked. Here: its piece
 from compact_drop import block_text  # noqa: E402
 
 LONG = 25                  # bytes: a shorter string is not worth a code
