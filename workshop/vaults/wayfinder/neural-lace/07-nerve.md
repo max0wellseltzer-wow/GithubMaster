@@ -1,5 +1,5 @@
 type: spec
-status: open
+status: closed 2026-12-05
 blocked-by: 2
 
 ## Question
@@ -77,3 +77,56 @@ check by breaking the code once and say which break made which case fail). With 
 Not in this ticket: answering `ask` on the synapse table natively, other hook events, a long-lived process that
 watches files through the kernel. Each wants its own ticket once this one has a measured gain.
 Made 2026-12-04 by makeGHM.py.
+
+
+## Resolution
+
+Yes to both halves, on Linux. `route.nerve` is built (`loadout/kits/find/route/route.nerve/`: `nerve.rs`, Rust
+standard library only, no `unsafe`; `nerve.py`; `install.py`).
+
+- Never differs: the selftest's differential runs 960 events through the native program and through `reflex.py
+  --hook` in twin repos and compares stdout, stderr, exit code and state files: 0 differences (native silent 447,
+  handed off 513; 21 of its 26 hand-off reasons reached, the other 5 named in the output). `nerve.py --soak N`
+  runs more.
+- About a millisecond: a prompt that matches nothing takes 1.4 to 1.8 ms natively against 73 to 81 ms for the
+  Python hook (runs of the selftest, cloud container, 2026-12-04): 40 to 50 times faster. 300 of 300
+  ordinary prompts were answered "nothing to do" natively. A phrase that is handed off costs both (116 to 138 ms).
+- What it saves: milliseconds, NOT tokens. No bench row, by design. Its worth is that a check this cheap can later
+  sit on every tool call; that is a later ticket.
+- Differences from the Spec, each from an attacker's finding: the table sits beside the program
+  (`.claude/hooks/lace-nerve.tab`), not in the git folder; it holds the BYTES of `.claude/reflexes.json`, compared
+  byte for byte, and ends with a sum of its own bytes; the git folder is found again on every prompt; the program
+  checks only its own session's idle-toll marker; no table is written, so every prompt is handed off, for a
+  refused row, an `ls` or `python` row, a file over 64 KB, a git folder git cannot name, a git config
+  that may set a key named worktree (git may then name another folder as the checkout), or a checkout path with a
+  backslash, a letter outside ASCII, a tab or a line end; the program and table are built on this machine at
+  install and kept untracked by one `.gitignore` line; the selftest runs 960 events from a fixed seed, not 2,000.
+- Three rules carry the proof: the native JSON reader accepts less than `json.loads`, never more (fuzzed through a
+  probe build of the same source: 21,074 damaged lines, 3,662 read natively, each the same as Python's); the
+  reflex file is compared byte for byte; a path is used only when pathlib would not rewrite it.
+- Not proven: Windows (ticket 12: nothing native is built there and the same hook runs as Python alone; CI runs
+  that mode). macOS: CI builds and runs it there (green on 41b89b6c and 188e5fa5).
+- Planted bugs, by machine, in `nerve.rs` (a scratch tool; 77 small changes: a comparison turned, an `||` made
+  `&&`, a number moved by one, a hand-off made silent): 3 did not compile; of the 74 that did, 41 were noticed by
+  the differential alone, 6 more by the rest of the selftest as it stood, and 20 more by cases added since (the bounds by their numbers, the calendar, tables
+  written by hand, and `TOLL_TRACE`: what the program decides at its first sight of each of 59 toll states).
+  One of those showed something: with `||` made `&&` in `plain_path`, the program was SILENT in a checkout whose
+  own name holds a backslash, so that rule alone stands between such a path and silence. 7 are left, each
+  changing nothing a test can see: a read error after the transcript opened (Python reads every such error as
+  "no toll", so silence would be right as well: the hand-off is caution); one byte more read than the bound the
+  next clause tests (twice: the marker line, the git config); the git config's size asked twice, where either
+  check alone gives the same answer for a file that does not grow in between (two bugs); the exit code when the
+  program cannot find its own folder, which no test can bring about; and a string that ends inside `\u` and four
+  digits, refused either way for want of its closing quote.
+- Attack rounds on this piece: rounds 5, 6 and 7 each found something blocking; round 8 held under the hostile
+  lens and broke under the spec lens (the installer removed every file whose name began `lace-nerve`); round 9
+  (frozen `dcfc1717`) held under BOTH lenses, the first round with nothing blocking. Its lesser findings were
+  closed afterwards: nothing is built where no table can ever be written (an `ls` row), `route.reflex` refuses
+  to install beside this piece, and no stdin at all is no event. Round 10 (frozen `85f63f42`
+  with that round's own cases) held under both lenses again: two rounds running with nothing blocking, which is
+  the bar this ticket set. Its lesser findings were closed too: the installer asks git whether the built program
+  is ignored after writing its line and builds nothing where it is not (a person's own `!` line); the wired line
+  hands the event to the Python hook when the shell could not start the program (exit 126 or 127), where every
+  phrase and toll had been lost in silence; the reason printed for a table that is too big is true of it. Left,
+  as costs that are stated: the `.gitignore` line also hides a person's own file named `lace-nerve-...`; an
+  event that names its folder through a link is handed off, never silent.
