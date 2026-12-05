@@ -74,7 +74,7 @@ def nodes(path: Path) -> list:
 
 
 def start(args: tuple) -> subprocess.Popen:
-    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE,
+    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
 
 
@@ -88,7 +88,7 @@ def ask() -> None:
 def git(*args: str) -> str:
     """git's answer in GithubMaster, from the process faults() started early when it did."""
     run = RUNNING.pop(args, None) or start(args)
-    return run.communicate()[0]
+    return run.communicate(timeout=300)[0]     # git answering a local question; one that waits fails loudly
 
 
 def read(name: str) -> str:
@@ -420,7 +420,8 @@ def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
     # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
-    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL, timeout=120)
     common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
     common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
