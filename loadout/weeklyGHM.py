@@ -185,22 +185,24 @@ def selftest() -> int:
         problems.append("the slug was not read from the remote url")
     if "This week 4 sessions; 2 of 4 had one clear goal, against 1 of 1" not in text or "means little" not in text:
         problems.append("the plain sentence is missing")
-    import os
-    import tempfile
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        fake = Path(tmp) / "gh"
-        fake.write_text("#!/bin/sh\ncase \"$2\" in *page=1) python3 -c \"import json;print(json.dumps([{'number':i,'head':{'sha':'s'}} for i in range(100)]))\";;"
-                        " *page=2) python3 -c \"import json;print(json.dumps([{'number':i,'head':{'sha':'s'}} for i in range(100,120)]))\";;"
-                        " *) echo '{\"check_runs\":[]}';; esac\n")
-        fake.chmod(0o755)
-        old = os.environ["PATH"]
-        os.environ["PATH"] = tmp + os.pathsep + old
-        try:
-            got = part(read_prs, Path(tmp))
-        finally:
-            os.environ["PATH"] = old
-        if got[1] or len(got[0]) != 120:
-            problems.append(f"paging read {len(got[0] or [])} pull requests, not 120 ({got[1]})")
+    # a fake `run`, not a fake `gh` script on PATH: Windows cannot run a #!/bin/sh file and found the real gh (CI, PR 193)
+    def fake_run(cmd, cwd):
+        if cmd[0] != "gh":
+            raise RuntimeError("no git here")
+        url = cmd[-1]
+        if url.endswith("&page=1"):
+            return json.dumps([{"number": i, "head": {"sha": "s"}} for i in range(100)])
+        if url.endswith("&page=2"):
+            return json.dumps([{"number": i, "head": {"sha": "s"}} for i in range(100, 120)])
+        return '{"check_runs": []}'
+    global run
+    real_run, run = run, fake_run
+    try:
+        got = part(read_prs, Path("."))
+    finally:
+        run = real_run
+    if got[1] or len(got[0]) != 120:
+        problems.append(f"paging read {len(got[0] or [])} pull requests, not 120 ({got[1]})")
     for want in ("- Merge PR 152: exam freeze", "- Pull request 9: Add a page. The checks are green. It waits for your merge.",
                  "From a handoff: Still waiting on your yes or no", "one goal 50% (was 100%)"):
         if want not in text:
