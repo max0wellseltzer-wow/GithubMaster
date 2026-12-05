@@ -48,3 +48,4 @@ A lower layer never answers in place of a higher one (ticket 07's one rule).
 - [01-synapse](01-synapse.md): Built: index.synapse names the files a prompt will touch (replay hit@3 0.867, de-biased 0.656, one machine); held two attack lenses in round 8.
 - [02-reflex](02-reflex.md): Built: route.reflex answers an exact read-only phrase with a command's output and no model request; held two attack lenses in round 8.
 - [03-focus](03-focus.md): Built and holds, but no saving shown: replayed cards were right 9 of 18 times and came with 0 searches saved; the paid bench arm waits.
+- [07-nerve](07-nerve.md): Built as route.nerve: never differs from the Python hook on 960 events, about 1.7 ms against 77 ms; it saves milliseconds, not tokens; held two attack rounds with nothing blocking

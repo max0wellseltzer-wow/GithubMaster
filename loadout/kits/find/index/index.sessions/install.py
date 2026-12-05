@@ -63,6 +63,10 @@ def selftest() -> int:
     events[5]["message"]["content"][0]["content"][0]["text"] += "\nquokkazephyr in turn 2"
     (repo / "t1.jsonl").write_text("\n".join(json.dumps(e) for e in events) + '\n{"type": "assist', encoding="utf-8")   # a cut last line
     cli = lambda *args: subprocess.run([sys.executable, "-S", "-B", str(tool), *args], cwd=repo, capture_output=True, encoding="utf-8")  # noqa: E731
+    below = Path(tempfile.mkdtemp()).resolve() / "loadout" / "proj"        # a checkout a person keeps below a folder named loadout
+    below.mkdir(parents=True)
+    under = subprocess.run([sys.executable, "-S", "-B", str(install(below)), "find", "x", "--db", "none.sqlite"], cwd=below, capture_output=True, encoding="utf-8")
+    bad += [f"installed below a folder named loadout, the tool ended {under.returncode}: {under.stderr[-160:]!r}"] * (under.returncode != 2 or "Traceback" in under.stderr)
     built = cli("build", "t1.jsonl")
     bad += ["build failed: " + built.stderr.strip()] * (built.returncode != 0)
     bad += [f"build counted the lines wrong: {built.stdout.strip()!r}"] * ("322 lines seen, " not in built.stdout)

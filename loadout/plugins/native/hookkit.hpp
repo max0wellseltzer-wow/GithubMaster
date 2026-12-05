@@ -472,10 +472,12 @@ const std::uintmax_t MAX_STATE = 16u * 1024u * 1024u;          // hookkit.MAX_ST
 // and never one over MAX_STATE bytes. The kind and size are asked before the file is opened; the Python side asks
 // the open file itself, which this portable code cannot.
 // hookkit.own_home: where the state folder is a LINK (git names none and an archive carried `.claude` as one) there is
-// no state: nothing is read, nothing written.
+// no state: nothing is read, nothing written. Nor where its parent folder is missing (attack round 10: an event whose
+// cwd did not exist made the folders above it).
 inline bool own_home(const fs::path& where) {
     std::error_code e;
-    return fs::symlink_status(where, e).type() != fs::file_type::symlink;
+    if (fs::symlink_status(where, e).type() == fs::file_type::symlink) return false;
+    return fs::is_directory(where.parent_path(), e);
 }
 
 inline Json load(const fs::path& top, const std::string& name) {

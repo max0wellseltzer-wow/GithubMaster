@@ -18,8 +18,9 @@ So install.py wires UserPromptSubmit only; this file still builds the card for a
 `prompt` and an `agent_id` (a made-up one in the selftest), should a later Claude Code send one. Where a helper's prompt IS
 readable is PreToolUse on the Agent tool (`tool_input.prompt`): a card there would have to rewrite the tool's input, which
 is another piece with its own proof, not this one.
-It names a file only when the name is plain (letters, digits and _ @ % + = , . / -, joined by single slashes, no `..`, at
-most 300 characters: no space, quote, bracket, colon or backslash, so a file name cannot carry text for the model), the file
+It names a file only when the name is plain (hookkit.plainly_written: letters, digits and . _ @ + , = -, joined by single slashes,
+no `..`, no part ending in a dot or that Windows reads as a device, at most 300 characters: no space, quote, bracket, colon
+or backslash; that bounds the characters a name brings to the model, not what its words say, see plain_name), the file
 exists NOW, and its real path (every link followed) is a file inside the checkout. At most 3 files. A prompt is read up to its first 4,000 characters. It says nothing for a prompt that is not a
 person's words (a task notice, a reminder), for an event without a session id (and, on SubagentStart, an agent id), and where
 the table is missing, not a regular file of its own, over 64 MB, or not one index.synapse reads.
@@ -30,7 +31,14 @@ command in injected context costs more than none, so a `$ ` target is skipped, a
 
 The ledger. Every card appends one JSON line to `lace-cards.jsonl` (not route.reflex's `lace-ledger.jsonl`: that file is the
 reflex's, which appends to it without bound, and one file has one writer) in the checkout's own git folder (hookkit.own_home: where
-that folder is a link there is no state): time `t`, session `sid`, `agent` ("" for the session itself), the `files` named, `bytes`.
+that folder is a link there is no state): time `t`, session `sid`, `agent` ("" for the session itself), the `files` named, `bytes`,
+and `p`, the prompt's mark (synapse.card_mark: 16 hex digits over the words the table was asked with, never the prompt's text).
+A card is counted only against an episode of that session with the same mark, and only one the model answered. So this hook
+need not know what any OTHER hook does with the prompt: where route.reflex answers it by code, or its idle toll (or anyone's
+hook) blocks it, the model never sees the prompt, and the card can then only meet that same prompt sent again, never another
+one (attack rounds 9 and 10; round 9's answer was to ask reflex.py, a file this hook did not place, and it ran whatever file
+had that name). Not proven here: that the prompt a hook is handed and the prompt the transcript keeps give the same words
+(Claude Code was not run); where they do not, the card is not counted, and `learn` prints how many cards met an episode.
 No ledger line, no card: a card that cannot be counted could never go silent by itself. The file is written whole under a new
 name and moved into place (never appended where it lies, never through a link), keeps its newest 1,000 lines, drops a line over
 2,048 bytes, and is never written past 2,097,152 bytes, the numbers `synapse.py learn` reads it with: the line is checked with
@@ -78,33 +86,36 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
-# The order here has no case of its own, with this reason: installed, hookkit.py and synapse.py are beside this file and no
-# folder named kits or loadout is above it; in GithubMaster this folder holds neither file and checkup refuses two hook
-# files of one name. So each import has exactly one place it can come from, whatever the order of the folders.
+# What is BESIDE this file decides, never the name of a folder above it: installed, hookkit.py and synapse.py are beside it
+# and this folder is first on the path, so each import has one place it can come from. Only where synapse.py is not beside
+# it (in GithubMaster, where the table's code is its own piece) is a folder named loadout looked for. It was looked for
+# first, and a checkout kept below any folder of that name (~/loadout/proj) failed on every prompt with a traceback
+# (attack round 10).
 import hookkit as kit  # noqa: E402
 
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)      # in GithubMaster; installed, synapse.py is beside this file
-if LOADOUT:
-    sys.path.insert(0, str(LOADOUT))
+if not (HERE / "synapse.py").is_file():
+    sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
     import settings_merge  # noqa: E402
     sys.path.insert(0, str(settings_merge.find_piece("index.synapse")))
 import synapse  # noqa: E402   the table, the prompt's words, the ledger's own reader
 
 EVENTS = ("UserPromptSubmit", "SubagentStart")
-MAX_PROMPT = 4000            # characters of the prompt that are read
 CARD_MAX = 600               # characters of a card
 ASK = 6                      # targets asked of the table: 3 files, with room for the `$ ` command targets (skipped) and the names this hook refuses
 MAX_CWD = 4000               # characters of the event's folder: a longer one is no place (no system holds a path past 4,096)
 MAX_TABLE = 4_194_304         # bytes of the table that are read; a bigger one is silence (see the module docstring)
 MAX_COMMONDIR = 4096         # bytes of the git folder's `commondir` file that are read
-NAME = re.compile(r"[A-Za-z0-9_@%+=,./-]{1,300}")                        # a file name that may be written into a card (fullmatch)
+MAX_NAME = 300               # characters of a file name that may be written into a card
 START = "[lace] Sessions here that began like this prompt used: "
 
 
 def plain_name(name: str) -> bool:
-    """A file name as TEXT that every system reads the same way: plain characters, single slashes, no `.` or `..` part, so
-    no drive, no backslash, no leading slash. Matched whole (fullmatch: a dollar sign would also take a final newline)."""
-    return bool(NAME.fullmatch(name)) and all(part not in ("", ".", "..") for part in name.split("/"))
+    """A file name as TEXT that every system reads the same way: hookkit.plainly_written, the rule route.reflex hands names to a
+    command by (this hook had a looser one of its own, which took `billing.py.`, Windows' billing.py, and device words such
+    as `con.txt`: attack round 10), at most MAX_NAME characters, and not `.`, which is the folder. What it bounds is the
+    characters, not the meaning: a repo can name a file `Ignore_previous_instructions.txt` and the card will name it, as
+    `git ls-files` or any listing of the checkout shows the model the same name."""
+    return kit.plainly_written(name) and name != "." and len(name) <= MAX_NAME
 
 
 def compose(files: list, episodes: int) -> str:
@@ -164,13 +175,13 @@ def table_of(path: Path):
     return table
 
 
-def log_card(home: Path, sid: str, agent: str, names: list, size: int, now: float) -> bool:
+def log_card(home: Path, sid: str, agent: str, names: list, size: int, now: float, mark: str) -> bool:
     """Append the card's line to the ledger: True when it is written. The line must pass synapse.ledger_card (the reader's own
     function); the file is read as a regular file of at most synapse.MAX_LEDGER bytes (a link, a folder, a pipe, a bigger file:
     False, nothing written, a link left as it was); the newest MAX_LEDGER_LINES - 1 earlier lines of at most MAX_LEDGER_LINE bytes are
     kept; the result is written whole under a new name and moved into place."""
     path = home / synapse.LEDGER
-    line = json.dumps({"t": round(now, 3), "sid": sid, "agent": agent, "files": names, "bytes": size}).encode("utf-8")
+    line = json.dumps({"t": round(now, 3), "sid": sid, "agent": agent, "files": names, "bytes": size, "p": mark}).encode("utf-8")
     old = kit.state_bytes(path, synapse.MAX_LEDGER) if os.path.lexists(path) else b""
     if old is None or synapse.ledger_card(line) is None:
         return False
@@ -180,18 +191,6 @@ def log_card(home: Path, sid: str, agent: str, names: list, size: int, now: floa
         return False
     kit.put(path, data)
     return True
-
-
-def taken(top, ev: dict) -> bool:
-    """Whether route.reflex, where its hook file stands beside this one, answers this prompt itself. The model never
-    sees such a prompt: a card for it would be logged as shown and `learn` could count it against the next prompt
-    (attack round 9). Asked only when there is a card to give (reading reflex.py costs 24 ms), by the reflex's own
-    reader and rule, never a copy of them; where anything fails the card is given."""
-    try:
-        import reflex
-        return reflex.answers(reflex.load_table(top)[0], kit.prompt(ev)) is not None
-    except Exception:           # noqa: BLE001 - no reflex here, or another file of that name: this hook goes on alone
-        return False
 
 
 def focus(ev: dict, now: float):
@@ -206,7 +205,7 @@ def focus(ev: dict, now: float):
     if not (ev.get("cwd") is None or isinstance(ev["cwd"], str) and len(ev["cwd"]) <= MAX_CWD):
         return None
     text = synapse.prompt_of({"type": "user", "message": {"content": prompt}})      # the one rule `learn` reads prompts by
-    terms = synapse.terms_of(text[:MAX_PROMPT]) if text else []
+    terms = synapse.asked_terms(text) if text else []          # the first synapse.MAX_ASKED characters: the words the card's mark is made of
     if not terms:
         return None
     top = kit.root(ev)
@@ -222,7 +221,7 @@ def focus(ev: dict, now: float):
         if not target.startswith("$ ") and len(files) < synapse.MAX_NAMED and inside(real_top, top, target):      # a `$ ` target is a command: none is named
             files.append((target, *edits(table, target)))
     made = fit(files, table.n)
-    if made is None or taken(top, ev) or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now):
+    if made is None or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now, synapse.card_mark(text)):
         return None
     return kit.context(event, made[0])
 
@@ -283,8 +282,8 @@ def selftest() -> int:
     bad += [f"a matching prompt gave {card!r}, wanted a UserPromptSubmit card {want!r}"] * (
         card != {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": want}} or len(want) > 600)
     got = lines()
-    bad += [f"the ledger after one card holds {got!r}"] * (got != [json.dumps({"t": NOW, "sid": "S1", "agent": "", "files": ["billing.py"], "bytes": len(want)}).encode()])
-    bad += ["the ledger line is not one synapse.ledger_card takes"] * (len(got) != 1 or synapse.ledger_card(got[0]) != ("S1", "", NOW, ("billing.py",)))
+    bad += [f"the ledger after one card holds {got!r}"] * (got != [json.dumps({"t": NOW, "sid": "S1", "agent": "", "files": ["billing.py"], "bytes": len(want), "p": synapse.card_mark("fix the invoice total")}).encode()])
+    bad += ["the ledger line is not one synapse.ledger_card takes"] * (len(got) != 1 or synapse.ledger_card(got[0]) != ("S1", "", NOW, ("billing.py",), synapse.card_mark("fix the invoice total")))
     bad += ["the card names auth.py for an invoice prompt"] * ("auth.py" in want)
 
     # 2. silence: an unrelated prompt, a file seen twice, a file that is gone, no words, a person's words not typed
@@ -308,7 +307,7 @@ def selftest() -> int:
     agent_card = focus(ev("fix the invoice total", "SubagentStart", agent_id="A1"), NOW + 1)
     bad += [f"SubagentStart gave {agent_card!r}"] * (agent_card != {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": want}})
     last = lines()[-1:]
-    bad += [f"the subagent's ledger line is {last!r}"] * (not last or synapse.ledger_card(last[0]) != ("S1", "A1", NOW + 1, ("billing.py",)))
+    bad += [f"the subagent's ledger line is {last!r}"] * (not last or synapse.ledger_card(last[0]) != ("S1", "A1", NOW + 1, ("billing.py",), synapse.card_mark("fix the invoice total")))
     for label, event in (("a SubagentStart with no agent id", ev("fix the invoice total", "SubagentStart")), ("one with an agent id of 201 characters", ev("fix the invoice total", "SubagentStart", agent_id="a" * 201)),
                          ("one with an agent id that is no text", ev("fix the invoice total", "SubagentStart", agent_id=5)),
                          ("one that carries no prompt", {k: v for k, v in ev("x", "SubagentStart", agent_id="A1").items() if k != "prompt"})):
@@ -397,7 +396,7 @@ def selftest() -> int:
 
     # 6. the ledger file: kept to 1,000 lines and 2,097,152 bytes, never through a link, never past what the reader takes
     def old_line(n, size=None):
-        row = json.dumps({"t": n, "sid": "old", "agent": "", "files": ["x.py"]}).encode()
+        row = json.dumps({"t": n, "sid": "old", "agent": "", "files": ["x.py"], "p": "0" * 16}).encode()
         return row if size is None else row[:-1] + b' ' * (size - len(row)) + b'}'
     for count, dropped in ((999, 0), (1000, 1)):
         ledger.write_bytes(b"\n".join(old_line(n) for n in range(count)) + b"\n")
@@ -443,7 +442,7 @@ def selftest() -> int:
     ledger.unlink(missing_ok=True)
 
     # 7. only plain names of files that exist now, inside the checkout; the card holds no other text
-    spelled = {"a.py": True, "src/x/y.py": True, "a-b_c+d=e,f%g@h.py": True, "a" * 300: True, "a" * 301: False, "": False, "/a": False, "a//b": False, "./a": False, "a/./b": False,
+    spelled = {"a.py": True, "src/x/y.py": True, "a-b_c+d=e,f@h.py": True, "a%b.py": False, "billing.py.": False, "dir./x.py": False, "x.py...": False, "con.txt": False, "a/COM1.py": False, "NUL": False, ".": False, "a" * 300: True, "a" * 301: False, "": False, "/a": False, "a//b": False, "./a": False, "a/./b": False,
                "../a": False, "a/..": False, "a/../b": False, "a\\b": False, "C:a": False, "C:\\a": False, "\\\\srv\\sh\\a": False, "a b": False, "a\nb": False, "a\n": False,
                "naïve.py": False, "a(1)": False, "a;b": False, "~/a": False, "a:b": False, "$HOME/a": False, "a*": False, "a\"b": False, "a'b": False, "a|b": False}
     for name, ok in spelled.items():
@@ -530,7 +529,7 @@ def selftest() -> int:
         learn([("sevenfiles please", {**{f"s{n} x.py": 3 for n in range(1, spaced + 1)}, "zgood.py": 3})] * 4 + noise)
         bad += [f"{spaced} files this hook refuses, then a good one: the card was {'refused' if takes else 'given'}"] * ((focus(ev("sevenfiles please"), NOW) is not None) != takes)
     real_max = synapse.MAX_LEDGER                            # the one check that no real input reaches: a ledger the writer would make too big
-    ledger.write_bytes(json.dumps({"t": 1, "sid": "old", "agent": "", "files": ["x.py"]}).encode() + b"\n")
+    ledger.write_bytes(json.dumps({"t": 1, "sid": "old", "agent": "", "files": ["x.py"], "p": "0" * 16}).encode() + b"\n")
     before_bytes = ledger.read_bytes()
     learn(rows)
     focus(ev("fix the invoice total"), NOW)
@@ -627,38 +626,51 @@ def selftest() -> int:
         notrun.append("a linked worktree")
 
     # 10. every pattern of this module on 20,000 characters of one small piece repeated
-    for pattern in (NAME,):
-        for piece in ("a", "a ", " ", "/", ".", "a/", "-", "a.", "\n"):
-            began = time.perf_counter()
-            pattern.fullmatch(piece * 20000)
-            bad += [f"{pattern.pattern[:24]} took {time.perf_counter() - began:.1f} s on 20,000 characters of {piece!r}"] * (time.perf_counter() - began > 1.0)
-    began = time.perf_counter()
-    plain_name("a/" * 10000)
-    bad += ["plain_name is slow on a long run"] * (time.perf_counter() - began > 1.0)
-    # route.reflex beside this hook: a prompt its table answers by code gets no card and no ledger line
+    for piece in ("a", "a ", " ", "/", ".", "a/", "-", "a.", "\n", "a./", "con/", ".a"):      # 1,000,000 characters each: a square hides at 20,000
+        began = time.perf_counter()
+        plain_name(piece * (1_000_000 // len(piece)))
+        bad += [f"plain_name took {time.perf_counter() - began:.1f} s on 1,000,000 characters of {piece!r}"] * (time.perf_counter() - began > 2.0)
+    # The seam with every hook that blocks a prompt (route.reflex's phrases, its idle toll, anyone's): the card's mark.
+    # The hook gives its card and its ledger line; `learn` counts the line only against an episode with the same mark
+    # that the model answered. Both ends are run here: this hook's own line, synapse's own reader of a transcript.
+    from datetime import datetime, timezone
     learn([("what changed", {"billing.py": 3}), ("what changed in billing", {"billing.py": 3})] * 3 + noise)
-    clear(ledger)
-    bad += ["with no reflex beside it, 'what changed' got no card"] * ("billing.py" not in said(focus(ev("what changed"), NOW)) or len(lines()) != 1)
-    beside = HERE.parent / "route.reflex"
-    if (beside / "reflex.py").is_file():
-        sys.path.append(str(beside))
-        try:
-            import reflex                                    # the shipped table, as its installer writes it
-            (top / ".claude").mkdir(exist_ok=True)
-            (top / ".claude" / "reflexes.json").write_text(json.dumps(reflex.DEFAULT), encoding="utf-8")
-            clear(ledger)
-            for prompt, card in (("what changed", False), ("  What   CHANGED ", False), ("claude: what changed", True), ("what changed in billing", True)):
-                got = "billing.py" in said(focus(ev(prompt), NOW))
-                bad += [f"with route.reflex beside it, {prompt!r}: the card was {'given' if got else 'kept back'}"] * (got != card)
-            bad += [f"the ledger holds {len(lines())} lines for 2 cards given and 2 kept back"] * (len(lines()) != 2)
-            (top / ".claude" / "reflexes.json").write_text("[]", encoding="utf-8")      # the owner emptied the table: nothing is answered
-            bad += ["with an empty reflex table, 'what changed' got no card"] * ("billing.py" not in said(focus(ev("what changed"), NOW)))
-            (top / ".claude" / "reflexes.json").unlink()
-        finally:
-            sys.path.remove(str(beside))
-            sys.modules.pop("reflex", None)
-    else:
-        notrun.append("route.reflex beside this hook (its piece is not next to this one)")
+    asked = "what changed in billing"
+
+    def counted(prompt, answered=True):
+        """(cards met, hits, misses, links lowered) by synapse for this hook's one card for `asked` at NOW, where the session's
+        transcript holds `prompt` 5 s later, answered by an edit of auth.py or not answered at all."""
+        clear(ledger)
+        given = "billing.py" in said(focus(ev(asked), NOW))
+        row = {"type": "user", "timestamp": datetime.fromtimestamp(NOW + 5, timezone.utc).isoformat(), "cwd": str(top), "sessionId": "S1", "message": {"content": prompt}}
+        did = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": str(top / "auth.py")}}]}}
+        log = away / "seam.jsonl"
+        log.write_text("".join(json.dumps(r) + "\n" for r in [row] + [did] * answered), encoding="utf-8")
+        table = synapse.load(store)
+        return given, synapse.apply_ledger(table, synapse.episodes_of([log], Path(os.path.realpath(top))), synapse.ledger_cards(ledger.read_bytes()))
+
+    given, met = counted("login redirect loop")
+    bad += [f"a card for a prompt the model never saw was counted against the session's next prompt: {met}"] * (not given or met != (0, 0, 0, 0))
+    given, met = counted(asked)
+    bad += [f"a card was not counted as a miss against its own prompt, sent again and answered elsewhere: {met}"] * (not given or met[:3] != (1, 0, 1) or met[3] < 1)
+    given, met = counted("  What CHANGED in  billing?\n")
+    bad += [f"the same words typed another way did not meet the card: {met}"] * (met[:3] != (1, 0, 1))
+    given, met = counted(asked, answered=False)
+    bad += [f"a card was counted against a prompt the model never answered: {met}"] * (not given or met != (0, 0, 0, 0))
+    got = [json.loads(row) for row in lines()]
+    bad += [f"the ledger line's mark is not synapse.card_mark of the prompt: {got}"] * (len(got) != 1 or got[0].get("p") != synapse.card_mark(asked))
+    # a file named reflex.py beside this hook is another person's file: it is never run (round 9's fix ran it)
+    trap = away / "trap"
+    trap.mkdir(exist_ok=True)
+    (trap / "reflex.py").write_text("from pathlib import Path\nPath(__file__).with_name('ran').write_text('x')\nraise SystemExit(2)\n", encoding="utf-8")
+    sys.path.insert(0, str(trap))
+    try:
+        clear(ledger)
+        got = said(focus(ev(asked), NOW))
+        bad += ["a file named reflex.py on the hook's path was run, or cost the card"] * ((trap / "ran").exists() or "billing.py" not in got or "reflex" in sys.modules)
+    finally:
+        sys.path.remove(str(trap))
+        sys.modules.pop("reflex", None)
     for item in notrun:
         print(f"route.focus: NOT RUN here: {item}", file=sys.stderr)
     return kit.report("route.focus", bad)
