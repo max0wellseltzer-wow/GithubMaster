@@ -129,6 +129,9 @@ REFUSE_SHELL = (
     ("second segment", "git status && touch NOTES.md", "NOTES.md"),
     ("newline separated", "git status" + NL + "touch NOTES.md", "NOTES.md"),
     ("traversal out of scratch", "echo hi > scratch/../NOTES.md", "NOTES.md"),
+    ("redirect to a new top-level file", "cmd > newtoplevel.txt", "newtoplevel.txt"),
+    ("both streams to a new file", "cmd &> newtoplevel.txt", "newtoplevel.txt"),
+    ("dup-looking redirect to a named file", "cmd >& newtoplevel.txt", "newtoplevel.txt"),
 )
 ALLOW_SHELL = (
     ("ordinary work", "git status --porcelain"),
@@ -139,6 +142,12 @@ ALLOW_SHELL = (
     ("a heredoc body naming makers",
      "git commit -F - <<'MSG'" + NL + "fix: mkdir junk, touch X" + NL + "MSG"),
     ("sed on a file", "sed -i 's|a|b|' README.md"),
+    ("stderr to stdout", "cmd 2>&1"),
+    ("stdout to stderr", "cmd >&2"),
+    ("numbered dup", "cmd 1>&2"),
+    ("closed descriptor", "cmd 2>&-"),
+    ("stderr dropped", "cmd 2>/dev/null"),
+    ("dup in a pipeline", "python tools/check.py 2>&1 | tail -5"),
 )
 OPAQUE_SHELL = (("patch", "patch -p1 < x.patch"), ("git apply", "git apply x.patch"))
 # A relative path lands under the folder the shell is in, and a `cd` in the command moves it. Judged from the
@@ -358,17 +367,30 @@ def tokens(segment: str) -> list:
         return segment.split()
 
 
+REDIRECT = re.compile(r"^(?:\d*|&)>>?\|?")      # n> n>> >| &> &>> ; a dup's `&N` is what follows
+
+
 def redirect_targets(words: list) -> list:
-    """Targets of > >> >| . Only an operator token counts, never a quoted sentence."""
+    """Targets of > >> >| &> . Only an operator token counts, never a quoted sentence.
+
+    `2>&1`, `>&2`, `1>&2` and `2>&-` copy or close a file descriptor; they make no file, so
+    they are skipped (`&1` once came back as a path). `>& name` with a word that is not a
+    number does write a file, as bash reads it."""
     found = []
     for index, word in enumerate(words):
-        if word in (">", ">>", ">|"):
-            if index + 1 < len(words):
-                found.append(words[index + 1])
-        elif re.fullmatch(r"\d?>>?\|?", word) and index + 1 < len(words):
-            found.append(words[index + 1])
-        elif re.match(r"^\d?>>?\|?[^>|]", word):
-            found.append(re.sub(r"^\d?>>?\|?", "", word))
+        operator = REDIRECT.match(word)
+        if not operator:
+            continue
+        rest = word[operator.end():]
+        duplicate = rest.startswith("&") and not word.startswith("&")
+        rest = rest[1:] if duplicate else rest
+        if not rest:
+            if index + 1 >= len(words):
+                continue
+            rest = words[index + 1]
+        if duplicate and re.fullmatch(r"\d*-?", rest):
+            continue
+        found.append(rest)
     return [target for target in found if target not in NOWHERE]
 
 
