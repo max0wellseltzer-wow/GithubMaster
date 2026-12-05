@@ -60,6 +60,8 @@ jobs:
         run: python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
       - name: GithubMaster's checkup
         run: python -B workshop/bench/checkupGHM.py
+      - name: the ghm surface holds (every pinned ghm command prints what CONTRACT.md promises)
+        run: python -B workshop/bench/surfaceGHM.py
 
   native:
     name: native hooks (${{ matrix.os }})

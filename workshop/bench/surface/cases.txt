@@ -19,3 +19,17 @@
 14-uninstall-yes  | uninstall {ws} --yes
 15-doctor-removed | doctor {ws}
 16-new-seed       | new seed {new} --purpose "a surface test"
+17-owner          | owner Tester
+18-untrack        | untrack {ws}
+19-list-untracked | list
+20-track          | track {ws}
+21-apply-plan     | apply {ws} lean --plan
+22-apply-again    | apply {ws} lean
+23-apply-update   | apply {ws}
+24-compile-save   | compile "Friday: check health, then what did I spend" --save
+25-chain-show     | chain show friday
+26-chain-on       | chain on friday {ws}
+27-chain-off      | chain off friday {ws}
+28-chain-delete   | chain delete friday
+29-chain-gone     | chain show friday
+30-contract       | contract

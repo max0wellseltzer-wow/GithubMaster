@@ -31,6 +31,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
     ghm where | version
+    ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
 (settings_merge.start_hook), so that path must hold across updates. In order: $GHM_HOME; the folder named in
@@ -806,6 +807,13 @@ def main(argv: list | None = None) -> int:
         return handed
     if word == "where":
         print(home().as_posix())
+        return 0
+    if word == "contract":
+        page = home() / "CONTRACT.md"
+        if not page.is_file():
+            print(f"REFUSED: {page.as_posix()} is missing: run `ghm update`")
+            return 1
+        print(page.read_text(encoding="utf-8"), end="")
         return 0
     if word == "api":
         try:
