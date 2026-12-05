@@ -505,7 +505,7 @@ GHM_HOOK(save_point) {
     if (!args.empty()) return Json();                             // list, diff and restore stay in save_point.py
     const std::string refs = "refs/savepoints/";
     fs::path repo = ev["cwd"].text().empty() ? fs::path(".") : fs::path(ev["cwd"].text());
-    std::string folder = kit::strip(kit::git(repo, "rev-parse --absolute-git-dir"));   // first git call: GIT_* dropped
+    std::string folder = kit::named(kit::git(repo, "rev-parse --absolute-git-dir"));   // first git call: GIT_* dropped; a path: its line end off, no more
     if (folder.empty()) return Json();
     for (const char* who : {"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"}) kit::setenv_to(who, "savepoint");
     for (const char* who : {"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"}) kit::setenv_to(who, "savepoint@localhost");

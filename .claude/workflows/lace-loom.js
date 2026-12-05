@@ -236,7 +236,22 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    bug back on the system the case runs on before calling it a case.
    (r) A fix for cost is weighed again after it. The index that made a big object fast sat in every value and cost
    each one 56 bytes: an event of a million small values took half as much memory again. Measure time AND memory,
-   before and after, on the shapes the fix was not for.`
+   before and after, on the shapes the fix was not for.
+   (s) A refusal is asked for where nothing is written yet. A fix that adds a refusal adds a place to stop: the
+   size refusal of one round's fix sat at the write, and the next round found an installer that stopped there with
+   three files written, for ever. For every refusal a fix adds, name the first write of every function that can
+   reach it and show the ask comes before it; what cannot be asked before (a courtesy line) is left out, not
+   refused. Then attack the fix with the lens that found the bug before calling it done.
+   (t) Another program's text is read the way that program writes it and reads it, to the character. git prints a
+   path and ONE line end: stripped of every space, a checkout in "proj " was its neighbour "proj". git reads its
+   own commondir file less every line feed and carriage return at its end: read less one line feed, the file as
+   Windows writes it named no folder. Ask the program itself (run it on the odd forms) and write the date.
+   (u) A selftest leaves nothing behind. One run of an installer's selftest left 59 folders; the temp folder of the
+   machine that built this held 80,000 entries. A selftest calls kit.scratch() first and ends with the case that it
+   did; run it with a temp folder of its own and count what is left.
+   (v) A transcript holds lines nobody typed, in more forms than one mark. A summary, a slash command's name, what
+   a command printed, what a hook said: each was learned from as a prompt. Tally the leading forms of the user
+   lines of real transcripts before trusting a reader of them, and list the forms taken, cut and dropped.`
 
 const CENSUS = {
   type: 'object',

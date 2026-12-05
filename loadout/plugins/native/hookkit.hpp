@@ -466,6 +466,16 @@ inline std::string strip(std::string s) {
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
 }
 
+// hookkit.named: the path git printed is its answer less the ONE line end git puts after it (and the carriage return
+// Python's text reading has by then made part of that line end). strip() took a folder name's own last space with it:
+// a checkout in `proj ` was read as its neighbour `proj`, and state was written into the neighbour's git folder
+// (attack round 15).
+inline std::string named(std::string s) {
+    if (!s.empty() && s.back() == '\n') s.pop_back();
+    if (!s.empty() && s.back() == '\r') s.pop_back();
+    return s;
+}
+
 // git in `top`. Like hookkit.git, git's own GIT_* variables are not passed on: from a git hook they would point
 // at another repo. (unsetenv here is this process only.)
 inline std::string git(const fs::path& top, const std::string& args) {
@@ -491,12 +501,12 @@ inline fs::path root(const Json& ev) {                       // the checkout the
     std::string cwd = ev["cwd"].text();
     if (cwd.empty()) { const char* d = std::getenv("CLAUDE_PROJECT_DIR"); cwd = d ? d : "."; }
     fs::path start = resolve(cwd);
-    std::string top = strip(git(start, "rev-parse --show-toplevel"));
+    std::string top = named(git(start, "rev-parse --show-toplevel"));
     return top.empty() ? start : fs::path(top);
 }
 
 inline fs::path home(const fs::path& top) {                  // the checkout's git folder, or .claude/ with no git
-    std::string found = strip(git(top, "rev-parse --absolute-git-dir"));
+    std::string found = named(git(top, "rev-parse --absolute-git-dir"));
     return found.empty() ? top / ".claude" : fs::path(found);
 }
 

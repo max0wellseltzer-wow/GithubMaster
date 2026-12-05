@@ -478,6 +478,51 @@ def grown(exe: Path, listed: list) -> list:
     return bad[:8]
 
 
+def beside(exe: Path, listed: list) -> list:
+    """A checkout in a folder whose name ends in a space, beside one of the same name without it: no native hook
+    leaves anything in the neighbour's git folder, and the hooks that keep state keep it in the checkout's own. The
+    kit read git's answer with every space stripped, so `proj ` was `proj` to it (attack round 15; hookkit.py has the
+    same case in its selftest: a test one floor has, every floor has)."""
+    both = Path(tempfile.mkdtemp(prefix="ghm-beside-")).resolve()
+    try:
+        for name in ("proj", "proj ", "work", "store"):     # and a checkout whose GIT folder's name ends in a space
+            (both / name).mkdir()
+            if name != "store":
+                git(both / name, "init", "-q", "-b", "topic", *(["--separate-git-dir", str(both / "store ")] if name == "work" else []))
+                (both / name / "a.py").write_text("x = 1\n", encoding="utf-8")
+        if sorted(os.listdir(both)) != ["proj", "proj ", "store", "store ", "work"] or not (both / "proj " / ".git").is_dir():
+            raise OSError("no folder whose name ends in a space here")
+    except (OSError, subprocess.CalledProcessError):
+        print("parity: NOT RUN here: a checkout in a folder whose name ends in a space")
+        shutil.rmtree(both, ignore_errors=True)
+        return []
+
+    def held(folder: Path) -> set:
+        return {(str(q.relative_to(folder)), q.stat().st_size) for q in folder.rglob("*") if q.is_file()}
+    work, base = both / "proj ", {"session_id": "s1"}
+    before, own = held(both / "proj" / ".git"), held(work / ".git")
+    events = ({"hook_event_name": "UserPromptSubmit", "prompt": "fix the bug in a.py, this is still broken"},
+              {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "pytest -q"}},
+              {"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": str(work / "a.py"), "content": "x = 2\n"}},
+              {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "pytest -q"},
+               "tool_response": {"stdout": "1 failed in 0.52s", "stderr": ""}},
+              {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(work / "a.py"), "content": "x = 2\n"}},
+              {"hook_event_name": "Stop"}, {"hook_event_name": "SessionStart", "source": "startup"})
+    for stem in listed:
+        for ev in events:
+            answer([str(exe), stem], {**base, **ev}, work, {})
+            answer([str(exe), stem], {**base, **ev, **({"tool_input": {**ev["tool_input"], "file_path": str(both / "work" / "a.py")}}
+                                                       if "file_path" in ev.get("tool_input", {}) else {})}, both / "work", {})
+    gained = sorted(name for name, _ in held(both / "proj" / ".git") - before)
+    bad = [f"native hooks run in `proj ` left {gained[:6]} in the git folder of its neighbour `proj`"] * bool(gained)
+    bad += ["no native hook kept any state in the checkout's own git folder: the case above cannot fail"] * (held(work / ".git") == own)
+    stray = sorted(name for name, _ in held(both / "store"))
+    bad += [f"native hooks run in a checkout whose git folder is `store ` left {stray[:6]} in its neighbour `store`"] * bool(stray)
+    bad += ["no native hook kept any state in `store `: the case above cannot fail"] * (not any(name.endswith(".json") for name, _ in held(both / "store ")))
+    shutil.rmtree(both, ignore_errors=True)
+    return bad
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
@@ -519,6 +564,7 @@ def main() -> int:
     if not only:
         bad += person(exe)
         bad += grown(exe, listed)
+        bad += beside(exe, listed)
         # An event whose folder holds a NUL: no hook hands it to a shell. The native kit's popen read the command as C
         # text, which ended inside the quotes, and the shell's own complaint went to stderr (attack round 12).
         nul = json.dumps({"cwd": "/tmp/x\u0000y", "session_id": "s1", "prompt": "hi", "hook_event_name": "UserPromptSubmit"})
@@ -530,6 +576,8 @@ def main() -> int:
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")
     print("\n".join(["", "MISMATCHES:", *bad]) if bad else "PARITY OK")
+    if "--exe" not in sys.argv:                              # the program built here goes with the run: a selftest leaves nothing
+        shutil.rmtree(exe.parent, ignore_errors=True)
     return 1 if bad else 0
 
 

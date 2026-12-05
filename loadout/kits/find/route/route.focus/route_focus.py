@@ -178,7 +178,10 @@ def common_of(home: Path, top=None) -> Path:
     as a regular file of at most MAX_COMMONDIR bytes; anything else and the git folder itself is used. `commondir` is
     git's file: where `home` is the folder a checkout with NO git keeps its state in (`top`/.claude, which an archive
     can carry), it is not read, so a carried `.claude/commondir` cannot point the hook at a table kept elsewhere
-    (attack round 14)."""
+    (attack round 14). The line is read as git reads it: every line feed and carriage return at its end is dropped,
+    in any mix, and nothing else (asked of git 2.43 on 2026-12-05; a space before the line end is part of the name
+    to git too). One line feed alone was dropped here, so the file as Windows tools write it named a folder ending
+    in a carriage return, and the table was not found (CI on Windows, on a case of this file's own selftest)."""
     if top is not None and home == Path(top) / ".claude":
         return home
     raw = kit.state_bytes(home / "commondir", MAX_COMMONDIR)
@@ -186,7 +189,7 @@ def common_of(home: Path, top=None) -> Path:
         text = raw.decode("utf-8") if raw is not None else ""
     except UnicodeDecodeError:
         return home
-    text = text[:-1] if text.endswith("\n") else text
+    text = text.rstrip("\r\n")
     return Path(os.path.normpath(os.path.join(home, text))) if text and "\n" not in text and "\0" not in text else home
 
 
@@ -263,6 +266,7 @@ def selftest() -> int:
     import subprocess
     import tempfile
     bad, notrun = [], []
+    kit.scratch()                                           # what this makes goes when it ends
     top = kit.sandbox().resolve()
     atexit.register(shutil.rmtree, top, True)
     home = top / ".git"
@@ -575,6 +579,10 @@ def selftest() -> int:
     commons.mkdir()
     both = Path(os.path.normpath(commons / "../.."))
     for label, data, wanted in (("git's own line", b"../..\n", both), ("the line with no line end", b"../..", both), ("an empty file", b"", commons), ("a line end only", b"\n", commons),
+                                ("a Windows line end", b"../..\r\n", both), ("two line ends", b"../..\n\n", both), ("line ends in a mix", b"../..\n\r\r\n", both),
+                                ("a carriage return alone", b"../..\r", both), ("line ends only", b"\r\n\r\n", commons),
+                                ("a space before the line end", b"../.. \n", Path(os.path.normpath(commons / "../.. "))),
+                                ("a carriage return inside", b"a\rb\n", Path(os.path.normpath(commons / "a\rb"))),
                                 ("two lines", b"a\nb\n", commons), ("a NUL", b"a\0b\n", commons), ("bytes that are no text", b"\xff\xfe\n", commons), ("no file", None, commons),
                                 ("4,096 bytes", b"x" * 4096, Path(os.path.normpath(commons / ("x" * 4096)))), ("4,097 bytes", b"x" * 4097, commons)):
         clear(commons / "commondir")
@@ -653,7 +661,7 @@ def selftest() -> int:
     if work.is_dir():
         main_lines = len(lines())
         card = focus({**ev("fix the invoice total"), "cwd": str(work)}, NOW)
-        own = Path(kit.git(work, "rev-parse", "--absolute-git-dir").strip()) / synapse.LEDGER
+        own = Path(kit.named(kit.git(work, "rev-parse", "--absolute-git-dir"))) / synapse.LEDGER
         bad += [f"a linked worktree gave {card!r}, wanted the main repo's table to be read"] * (said(card) != want)
         bad += ["a linked worktree's card went to the main repo's ledger, or to none"] * (len(lines()) != main_lines or len(lines(own)) != 1)
     else:
@@ -742,6 +750,7 @@ def selftest() -> int:
         sys.modules.pop("reflex", None)
     for item in notrun:
         print(f"route.focus: NOT RUN here: {item}", file=sys.stderr)
+    bad += ["this selftest's folders are not swept when it ends (kit.scratch)"] * (not kit._ROOT or tempfile.gettempdir() != str(kit._ROOT[0]))
     return kit.report("route.focus", bad)
 
 
