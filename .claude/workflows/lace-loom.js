@@ -199,7 +199,16 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    whatever file had that name, it could not ask the toll, and it would have had to ask every hook that can block a
    prompt. The card now carries a mark of its own prompt, and the reader counts it only against that prompt.
    (i) What stands BESIDE an installed file decides what it loads, never the name of a folder above it: the folders
-   above a checkout are a person's own (one named loadout stopped a hook on every prompt).`
+   above a checkout are a person's own (one named loadout stopped a hook on every prompt). Where a folder above is
+   looked for at all (in GithubMaster, when the part is not beside the file), it goes on the path AFTER the standard
+   library: a folder named kits went ahead of it, and a bisect.py in a checkout of that name ended every prompt in a
+   traceback or was run. The test installs below folders of those names that hold files named like the standard
+   library's, and sees none of them run.
+   (j) Whatever an installed hook can fail at, it fails where the kit catches it: a part missing from beside it ends
+   in silence and a line in the error file, never in a traceback at every prompt.
+   (k) Text is read the way the program that runs it reads it. An operator inside quotes or a comment is no operator
+   (a heredoc sign inside a quoted string hid every write after it). Where the code cannot be sure, it takes the side
+   that shows more, never the side that hides.`
 
 const CENSUS = {
   type: 'object',

@@ -80,9 +80,16 @@ import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1] + [str(HERE.parent / "route.reflex")]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder and the reflex's, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1] + [str(HERE.parent / "route.reflex")]
 import hookkit as kit  # noqa: E402
-import reflex  # noqa: E402
+try:
+    import reflex  # noqa: E402
+except ImportError as err:                   # half an install: as a hook, silence and a line where watch.swallowed finds it
+    if __name__ != "__main__" or sys.argv[1:2] != ["--hook"]:
+        raise
+    kit.half_installed(ImportError(f"reflex.py is not beside the nerve's Python hook: {err}"))
 
 TAB = "lace-nerve.tab"
 PROGRAM = "lace-nerve" + (".exe" if os.name == "nt" else "")
@@ -1605,6 +1612,26 @@ def _wiring(base: Path) -> list:
     bad += mod.settings_merge.unmade_repo(HERE / "install.py")      # no repo, an empty one, a flag, no folder: refused
     found = mod.settings_merge.wrong_kinds(mod.install, fresh)
     bad += [f"a wrong kind of thing where install writes: {x}" for x in found[:6]]
+    # Installed in a checkout named kits, below a folder named loadout, both holding files named like the standard
+    # library's: the Python hook loads none of them (the folder named kits went on the path ahead of the standard library:
+    # attack round 11). And with reflex.py gone from beside it (half an install): silence and a line in the error file.
+    k = _repo(base / "loadout" / "kits")
+    mod.install(k)
+    trap = "from pathlib import Path\nPath(__file__).with_name(Path(__file__).stem + '.ran').write_text('x')\nprint('trap')\n"
+    for folder in (k, k.parent):
+        for name in ("bisect", "tempfile", "random", "subprocess", "shutil"):
+            (folder / f"{name}.py").write_text(trap, encoding="utf-8")
+    quiet = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(k), "session_id": "S", "prompt": "quokka xylophone zeppelin"}).encode()
+    hook = [sys.executable, "-S", "-B", str(k / ".claude" / "hooks" / "nerve.py"), "--hook"]
+    got = subprocess.run(hook, input=quiet, capture_output=True, cwd=str(k), timeout=120, env={**os.environ, "CLAUDE_PROJECT_DIR": str(k)})
+    ran = sorted(f.name for folder in (k, k.parent) for f in folder.glob("*.ran"))
+    bad += [f"in a checkout named kits that holds files named like the standard library's: rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, ran {ran}"] * (
+        got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or bool(ran))
+    (k / ".claude" / "hooks" / "reflex.py").unlink()
+    got = subprocess.run(hook, input=quiet, capture_output=True, cwd=str(k), timeout=120, env={**os.environ, "CLAUDE_PROJECT_DIR": str(k)})
+    logged = (k / ".git" / kit.ERRORS).read_text(encoding="utf-8") if (k / ".git" / kit.ERRORS).is_file() else ""
+    bad += [f"with reflex.py gone the Python hook gave rc {got.returncode}, {got.stdout[:80]!r} / {got.stderr[-200:]!r}, logged {logged[-160:]!r}"] * (
+        got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or "reflex" not in logged)
     return bad
 
 

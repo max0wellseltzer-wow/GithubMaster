@@ -99,7 +99,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 TABLE = Path(".claude") / "reflexes.json"
@@ -586,6 +588,32 @@ def reply(ev: dict) -> dict | None:
 _MADE: list = []          # the selftest's throwaway folders, removed when it ends
 
 
+def _above_cases() -> list:
+    """The hook as it stands installed (reflex.py and hookkit.py in .claude/hooks) in a checkout named kits below a folder
+    named loadout, where both folders hold files named like the standard library's: none of them is loaded. What stands
+    BESIDE the hook decides what it loads; the folder named kits went on the path ahead of the standard library, so a
+    bisect.py in it ended every prompt with a traceback, or was run (attack round 11)."""
+    import shutil
+    import tempfile
+    base = Path(tempfile.mkdtemp()).resolve()
+    _MADE.append(base)
+    top = base / "loadout" / "kits"
+    hooks = top / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    kit.git(top, "init", "-q")
+    for part in (HERE / "reflex.py", Path(kit.__file__)):
+        shutil.copy(part, hooks / part.name)
+    trap = "from pathlib import Path\nPath(__file__).with_name(Path(__file__).stem + '.ran').write_text('x')\nprint('trap')\n"
+    for folder in (top, top.parent):
+        for name in ("bisect", "tempfile", "random", "subprocess", "time"):
+            (folder / f"{name}.py").write_text(trap, encoding="utf-8")
+    asked = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(top), "session_id": "S", "prompt": "quokka xylophone zeppelin"})
+    got = subprocess.run([sys.executable, "-S", "-B", str(hooks / "reflex.py"), "--hook"], input=asked.encode(), capture_output=True, cwd=str(top), timeout=120)
+    ran = sorted(f.name for folder in (top, top.parent) for f in folder.glob("*.ran"))
+    return [f"installed in a checkout named kits that holds files named like the standard library's: rc {got.returncode}, "
+            f"{got.stdout[:80]!r} / {got.stderr[-200:]!r}, ran {ran}"] * (got.returncode != 0 or bool(got.stdout) or bool(got.stderr) or bool(ran))
+
+
 def selftest() -> int:
     import contextlib
     import io
@@ -593,7 +621,7 @@ def selftest() -> int:
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):      # the refusals are printed on every prompt: keep them out of the report
-            bad = checks()
+            bad = checks() + _above_cases()
     finally:
         for folder in _MADE:
             shutil.rmtree(folder, ignore_errors=True)

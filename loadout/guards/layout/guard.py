@@ -128,11 +128,23 @@ REFUSE_SHELL = (
     ("second segment", "git status && touch NOTES.md", "NOTES.md"),
     ("newline separated", "git status" + NL + "touch NOTES.md", "NOTES.md"),
     ("traversal out of scratch", "echo hi > scratch/../NOTES.md", "NOTES.md"),
+    # attack round 11: a redirect sign with no space before it, and a command whose output is sent somewhere
+    ("a redirect glued to a word", "echo hi>NOTES.md", "NOTES.md"),
+    ("an append glued to a word", "echo hi>>NOTES.md", "NOTES.md"),
+    ("a redirect glued to a quoted word", '"echo" "hi">NOTES.md', "NOTES.md"),
+    ("a redirect after an escaped space", "echo a" + chr(92) + " >NOTES.md", "NOTES.md"),
+    ("both outputs glued to a word", "echo hi&>NOTES.md", "NOTES.md"),
+    ("cp whose output goes to a file", "cp src/x.py CORE.py > scratch/log", "CORE.py"),
+    ("mv whose errors go to a file", "mv src/x.py CORE.py 2>scratch/log", "CORE.py"),
 )
 ALLOW_SHELL = (
     ("ordinary work", "git status --porcelain"),
     ("to /dev/null", "python tools/check.py > /dev/null"),
     ("into scratch", "echo hi > scratch/notes.txt"),
+    ("a redirect sign inside quotes", 'echo "see>NOTES.md" > scratch/notes.txt'),
+    ("an escaped redirect sign", "echo see" + chr(92) + ">NOTES.md > scratch/notes.txt"),
+    ("errors sent to the output, glued", "python tools/check.py 2>&1"),
+    ("output sent to the errors, glued", "echo hi>&2"),
     ("a pipeline", "grep -rn mkdir src/ | head -3"),
     ("a commit message naming cp and mv", "git commit -m 'stop cp and mv making a mess'"),
     ("a heredoc body naming makers",
@@ -313,7 +325,12 @@ def start() -> int:
 # work around it.
 
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*['\"]?(\w+)['\"]?")      # never a here-string (<<<) (attack round 10)
-SPLIT = re.compile(r"\|\||&&|[;|\n]")
+WORD_BREAK = " \t\r\n;&|()<>"                    # what may come before a # that starts a comment
+# where a scan of a heredoc stops, by the innermost open construct (see strip_heredocs)
+HEREDOC_STOPS = {"": re.compile(r"[\\'\"`$()<#\n]"), "(": re.compile(r"[\\'\"`$()<#\n]"),
+                 '"': re.compile(r"[\\\"`$]"), "((": re.compile(r"[()'\"`\\]"), "a(": re.compile(r"[()'\"`\\]"),
+                 "{": re.compile(r"[{}()'\"`\\]")}
+SPLIT = re.compile(r"\|\||&&|[;|\n]|(?<![>&])&(?![>&])")        # a lone & ends a command too: `serve & touch x` (attack round 11)
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd"}
 TAKES_LAST = {"cp", "mv", "install"}
 DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
@@ -326,18 +343,22 @@ SAME_LINE_WORD = re.compile(r"[^\S\n]*(\w+)[^\S\n]*(?=\n|\Z)")   # the rest of a
 
 
 def strip_heredocs(command: str) -> str:
-    """Drop heredoc operators and their bodies.
+    """Drop heredoc operators and their bodies, where the shell reads them as heredocs.
 
-    A commit message is not a command, and used to parse as seven. The operator goes with
-    the body: keeping it meant the next pass matched the same marker, forever. One pass: the
-    last line that is each word is found once, so an operator with no closing line costs
-    nothing. Splitting what was left again for each heredoc held the guard 13 s on a command
+    A commit message is not a command, and used to parse as seven. The operator goes with its body, and the rest of
+    the operator's line is kept (`cat <<E > out.txt` keeps its redirect: attack round 11). The text is read
+    once from its start, and a stack keeps the constructs still open: double quotes, `$(`, `((` and `$((`, `${`. A
+    `<<` inside single quotes, double quotes, a comment (a # that starts a word), `(( ))`, `$(( ))` or `${ }` is text,
+    and so is a here-string (`<<<`). Outside those, the operator is a heredoc when a line after it is the word alone:
+    the body runs from the next line outside quotes to that line, and the search goes on after it. The state after a
+    body is the state before it. `cat <<E "` is a heredoc whose body follows the quote's close.
+    Anything the scan does not model (a backtick, `$'`, a `)` with nothing open, a quote inside `(( ))`) stops it: the
+    rest of the text is returned as it is, so a body can be seen as text but never hidden (attack round 11: `echo
+    "a <<EOF"` and a `# see <<EOF` hid the writes on the lines after them). An operator with no closing line is no
+    heredoc, and nothing after it is hidden (attack round 10). A word on the operator's own line closes it with an
+    empty body, as it always did. Each character is looked at once: the scan jumps between the characters that
+    matter, and a body is read once. Splitting what was left again for each heredoc held the guard 13 s on a command
     of 240,000 characters with 20,000 heredocs.
-
-    Attack round 10: a here-string (`<<<`) is no heredoc, and neither is an operator whose word
-    is on no line after it: nothing is dropped there. The old code dropped every line after such
-    an operator, so `cat <<< hi` and then `git mv` hid the move from the guard. A word on the rest
-    of the operator's own line closes it, with an empty body, as it always did.
     """
     size = len(command)
     ends, last, start = [], {}, 0           # where each line ends; where the last line that is each word starts
@@ -345,60 +366,151 @@ def strip_heredocs(command: str) -> str:
         last[line.strip()] = start
         start += len(line) + 1
         ends.append(start - 1)              # the last line's entry is the end of the text: no newline after it
-    kept, at, cursor, taken = [], 0, 0, False
-    while True:
-        found = HEREDOC.search(command, at)
-        if not found:
-            tail = command[at:]
-            return "".join(kept) + (tail.rstrip(NL) if taken else tail)      # the old splitlines dropped these
-        word = found.group(1)
-        while ends[cursor] < found.end():
-            cursor += 1
-        rest_end = ends[cursor]             # the end of the operator's own line
-        rest = SAME_LINE_WORD.match(command, found.end())      # anchored: no copy of the rest of a long line
-        if rest and rest.group(1) == word:
-            kept += [command[at:found.start()], NL]
-            taken, at = True, min(size, rest_end + 1)
-            continue
-        if last.get(word, -1) <= rest_end:  # no line after the operator is the word alone: no heredoc
-            kept.append(command[at:found.end()])
-            at = found.end()
-            continue
-        close = rest_end + 1                # the first line that is the word; last[word] is one, so this finds it
-        while True:
-            stop = command.find(NL, close)
-            stop = size if stop < 0 else stop
-            if command[close:stop].strip() == word or stop == size:
+    kept, at, cursor, taken, i = [], 0, 0, False, 0
+    stack, pending = [""], None         # the open constructs, innermost last; the operator whose body comes next
+    while i < size:
+        top = stack[-1]
+        found = HEREDOC_STOPS[top].search(command, i)
+        if found is None:
+            break
+        j, char, nxt = found.start(), found.group(), command[found.start() + 1:found.start() + 2]
+        i = j + 1
+        if char == "\\":                                    # an escape takes the next character as it is
+            if top not in ("", "(", '"'):
                 break
-            close = stop + 1
-        kept += [command[at:found.start()], NL]
-        taken, at = True, min(size, stop + 1)
+            i = j + 2
+        elif char == "'":                                   # single quotes run to the next one, nothing escaped
+            close = command.find("'", j + 1)
+            if top not in ("", "(") or close < 0:
+                break
+            i = close + 1
+        elif char == '"':
+            if top == '"':
+                stack.pop()
+            elif top in ("", "("):
+                stack.append('"')
+            else:
+                break
+        elif char == "`" or (char == "$" and nxt == "'" and top != '"'):     # not modelled: stop
+            break
+        elif char == "$" and nxt in ("(", "{") and top != "{":
+            if nxt == "{":
+                stack.append("{")
+                i = j + 2
+            else:
+                arith = command[j + 2:j + 3] == "("
+                stack.append("((" if arith else "(")
+                i = j + (3 if arith else 2)
+        elif char == "(":
+            if top in ("((", "a("):
+                stack.append("a(")
+            elif top == "{":
+                break
+            elif nxt == "(":
+                stack.append("((")
+                i = j + 2
+            else:
+                stack.append("(")
+        elif char == ")":
+            if top in ("(", "a("):
+                stack.pop()
+            elif top == "((" and nxt == ")":
+                stack.pop()
+                i = j + 2
+            else:
+                break
+        elif char == "{":
+            stack.append("{")
+        elif char == "}":
+            stack.pop()
+        elif char == "#":                                   # a comment runs to the end of its line, when it starts a word
+            if top in ("", "(") and (j == 0 or command[j - 1] in WORD_BREAK):
+                end = command.find(NL, j)
+                i = size if end < 0 else end
+        elif char == "<":
+            if top not in ("", "(") or nxt != "<" or pending is not None or command[j + 2:j + 3] == "<" or \
+                    (j and command[j - 1] == "<"):
+                continue
+            operator = HEREDOC.match(command, j)
+            if operator is None:
+                continue
+            while ends[cursor] < operator.end():            # the searches only move on, so the cursor does too
+                cursor += 1
+            word, quotes, line_end = operator.group(1), operator.group(0)[2:], ends[cursor]
+            rest = SAME_LINE_WORD.match(command, operator.end())      # anchored: no copy of the rest of a long line
+            if rest and rest.group(1) == word:                       # the word on the operator's own line closes it
+                kept += [command[at:j], NL]
+                taken, at = True, min(size, line_end + 1)
+                i = at
+                continue
+            if last.get(word, -1) <= line_end or quotes.count("'") % 2 or quotes.count('"') % 2:
+                continue                                    # no line after it is the word alone, or a quote is open
+            pending, i = (j, operator.end(), word), operator.end()
+        elif char == NL and pending is not None:           # the operator's line is over: its body starts here
+            op_start, op_stop, word = pending
+            pending = None
+            begin = j + 1
+            if last.get(word, -1) < begin:
+                continue
+            close = begin
+            while True:
+                stop = command.find(NL, close)
+                stop = size if stop < 0 else stop
+                if command[close:stop].strip() == word:
+                    break
+                close = stop + 1
+            kept += [command[at:op_start], command[op_stop:j], NL]
+            taken, at = True, min(size, stop + 1)
+            i = at
+    tail = command[at:]
+    return "".join(kept) + (tail.rstrip(NL) if taken else tail)      # the old splitlines dropped these
+
+
+# A piece of a word (a quoted string, an escaped character, a run of plain characters) with a redirect sign right after
+# it. The sign is an operator there too: `echo hi>out.txt` makes the file (attack round 11).
+GLUED = re.compile(r"""(?:(?<=\s)|^)#[^\n]*|('[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s>&'"\\]+)(&?>)?""", re.S)
 
 
 def tokens(segment: str) -> list:
     """Shell-aware split. shlex unquotes, so a quoted redirect target survives and a
     quoted sentence stays one token - which can never start a command.
+    A redirect sign glued to the word before it is set apart first (`echo hi>f`, `a\\ >f`, `"a">f`): the shell reads
+    an operator there, and shlex alone gave one word, so the guard never saw the file. Quoted text is taken whole, so a
+    sign inside quotes stays text; a digit alone before the sign is the sign's own (`2>err`). One pass.
     shlex builds a word one character at a time: one word of 400,000 characters takes 2 s here (measured in attack
     round 10's fixes). hookkit.shell_words is the one-pass splitter with the same answers; this file is installed
     alone, so it cannot call it, and a copy here is a twin only the owner allows (config/twins-allowed.txt)."""
+    if ">" in segment or "#" in segment:    # and a # where a word can start is a comment: `cp a b  # keep it` copied to "it"
+        segment = GLUED.sub(lambda m: "" if m.group(1) is None else m.group(0) if not m.group(2) or (
+            m.group(1).isdigit() and len(m.group(1)) == 1 and (m.start() == 0 or m.string[m.start() - 1].isspace()))
+            else m.group(1) + " " + m.group(2), segment)
     try:
         return shlex.split(segment, posix=True)
     except ValueError:
         return segment.split()
 
 
-def redirect_targets(words: list) -> list:
-    """Targets of > >> >| . Only an operator token counts, never a quoted sentence."""
-    found = []
-    for index, word in enumerate(words):
-        if word in (">", ">>", ">|"):
-            if index + 1 < len(words):
-                found.append(words[index + 1])
-        elif re.fullmatch(r"\d?>>?\|?", word) and index + 1 < len(words):
-            found.append(words[index + 1])
-        elif re.match(r"^\d?>>?\|?[^>|]", word):
-            found.append(re.sub(r"^\d?>>?\|?", "", word))
-    return [target for target in found if target not in NOWHERE]
+def redirect_targets(words: list, own=None) -> list:
+    """Targets of > >> >| &> >& . Only an operator token counts, never a quoted sentence. `own`, when given, is filled
+    with the command's own words: every word but the signs and what they take, wherever those stand (`cp a b > log`
+    and `> log cp a b` copy to b: with `log` counted as an argument, b was never judged). `>&f` makes f; `2>&1` and
+    `>&-` make nothing; what a `<` or a `<<<` takes is read, not made, and is no argument either."""
+    found, takes = [], None                 # takes: what the next word is to the sign before it (">", ">&" or "<")
+    for word in words:
+        sign = re.fullmatch(r"[\d&]?>>?\|?(&?)(.*)", word, re.S)
+        reads = re.fullmatch(r"\d?<{1,3}(.*)", word, re.S)
+        if takes is not None or (sign and sign.group(2)):
+            both, target = (takes == ">&", word) if takes is not None else (bool(sign.group(1)), sign.group(2))
+            if takes != "<" and target not in NOWHERE and not (both and re.fullmatch(r"\d+-?|-", target)):
+                found.append(target)
+            takes = None
+        elif sign:
+            takes = ">" + sign.group(1)
+        elif reads:
+            takes = None if reads.group(1) else "<"
+        elif own is not None:
+            own.append(word)
+    return found
 
 
 def place(target: str, base):
@@ -416,7 +528,14 @@ def shell_targets(command: str, cwd=None) -> list:
     relative one lands under the folder the shell is in (`cwd`; the repo root when none is given), and a
     `cd` in the command moves that folder for what follows, until the bracket it sits in closes. After a
     `cd` the text does not spell out (a variable, `cd -`) the folder is not known, and a relative path comes
-    back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full."""
+    back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full.
+    It reads commands as people and models write them; it is not a shell. A redirect sign counts where the shell
+    reads one (glued to a word too, never inside quotes), a lone & ends a command, a # where a word can start is a
+    comment, and a sign and its file are no arguments of the command (attack round 11, found by running real bash
+    beside this function: of about 2,340 files bash made from 2,000 made-up commands, 125 were not named before
+    these rules and 44 after). Not read, or named wrongly: a name the shell makes while it runs (a substitution, a
+    variable, a glob), a quoted string that runs over a line with a sign glued to its end, a > written as text right
+    before a real sign, and text built to hide a write. Where it cannot tell, it names more, not less."""
     found, base, held = [], Path(cwd) if cwd else ROOT, []
     before, trail = None, []              # where `cd -` goes back to, and what `popd` goes back through
     # `>|` is a redirect, not a pipe. Normalise it first or the splitter below cuts the
@@ -426,10 +545,10 @@ def shell_targets(command: str, cwd=None) -> list:
         segment = segment.strip()
         opened = len(segment) - len(segment.lstrip("( "))
         held += [base] * segment[:opened].count("(")          # a ( ... ) keeps its cd to itself
-        words = tokens(segment.lstrip("({ ").rstrip(")} "))
+        words = []
+        made = redirect_targets(tokens(segment.lstrip("({ ").rstrip(")} ")), words)     # words: the command's own, no sign and no file of one
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] if words else ""
         plain = [word for word in words[1:] if not word.startswith("-")]
-        made = redirect_targets(words)
         if name in ("cd", "pushd", "popd"):
             spelled = name != "popd" and len(plain) == 1 and not re.search(r"[$`*?]", plain[0])
             there = (place(plain[0], base) if spelled else Path.home() if name == "cd" and not words[1:] else
@@ -442,7 +561,7 @@ def shell_targets(command: str, cwd=None) -> list:
             made.extend(plain[-1:] if len(plain) >= 2 else [])
         elif name in ("curl", "wget"):
             made.extend(value for flag, value in zip(words[1:], words[2:]) if flag in DOWNLOAD_FLAGS)
-        elif name in ("touch", "mkdir"):
+        elif name in ("touch", "mkdir", "tee"):         # tee writes every file it is given (only the first was judged)
             made.extend(plain)
         elif name in MAKERS:
             made.extend(plain[:1])
@@ -455,7 +574,8 @@ def shell_targets(command: str, cwd=None) -> list:
 def opaque_writer(command: str) -> str:
     """The command name if it can write anywhere without saying where, else ""."""
     for segment in SPLIT.split(strip_heredocs(command or "").replace(">|", ">")):
-        words = tokens(segment.strip())
+        words = []
+        redirect_targets(tokens(segment.strip()), words)     # the command's own words: `> log patch -p1` is patch
         if not words:
             continue
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
@@ -522,7 +642,8 @@ def names_refusal(command: str, cwd=None):
     tracked = set(git("ls-files").splitlines())
     base = Path(cwd) if cwd else ROOT
     for segment in SPLIT.split(strip_heredocs(command or "")):
-        words = tokens(segment.strip().lstrip("({ ").rstrip(")} "))
+        words = []
+        redirect_targets(tokens(segment.strip().lstrip("({ ").rstrip(")} ")), words)     # the command's own words
         if not words:
             continue
         name = words[0].rsplit("/", 1)[-1]
@@ -610,10 +731,43 @@ def selftest() -> int:
             'no heredoc here\n',
         'a <<A\nA\n\n\nb <<B\nB\n\nc <<A\nA\n\n':
             'a \n\n\nb \n\nc \n',
-        'a <<A b <<B\nA\nB\nc':
-            'a \nB\nc',
+        'a <<A b <<B\nA\nB\nc':                         # the rest of the operator's line is kept (attack round 11)
+            'a  b <<B\nB\nc',
         'a <<A\r\nx\r\nA\r\nb\r\nc <<B\r\nB\r\nd':      # the text keeps its CRs now (the old splitlines dropped them)
-            'a \nb\r\nc \nd',
+            'a \r\nb\r\nc \r\nd',
+        'cat <<E > loadout/a.py\nbody\nE\n':            # the redirect on the operator's line is kept (attack round 11)
+            'cat  > loadout/a.py\n',
+        '(cat <<E )\nbody\nE\necho x':
+            '(cat  )\necho x',
+        # attack round 11: a `<<` in quotes, in a comment, in arithmetic or after a quote is text, so the lines after it stay
+        'echo "a <<EOF"\necho pwned > out.txt\nEOF':
+            'echo "a <<EOF"\necho pwned > out.txt\nEOF',
+        "echo '<<EOF'\nmv loadout/a.py loadout/b.py\nEOF\n":
+            "echo '<<EOF'\nmv loadout/a.py loadout/b.py\nEOF\n",
+        '# see <<EOF\ntee /etc/shadow\nEOF':
+            '# see <<EOF\ntee /etc/shadow\nEOF',
+        'echo $((1<<N))\ncp a b\nN\n':
+            'echo $((1<<N))\ncp a b\nN\n',
+        '((x = 1<<2))\ncp a b\n2\n':
+            '((x = 1<<2))\ncp a b\n2\n',
+        'cat <<"EOF"\nbody\nEOF\necho x > o':           # a quoted delimiter is a real heredoc
+            'cat \necho x > o',
+        'echo a#b <<EOF\nbody\nEOF\necho x':            # a # inside a word is no comment: a real heredoc
+            'echo a#b \necho x',
+        'echo \\" <<EOF\nbody\nEOF\necho x':            # an escaped quote does not open quotes: a real heredoc
+            'echo \\" \necho x',
+        'echo "x" | cat <<EOF\nbody\nEOF\necho x':      # a closed quoted string before the operator: a real heredoc
+            'echo "x" | cat \necho x',
+        'x="$(cat <<\'EOF\'\nbody\nEOF\necho x > out\n)"':   # a heredoc inside $( ) inside double quotes
+            'x="$(cat \necho x > out\n)"',
+        'echo "$(echo "a <<E")" ; echo z\nmv a b':     # a quoted `<<` inside a substitution: nothing taken out
+            'echo "$(echo "a <<E")" ; echo z\nmv a b',
+        'echo `date`\ncat <<E > loadout/x\nbody\nE':   # a backtick is not modelled: the rest is kept as it is
+            'echo `date`\ncat <<E > loadout/x\nbody\nE',
+        "echo $'a' <<EOF\nmv x y\nEOF":                # `$'` is not modelled: the rest is kept as it is
+            "echo $'a' <<EOF\nmv x y\nEOF",
+        'echo ${x:-1<<E}\nmv a b\nE':                  # a `<<` in ${ } is text
+            'echo ${x:-1<<E}\nmv a b\nE',
         'x <<E\nE\ny <<A A \nz':
             'x \ny \nz',
         'x <<E\nE\ny <<A\n A \nz <<B\nB':
@@ -629,6 +783,22 @@ def selftest() -> int:
     }
     for command, want in stripped.items():       # what the first version of strip_heredocs gave for each, written out
         expect("strip_heredocs " + repr(command), strip_heredocs(command), want)
+    # attack round 11: a redirect sign glued to a word is an operator; inside quotes it is text; the sign and its
+    # target are not the command's own arguments (`cp a b > log` copies to b). What real bash wrote is wanted here.
+    back = chr(92)
+    for command, want in (("echo hi>f", ["f"]), ("echo hi>>f", ["f"]), ('"echo" "hi">f', ["f"]), ("echo a" + back + " >f", ["f"]),
+                          ("echo hi&>f", ["f"]), ("echo $(date)>f", ["f"]), ("echo a->f", ["f"]), ("echo hi 2>f", ["f"]),
+                          ('echo "a>f"', []), ("echo 'a>f' c", []), ("echo a" + back + ">f", []), ("echo hi 2>&1", []), ("echo hi>&2", []),
+                          ("echo hi>/dev/null", []), ("cp a b > log", ["log", "b"]), ("cp a b>log", ["log", "b"]),
+                          ("mv a b 2>log", ["log", "b"]), ("mv > log a b", ["log", "b"]), ("touch a > log b", ["log", "a", "b"]),
+                          ("tee a > log", ["log", "a"]), ("tee a b", ["a", "b"]), ("> log cp a b", ["log", "b"]), ("cp a b < in", ["b"]),
+                          ("tee a b <<< w", ["a", "b"]), ("sort <in >out", ["out"]), ("serve & touch x", ["x"]),
+                          ("echo a && touch b & touch c", ["b", "c"]), ("echo >f 2>&1 &", ["f"]), ("echo x >&f", ["f"]),
+                          ("echo x >& f", ["f"]), ("echo x >&-", []), ("echo x 2>&1 >&2", []),
+                          ("cp a b  # keep it", ["b"]), ("cp a b#c", ["b#c"]), ("echo x > f # > g", ["f"]), ("# > f", []),
+                          ("echo '# not' > f", ["f"]), ('cp a "b"#c', ["b#c"]), ("echo a#b > f", ["f"])):
+        expect("the files made by " + repr(command), [made.name for made in shell_targets(command, tmp)], want)
+    expect("patch behind a redirect is still the writer that cannot be judged", opaque_writer("> log patch -p1 < x.patch"), "patch")
     import time
 
     def seconds(call):
@@ -637,7 +807,17 @@ def selftest() -> int:
         return time.monotonic() - began
     for call, piece in ((strip_heredocs, "cat <<A" + NL + "x" + NL + "A" + NL), (strip_heredocs, "A" + NL + "<<A "),
                         (strip_heredocs, "<<A" + NL + NL + NL), (strip_heredocs, "<<A" + NL), (strip_heredocs, "<<A "),
-                        (strip_heredocs, "<<A" + NL + "x" + NL)):
+                        (strip_heredocs, "<<A" + NL + "x" + NL),
+                        # attack round 11: quotes, comments, arithmetic and a substitution in quotes, each over the whole text
+                        (strip_heredocs, '"a"' + NL), (strip_heredocs, '"' + NL), (strip_heredocs, "'" + NL),
+                        (strip_heredocs, "# <<A" + NL), (strip_heredocs, "$(( 1 << 2 ))" + NL), (strip_heredocs, "((" + NL),
+                        (strip_heredocs, "$(" + NL), (strip_heredocs, "$(cat <<A" + NL + "x" + NL + "A" + NL + ")" + NL),
+                        (strip_heredocs, '"$(cat <<A' + NL + "x" + NL + "A" + NL + ')"' + NL), (strip_heredocs, "${" + NL),
+                        (strip_heredocs, "(" + NL), (strip_heredocs, "x <<A " + "'" + NL + "A" + NL),
+                        # attack round 11: a redirect sign glued to a word, a quoted word, an escape (many short words:
+                        # shlex is slow by the long word only, and that cost is written in tokens())
+                        (tokens, "a>b "), (tokens, "'a'>b "), (tokens, chr(92) + "a>b "), (tokens, "2>b "), (tokens, "a "),
+                        (tokens, '"' + chr(92) + '" '), (tokens, "a #b" + NL), (tokens, "# ")):
         long_text = piece * (400_000 // len(piece))         # growth, not seconds (attack round 10): 400,000 against 100,000
         took = seconds(lambda: call(long_text))
         if took > 0.3:
@@ -673,6 +853,9 @@ def selftest() -> int:
         expect("the advice names config/renames.txt", RENAMES in (names_refusal("git mv loadout/a.py loadout/z.py") or ""), True)
         (tmp / RENAMES).write_text("loadout/a.py -> loadout/z.py\nloadout/old -> (deleted)\n")
         expect("listed move allowed", names_refusal("git mv loadout/a.py loadout/z.py"), None)
+        expect("listed move allowed with its output sent to a file (the file was taken for where the move goes)",
+               names_refusal("git mv loadout/a.py loadout/z.py > scratch/log"), None)
+        expect("listed move allowed with its errors sent to a file, glued", names_refusal("git mv loadout/a.py loadout/z.py 2>scratch/log"), None)
         expect("other target still refused", names_refusal("git mv loadout/a.py loadout/q.py") is not None, True)
         expect("listed folder delete allowed", names_refusal("rm -rf loadout/old"), None)
         (tmp / RENAMES).unlink()

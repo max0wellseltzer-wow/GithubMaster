@@ -73,7 +73,9 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402   from_person: the one list of what the harness sends as a prompt
 
 LAW_AT = 3                     # assay's threshold: seen in this many episodes is a habit, fewer is a one-off
@@ -757,7 +759,7 @@ def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
         elif unread:
             skipped += 1
         else:
-            lowered += table.demote(eps[index]["terms"], files)
+            lowered += table.demote(asked_terms(eps[index]["prompt"]), files)      # the words the card was asked with, no others
     return len(last) - skipped, hits, len(last) - skipped - hits, lowered
 
 
@@ -1693,6 +1695,7 @@ def selftest() -> int:
     main_ev += lep("S14", T + 110000, P, ["auth.py"])[:1] + [{"type": "system", "subtype": "hook"}, {"type": "user", "isMeta": True, "message": {"content": "a hook said no"}}]
     # ^ a prompt no row of the MODEL follows (a hook blocked it, or it was cut off); rows that are not the model's do not answer it
     main_ev += lep("S15", T + 120000, P, [])[:1] + [{"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}]}}]      # answered, no file touched
+    main_ev += lep("S18", T + 140000, P + " the" * (MAX_ASKED // 4) + " walrus", ["far18.py"])      # a word past MAX_ASKED: the card never heard it
     for sid, others in (("S16", MAX_NEAR - 1), ("S17", MAX_NEAR)):              # MAX_NEAR prompts in one window, and one more
         for n in range(others):
             main_ev += lep(sid, T + 130000 + n, "walrus tusk", ["auth.py"])
@@ -1789,6 +1792,9 @@ def selftest() -> int:
     case("a card on a prompt answered with words alone, no file touched, is a miss", [card("S15", T + 120000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case(f"a card with {MAX_NEAR} prompts in its window is compared with each", [card("S16", T + 130000, ["billing.py"])], cut("billing.py"), (1, 0, 1, 3))
     case(f"a card with {MAX_NEAR + 1} prompts in its window is not counted", [card("S17", T + 130000, ["billing.py"])], {}, (0, 0, 0, 0))
+    bad += ["the made-up sessions give no link walrus -> auth.py for the next case to leave alone"] * (base_w.get("walrus", {}).get("auth.py", 0) < 1)
+    case("a miss lowers the links of the words the card was asked with, not of a word past them (attack round 11: it lowered every word of the prompt)",
+         [card("S18", T + 140000, ["auth.py"])], cut("auth.py"), (1, 0, 1, 3))
     bad += ["card_mark is not 16 hex digits over the asked words"] * (
         card_mark(P) != hashlib.sha256("\n".join(terms_of(P)).encode()).hexdigest()[:16] or not MARK.fullmatch(card_mark(P)) or MAX_ASKED != 4000 or MAX_NEAR != 8)
     bad += ["card_mark read past MAX_ASKED characters, or not up to them"] * (

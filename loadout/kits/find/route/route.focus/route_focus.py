@@ -44,8 +44,10 @@ name and moved into place (never appended where it lies, never through a link), 
 2,048 bytes, and is never written past 2,097,152 bytes, the numbers `synapse.py learn` reads it with: the line is checked with
 synapse.ledger_card, the reader's own function, before it is written. `learn` then counts a card with no touched file in its
 episode against the term -> file links it named (weight minus 1, never below 0): a card that keeps missing goes silent by
-itself. Two sessions in one checkout may race on the file: the later write wins and one card is not counted (it can
-only make a miss go uncounted, never a hit into a miss).
+itself. Sessions in one checkout that answer in the same moment race on the file: the last write wins, and every card
+it wrote over has no line and is never counted (24 hooks started at once kept 16 lines: attack round 11). That can only
+make a miss go uncounted, never a hit into a miss. There is no lock: one left behind by a hook that died would silence
+every card after it.
 
 Why. No code runs at prompt time today (grounding note hooks-plumbing, gap G2): a session that is not told where past
 sessions like this one went searches for it first. index.synapse's `replay` measures how often the named files were really
@@ -85,19 +87,27 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
 # What is BESIDE this file decides, never the name of a folder above it: installed, hookkit.py and synapse.py are beside it
-# and this folder is first on the path, so each import has one place it can come from. Only where synapse.py is not beside
-# it (in GithubMaster, where the table's code is its own piece) is a folder named loadout looked for. It was looked for
-# first, and a checkout kept below any folder of that name (~/loadout/proj) failed on every prompt with a traceback
-# (attack round 10).
+# and this folder is first on the path. Only where they are not beside it (in GithubMaster, where the kit and the table's
+# code are their own pieces) is a folder named kits or loadout looked for, and it goes AFTER the standard library. A folder
+# named loadout was looked for first, and a checkout kept below one (~/loadout/proj) failed on every prompt (attack round
+# 10); the folder named kits went ahead of the standard library, so a checkout named kits that holds a bisect.py failed
+# on every prompt, or ran that file (attack round 11).
+if not (HERE / "hookkit.py").is_file():
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-if not (HERE / "synapse.py").is_file():
-    sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
-    import settings_merge  # noqa: E402
-    sys.path.insert(0, str(settings_merge.find_piece("index.synapse")))
-import synapse  # noqa: E402   the table, the prompt's words, the ledger's own reader
+try:
+    if not (HERE / "synapse.py").is_file():
+        sys.path += [str(p) for p in HERE.parents if p.name == "loadout"][:1]
+        import settings_merge  # noqa: E402
+        sys.path.append(str(settings_merge.find_piece("index.synapse")))
+    import synapse  # noqa: E402   the table, the prompt's words, the ledger's own reader
+except (ImportError, LookupError) as err:    # half an install: as a hook, silence and a line where watch.swallowed finds it
+    if __name__ != "__main__" or sys.argv[1:2] == ["--selftest"]:
+        raise
+    kit.half_installed(ImportError(f"synapse.py is not beside the card hook: {err}"))      # it ended in a traceback at every prompt (attack round 11)
 
 EVENTS = ("UserPromptSubmit", "SubagentStart")
 CARD_MAX = 600               # characters of a card
@@ -218,7 +228,7 @@ def focus(ev: dict, now: float):
         return None
     real_top, files = os.path.realpath(top), []
     for _, target in table.ask(terms, ASK, top):
-        if not target.startswith("$ ") and len(files) < synapse.MAX_NAMED and inside(real_top, top, target):      # a `$ ` target is a command: none is named
+        if len(files) < synapse.MAX_NAMED and inside(real_top, top, target):      # a `$ ` target is a command: plain_name refuses its space
             files.append((target, *edits(table, target)))
     made = fit(files, table.n)
     if made is None or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now, synapse.card_mark(text)):
@@ -571,9 +581,10 @@ def selftest() -> int:
     shutil.rmtree(nogit / ".claude")
     try:
         (nogit / ".claude").symlink_to(away / "state", target_is_directory=True)
-        bad += ["a .claude that is a link was used for state"] * (focus({**ev("fix the invoice total"), "cwd": str(nogit)}, NOW) is not None or (away / "state" / synapse.LEDGER).exists())
     except (OSError, AttributeError):
         notrun.append("a .claude that is a link")
+    else:       # outside the try: an OSError out of focus() itself is a failure, not "could not make the link" (attack round 11)
+        bad += ["a .claude that is a link was used for state"] * (focus({**ev("fix the invoice total"), "cwd": str(nogit)}, NOW) is not None or (away / "state" / synapse.LEDGER).exists())
     learn(rows)
 
     # 8. 600 characters: two files that make exactly 600 are both named; one character more and the card names one
@@ -659,6 +670,24 @@ def selftest() -> int:
     bad += [f"a card was counted against a prompt the model never answered: {met}"] * (not given or met != (0, 0, 0, 0))
     got = [json.loads(row) for row in lines()]
     bad += [f"the ledger line's mark is not synapse.card_mark of the prompt: {got}"] * (len(got) != 1 or got[0].get("p") != synapse.card_mark(asked))
+    # The mark and the question are made of the person's words, never of a block a machine put beside them: the transcript's
+    # episode is marked by the same rule, so a mark over the raw prompt would never meet it, and a table asked with a
+    # reminder's words would answer text no person wrote (attack round 11: both changes passed every case).
+    clear(ledger)
+    given = "billing.py" in said(focus(ev(asked + "\n<system-reminder>reminder about zebra yak</system-reminder>"), NOW))
+    got = [json.loads(row) for row in lines()]
+    bad += [f"a machine's block beside the person's words changed the card's mark: {got}"] * (not given or len(got) != 1 or got[0].get("p") != synapse.card_mark(asked))
+    clear(ledger)
+    answer = focus(ev("quokka xylophone\n<system-reminder>what changed in billing</system-reminder>"), NOW)
+    bad += [f"the table was asked with a machine's block: {answer!r}"] * (answer is not None or lines() != [])
+    # an event that names no folder is about the folder the hook runs in
+    was = os.getcwd()
+    os.chdir(top)
+    try:
+        answer = focus({k: v for k, v in ev(asked).items() if k != "cwd"}, NOW)
+    finally:
+        os.chdir(was)
+    bad += [f"an event with no folder got no card in the checkout the hook runs in: {answer!r}"] * ("billing.py" not in said(answer))
     # a file named reflex.py beside this hook is another person's file: it is never run (round 9's fix ran it)
     trap = away / "trap"
     trap.mkdir(exist_ok=True)

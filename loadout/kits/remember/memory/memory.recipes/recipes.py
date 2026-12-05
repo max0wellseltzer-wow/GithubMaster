@@ -22,8 +22,9 @@ from pathlib import Path
 
 # The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
 # or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
-sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
-                                                         if p.name == "loadout"][:1]
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+if not (Path(__file__).resolve().parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
 try:
     from hookkit import block_writes as _writes
 except ImportError:

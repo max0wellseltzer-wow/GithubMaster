@@ -251,13 +251,21 @@ inline Json parse(const std::string& text) {          // json.loads: one value, 
 }
 
 inline std::string quote(const std::string& s) {        // json.dumps of a string (ensure_ascii=False)
-    std::string out = "\"";
-    for (unsigned char c : s) {
+    std::string out = "\"";                              // a lone surrogate (ED A0..BF xx) is written as its escape, as
+    for (size_t i = 0; i < s.size(); ++i) {              // json.dumps writes it: those bytes are not UTF-8 (attack round 11)
+        unsigned char c = static_cast<unsigned char>(s[i]);
         if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
         else if (c == '\n') out += "\\n";
         else if (c == '\r') out += "\\r";
         else if (c == '\t') out += "\\t";
         else if (c < 0x20) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", c); out += b; }
+        else if (c == 0xED && i + 2 < s.size() && static_cast<unsigned char>(s[i + 1]) >= 0xA0) {
+            unsigned unit = 0xD000u | ((static_cast<unsigned char>(s[i + 1]) & 0x3Fu) << 6) | (static_cast<unsigned char>(s[i + 2]) & 0x3Fu);
+            char b[8];
+            std::snprintf(b, sizeof b, "\\u%04x", unit);
+            out += b;
+            i += 2;
+        }
         else out += char(c);
     }
     return out + "\"";
