@@ -34,17 +34,22 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 
 
+def selftest() -> int:
+    """Installed twice: one Stop hook, the file copied; then the copy's own selftest."""
+    import json
+    import tempfile
+    repo = Path(tempfile.mkdtemp())
+    install(repo)
+    install(repo)
+    stops = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["Stop"]
+    if len(stops) != 1 or "memory_cloud.py" not in stops[0]["hooks"][0]["command"] or not (repo / ".claude" / "hooks" / "memory_cloud.py").is_file():
+        print("MEMORY CLOUD INSTALL FAILED:", stops)
+        return 1
+    return subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "memory_cloud.py"), "--selftest"]).returncode
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
-        import json
-        import tempfile
-        repo = Path(tempfile.mkdtemp())
-        install(repo)
-        install(repo)
-        stops = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["Stop"]
-        if len(stops) != 1 or "memory_cloud.py" not in stops[0]["hooks"][0]["command"] or not (repo / ".claude" / "hooks" / "memory_cloud.py").is_file():
-            print("MEMORY CLOUD INSTALL FAILED:", stops)
-            sys.exit(1)
-        sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "memory_cloud.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+        sys.exit(selftest())
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("memory.cloud installed")

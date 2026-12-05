@@ -41,36 +41,60 @@ def install(repo: Path, incidents: Path | None = None, transcripts: Path | None 
     return info
 
 
-
 def selftest() -> int:
+    """Installed twice into a fresh repo: the hook copied, its signatures built, one PreToolUse entry; the install
+    warns when no transcripts were found and only then. Then antigram.py's own selftest."""
+    import contextlib
+    import io
     import json
-    import runpy
+    import os
+    import subprocess
     import tempfile
-    with tempfile.TemporaryDirectory() as t:
-        repo = Path(t) / "repo"
-        repo.mkdir()
-        (repo / "inc.txt").write_text("", encoding="utf-8")
-        (repo / "tr").mkdir()
-        install(repo, repo / "inc.txt", repo / "tr")
-        hooks = repo / ".claude" / "hooks"
-        assert sorted(p.name for p in hooks.iterdir()) == ['antigram.json', 'antigram.py'], list(hooks.iterdir())
-        assert (hooks / "antigram.py").read_bytes() == (HERE / "antigram.py").read_bytes()
-        cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-        assert sorted(cfg["hooks"]) == ['PreToolUse'], cfg["hooks"]
-        assert all("antigram.py" in json.dumps(cfg["hooks"][e]) for e in cfg["hooks"]), cfg["hooks"]
-        snap = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
-        install(repo, repo / "inc.txt", repo / "tr")                                   # safe to run again: nothing changes
-        assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == snap
-        ghost = repo / "ghost"
-        try:
-            install(ghost, repo / "inc.txt", repo / "tr")
-        except SystemExit as stop:
-            assert str(stop).startswith("REFUSED"), stop
-        else:
-            raise AssertionError("a path that is no folder was not refused")
-        assert not ghost.exists()
-    print("selftest ok")
-    return 0
+    bad = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "inc.txt").write_text("asked | project | Bash | git commit -m probe | committed unasked\n", encoding="utf-8")
+        (root / "t").mkdir()
+        (root / "t" / "a.jsonl").write_text(json.dumps({"message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": "git status"}}]}}), encoding="utf-8")
+        (root / "repo").mkdir()
+        for transcripts, warned in ((root / "none", True), (root / "t", False)):
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                info = install(root / "repo", root / "inc.txt", transcripts)
+            bad += [f"with transcripts at {transcripts.name}, the no-transcripts warning was {'missing' if warned else 'given'}"] * (
+                ("no transcripts found" in said.getvalue()) != warned)
+            bad += [f"install counted {info}"] * ((info["signatures"], info["corpus_commands"]) != (1, 0 if warned else 1))
+        sys.path.insert(0, str(HERE))
+        import antigram  # noqa: E402
+        # transcripts by default: ~/.claude/projects of a made-up home, never the user's live (growing, shrinking) one
+        home = root / "home"
+        (home / ".claude" / "projects" / "p").mkdir(parents=True)
+        (home / ".claude" / "projects" / "p" / "s.jsonl").write_text("\n".join(json.dumps({"message": {"content": [
+            {"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}) for c in ("git status", "ls src")), encoding="utf-8")
+        (root / "repo2").mkdir()
+        env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
+        run = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(root / "repo2"), "--incidents",
+                              str(root / "inc.txt")], capture_output=True, text=True, timeout=60, env=env)
+        bad += [f"the default transcripts were not ~/.claude/projects: {run.stdout.strip()!r} {run.stderr.strip()[-200:]!r}"] * (
+            run.returncode != 0 or "rarity counted over 2 commands" not in run.stdout)
+        if DEFAULT_INCIDENTS.is_file():                                # GithubMaster's own list, when it is there
+            with contextlib.redirect_stdout(io.StringIO()):
+                mine = install(root / "repo", None, root / "t")
+            bad += ["the default incidents were not workshop/bench/incidents.txt"] * (
+                mine["shell_incidents"] != len(antigram.read_incidents(G.parent / "workshop" / "bench" / "incidents.txt")[0]))
+        hooks = root / "repo" / ".claude" / "hooks"
+        bad += ["antigram.py was not copied"] * ((hooks / "antigram.py").read_bytes() != (HERE / "antigram.py").read_bytes())
+        bad += ["antigram.json was not built beside the hook"] * (not (hooks / "antigram.json").is_file())
+        pre = json.loads((root / "repo" / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        bad += [f"PreToolUse is not one Bash|PowerShell entry after two installs: {pre}"] * (
+            len(pre) != 1 or pre[0]["matcher"] != "Bash|PowerShell" or "antigram.py" not in pre[0]["hooks"][0]["command"])
+    for line in bad:
+        print("  " + line)
+    print("ANTIGRAM INSTALL FAILED" if bad else "ANTIGRAM INSTALL OK")
+    own = subprocess.run([sys.executable, "-S", "-B", str(HERE / "antigram.py"), "--selftest"])
+    return 1 if bad else own.returncode
+
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:

@@ -11,10 +11,10 @@ stored again, and its first sight (session, turn, kind) is the one `find` prints
 `find` looks the query's rarest trigrams up in one SQLite file, then OPENS each candidate line and keeps only
 those that hold every word, so a decoy that holds a word's trigrams apart is never printed (exact, never fuzzy).
 Output: `<session id first 8> turn <n> <kind> x<seen>: <line cut at 160 characters>`; nothing found exits 1.
-`check` is the card's floor on a real transcript: it takes 20 distinct lines of 25 to 160 characters from turns
-at least --gap turns before the last, asks `find` for each by a slice of its words, and counts the lines found
-with the right turn. A line is not a candidate when its text was already seen at an earlier turn (it would be
-named at that turn). Fewer than 20 such lines: prints what it found and exits 1, never a pass.
+`check` is the card's floor on a real transcript: it takes 20 distinct lines of 25 to 160 characters and four or
+more words from turns at least --gap turns before the last, asks `find` for each by a slice of its words, and
+counts the lines found with the right turn. A line is not a candidate when its text was already seen at an earlier
+turn (it would be named at that turn). Fewer than 20 such lines: prints what it found and exits 1, never a pass.
 Why: a session that cannot find a line 30 turns back re-reads the file; this answers from a few result lines.
 Cost every session: nothing at start, no hook. Not measured on the bench: no token saving is claimed.
 """

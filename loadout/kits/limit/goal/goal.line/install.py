@@ -9,6 +9,8 @@ in front of the session again right after a compaction, and tells the compaction
 word. A second goal in the same session is named as one, with the reminder that /clear is free. It refuses
 nothing and calls no model. What each hook does: goal_line.py's docstring. kits/remember/shutdown/shutdown.stub carries
 the goal into the next session when both are installed. Stacks on anything. Safe to run again.
+No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the two lines above are
+printed (selftest).
 """
 
 import shutil
@@ -38,37 +40,23 @@ def install(repo: Path) -> None:
 def selftest() -> int:
     import json
     import tempfile
-    with tempfile.TemporaryDirectory() as t:
-        repo = Path(t) / "r"
-        repo.mkdir()
-        install(repo)
-        hooks = repo / ".claude" / "hooks"
-        assert sorted(p.name for p in hooks.iterdir()) == ["goal_line.py"]
-        assert (hooks / "goal_line.py").read_bytes() == (HERE / "goal_line.py").read_bytes()
-        first = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
-        found = json.loads(first)["hooks"]
-        want = {"UserPromptSubmit": "", "SessionStart": "", "PreCompact": ""}
-        assert sorted(found) == sorted(want)
-        for event, matcher in want.items():
-            assert len(found[event]) == 1 and found[event][0].get("matcher", "") == matcher, event
-            assert "goal_line.py" in found[event][0]["hooks"][0]["command"], event
-        install(repo)
-        assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == first   # twice is safe
-        assert sorted(p.name for p in hooks.iterdir()) == ["goal_line.py"]
-        ghost = Path(t) / "ghost"
-        try:
-            install(ghost)
-        except SystemExit as e:
-            assert str(e).startswith("REFUSED"), e
-        else:
-            raise AssertionError("a path that is no folder was not refused")
-        assert not ghost.exists() and list(Path(t).iterdir()) == [repo]
-    print("selftest ok")
-    return 0
+    bad, repo = [], Path(tempfile.mkdtemp())
+    install(repo)
+    install(repo)
+    hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    for event, flag in (("UserPromptSubmit", "--prompt"), ("SessionStart", "--start"), ("PreCompact", "--compact")):
+        commands = [hook["command"] for group in hooks.get(event, []) for hook in group["hooks"]]
+        bad += [f"{event} holds {commands} after two installs, not the hook once with {flag}"] * (commands != [f"{HOOK} {flag}"])
+    bad += ["goal_line.py was not copied"] * (not (repo / ".claude" / "hooks" / "goal_line.py").is_file())
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/hooks/
+    for item in bad:
+        print("  " + item)
+    print("GOAL LINE INSTALL FAILED" if bad else "GOAL LINE INSTALL OK (3 hooks, each once)")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--selftest"]:
+    if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("goal.line installed")

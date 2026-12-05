@@ -8,8 +8,8 @@ tokens, and the answer it wrote: the context the next request sends) and writes 
 {context_tokens, next_turn_usd_at_read_price, next_turn_usd_cold, write_lifetime, turn}. The first price is the warm
 one: the next turn with the cache holding, the context read back and the answer written to the cache. The second is
 the cold one: the next turn after the cache has gone (a pause past its lifetime), all of the context written again.
-write_lifetime is 5m or 1h, the cache write the session last made in that read; with none there it is priced at 1h,
-the dearer, and says "1h (no write seen)". "turn" counts the user messages in that read that are neither tool
+write_lifetime is 5m or 1h, the cache write the session last made in that read (a request that wrote as much of each
+is 1h); with none there it is priced at 1h, the dearer, and says "1h (no write seen)". "turn" counts the user messages in that read that are neither tool
 results nor meta events. At UserPromptSubmit, and only once the context has passed GHM_PRICE_THRESHOLD tokens
 (150000 when unset or not a whole number), it prints one line into context.
 The same JSON is also written to .claude/layers/price.json: the price layer, the one file of the layer contract

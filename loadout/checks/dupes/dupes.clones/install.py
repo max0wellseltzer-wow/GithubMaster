@@ -16,6 +16,6 @@ import settings_merge  # noqa: E402
 
 if __name__ == "__main__":
     settings_merge.piece(HERE.parents[1] / "gate" / "gate.base" / "install.py").add(
-        Path(sys.argv[1]), HERE / "dupes_check.py", "dupes.clones", "--all" if "--all" in sys.argv else "",
+        settings_merge.repo_arg(sys.argv[1:], __doc__), HERE / "dupes_check.py", "dupes.clones", "--all" if "--all" in sys.argv else "",
         ("dupes_guard.py", "dupes.graph"))
     print("dupes.clones installed")

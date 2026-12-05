@@ -17,5 +17,5 @@ import settings_merge  # noqa: E402
 
 if __name__ == "__main__":
     settings_merge.piece(HERE.parents[1] / "gate" / "gate.base" / "install.py").add(
-        Path(sys.argv[1]), HERE / "judge_check.py", "rebuild.judge", needs=("dupes_guard.py", "dupes.graph"))
+        settings_merge.repo_arg(sys.argv[1:], __doc__), HERE / "judge_check.py", "rebuild.judge", needs=("dupes_guard.py", "dupes.graph"))
     print("rebuild.judge installed")

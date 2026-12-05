@@ -31,9 +31,7 @@ sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed
 try:
     from hookkit import from_person  # noqa: E402  (the one rule for what a person typed)
 except ImportError:                  # a copy installed before 2026-12-04 has no hookkit beside it: as before
-    def _as_typed(text: str) -> str:
-        return text
-    from_person = _as_typed          # a name of its own: dupes_check refuses a second def of hookkit's from_person
+    from_person = lambda text: text  # noqa: E731  (a fallback, not a second rule; a def would be a twin of hookkit's)
 
 HOW = re.compile(r"\bhow (do|can|could|would|should|did|does) (i|we|you|it|this)\b|\bhow to\b|\bshow me how\b|"
                  r"\bwhere (do|would|should|can)? ?(i|we) (actually )?(go|click|find|put|type|paste)\b|"

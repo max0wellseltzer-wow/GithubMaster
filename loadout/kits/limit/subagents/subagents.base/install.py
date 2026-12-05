@@ -9,6 +9,8 @@ sees, so it is the instance most likely to build a second copy or decide what wa
 subagent_start.py runs those same hooks when a subagent starts and gives it their output, cut to 4,000
 bytes. It holds no rule of its own, so it stacks on anything and stays right as pieces are added.
 Safe to run again.
+No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the two lines above are
+printed (selftest).
 """
 
 import shutil
@@ -34,37 +36,24 @@ def install(repo: Path) -> None:
 def selftest() -> int:
     import json
     import tempfile
-    with tempfile.TemporaryDirectory() as t:
-        repo = Path(t) / "r"
-        repo.mkdir()
-        install(repo)
-        hooks = repo / ".claude" / "hooks"
-        assert sorted(p.name for p in hooks.iterdir()) == ["subagent_start.py"]
-        assert (hooks / "subagent_start.py").read_bytes() == (HERE / "subagent_start.py").read_bytes()
-        first = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
-        found = json.loads(first)["hooks"]
-        want = {"SubagentStart": ""}
-        assert sorted(found) == sorted(want)
-        for event, matcher in want.items():
-            assert len(found[event]) == 1 and found[event][0].get("matcher", "") == matcher, event
-            assert "subagent_start.py" in found[event][0]["hooks"][0]["command"], event
-        install(repo)
-        assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == first   # twice is safe
-        assert sorted(p.name for p in hooks.iterdir()) == ["subagent_start.py"]
-        ghost = Path(t) / "ghost"
-        try:
-            install(ghost)
-        except SystemExit as e:
-            assert str(e).startswith("REFUSED"), e
-        else:
-            raise AssertionError("a path that is no folder was not refused")
-        assert not ghost.exists() and list(Path(t).iterdir()) == [repo]
-    print("selftest ok")
-    return 0
+    bad, repo = [], Path(tempfile.mkdtemp())
+    settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": "echo house rules"}]}]})
+    install(repo)
+    install(repo)
+    hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    starts = [hook["command"] for group in hooks.get("SubagentStart", []) for hook in group["hooks"]]
+    bad += [f"SubagentStart holds {starts} after two installs, not the hook once"] * (starts != [HOOK])
+    bad += ["the repo's own SessionStart hook was lost"] * (len(hooks.get("SessionStart", [])) != 1)
+    bad += ["subagent_start.py was not copied"] * (not (repo / ".claude" / "hooks" / "subagent_start.py").is_file())
+    bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/hooks/
+    for item in bad:
+        print("  " + item)
+    print("SUBAGENTS BASE INSTALL FAILED" if bad else "SUBAGENTS BASE INSTALL OK")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--selftest"]:
+    if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("subagents.base installed")

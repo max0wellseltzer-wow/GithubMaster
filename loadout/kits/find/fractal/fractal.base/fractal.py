@@ -18,6 +18,8 @@ Every card has the same shape and the same hard size (CAP bytes), whatever it st
 A folder with more than FAN children gets groups between it and them (named first..last), so a card never
 grows and the depth grows with the logarithm of the repo. Descending costs one card per step. Nothing is
 summarised by a model: the cards are rebuilt from graph.json alone, in seconds, whenever it is newer.
+A find, open or root on a checkout that has graph.json but no usable cards, or cards older than graph.json, rebuilds
+them first, once: the answer never comes from an older graph, and a broken build says why (exit 2) instead of guessing.
 Standard library only.
 """
 
@@ -64,8 +66,15 @@ def build(repo: Path) -> dict:
     if not source.is_file():                     # a fresh clone: graphify-out/ is not committed
         raise SystemExit(f"fractal: no {GRAPH} here, and the cards are built from it. "
                          "Run first: graphify update . --force   then: python fractal.py build")
+    stamp = str(source.stat().st_mtime_ns)       # taken before the read: an edit during the build leaves the index stale, not wrong
     graph = json.loads(source.read_text(encoding="utf-8"))
-    nodes = [n for n in graph.get("nodes", []) if n.get("source_file")]
+    listed = graph.get("nodes") if isinstance(graph, dict) else None
+    if not isinstance(listed, list):             # `{}` or `[]` once built an empty index and answered "nothing" with exit 0
+        raise SystemExit(f"fractal: {GRAPH} has no node list, so it is not a graphify graph. "
+                         "Run first: graphify update . --force")
+    nodes = [n for n in listed if n.get("source_file")]
+    if not nodes:
+        raise SystemExit(f"fractal: {GRAPH} has {len(listed)} nodes and none with a source_file: nothing to index")
     file_of = {n["id"]: n["source_file"].replace("\\", "/") for n in nodes}
     degree, between = Counter(), defaultdict(Counter)       # between[file][(other file, relation)]
     near = defaultdict(Counter)                             # near[symbol id][(relation, other label)]
@@ -134,7 +143,7 @@ def build(repo: Path) -> dict:
     def roll(folder: str) -> tuple:
         """A folder's card, after its children's: counts, topics and ties are sums of what is under it."""
         count, syms, topic, tie = 0, 0, Counter(), Counter()
-        for child in kids[folder]:
+        for child in sorted(kids[folder]):           # sorted: set order varies with PYTHONHASHSEED and changed tie-breaks in gists
             if child.endswith("/"):
                 roll(child)
             c, s = stats[child]
@@ -198,8 +207,7 @@ def build(repo: Path) -> dict:
 
     out = repo / OUT
     out.parent.mkdir(parents=True, exist_ok=True)
-    fresh = out.with_suffix(".new")
-    fresh.unlink(missing_ok=True)
+    fresh = out.with_name(f"{out.name}.{os.getpid()}-{time.time_ns()}.new")   # one file per build: two builds never unlink each other's
     db = sqlite3.connect(fresh)
     db.executescript("create table cards(n integer primary key, id text unique, kind text, parent text, text text);"
                      "create table terms(term text, n integer, primary key(term, n)) without rowid;"
@@ -207,7 +215,7 @@ def build(repo: Path) -> dict:
     number = {cid: i for i, cid in enumerate(cards)}
     db.executemany("insert into cards values(?,?,?,?,?)", [(number[cid], cid, *row) for cid, row in cards.items()])
     db.executemany("insert or ignore into terms values(?,?)", [(w, number[cid]) for w, cid in terms])
-    info = {"graph_mtime": str(source.stat().st_mtime_ns), "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
+    info = {"graph_mtime": stamp, "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
             "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}"}
     db.executemany("insert into meta values(?,?)", info.items())
     db.commit()
@@ -293,8 +301,48 @@ def cut(lines: list[str]) -> str:
 
 
 def connect(repo: Path):
+    """The open index, or None when there is none or it is not an index (an empty or damaged file)."""
     path = Path(repo).resolve() / OUT
-    return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) if path.is_file() else None
+    if not path.is_file():
+        return None
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        tables = db.execute("select count(*) from sqlite_master where type='table' and name in ('cards','terms','meta')").fetchone()
+        if tables[0] == 3:
+            return db
+    except sqlite3.DatabaseError:
+        pass
+    db.close()
+    return None
+
+
+def indexed_mtime(db) -> str:
+    """The graph.json mtime the index was built from, or '' when it does not say."""
+    row = db.execute("select v from meta where k='graph_mtime'").fetchone()
+    return row[0] if row else ""
+
+
+def current_index(repo: Path):
+    """The open index, only if it was built from the graph.json on disk now. Anything else is None."""
+    db = connect(repo)
+    if db and indexed_mtime(db) == str((Path(repo).resolve() / GRAPH).stat().st_mtime_ns):
+        return db
+    if db:
+        db.close()
+    return None
+
+
+def autobuild(repo: Path, why: str = "no cards yet"):
+    """Build the cards now, once: a fresh checkout, a damaged index, or cards older than graph.json. Returns the open
+    index, or None when the build failed; the reason is printed either way, so no caller answers from an old index."""
+    try:
+        info = build(repo)
+    except (Exception, SystemExit) as error:               # a broken graph costs the message, not a traceback
+        reason = str(error) if isinstance(error, SystemExit) else f"fractal: could not build the cards from {GRAPH}: {error}"
+        print(reason, file=sys.stderr)
+        return None
+    print(f"fractal: built {info['cards']} cards from {GRAPH} in {info['seconds']} s ({why})", file=sys.stderr)
+    return connect(repo)
 
 
 def card(db, cid: str) -> str:
@@ -312,8 +360,8 @@ def find(db, query: str, budget: int = 1500) -> str:
     total = db.execute("select v from meta where k='cards'").fetchone()
     total = int(total[0]) if total else 1
     score, asked = Counter(), {*words(query), *query.lower().split()}
-    for term in asked:
-        hits = [r[0] for r in db.execute("select n from terms where term=?", (term,))]
+    for term in sorted(asked):                   # sorted: which 300 candidates survive the cut must not depend on the hash seed
+        hits =[r[0] for r in db.execute("select n from terms where term=?", (term,))]
         if not hits:
             hits = [r[0] for r in db.execute("select n from terms where term like ? limit 400", (term + "%",))]
         for cid in hits:
@@ -368,7 +416,7 @@ def hook() -> int:
     source, db = repo / GRAPH, connect(repo)
     if not source.is_file():
         return 0                                             # no graph, nothing to say, no tokens spent
-    seen = db.execute("select v from meta where k='graph_mtime'").fetchone()[0] if db else ""
+    seen = indexed_mtime(db) if db else ""
     stale = seen != str(source.stat().st_mtime_ns)
     if stale:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
@@ -457,6 +505,84 @@ def selftest() -> int:
     bad += ["a resumed session was shown the root card twice"] * ("@ .  " in again or "find" not in again)
     bad += ["a resume of a session never shown the card got only the short line"] * ("@ .  " not in other)
     bad += ["after a compaction the root card was not shown again"] * ("@ .  " not in start("compact", "s1"))
+
+    def cli(*args: str):
+        return subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), *args], capture_output=True, text=True)
+    cold = Path(tempfile.mkdtemp())                          # a fresh checkout: graph.json, no cards yet
+    (cold / "graphify-out").mkdir()
+    (cold / GRAPH).write_text((tmp / GRAPH).read_text(encoding="utf-8"), encoding="utf-8")
+    fresh = cli("find", "Thing7x3x1", str(cold))
+    bad += ["a find on a fresh checkout did not build the cards and answer"] * (
+        fresh.returncode != 0 or "pkg07/mod03.py#Thing7x3x1" not in fresh.stdout)
+    bad += ["a find on a fresh checkout still printed the no-db message"] * ("no graphify-out/fractal-cards.db here" in fresh.stdout)
+    bad += ["the cards were not written beside the graph"] * (not (cold / OUT).is_file())
+    cold_root = Path(tempfile.mkdtemp())
+    (cold_root / "graphify-out").mkdir()
+    (cold_root / GRAPH).write_text((tmp / GRAPH).read_text(encoding="utf-8"), encoding="utf-8")
+    root_run = cli("root", str(cold_root))
+    bad += ["a root on a fresh checkout did not build the cards and print the root"] * (
+        root_run.returncode != 0 or "@ ." not in root_run.stdout)
+    bare = Path(tempfile.mkdtemp())
+    (bare / "graphify-out").mkdir()
+    no_graph = cli("find", "hook", str(bare))
+    bad += ["a find with no graph.json did not keep the message and exit 2"] * (
+        no_graph.returncode != 2 or "no graphify-out/fractal-cards.db here" not in no_graph.stdout)
+    bad += ["a find with no graph.json built cards anyway"] * (bare / OUT).exists()
+    broken = Path(tempfile.mkdtemp())
+    (broken / "graphify-out").mkdir()
+    (broken / GRAPH).write_text("{not json", encoding="utf-8")
+    bad_run = cli("find", "hook", str(broken))
+    bad += ["a broken graph.json printed a traceback instead of the message"] * (
+        "Traceback" in bad_run.stderr or bad_run.returncode != 2)
+
+    def fresh_dir(graph_text: str) -> Path:
+        folder = Path(tempfile.mkdtemp())
+        (folder / "graphify-out").mkdir()
+        (folder / GRAPH).write_text(graph_text, encoding="utf-8")
+        return folder
+    graph_text = (tmp / GRAPH).read_text(encoding="utf-8")
+    shared = fresh_dir(graph_text)                           # four finds at once on one fresh checkout: the race
+    racers = [subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "find", "Thing7x3x1", str(shared)],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(4)]
+    raced = []
+    for p in racers:
+        out, _ = p.communicate()                             # wait first: returncode is None until then
+        raced.append((p.returncode, out))
+    bad += ["concurrent finds on one fresh checkout did not all answer"] * any(
+        code != 0 or "pkg07/mod03.py#Thing7x3x1" not in out or "no graphify-out/fractal-cards.db here" in out
+        for code, out in raced)
+    stale_dir = fresh_dir(graph_text)
+    cli("build", str(stale_dir))
+    graph = json.loads(graph_text)
+    graph["nodes"].append({"id": "late", "label": "BrandNewQzx", "source_file": "pkg07/mod03.py", "source_location": "L40",
+                           "_callable": True})
+    (stale_dir / GRAPH).write_text(json.dumps(graph), encoding="utf-8")       # graph.json now newer than the cards
+    late = cli("find", "BrandNewQzx", str(stale_dir))
+    bad += ["an index older than graph.json answered without the symbol added since"] * (
+        late.returncode != 0 or "pkg07/mod03.py#BrandNewQzx@L40" not in late.stdout)
+    for name, content in (("empty", b""), ("junk", b"not a database at all " * 50)):
+        damaged = fresh_dir(graph_text)
+        (damaged / OUT).write_bytes(content)                 # present but not an index: rebuild, do not traceback
+        again = cli("find", "Thing7x3x1", str(damaged))
+        bad += [f"a {name} cards file was not rebuilt"] * (
+            again.returncode != 0 or "pkg07/mod03.py#Thing7x3x1" not in again.stdout or "Traceback" in again.stderr)
+    for name, text in (("an empty object", "{}"), ("no source files",
+                                                   json.dumps({"nodes": [{"id": "a", "label": "x"}], "links": []}))):
+        degenerate = fresh_dir(text)
+        empty = cli("find", "hook", str(degenerate))
+        bad += [f"a graph with {name} answered instead of failing loudly"] * (
+            empty.returncode == 0 or "Traceback" in empty.stderr or (degenerate / OUT).exists())
+    tied = json.loads(graph_text)                            # topics with a space count, so equal topics tie: the tie-break must be fixed
+    for n in tied["nodes"]:
+        if n.get("community_name"):
+            n["community_name"] = "Group " + "abcd"[int(n["community_name"][-1]) % 4]
+    seeded = []
+    for seed in ("1", "2"):                                  # the same graph must give the same cards under any hash seed
+        folder = fresh_dir(json.dumps(tied))
+        subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(folder)],
+                       capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": seed})
+        seeded.append(sqlite3.connect(folder / OUT).execute("select id, text from cards order by id").fetchall())
+    bad += ["the same graph gave different cards under two hash seeds"] * (seeded[0] != seeded[1])
     for line in bad:
         print("  " + line)
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
@@ -485,7 +611,15 @@ def main(argv: list[str]) -> int:
         info = build(repo)
         print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
         return 0
-    db = connect(repo)
+    if verb in ("find", "open", "root") and (repo / GRAPH).is_file():
+        db = current_index(repo)
+        if db is None:                                       # missing, damaged or older than graph.json: build, do not answer from it
+            why = "no cards yet" if not (repo / OUT).exists() else "cards were damaged or older than graph.json"
+            db = autobuild(repo, why)
+            if db is None:
+                return 2                                     # autobuild printed the reason
+    else:
+        db = connect(repo)
     if not db:
         first = "" if (repo / GRAPH).is_file() else "graphify update . --force   then: "
         print(f"fractal: no {OUT} here. Run: {first}python fractal.py build")
