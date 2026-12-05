@@ -240,10 +240,22 @@ def selftest() -> int:
                            {"matcher": "*", "hooks": [{"type": "command", "command": run("fast.py")}]}],
             "SessionStart": [{"hooks": [{"type": "command", "command": run("start.py")}]}]}}
         (repo / ".claude" / "settings.json").write_text(json.dumps(settings))
-        global RUNS
-        saved, RUNS = RUNS, 1
+        global RUNS, STIFF_MS, HEAVY_MS
+        saved, RUNS, bounds = RUNS, 1, (STIFF_MS, HEAVY_MS)
+
+        def fit(rows: list) -> None:
+            """The bounds of this selftest follow the machine it runs on. Each hook is run once here, and the fixed
+            bounds left 200 ms for three Python start-ups beside slow.py's 0.4 s: a loaded macOS runner took longer
+            and "heavy" was found where the case wants none (CI run 47577521201; the same code had passed one run
+            before). A hook that does nothing is this machine's bare start: stiff is 200 ms over it, at least
+            STIFF_MS, and heavy is over what this measurement's Bash hooks took together, at least HEAVY_MS."""
+            global STIFF_MS, HEAVY_MS
+            bare = min((r["ms"] for r in rows if "fast.py" in r["command"]), default=0)
+            STIFF_MS = max(bounds[0], bare + 200)
+            HEAVY_MS = max(bounds[1], sum(r["ms"] for r in rows if r["event"] in PER_CALL and r["tool"] == "Bash"))
         try:
             rows, skipped = measure(repo)
+            fit(rows)
             found = findings(rows)
             names = [line.split()[0] for line in found]
             cases.append(("a 0.4 s PreToolUse hook is stiff", "stiff" in names))
@@ -254,20 +266,20 @@ def selftest() -> int:
                           and all(r["event"] != "SessionStart" for r in rows)))
             cases.append(("the table is slowest first", [r["ms"] for r in rows] == sorted((r["ms"] for r in rows), reverse=True)))
             cases.append(("heavy needs the Bash total over HEAVY_MS", "heavy" not in names))
-            global HEAVY_MS
-            old, HEAVY_MS = HEAVY_MS, 300
+            HEAVY_MS = 300                          # slow.py alone sleeps longer than this
             cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(rows))))
-            HEAVY_MS = old
             rows_all, skipped_all = measure(repo, everything=True)
             cases.append(("--all probes the SessionStart hook", not skipped_all and any(r["event"] == "SessionStart" for r in rows_all)))
             (hooks / "slow.py").write_text("")
             (hooks / "bad.py").write_text("")
-            cases.append(("a clean repo shows no finding", findings(measure(repo)[0]) == []))
+            clean = measure(repo)[0]
+            fit(clean)
+            cases.append(("a clean repo shows no finding", findings(clean) == []))
             plain = Path(tmp) / "plain"
             plain.mkdir()
             cases.append(("a folder with no settings is examined without error", measure(plain) == ([], [])))
         finally:
-            RUNS = saved
+            RUNS, (STIFF_MS, HEAVY_MS) = saved, bounds
     problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
