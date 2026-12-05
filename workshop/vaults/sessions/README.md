@@ -9,6 +9,7 @@ Why: Max wants no session's work forgotten. Each past session gets one short car
 | `INDEX.md` | One row per session: date, status, repo, title, link to card. Generated. |
 | `LOST-BRANCHES.md` | Branches whose commits never reached master, judged LOST / ALREADY-IN / STALE. |
 | `cards/<started>_<last 8 of id>.md` | One card per session: Asked, Done, Left undone, Ideas worth keeping, Lessons. |
+| `PR-STATE.tsv` | State of every PR in both repos (merged / closed / open), so UNDONE.md can flag items that are probably done. |
 | `collect.py` | Rebuilds `INDEX.md` + `UNDONE.md` from the cards. |
 | `SWEEP.md` | How the weekly sweep mines new sessions (the steps a scheduled session follows). |
 
