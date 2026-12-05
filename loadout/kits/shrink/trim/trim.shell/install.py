@@ -1,4 +1,5 @@
-"""A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline.
+"""A whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the session as its outline, and so does
+its first part (`head -N`, `cat FILE | head -N`, `sed -n '1,Np'`) when that part is 6,000 bytes or more.
 
     python <GithubMaster>/loadout/kits/shrink/trim/trim.shell/install.py <repo>
     python install.py --selftest
@@ -49,5 +50,5 @@ if __name__ == "__main__":
         install(repo)
         install(repo)
         sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "trim_shell.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("trim.shell installed")

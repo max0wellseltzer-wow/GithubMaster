@@ -13,6 +13,8 @@ added later.
 
     --start        SessionStart: says RTK is on and what it saved, or that it is off, and puts a missing
                    hook back (alive). It cannot speak if every hook was stripped from the settings.
+                   A resumed session (source=resume) is told nothing; under GHM_SUBAGENT=1 no hook is put back.
+    --selftest
 """
 
 from __future__ import annotations
@@ -56,7 +58,7 @@ def alive() -> str:
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
             loadout = ROOT / "loadout"
         installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
-        if HERE.parent.name == "hooks" and installer.is_file():
+        if HERE.parent.name == "hooks" and installer.is_file() and os.environ.get("GHM_SUBAGENT") != "1":
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
         return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
@@ -111,11 +113,25 @@ def pytest_raw() -> str:
     return f" (`python -m pytest` is now left raw: written to {path}.)"
 
 
-def rules(kind: str) -> list[str]:
+def unreadable() -> list[Path]:
+    """Settings files that exist and do not parse: their deny rules cannot be read, so they cannot be applied."""
     out = []
     for source in SOURCES:
         try:
-            listed = json.loads(source.read_text(encoding="utf-8")).get("permissions", {}).get(kind, [])
+            if source.is_file():
+                json.loads(source.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            out.append(source)
+    return out
+
+
+def rules(kind: str) -> list[str]:
+    """utf-8-sig: Windows PowerShell 5.1 saves UTF-8 with a byte-order mark, and plain utf-8 then failed to parse
+    every rule, so `rtk <a denied command>` ran (found and fixed 2026-12-04; deny-bypass-audit's selftest)."""
+    out = []
+    for source in SOURCES:
+        try:
+            listed = json.loads(source.read_text(encoding="utf-8-sig")).get("permissions", {}).get(kind, [])
         except (OSError, ValueError):
             continue
         out += [rule[5:-1].replace(":*", "*") for rule in listed if rule.startswith("Bash(") and rule.endswith(")")]
@@ -132,8 +148,34 @@ def covered(command: str, kind: str) -> str:
                  if fnmatch.fnmatchcase(part, pattern) or fnmatch.fnmatchcase(part, pattern.rstrip("*").rstrip())), "")
 
 
+def resumed() -> bool:
+    """A resumed session already holds what --start said: it is told nothing new."""
+    try:
+        event = json.loads(sys.stdin.read() or "{}") if not sys.stdin.isatty() else {}
+    except (OSError, ValueError):
+        return False
+    return isinstance(event, dict) and event.get("source") == "resume"
+
+
+def selftest() -> int:
+    bad = []
+    said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
+                                         text=True, input=json.dumps({"source": source}), timeout=60).stdout
+    bad += ["a resumed session was told about RTK again"] * bool(said("resume").strip())
+    bad += ["a fresh start was told nothing about RTK"] * (not said("startup").strip())
+    bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
+    for line in bad:
+        print("  " + line)
+    print("RTK GUARD FAILED" if bad else "RTK GUARD OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
+    if "--selftest" in sys.argv:
+        return selftest()
     if "--start" in sys.argv:
+        if resumed():
+            return 0
         try:
             print(alive())
         except Exception as error:      # a report that cannot be made must never stop a session from starting
@@ -143,10 +185,20 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
+    if not isinstance(event, dict):                      # not a hook's input: nothing to guard
+        return 0
     command = str((event.get("tool_input") or {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
         return 0
-    denied = covered(command, "deny") if re.search(r"(^|[;&|]\s*)rtk\s", command) else ""
+    wrapped = re.search(r"(^|[;&|]\s*)rtk\s", command)
+    broken = unreadable() if wrapped else []
+    if broken:                          # fail closed: a rule that cannot be read is not a rule that allows
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": f"{', '.join(str(b) for b in broken)} does not parse, so its deny rules "
+                                        f"cannot be checked against this rtk command. {OWNER} decides."}}))
+        return 0
+    denied = covered(command, "deny") if wrapped else ""
     if denied:
         print(f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that.",
               file=sys.stderr)
