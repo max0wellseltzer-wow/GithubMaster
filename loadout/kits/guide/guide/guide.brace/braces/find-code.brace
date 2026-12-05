@@ -1,0 +1,5 @@
+#BRACE 1
+@when where locate defined definition called caller grep
+@do search for the exact name first (Grep, files only) > open only the matching lines, not the file > follow one caller or one definition, not both > answer with file:line
+@check answered from lines actually read? no whole file opened to find one line?
+@stop when one file:line answers the question. name what was not searched

@@ -48,6 +48,7 @@ def selftest() -> int:
     bad += ["the hook does not print the form"] * ("L0:" not in said)
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "compact_indra.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("COMPACT INDRA INSTALL FAILED" if bad else "COMPACT INDRA INSTALL OK")
@@ -57,5 +58,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("compact.indra installed")
