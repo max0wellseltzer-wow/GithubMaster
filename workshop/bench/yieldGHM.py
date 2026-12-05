@@ -33,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from nextGHM import GM, graded, groups, judge, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
+from nextGHM import GM, graded, groups, judge, presets_now, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
 
 FLOOR = 0.10                 # a pick's share of RIGHT may fall at most this far below the baseline's
 MIN_RUNS = 2                 # whole runs an arm needs on every core question before it may be picked
@@ -42,15 +42,19 @@ WORKFLOWS = GM / ".claude" / "workflows"
 # A workflow phase whose title holds one of these reads and locates: it is matched to the recall sheets.
 LOCATE = ("find", "scout", "survey", "probe", "rank", "classify", "compare", "hunt", "distill")
 WORD = re.compile(r"[a-z]{3,}")
+# Words that say nothing about the kind of task, left out of the match.
+COMMON = frozenset("the and for with from that this one each its into run any all are was has have not but you your "
+                   "what which where who how when then than make made some them they".split())
 
 
 # ---- the table ---------------------------------------------------------------------------------------------------
 
 
-def priced(rows: list[dict], want: str = "", now: dict | None = None) -> dict[str, dict]:
-    """sheet -> {(model, arm): its judged numbers plus `share` (RIGHT / graded)}, for sheets as they are on disk."""
+def priced(rows: list[dict], want: str = "", now: dict | None = None, every: bool = False) -> dict[str, dict]:
+    """sheet -> {(model, arm): its judged numbers plus `share` (RIGHT / graded)}, for sheets as they are on disk
+    (`every`: old versions of sheets too)."""
     out: dict[str, dict] = {}
-    for sheet, model, rs, _ in groups(rows, want, now=now):
+    for sheet, model, rs, _ in groups(rows, want, every, now):
         for arm, v in judge(sheet, model, rs).get("arms", {}).items():
             out.setdefault(sheet, {})[(model, arm)] = {**v, "share": v["right"] / v["graded"] if v["graded"] else 0.0}
     return out
@@ -109,21 +113,33 @@ def about(path: Path) -> set[str]:
         if not line.startswith("#"):
             break
         head.append(line)
-    return set(WORD.findall((path.stem.replace("-", " ") + " " + " ".join(head)).lower()))
+    return set(WORD.findall((path.stem.replace("-", " ") + " " + " ".join(head)).lower())) - COMMON
 
 
 def nearest(task: str, now: dict | None = None) -> list[tuple[float, str]]:
     """(likeness, sheet label) for every sheet on disk, nearest first. Likeness: the share of the task's words the sheet has."""
-    want = set(WORD.findall(task.lower()))
+    want = set(WORD.findall(task.lower())) - COMMON
     if not want:
         return []
     out = [(len(want & about(path)) / len(want), label) for label, path in (sheets_now() if now is None else now).values()]
     return sorted(out, key=lambda x: (-x[0], x[1]))
 
 
+def by_file(rows: list[dict]) -> dict[str, dict]:
+    """sheet file name -> its priced cells: the version on disk now when it has a pick, else the newest older version
+    that has one. Routing wants every measured run; a sheet edited since its rows were written still asks that task."""
+    out: dict[str, dict] = {}
+    now = {label for label, _ in sheets_now().values()}
+    for label, cells in sorted(priced(rows, every=True).items(), key=lambda kv: kv[0] in now):
+        if verdict(cells).get("best"):
+            out[label.split()[0]] = cells
+    return out
+
+
 def pick(rows: list[dict], task: str, top: int = 3) -> list[str]:
-    table_ = priced(rows)
-    near = [(s, label) for s, label in nearest(task) if label in table_ and verdict(table_[label]).get("best")]
+    files = by_file(rows)
+    table_ = {label: files[label.split()[0]] for label, _ in sheets_now().values() if label.split()[0] in files}
+    near = [(s, label) for s, label in nearest(task) if label in table_]
     if not near:
         return ["no priced sheet matches: run benchGHM.py --exam on a sheet like the task, with two arms or more"]
     lines = [f"task: {task}"]
@@ -136,8 +152,14 @@ def pick(rows: list[dict], task: str, top: int = 3) -> list[str]:
             line += f", {v['times']:.1f}x the RIGHT answers per dollar of {name(v['base'])} (at least {v['at_least']:.1f}x)"
         lines.append(line)
     model, arm = verdict(table_[near[0][1]])["best"]
-    lines += ["do this:", f"  1. ghm preset apply {arm} <repo>     (skip if the pick is bare; a stack name: ghm apply <repo> {arm})",
-              f"  2. claude --model {model}"]
+    presets = presets_now()[0]
+    if arm == "bare":
+        step = "  1. no preset: a bare session is the pick"
+    elif arm in presets:
+        step = f"  1. ghm preset apply {arm} <repo>"
+    else:
+        step = f"  1. {arm} is a bench arm, not a saved preset: the preset it starts from is the part before ~ or +"
+    lines += ["do this:", step, f"  2. claude --model {model}"]
     if near[0][0] < 0.3:
         lines.append(f"  warning: the nearest sheet shares only {near[0][0]:.0%} of the task's words; the pick is a guess from it")
     return lines
@@ -146,14 +168,16 @@ def pick(rows: list[dict], task: str, top: int = 3) -> list[str]:
 # ---- workflows: phases on a model the bench says holds -----------------------------------------------------------
 
 
-CALL = re.compile(r"\{\s*label:[^{}]*?phase:\s*['\"`]([^'\"`]+)['\"`][^{}]*?\}", re.S)
+# An agent's options object: { label: ..., phase: "X", ... }; a template's ${...} may sit inside it.
+_IN = r"(?:[^{}]|\$\{[^{}]*\})*?"
+CALL = re.compile(r"\{\s*label:" + _IN + r"phase:\s*['\"`]([^'\"`]+)['\"`]" + _IN + r"\}", re.S)
 
 
 def recall_model(rows: list[dict]) -> tuple[str | None, str]:
     """The model to send locating phases to: the cheapest per RIGHT among bare and low-effort arms on recall sheets,
     holding quality against bare on the dearest model. (None, why) when the rows cannot say."""
     cells = {}
-    for sheet, c in priced(rows, "recall").items():
+    for sheet, c in priced(rows, "recall", every=True).items():
         cells.update({k: v for k, v in c.items() if k[1] == "bare" or "effort" in k[1]})
     if not cells:
         return None, "no recall rows"
@@ -209,10 +233,11 @@ def selftest() -> int:
         ("at least uses the band against the pick", abs(v["at_least"] - 0.8 / 0.12) < 1e-9),
         ("no bare, no multiplier", "times" not in verdict({("haiku", "x"): cells[("haiku", "x")]})),
     ]
-    js = "agent(`a`, { label: 'x', phase: \"Scout\", schema: S, effort: 'low' })\nagent(`b`, { label: 'y', phase: 'Write', model: 'opus' })"
+    js = ("agent(`a`, { label: 'x', phase: \"Scout\", schema: S, effort: 'low' })\nagent(`b`, { label: 'y', phase: 'Write', model: 'opus' })\n"
+          "agent(`c`, { label: `hunt:${round}`, phase: \"Find\", schema: L })")
     found = calls(js)
-    checks += [("workflow calls are read with their phase", [c[2] for c in found] == ["Scout", "Write"]),
-               ("a call that sets a model is seen", [c[3] for c in found] == [False, True])]
+    checks += [("workflow calls are read with their phase, ${...} labels too", [c[2] for c in found] == ["Scout", "Write", "Find"]),
+               ("a call that sets a model is seen", [c[3] for c in found] == [False, True, False])]
     tmp = Path(__import__("tempfile").mkdtemp())
     (tmp / "w.js").write_text(js, encoding="utf-8")
     saved = recall_model
