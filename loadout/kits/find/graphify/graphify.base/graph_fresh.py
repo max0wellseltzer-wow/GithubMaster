@@ -30,6 +30,7 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 OUT = ROOT / "graphify-out"
 GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+TOOK = OUT / ".fresh.took"         # seconds the last rebuild took: a start does not wait for one that never fits in WAIT
 HOME = GRAPH      # the graph of the checkout this file is in: what a new worktree is mapped from until its own is built
 # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
 # is a dead one. STUCK is longer than LONGEST, so a lock is never taken from a rebuild that is still running.
@@ -59,9 +60,10 @@ def aim(event: dict) -> Path:
 
 def turn(root: Path) -> Path:
     """Make `root` the checkout whose graph is kept, and return it."""
-    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED, TOOK
     ROOT, OUT = Path(root), Path(root) / "graphify-out"
     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+    TOOK = OUT / ".fresh.took"
     return ROOT
 
 
@@ -136,7 +138,7 @@ def rebuild() -> None:
     try:
         if not stale():
             return                     # another rebuild finished between the check and this one starting
-        before, failed = nodes(), ""
+        before, failed, t0 = nodes(), "", time.time()
         if before:
             shutil.copyfile(GRAPH, KEPT)
         try:
@@ -148,6 +150,7 @@ def rebuild() -> None:
         if before and after * 2 < before:
             shutil.copyfile(KEPT, GRAPH)
             failed = f"the rebuild lost more than half of it ({before} nodes before, {after} after), so the old graph is kept"
+        TOOK.write_text(str(round(time.time() - t0)), encoding="utf-8")
         if failed:
             REFUSED.write_text(failed, encoding="utf-8")
         else:
@@ -169,7 +172,11 @@ def git_hooks() -> None:
 
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
-    In a folder of repos with no code of its own, each repo's graph instead, one line for each."""
+    In a folder of repos with no code of its own, each repo's graph instead, one line for each.
+    A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
+    session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds."""
+    if os.environ.get("GHM_SUBAGENT") == "1":
+        return ""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()
@@ -177,7 +184,7 @@ def keep(wait: int = WAIT) -> str:
         why, first = begin()
         return told(why, first, wait)
     started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
-    end = time.time() + wait           # every repo rebuilds at once: the session waits WAIT once, not once a repo
+    end = time.time() + (0 if all(slow(kid, wait) for kid, b in started if b) else wait)   # every repo rebuilds at once: the session waits WAIT once, not once a repo
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
         time.sleep(0.5)
     lines = [f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"]
@@ -187,6 +194,14 @@ def keep(wait: int = WAIT) -> str:
         lines.append(f"  {kid.name}: " + (said or "The code graph is fresh."))
     turn(home)
     return "\n".join(lines)
+
+
+def slow(kid: Path, wait: int) -> bool:
+    """Whether this repo's last rebuild took longer than a start is willing to wait."""
+    try:
+        return float((kid / "graphify-out" / ".fresh.took").read_text()) > wait
+    except (OSError, ValueError):
+        return False
 
 
 def begin() -> tuple:
@@ -219,6 +234,11 @@ def begin() -> tuple:
 
 def told(why: str, first: bool, wait: int) -> str:
     """Wait up to `wait` seconds for ROOT's rebuild, then say how its graph stands ('' when nothing changed)."""
+    try:                               # measured 2026-12-04: brain's rebuild never fits in 20 s, so every start
+        if float(TOOK.read_text()) > wait:   # waited 20 s (twice: fractal.py calls keep too) for nothing
+            wait = 0
+    except (OSError, ValueError):
+        pass
     end = time.time() + (0 if first else wait)
     while LOCK.is_file() and time.time() < end:
         time.sleep(0.5)
