@@ -450,11 +450,11 @@ def hook() -> int:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
         print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + HELP.format(me=me))
-    else:
+    else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
-    if preset.is_file():
-        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:1200])   # the steps: presetGHM and checkup hold them to 1,200 bytes
+    if preset.is_file():                                     # kept 1,200 (brain's 2026-11-30 choice); the kit's 900 (2026-11-27 path move, no reason given) dropped
+        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:1200])   # the steps: 1,200 bytes
     return 0
 
 
