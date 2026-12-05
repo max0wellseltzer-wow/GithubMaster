@@ -2441,7 +2441,12 @@ def selftest() -> int:
             got = root({"cwd": cwd})
             bad += [f"root() of a cwd that is {label} gave {str(got)[:60]!r} in {time.process_time() - began:.1f} s, wanted the project's folder at once"] * (
                 got.resolve() != top.resolve() or time.process_time() - began > 1)
-        bad += ["root() no longer takes a cwd of MAX_PATH characters for a folder's name"] * (str(root({"cwd": "/" + "a" * (MAX_PATH - 1)})) != "/" + "a" * (MAX_PATH - 1))
+        longest = Path("/" + "a" * (MAX_PATH - 1))      # as root() reads it: resolved where the system can (Windows puts a drive before it)
+        try:
+            longest = longest.resolve()
+        except (OSError, RuntimeError):
+            pass
+        bad += ["root() no longer takes a cwd of MAX_PATH characters for a folder's name"] * (root({"cwd": "/" + "a" * (MAX_PATH - 1)}) != longest)
         for label, call in (("git() with a zero byte in the folder", lambda: git("a\0b", "status")), ("git() with a zero byte in a word", lambda: git(top, "a\0b")),
                             ("git_path() with a zero byte in the folder", lambda: git_path("a\0b", "rev-parse", "--show-toplevel")),
                             ("git_path() with a zero byte in a word", lambda: git_path(top, "rev-parse", "a\0b")), ("gh() with a zero byte in a word", lambda: gh(["a\0b"])),
@@ -2456,11 +2461,14 @@ def selftest() -> int:
                 call()
             except Exception as error:
                 bad.append(f"{label} raised {type(error).__name__}")
-        os.environ["CLAUDE_PROJECT_DIR"] = "/a" * 500_000    # the project's folder is input too: resolved, 1 MB of it took 31 s (round 19)
+        # the project's folder is input too: resolved, 1 MB of it took 31 s (round 19). Windows takes no variable over
+        # 32,767 characters (the first run of this test there ended in ValueError), so it gets the longest it can hold.
+        os.environ["CLAUDE_PROJECT_DIR"] = "/a" * (500_000 if os.name != "nt" else 16_000)
         began = time.process_time()
         got, mine = root({}), served(top)
-        bad += [f"with a project folder of 1 MB root({{}}) gave {str(got)[:40]!r} and served() {mine} in {time.process_time() - began:.1f} s, "
-                "wanted the process's own folder and False at once"] * (got != Path(".").resolve() or mine is not False or time.process_time() - began > 1)
+        bad += [f"with a project folder of {len(os.environ['CLAUDE_PROJECT_DIR']):,} characters root({{}}) gave {str(got)[:40]!r} and served() {mine} in "
+                f"{time.process_time() - began:.1f} s, wanted the process's own checkout and False at once"] * (
+            got != root({"cwd": os.getcwd()}) or mine is not False or time.process_time() - began > 1)
         os.environ["CLAUDE_PROJECT_DIR"] = str(top)
     finally:
         if before is None:
