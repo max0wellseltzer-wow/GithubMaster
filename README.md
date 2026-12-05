@@ -196,6 +196,7 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
+| the default (Max, 2026-11-29): everyday work, quality tripled at lean-long's usage | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
