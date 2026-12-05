@@ -10,19 +10,22 @@ commits, ages), never what the files hold. A save point is any moment the work c
 a check passed, a part done. Each rung has a soft line (told) and a hard line (held):
 
   rung    measures                                                      soft            hard
-  commit  files changed or new / lines changed / turns since a commit   8 / 400 / 8     25 / 1500 / 20
-  push    commits on no remote / hours the oldest has waited            3 / 2           10 / 24
+  commit  files changed or new / lines changed / this session's turns   8 / 400 / 8     25 / 1500 / 20
+          since a commit (a new session counts from 0; files and lines do not reset)
+  push    commits not on the upstream (no upstream: on no remote) /     3 / 2           10 / 24
+          hours the oldest has waited
   merge   commits on this branch not in the default / lines / days      15 / 800 / 2    40 / 3000 / 5
 
 Told: at Stop a systemMessage for the owner; at UserPromptSubmit context for Claude: save before starting the new
 request, with the command. Said again when a rung climbs or after 8 more turns; silent under every soft line.
 Held: past a commit or push hard line, Stop is blocked once per HEAD (never while stop_hook_active), so the session
-saves before it ends its turn. Past any hard line, a Write/Edit of a file that is not already changed is refused;
-editing a changed file is allowed (finish it, then save). The merge rung resets when the branch is merged or new work
+saves before it ends its turn. Past any hard line, a tool call that writes a file not already changed is refused
+(Write, Edit, NotebookEdit, and Bash redirects as hookkit.writes reads them; cp/mv/scripts are not read); editing a
+file already changed is allowed (finish it, then save). The merge rung resets when the branch is merged or new work
 starts on a fresh branch cut from the default.
-Push rung skipped with no remote; merge rung skipped on the default branch or with no default found (origin/HEAD,
+Push rung skipped with no remote; merge rung skipped on the default branch, on a detached HEAD, or with no default found (origin/HEAD,
 origin/main, origin/master, main, master). No git: told once a day that nothing there can be got back.
-GHM_SAVE=soft never holds; GHM_SAVE=off is silent. State: save-ladder.json in the git folder (.claude/ without git).
+The default is fetched at most once an hour (10 s cap; a failed fetch also waits the hour). GHM_SAVE=soft never holds; GHM_SAVE=off is silent. State: save-ladder.json in the git folder (.claude/ without git).
 Cost to a session: 0 bytes under every soft line; ~3 lines when told. Not measured.
 """
 
@@ -44,7 +47,8 @@ LINES = {                     # rung: (soft, hard), each a tuple in the order of
     "push": ((3, 2), (10, 24)),
     "merge": ((15, 800, 2), (40, 3000, 5)),
 }
-EDITS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+EDITS = {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"}
+KEEP = 20                     # sessions kept in the state file; the oldest go
 
 
 def git(top, *args: str) -> str:
@@ -56,8 +60,17 @@ def is_git(top: Path) -> bool:
 
 
 def dirty(top: Path) -> set:
-    """Paths git status lists (changed, staged, untracked), relative to the checkout."""
-    return {ln[3:].split(" -> ")[-1].strip('"') for ln in kit.git(top, "status", "--porcelain", "-uall").splitlines() if ln.strip()}
+    """Paths git status lists (changed, staged, untracked), relative to the checkout. -z: no C-quoting of odd names."""
+    out, parts = set(), kit.git(top, "status", "--porcelain", "-z", "-uall").split("\0")
+    i = 0
+    while i < len(parts):
+        entry = parts[i]
+        if len(entry) > 3:
+            out.add(entry[3:])
+            i += 1 if entry[0] not in "RC" else 2   # a rename is followed by its old name
+        else:
+            i += 1
+    return out
 
 
 def numstat(text: str) -> int:
@@ -120,8 +133,9 @@ def measure(top: Path, turns: int) -> dict:
         if ahead:
             hours = age(top, *rev, unit=3600)
             lv = level((ahead, hours), "push")
-            out["push"] = {"level": lv, "says": f"push: {ahead} commits on this disk only, oldest {hours:.0f}h -> "
-                           f"`git push -u origin {branch}`"}
+            how = (f"`git push -u origin {branch}`" if branch != "HEAD" else
+                   "`git switch -c <name>` (HEAD is detached), then `git push -u origin <name>`")
+            out["push"] = {"level": lv, "says": f"push: {ahead} commits not on the remote, oldest {hours:.0f}h -> {how}"}
     base = default_ref(top)
     if base and branch not in ("HEAD", base.split("/", 1)[-1]):
         ahead = int(git(top, "rev-list", "--count", f"{base}..HEAD") or 0)
@@ -175,7 +189,7 @@ def reply(ev: dict) -> dict | None:
                                  "`git init` and a first commit."}
     sid, head = str(ev.get("session_id") or "-"), git(top, "rev-parse", "HEAD")
     marks = kit.load(top, STATE)
-    mark = marks.get(sid) or {}
+    mark = marks.get(sid) if isinstance(marks.get(sid), dict) else {}
     if mark.get("head") != head:
         mark = {"head": head, "turns": 0, "held": mark.get("held", "")}
     if name == "Stop":
@@ -187,14 +201,19 @@ def reply(ev: dict) -> dict | None:
     answer = None
     if name in ("PreToolUse",) and hard and ev.get("tool_name") in EDITS:
         ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
-        path = str(ask.get("file_path") or ask.get("notebook_path") or "")
-        try:
-            rel = (Path(path) if Path(path).is_absolute() else top / path).resolve().relative_to(top.resolve()).as_posix()
-        except (ValueError, OSError):
-            rel = ""
-        if rel and rel not in dirty(top) and not git(top, "check-ignore", rel):
-            answer = kit.deny(words(rungs, True) + f"\nRefused: {rel} is a new file. Editing files already changed is "
-                              "allowed; save (the commands above), then go on. GHM_SAVE=soft turns holding off.")
+        here, changed, new = Path(ev.get("cwd") or top), dirty(top), []
+        for path in kit.writes(ev.get("tool_name"), ask):          # Bash redirects too, not only Write/Edit
+            if path.startswith("("):
+                continue
+            try:
+                rel = (Path(path) if Path(path).is_absolute() else here / path).resolve().relative_to(top.resolve()).as_posix()
+            except (ValueError, OSError):
+                continue                                           # outside the checkout: not this work
+            if rel not in changed and not git(top, "check-ignore", rel):
+                new.append(rel)
+        if new:
+            answer = kit.deny(words(rungs, True) + f"\nRefused: {', '.join(new)} is not changed yet. Editing files "
+                              "already changed is allowed; save (the commands above), then go on. GHM_SAVE=soft turns holding off.")
     elif name in ("Stop", "UserPromptSubmit") and rungs:
         key = ",".join(f"{k}{r['level']}" for k, r in rungs.items())
         climbed = key != mark.get("key" + name)   # each channel apart: Stop tells the owner, a prompt tells Claude
@@ -208,7 +227,11 @@ def reply(ev: dict) -> dict | None:
             answer = {"systemMessage": text} if name == "Stop" else kit.context(
                 "UserPromptSubmit", text + "\nBefore starting this request: save what the last one made (if it is "
                 "a separate piece of work), or say why not.")
-    marks[sid] = mark
+    marks.pop(sid, None)
+    marks[sid] = mark                                      # newest last; only the last KEEP sessions are kept
+    sessions = [k for k, v in marks.items() if isinstance(v, dict)]
+    for old in sessions[:-KEEP]:
+        marks.pop(old)
     kit.save(top, STATE, marks)
     return answer
 
@@ -248,6 +271,11 @@ def selftest() -> int:
     bad += ["Stop held twice in a row"] * bool((stop(stop_hook_active=True) or {}).get("decision"))
     bad += ["hard line let a new file through"] * (not write("new.txt"))
     bad += ["hard line refused editing a changed file"] * bool(write("f3.txt"))
+    bash = lambda c: ev("PreToolUse", tool_name="Bash", tool_input={"command": c})  # noqa: E731
+    bad += ["hard line let a Bash redirect make a new file"] * (not bash("echo hi > made.txt"))
+    bad += ["hard line refused a Bash append to a changed file"] * bool(bash("echo hi >> f3.txt"))
+    (top / "café notes.txt").write_text("x\n", encoding="utf-8")
+    bad += ["an odd-named changed file was read as new"] * bool(write("café notes.txt"))
     bad += ["file outside the checkout refused"] * bool(write(str(Path(tempfile.gettempdir()) / "elsewhere.txt")))
     os.environ["GHM_SAVE"] = "soft"
     bad += ["GHM_SAVE=soft still held"] * bool(write("new.txt"))

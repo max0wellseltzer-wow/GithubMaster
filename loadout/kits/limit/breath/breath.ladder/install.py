@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/limit/breath/breath.ladder/install.py <repo>
 
 Stop and UserPromptSubmit tell (commit, push, merge lines in save_ladder.py); PreToolUse (Write|Edit|MultiEdit|
-NotebookEdit) refuses NEW files past a hard line. applyGHM installs it under every stack (--without breath.ladder
+NotebookEdit|Bash) refuses NEW files past a hard line. applyGHM installs it under every stack (--without breath.ladder
 leaves it out). Copies the script and kits/hookkit.py to .claude/hooks/. State in the git folder. Safe to run again.
 """
 
@@ -17,7 +17,7 @@ import settings_merge  # noqa: E402
 
 def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "save_ladder.py",
-                       {"Stop": "", "UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|NotebookEdit"})
+                       {"Stop": "", "UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash"})
 
 
 if __name__ == "__main__":
