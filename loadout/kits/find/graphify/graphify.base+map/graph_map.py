@@ -183,6 +183,9 @@ if __name__ == "__main__":
     except Exception:
         pass
     try:
-        print(said(event))
+        text = said(event)
+        if text.startswith("No code graph yet"):      # a warning: to the owner only, never to the model (Max, 2026-12-05)
+            text = json.dumps({"systemMessage": text, "suppressOutput": True})
+        print(text)
     except Exception as error:                      # a broken map must never stop a session from starting
         print(f"(code map unavailable: {type(error).__name__}: {error})")

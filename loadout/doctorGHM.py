@@ -581,8 +581,8 @@ if __name__ == "__main__":
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
         said = "\n".join(line for line in (busy, report(repo, found, event)) if line)
-        if said:
-            print(said)
+        if said:      # to the owner only, never to the model (Max, 2026-12-05)
+            print(json.dumps({"systemMessage": said, "suppressOutput": True}))
         leave(0)
     bad = 0
     for repo in map(Path, args):
