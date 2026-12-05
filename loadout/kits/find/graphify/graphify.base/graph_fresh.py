@@ -67,11 +67,21 @@ def turn(root: Path) -> Path:
 
 def own_code(root: Path) -> bool:
     """Whether `root` holds a code file of its own: one outside its hidden folders, graphify-out, node_modules
-    and the git repos inside it (graphify does not look there either)."""
+    and the git repos inside it, nor one git ignores (graphify does not look at any of them). A cloud session's
+    folder of repos ignores everything (`*`), and scratch/ holds code an experiment left: counted, it made this
+    hook ask graphify for a graph of nothing, which failed at every session start (found 2026-12-04)."""
     for folder, subs, files in os.walk(root):
         subs[:] = [sub for sub in subs if not sub.startswith(".") and sub not in ("graphify-out", "node_modules")
                    and not (Path(folder) / sub / ".git").exists()]
-        if any(Path(name).suffix in SOURCE for name in files):
+        code = [str(Path(folder) / name) for name in files if Path(name).suffix in SOURCE]
+        if not code:
+            continue
+        try:
+            ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "--stdin"], input="\n".join(code),
+                                     capture_output=True, text=True, encoding="utf-8", timeout=30).stdout.splitlines()
+        except (OSError, subprocess.TimeoutExpired):
+            return True
+        if len(set(ignored)) < len(code):
             return True
     return False
 
@@ -226,6 +236,11 @@ def selftest() -> int:
         subprocess.run(["git", "init", "-q", str(top / name)], capture_output=True)
     (top / ".claude" / "hooks").mkdir(parents=True)
     (top / ".claude" / "hooks" / "graph_fresh.py").write_text("", encoding="utf-8")     # hooks are not its code
+    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)       # as a local apply leaves it:
+    (top / ".git" / "info").mkdir(parents=True, exist_ok=True)                 # every path ignored, and code an
+    (top / ".git" / "info" / "exclude").write_text("*\n", encoding="utf-8")     # experiment left in scratch/
+    (top / "scratch" / "left").mkdir(parents=True)
+    (top / "scratch" / "left" / "old.py").write_text("x = 1\n", encoding="utf-8")
     turn(top)
     bad += ["a folder of repos was taken to have code of its own"] * own_code(top)
     bad += ["the repos in a folder without code were not found"] * (repos() != [top / "one", top / "two"])

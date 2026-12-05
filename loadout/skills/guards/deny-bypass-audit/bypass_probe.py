@@ -131,6 +131,13 @@ def selftest() -> int:
             ("hook lets an unrelated command through", ask_hook(hook, repo, "git status") == "OPEN"),
             ("prefix rule covers its own word", rule_matches("git push:*", "git push origin")),
         ]
+        # Windows PowerShell 5.1 saves UTF-8 with a byte-order mark; the guard once skipped every rule then (2026-12-04)
+        (repo / ".claude" / "settings.json").write_bytes(b"\xef\xbb\xbf" + json.dumps(settings).encode())
+        checks.append(("hook refuses the rtk wrapper when settings.json starts with a BOM",
+                       ask_hook(hook, repo, "rtk git reset --hard") == "CAUGHT"))
+        (repo / ".claude" / "settings.json").write_text(json.dumps(settings)[:-9], encoding="utf-8")
+        checks.append(("hook asks, not lets through, when settings.json does not parse",
+                       ask_hook(hook, repo, "rtk git reset --hard") == "ASK"))
         bad = [name for name, ok in checks if not ok]
         print("selftest:", "PASS" if not bad else "FAIL " + ", ".join(bad))
         return 1 if bad else 0

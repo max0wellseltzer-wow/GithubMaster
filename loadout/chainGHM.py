@@ -4,10 +4,12 @@ the dashboard's Buttons page, for `ghm` in a terminal, and for a person who neve
 
     ghm chain list                         every button: its name, label and steps
     ghm chain run <name> [<folder>]        run it on a workspace (default: here); `--json` for the apps
+    ghm chain run <name> --all             ... on every workspace this PC tracks, one verdict line each
+    ghm chain show <name>                  it as one sentence, which `ghm compile "<that>" --save` turns back into it
     ghm chain save <name> --label "<label>" --step "<ghm words>" [--step ...]    make or replace one of your own
     ghm chain delete <name>                take one of your own away (a starter stays)
     ghm chain on <name> [<folder>]         run it at every session start in that workspace (a trigger)
-    ghm chain off <name> [<folder>]        stop that
+    ghm chain off <name> [<folder>]        stop that; the workspace's last trigger gone, the start hook is taken out too
     ghm clinic [<folder>] [--only a,b] [--all]   every clinician in one go: one line each, findings below it
     ghm compile "<label>: <step>, then <step>" [--save]    one plain sentence into one checked button; shows it first
     ghm console [<folder>]                 a prompt to stay in: buttons by number, plain phrases, every ghm command
@@ -31,6 +33,9 @@ written into one. `{ws}` in a step is the workspace the button is run on. The fo
     [morning] Morning check
     doctor {ws}
     usage {ws} --week
+
+Each run leaves one line in ~/.githubmaster/chain-runs.txt (when, the verdict, the button, the workspace): the last
+RUNS_KEPT are kept, and a button's card shows its latest. Nothing a step printed is kept.
 
 A step is said in plain words through PHRASES (the one table the page, the console and compile all read), or as its
 ghm words. STARTERS come with GithubMaster: they can be copied under a new name, not replaced or deleted.
@@ -63,13 +68,14 @@ LOADOUT = Path(__file__).resolve().parent
 WS = "{ws}"
 PIECE = "chain.start"     # the piece that is the start hook (checks/chain/chain.start); `chain on` adds it through applyGHM
 START_LINES = 6           # lines of one step's output a session start is given (a start hook's output is context)
+RUNS_KEPT = 200           # lines of chain-runs.txt: the newest runs on this PC
 START_BUDGET = 240        # seconds all of one workspace's start buttons may take together (the hook's own limit is 1800)
 STEP_TIMEOUT = 3600       # seconds one step may take with nobody to answer it (ghmGHM.ALONE_TIMEOUT's reason)
 
 CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update")      # the fence: a step's first word
 EXAMINERS = ("doctor", "clinic", "ready")       # these exit 1 when they FOUND something; that is not a failure to run
 BROKE = ("Traceback (most recent call last)", "REFUSED:", "STOPPED:")    # a line STARTING so: the examiner itself broke
-CHAIN_WORDS = ("list", "run", "save", "delete", "on", "off")                       # what may follow `ghm chain`
+CHAIN_WORDS = ("list", "run", "show", "save", "delete", "on", "off")                       # what may follow `ghm chain`
 WORKSHOP = ("bench", "lab", "flow")             # the console's short names for `ghm run bench|lab|flow`
 CLINICIANS = ("acupuncturist", "pharmacist", "optometrist", "physiotherapist", "allergist", "coroner", "somnologist",
               "pulmonologist")
@@ -258,8 +264,10 @@ def set_trigger(data: Path, name: str, folder: Path, on: bool) -> None:
 def described(data: Path) -> dict:
     """What the apps read (ghm api chains): every button, the phrases, and the fence."""
     step = lambda words: {"words": words, "phrase": phrase_of(words), "changes": changes(words)}  # noqa: E731
+    ran = last_runs(data)
     return {"chains": [{"name": name, "label": label, "starter": name in STARTERS, "steps": [step(words) for words in steps],
-                        "changes": any(changes(words) for words in steps),
+                        "changes": any(changes(words) for words in steps), "sentence": sentence(label, steps),
+                        "last": ran.get(name, {}),
                         "starts": [folder.as_posix() for one, folder in triggers(data) if one == name]}
                        for name, (label, steps) in every(data).items()],
             "phrases": [{"phrase": phrase, "words": list(words), "what": what, "changes": changes(list(words))}
@@ -298,6 +306,36 @@ def run(steps: list, folder: Path, runner=as_ghm) -> list:
         if done[-1]["state"] == "stopped":
             break
     return done
+
+
+def tracked(data: Path) -> list:
+    """The workspaces this PC knows (ghm list), that are there: ghmGHM keeps them in workspaces.txt, one a line."""
+    path = Path(data) / "workspaces.txt"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    return [Path(line.strip()) for line in lines if line.strip() and not line.startswith("#") and Path(line.strip()).is_dir()]
+
+
+def on_each(data: Path, name: str, folders: list, as_json: bool, runner=as_ghm) -> int:
+    """One button on each workspace in turn. A stop in one workspace does not stop the next. The worst verdict wins."""
+    if not folders:
+        raise SystemExit("REFUSED: no workspace is tracked on this PC yet: ghm track <folder>")
+    label, steps = every(data)[name]
+    if not any(WS in words for words in steps):
+        raise SystemExit(f"REFUSED: {name!r} names no workspace, so it is run once, not once per workspace: ghm chain run {name}")
+    rows = []
+    for folder in folders:
+        done = run(steps, folder, runner)
+        rows.append({"workspace": folder.as_posix(), "state": verdict(done, steps), "steps": done, "of": len(steps)})
+        note_run(data, name, folder, rows[-1]["state"])
+        if not as_json:
+            print(f"{rows[-1]['state'].upper():<9}{folder}")
+            print("".join(f"    {row['phrase']}: {row['state']}\n" for row in done if row["state"] != "ok"), end="")
+    worst = max(("ok", "findings", "stopped").index(row["state"]) for row in rows)
+    if as_json:
+        print(json.dumps({"name": name, "label": label, "state": ("ok", "findings", "stopped")[worst], "workspaces": rows}))
+    else:
+        print(f"=== {label} on {len(rows)} workspaces: {('OK', 'FINDINGS', 'STOPPED')[worst]}")
+    return worst
 
 
 def verdict(done: list, steps: list) -> str:
@@ -369,6 +407,30 @@ def compiled(sentence: str) -> tuple[str, str, list]:
         raise SystemExit('REFUSED: say it as  "<label>: <step>, then <step>"  for example  "Morning: check health, then what did I spend"')
     parts = [part.strip() for part in re.split(r"\s*(?:,\s*(?:and\s+)?then\b|\bthen\b|,|;)\s*", rest) if part.strip()]
     return slug(label), " ".join(label.split()), [words_of(part) for part in parts]
+
+
+def sentence(label: str, steps: list) -> str:
+    """A button as the one sentence compiled() reads back into the same button."""
+    return f"{label}: " + ", then ".join(phrase_of(words) for words in steps)
+
+
+def note_run(data: Path, name: str, folder: Path, said: str) -> None:
+    """One line for a run that ended: when (UTC), verdict, button, workspace. Only the newest RUNS_KEPT stay."""
+    path = Path(data) / "chain-runs.txt"
+    kept = path.read_text(encoding="utf-8").splitlines()[-(RUNS_KEPT - 1):] if path.is_file() else []
+    Path(data).mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    path.write_text("".join(line + "\n" for line in [*kept, f"{stamp}\t{said}\t{name}\t{Path(folder).as_posix()}"]), encoding="utf-8")
+
+
+def last_runs(data: Path) -> dict:
+    """{button name: {workspace: {"at", "state"}}}: each button's latest run on each workspace."""
+    path, found = Path(data) / "chain-runs.txt", {}
+    for line in (path.read_text(encoding="utf-8").splitlines() if path.is_file() else []):
+        parts = line.split("\t")
+        if len(parts) == 4:
+            found.setdefault(parts[2], {})[parts[3]] = {"at": parts[0], "state": parts[1]}
+    return found
 
 
 def block(name: str, label: str, steps: list) -> str:
@@ -483,6 +545,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         ap.add_argument("name")
         ap.add_argument("folder", nargs="?", default=".")
         ap.add_argument("--json", action="store_true")
+        ap.add_argument("--all", action="store_true", help="every workspace this PC tracks")
         given = ap.parse_args(rest)
         chains = every(data)
         if given.name not in chains:
@@ -490,8 +553,11 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         label, steps = chains[given.name]
         if not given.folder.strip():
             raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
+        if given.all:
+            return on_each(data, given.name, tracked(data), given.json)
         done = run(steps, Path(given.folder).resolve())
         said = verdict(done, steps)
+        note_run(data, given.name, Path(given.folder).resolve(), said)
         if given.json:
             print(json.dumps({"name": given.name, "label": label, "state": said, "steps": done, "of": len(steps)}))
         else:
@@ -499,6 +565,12 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
                 print(f"--- {row['phrase']}: {row['state']}\n{row['output']}")
             print(f"=== {label}: {said.upper()}" + (f" at step {len(done)} of {len(steps)}" if said == "stopped" else ""))
         return ("ok", "findings", "stopped").index(said)
+    if word == "show" and rest:
+        chains = every(data)
+        if rest[0] not in chains:
+            raise SystemExit(f"REFUSED: no button named {rest[0]!r}. They are: {', '.join(chains)}")
+        print(sentence(*chains[rest[0]]))
+        return 0
     if word == "save":
         ap = argparse.ArgumentParser(prog="ghm chain save")
         ap.add_argument("name")
@@ -526,6 +598,12 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
                                  "switched on. A folder with no stack gets one first: ghm init")
         else:
             set_trigger(data, rest[0], folder, False)
+            if not any(where == folder for _, where in triggers(data)):       # the last one here: the hook goes too
+                subprocess.run([sys.executable, "-B", str(LOADOUT / "mirrorGHM.py"), "unapply", str(folder), PIECE, "--yes"],
+                               stdin=subprocess.DEVNULL, capture_output=True)
+                sys.path.insert(0, str(LOADOUT))             # unapply takes the record's line; the piece ships no
+                import settings_merge                        # script of its own, so its one hook is taken out by name
+                settings_merge.unhook(folder, Path(__file__).name)
         print(f"{rest[0]} is {'now run' if word == 'on' else 'no longer run'} at every session start in {folder}")
         return 0
     if word == "clinic":
@@ -539,8 +617,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         return clinic(Path(given.folder).resolve(), [name for name in given.only.split(",") if name], given.all)
     if word == "compile":
         keeping = "--save" in rest
-        sentence = " ".join(part for part in rest if part != "--save")
-        name, label, steps = compiled(sentence)
+        name, label, steps = compiled(" ".join(part for part in rest if part != "--save"))
         if keeping:
             save(data, name, label, steps)
         print(block(name, label, steps) + ("saved" if keeping else "not saved: add --save to keep it"))
@@ -616,6 +693,30 @@ def selftest() -> int:
         name, label, steps = compiled("Evening look: check health, then what did I spend; usage {ws}")
         if (name, label, steps) != ("evening-look", "Evening look", [["doctor", WS], ["usage", WS, "--week"], ["usage", WS]]):
             problems.append(f"compile gave {(name, label, steps)}")
+        for title, its in every(data).values():
+            if compiled(sentence(title, its))[1:] != (title, its):
+                problems.append(f"{title!r} as a sentence does not compile back into itself: {sentence(title, its)}")
+        if sentence("Evening look", steps) != "Evening look: check health, then what did I spend, then show the last sessions":
+            problems.append(f"a sentence reads {sentence('Evening look', steps)!r}")
+        other = Path(tmp) / "other"
+        other.mkdir()
+        (data / "workspaces.txt").write_text(f"# tracked\n{ws.as_posix()}\n{other.as_posix()}\n{(ws / 'gone').as_posix()}\n", encoding="utf-8")
+        seen = io.StringIO()
+        with contextlib.redirect_stdout(seen):
+            code = on_each(data, "mine", tracked(data), False, lambda words: (2, "REFUSED: x") if words[1] == str(ws) else (0, ""))
+        if code != 2 or seen.getvalue().count("\n") != 4 or f"OK       {other}" not in seen.getvalue() or "on 2 workspaces: STOPPED" not in seen.getvalue():
+            problems.append(f"run --all did not go on past a stop, or took a folder that is gone: {code} {seen.getvalue()!r}")
+        ran = last_runs(data).get("mine", {})
+        if ran.get(ws.as_posix(), {}).get("state") != "stopped" or ran.get(other.as_posix(), {}).get("state") != "ok":
+            problems.append(f"the latest run of a button on each workspace is not kept: {ran}")
+        for _ in range(RUNS_KEPT + 5):
+            note_run(data, "mine", ws, "ok")
+        if len((data / "chain-runs.txt").read_text(encoding="utf-8").splitlines()) != RUNS_KEPT or last_runs(data)["mine"][ws.as_posix()]["state"] != "ok":
+            problems.append("chain-runs.txt grew past RUNS_KEPT, or lost its newest line")
+        if not refused(lambda: on_each(data, "update-all", tracked(data), False, fake)) or ["update"] in calls:
+            problems.append("a button that names no workspace was run once per workspace")
+        if not refused(lambda: on_each(data, "mine", [], False)):
+            problems.append("run --all with no workspace tracked was not refused")
         try:
             compiled("X: chek helth")
             problems.append("compile took a phrase it does not know")

@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # loadout/, at any depth
+import settings_merge  # noqa: E402
 sys.path.insert(0, str(HERE))
 sys.path.insert(1, str(HERE.parent / "fractal.base"))
 
@@ -39,5 +41,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("fractal.obsidian installed")

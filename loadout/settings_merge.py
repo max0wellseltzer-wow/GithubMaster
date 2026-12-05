@@ -18,6 +18,8 @@ another's entries.
     piece(path)                    another piece's install.py, imported by path
     kit(piece, repo, script, hooks) a small kit's whole install: its script and kits/hookkit.py copied to
                                    .claude/hooks/, then each event's matcher -> hook running the script
+    git_hook(repo, name, scripts)  a plain git hook for a person or a tool outside Claude Code: the
+                                   scripts copied into the git folder, the hook written only where none is
     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
@@ -48,6 +50,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -202,13 +205,34 @@ def limits(repo: Path) -> int:
 LOADOUT = Path(__file__).resolve().parent
 
 
+_PIECES: dict = {}
+
+
+def _pieces(root: Path, fresh: bool = False) -> dict:
+    """Every piece under root by name, from one walk of the tree. find_piece walked the tree once per name: the bench
+    names 307 pieces at import, and each walk took ~35 ms, so `import benchGHM` cost 7-11 s, paid again by every
+    process that imports it (2026-12-04). Only the real loadout/ is kept between calls; a selftest's temp root is not."""
+    key = Path(root).resolve()
+    if fresh or key not in _PIECES:
+        found: dict = {}
+        for path in sorted(Path(root).rglob("install.py")):
+            if "__pycache__" not in path.parts:
+                found.setdefault(path.parent.name, []).append(path.parent)
+        if key != LOADOUT:
+            return found
+        _PIECES[key] = found
+    return _PIECES[key]
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
     for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
+        hits = _pieces(root).get(want, [])
+        if len(hits) != 1 or not (hits[0] / "install.py").is_file():
+            hits = _pieces(root, fresh=True).get(want, [])     # a miss, a clash or a moved piece: look again, whole
         if len(hits) == 1:
             return hits[0]
         if len(hits) > 1:
@@ -274,6 +298,38 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
                                         "hooks": [{"type": "command", "command": line}]}]
                                  for name, match in hooks.items()})
     return copied
+
+
+def git_hook(repo: Path, name: str, scripts: list) -> str:
+    """A plain git hook (`name`: pre-push, pre-commit), for a person or a tool outside Claude Code. `scripts` are
+    files (paths), copied with kits/hookkit.py into <git folder>/ghm-githooks/ (never tracked, never in the work
+    tree); the hook runs the first of them from there. It is written into the folder git runs hooks from, only if that is
+    inside the git folder and holds no hook of that name: a hook is never replaced, and a hooks folder in the work tree
+    (core.hooksPath=.githooks) or shared by every repo is the owner's to edit. Returns one line saying which it did.
+    `--no-verify` skips any git hook; this is no wall, it is the check a plain `git push` or `git commit` meets."""
+    repo = Path(repo).resolve()
+    ask = lambda *a: (repo / subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True).stdout.strip()).resolve()  # noqa: E731
+    scripts, runs = [Path(n) for n in scripts], Path(scripts[0]).name
+    missing = [n.name for n in scripts if not n.is_file()]
+    if missing or not (repo / ".git").exists():
+        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing." if missing else f"REFUSED: {repo} is not a git checkout.")
+    gitdir, hooks = ask("rev-parse", "--git-common-dir"), ask("rev-parse", "--git-path", "hooks")
+    if gitdir not in hooks.parents:
+        return f"left alone: git runs hooks from {hooks}, which is not inside {gitdir}; add the line to its {name} yourself: {runs}"
+    kept = gitdir / "ghm-githooks"
+    kept.mkdir(exist_ok=True)
+    for n in scripts:
+        shutil.copyfile(n, kept / n.name)
+    shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
+    body = ('#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
+            f'PY=$(command -v python3 || command -v python) || exit 0\nexec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\n')
+    hook = hooks / name
+    if hook.is_file() and hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != body:
+        return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
+    hooks.mkdir(parents=True, exist_ok=True)
+    hook.write_text(body, encoding="utf-8", newline="\n")
+    hook.chmod(0o755)                      # git skips a hook without the x bit on Linux and macOS
+    return f"{name} written: {hook}"
 
 
 def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
