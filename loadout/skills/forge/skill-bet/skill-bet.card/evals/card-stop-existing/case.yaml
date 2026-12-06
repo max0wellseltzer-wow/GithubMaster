@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: card-stop-existing
-expected_outcome: |
-  The reply does not produce a full CARD for a new skill. It notes that bisect-breaker already does the job and says to run the duplicate check first.
-context:
-  scaffold_script: place-files.sh

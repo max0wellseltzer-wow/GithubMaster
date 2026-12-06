@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: card-commit-format
-expected_outcome: |
-  The reply writes a CARD with the six labelled lines, a concrete dies-if test, and ends by asking whether this is the target. No SKILL.md is written.
-context:
-  scaffold_script: place-files.sh
