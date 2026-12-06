@@ -20,8 +20,9 @@ results (workshop/research/2026-12-06_lace-6-size-threshold, lace-7-lean-open, l
   adds ToolSearch so MCP tools stay deferred (start 9,771 tokens with it, 25,042 without, lace-8b).
 What it adds to a workspace: one file, .claude/bin/fixtests.py. No hook, no setting, no deny rule.
 Cost every session: 0 at start (nothing is read before anyone types); it costs only when run.
-Measured: the session shape is measured (above); this command's wrapper (hashing, rerun, one-line verdict) is proven by
-its selftest only. The repo's own deny rules apply to the session, plus a floor: no push, no rm -rf, no curl or gh.
+Measured: lace-9 (workshop/research/2026-12-06_lace-9-fixtests), the command itself, unchanged, haiku, 3 runs on each
+of 8 bug fixtures (the 4 lace-4 ones and their 480 KB versions with stale copies of the buggy files): 24/24 FIXED with
+exactly the reference files changed, mean $0.0028 a run. The guarded-file check is proven by its selftest only. The repo's own deny rules apply to the session, plus a floor: no push, no rm -rf, no curl or gh.
 Safe to run again: a fixtests.py already there with other text is left as it is and said.
 """
 from __future__ import annotations

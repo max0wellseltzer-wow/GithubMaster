@@ -85,7 +85,9 @@ Each was checked afterwards by reviewers told to refute it; their corrections ar
 - **Built from these:** `loadout/kits/limit/run/run.fixtests`. It runs the test command, has one lean session fix
   the code (not the tests), checks that every test file's hash is unchanged and that the tests pass, and prints
   FIXED, NOT FIXED, TESTS TOUCHED, NO RUN or PASS with the cost.
-  - Its own measurement, 3 runs on each of 8 fixtures: `../2026-12-06_lace-9-fixtests`.
+  - Its own measurement (`../2026-12-06_lace-9-fixtests`): 24 of 24 right on the 4 lace-4 fixtures and their 480 KB
+    versions with stale copies, exactly the reference files changed, mean $0.0028 a run. Real-repo bugs are not yet
+    measured.
 
 ## Not measured
 
