@@ -24,14 +24,21 @@ import settings_merge  # noqa: E402
 
 
 def stop_old_server() -> int:
-    """Stop the old deck's server, the processes whose command line runs budget_deck.py serve. Returns how many."""
-    if sys.platform == "win32":
-        ps = ("$p = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like ('*budget_deck' + '.py*serve*') }; "
-              "$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; @($p).Count")
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60)
-        return int(r.stdout.strip() or 0) if r.stdout.strip().isdigit() else 0
-    r = subprocess.run(["pkill", "-f", "budget_deck.py serve"], capture_output=True, timeout=30)
-    return 1 if r.returncode == 0 else 0
+    """Stop the old deck's server, the python processes whose command line runs budget_deck.py serve. Returns how
+    many were stopped; 0 when none ran or the process list cannot be read."""
+    try:
+        if sys.platform == "win32":
+            ps = ("$n = 0; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and "
+                  "$_.CommandLine -like ('*python*budget_deck' + '.py*serve*') } | ForEach-Object { "
+                  "try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop; $n++ } catch {} }; $n")
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60)
+            out = r.stdout.strip().splitlines()[-1:] or ["0"]
+            return int(out[0]) if out[0].isdigit() else 0
+        r = subprocess.run(["pkill", "-e", "-f", r"python[^ ]* .*budget_deck\.py serve"], capture_output=True,
+                           text=True, timeout=30)
+        return r.stdout.count("killed")
+    except (OSError, subprocess.SubprocessError):
+        return 0
 
 
 def retire_old(repo: Path) -> None:
@@ -41,8 +48,11 @@ def retire_old(repo: Path) -> None:
     old = settings_merge.repo_folder(repo) / ".claude" / "hooks" / "budget_deck.py"
     new = HERE / "budget_deck.py"
     if old.is_file() and old.read_bytes() != new.read_bytes():
-        shutil.copyfile(new, old)
-        print(f"{old} is now the pass-through to deck")
+        try:
+            shutil.copyfile(new, old)
+            print(f"{old} is now the pass-through to deck")
+        except OSError as e:
+            print(f"{old} could not be replaced ({e}); its hooks are gone, so it no longer runs")
     stopped = stop_old_server()
     if stopped:
         print(f"stopped the old deck server ({stopped} process{'es' if stopped > 1 else ''})")
