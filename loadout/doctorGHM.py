@@ -139,7 +139,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
-            if not isinstance(hook, dict) or not isinstance(hook.get("command"), str)]
+            if not isinstance(hook, dict) or not (isinstance(hook.get("command"), str)
+                                                  or hook.get("type") == "http" and isinstance(hook.get("url"), str))]
     # A hook may name its file by the whole path (doctor.base does, to run the doctor where GithubMaster keeps it).
     # When that file moves, the hook breaks, and it is the doctor's own hook that no longer runs to say so.
     named = re.compile(r"(?<![\w$/])[A-Za-z]:/[^\"'\s]+\.py\b" if os.name == "nt" else r"(?<![\w$/])/[^\"'\s]+\.py\b")
@@ -469,6 +470,11 @@ def selftest() -> int:
                    not ours(mine, G / RENAMED["session_guard.py"]) and ours(drifted, G / RENAMED["session_guard.py"]))]
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
+        (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "http", "url": "http://127.0.0.1:8766/hook/stop", "timeout": 1800}, {"type": "http"}]}]}}), encoding="utf-8")
+        said = [fault for fault in faults(plain) if "is not a command" in fault]
+        cases += [("an http hook with a url is a hook; one with no url is broken",
+                   len(said) == 1 and "8766" not in said[0])]
         start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 1800}]}]}}  # noqa: E731
         (plain / ".claude" / "settings.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
