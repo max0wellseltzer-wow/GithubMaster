@@ -485,7 +485,7 @@ def frozen(relative: str) -> bool:
 
 def names_advice(old: str, new: str) -> str:
     return ("`" + old + " -> " + new + "` is not in " + RENAMES + ": names under loadout/, workshop/ and .claude/ "
-            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (Max must agree to the name), then retry.")
+            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (ask Max first; add it once he says yes), then retry.")
 
 
 def names_refusal(command: str, cwd=None):
