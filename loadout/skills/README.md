@@ -13,6 +13,7 @@ stays small, as its README asks.
 | install skills into a repo | `python loadout/skillsGHM.py install <repo> <name or theme> ...` |
 | install everything | `python loadout/skillsGHM.py install <repo> --all` |
 | check every SKILL.md is valid | `python loadout/skillsGHM.py check` |
+| find skills of different ideas that run the same command (duplicate candidates) | `python loadout/skillsGHM.py overlap` |
 
 Installed skills land in `<repo>/.claude/skills/<name>/`. `{{GHM}}` in a SKILL.md becomes this repo's path,
 so an installed skill can call GithubMaster's tools from anywhere.

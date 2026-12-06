@@ -2,6 +2,7 @@
 
     python <GithubMaster>/loadout/skillsGHM.py list [--theme <theme>]          every skill: theme, name, one line
     python <GithubMaster>/loadout/skillsGHM.py check                           every SKILL.md valid; exit 1 names each fault
+    python <GithubMaster>/loadout/skillsGHM.py overlap [--max N]               skills of different ideas that run the same command
     python <GithubMaster>/loadout/skillsGHM.py install <repo> <name|theme> ...  copy skills to <repo>/.claude/skills/
     python <GithubMaster>/loadout/skillsGHM.py install <repo> --all
     python <GithubMaster>/loadout/skillsGHM.py --selftest
@@ -92,6 +93,29 @@ def faults(rows: list[dict]) -> list[str]:
     return bad
 
 
+RUNS = re.compile(r"python3?[ \t]+(?:-\w+[ \t]+)*\S*?([\w.-]+\.py)(?:[ \t]+([a-z][\w-]*)(?=[\s`]|$))?")
+GENERIC = {"install.py"}                            # every piece has one: sharing it says nothing about the job
+
+
+def commands(text: str) -> set:
+    """The (script, subcommand) pairs a SKILL.md runs, e.g. ("provenance_lint.py", "check"); "" when none."""
+    return {(m.group(1), m.group(2) or "") for m in RUNS.finditer(text)}
+
+
+def overlap(rows: list[dict], most: int = 3) -> list[tuple]:
+    """Skills of different ideas that run the same script and subcommand: the cheap first pass of a duplicate hunt.
+    On 2026-12-04 both real duplicates found by reading (skill-bet-card, stale-sweep-report) ran the same command
+    as the skill they copied. A command shared by more than `most` ideas is a common entry point (benchGHM.py,
+    presetGHM.py apply), not a sign of one job done twice, and is left out. A hit is a pair to read, not a verdict."""
+    ideas: dict = {}
+    for row in rows:
+        for cmd in commands((row["folder"] / "SKILL.md").read_text(encoding="utf-8")):
+            if cmd[0] not in GENERIC:
+                ideas.setdefault(cmd, {}).setdefault(row["idea"], []).append(row["name"])
+    return sorted((cmd, sorted(n for names in by.values() for n in names))
+                  for cmd, by in ideas.items() if 1 < len(by) <= most)
+
+
 def choose(wanted: list[str], every: bool) -> list[dict]:
     rows = catalogue()
     if every:
@@ -133,6 +157,17 @@ def selftest() -> int:
         bad += ["install: {{GHM}} left in a page"] * any("{{GHM}}" in p.read_text(encoding="utf-8") for p in copy.rglob("*.md"))
         install(repo, rows[:1])
         bad += ["install: not safe to run twice"] * (not (copy / "SKILL.md").is_file())
+    planted = Path(tempfile.mkdtemp())             # two ideas share `lint.py check`; four share `bench.py`
+    fake = []
+    for idea, body in [("a", "python3 -B x/lint.py check n.md\npython bench.py"), ("b", "python x/lint.py check m.md"),
+                       ("c", "python bench.py"), ("d", "python bench.py"), ("e", "python bench.py\npython p/install.py")]:
+        (planted / idea).mkdir()
+        (planted / idea / "SKILL.md").write_text(body, encoding="utf-8")
+        fake.append({"idea": idea, "name": idea, "folder": planted / idea})
+    fake.append({"idea": "a", "name": "a-deep", "folder": planted / "a"})   # a variant of the same idea is not a pair
+    found = overlap(fake)
+    bad += [f"overlap: wanted only lint.py check shared by a and b, got {found}"] * (
+        found != [(("lint.py", "check"), ["a", "a-deep", "b"])])
     try:
         choose(["no-such-skill"], False)
         bad.append("an unknown name was accepted")
@@ -157,6 +192,13 @@ def main(argv: list[str]) -> int:
         bad = faults(catalogue())
         print("\n".join(bad) or f"check: ok ({len(catalogue())} skills)")
         return 1 if bad else 0
+    if argv[0] == "overlap":
+        most = int(argv[argv.index("--max") + 1]) if "--max" in argv else 3
+        found = overlap(catalogue(), most)
+        for (script, sub), names in found:
+            print(f"{(script + ' ' + sub).strip():<32} {', '.join(names)}")
+        print(f"overlap: {len(found)} commands run by 2 to {most} ideas; read each pair before merging (a hit is not a verdict)")
+        return 0
     if argv[0] == "install" and len(argv) >= 2:
         names = install(Path(argv[1]), choose(argv[2:], "--all" in argv))
         print(f"installed {len(names)} into {Path(argv[1]).resolve() / '.claude' / 'skills'}: " + ", ".join(names))
