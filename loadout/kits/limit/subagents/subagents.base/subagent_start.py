@@ -137,7 +137,8 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
             text = done.stdout.strip()
             if text.startswith("{"):              # a hook may answer in JSON instead of plain text
                 try:
-                    text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or text
+                    text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or ""
+                    # a JSON answer with only a systemMessage was for the owner, never for a model
                 except (ValueError, AttributeError):
                     pass
             text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()

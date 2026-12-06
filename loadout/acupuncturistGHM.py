@@ -250,8 +250,8 @@ def start() -> int:
         said = report(repo, points(repo, remember=True, session=str(event.get("session_id") or "")))
     except Exception as error:                   # never stops a session from starting
         said = f"acupuncturistGHM: could not examine this workspace: {type(error).__name__}: {error}"
-    if said:
-        print(said)
+    if said:                                     # to the owner only: a session told it at start talks about it unasked
+        print(json.dumps({"systemMessage": said, "suppressOutput": True}))
     return 0
 
 

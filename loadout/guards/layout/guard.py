@@ -96,15 +96,6 @@ PROTECTED_LIST = "config/do-not-edit.txt"
 EXTRA_LAYOUT = "config/allowed-new.txt"
 STAMP = ".claude/guard.sha256"     # this file's own hash, written when the repo was seeded
 
-RULES = (
-    "House rules, refused by a hook and not left to your memory: "
-    "a folder's README.md lists what is in it, so read that, then only the file you need; "
-    "search before opening files; read a big file in parts; run the checks once, at the end. "
-    "A new file goes where the layout already allows one - src/, tests/, tools/, config/, "
-    "docs/<numbered>/, scratch/, data/ - and nowhere else; a new top-level folder is the "
-    "owner's call. Nothing you write may grow what the next session reads at startup. "
-    "One commit per concern. The session cannot end with a stray file, so do not make one."
-)
 
 
 NL = chr(10)     # a newline that survives being written into this file
@@ -296,14 +287,11 @@ def startup_load(override=None) -> int:
 
 
 def start() -> int:
-    out = [RULES]
-    readme = ROOT / "README.md"
-    if readme.is_file():
-        out.append("\n--- README.md ---\n" + clip(readme))
+    """Names the newest handoff, nothing else (Max, 2026-12-05/06): README.md and the house rules are not printed at
+    start; each rule is refused by this guard, with its reason, at the moment it is broken."""
     note = newest_handoff()
     if note is not None:
-        out.append("--- newest handoff: " + note.relative_to(ROOT).as_posix() + " ---\n" + clip(note))
-    print("\n".join(out))
+        print("Newest handoff, if this continues earlier work: " + note.relative_to(ROOT).as_posix())
     return 0
 
 
