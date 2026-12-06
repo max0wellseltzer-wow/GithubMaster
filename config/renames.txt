@@ -18,3 +18,4 @@ workshop/bench/surface/06-plan-lean.txt -> workshop/bench/surface/06-plan-stack.
 workshop/bench/surface/06-plan-lean.txt -> (deleted)
 workshop/bench/surface/10-apply-lean.txt -> workshop/bench/surface/10-apply-stack.txt
 workshop/bench/surface/10-apply-lean.txt -> (deleted)
+loadout/kits/find/index/index.stale/stale.py -> loadout/kits/find/index/index.stale/index_stale.py

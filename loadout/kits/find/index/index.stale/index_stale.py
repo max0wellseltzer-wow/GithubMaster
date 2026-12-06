@@ -3,10 +3,10 @@
 Card 181, bred from index.changed x index-staleness-sweep (crossover): changed says a file differs; this child names the
 missing and the extra notes, so the fix is one line to read.
 
-    python -B stale.py <index.md> <folder>     prints at most 10 lines: "missing: <name>" (listed, not there) and
+    python -B index_stale.py <index.md> <folder>     prints at most 10 lines: "missing: <name>" (listed, not there) and
                                                "unindexed: <name>" (a note the index does not list); nothing when clean
-    python -B stale.py                         the SessionStart hook: audits ./index.md against its own folder
-    python -B stale.py --selftest
+    python -B index_stale.py                         the SessionStart hook: audits ./index.md against its own folder
+    python -B index_stale.py --selftest
 
 Reads the index and a directory listing; writes nothing. Hidden folders are skipped. The hook is wired by install.py
 with no matcher, so it runs at every session start and is silent when the index is clean. Cost every session: 0 at
