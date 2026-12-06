@@ -81,6 +81,10 @@ The strangers are newcomer, cost, **max-taste**, breaker, future, plain, twin, c
 max-taste holds the work to Max's rulings in `loadout/practices/README.md` and quotes the row it breaks.
 `--blend "<A or well:n>" "<B or well:n>"` finds the third idea between two: word1-word2=word3.
 
+The workflow designer `githubmaster` uses the same readings: `flowGHM.py args "<ramble>|well:<n>"` gives it the heat,
+the source and the lessons, and `flowGHM.py record <result.json>` keeps its run here as a card (kind `workflow`), so
+lessons learned designing workflows and forging pieces are one list.
+
 ## Check
 
     python -B workshop/build/forge/forgeGHM.py --selftest

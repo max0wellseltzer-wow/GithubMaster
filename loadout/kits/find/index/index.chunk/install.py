@@ -39,7 +39,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "chunk_store.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "chunk_store.py").read_bytes())

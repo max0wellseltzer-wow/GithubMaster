@@ -56,7 +56,8 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 SELF = HERE.relative_to(ROOT).as_posix()
 PROFILE = "master" if MASTER else "project" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
-CAP = 3_000               # how much of README / the handoff is printed at startup
+START_CAP = os.environ.get("GHM_START_CAP", "")   # a workspace may print less at startup (bytes, 400 at least)
+CAP = max(400, int(START_CAP)) if START_CAP.isdigit() else 3_000   # how much of README / the handoff is printed at startup
 CLAUDE_MD_BUDGET = 2_400
 STARTUP_BUDGET = 9_000    # everything a session reads before anyone types
 HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",), "master": (),     # GithubMaster holds no handoffs
@@ -484,7 +485,7 @@ def frozen(relative: str) -> bool:
 
 def names_advice(old: str, new: str) -> str:
     return ("`" + old + " -> " + new + "` is not in " + RENAMES + ": names under loadout/, workshop/ and .claude/ "
-            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (Max must agree to the name), then retry.")
+            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (ask Max first; add it once he says yes), then retry.")
 
 
 def names_refusal(command: str, cwd=None):

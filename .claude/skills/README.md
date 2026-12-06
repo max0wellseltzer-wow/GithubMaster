@@ -16,6 +16,11 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | diagnosing-bugs | finding the cause of a bug | mattpocock/skills (MIT) |
 | tdd | test-first changes | mattpocock/skills (MIT) |
 | code-review | reviewing a diff | mattpocock/skills (MIT) |
+| deslop | stripping AI slop (stray comments, needless try/catch, `any` casts, inline imports) from a branch's diff | davila7/claude-code-templates (MIT) |
+| code-simplifier | simplifying recently changed code for clarity without changing behaviour | davila7/claude-code-templates (MIT), based on Anthropic's code-simplifier agent |
+| silent-failure-hunter | finding swallowed errors, broad catches and hidden fallbacks | anthropics/claude-plugins-official (Apache-2.0) |
+| comment-analyzer | finding wrong, stale or restating comments and docstrings | anthropics/claude-plugins-official (Apache-2.0) |
+| improve-codebase-architecture | finding shallow modules to deepen; HTML report, then grill one. Typed only: /improve-codebase-architecture | mattpocock/skills (MIT) |
 | source-labels | tagging claims as REAL / IMAGINED / FABRICATED | brain |
 | beginner-steps | click-by-click "how do I" steps | brain |
 | decision-menu | laying out decisions only Max can make | brain |
@@ -25,6 +30,14 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | leave-ready | Max is leaving a long run: get every approval now, plan the waits. Typed: /leave-ready | this repo |
 | merge-queue | merging many sessions' PRs into master one at a time; `queue_status.py` says which PR is READY | this repo |
 | triangulate | what to build beside a thing: its opposite, adjacent, perpendicular, parallel, triangulated pieces. Typed only: /triangulate | this repo |
+| steward | a PR of yours is red, conflicted or waiting: `ci_triage.py` sorts every check (never ran, red on base, external, macOS-only, Windows-only) with the next step | this repo |
+| profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
+| already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
+
+When they come up: `.claude/hooks/skill_cue.py` (UserPromptSubmit, PostToolUse Bash, PreToolUse Edit) adds one line
+pointing at steward, profile-first or already-done the moment each is needed, once per session;
+`merge_queue_nudge.py` does the same for merge-queue. The bench's `--selftests` (the gate and CI) runs every
+`.claude/hooks/*.py` and `.claude/skills/*/*.py` selftest.
 
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
 `librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
