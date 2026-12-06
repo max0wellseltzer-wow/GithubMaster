@@ -8,7 +8,7 @@ wrong for instructions; this line says which is which, per prompt.
 
     how     "how do I", "where do I go", "what do I click", "steps", "walk me through": numbered literal steps
     else    nothing (no tokens)
-    machine what hookfrom_person() knows no person typed (a closed block of a helper's report, a task notice, a
+    machine what from_person() knows no person typed (a closed block of a helper's report, a task notice, a
             wake or a system reminder; a prompt that begins as a system notice): nothing, whatever words it holds
     --start every start, /clear, resume and compaction: a step only the person can do (a website's settings, a
             secret, their own computer) goes under a "YOUR TURN" heading, as numbered literal steps
@@ -58,7 +58,6 @@ def line(prompt: str) -> str:
 
 def answer(given: dict, start: bool = False) -> str:
     off = (os.environ.get("GHM_STEPS") or "").strip().lower() == "off"
-    said = ("" if off else YOURS) if start else line(from_person(str(given.get("prompt") or "")))
     said = ("" if off else YOURS + " " + WHERE) if start else line(str(given.get("prompt") or ""))
     event = "SessionStart" if start else "UserPromptSubmit"
     return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": said}}) if said else ""
