@@ -120,6 +120,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/plugins/plugins.drift` | Install the plugin drift note (plugins_drift.py): an edit a plugin is built from says which plugin to rebuild. |  | orbit |
 | `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | full, knowing, lean, max, recall, swarm, talk |
 | `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
+| `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench |  |
 | `kits/limit/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). |  |  |
 | `kits/limit/scope/scope.path` | Install the path scope (scope_path.py): a prompt `scope: <path>` limits the session's edits to that path. |  |  |
 | `kits/limit/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |

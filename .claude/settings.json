@@ -260,7 +260,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py edit\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" edit",
             "timeout": 10
           },
           {
@@ -463,7 +463,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py bash\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" bash",
             "timeout": 10
           }
         ]
@@ -510,7 +510,7 @@
           },
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" prompt",
             "timeout": 10
           },
           {
