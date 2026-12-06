@@ -58,7 +58,7 @@ def sandbox() -> dict:
     env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
                LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_CONFIG_HOME=str(home / ".config"),
                XDG_DATA_HOME=str(home / ".local" / "share"), XDG_CACHE_HOME=str(home / ".cache"),
-               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8", PATH=bare(top / "bin"))
+               GHM_DATA=str(top / "data"), GHM_HOME=str(GHM), PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", PATH=bare(top / "bin"))
     home.mkdir()
     return {"top": top, "ws": ws, "new": top / "new", "env": env}
 
@@ -88,7 +88,18 @@ def plain(text: str, box: dict) -> str:
         for form in sorted(forms | {f.replace("\\", "\\\\") for f in forms}, key=len, reverse=True):
             text = text.replace(form, mark)          # also JSON's escaped form of a Windows path
     text = re.sub(r"\d{4}-?\d{2}-?\d{2}[-T ]?\d{2}:?\d{2}:?\d{2}", "{time}", text)
+    # the rest of a path after its placeholder is written with / (CI 2026-12-05, Windows: {sandbox}\data\backups)
+    text = re.sub(r"(\{(?:ws|new|sandbox|ghm|python)\})([^\s\"'`]*)",
+                  lambda m: m[1] + m[2].replace("\\\\", "/").replace("\\", "/"), text)
     return text.replace("\r\n", "\n")
+
+
+def snapshot(folder: Path, name: str, system: str = os.name) -> Path:
+    """The saved output of a case: <name>.windows.txt on Windows when there is one, else <name>.txt. Only for output
+    that differs by design (2026-12-05: the layout guard adds a drive-letter case on Windows, so its corpus is 37,
+    not 36); never to hide a difference nobody chose."""
+    own = folder / f"{name}.windows.txt"
+    return own if system == "nt" and own.exists() else folder / f"{name}.txt"
 
 
 def run(args: str, box: dict, door: Path = DOOR) -> str:
@@ -109,7 +120,7 @@ def sweep(folder: Path = FOLDER, keep: tuple = (), door: Path = DOOR) -> list:
     box, out = sandbox(), []
     try:
         for name, args in cases(folder / "cases.txt"):
-            now, path = run(args, box, door), folder / f"{name}.txt"
+            now, path = run(args, box, door), snapshot(folder, name)
             if "*" in keep or name in keep:
                 path.write_text(now, encoding="utf-8", newline="\n")
                 out += [f"saved {path.name}"]
@@ -149,6 +160,13 @@ def selftest() -> int:
     sweep(tmp, keep=("one",), door=door)
     seen = "\n".join(sweep(tmp, door=door))
     bad += ["update did not accept"] * ("one changed" in seen or "two changed" not in seen)
+    box = {"ws": tmp / "ws", "new": tmp / "new", "top": tmp}
+    said = plain(f'saved in {tmp}\\data\\x.zip and "{tmp}\\\\b" ok\\no', box)
+    bad += [f"windows path not written with /: {said!r}"] * (said != 'saved in {sandbox}/data/x.zip and "{sandbox}/b" ok\\no')
+    (tmp / "one.windows.txt").write_text("w", encoding="utf-8")
+    bad += ["windows snapshot not used on windows"] * (snapshot(tmp, "one", "nt").name != "one.windows.txt")
+    bad += ["windows snapshot used elsewhere"] * (snapshot(tmp, "one", "posix").name != "one.txt")
+    bad += ["missing windows snapshot not falling back"] * (snapshot(tmp, "two", "nt").name != "two.txt")
     shutil.rmtree(tmp, ignore_errors=True)
     return kit.report("SURFACE", bad)
 
