@@ -840,7 +840,7 @@
   {
    "id": "kits/limit/budget/budget.deck",
    "type": "text",
-   "text": "**budget.deck**\nbudget.deck: Deck, the CPU and RAM for many Claude sessions at once, desktop and",
+   "text": "**budget.deck**\nbudget.deck: wire a repo to Deck, Max's program that runs many Claude sessions a",
    "x": 1200,
    "y": 4590,
    "width": 300,

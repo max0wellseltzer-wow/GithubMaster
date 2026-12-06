@@ -1,22 +1,18 @@
-"""budget.deck: Deck, the CPU and RAM for many Claude sessions at once, desktop and cloud: one session holds the slot (file writes, and the deck's instructions given mid-response) while the rest read and plan; facts live in the deck, not in each context; bloated sessions are retired into fresh ones that carry only what their task needs.
+"""budget.deck: wire a repo to Deck, Max's program that runs many Claude sessions at once (desktop and cloud).
 
-Why: Max, 2026-12-05: "Deck will act as the CPU... only one Claude session can do deep work at a time. And Deck will
-rapidly switch between which is allowed and which is not... archive old sessions and start up new ones almost entirely
-for the purpose of optimizing context"; "it needs to be millisecond quick communication. A repo does not accomplish
-that"; "deck needs to operate on both desktop and cloud claude code sessions".
-Cost every session: about 1 KB at start (slot, task, the task's notes; capped at 1.5 KB of notes); then nothing read
-unless the deck speaks (a refusal, an instruction, a bloat line). Hook runs: one per prompt, per write, per tool call
-(PostToolUse, the mid-response channel), per Stop: each one Python start plus one HTTP round trip (8.5 ms in process
-on loopback, budget_deck.py --selftest, 2026-12-05).
-Measured: not measured as a bench row. Its --selftest is the proof: one slot across a desktop and a cloud session,
-the hand-over at end of turn, instructions given only to the holder mid-response, notes chosen by task, the bloat
-line once, retire/next start messages, fail open when the deck is down.
-The deck itself is a process: `python -S -B .claude/hooks/budget_deck.py serve` (budget_deck.py's docstring).
-Bloat is budget.fresh's rule (fresh_start.py), copied beside it, not rewritten.
+Deck is its own program (repo max0wellseltzer-wow/deck), not shipped here. This piece only asks it to install its
+hooks and MCP tools into a repo: `deck install <repo>`. What Deck then does (one deep-work slot, instructions given
+mid-response, bloated sessions retired into fresh ones, the library) is in Deck's README.
 
-    python -B install.py <repo>          copies budget_deck.py, fresh_start.py and hookkit.py to .claude/hooks/, wires the hooks
+Why a thin piece: Max, 2026-12-05: "it already is a program on my computer"; GithubMaster ships files and hooks,
+not programs (loadout/README.md). Measured: nothing here; Deck's own tests are its proof.
+Installing also removes the hooks of the old budget_deck.py (the deck that lived in this repo) from the repo.
+
+    python -B install.py <repo>
 """
 
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,12 +22,21 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.place(HERE.parent / "budget.fresh", repo, "fresh_start.py")
-    settings_merge.kit(HERE, repo, "budget_deck.py", {"SessionStart": "", "UserPromptSubmit": "",
-                                                      "PreToolUse": "Write|Edit|MultiEdit|NotebookEdit",
-                                                      "PostToolUse": "", "Stop": "", "SessionEnd": ""}, "--hook")
+    deck = shutil.which("deck")
+    if not deck:
+        raise SystemExit("REFUSED: budget.deck needs deck installed first: the deck program on PATH. Install it from the deck repo "
+                         "(Install-Deck.bat on Windows); see loadout/README.md.")
+    p = subprocess.run([deck, "install", str(Path(repo).resolve())], capture_output=True, text=True)
+    if p.returncode:
+        raise SystemExit(f"REFUSED: deck install said: {(p.stdout + p.stderr).strip()[-400:]}")
+    print(p.stdout.strip())
+    gone = settings_merge.unhook(repo, "budget_deck.py")
+    if gone:
+        print(f"removed {gone} hooks of the old budget_deck.py")
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        sys.exit("usage: install.py <repo>   (an existing folder; this piece has no selftest of its own)")
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("budget.deck installed")
