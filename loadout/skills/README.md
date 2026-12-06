@@ -52,7 +52,7 @@ Every idea not built yet, and its theme: `BACKLOG.md`.
 ## The forge loop (how a new skill is made here)
 
 1. `skill-dupe-check-quick` / `-deep`: does one exist already? EXISTS, EXTEND, WRAP or NEW.
-2. `skill-bet-card` / `-sealed`: the target, fixed before the build.
+2. `idea-card-write` / `skill-bet-sealed`: the target, fixed before the build.
 3. `/skill-creator`: the draft and its tests.
 4. `grade-the-grader-static` / `-run`: the tests can tell the skill from no skill.
 5. `skill-verdict-sign` / `-calibrated`: WIN, LOSS or TIE.
