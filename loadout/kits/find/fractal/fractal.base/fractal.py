@@ -649,7 +649,8 @@ def main(argv: list[str]) -> int:
     else:
         db = connect(repo)
     if not db:
-        print(f"fractal: no {OUT} here. Run: python fractal.py build")
+        first = "" if (repo / GRAPH).is_file() else "graphify update . --force   then: "
+        print(f"fractal: no {OUT} here. Run: {first}python fractal.py build")
         return 2
     print(card(db, ".") if verb == "root" else card(db, rest[0]) if verb == "open" else find(db, rest[0], budget))
     return 0
