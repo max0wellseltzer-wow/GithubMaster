@@ -591,7 +591,8 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
     if cases is None:
         cases = [line.split("|")[0].strip() for line in read("workshop/bench/surface/cases.txt").splitlines()
                  if line.strip() and not line.lstrip().startswith("#")]
-    saved = {p.stem for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
+    saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
+             for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
     out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
     out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
     out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
