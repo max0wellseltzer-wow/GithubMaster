@@ -269,6 +269,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "Stop": [
@@ -311,6 +321,15 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
             "timeout": 1800
           }
         ]
@@ -503,6 +522,15 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "timeout": 90
           }
         ]
       }

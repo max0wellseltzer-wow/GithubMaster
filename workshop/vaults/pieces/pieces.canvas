@@ -793,11 +793,20 @@
    "height": 70
   },
   {
+   "id": "kits/limit/breath/breath.ladder",
+   "type": "text",
+   "text": "**breath.ladder**\nInstall save_ladder.py: work is told, then held, at three save rungs (commit, pu",
+   "x": 1200,
+   "y": 4140,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/limit/budget/budget.bill",
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 4140,
+   "y": 4230,
    "width": 300,
    "height": 70
   },
@@ -806,7 +815,7 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 4230,
+   "y": 4320,
    "width": 300,
    "height": 70
   },
