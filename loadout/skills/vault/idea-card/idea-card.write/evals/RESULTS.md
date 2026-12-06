@@ -1,6 +1,9 @@
-# skill-bet-card: eval results
+# idea-card-write (CARD.md target): eval results
 
-Skill: `loadout/skills/forge/skill-bet/skill-bet.card/SKILL.md`
+Carried over on 2026-12-06 from skill-bet-card, which was merged into idea-card-write. The results below are
+skill-bet-card's; these cases have not been re-run against idea-card-write yet.
+
+Skill: `loadout/skills/vault/idea-card/idea-card.write/SKILL.md` (was `loadout/skills/forge/skill-bet/skill-bet.card/SKILL.md`)
 Workspace: `scratch/skill-evals/skill-bet-card/` (gitignored)
 
 ## Cases (evals/<case>/, graders in graders/)
