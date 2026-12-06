@@ -157,8 +157,9 @@ def reply(ev: dict) -> dict | None:
     key = str(ev.get("session_id") or "")
     if state.get(key) == sig:
         return None
-    state[key] = sig
-    kit.save(top, STATE, {key: sig})
+    state.pop(key, None)
+    state[key] = sig                     # keep other sessions' entries; newest last
+    kit.save(top, STATE, dict(list(state.items())[-50:]))
     out = ["Before closing, settle each: do it, or say why not / hand it to Max."]
     out += [f"- [{k}] {l}" for k, l in found]
     out += [f"- git: {n}" for n in notes]
@@ -189,6 +190,8 @@ def selftest() -> int:
     bad += ["promise not found"] * (not got or "changelog" not in got.get("reason", ""))
     bad += ["tool output was read"] * bool(got and "tool output" in got.get("reason", ""))
     bad += ["second Stop blocked again"] * (run(promise) is not None)
+    run([row("assistant", "I will add the tests next.")], sid="s8")
+    bad += ["other session reset state"] * (run(promise) is not None)
     bad += ["blocked a turn already sent back"] * (run(promise, sid="s2", stop_hook_active=True) is not None)
     done = promise[:2] + [row("assistant", "The changelog update for the parser is done and pushed.")]
     bad += ["done promise kept"] * (run(done, sid="s3") is not None)
