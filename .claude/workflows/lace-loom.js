@@ -324,7 +324,22 @@ const LAWS = `LACE LAWS (each was paid for by a defect an attacker found in an e
    (a test for one option letter that also matched a letter inside another option's value; a body's closing
    line taken more loosely than the shell takes it). What still differs is read line by line and sorted into
    the rig's own effects, forms the docstring lists, and faults. A reducer that prints a cut-off command hides
-   the cause: print the whole command.`
+   the cause: print the whole command.
+   (ao) A piece is placed where the calls are. Before it is built, count the share of the session's account its
+   hook event can touch. The lace's three pieces sit on the prompt, and a prompt came before 43 of 2,737 calls
+   of the session that built them: 1.6%. The start load was 34% of all context sent.
+   (ap) An account is weighed before anything is advised on it. Counted in tokens, compacting at 200,000 sent 63%
+   of the context. Weighed by price (read 0.1, write 2, output 5), with the summary and the cache rewrite charged,
+   it cost 82%. What a token costs is what it pays to enter plus what it pays for every call it stays.
+   (aq) A piece is shown live in the session it is for, by a probe, before any saving is claimed for it. No hook
+   of the house ran in the three-day session that built the lace: the setup's preset step had failed. The alarm
+   for that failure was a hook the failed step would have installed. An alarm is never installed by the thing
+   it watches.
+   (ar) A hunt's yield is counted on real lines. Round 18's fixes changed the shell reader's answer on 16.6% of
+   6,731 real commands, round 19's on 0.7%. Under 1%, stop hunting that reader and let use find the rest.
+   (as) A selftest collects its failures and goes on; one test that raises hid every failure gathered before it.
+   A test is read once for each system it will run on: Windows refuses an environment variable over 32,767
+   characters and gives every path a drive, and both were found by the first run there.`
 
 const CENSUS = {
   type: 'object',
