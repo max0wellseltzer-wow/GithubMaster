@@ -5,7 +5,7 @@ description: Finds one of Max's ~2,500 custom skills (kept in skill-library/, no
 
 # Librarian
 
-The custom skills live in brain's `skill-library/<name>/SKILL.md` (cloud: start the session with the brain repo too). Claude Code doesn't load them, so
+The custom skills live in `workshop/archived/brain/skill-library/<name>/SKILL.md` (brain was archived into this repo; `SKILL_LIBRARY` overrides). Claude Code doesn't load them, so
 they cost no tokens until one is read.
 
 1. `python .claude/skills/librarian/find.py <task words>` prints the best matches as

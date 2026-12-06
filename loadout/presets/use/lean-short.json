@@ -60,7 +60,7 @@
     "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
     "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
     "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
-    "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
+    "6. Skills aren't listed: `python3 .claude/skills/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
     "7. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [
