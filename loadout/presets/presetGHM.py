@@ -52,7 +52,10 @@ CHECK_SET = ["claims.tests", "claims.files", "review.diff",
              "cache.handoff", "guide.whyline", "tests.near", "deep.check",
              # 2026-12-02: lean-talk, the one preset holding it, went to the archive; a prompt asking how still
              # gets numbered steps, and what only the person can do goes under YOUR TURN
-             "caveman.steps"]
+             "caveman.steps",
+             # 2026-12-05: the conductor reads the savers' footprints and says once per reply what they saved (a
+             # line to the owner, none to the model); it is last in sure-quality's pieces
+             "budget.conductor"]
 
 def preset_path(name: str) -> Path:
     """`lean-long` -> loadout/presets/use/lean-long.json. Presets sit in use/ (ways of working) and experiments/<family>/

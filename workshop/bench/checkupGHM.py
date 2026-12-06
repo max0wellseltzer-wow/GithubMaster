@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 31 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 32 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -10,6 +10,7 @@ seconds), so it can run at every session start. Each check is one function that 
           windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
+  Surface contract: CONTRACT.md has a row for every ghm command and every surface case, and each case its snapshot
 What each one means is the docstring of its function.
 """
 
@@ -74,7 +75,7 @@ def nodes(path: Path) -> list:
 
 
 def start(args: tuple) -> subprocess.Popen:
-    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE,
+    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
 
 
@@ -88,7 +89,7 @@ def ask() -> None:
 def git(*args: str) -> str:
     """git's answer in GithubMaster, from the process faults() started early when it did."""
     run = RUNNING.pop(args, None) or start(args)
-    return run.communicate()[0]
+    return run.communicate(timeout=300)[0]     # git answering a local question; one that waits fails loudly
 
 
 def read(name: str) -> str:
@@ -420,7 +421,8 @@ def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
     # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
-    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL, timeout=120)
     common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
     common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
@@ -548,6 +550,40 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every surface
+    case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
+    The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
+    text = read("CONTRACT.md") if text is None else text
+    if not text:
+        return ["CONTRACT.md is missing: the outside of ghm has no page"]
+    door = (ast.get_docstring(ast.parse(read("loadout/ghmGHM.py"))) or "") if door is None else door
+    verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
+             for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
+    folder = GM / "workshop" / "bench" / "surface"
+    if cases is None:
+        cases = [line.split("|")[0].strip() for line in read("workshop/bench/surface/cases.txt").splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+    saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
+             for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
+    out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
+    out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
+    out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
+    out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
+    return out
+
+
+def contract_selftest() -> bool:
+    """A true page passes; a command with no row, a case with no row, a case with no snapshot and a stray snapshot
+    are each a fault."""
+    door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
+    return (contract(page, door, ["01-x"], {"01-x"}) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}))
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set()))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"})))
+
+
 def constitution_selftest() -> bool:
     """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
     good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
@@ -561,7 +597,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution, windows]
+          paths, retired, tables, generated, constitution, windows, contract]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
