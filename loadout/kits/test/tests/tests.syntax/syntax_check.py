@@ -104,7 +104,7 @@ def selftest() -> int:
         bad += ["System32's WSL bash was used"] * (program_for("bash") != "")
         shutil.which = lambda n: (r"C:\Windows\System32\bash.exe" if n == "bash"
                                   else str(git_home / "cmd" / "git.exe") if n == "git" else None)
-        bad += ["Git for Windows' bash was not found next to git"] * (program_for("bash") != str(git_home / "bin" / "bash.exe"))
+        bad += ["Git for Windows' bash was not found next to git"] * (program_for("bash") != str((git_home / "bin" / "bash.exe").resolve()))
     finally:
         shutil.which = real
     if program_for("bash"):

@@ -347,7 +347,7 @@ def pages(only: str | None = None, say=print) -> dict:
 
 
 PRIVATE = [(re.compile(r"\bMax's\b"), "the owner's"), (re.compile(r"\bMax\b"), "the owner")]
-SECRET = re.compile(r"max0wellseltzer@|[A-Za-z]:[/\\]Users[/\\]\w{2,}|[A-Za-z]:[/\\]GithubMaster", re.I)   # C:\\Users\\x: an example
+SECRET = re.compile(r"[\w.+-]+@gmail\.com|[A-Za-z]:[/\\]Users[/\\]\w{2,}|[A-Za-z]:[/\\]GithubMaster", re.I)   # C:\\Users\\x: an example
 
 
 EVENT = {"PreToolUse": "before a tool", "PostToolUse": "after a tool", "PostToolUseFailure": "after a failed tool",

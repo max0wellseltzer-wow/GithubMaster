@@ -3,6 +3,8 @@
 Pieces that set up a workspace for Claude sessions, and the bench that proves they stack.
 A workspace is a folder Claude sessions work in. A piece adds one thing to it: a guard, a check or a tool.
 
+Slim version (make and apply workflows, presets, stacks; no bench, no checks): the repo max0wellseltzer-wow/githubmaster-pocket.
+
 ## Install on any computer
 
 One line installs `ghm`, GithubMaster's one command, with what it needs (git, uv, python). Safe to run again.
@@ -26,9 +28,16 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | GithubMaster and every workspace made current | `ghm update` |
 | GithubMaster out of a workspace (shows what first) | `ghm uninstall <folder>` |
 | the dashboard in a browser or on a phone | `ghm serve` (`--lan` for a phone) |
+| buttons instead of commands: press one and its steps run in order | `ghm serve`, then the Buttons page; in a terminal `ghm chain list` and `ghm chain run <name> <folder>` |
+| every clinician on a workspace in one go | `ghm clinic <folder>` |
+| a button made from one plain sentence | `ghm compile "Friday check: check health, then what did I spend" --save` |
+| a button run at every session start in a workspace | `ghm chain on <name> <folder>` (`off` stops it, and takes the start hook out with the last one) |
+| a button run on every workspace this PC tracks | `ghm chain run <name> --all` |
+| a button as one sentence, to copy to another PC | `ghm chain show <name>`, then there `ghm compile "<that sentence>" --save` |
+| a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
-Every `ghm` command and what it does: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
+Every `ghm` command, what goes in and what comes out: `CONTRACT.md` (proven by `workshop/bench/surfaceGHM.py`). The code: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
 Claude Code plugin): `apps/README.md`. The commands below run the same tools from a clone of this folder.
 
 ## Do this first
@@ -42,7 +51,7 @@ Every command is run from this folder.
 | a project with its docs, tests and data folders laid out | `python loadout/starts/project/project.base/new_project.py <folder> --purpose "<one sentence>"` |
 | more pieces on a workspace that exists | `python loadout/applyGHM.py <repo> <stack>` |
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
-| to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
+| to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | all at once: `ghm clinic <repo>`; one at a time, the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
 | a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
 
@@ -64,6 +73,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
+| `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
 
@@ -84,7 +94,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `.github/workflows/` | CI on Windows, macOS and Linux, and the release that builds every download |
 | `config/` | GithubMaster's own check list and allowed twins. Max's; sessions cannot edit them |
 | `.githooks/`, `.claude/settings.json` | GithubMaster guarding itself (last section) |
-| `.claude/workflows/` | saved Workflow-tool scripts. `githubmaster` designs new workflows from a ramble (plan first, then written, linted, dry-run and stranger-tested); `ramble-forge` turns a ramble into one piece; `branch-sieve` (githubmaster's first design) reviews a branch against the house rules before a PR |
+| `.claude/workflows/` | saved Workflow-tool scripts. `githubmaster` designs new workflows from a ramble (plan first, then written, linted, dry-run and stranger-tested); `ramble-forge` turns a ramble into one piece; `branch-sieve` (githubmaster's first design) reviews a branch against the house rules before a PR. The Workflow tool is denied in this repo since 2026-12-04 (it was 44,473 bytes of every cloud session's start), so none of these runs until `python loadout/kits/limit/tools/tools.lean/install.py . --keep Workflow` is run and a new session is started; taking its line out of `config/tools-kept.txt` and running the piece again cuts it back |
 | `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
@@ -99,9 +109,11 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | Tool | What it does |
 |---|---|
 | `loadout/ghmGHM.py` | `ghm`, the one command: a door into every tool below, the same on every system; also the dashboard server and JSON API the apps use |
+| `loadout/chainGHM.py` | the buttons: a chain is a named list of ghm commands run in order (`ghm chain`), kept per PC and held to a fence of commands; also `ghm clinic` (every clinician in one go), `ghm compile` (a sentence into a button), `ghm console` (a prompt), and the start hook of `chain.start` |
 | `loadout/applyGHM.py` | the way in: run alone it is the guide. Installs a stack in a workspace, or brings one up to date |
 | `loadout/doctorGHM.py` | says whether a workspace's pieces are present, current and running |
-| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch), one needle each |
+| `loadout/acupuncturistGHM.py` | the clinic: where work and usage flow is blocked (git midway, unpushed commits, a swollen start load, scratch, and the last session's pulse), one needle each |
+| `loadout/pulseGHM.py` | the clinic: the pulse the acupuncturist reads: where the last session spent more than this workspace usually does (`ghm pulse`) |
 | `loadout/pharmacistGHM.py` | the clinic: Python imports no manifest declares, declared packages nothing imports, pins vs installed |
 | `loadout/optometristGHM.py` | the clinic: files Read and Grep see badly (too tall, too wide, minified, generated, binary, mixed line endings) |
 | `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash |
@@ -118,15 +130,19 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, what a session cost at its start and at its largest, cold resumes, goals, stubs, helpers, and a scoreboard; `--anatomy` says where one session's context came from (which tools, which hooks, what a restart delivered again). On command; writes nothing |
 | `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `workshop/bench/benchGHM.py` | proves every pair of pieces and every stack, and measures what a stack costs |
+| `workshop/bench/yieldGHM.py` | the multiplier: for a kind of task, the preset and model with the most RIGHT answers per dollar and how many times a bare session (`pick "<task>"`); which workflow phases may run on a cheaper model (`workflows`, `--apply`). Reads usage.txt; writes nothing without `--apply` |
 | `workshop/bench/evolveGHM.py` | the loop that improves a piece: write a bet (what failed, why, the fix, which questions it fixes and risks) before the edit; the next bench run settles it as EFFECTIVE, PARTLY, MIXED, HARMFUL or NO EFFECT and says keep or roll back. Bets in `workshop/bench/changes.txt` |
 | `workshop/bench/seriesGHM.py` | runs an exam series (N runs per arm) that survives restarts: each launch counts the finished runs in exams.txt and runs the arm with the fewest; relaunch it after a container restart. `--grade` grades the series by code and says VERDICT or NO VERDICT YET |
-| `workshop/bench/checkupGHM.py` | 30 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/retireGHM.py` | the pieces the bench's `--rent` calls COSTS, each with the presets and stacks that name it and the lines that would take it out; prints, never edits or runs |
+| `workshop/bench/stampGHM.py` | `stamp <preset>` prints the `pieces_sha:` line a research page that prints a verdict carries; `check` says whether each stamp is still CURRENT, and lists verdict pages with none |
+| `workshop/bench/heardGHM.py` | whether each correction in `loadout/practices/README.md` reached code: reads its sidecar `holders.txt`, faults a holder that is gone, lists the rows that are words only |
+| `workshop/bench/checkupGHM.py` | 32 checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
 ## The law and the next run
 
-`CONSTITUTION.md` writes down what GithubMaster holds true, 17 articles, each with the file and name in the code that
+`CONSTITUTION.md` writes down what GithubMaster holds true, 18 articles, each with the file and name in the code that
 holds it. The checkup's 30th check reads it: a holder renamed or deleted, an article with none, or a false tally is a
 fault. `workshop/bench/nextGHM.py` reads usage.txt and says which bench run to buy next: per exam sheet, the leader,
 how sure, the risk of stopping now, which verdicts rest on pieces changed since, and the runs worth most per dollar.
@@ -180,6 +196,7 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
+| the default (Max, 2026-11-29): everyday work, quality tripled at lean-long's usage | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
@@ -267,33 +284,6 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | ties | what GithubMaster needs outside its own folder: programs and paths |
 | GHM | ends the name of a tool that belongs to GithubMaster itself |
 
-## No second copy, no rebuild
-
-| Piece | When | Stops |
-|---|---|---|
-| `starts/*` | making a workspace | a workspace that is a version of the folder beside it (`autotrade.2` beside `Autotrade`) |
-| `guards/dupes/dupes.graph` | before a write | a versioned or reordered file, folder, function or class; a specific name that exists elsewhere. Names the existing files a new file shares words with |
-| `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
-| `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
-| `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
-| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
-
-A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
-or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not
-there until Max creates it for a first rebuild; while it is missing, every start refuses one.
-Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
-
-## A program that runs commands for a session
-
-herdr-core's `hc` runs any command in a terminal of its own. No deny or ask rule matches a command that
-starts with `hc`, and no write guard sees what it writes: on 2026-11-18 `hc exec git commit` committed in a
-workspace that asks before every commit, and `hc keys` reached a helper's permission prompt.
-`guards/herdr/herdr.verbs` lets a session look, start a Claude helper at the root of its own workspace or
-of one of its worktrees, and drive the helpers it started. Everything else through `hc` is refused, and so
-is a command that names `hc` anywhere but in a search or a message; Max is shown the refusal.
-Not caught: a variable or alias that holds the name, a copy of the program under another name, a script
-file that calls `hc`, the API pipe itself.
-
 ## Kept on by hooks, not by anyone's memory
 
 A tool that somebody has to remember to run is a tool that is off. Each kit keeps itself on at session start:
@@ -308,113 +298,17 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 
 Every hook an installer writes is allowed 1800 seconds, three times Claude Code's own limit (`settings_merge.LIMIT`).
 
-## Walls in time, not only in space
+## Deeper sections (read only when it is your task)
 
-The guards above decide where files go and what may run. Two kits give a session edges in time, after Cal
-Newport's Deep Work (one task per block, a shutdown ritual) and what models measurably do with crowded context
-(`workshop/vaults/sources/research/2026-11-20_deep-work-for-ai-workflows/REPORT.md`). Neither calls a model or refuses anything.
+They live in `workshop/maps/DEEPER.md`:
 
-| Kit | What it does |
-|---|---|
-| `goal.line` | a message starting `goal: <one line> \| done: <command>` fences the session: said back once, said again after a compaction, kept by the summary. A second goal in one session is named as one |
-| `shutdown.stub` | at session end and at `/clear`, writes facts to resume from (goal, commits, uncommitted files, the last reply's OPEN lines) into the checkout's git folder; the next fresh session is shown it once |
-| `shutdown.stub+ask` | the same, and at Stop sends a session back once when it leaves files uncommitted and its last reply has no RESULT / FILES / OPEN / Next line, so the stub carries the session's own words on what is left |
-
-`goal.line` and `shutdown.stub` are in `full` (so in `knowing`) and in `rhythm`: Max's ruling, 2026-11-20, said again 2026-11-27.
-The report's five session types are presets in `loadout/presets/experiments/rhythm/`: `plan`, `deep`, `batch`, `review`, `away`.
-All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
-and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
-(`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row.
-`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into a `briefs.json` in the workspace's `.claude/`
-and runs them from one hook, stable text first, under one byte budget, and on a resume shows only the parts that
-changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, under the 9 KB budget); a resume
-2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
-settings.json, so `install.py <repo> --undo` puts them all back; put it last in a stack. In no stack yet. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
-
-## The doctor
-
-Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
-
-    python loadout/doctorGHM.py <repo> [<repo> ...]   # each piece: present, current, running? One line per fault
-    python loadout/doctorGHM.py --ties                # what GithubMaster needs outside its own folder, and whether it is there
-
-`checks/doctor/doctor.base` runs it at every session start of a workspace, silent unless there is a fault.
-A fault is told once: to the first session that starts or resumes after it appears, with the order to tell
-the owner. The next sessions get one line that says faults are known and how to list them, a resumed
-session nothing, and a fault still there a day later is told again, once.
-At a session start it also mends two things it can mend safely: a hook copy git does not track that is older
-than GithubMaster's is put back, and a hook the local settings file (`settings.local.json`, never in git) runs that `.claude/settings.json` already
-runs (a twin: both run, every time) is taken out, the old file kept as `settings.local.json.bak`.
-GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
-and every outside path it names. A workspace it set up keeps working without it; only updating one, and
-the doctor itself, need GithubMaster.
-
-## The clinic
-
-The doctor asks one question: are the pieces working? Eight colleagues ask the others. Each reads only, prints
-nothing when all is well, writes each finding as `<point>  <what>  needle: <the smallest command that fixes it>`,
-and has a `--selftest`. Those marked start have a piece in `loadout/checks/<name>/<name>.base` that runs them at
-every session start (`--start`), where a finding is told once a day.
-
-| Clinician | Examines | When |
-|---|---|---|
-| acupuncturist | flow: a stale index.lock, git midway, a detached HEAD, commits on no remote, stashes, untracked bulk, CLAUDE.md and rules over budget, a start load that swelled, scratch | start |
-| coroner | the last session here: cut mid-action, a usage limit, failing calls, a question left unanswered, edits left uncommitted | start |
-| somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
-| pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
-| optometrist | eyesight: what Read and Grep see badly | on demand |
-| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
-| allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
-| pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
-
-    python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
-    python loadout/<clinician>GHM.py --selftest
-
-## Two sessions on one project
-
-Two sessions writing in one folder overwrite each other. Give each its own git worktree: a second
-folder on its own branch that shares the repo's history. `claude -w <name>` in the repo starts a
-session in a new one; the desktop app does the same when a session is started in a worktree. Merge
-the branch when the work is done.
-
-Claude Code runs a worktree's session with the main checkout's hooks and names the worktree only in
-what it hands a hook (`cwd`). So every hook that judges or reads the workspace turns to the checkout
-that holds the file, or the session's folder: the worktree's own files are what is guarded, checked,
-mapped and summed up, each worktree keeps its own guard state, and no session is sent back for what
-another left in the main checkout. `benchGHM.py --worktree` asks every hook the same things in a
-checkout and in a worktree of it and fails when one answers differently; the checkup names a hook file
-that never turns. A hook that serves the repository and not one checkout is listed with its reason in
-`workshop/bench/checkupGHM.py` (`PROJECT`).
-
-The doctor says so at session start: a new session in a folder that already holds uncommitted work is told
-the work may be another session's, and to start in a worktree instead. It is told, not stopped.
-
-GithubMaster holds itself to this without a lock, because a lock goes stale: its layout guard refuses a
-session's edit to any file git tracks in the main folder, and answers with the commands for a worktree.
-
-## Proof
-
-    python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
-    python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
-    python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
-    python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
-    python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
-                                                   # repo's memory; its own code grades them; a line in exams.txt
-    python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
-                                                   # the usage harness: the same questions with no preset and with
-                                                   # each preset, hooks on; every measure per question in usage.txt
-                                                   # `--arm <preset>~<piece>`: the preset without that piece
-    python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
-    python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
-                                                   # piece was tried on together, by exact relabelling. No session, no tokens
-    python workshop/bench/benchGHM.py --startload <repo>   # what a session there carries before anyone types, by part
-    python workshop/bench/benchGHM.py --hindsight [N]  # every tool call in this PC's transcripts (the newest N) asked again
-                                                   # of the hooks that can answer it: what each would have replaced,
-                                                   # kept out of the context and refused. No session, no tokens
-    python workshop/bench/benchGHM.py --meter <repo>   # each hook a real workspace has, timed on its own; prints only
-
-Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
-line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.
+- No second copy, no rebuild
+- A program that runs commands for a session
+- Walls in time, not only in space
+- The doctor
+- The clinic
+- Two sessions on one project
+- Proof
 
 ## GithubMaster guards itself
 

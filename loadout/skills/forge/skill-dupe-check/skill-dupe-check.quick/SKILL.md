@@ -47,6 +47,6 @@ next:     <exact next step>
 
 - **EXISTS**: a skill does this job. Next step: use it by name. Do not make a new one.
 - **EXTEND**: a skill does most of it. Next step: add a section or a variant to that skill.
-- **NEW**: nothing close. Next step: go on to skill-creator (or `skill-bet-card` first).
+- **NEW**: nothing close. Next step: go on to skill-creator (or `idea-card-write` first).
 
 When two hits tie, name both and let the user choose. Never say NEW without having run steps 2 and 3.
