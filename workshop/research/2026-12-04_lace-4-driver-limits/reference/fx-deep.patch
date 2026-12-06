@@ -1,0 +1,11 @@
+--- a/ledger/rates.py
++++ b/ledger/rates.py
+@@ -8,7 +8,7 @@
+     if base == quote:
+         return ONE
+     entries = table.get((base, quote), [])
+-    dated = [(eff, ppm) for eff, ppm in entries if eff < day]
++    dated = [(eff, ppm) for eff, ppm in entries if eff <= day]
+     if not dated:
+         raise LookupError(f"no {base}/{quote} rate for {day}")
+     return max(dated)[1]

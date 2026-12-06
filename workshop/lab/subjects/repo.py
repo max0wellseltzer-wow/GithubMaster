@@ -36,7 +36,7 @@ def make(spec: str, into: Path) -> Path:
         git("-c", "user.name=lab", "-c", "user.email=lab@localhost", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
             "-c", "core.safecrlf=false", "commit", "--no-verify", "-qm", "lab copy", cwd=into)
         return into
-    git("clone", "-q", "--template=", "--no-hardlinks", str(local.resolve()) if local.is_dir() else source, str(into))
+    git("clone", "-q", "--template=", "--no-hardlinks", "-c", "core.longpaths=true", str(local.resolve()) if local.is_dir() else source, str(into))
     if rev:
         try:
             git("checkout", "-q", rev, cwd=into)

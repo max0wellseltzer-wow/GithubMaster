@@ -43,14 +43,32 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 1500
+   "height": 1950
+  },
+  {
+   "id": "checks/acupuncturist/acupuncturist.base",
+   "type": "text",
+   "text": "**acupuncturist.base**\nInstall the acupuncturist at session start: a workspace says for itself where it",
+   "x": 400,
+   "y": 0,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "checks/chain/chain.start",
+   "type": "text",
+   "text": "**chain.start**\nInstall the buttons' start hook: a workspace's start buttons (`ghm chain on <nam",
+   "x": 400,
+   "y": 90,
+   "width": 300,
+   "height": 70
   },
   {
    "id": "checks/claims/claims.answers",
    "type": "text",
    "text": "**claims.answers**\nInstall the answer check (claims_answers.py): a question the owner asked this tu",
    "x": 400,
-   "y": 0,
+   "y": 180,
    "width": 300,
    "height": 70
   },
@@ -59,7 +77,7 @@
    "type": "text",
    "text": "**claims.files**\nInstall the file-claim check (claims_files.py): \"I created `x`\" is not said abou",
    "x": 400,
-   "y": 90,
+   "y": 270,
    "width": 300,
    "height": 70
   },
@@ -68,7 +86,7 @@
    "type": "text",
    "text": "**claims.tests**\nInstall the test-claim check (claims_tests.py): \"tests pass\" is not said without",
    "x": 400,
-   "y": 180,
+   "y": 360,
    "width": 300,
    "height": 70
   },
@@ -77,7 +95,16 @@
    "type": "text",
    "text": "**conflict.markers**\nInstall the conflict-marker check (conflict_markers.py): no merge-conflict marke",
    "x": 400,
-   "y": 270,
+   "y": 450,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "checks/coroner/coroner.base",
+   "type": "text",
+   "text": "**coroner.base**\nInstall the coroner at session start: a new session is told how the last one her",
+   "x": 400,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -86,7 +113,7 @@
    "type": "text",
    "text": "**docs.commands**\nInstall the docs command check (docs_commands.py): a command written in a .md fi",
    "x": 400,
-   "y": 360,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -95,7 +122,7 @@
    "type": "text",
    "text": "**doctor.base**\nInstall the doctor at session start: a workspace says for itself when one of its",
    "x": 400,
-   "y": 450,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -104,7 +131,7 @@
    "type": "text",
    "text": "**dupes.clones**\nInstall the duplicate check (dupes_check.py): a session cannot end with somethin",
    "x": 400,
-   "y": 540,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -113,7 +140,7 @@
    "type": "text",
    "text": "**dupes.hooks**\ndupes.hooks: nothing to install into a repo's settings; run the check.",
    "x": 400,
-   "y": 630,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -122,7 +149,7 @@
    "type": "text",
    "text": "**gate.base**\nInstall the gate (check_gate.py): the commands in config/checks.txt must pass be",
    "x": 400,
-   "y": 720,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -131,7 +158,16 @@
    "type": "text",
    "text": "**logs.append**\nInstall the append-only check (append_check.py): a listed file never loses a lin",
    "x": 400,
-   "y": 810,
+   "y": 1080,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "checks/pharmacist/pharmacist.base",
+   "type": "text",
+   "text": "**pharmacist.base**\nInstall the pharmacist at session start: a Python workspace says for itself wher",
+   "x": 400,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -140,7 +176,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 900,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -149,7 +185,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 990,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -158,7 +194,16 @@
    "type": "text",
    "text": "**review.diff**\nInstall the diff review check (review_diff.py): 20 or more lines written since t",
    "x": 400,
-   "y": 1080,
+   "y": 1440,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "checks/somnologist/somnologist.base",
+   "type": "text",
+   "text": "**somnologist.base**\nInstall the somnologist at session start: a workspace says for itself what fell ",
+   "x": 400,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -167,7 +212,7 @@
    "type": "text",
    "text": "**sweep.hookfiles**\nInstall the hook-file sweep (sweep_hookfiles.py): files hooks write under .claud",
    "x": 400,
-   "y": 1170,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -176,7 +221,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 1260,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -185,7 +230,7 @@
    "type": "text",
    "text": "**sweep.pycache**\nInstall the pycache sweep (sweep_pycache.py): after a command runs Python, the _",
    "x": 400,
-   "y": 1350,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
@@ -196,7 +241,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 1140
+   "height": 1320
   },
   {
    "id": "guards/bigwrite/bigwrite.cap",
@@ -271,11 +316,20 @@
    "height": 70
   },
   {
+   "id": "guards/mainpush/mainpush.githook",
+   "type": "text",
+   "text": "**mainpush.githook**\nmainpush.githook: refuse a push to main or master as a plain git pre-push hook, ",
+   "x": 800,
+   "y": 720,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "guards/mainpush/mainpush.refuse",
    "type": "text",
    "text": "**mainpush.refuse**\nInstall the main-push guard (mainpush_refuse.py): `git push` to main or master i",
    "x": 800,
-   "y": 720,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -284,7 +338,7 @@
    "type": "text",
    "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -293,7 +347,16 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 900,
+   "y": 990,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "guards/secrets/secrets.githook",
+   "type": "text",
+   "text": "**secrets.githook**\nsecrets.githook: refuse a commit whose staged lines hold a private key or a clou",
+   "x": 800,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -302,7 +365,7 @@
    "type": "text",
    "text": "**secrets.write**\nInstall the secret-write guard (secrets_write.py): a file edit that would put a ",
    "x": 800,
-   "y": 990,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -313,7 +376,7 @@
    "x": 1180,
    "y": -60,
    "width": 340,
-   "height": 16890
+   "height": 17520
   },
   {
    "id": "kits/find/coupling/coupling.git",
@@ -352,11 +415,20 @@
    "height": 70
   },
   {
+   "id": "kits/find/fractal/fractal.bench",
+   "type": "text",
+   "text": "**fractal.bench**\nfractal.bench: measures fractal.py find against grep -rn on ten fixed questions:",
+   "x": 1200,
+   "y": 360,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/find/fractal/fractal.herdr",
    "type": "text",
    "text": "**fractal.herdr**\nLet a lead hand one subtree of the fractal to a herdr helper and read one card b",
    "x": 1200,
-   "y": 360,
+   "y": 450,
    "width": 300,
    "height": 70
   },
@@ -365,7 +437,7 @@
    "type": "text",
    "text": "**fractal.obsidian**\nShow the fractal in the workspace's Obsidian vault: notes for its folders and gr",
    "x": 1200,
-   "y": 450,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -374,7 +446,7 @@
    "type": "text",
    "text": "**fractal.rules**\nPut each top folder's card in front of a session when it first touches a file th",
    "x": 1200,
-   "y": 540,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -383,7 +455,7 @@
    "type": "text",
    "text": "**graphify.base**\nGive a repo graphify: the code graph, kept true by hooks so nobody runs graphify",
    "x": 1200,
-   "y": 630,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -392,7 +464,7 @@
    "type": "text",
    "text": "**graphify.base+map**\ngraphify.base, plus a map of what already exists printed at every session start.",
    "x": 1200,
-   "y": 720,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -401,7 +473,7 @@
    "type": "text",
    "text": "**graphify.base+repos**\ngraphify.base, plus one graph across repos: a session is told when another repo ",
    "x": 1200,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -410,7 +482,7 @@
    "type": "text",
    "text": "**graphify.cloud**\ngraphify.cloud: graphify's MCP server (query_graph, get_neighbors, ...) working ",
    "x": 1200,
-   "y": 900,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -419,7 +491,7 @@
    "type": "text",
    "text": "**graphify.nomcp**\nKeep graphify's code graph and the hooks that keep it true, but take its MCP ser",
    "x": 1200,
-   "y": 990,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -428,7 +500,7 @@
    "type": "text",
    "text": "**gravity.fanin**\nInstall gravity_fanin.py: ranks code files by how many other files import them.",
    "x": 1200,
-   "y": 1080,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -437,7 +509,7 @@
    "type": "text",
    "text": "**index.bloom**\nCount how much of what tools give a session it was already given: a Bloom filter",
    "x": 1200,
-   "y": 1170,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -446,7 +518,7 @@
    "type": "text",
    "text": "**index.chunk**\nStore a text once by content: cuts chosen by the content, each chunk kept once u",
    "x": 1200,
-   "y": 1260,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -455,7 +527,7 @@
    "type": "text",
    "text": "**index.cold**\nFolders no commit has touched in a year, kept out of a session's Glob and Grep t",
    "x": 1200,
-   "y": 1350,
+   "y": 1440,
    "width": 300,
    "height": 70
   },
@@ -464,7 +536,7 @@
    "type": "text",
    "text": "**index.count**\nCount a text's real tokens, as the model's own side counts them; estimate only w",
    "x": 1200,
-   "y": 1440,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -473,7 +545,7 @@
    "type": "text",
    "text": "**index.defs**\nA map of the definitions most referred to, cut to a token budget: what code is u",
    "x": 1200,
-   "y": 1530,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -482,7 +554,7 @@
    "type": "text",
    "text": "**index.hash**\nSay which files changed since a named job last digested them, from content hashe",
    "x": 1200,
-   "y": 1620,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -491,7 +563,7 @@
    "type": "text",
    "text": "**index.sessions**\nWhere did a past session see that line? A trigram index over kept transcripts, f",
    "x": 1200,
-   "y": 1710,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
@@ -500,7 +572,7 @@
    "type": "text",
    "text": "**index.trigram**\nA trigram index of the workspace: \"which files hold this word\" answered as a few",
    "x": 1200,
-   "y": 1800,
+   "y": 1890,
    "width": 300,
    "height": 70
   },
@@ -509,7 +581,7 @@
    "type": "text",
    "text": "**orphans.unref**\nInstall orphans_unref.py: lists tracked code and notes that no other tracked fil",
    "x": 1200,
-   "y": 1890,
+   "y": 1980,
    "width": 300,
    "height": 70
   },
@@ -518,7 +590,7 @@
    "type": "text",
    "text": "**reads.fence**\nDeny reads of what no session should spend context on: virtual environments, ins",
    "x": 1200,
-   "y": 1980,
+   "y": 2070,
    "width": 300,
    "height": 70
   },
@@ -527,7 +599,7 @@
    "type": "text",
    "text": "**reads.once**\nA file read again, unchanged, in the same context: one line instead of the whole",
    "x": 1200,
-   "y": 2070,
+   "y": 2160,
    "width": 300,
    "height": 70
   },
@@ -536,7 +608,7 @@
    "type": "text",
    "text": "**reads.outline**\nA whole read of a big file (over 400 lines) is answered with its outline and lin",
    "x": 1200,
-   "y": 2160,
+   "y": 2250,
    "width": 300,
    "height": 70
   },
@@ -545,7 +617,7 @@
    "type": "text",
    "text": "**reads.search**\nA Glob or Grep asked again, with the same answer, in the same context: one line ",
    "x": 1200,
-   "y": 2250,
+   "y": 2340,
    "width": 300,
    "height": 70
   },
@@ -554,7 +626,7 @@
    "type": "text",
    "text": "**recall.absent**\nNegative space: what sessions searched for here and did not find, told to the ne",
    "x": 1200,
-   "y": 2340,
+   "y": 2430,
    "width": 300,
    "height": 70
   },
@@ -563,7 +635,7 @@
    "type": "text",
    "text": "**recall.again**\nAsked before: a session whose first prompt an earlier session here already answe",
    "x": 1200,
-   "y": 2430,
+   "y": 2520,
    "width": 300,
    "height": 70
   },
@@ -572,7 +644,7 @@
    "type": "text",
    "text": "**recall.exam**\nrecall.exam: Prints WIN, LOSS or TIE for two recall arms from the bench's --pair",
    "x": 1200,
-   "y": 2520,
+   "y": 2610,
    "width": 300,
    "height": 70
   },
@@ -581,7 +653,7 @@
    "type": "text",
    "text": "**recall.focus**\nEach prompt gets the few memory passages that match it, verbatim, added after it",
    "x": 1200,
-   "y": 2610,
+   "y": 2700,
    "width": 300,
    "height": 70
   },
@@ -590,7 +662,7 @@
    "type": "text",
    "text": "**recall.ledger**\nAfter a compaction or a /clear, tell the session which files it already read and",
    "x": 1200,
-   "y": 2700,
+   "y": 2790,
    "width": 300,
    "height": 70
   },
@@ -599,7 +671,7 @@
    "type": "text",
    "text": "**recall.situate**\nrecall.focus with situated sections: each section is ranked with the line that s",
    "x": 1200,
-   "y": 2790,
+   "y": 2880,
    "width": 300,
    "height": 70
   },
@@ -608,7 +680,7 @@
    "type": "text",
    "text": "**recall.sugram**\nrecall.focus over notes kept short: a section is ranked with the definitions of ",
    "x": 1200,
-   "y": 2880,
+   "y": 2970,
    "width": 300,
    "height": 70
   },
@@ -617,7 +689,7 @@
    "type": "text",
    "text": "**recent.files**\nInstall recent_files.py: a new session is shown the files touched last, and how ",
    "x": 1200,
-   "y": 2970,
+   "y": 3060,
    "width": 300,
    "height": 70
   },
@@ -626,7 +698,7 @@
    "type": "text",
    "text": "**route.allowance**\nA helper's allowance: every subagent is told how short its reply must be and whe",
    "x": 1200,
-   "y": 3060,
+   "y": 3150,
    "width": 300,
    "height": 70
   },
@@ -635,7 +707,7 @@
    "type": "text",
    "text": "**route.card**\nA helper's work that outlives its session: a patch to the fractal cards, checked",
    "x": 1200,
-   "y": 3150,
+   "y": 3240,
    "width": 300,
    "height": 70
   },
@@ -644,7 +716,25 @@
    "type": "text",
    "text": "**words.coined**\nInstall words_coined.py: lists backticked terms used on 3+ pages that the README",
    "x": 1200,
-   "y": 3240,
+   "y": 3330,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/guide/guide/guide.brace",
+   "type": "text",
+   "text": "**guide.brace**\nguide.brace: a prompt that matches a brace (a short thinking scaffold in .claude",
+   "x": 1200,
+   "y": 3420,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/guide/guide/guide.learn",
+   "type": "text",
+   "text": "**guide.learn**\nguide.learn: Give a repo the /learn skill: the owner predicts first, then gets t",
+   "x": 1200,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -653,7 +743,7 @@
    "type": "text",
    "text": "**guide.steps**\nInstall guide_steps.py: a prompt that asks how to do something gets told to answ",
    "x": 1200,
-   "y": 3330,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -662,7 +752,7 @@
    "type": "text",
    "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its `| Word | Means |` table",
    "x": 1200,
-   "y": 3420,
+   "y": 3690,
    "width": 300,
    "height": 70
   },
@@ -671,7 +761,7 @@
    "type": "text",
    "text": "**guide.why**\nInstall guide_why.py: a tool that says why a file exists, from git history.",
    "x": 1200,
-   "y": 3510,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -680,7 +770,16 @@
    "type": "text",
    "text": "**guide.whyline**\nInstall guide_whyline.py: a tool that says why some lines of a file exist, from ",
    "x": 1200,
-   "y": 3600,
+   "y": 3870,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/guide/guide/guide.yes",
+   "type": "text",
+   "text": "**guide.yes**\nguide.yes: a yes the owner gives without reading cannot lower quality.",
+   "x": 1200,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -689,7 +788,7 @@
    "type": "text",
    "text": "**breath.commit**\nInstall breath_commit.py: after 8 turns with uncommitted changes and no commit, ",
    "x": 1200,
-   "y": 3690,
+   "y": 4050,
    "width": 300,
    "height": 70
   },
@@ -698,7 +797,7 @@
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 3780,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -707,7 +806,16 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 3870,
+   "y": 4230,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/budget/budget.conductor",
+   "type": "text",
+   "text": "**budget.conductor**\nbudget.conductor: Conductor: attributes the usage-saving hooks' footprints in th",
+   "x": 1200,
+   "y": 4320,
    "width": 300,
    "height": 70
   },
@@ -716,7 +824,7 @@
    "type": "text",
    "text": "**budget.count**\nReal token counts for a workspace: Anthropic's own counter asked once a text, th",
    "x": 1200,
-   "y": 3960,
+   "y": 4410,
    "width": 300,
    "height": 70
   },
@@ -725,7 +833,7 @@
    "type": "text",
    "text": "**budget.dead**\nThe dead weight of a session, measured from its transcript: the file reads it ne",
    "x": 1200,
-   "y": 4050,
+   "y": 4500,
    "width": 300,
    "height": 70
   },
@@ -734,7 +842,7 @@
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 4140,
+   "y": 4590,
    "width": 300,
    "height": 70
   },
@@ -743,7 +851,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 4230,
+   "y": 4680,
    "width": 300,
    "height": 70
   },
@@ -752,7 +860,7 @@
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
    "x": 1200,
-   "y": 4320,
+   "y": 4770,
    "width": 300,
    "height": 70
   },
@@ -761,7 +869,7 @@
    "type": "text",
    "text": "**budget.price**\nA price tag on a task before it starts: what like tasks cost this repo's session",
    "x": 1200,
-   "y": 4410,
+   "y": 4860,
    "width": 300,
    "height": 70
   },
@@ -770,7 +878,7 @@
    "type": "text",
    "text": "**budget.startgate**\nbudget.startgate: Fails when a preset's start bytes pass its json budget, throug",
    "x": 1200,
-   "y": 4500,
+   "y": 4950,
    "width": 300,
    "height": 70
   },
@@ -779,7 +887,7 @@
    "type": "text",
    "text": "**budget.window**\nTell a session, once, when this PC's five-hour usage window is near its own larg",
    "x": 1200,
-   "y": 4590,
+   "y": 5040,
    "width": 300,
    "height": 70
   },
@@ -788,7 +896,7 @@
    "type": "text",
    "text": "**cache.freeze**\nHave a session well under way ask before it edits a file its prompt prefix is ma",
    "x": 1200,
-   "y": 4680,
+   "y": 5130,
    "width": 300,
    "height": 70
   },
@@ -797,7 +905,7 @@
    "type": "text",
    "text": "**cache.handoff**\nHave a session write its handoff before the prompt cache is lost, and at the siz",
    "x": 1200,
-   "y": 4770,
+   "y": 5220,
    "width": 300,
    "height": 70
   },
@@ -806,7 +914,7 @@
    "type": "text",
    "text": "**cache.headless**\ncache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt s",
    "x": 1200,
-   "y": 4860,
+   "y": 5310,
    "width": 300,
    "height": 70
   },
@@ -815,7 +923,7 @@
    "type": "text",
    "text": "**cache.keep**\nHave /model ask, with the cost, before a mid-session switch empties a warm promp",
    "x": 1200,
-   "y": 4950,
+   "y": 5400,
    "width": 300,
    "height": 70
   },
@@ -824,7 +932,7 @@
    "type": "text",
    "text": "**cache.lint**\nFind the text a session is told at its start that changes from one start to the ",
    "x": 1200,
-   "y": 5040,
+   "y": 5490,
    "width": 300,
    "height": 70
   },
@@ -833,7 +941,7 @@
    "type": "text",
    "text": "**cache.price**\ncache.price: Say what breaking the warm cache costs before /compact, /model or a",
    "x": 1200,
-   "y": 5130,
+   "y": 5580,
    "width": 300,
    "height": 70
   },
@@ -842,7 +950,7 @@
    "type": "text",
    "text": "**cache.probe**\nMeasure how much of each session's start was read from cache, and so which runs ",
    "x": 1200,
-   "y": 5220,
+   "y": 5670,
    "width": 300,
    "height": 70
   },
@@ -851,7 +959,7 @@
    "type": "text",
    "text": "**cache.startfile**\ncache.startfile: Warn once a file a session before an edit rewrites a file loade",
    "x": 1200,
-   "y": 5310,
+   "y": 5760,
    "width": 300,
    "height": 70
   },
@@ -860,7 +968,7 @@
    "type": "text",
    "text": "**cache.tail**\ncache.tail: One UserPromptSubmit place where other pieces drop changing text, be",
    "x": 1200,
-   "y": 5400,
+   "y": 5850,
    "width": 300,
    "height": 70
   },
@@ -869,7 +977,7 @@
    "type": "text",
    "text": "**deny.base**\nDeny rules for what cannot be taken back: secrets read into the transcript, rewr",
    "x": 1200,
-   "y": 5490,
+   "y": 5940,
    "width": 300,
    "height": 70
   },
@@ -878,7 +986,7 @@
    "type": "text",
    "text": "**deny.tools**\nDeny the tools a coding repo never calls, so their schemas leave every request o",
    "x": 1200,
-   "y": 5580,
+   "y": 6030,
    "width": 300,
    "height": 70
   },
@@ -887,7 +995,7 @@
    "type": "text",
    "text": "**dry.switch**\nInstall dry mode (dry_switch.py): a read-only switch for the checkout, flipped b",
    "x": 1200,
-   "y": 5670,
+   "y": 6120,
    "width": 300,
    "height": 70
   },
@@ -896,7 +1004,16 @@
    "type": "text",
    "text": "**goal.line**\nGive each session one goal, said once when it is set and again after a compactio",
    "x": 1200,
-   "y": 5760,
+   "y": 6210,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/limit/goal/goal.word",
+   "type": "text",
+   "text": "**goal.word**\nOne-word starts: type `deep` (or batch, plan, review, away) alone and the sessio",
+   "x": 1200,
+   "y": 6300,
    "width": 300,
    "height": 70
   },
@@ -905,7 +1022,7 @@
    "type": "text",
    "text": "**plugins.drift**\nInstall the plugin drift note (plugins_drift.py): an edit a plugin is built from",
    "x": 1200,
-   "y": 5850,
+   "y": 6390,
    "width": 300,
    "height": 70
   },
@@ -914,7 +1031,7 @@
    "type": "text",
    "text": "**plugins.lean**\nSwitch off, for one repo, the plugins it has no use for, so its sessions stop lo",
    "x": 1200,
-   "y": 5940,
+   "y": 6480,
    "width": 300,
    "height": 70
   },
@@ -923,7 +1040,7 @@
    "type": "text",
    "text": "**plugins.on**\nSwitch on, for one repo, the plugins its way of working needs, so its sessions l",
    "x": 1200,
-   "y": 6030,
+   "y": 6570,
    "width": 300,
    "height": 70
   },
@@ -932,7 +1049,7 @@
    "type": "text",
    "text": "**run.lean**\nrun.lean: a command that runs one task as a headless Claude session that starts ",
    "x": 1200,
-   "y": 6120,
+   "y": 6660,
    "width": 300,
    "height": 70
   },
@@ -941,7 +1058,7 @@
    "type": "text",
    "text": "**scope.path**\nInstall the path scope (scope_path.py): a prompt `scope: <path>` limits the sess",
    "x": 1200,
-   "y": 6210,
+   "y": 6750,
    "width": 300,
    "height": 70
   },
@@ -950,7 +1067,7 @@
    "type": "text",
    "text": "**skills.base**\nConnect a repo to the skill library GithubMaster holds: the skills its work need",
    "x": 1200,
-   "y": 6300,
+   "y": 6840,
    "width": 300,
    "height": 70
   },
@@ -959,7 +1076,7 @@
    "type": "text",
    "text": "**skills.cap**\nA check that a repo's skills stay small enough to be read whole, and name no too",
    "x": 1200,
-   "y": 6390,
+   "y": 6930,
    "width": 300,
    "height": 70
   },
@@ -968,7 +1085,7 @@
    "type": "text",
    "text": "**skills.forced**\nMax's saving languages made constant in a repo: a hook applies them, Claude does",
    "x": 1200,
-   "y": 6480,
+   "y": 7020,
    "width": 300,
    "height": 70
   },
@@ -977,7 +1094,7 @@
    "type": "text",
    "text": "**skills.harness**\nOne harness (standing orders in a file) put on a workspace so that it costs noth",
    "x": 1200,
-   "y": 6570,
+   "y": 7110,
    "width": 300,
    "height": 70
   },
@@ -986,7 +1103,7 @@
    "type": "text",
    "text": "**skills.lang**\nMax's saving languages become skills of a repo: any session there can use one by",
    "x": 1200,
-   "y": 6660,
+   "y": 7200,
    "width": 300,
    "height": 70
   },
@@ -995,7 +1112,7 @@
    "type": "text",
    "text": "**skills.shelf**\nTake the skills this repo's own sessions are listed and never use out of the lis",
    "x": 1200,
-   "y": 6750,
+   "y": 7290,
    "width": 300,
    "height": 70
   },
@@ -1004,7 +1121,7 @@
    "type": "text",
    "text": "**skills.skeleton**\nGive a repo's sessions the Skeleton output style: the long built-in coding instr",
    "x": 1200,
-   "y": 6840,
+   "y": 7380,
    "width": 300,
    "height": 70
   },
@@ -1013,7 +1130,7 @@
    "type": "text",
    "text": "**slow.background**\nInstall the slow-command check (slow_background.py): a command that took over 10",
    "x": 1200,
-   "y": 6930,
+   "y": 7470,
    "width": 300,
    "height": 70
   },
@@ -1022,7 +1139,7 @@
    "type": "text",
    "text": "**subagents.base**\nTell every subagent what the session was told at its start: the rules, what exis",
    "x": 1200,
-   "y": 7020,
+   "y": 7560,
    "width": 300,
    "height": 70
   },
@@ -1031,7 +1148,7 @@
    "type": "text",
    "text": "**subagents.lean**\nsubagents.lean: two helper types that start small, because a helper's start is m",
    "x": 1200,
-   "y": 7110,
+   "y": 7650,
    "width": 300,
    "height": 70
   },
@@ -1040,7 +1157,7 @@
    "type": "text",
    "text": "**timebox.minutes**\nInstall timebox_minutes.py: `timebox: <minutes>` limits a session's time; after ",
    "x": 1200,
-   "y": 7200,
+   "y": 7740,
    "width": 300,
    "height": 70
   },
@@ -1049,7 +1166,7 @@
    "type": "text",
    "text": "**tools.connectors**\nKeep the connectors a repo never calls out of its sessions: their tool lists sto",
    "x": 1200,
-   "y": 7290,
+   "y": 7830,
    "width": 300,
    "height": 70
   },
@@ -1058,7 +1175,7 @@
    "type": "text",
    "text": "**tools.core**\nLeave a repo's sessions only the core tools: every other built-in tool is denied",
    "x": 1200,
-   "y": 7380,
+   "y": 7920,
    "width": 300,
    "height": 70
   },
@@ -1067,7 +1184,7 @@
    "type": "text",
    "text": "**tools.lean**\nTake out of a repo's sessions the built-in tools long coding work never calls, s",
    "x": 1200,
-   "y": 7470,
+   "y": 8010,
    "width": 300,
    "height": 70
   },
@@ -1076,7 +1193,7 @@
    "type": "text",
    "text": "**tools.noskill**\nDeny the Skill tool in a repo's sessions: the skills listing leaves every start,",
    "x": 1200,
-   "y": 7560,
+   "y": 8100,
    "width": 300,
    "height": 70
   },
@@ -1085,7 +1202,7 @@
    "type": "text",
    "text": "**tools.unused**\nDeny the tools this repo's own sessions are offered and never call: the list com",
    "x": 1200,
-   "y": 7650,
+   "y": 8190,
    "width": 300,
    "height": 70
   },
@@ -1094,7 +1211,7 @@
    "type": "text",
    "text": "**wip.cap**\nInstall the work-in-progress cap (wip_cap.py): too many uncommitted files, no ne",
    "x": 1200,
-   "y": 7740,
+   "y": 8280,
    "width": 300,
    "height": 70
   },
@@ -1103,7 +1220,7 @@
    "type": "text",
    "text": "**mirror.agents**\nOther agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follo",
    "x": 1200,
-   "y": 7830,
+   "y": 8370,
    "width": 300,
    "height": 70
   },
@@ -1112,7 +1229,7 @@
    "type": "text",
    "text": "**antigram.base**\nGive a repo an immune memory: a shell command like one that went wrong here gets",
    "x": 1200,
-   "y": 7920,
+   "y": 8460,
    "width": 300,
    "height": 70
   },
@@ -1121,7 +1238,7 @@
    "type": "text",
    "text": "**capsule.date**\nA prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is",
    "x": 1200,
-   "y": 8010,
+   "y": 8550,
    "width": 300,
    "height": 70
   },
@@ -1130,7 +1247,7 @@
    "type": "text",
    "text": "**compact.base**\nMake a long session's summary keep what matters: the owner's rulings in their ow",
    "x": 1200,
-   "y": 8100,
+   "y": 8640,
    "width": 300,
    "height": 70
   },
@@ -1139,7 +1256,7 @@
    "type": "text",
    "text": "**compact.drop**\nBefore a compaction, name the tool outputs nothing later referred to, so the sum",
    "x": 1200,
-   "y": 8190,
+   "y": 8730,
    "width": 300,
    "height": 70
   },
@@ -1148,7 +1265,7 @@
    "type": "text",
    "text": "**compact.indra**\nWrite a long session's compaction summary as an indra memory: a one-line core, d",
    "x": 1200,
-   "y": 8280,
+   "y": 8820,
    "width": 300,
    "height": 70
   },
@@ -1157,7 +1274,7 @@
    "type": "text",
    "text": "**compact.probe**\nMeasure what a session cannot recall after a summary: codes planted in real file",
    "x": 1200,
-   "y": 8370,
+   "y": 8910,
    "width": 300,
    "height": 70
   },
@@ -1166,7 +1283,7 @@
    "type": "text",
    "text": "**compact.rejected**\nThe counterfactual ledger: approaches turned down, kept through compaction and /",
    "x": 1200,
-   "y": 8460,
+   "y": 9000,
    "width": 300,
    "height": 70
   },
@@ -1175,7 +1292,7 @@
    "type": "text",
    "text": "**compact.seal**\nPast a mark of context, tell the owner in one line to /clear: the handbrief is w",
    "x": 1200,
-   "y": 8550,
+   "y": 9090,
    "width": 300,
    "height": 70
   },
@@ -1184,7 +1301,7 @@
    "type": "text",
    "text": "**compact.window**\nStop a long conversation from being sent whole again: compact it near 300,000 to",
    "x": 1200,
-   "y": 8640,
+   "y": 9180,
    "width": 300,
    "height": 70
   },
@@ -1193,7 +1310,7 @@
    "type": "text",
    "text": "**decide.log**\nA prompt 'decide: <text>' appends a dated line to docs/decisions.md; new session",
    "x": 1200,
-   "y": 8730,
+   "y": 9270,
    "width": 300,
    "height": 70
   },
@@ -1202,7 +1319,7 @@
    "type": "text",
    "text": "**memory.base**\nGive a repo a long-term memory: dated notes sorted by type, added and replaced, ",
    "x": 1200,
-   "y": 8820,
+   "y": 9360,
    "width": 300,
    "height": 70
   },
@@ -1211,7 +1328,7 @@
    "type": "text",
    "text": "**memory.changelog**\nA memory file that code keeps: what is true now, every change with its reason, a",
    "x": 1200,
-   "y": 8910,
+   "y": 9450,
    "width": 300,
    "height": 70
   },
@@ -1220,7 +1337,7 @@
    "type": "text",
    "text": "**memory.clock**\nA commit clock for memory files: a fact names the commit it was set at, and git ",
    "x": 1200,
-   "y": 9000,
+   "y": 9540,
    "width": 300,
    "height": 70
   },
@@ -1229,7 +1346,7 @@
    "type": "text",
    "text": "**memory.cloud**\nSay at the end of each turn which memory notes a cloud session would lose: not c",
    "x": 1200,
-   "y": 9090,
+   "y": 9630,
    "width": 300,
    "height": 70
   },
@@ -1238,7 +1355,7 @@
    "type": "text",
    "text": "**memory.decay**\nCount every Read of a memory note, so the notes nobody reads can be found and le",
    "x": 1200,
-   "y": 9180,
+   "y": 9720,
    "width": 300,
    "height": 70
   },
@@ -1247,7 +1364,7 @@
    "type": "text",
    "text": "**memory.errors**\nThe error atlas: an error this repo's sessions already fixed comes back with wha",
    "x": 1200,
-   "y": 9270,
+   "y": 9810,
    "width": 300,
    "height": 70
   },
@@ -1256,7 +1373,7 @@
    "type": "text",
    "text": "**memory.fractal**\nThe fractal memory: the owner's rulings in chat kept at four sizes, said again a",
    "x": 1200,
-   "y": 9360,
+   "y": 9900,
    "width": 300,
    "height": 70
   },
@@ -1265,7 +1382,7 @@
    "type": "text",
    "text": "**memory.graph**\nmemory.base, plus each note tied to the files it names: a session meets a file's",
    "x": 1200,
-   "y": 9450,
+   "y": 9990,
    "width": 300,
    "height": 70
   },
@@ -1274,7 +1391,7 @@
    "type": "text",
    "text": "**memory.indra**\nHold a memory file to indra form by code: a session cannot end with a memory tha",
    "x": 1200,
-   "y": 9540,
+   "y": 10080,
    "width": 300,
    "height": 70
   },
@@ -1283,7 +1400,7 @@
    "type": "text",
    "text": "**memory.recipes**\nWorkflow memory: a task solved here leaves its recipe (files, commands, the test",
    "x": 1200,
-   "y": 9630,
+   "y": 10170,
    "width": 300,
    "height": 70
   },
@@ -1292,7 +1409,7 @@
    "type": "text",
    "text": "**memory.tiers**\nThe memory a session loads at every start: which files, in what order, and a byt",
    "x": 1200,
-   "y": 9720,
+   "y": 10260,
    "width": 300,
    "height": 70
   },
@@ -1301,7 +1418,7 @@
    "type": "text",
    "text": "**obsidian.base**\nMake a repo an Obsidian vault: vault settings, where new notes go, which templat",
    "x": 1200,
-   "y": 9810,
+   "y": 10350,
    "width": 300,
    "height": 70
   },
@@ -1310,7 +1427,7 @@
    "type": "text",
    "text": "**obsidian.base+canvas**\nInstall the architecture canvas (canvas_map.py): the repo drawn for Obsidian, re",
    "x": 1200,
-   "y": 9900,
+   "y": 10440,
    "width": 300,
    "height": 70
   },
@@ -1319,7 +1436,7 @@
    "type": "text",
    "text": "**obsidian.base+dash**\nobsidian.base, plus dashboards: live tables over the header block of the repo's ",
    "x": 1200,
-   "y": 9990,
+   "y": 10530,
    "width": 300,
    "height": 70
   },
@@ -1328,7 +1445,7 @@
    "type": "text",
    "text": "**owner.todo**\nInstall the owner's to-do (owner_todo.py): what a session asks the owner to do (",
    "x": 1200,
-   "y": 10080,
+   "y": 10620,
    "width": 300,
    "height": 70
   },
@@ -1337,7 +1454,7 @@
    "type": "text",
    "text": "**packet.delta**\nHandoffs as a chain of deltas: one block a commit range, appended by code, the l",
    "x": 1200,
-   "y": 10170,
+   "y": 10710,
    "width": 300,
    "height": 70
   },
@@ -1346,7 +1463,7 @@
    "type": "text",
    "text": "**packet.handbrief**\npacket.state, laid out as ops-lean's handbrief and held under 600 tokens by code",
    "x": 1200,
-   "y": 10260,
+   "y": 10800,
    "width": 300,
    "height": 70
   },
@@ -1355,7 +1472,7 @@
    "type": "text",
    "text": "**packet.receipts**\nCheck packet.state's packet against its sources before a new session trusts it: ",
    "x": 1200,
-   "y": 10350,
+   "y": 10890,
    "width": 300,
    "height": 70
   },
@@ -1364,7 +1481,7 @@
    "type": "text",
    "text": "**packet.state**\nThe state packet: where the work stands, written by code at every reply's end, g",
    "x": 1200,
-   "y": 10440,
+   "y": 10980,
    "width": 300,
    "height": 70
   },
@@ -1373,7 +1490,7 @@
    "type": "text",
    "text": "**prompts.log**\nKeeps the last 30 prompts, and after /clear or a compact reminds the session of ",
    "x": 1200,
-   "y": 10530,
+   "y": 11070,
    "width": 300,
    "height": 70
   },
@@ -1382,7 +1499,7 @@
    "type": "text",
    "text": "**recipe.bash**\nRecords each shell command that succeeded, per session, so the owner can replay ",
    "x": 1200,
-   "y": 10620,
+   "y": 11160,
    "width": 300,
    "height": 70
   },
@@ -1391,7 +1508,7 @@
    "type": "text",
    "text": "**rescue.reflog**\nAfter a Bash command that throws work away (reset --hard, branch -D, stash drop,",
    "x": 1200,
-   "y": 10710,
+   "y": 11250,
    "width": 300,
    "height": 70
   },
@@ -1400,7 +1517,7 @@
    "type": "text",
    "text": "**savepoint.prompt**\nTake a savepoint of the whole working tree at every prompt, kept in git under re",
    "x": 1200,
-   "y": 10800,
+   "y": 11340,
    "width": 300,
    "height": 70
   },
@@ -1409,7 +1526,7 @@
    "type": "text",
    "text": "**shutdown.stub**\nEnd every session with a ready-to-resume note, written by a hook, and show it to",
    "x": 1200,
-   "y": 10890,
+   "y": 11430,
    "width": 300,
    "height": 70
   },
@@ -1418,7 +1535,7 @@
    "type": "text",
    "text": "**shutdown.stub+ask**\nshutdown.stub, plus one question at Stop: name what is open before leaving work ",
    "x": 1200,
-   "y": 10980,
+   "y": 11520,
    "width": 300,
    "height": 70
   },
@@ -1427,7 +1544,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 11070,
+   "y": 11610,
    "width": 300,
    "height": 70
   },
@@ -1436,7 +1553,7 @@
    "type": "text",
    "text": "**tombstone.names**\nWarns, without refusing, when a Write recreates a file that git history shows wa",
    "x": 1200,
-   "y": 11160,
+   "y": 11700,
    "width": 300,
    "height": 70
   },
@@ -1445,7 +1562,7 @@
    "type": "text",
    "text": "**undo.edit**\nCopies a file aside before every Write or Edit, so the owner can put the previou",
    "x": 1200,
-   "y": 11250,
+   "y": 11790,
    "width": 300,
    "height": 70
   },
@@ -1454,7 +1571,7 @@
    "type": "text",
    "text": "**ansi.strip**\nShell output full of color codes and progress-bar rewrites reaches the session w",
    "x": 1200,
-   "y": 11340,
+   "y": 11880,
    "width": 300,
    "height": 70
   },
@@ -1463,7 +1580,7 @@
    "type": "text",
    "text": "**briefs.base**\nOne owner for start text: fold every SessionStart hook under one runner with one",
    "x": 1200,
-   "y": 11430,
+   "y": 11970,
    "width": 300,
    "height": 70
   },
@@ -1472,7 +1589,7 @@
    "type": "text",
    "text": "**caveman.core**\nCaveman made constant by a hook: about 70 tokens of reply rules at every start, ",
    "x": 1200,
-   "y": 11520,
+   "y": 12060,
    "width": 300,
    "height": 70
   },
@@ -1481,7 +1598,7 @@
    "type": "text",
    "text": "**caveman.gate**\nCaveman only where a person reads: a one-line style reminder on a prompt that as",
    "x": 1200,
-   "y": 11610,
+   "y": 12150,
    "width": 300,
    "height": 70
   },
@@ -1490,7 +1607,7 @@
    "type": "text",
    "text": "**caveman.later**\nCaveman only once a session is long: nothing on the first two prompts, then cave",
    "x": 1200,
-   "y": 11700,
+   "y": 12240,
    "width": 300,
    "height": 70
   },
@@ -1499,7 +1616,7 @@
    "type": "text",
    "text": "**caveman.steps**\nStep-by-step beats terse when a person asks how, and what only they can do is ma",
    "x": 1200,
-   "y": 11790,
+   "y": 12330,
    "width": 300,
    "height": 70
   },
@@ -1508,7 +1625,7 @@
    "type": "text",
    "text": "**caveman.style**\nGive a repo's sessions the Max output style: short, plain and exact, with full n",
    "x": 1200,
-   "y": 11880,
+   "y": 12420,
    "width": 300,
    "height": 70
   },
@@ -1517,7 +1634,7 @@
    "type": "text",
    "text": "**caveman.sub**\nCaveman for helpers: a subagent's final report is written as fragments, so the p",
    "x": 1200,
-   "y": 11970,
+   "y": 12510,
    "width": 300,
    "height": 70
   },
@@ -1526,7 +1643,7 @@
    "type": "text",
    "text": "**glossary.compile**\nA short code for each long string this repo's tool outputs keep repeating, told ",
    "x": 1200,
-   "y": 12060,
+   "y": 12600,
    "width": 300,
    "height": 70
   },
@@ -1535,7 +1652,7 @@
    "type": "text",
    "text": "**json.skeleton**\nA big JSON output reaches the session as its skeleton: the keys, the types, the ",
    "x": 1200,
-   "y": 12150,
+   "y": 12690,
    "width": 300,
    "height": 70
   },
@@ -1544,7 +1661,7 @@
    "type": "text",
    "text": "**rtk.base**\nGive a repo RTK: shell commands are rewritten to their `rtk` form, so their outp",
    "x": 1200,
-   "y": 12240,
+   "y": 12780,
    "width": 300,
    "height": 70
   },
@@ -1553,7 +1670,7 @@
    "type": "text",
    "text": "**trace.frames**\nA Python traceback reaches the session with its own frames whole and the library",
    "x": 1200,
-   "y": 12330,
+   "y": 12870,
    "width": 300,
    "height": 70
   },
@@ -1562,7 +1679,7 @@
    "type": "text",
    "text": "**trim.blob**\nLines no one reads (minified code, base64, hex, one-line JSON) reach the session",
    "x": 1200,
-   "y": 12420,
+   "y": 12960,
    "width": 300,
    "height": 70
   },
@@ -1571,7 +1688,7 @@
    "type": "text",
    "text": "**trim.checkline**\nA check line for compressed notes: code takes four facts from a note and a later",
    "x": 1200,
-   "y": 12510,
+   "y": 13050,
    "width": 300,
    "height": 70
   },
@@ -1580,7 +1697,7 @@
    "type": "text",
    "text": "**trim.diff**\nA file read again after it changed re-enters the session as its diff, not whole.",
    "x": 1200,
-   "y": 12600,
+   "y": 13140,
    "width": 300,
    "height": 70
   },
@@ -1589,7 +1706,7 @@
    "type": "text",
    "text": "**trim.echo**\nA shell output that only echoes the session's own command, or a file it just wro",
    "x": 1200,
-   "y": 12690,
+   "y": 13230,
    "width": 300,
    "height": 70
   },
@@ -1598,7 +1715,7 @@
    "type": "text",
    "text": "**trim.install**\nA package install that worked gives the session one line and its warnings, not p",
    "x": 1200,
-   "y": 12780,
+   "y": 13320,
    "width": 300,
    "height": 70
   },
@@ -1607,7 +1724,7 @@
    "type": "text",
    "text": "**trim.novel**\nOnly the news: a shell output whose lines are almost all already in the context ",
    "x": 1200,
-   "y": 12870,
+   "y": 13410,
    "width": 300,
    "height": 70
   },
@@ -1616,7 +1733,7 @@
    "type": "text",
    "text": "**trim.paths**\nEvery path under the session's working folder shown relative to it, in shell, Gl",
    "x": 1200,
-   "y": 12960,
+   "y": 13500,
    "width": 300,
    "height": 70
   },
@@ -1625,7 +1742,7 @@
    "type": "text",
    "text": "**trim.pointer**\nKeep a long shell output out of the session: head, tail and a path instead of th",
    "x": 1200,
-   "y": 13050,
+   "y": 13590,
    "width": 300,
    "height": 70
   },
@@ -1634,7 +1751,7 @@
    "type": "text",
    "text": "**trim.predict**\nDead reckoning: a command ending in `# expect: <text>` that gets it reaches the ",
    "x": 1200,
-   "y": 13140,
+   "y": 13680,
    "width": 300,
    "height": 70
   },
@@ -1643,7 +1760,7 @@
    "type": "text",
    "text": "**trim.quiet**\nThe repo's own checks, tests and lint print one line when they pass; a failure's",
    "x": 1200,
-   "y": 13230,
+   "y": 13770,
    "width": 300,
    "height": 70
   },
@@ -1652,7 +1769,7 @@
    "type": "text",
    "text": "**trim.same**\nA shell command that prints again exactly what it printed last time gives the se",
    "x": 1200,
-   "y": 13320,
+   "y": 13860,
    "width": 300,
    "height": 70
   },
@@ -1661,7 +1778,7 @@
    "type": "text",
    "text": "**trim.shell**\nA whole big file printed through the shell (`cat`, a whole `sed -n`) reaches the",
    "x": 1200,
-   "y": 13410,
+   "y": 13950,
    "width": 300,
    "height": 70
   },
@@ -1670,7 +1787,7 @@
    "type": "text",
    "text": "**bisect.gallop**\nGive a repo's sessions a tool that finds the commit that broke a command, by cod",
    "x": 1200,
-   "y": 13500,
+   "y": 14040,
    "width": 300,
    "height": 70
   },
@@ -1679,7 +1796,7 @@
    "type": "text",
    "text": "**chaos.env**\nGive a repo's sessions a tool that finds what a command quietly depends on: time",
    "x": 1200,
-   "y": 13590,
+   "y": 14130,
    "width": 300,
    "height": 70
   },
@@ -1688,7 +1805,7 @@
    "type": "text",
    "text": "**deep.check**\nThe deep check: at a stop, the tests of the changed Python files are run twice (",
    "x": 1200,
-   "y": 13680,
+   "y": 14220,
    "width": 300,
    "height": 70
   },
@@ -1697,7 +1814,7 @@
    "type": "text",
    "text": "**golden.snap**\nGive a repo golden snapshots: a command's output stored in tests/golden/, rechec",
    "x": 1200,
-   "y": 13770,
+   "y": 14310,
    "width": 300,
    "height": 70
   },
@@ -1706,7 +1823,7 @@
    "type": "text",
    "text": "**ledger.armer**\nledger.armer: Reports whether a saver's hook acts on planted waste and stays qui",
    "x": 1200,
-   "y": 13860,
+   "y": 14400,
    "width": 300,
    "height": 70
   },
@@ -1715,7 +1832,7 @@
    "type": "text",
    "text": "**ledger.cite**\nEvery number tied to its row: a number written with its row's name is recomputed",
    "x": 1200,
-   "y": 13950,
+   "y": 14490,
    "width": 300,
    "height": 70
   },
@@ -1724,7 +1841,7 @@
    "type": "text",
    "text": "**ledger.control**\nledger.control: Prints the bench's verdict with a STALE or fresh mark on the con",
    "x": 1200,
-   "y": 14040,
+   "y": 14580,
    "width": 300,
    "height": 70
   },
@@ -1733,7 +1850,7 @@
    "type": "text",
    "text": "**ledger.record**\nKeep every test run: one command records a run and what was decided from it, in ",
    "x": 1200,
-   "y": 14130,
+   "y": 14670,
    "width": 300,
    "height": 70
   },
@@ -1742,7 +1859,7 @@
    "type": "text",
    "text": "**ledger.refs**\nledger.refs: Reruns each exam sheet's reference solution through the bench's --r",
    "x": 1200,
-   "y": 14220,
+   "y": 14760,
    "width": 300,
    "height": 70
   },
@@ -1751,7 +1868,7 @@
    "type": "text",
    "text": "**ledger.run**\nledger.run: One command appends a run and, with --decided, its decision to confi",
    "x": 1200,
-   "y": 14310,
+   "y": 14850,
    "width": 300,
    "height": 70
   },
@@ -1760,7 +1877,7 @@
    "type": "text",
    "text": "**ledger.warm**\nDid every arm start equally warm? Flags a bench row whose first request paid a c",
    "x": 1200,
-   "y": 14400,
+   "y": 14940,
    "width": 300,
    "height": 70
   },
@@ -1769,7 +1886,7 @@
    "type": "text",
    "text": "**lift.changed**\nBefore \"done\", the tests of the changed files are run: only the tests that impor",
    "x": 1200,
-   "y": 14490,
+   "y": 15030,
    "width": 300,
    "height": 70
   },
@@ -1778,7 +1895,7 @@
    "type": "text",
    "text": "**lift.decider**\nThe decider first: a session names the cheapest test that could prove its change",
    "x": 1200,
-   "y": 14580,
+   "y": 15120,
    "width": 300,
    "height": 70
   },
@@ -1787,7 +1904,7 @@
    "type": "text",
    "text": "**mutate.flip**\nGive a repo's sessions a tool that finds logic its tests do not check, by flippi",
    "x": 1200,
-   "y": 14670,
+   "y": 15210,
    "width": 300,
    "height": 70
   },
@@ -1796,7 +1913,7 @@
    "type": "text",
    "text": "**stop.decider**\nWhen a session's checks pass, tell it once that it may be done, so no turns go t",
    "x": 1200,
-   "y": 14760,
+   "y": 15300,
    "width": 300,
    "height": 70
   },
@@ -1805,7 +1922,7 @@
    "type": "text",
    "text": "**tests.autotest**\nRun a repo's tests after every .py edit and hand the session the short result, s",
    "x": 1200,
-   "y": 14850,
+   "y": 15390,
    "width": 300,
    "height": 70
   },
@@ -1814,7 +1931,7 @@
    "type": "text",
    "text": "**tests.flaky**\nInstall the flaky-test check (tests_flaky.py): a failed test run is run once mor",
    "x": 1200,
-   "y": 14940,
+   "y": 15480,
    "width": 300,
    "height": 70
   },
@@ -1823,7 +1940,7 @@
    "type": "text",
    "text": "**tests.lastfail**\nA new session is told which tests failed on the last pytest run in this checkout",
    "x": 1200,
-   "y": 15030,
+   "y": 15570,
    "width": 300,
    "height": 70
   },
@@ -1832,7 +1949,7 @@
    "type": "text",
    "text": "**tests.near**\nWhen a session reads a Python file, tell it once which tests cover that file (qu",
    "x": 1200,
-   "y": 15120,
+   "y": 15660,
    "width": 300,
    "height": 70
   },
@@ -1841,7 +1958,7 @@
    "type": "text",
    "text": "**tests.prefetch**\nWhen a session starts with failing tests, hand it the failing lines and the repo",
    "x": 1200,
-   "y": 15210,
+   "y": 15750,
    "width": 300,
    "height": 70
   },
@@ -1850,7 +1967,7 @@
    "type": "text",
    "text": "**tests.syntax**\nA file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said i",
    "x": 1200,
-   "y": 15300,
+   "y": 15840,
    "width": 300,
    "height": 70
   },
@@ -1859,7 +1976,7 @@
    "type": "text",
    "text": "**twice.diff**\nGive a repo's sessions a tool that finds nondeterminism: it runs a command twice",
    "x": 1200,
-   "y": 15390,
+   "y": 15930,
    "width": 300,
    "height": 70
   },
@@ -1868,7 +1985,7 @@
    "type": "text",
    "text": "**watch.age**\nCode age on demand: how old the lines of each top-level folder are, youngest and",
    "x": 1200,
-   "y": 15480,
+   "y": 16020,
    "width": 300,
    "height": 70
   },
@@ -1877,7 +1994,7 @@
    "type": "text",
    "text": "**watch.authors**\nWho knows what on demand: the author with most current lines per folder, bus fac",
    "x": 1200,
-   "y": 15570,
+   "y": 16110,
    "width": 300,
    "height": 70
   },
@@ -1886,7 +2003,7 @@
    "type": "text",
    "text": "**watch.churn**\nHotspot report on demand: which files change most often and are biggest.",
    "x": 1200,
-   "y": 15660,
+   "y": 16200,
    "width": 300,
    "height": 70
   },
@@ -1895,7 +2012,7 @@
    "type": "text",
    "text": "**watch.ci**\nInstall the CI explainer (watch_ci.py): at session start, why CI failed on HEAD,",
    "x": 1200,
-   "y": 15750,
+   "y": 16290,
    "width": 300,
    "height": 70
   },
@@ -1904,7 +2021,7 @@
    "type": "text",
    "text": "**watch.merge**\nThe owner is told, from code, when the session's PR can be merged, and what the ",
    "x": 1200,
-   "y": 15840,
+   "y": 16380,
    "width": 300,
    "height": 70
   },
@@ -1913,7 +2030,7 @@
    "type": "text",
    "text": "**watch.mood**\nWhen the owner sounds frustrated or repeats a prompt, the session is told to sto",
    "x": 1200,
-   "y": 15930,
+   "y": 16470,
    "width": 300,
    "height": 70
   },
@@ -1922,7 +2039,7 @@
    "type": "text",
    "text": "**watch.retro**\nWeekly retro on demand: commits, hot files, biggest commit, reverts, unmerged br",
    "x": 1200,
-   "y": 16020,
+   "y": 16560,
    "width": 300,
    "height": 70
   },
@@ -1931,7 +2048,7 @@
    "type": "text",
    "text": "**watch.reverts**\nWhat was tried and backed out, on demand: explicit reverts and changes later und",
    "x": 1200,
-   "y": 16110,
+   "y": 16650,
    "width": 300,
    "height": 70
   },
@@ -1940,7 +2057,7 @@
    "type": "text",
    "text": "**watch.rhythm**\nCommit rhythm on demand: a weekday by hour heat grid of when work happens.",
    "x": 1200,
-   "y": 16200,
+   "y": 16740,
    "width": 300,
    "height": 70
   },
@@ -1949,7 +2066,7 @@
    "type": "text",
    "text": "**watch.selfmood**\nA session whose last replies keep apologizing or agreeing is sent back once to c",
    "x": 1200,
-   "y": 16290,
+   "y": 16830,
    "width": 300,
    "height": 70
   },
@@ -1958,7 +2075,7 @@
    "type": "text",
    "text": "**watch.silence**\nInstall the silence watch (watch_silence.py): after 5 silent minutes the session",
    "x": 1200,
-   "y": 16380,
+   "y": 16920,
    "width": 300,
    "height": 70
   },
@@ -1967,7 +2084,16 @@
    "type": "text",
    "text": "**watch.since**\nA new session is told which commits arrived since the last session in this check",
    "x": 1200,
-   "y": 16470,
+   "y": 17010,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/watch/watch/watch.state",
+   "type": "text",
+   "text": "**watch.state**\nwatch.state: a session in a repo that starts background gates gets one line of i",
+   "x": 1200,
+   "y": 17100,
    "width": 300,
    "height": 70
   },
@@ -1976,7 +2102,7 @@
    "type": "text",
    "text": "**watch.swallowed**\nAt session start, the hooks whose errors hookkit swallowed since the last start ",
    "x": 1200,
-   "y": 16560,
+   "y": 17190,
    "width": 300,
    "height": 70
   },
@@ -1985,7 +2111,7 @@
    "type": "text",
    "text": "**watch.timeline**\nCommit timeline on demand: a sparkline of commits per day, first and last commit",
    "x": 1200,
-   "y": 16650,
+   "y": 17280,
    "width": 300,
    "height": 70
   },
@@ -1994,7 +2120,7 @@
    "type": "text",
    "text": "**watch.todos**\nA new session is told which TODO, FIXME, XXX or HACK lines the last 10 commits a",
    "x": 1200,
-   "y": 16740,
+   "y": 17370,
    "width": 300,
    "height": 70
   }

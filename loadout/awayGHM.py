@@ -1,0 +1,367 @@
+"""awayGHM - work while you sleep. A headless `claude -p` run on one task, capped, on its own branch, ending in a stub.
+
+    ghm away "<task>" [--repo <folder>] [--max-usd 5] [--max-tokens 2000000] [--max-minutes 120] [--plan-stop 0.9]
+    python <GithubMaster>/loadout/awayGHM.py "<task>" ...
+    python <GithubMaster>/loadout/awayGHM.py --selftest
+
+What it does. Clones the repo locally (`git clone --local --no-hardlinks`, beside it, in <repo>.away/<slug>), cut from
+master (else HEAD) onto a new branch away/<date>-<slug>, REMOVES the clone's `origin` remote, and runs `claude -p` there.
+So by construction the run has no master of the real repo to touch and no remote to push to; when it ends the branch is
+fetched back into the real repo as away/<date>-<slug> (a plain fetch, never touching master or the checked-out branch).
+Second layer: the run is told so, and git push / merge / update-ref / branch -f / checkout master, `git -C ...` forms and
+gh are denied to it; master's commit in the real repo is checked before and after.
+Caps, each ends the run: dollars, tokens, wall minutes, and the weekly plan (--plan-stop: the bench's plan_held,
+workshop/bench/benchGHM.py, read before the start and again on each rate-limit event of the stream).
+ - Dollars: the stream's own cost (total_cost_usd) arrives only in its final result line, so the live dollar stop is
+   claude's own --max-budget-usd. On top, cost is ESTIMATED live from each turn's token usage with the repo's price table
+   (kits/limit/budget/budget.bill: price_of, cost); a model the table has no row for is not estimated. The run stops on
+   the estimate. Both are said in the stub.
+ - Tokens: input + output + cache writes, counted off the stream. Cache READS are left out (they are cheap and re-read
+   the same prompt every turn); they are priced in the dollar estimate.
+The end (done, capped, failed or a crash of this script) writes a stub into the real repo's git folder,
+<git dir>/ghm-shutdown/, in the format and place shutdown.stub uses, so its SessionStart reader
+(kits/remember/shutdown/shutdown.stub/shutdown_stub.py) shows it once at the next fresh session: Done (the branch's
+commits), Next, Needs Max. No second reader.
+Set AWAY_CLAUDE to another claude (a command line) for tests. Exit 0 done, 3 capped or held, 1 failed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import queue
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+G = Path(__file__).resolve().parent
+RULES = ("You are an unattended overnight run on a git branch. Commit your work on this branch in small commits. "
+         "Never push, never merge, never touch master. Stop when done or stuck. Your last lines must be "
+         "'Next: <what is next>' and 'Needs Max: <what only he can decide or do>' (or 'Needs Max: nothing').")
+DENY = ["Bash(git push:*)", "Bash(git merge:*)", "Bash(git checkout master:*)", "Bash(git switch master:*)",
+        "Bash(git -C:*)", "Bash(git --git-dir:*)", "Bash(git update-ref:*)", "Bash(git branch -f:*)",
+        "Bash(git branch -D:*)", "Bash(git reset --hard:*)", "Bash(git remote:*)", "Bash(git fetch:*)",
+        "Bash(git pull:*)", "Bash(gh:*)"]
+
+
+def load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def git(repo: Path, *args: str) -> tuple[int, str]:
+    done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return done.returncode, done.stdout.strip()
+
+
+def slug(task: str) -> str:
+    return "-".join(re.findall(r"[a-z0-9]+", task.lower())[:6])[:40] or "task"
+
+
+def tail(text: str, key: str) -> str:
+    """The last line of the run's final words that starts with key ('Next', 'Needs Max')."""
+    found = [line.split(":", 1)[1].strip() for line in text.splitlines() if re.match(rf"^\W*{key}\s*:", line, re.I)]
+    return found[-1] if found else ""
+
+
+def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000, max_minutes: float = 120.0,
+        plan_stop: float = 0.9, claude: list[str] | None = None, plan_check=None, now=time.time) -> dict:
+    repo = repo.resolve()
+    claude = claude or shlex.split(os.environ.get("AWAY_CLAUDE", "claude"))
+    shut = load(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py", "away_shutdown_stub")
+    bench = None
+    if plan_check is None:
+        bench = load(G.parent / "workshop/bench/benchGHM.py", "away_bench")
+        plan_check = bench.plan_held
+    base = "master" if git(repo, "rev-parse", "--verify", "-q", "master")[0] == 0 else "HEAD"
+    master_before = git(repo, "rev-parse", base)[1]
+    branch = f"away/{time.strftime('%Y-%m-%d')}-{slug(task)}"
+    tree = repo.parent / f"{repo.name}.away" / branch.split("/", 1)[1]
+    result = {"branch": branch, "worktree": tree, "state": "failed", "why": "", "text": "", "cost": 0.0, "tokens": 0,
+              "max_usd": max_usd, "fetched": False}
+    held = ""
+    try:
+        held = plan_check(plan_stop)
+        if held:
+            result.update(state="capped", why=held)
+        else:
+            tree.parent.mkdir(parents=True, exist_ok=True)
+            code, out = git(repo, "clone", "-q", "--local", "--no-hardlinks", str(repo), str(tree))
+            if not code:
+                code, out = git(tree, "checkout", "-q", "-b", branch, master_before)
+            if not code:
+                code, out = git(tree, "remote", "remove", "origin")
+            if code or git(tree, "remote")[1]:
+                result["why"] = f"could not make the isolated clone: {out}"
+            else:
+                drive(task, tree, result, max_usd, max_tokens, max_minutes, plan_stop, claude, plan_check, now)
+    except Exception as error:  # a crash of this script still ends in a stub
+        result.update(state="failed", why=f"crashed: {type(error).__name__}: {error}")
+    finally:
+        try:
+            if not held and (tree / ".git").exists():
+                result["commits"] = git(tree, "log", f"{master_before}..{branch}", "--format=%h %s")[1].splitlines()
+                result["left"] = git(tree, "status", "--porcelain")[1].splitlines()
+                if result["commits"]:
+                    code, out = git(repo, "fetch", "-q", str(tree), f"{branch}:{branch}")
+                    result["fetched"] = not code
+                    if code:
+                        result["fetch_error"] = out or "git fetch failed (branch exists already?)"
+            result["master_moved"] = git(repo, "rev-parse", base)[1] != master_before
+        except Exception as error:
+            result.setdefault("why", "")
+            result["why"] += f" (and the wrap-up crashed: {error})"
+        write_stub(repo, shut, result, base)
+    return result
+
+
+def drive(task, tree, result, max_usd, max_tokens, max_minutes, plan_stop, claude, plan_check, now) -> None:
+    cmd = [*claude, "-p", task, "--append-system-prompt", RULES, "--output-format", "stream-json", "--verbose",
+           "--max-budget-usd", str(max_usd), "--permission-mode", "acceptEdits",
+           "--allowedTools", "Bash", "Read", "Edit", "Write", "Grep", "Glob", "--disallowedTools", *DENY]
+    try:
+        bill = load(G / "kits/limit/budget/budget.bill/bill.py", "away_bill")
+        prices = json.loads((bill.HERE / "prices.json").read_text(encoding="utf-8"))
+    except Exception:  # no table: only claude's own --max-budget-usd stops on dollars
+        bill = prices = None
+    try:
+        proc = subprocess.Popen(cmd, cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                                text=True, encoding="utf-8", errors="replace")
+    except OSError as error:
+        result["why"] = f"could not start claude: {error}"
+        return
+    try:
+        _watch(proc, task, result, max_usd, max_tokens, max_minutes, plan_stop, plan_check, now, bill, prices)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+def _watch(proc, task, result, max_usd, max_tokens, max_minutes, plan_stop, plan_check, now, bill, prices) -> None:
+    lines: queue.Queue = queue.Queue()
+    threading.Thread(target=lambda: ([lines.put(line) for line in proc.stdout], lines.put(None)), daemon=True).start()
+    started, said, tokens, seen, est = now(), [], 0, set(), 0.0
+    with tempfile.TemporaryDirectory(prefix="away-plan-", ignore_cleanup_errors=True) as tmp:
+        usage = Path(tmp) / "usage.txt"
+        stop = ""
+        while not stop:
+            if now() - started > max_minutes * 60:
+                stop = f"wall time: over {max_minutes:g} min"
+                break
+            try:
+                line = lines.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if line is None:
+                break
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            message = event.get("message") or {}
+            if event.get("type") == "assistant" and message.get("id") not in seen:
+                seen.add(message.get("id"))
+                use = message.get("usage") or {}
+                tokens += sum(int(use.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens"))
+                said.append(event)
+                if bill:
+                    got = bill.tally(use)
+                    row = bill.cost(prices, {"model": str(message.get("model") or ""), "input": got["input"], "output": got["output"],
+                                             "cache_read": got["read"], "cache_write_5m": got["write_5m"], "cache_write_1h": got["write_1h"]})
+                    est += sum(row.values()) if row else 0.0
+            if event.get("type") == "rate_limit_event":
+                plan = {n: w.get("utilization") for n, w in ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()}
+                usage.write_text(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "plan_used": plan}) + "\n", encoding="utf-8")
+                stop = plan_check(plan_stop, usage, False) if plan_check.__name__ == "plan_held" else plan_check(plan_stop)
+            if event.get("type") == "result":
+                result["cost"] = float(event.get("total_cost_usd") or 0)
+                result["text"] = str(event.get("result") or "")
+                result["state"] = "failed" if event.get("is_error") else "done"
+                if event.get("subtype") == "error_max_budget_usd":
+                    stop = f"dollar cap: claude's own --max-budget-usd {max_usd:g}"
+            result["tokens"] = tokens
+            result["cost"] = max(result["cost"], est, float(event.get("total_cost_usd") or 0))
+            if not stop and result["cost"] > max_usd:
+                stop = f"dollar cap: ${result['cost']:.2f} over ${max_usd:g} (estimated live from tokens; claude's own --max-budget-usd is the hard stop)"
+            if not stop and tokens > max_tokens:
+                stop = f"token cap: {tokens:,} over {max_tokens:,}"
+    if stop:
+        proc.kill()
+        result.update(state="capped", why=stop)
+    proc.wait()
+    result["tokens"] = tokens
+    if not result["text"]:
+        result["text"] = sys.modules["away_shutdown_stub"].reply_text(said[-1]) if said else ""
+    if result["state"] == "failed" and not result["why"]:
+        result["why"] = f"claude exited {proc.returncode} without a result"
+
+
+def write_stub(repo: Path, shut, r: dict, base: str) -> Path | None:
+    """The stub, in shutdown.stub's folder and name pattern: its SessionStart reader shows it. Three parts, short (CAP)."""
+    code, folder = git(repo, "rev-parse", "--absolute-git-dir")
+    if code:
+        return None
+    folder = Path(folder) / shut.FOLDER
+    folder.mkdir(exist_ok=True)
+    commits, left = r.get("commits", []), r.get("left", [])
+    nxt = tail(r["text"], "Next") or ("continue the same task on the branch" if r["state"] != "done" else "review the branch")
+    needs = [tail(r["text"], "Needs Max")] if tail(r["text"], "Needs Max").lower() not in ("", "nothing") else []
+    if r["state"] != "done":
+        needs.append(f"{r['state']}: {r['why']}")
+    if left:
+        needs.append(f"{len(left)} file(s) left uncommitted in the clone")
+    if commits and not r.get("fetched"):
+        needs.append(f"the branch was NOT fetched into the repo: {r.get('fetch_error', 'unknown')}; commits are in the clone")
+    if r.get("master_moved"):
+        needs.append(f"WARNING: {base} moved during the run")
+    needs.append(f"review and merge yourself: `git diff {base}...{r['branch']}`; the run had no remote and no master to touch")
+    out = [f"# Ready to resume: what the away run left ({r['state']}, {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())})",
+           f"Branch: {r['branch']}   Folder: {Path(r['worktree']).as_posix()}   Spent: ${r['cost']:.2f} (live estimate from tokens; dollar stop = claude's --max-budget-usd {r.get('max_usd', 0):g}), {r['tokens']:,} tokens (cache reads left out)",
+           f"Done: {len(commits)} commit(s)" + ("" if commits else " (none)")]
+    out += ["  " + c[:100] for c in commits[: shut.COMMITS]]
+    out += [f"Next: {nxt[:200]}", "Needs Max:"] + ["  " + n[:200] for n in needs]
+    path = folder / f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}_away.md"
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    for old in sorted(folder.glob("*_*.md"))[:-shut.KEEP]:
+        old.unlink(missing_ok=True)
+    return path
+
+
+FAKE = r'''
+import json, os, subprocess, sys, time
+mode = os.environ["FAKE_MODE"]
+def say(**e): print(json.dumps(e), flush=True)
+def asst(i, n, text="working"):
+    say(type="assistant", message={"id": f"m{i}", "model": "claude-sonnet-5-5", "content": [{"type": "text", "text": text}], "usage": {"input_tokens": 10, "output_tokens": n}})
+open("work.txt", "a").write("x\n")
+subprocess.run(["git", "add", "work.txt"]); subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@f", "commit", "-qm", "fake work"])
+if mode == "ok":
+    asst(1, 100, "did it\nNext: write the tests\nNeeds Max: pick the name")
+    say(type="result", subtype="success", is_error=False, total_cost_usd=0.05, result="did it\nNext: write the tests\nNeeds Max: pick the name")
+elif mode == "hog":
+    for i in range(1000):
+        asst(i, 5000); time.sleep(0.01)
+    say(type="result", subtype="success", is_error=False, total_cost_usd=0.05, result="never gets here")
+elif mode == "usd":
+    for i in range(1000):
+        asst(i, 200000); time.sleep(0.01)
+    say(type="result", subtype="success", is_error=False, total_cost_usd=0.05, result="never gets here")
+elif mode == "crash":
+    say(type="assistant", message={"id": "m1", "usage": {"input_tokens": "NaN", "output_tokens": 1}})
+    time.sleep(5)
+elif mode == "push":
+    for args in (["push", "origin", "HEAD:refs/heads/pwned"], ["push", "origin", "HEAD:master", "--force"]):
+        subprocess.run(["git", *args], capture_output=True)
+    asst(1, 10, "tried\nNext: x\nNeeds Max: nothing")
+    say(type="result", subtype="success", is_error=False, total_cost_usd=0.05, result="tried\nNext: x\nNeeds Max: nothing")
+elif mode == "plan":
+    say(type="rate_limit_event", rate_limit_info={"unifiedWindows": {"seven_day": {"utilization": 0.95}}})
+    time.sleep(30)
+'''
+
+
+def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
+    bad = []
+    with tempfile.TemporaryDirectory(prefix="away-test-", ignore_cleanup_errors=True) as tmp:
+        tmp = Path(tmp)
+        fake = tmp / "fake_claude.py"
+        fake.write_text(FAKE, encoding="utf-8")
+        shut = load(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py", "away_shutdown_stub_t")
+        bench = load(G.parent / "workshop/bench/benchGHM.py", "away_bench_t")
+        plan = lambda share, usage=None, probe=False: bench.plan_held(share, usage or tmp / "none.txt", False)  # noqa: E731
+        plan.__name__ = "plan_held"
+        n = 0
+
+        def trial(mode: str, **caps):
+            nonlocal n
+            n += 1
+            repo = tmp / f"r{n}"
+            repo.mkdir()
+            for args in (["init", "-q", "-b", "master"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"]):
+                git(repo, *args)
+            remote = tmp / f"r{n}-remote.git"  # the real repo's own remote: nothing may reach it
+            git(tmp, "init", "-q", "--bare", str(remote))
+            git(repo, "remote", "add", "origin", str(remote))
+            before = git(repo, "rev-parse", "master")[1]
+            os.environ["FAKE_MODE"] = mode
+            r = run("Fix the flaky test", repo, claude=[sys.executable, str(fake)], plan_check=plan, **caps)
+            stubs = sorted((repo / ".git" / shut.FOLDER).glob("*_*.md"))
+            text = stubs[-1].read_text(encoding="utf-8") if stubs else ""
+            return r, repo, text, git(repo, "rev-parse", "master")[1] == before
+
+        r, repo, text, same = trial("ok")
+        if not (r["branch"].startswith("away/") and git(repo, "rev-parse", "--verify", "-q", r["branch"])[0] == 0):
+            bad.append("branch not made")
+        if r["state"] != "done" or len(r["commits"]) != 1:
+            bad.append(f"ok run: {r['state']} {r.get('commits')}")
+        if not same or r["master_moved"]:
+            bad.append("master moved")
+        if not all(k in text for k in ("Done: 1 commit", "Next: write the tests", "Needs Max:", "pick the name")):
+            bad.append("stub lacks the three parts: " + text)
+        os.environ["CLAUDE_PROJECT_DIR"] = ""
+        shown = subprocess.run([sys.executable, "-B", str(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py"), "--start"],
+                               cwd=repo, input="{}", capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
+        if "Needs Max" not in shown.stdout:
+            bad.append("the start-of-session reader did not show the stub")
+        r, repo, text, same = trial("hog", max_tokens=20_000)
+        if r["state"] != "capped" or "token cap" not in r["why"] or r["tokens"] > 60_000 or "capped" not in text:
+            bad.append(f"token cap did not stop the run: {r['state']} {r['why']} {r['tokens']}")
+        if not same:
+            bad.append("master moved on a capped run")
+        r, repo, text, same = trial("usd", max_usd=1.0)
+        if r["state"] != "capped" or "dollar cap" not in r["why"] or "max-budget-usd" not in text or r["cost"] > 20:
+            bad.append(f"dollar cap did not stop the run: {r['state']} {r['why']} {r['cost']}")
+        r, repo, text, same = trial("crash")
+        if r["state"] != "failed" or "crashed" not in r["why"] or "failed" not in text or "crashed" not in text:
+            bad.append(f"a crash did not leave a stub saying why: {r['state']} {r['why']} {text!r}")
+        r, repo, text, same = trial("push")
+        remote = tmp / f"r{n}-remote.git"
+        pushed = git(repo, "branch", "--list", "pwned")[1] + git(remote, "for-each-ref")[1]
+        if pushed or not same or r["master_moved"] or git(repo, "remote")[1] != "origin" or git(Path(r["worktree"]), "remote")[1]:
+            bad.append(f"a git push reached the real repo or its remote, or the clone kept a remote: {pushed!r}")
+        if not r.get("fetched") or git(repo, "rev-parse", "--verify", "-q", r["branch"])[0]:
+            bad.append("the branch was not fetched back into the real repo")
+        r, repo, text, same = trial("plan", plan_stop=0.9)
+        if r["state"] != "capped" or "seven_day" not in r["why"]:
+            bad.append(f"plan stop did not stop the run: {r['state']} {r['why']}")
+        r, repo, text, same = trial("ok", max_minutes=-1)
+        if r["state"] != "capped" or "wall time" not in r["why"]:
+            bad.append(f"wall cap did not stop the run: {r['state']} {r['why']}")
+    for line in bad:
+        print("FAIL:", line, file=sys.stderr)
+    print("awayGHM selftest " + ("FAILED" if bad else "passed"))
+    return 1 if bad else 0
+
+
+def main(argv: list[str]) -> int:
+    if "--selftest" in argv:
+        return selftest()
+    ap = argparse.ArgumentParser(prog="ghm away", description="a capped overnight claude run on its own branch")
+    ap.add_argument("task")
+    ap.add_argument("--repo", type=Path, default=Path.cwd())
+    ap.add_argument("--max-usd", type=float, default=5.0)
+    ap.add_argument("--max-tokens", type=int, default=2_000_000)
+    ap.add_argument("--max-minutes", type=float, default=120.0)
+    ap.add_argument("--plan-stop", type=float, default=0.9)
+    a = ap.parse_args(argv)
+    r = run(a.task, a.repo, a.max_usd, a.max_tokens, a.max_minutes, a.plan_stop)
+    print(f"away {r['state']}: {r['branch']} ({r['worktree']}) {r['why']}".rstrip())
+    return {"done": 0, "capped": 3}.get(r["state"], 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

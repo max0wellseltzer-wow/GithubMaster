@@ -33,7 +33,7 @@ PRE_COMMIT = f'#!/bin/sh\n# Installed by gate.base --commits. The list is config
 
 
 def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gate.base") -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / FILE
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "check_gate.py", dest)

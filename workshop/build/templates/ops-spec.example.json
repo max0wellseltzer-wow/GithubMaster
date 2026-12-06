@@ -1,0 +1,15 @@
+{
+ "name": "doc-drift",
+ "description": "Find docs that say something the code no longer does; each claim re-tested by skeptics",
+ "intent": "docs a newcomer can trust without reading the code",
+ "task": "the folder or files whose docs to check",
+ "steps": [
+  {"op": "hunt", "title": "Find", "model": "sonnet", "job": "list doc passages (README, recipes, docstrings) that make a checkable claim about code in the task's scope", "rounds": 2},
+  {"op": "canary"},
+  {"op": "fan", "title": "Compare", "job": "read the code the passage describes and say exactly where they disagree, with file:line for both; keep=false if they agree"},
+  {"op": "refute", "title": "Disprove", "skeptics": 2},
+  {"op": "dedup"},
+  {"op": "report"}
+ ],
+ "vary": {"refute.skeptics": [1, 2, 3], "canary": [true, false], "critic": [true, false]}
+}

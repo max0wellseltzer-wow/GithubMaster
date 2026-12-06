@@ -38,7 +38,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "digests.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "digests.py").read_bytes())
@@ -87,7 +87,8 @@ SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c"
 
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", *SAFE, "clone", "-q", "--template=", "-c", "core.longpaths=true", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
+    subprocess.run(["git", *SAFE, "clone", "-q", "--template=", "--depth", "1", "-c", "core.longpaths=true",   # Windows: skill eval files pass 260 chars in a temp dir
+                    G.parent.resolve().as_uri(), str(clone)], check=True, stdin=subprocess.DEVNULL, timeout=600)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)

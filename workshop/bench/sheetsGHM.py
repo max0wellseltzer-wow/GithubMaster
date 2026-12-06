@@ -32,12 +32,21 @@ many files (the /home/user/brain repo has about 1,400 Python files). Stdlib only
 and exam_grade. It writes only the sheet it is told to write and its copies in a temporary folder.
 
 Not measured here: whether any model gets these right or wrong. That is the calibration run (ticket 27).
+
+    python -B workshop/bench/sheetsGHM.py <repo> --out <sheet.toml> --kinds hard [--seed 42] [--per-kind 8]
+
+Hard kinds (ticket 42): bare haiku got 48 of 48 on the 13 kinds above, so no preset could show answers getting worse.
+`--kinds hard` asks the seven HARD_KINDS instead, each with a trap a careless or context-starved session falls into
+(WHY_HARD says which): counts over every installer, two hops across trees, exact sorted lists, a line past 2,000,
+a def that grep also finds in a string, and "none". Their keys are checked the same way, twice. Without --kinds
+the sheet is the 13 kinds and the same bytes as before.
 """
 import argparse
 import ast
 import hashlib
 import json
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -123,17 +132,192 @@ def is_piece_line(text: str) -> bool:
     return bool(s) and not s.startswith("#") and all(c.isalnum() or c in "._-/" for c in s)
 
 
-def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kind: int) -> list:
-    """Every candidate question of every kind, with its truth computed here, sampled to `per_kind` a kind."""
+# Kinds with headroom (ticket 42). Ticket 27's 13 kinds were all answered by one grep or one ast pass, and bare haiku
+# got 48 of 48. Each kind here has a trap a careless or context-starved session falls into; WHY_HARD names it. They
+# are asked only when named (--kinds), so the 13-kind sheets stay byte for byte what they were.
+HARD_KINDS = ("hook_count", "piece_presets", "preset_set", "family_presets", "deep_line", "near_def", "none_def",
+              "hook_set", "piece_set", "family_set")
+# The first seven, asked of bare haiku (sheets-headroom.toml), gave 41 of 42 right: counts and short lists are a
+# script away for it. The last three ask for long exact lists (up to 16 names), where one slip is wrong.
+WHY_HARD = {
+    "hook_count": "a count over ~200 installers: grep for the event also counts docstrings and comments, and misses 'single' quotes",
+    "piece_presets": "two hops: the file that defines a function, up to its piece's folder, then a count in another tree",
+    "preset_set": "an exact sorted list: one preset missed or added, or another order, is wrong",
+    "family_presets": "grep for the family also hits presets that only name it in their text (workflow, for, leaves_out)",
+    "deep_line": "the line is past 2,000 in a big file: a default Read stops before it, and the def just above may have ended",
+    "near_def": "`def name(` is also text inside a string in another file: grep gives two or more files",
+    "none_def": "`def name(` is text inside a string only: grep finds a file, yet no file defines it, so the answer is none",
+    "hook_set": "4 to 16 piece names from a scan of every installer: a docstring hit or a 'single'-quoted miss breaks the list",
+    "piece_set": "two hops and a list: the defining file, up to its piece, then every preset that lists it",
+    "family_set": "4 to 12 preset names, each found by a family prefix inside a list, not by grep over the preset's text",
+}
+HOOK_EVENTS = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop", "SessionStart", "SessionEnd",
+               "PreCompact", "Notification")
+DEEP = 2000           # lines Claude Code's Read shows when it is given no offset
+PRESET_DIR = "loadout/presets"
+PRESET_WORDS = (f"A preset is a JSON file under `{PRESET_DIR}/` (any folder below it, archive and experiments included) "
+                "with a `name` and a `pieces` list.")
+PRESETS_CODE = ("import json, pathlib\nP = []\n"
+                f"for f in sorted(pathlib.Path({PRESET_DIR!r}).rglob('*.json'), key=lambda p: p.as_posix()):\n"
+                "    try:\n        d = json.load(open(f, encoding='utf-8'))\n    except ValueError:\n        continue\n"
+                "    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):\n"
+                "        P.append(d)\n")
+LIST_WORDS = "on one line, sorted A to Z, separated by a comma and a space (like `a, b, c`)"
+DEF_ASK = ("Which Python file in this repository defines the function `{name}` with a `def` statement in its own code "
+           "(text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.")
+DEF_CODE = ("hits = [rel for rel, tree in FILES if any(isinstance(n, {func}) and n.name == {name!r} for n in ast.walk(tree))]\n"
+            "print('at', *(hits or ['none']))\n")
+
+
+def one_order(names: list) -> bool:
+    """True when `names` (sorted) sort the same whatever a hyphen or a dot sorts as: an A-to-Z list has one answer."""
+    return names == sorted(names) == sorted(names, key=lambda s: s.replace("-", " ").replace(".", " ")) \
+        == sorted(names, key=lambda s: s.replace("-", "").replace(".", ""))
+
+
+def hard_pool(root: Path, trees: list, functions: dict, presets: list, add, pool: dict) -> None:
+    """The HARD_KINDS candidates into `pool`, each with its truth computed here. `root` is a copy as the bare arm gets
+    it, so `texts` (every .py file in it, parsed or not, dot folders included) is what a session's grep would see: a
+    def question is asked only when no file outside the parsed ones holds the name's `def` text."""
+    files = dict(trees)
+    texts = {}
+    for path in sorted(root.rglob("*.py"), key=lambda p: p.relative_to(root).as_posix()):
+        parts = path.relative_to(root).parts
+        if parts[0] != ".git" and not any(part in COPY_SKIP for part in parts):
+            texts[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8", errors="ignore")
+    installers = sorted(rel for rel in texts if rel.endswith("/install.py"))
+
+    def holds_key(tree, event):
+        return any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == event for k in n.keys)
+                   for n in ast.walk(tree))
+    for scope in ["loadout/"] + sorted({"/".join(rel.split("/")[:2]) + "/" for rel in installers if rel.startswith("loadout/")}):
+        inside = [rel for rel in installers if rel.startswith(scope)]
+        if len(inside) < 5 or any(rel not in files for rel in inside):
+            continue
+        for event in HOOK_EVENTS:
+            n = sum(holds_key(files[rel], event) for rel in inside)
+            if n >= 2:
+                pool["hook_count"].append(lambda scope=scope, event=event, n=n: add(
+                    "hook_count", f"How many files named `install.py` under `{scope}` (any depth) hold, in their code, a dict "
+                    f"literal (`{{...}}`) with the string `{event}` (the hook event, in either quote style) as one of its keys? "
+                    "Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.",
+                    f"S = {scope!r}\nE = {event!r}\n"
+                    "print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) "
+                    "for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))\n",
+                    "^n (\\d+)$", n))
+    for scope in sorted({"/".join(rel.split("/")[:depth]) + "/" for rel in installers if rel.startswith("loadout/")
+                         for depth in (2, 3) if rel.count("/") > depth}):      # a kit group too: loadout/kits/<group>/
+        inside = [rel for rel in installers if rel.startswith(scope)]
+        if len(inside) < 4 or any(rel not in files for rel in inside):
+            continue
+        for event in HOOK_EVENTS:
+            hits = sorted(rel.rsplit("/", 2)[-2] for rel in inside if holds_key(files[rel], event))
+            if 4 <= len(hits) <= 16 and one_order(hits):
+                pool["hook_set"].append(lambda scope=scope, event=event, hits=hits: add(
+                    "hook_set", f"Which pieces under `{scope}` have an `install.py` that holds, in its code, a dict literal "
+                    f"(`{{...}}`) with the string `{event}` (the hook event, in either quote style) as one of its keys? A mention "
+                    "in a comment, a docstring or other text does not count. A piece's name is the name of the folder that holds "
+                    f"its `install.py`. Give the piece names {LIST_WORDS}.",
+                    f"S = {scope!r}\nE = {event!r}\n"
+                    "print('at', ', '.join(sorted(rel.split('/')[-2] for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py') "
+                    "and any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)))))\n",
+                    "^at (.+)$", ", ".join(hits)))
+    held = [(name, pieces) for rel, name, pieces in presets if rel.startswith(PRESET_DIR + "/")]
+    folders = {rel.rsplit("/", 1)[0]: rel.rsplit("/", 2)[-2] for rel in installers}     # piece folder -> piece name
+    named = list(folders.values())
+    said: dict = {}                       # name -> the files that hold the text `def name(`, in code or not
+    for rel, text in texts.items():
+        for name in set(re.findall(r"def ([A-Za-z_]\w*)\(", text)):
+            said.setdefault(name, []).append(rel)
+    for name, found in sorted(functions.items()):
+        if len(found) != 1 or len(name) < 4 or name.startswith("_") or any(rel not in files for rel in said.get(name, [])):
+            continue
+        up = found[0][0].split("/")[:-1]
+        folder = next(("/".join(up[:i]) for i in range(len(up), 0, -1) if "/".join(up[:i]) in folders), None)
+        piece = folders.get(folder)
+        if piece and "." in piece and named.count(piece) == 1:
+            n = sum(piece in pieces for _, pieces in held)
+            if n >= 1:
+                pool["piece_presets"].append(lambda name=name, n=n: add(
+                    "piece_presets", f"The function `{name}` is defined (a `def` in code) in exactly one Python file of this "
+                    "repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; "
+                    f"the folder's name is the piece's name. How many presets list that piece? {PRESET_WORDS} Count the "
+                    "presets whose `pieces` holds the piece's name exactly. Give the number.",
+                    DEF_CODE.format(func=FUNC, name=name) + "home = pathlib.Path(hits[0]).parent\n"
+                    "while str(home) != '.' and not (home / 'install.py').is_file():\n    home = home.parent\n"
+                    + PRESETS_CODE + "print('n', sum(home.name in p['pieces'] for p in P))\n", "^n (\\d+)$", n))
+            holders = sorted(title for title, pieces in held if piece in pieces)
+            if 2 <= len(holders) <= 12 and one_order(holders):
+                pool["piece_set"].append(lambda name=name, holders=holders: add(
+                    "piece_set", f"The function `{name}` is defined (a `def` in code) in exactly one Python file of this "
+                    "repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; "
+                    f"the folder's name is the piece's name. Which presets list that piece? {PRESET_WORDS} Give the `name` of "
+                    f"each preset whose `pieces` holds the piece's name exactly, {LIST_WORDS}.",
+                    DEF_CODE.format(func=FUNC, name=name) + "home = pathlib.Path(hits[0]).parent\n"
+                    "while str(home) != '.' and not (home / 'install.py').is_file():\n    home = home.parent\n"
+                    + PRESETS_CODE + "print('set', ', '.join(sorted(p['name'] for p in P if home.name in p['pieces'])))\n",
+                    "^set (.+)$", ", ".join(holders)))      # not `at`: DEF_CODE prints an `at` line first
+    for piece in sorted({p for _, pieces in held for p in pieces}):
+        holders = sorted(name for name, pieces in held if piece in pieces)
+        if 2 <= len(holders) <= 5 and holders == sorted(holders, key=lambda s: s.replace("-", " ")) \
+                == sorted(holders, key=lambda s: s.replace("-", "")):       # one A-to-Z order, whatever a hyphen sorts as
+            pool["preset_set"].append(lambda piece=piece, holders=holders: add(
+                "preset_set", f"Which presets list the piece `{piece}`? {PRESET_WORDS} Give the `name` of each preset whose "
+                f"`pieces` holds `{piece}` exactly, on one line, sorted A to Z, separated by a comma and a space.",
+                PRESETS_CODE + f"print('at', ', '.join(sorted(p['name'] for p in P if {piece!r} in p['pieces'])))\n",
+                "^at (.+)$", ", ".join(holders), head=False))
+    for fam in sorted({p.split(".")[0] for _, pieces in held for p in pieces}):
+        n = sum(any(p.split(".")[0] == fam for p in pieces) for _, pieces in held)
+        if 2 <= n < len(held):
+            pool["family_presets"].append(lambda fam=fam, n=n: add(
+                "family_presets", f"How many presets list at least one piece of the family `{fam}` (a piece's family is the "
+                f"part of its name before the first dot)? {PRESET_WORDS} Give the number.",
+                PRESETS_CODE + f"print('n', sum(any(x.split('.')[0] == {fam!r} for x in p['pieces']) for p in P))\n",
+                "^n (\\d+)$", n, head=False))
+        holders = sorted(title for title, pieces in held if any(p.split(".")[0] == fam for p in pieces))
+        if 4 <= len(holders) <= 12 and one_order(holders):
+            pool["family_set"].append(lambda fam=fam, holders=holders: add(
+                "family_set", f"Which presets list at least one piece of the family `{fam}` (a piece's family is the part of "
+                f"its name before the first dot)? {PRESET_WORDS} Give their `name` values {LIST_WORDS}.",
+                PRESETS_CODE + f"print('at', ', '.join(sorted(p['name'] for p in P if any(x.split('.')[0] == {fam!r} for x in p['pieces']))))\n",
+                "^at (.+)$", ", ".join(holders), head=False))
+    for rel, tree in trees:
+        lines = texts[rel].splitlines()
+        if len(lines) <= DEEP:
+            continue
+        fns = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        starts = {n.lineno for n in fns}
+        for fn in sorted(fns, key=lambda n: n.lineno):
+            line = (fn.lineno + fn.end_lineno) // 2
+            if line <= DEEP or fn.end_lineno - fn.lineno < 4 or line in starts or not lines[line - 1].strip():
+                continue
+            inner = max((n for n in fns if n.lineno <= line <= n.end_lineno), key=lambda n: n.lineno).name
+            pool["deep_line"].append(lambda rel=rel, line=line, size=len(lines), inner=inner: add(
+                "deep_line", f"In the file `{rel}` (it has {size} lines), which function holds line {line}? Give the name of "
+                f"the innermost function (`def`) whose span, from its `def` line to its last line, includes line {line}.",
+                f"T = dict(FILES)[{rel!r}]\nL = {line}\nF = [n for n in ast.walk(T) if isinstance(n, {FUNC}) and n.lineno <= L <= n.end_lineno]\n"
+                "print('at', max(F, key=lambda n: n.lineno).name)\n", "^at (.+)$", inner))
+    for name, where in sorted(said.items()):
+        real = functions.get(name, [])
+        if len(name) < 5 or name.startswith("_") or any(rel not in files for rel in where):
+            continue
+        if (len(real) == 1 and len(where) >= 2) or not real:
+            kind = "near_def" if real else "none_def"
+            pool[kind].append(lambda kind=kind, name=name, truth=real[0][0] if real else "none": add(
+                kind, DEF_ASK.format(name=name), DEF_CODE.format(func=FUNC, name=name), "^at (.+)$", truth))
+
+
+def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kind: int, kinds: tuple = KINDS) -> list:
+    """Every candidate question of each kind asked for, with its truth computed here, sampled to `per_kind` a kind."""
     out = []
     functions, classes = defs(trees, (ast.FunctionDef, ast.AsyncFunctionDef)), defs(trees, ast.ClassDef)
     calls, imports = index(trees)
 
-    def add(kind, ask, code, pick, expected):
-        return {"kind": kind, "ask": ask, "key": key_of(HEAD.format(skip=COPY_SKIP, hide=hide) + code),
+    def add(kind, ask, code, pick, expected, head=True):
+        return {"kind": kind, "ask": ask, "key": key_of((HEAD.format(skip=COPY_SKIP, hide=hide) if head else "") + code),
                 "pick": pick, "expected": expected}
 
-    pool: dict = {k: [] for k in KINDS}
+    pool: dict = {k: [] for k in KINDS + HARD_KINDS}
     for name, found in ((n, f) for n, f in sorted(functions.items()) if len(f) == 1 and len(n) >= 4 and not n.startswith("_")):
         pool["def_file"].append(lambda name=name, files=[rel for rel, _ in found]: add(
             "def_file", f"Which file defines the function `{name}`? Give its path from the repo root.",
@@ -259,7 +443,9 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
     for rel, _ in trees:
         if rel.rsplit("/", 1)[-1] == "install.py":
             pool["selftest_last"].append(lambda rel=rel: selftest_candidate(root, rel))
-    for kind in KINDS:
+    if set(kinds) & set(HARD_KINDS):
+        hard_pool(root, trees, functions, presets, add, pool)
+    for kind in kinds:
         items = pool[kind]
         rng.shuffle(items)
         out += [made for made in (make() for make in items[:per_kind]) if made]
@@ -331,28 +517,28 @@ def validate(cand: dict, copies: list) -> str:
     return "kept"
 
 
-def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: tuple) -> dict:
+def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: tuple, kinds: tuple = KINDS) -> dict:
     """Writes the sheet and returns the counts: per kind, what was made, kept, and why each dropped one went."""
     rng = random.Random(seed)
     with tempfile.TemporaryDirectory(prefix="sheets-") as tmp:
         first, second = Path(tmp, "a"), Path(tmp, "b")
         copy_for_bare_arm(repo, hide, first)
         copy_for_bare_arm(repo, hide, second)
-        cands = candidates(first, repo_files(first, hide), hide, rng, per_kind)
-        stats = {k: {"made": 0, "kept": 0, "no key": 0, "nondeterministic": 0, "wrong": 0} for k in KINDS}
-        kept: dict = {k: [] for k in KINDS}
+        cands = candidates(first, repo_files(first, hide), hide, rng, per_kind, kinds)
+        stats = {k: {"made": 0, "kept": 0, "no key": 0, "nondeterministic": 0, "wrong": 0} for k in kinds}
+        kept: dict = {k: [] for k in kinds}
         for cand in cands:
             verdict = validate(cand, [first, second])
             stats[cand["kind"]]["made"] += 1
             stats[cand["kind"]][verdict] += 1
             if verdict == "kept":
                 kept[cand["kind"]].append(cand)
-    for k in KINDS:
+    for k in kinds:
         kept[k].sort(key=lambda c: c["ask"])
         rng.shuffle(kept[k])
     chosen, index = [], 0
     while len(chosen) < count and any(kept.values()):          # round-robin over the kinds, so every kind is in
-        kind = KINDS[index % len(KINDS)]
+        kind = kinds[index % len(kinds)]
         index += 1
         if kept[kind]:
             chosen.append((kind, kept[kind].pop()))
@@ -370,7 +556,7 @@ def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: 
 def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple) -> str:
     head = [
         f"# Question sheet made by workshop/bench/sheetsGHM.py for {repo_name}: seed {seed}, {len(chosen)} questions.",
-        "# Kinds: " + ", ".join(f"{k} {counts[k]}" for k in KINDS if k in counts) + ".",
+        "# Kinds: " + ", ".join(f"{k} {counts[k]}" for k in KINDS + HARD_KINDS if k in counts) + ".",
         "# Each key runs in an untouched copy of the repo at grading time and is checked twice before it is kept.",
         "# Frozen: this file is the sheet. Its label is its name and the sha256 of its text, so an edit makes a new label.",
         "# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare",
@@ -402,7 +588,7 @@ def make_repo(root: Path) -> None:
     (root / "loadout" / "stacks" / "beta.txt").write_text("# another\nfam.a\n", encoding="utf-8")
     (root / "loadout" / "presets").mkdir(parents=True)
     for i in range(6):
-        pieces = [f"fam.{chr(97 + j)}" for j in range(i % 3 + 1)] + [f"other.{i}"]
+        pieces = [f"fam.{chr(97 + j)}" for j in range(i % 3 + 1)] + [f"other.{i}", "base.core"]
         (root / "loadout" / "presets" / f"p{i}.json").write_text(
             json.dumps({"name": f"preset-{i}", "pieces": pieces}), encoding="utf-8")
     kits = root / "loadout" / "kits" / "x"
@@ -412,7 +598,34 @@ def make_repo(root: Path) -> None:
     (kits / "fam.roll").mkdir(parents=True)
     (kits / "fam.roll" / "install.py").write_text(
         "import random, sys\nif '--selftest' in sys.argv:\n    print('roll', random.random())\n", encoding="utf-8")
+    for piece, text in (("guard.one", '"""Adds a "Stop" hook."""\nHOOKS = {"Stop": [], "PreToolUse": []}\n'),
+                        ("guard.two", "H = {'Stop': [1]}\n\ndef only_in_two(a, b):\n    return a\n"),
+                        ("guard.three", '"""A "Stop" hook is named here and not added."""\nX = {"PreToolUse": []}\n'),
+                        ("guard.four", "A = {'Stop': [], **{}}\n"),
+                        ("guard.five", 'B = [{"Stop": 1}]\n\ndef only_in_five(a):\n    return a\n'),
+                        ("guard.six", 'S = {"SubagentStop": [], "PreCompact": []}\n'),          # a near miss for Stop
+                        ("guard.seven", "def only_in_seven(a):\n    return a\n")):
+        (root / "loadout" / "guards" / "g" / piece).mkdir(parents=True)
+        (root / "loadout" / "guards" / "g" / piece / "install.py").write_text(text, encoding="utf-8")
+    # a-z and ab sort one way as written and the other way with the hyphen dropped: no list may hold both.
+    for name, pieces in (("preset-six", ["guard.two", "other.6"]), ("preset-seven", ["guard.two", "fam.a"]),
+                         ("a-z", ["guard.five"]), ("ab", ["guard.five"]), ("preset-eight", ["guard.seven"])):
+        pieces = pieces + ["base.core"]                    # base is in every preset: no family count of all of them
+        (root / "loadout" / "presets" / f"{name}.json").write_text(json.dumps({"name": name, "pieces": pieces}), encoding="utf-8")
+    (root / "pkg" / "fixture.py").write_text('TEXT = "def shared_helper(a): is in pkg/util.py"\n'
+                                             'CODE = "def ghost_maker(x): return x"\n', encoding="utf-8")
+    (root / "pkg" / "broken.py").write_text("def ghost_two(x):\n    return (\n", encoding="utf-8")   # does not parse
+    (root / ".tools").mkdir()
+    (root / ".tools" / "side.py").write_text("def ghost_three(x):\n    return x\n", encoding="utf-8")  # a dot folder
+    (root / "pkg" / "short.py").write_text("def long_short(a):\n" + "    a = a + 1\n" * 30 + "    return a\n", encoding="utf-8")
+    (root / "pkg" / "big.py").write_text('"""' + "filler\n" * (DEEP + 50) + '"""\n\n\n' + BIG_TAIL, encoding="utf-8")
     subprocess.run(["git", "init", "-q", "--template="], cwd=root, check=True)
+
+
+# The end of the selftest's big file, past DEEP: line 1 here is `def tail_big`. Line 4 is inside nested_big; line 8 is
+# after nested_big has ended, so the def just above it is the wrong answer.
+BIG_TAIL = ("def tail_big(a):\n    def nested_big(b):\n        q = b\n        q = q + 1\n        q = q + 2\n        return q\n"
+            "    r = a\n    r = r + 1\n" + "    r = r + 2\n" * 6 + "    return nested_big(r)\n")
 
 
 def selftest() -> bool:
@@ -444,8 +657,8 @@ def selftest() -> bool:
                 name = q["ask"].split("`")[1]
                 truth = exam_truth(copy, q, {})
                 if q["id"].startswith("def_file"):
-                    ok_def &= truth is not None and f"def {name}(" in (copy / truth).read_text(encoding="utf-8") \
-                        and sum(f"def {name}(" in p.read_text(encoding="utf-8") for p in copy.rglob("*.py")) == 1
+                    starts = [p for p in copy.rglob("*.py") if re.search(rf"^\s*def {name}\(", p.read_text(encoding="utf-8"), re.M)]
+                    ok_def &= truth is not None and starts == [copy / truth]
                 else:
                     value = [ast.literal_eval(line.split(" = ", 1)[1]) for line in (copy / q["ask"].split("`")[3]).read_text(
                         encoding="utf-8").splitlines() if line.startswith(f"{name} = ")][0]
@@ -461,6 +674,51 @@ def selftest() -> bool:
                                 [copy, copy]) == "nondeterministic"))
         checks.append(("a key holding a double quote is refused",
                        _refused(lambda: key_of('print("x")'))))
+        hard = Path(tmp, "hard.toml")
+        generate(repo, hard, 42, 30, 16, (), HARD_KINDS)
+        asked = tomllib.loads(hard.read_text(encoding="utf-8"))["q"]
+        checks.append((f"all {len(HARD_KINDS)} hard kinds asked", {q["id"].rsplit("-", 1)[0] for q in asked} == set(HARD_KINDS)))
+        tail = DEEP + 50 + 4         # the line of `def tail_big`: the docstring's DEEP + 51 lines, then 2 blank ones
+        known = {"hook_count": {"Stop": "4", "PreToolUse": "2"}, "hook_set": {"Stop": "guard.five, guard.four, guard.one, guard.two"},
+                 "piece_set": {"only_in_two": "preset-seven, preset-six"},
+                 "family_set": {"fam": "preset-0, preset-1, preset-2, preset-3, preset-4, preset-5, preset-seven",
+                                "other": "preset-0, preset-1, preset-2, preset-3, preset-4, preset-5, preset-six"}, "piece_presets": {"only_in_two": "2", "only_in_five": "2", "only_in_seven": "1"},
+                 "preset_set": {"guard.two": "preset-seven, preset-six", "fam.b": "preset-1, preset-2, preset-4, preset-5",
+                                "fam.c": "preset-2, preset-5"},
+                 "family_presets": {"fam": "7", "guard": "5", "other": "7"},
+                 "deep_line": {str(tail + 3): "nested_big", str(tail + 7): "tail_big"},
+                 "near_def": {"shared_helper": "pkg/util.py"}, "none_def": {"ghost_maker": "none"}}
+        wrong = []
+        for q in asked:
+            kind, words = q["id"].rsplit("-", 1)[0], re.findall(r"`([^`]+)`", q["ask"])
+            tag = (next((w for w in words if w in HOOK_EVENTS), None) if kind in ("hook_count", "hook_set") else
+                   re.search(r"holds line (\d+)", q["ask"]).group(1) if kind == "deep_line" else words[0])
+            if known[kind].get(tag) is None or exam_truth(copy, q, {}) != known[kind][tag]:
+                wrong.append(q["id"])
+        checks.append((f"every hard answer is the one the made-up repo was built to have (wrong: {wrong or 'none'})", not wrong))
+        # The whole pool, not a sample: each guard that keeps a question fair or a trap in place is reached here.
+        pool = candidates(copy, repo_files(copy, ()), (), random.Random(0), 10 ** 6, HARD_KINDS)
+        off = [(c["kind"], c["expected"]) for c in pool if known[c["kind"]].get(
+            (next((w for w in re.findall(r"`([^`]+)`", c["ask"]) if w in HOOK_EVENTS), None) if c["kind"] in ("hook_count", "hook_set")
+             else re.search(r"holds line (\d+)", c["ask"]).group(1) if c["kind"] == "deep_line"
+             else re.findall(r"`([^`]+)`", c["ask"])[0])) != str(c["expected"])]
+        checks.append((f"every hard candidate in the whole pool has its built answer (off: {off or 'none'})", not off))
+        lists = [c["expected"].split(", ") for c in pool if c["kind"] in ("hook_set", "preset_set", "piece_set", "family_set")]
+        checks.append(("every list has 2 or more names and one A-to-Z order whatever a hyphen or a dot sorts as",
+                       all(len(n) >= 2 and n == sorted(n) == sorted(n, key=lambda s: s.replace("-", "").replace(".", ""))
+                           == sorted(n, key=lambda s: s.replace("-", " ").replace(".", " ")) for n in lists)))
+        checks.append(("the Stop questions do not count SubagentStop: 4 files, guard.six in no list",
+                       [c["expected"] for c in pool if c["kind"] == "hook_count" and "`Stop`" in c["ask"]] == [4, 4]
+                       and not any("guard.six" in str(c["expected"]) for c in pool)))
+        checks.append(("every deep_line question asks a line past 2,000, none in the short file",
+                       all(int(re.search(r"holds line (\d+)", c["ask"]).group(1)) > DEEP and "short.py" not in c["ask"]
+                           for c in pool if c["kind"] == "deep_line")))
+        checks.append(("no def question asks a name whose def sits in an unparsed file or a dot folder",
+                       not any("ghost_two" in c["ask"] or "ghost_three" in c["ask"] for c in pool)))
+        n_presets = len(list((copy / PRESET_DIR).rglob("*.json")))
+        checks.append(("no family count equals the number of presets, and no single-holder list is asked",
+                       all(c["expected"] < n_presets for c in pool if c["kind"] == "family_presets")
+                       and not any(c["kind"] == "piece_set" and "only_in_seven" in c["ask"] for c in pool)))
     for name, ok in checks:
         print(("ok   " if ok else "FAIL ") + name)
     return all(ok for _, ok in checks)
@@ -482,6 +740,8 @@ def main() -> int:
     ap.add_argument("--count", type=int, default=48, help="questions in the sheet (40 or more for a paired test)")
     ap.add_argument("--per-kind", type=int, default=16, help="candidates tried per kind before the drops")
     ap.add_argument("--hide", default=None, help="a folder of the repo the copy leaves out (default: the folder the sheet is in)")
+    ap.add_argument("--kinds", default=None, help="the kinds to ask, comma separated; `hard` for every kind of HARD_KINDS "
+                    "(default: the 13 kinds of ticket 27)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -496,8 +756,12 @@ def main() -> int:
             hide = (out.parent.relative_to(repo).as_posix() + "/",)
         except ValueError:
             hide = ()
-    stats = generate(repo, out, a.seed, a.count, a.per_kind, hide)
-    for kind in KINDS:
+    kinds = HARD_KINDS if a.kinds == "hard" else tuple(a.kinds.split(",")) if a.kinds else KINDS
+    unknown = [k for k in kinds if k not in KINDS + HARD_KINDS]
+    if unknown:
+        ap.error(f"no such kind: {', '.join(unknown)}")
+    stats = generate(repo, out, a.seed, a.count, a.per_kind, hide, kinds)
+    for kind in kinds:
         s = stats[kind]
         print(f"{kind:14} made {s['made']:3}  kept {s['kept']:3}  no key {s['no key']:3}  "
               f"nondeterministic {s['nondeterministic']:3}  wrong {s['wrong']:3}")
