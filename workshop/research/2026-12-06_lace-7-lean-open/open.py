@@ -51,6 +51,7 @@ ASKED = ([(q, "lookup", p, pats, len(pats)) for q, p, pats in QUESTIONS]
          + [(q, "open", p, pats, need) for q, p, pats, need in EXPLORE] + NEW)
 ARMS = ("default", "tools", "lean")
 TOOLS = ["--tools", "Read,Bash,Grep,Glob"]
+DENY = "Edit,Write,NotebookEdit,Agent,Task,WebFetch,WebSearch"   # lace-8 narrows it per arm
 SWITCHES = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
 
 
@@ -65,7 +66,7 @@ def graded(answer: str, pats: list[str], need: int) -> tuple[int, bool]:
 
 def one(arm: str, qid: str, kind: str, prompt: str, pats: list[str], need: int, root: Path, model: str) -> dict:
     cmd = ["claude", "-p", prompt, "--output-format", "json", "--model", model,
-           "--disallowedTools", "Edit,Write,NotebookEdit,Agent,Task,WebFetch,WebSearch",
+           *(["--disallowedTools", DENY] if DENY else []),
            "--allowedTools", READ_BASH, *flags(arm)]
     row = {"arm": arm, "q": qid, "kind": kind, "model": model}
     try:

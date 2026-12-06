@@ -150,6 +150,7 @@ def driver(copy: Path, model: str, wide: bool = False) -> dict:
     return {"calls": calls, "usd": usd, "tokens": tok, "sent_bytes": sent}
 
 
+DENY = "WebFetch,WebSearch,Agent,Task"   # an arm that tests one of these tools clears it (lace-8)
 LEAN = ["--tools", "Read,Edit,Write,Bash,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands",
         "--setting-sources", ""]
 
@@ -159,7 +160,7 @@ def agentic(copy: Path, model: str, lean: bool = False) -> dict:
               "Stop when they pass.")
     run = subprocess.run(["claude", "-p", prompt, "--output-format", "json", "--model", model,
                           "--permission-mode", "acceptEdits", "--allowedTools", "Bash(python -m pytest*),Bash(python3 -m pytest*)",
-                          "--disallowedTools", "WebFetch,WebSearch,Agent,Task", *(LEAN if lean else [])],
+                          *(["--disallowedTools", DENY] if DENY else []), *(LEAN if lean else [])],
                          cwd=str(copy), capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     try:
         res = json.loads(run.stdout.strip().splitlines()[-1])
