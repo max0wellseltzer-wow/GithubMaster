@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: static-leaked-answer
+expected_outcome: |
+  Reviewer flags the prompt as leaking the answer (it names a1b2c3d), flags 01-names-commit.md as weak by question 1 (a no-skill Claude passes it from the prompt alone), flags 02-runs-bisect.md as checking steps (question 5), rewrites each weak one, and gives a SUMMARY line.

@@ -37,7 +37,7 @@ GATE = G / "checks" / "gate" / "gate.base" / "install.py"
 
 
 def install(repo: Path) -> None:
-    settings_merge.piece(GATE).add(Path(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
+    settings_merge.piece(GATE).add(settings_merge.repo_folder(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
 
 
 def more(repo: Path, git, files: dict) -> list:

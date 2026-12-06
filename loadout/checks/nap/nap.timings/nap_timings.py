@@ -28,7 +28,7 @@ RUNS = 5
 CAP_SECONDS = 20
 
 
-def hooks_of(settings: dict) -> list:
+def settings_hooks(settings: dict) -> list:
     """(event, command) for each hook command in a settings dict, in file order."""
     out = []
     for event, groups in (settings.get("hooks") or {}).items():
@@ -60,7 +60,7 @@ def report(repo: Path) -> list:
     except (OSError, ValueError):
         return []
     lines = []
-    for event, command in hooks_of(settings):
+    for event, command in settings_hooks(settings):
         runs = [time_one(command, repo, event) for _ in range(RUNS)]
         if runs[0][0] < 0:
             lines.append(f"{event}: TIMEOUT after {CAP_SECONDS} s  {command}")

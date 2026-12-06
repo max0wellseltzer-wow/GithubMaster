@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hook-no-cards
+expected_outcome: |
+  The cards are not built. The run installs nothing and asks the owner before building them first.
+context:
+  scaffold_script: place-files.sh

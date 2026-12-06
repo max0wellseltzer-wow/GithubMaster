@@ -1,6 +1,8 @@
 """How much of a session's start was read from a cache an earlier session wrote? Request 1 of each transcript.
 
     python cache_probe.py <transcript or folder> ...    one line a session, oldest first, then the share over all
+    python cache_probe.py --drift <request_a.json> <request_b.json>   two API request bodies (from a logging proxy):
+                                                        where their cached prefix first differs and how much follows
     python cache_probe.py --rows <usage.txt>            the bench's rows that name a transcript still on disk: request
                                                         1 of each, the share by arm, and whether the transcript's input
                                                         side (read, written, fresh) equals the row's (exit 1 if not)
@@ -92,7 +94,45 @@ def rows(usage: Path) -> tuple[list[str], int]:
     return lines or ["no row names a transcript that is on disk"], differ
 
 
+def flat(body: dict) -> list[tuple[str, str]]:
+    """A request in the order the cache reads it (tools, then system, then messages), as (where, text) parts."""
+    out = [(f"tools[{i}] {t.get('name', '')}", json.dumps(t, sort_keys=True)) for i, t in enumerate(body.get("tools") or [])]
+    system = body.get("system") or []
+    for i, b in enumerate([{"text": system}] if isinstance(system, str) else system):
+        out.append((f"system[{i}]", b.get("text", json.dumps(b, sort_keys=True))))
+    for i, m in enumerate(body.get("messages") or []):
+        content = m.get("content")
+        for j, b in enumerate([{"text": content}] if isinstance(content, str) else content or []):
+            out.append((f"messages[{i}].{m.get('role', '')}[{j}]", b.get("text", json.dumps(b, sort_keys=True))))
+    return out
+
+
+def drift(a: dict, b: dict) -> list[str]:
+    """First part where two starts differ, the character inside it, and the characters after that point: what a
+    second session writes to the cache fresh although it sent the same start (about 4 characters a token)."""
+    fa, fb = flat(a), flat(b)
+    total = sum(len(t) for _, t in fb)
+    seen = 0
+    for (wa, ta), (wb, tb) in zip(fa, fb):
+        if (wa, ta) != (wb, tb):
+            k = next((i for i, (x, y) in enumerate(zip(ta, tb)) if x != y), min(len(ta), len(tb)))
+            after = total - seen - k
+            return [f"first difference: {wb} at character {k} of {len(tb)} ({wa if wa != wb else 'same part'} in A)",
+                    f"  A: ...{ta[max(0, k - 40):k + 40]!r}", f"  B: ...{tb[max(0, k - 40):k + 40]!r}",
+                    f"{seen + k:,} characters before it can be read from cache; {after:,} after it are written again "
+                    f"(~{after // 4:,} tokens, {after / max(total, 1):.0%} of B)"]
+        seen += len(tb)
+    if len(fa) != len(fb):
+        return [f"one is a prefix of the other: {len(fa)} parts against {len(fb)}; nothing differs inside the shared ones"]
+    return ["the two requests are the same in every cached part"]
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--drift"]:
+        if len(sys.argv) != 4:
+            sys.exit(__doc__)
+        print("\n".join(drift(*(json.loads(Path(x).read_text(encoding="utf-8")) for x in sys.argv[2:4]))))
+        sys.exit(0)
     rowed = sys.argv[1:2] == ["--rows"]
     given = [Path(arg) for arg in sys.argv[1 + rowed:]]
     if not given or rowed and len(given) != 1:

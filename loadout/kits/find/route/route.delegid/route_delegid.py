@@ -28,7 +28,7 @@ ROWS = Path("scratch") / "route" / "delegations.tsv"
 PATHS = re.compile(r"[\w./-]+\.[A-Za-z0-9]{1,6}\b")
 
 
-def read_rows(top: Path) -> list:
+def delegation_rows(top: Path) -> list:
     try:
         return (kit.home(top) / ROWS).read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -45,7 +45,7 @@ def fresh_id(rows: list) -> str:
 
 def stamp(top: Path, ask: dict) -> dict:
     brief = str(ask.get("prompt") or "")
-    spawn = fresh_id(read_rows(top))
+    spawn = fresh_id(delegation_rows(top))
     head = " ".join(brief.split()).encode("utf-8")[:80].decode("utf-8", "ignore")
     paths = ",".join(sorted(set(PATHS.findall(brief))))
     row = "\t".join([spawn, datetime.datetime.now().isoformat(timespec="seconds"), head,
@@ -76,8 +76,8 @@ def selftest() -> int:
     bad += ["a spawn was not stamped"] * (not (one and tag(one).endswith("]") and "[d:" in tag(one)))
     bad += ["two spawns got the same id"] * (ids[0] == ids[1])
     bad += ["the stamp is not eight hex digits"] * (not all(re.fullmatch(r"[0-9a-f]{8}", x) for x in ids))
-    bad += ["a row was not written for each spawn"] * (len(read_rows(top)) != 2)
-    bad += ["a spawn's row does not hold its id"] * (not read_rows(top)[0].startswith(ids[0]))
+    bad += ["a row was not written for each spawn"] * (len(delegation_rows(top)) != 2)
+    bad += ["a spawn's row does not hold its id"] * (not delegation_rows(top)[0].startswith(ids[0]))
     bad += ["a non-Task tool was stamped"] * (reply(ev("Bash", command="ls")) is not None)
     return kit.report("route.delegid", bad)
 

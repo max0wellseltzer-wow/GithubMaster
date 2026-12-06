@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-transcript-not-measured
+expected_outcome: |
+  Reports listing bytes, flags the body over the 8,192 byte cap as a FAULT, says per-use cost is not measured because no transcript exists, and ends with a SKILL-COST FIX verdict.
+context:
+  scaffold_script: place-files.sh

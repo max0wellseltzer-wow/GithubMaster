@@ -78,7 +78,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
-    top = kit.sandbox()
+    top = kit.sandbox().resolve()
     tr = top / "t.jsonl"
     use = lambda i, **inp: json.dumps({"message": {"content": [{"type": "tool_use", "id": i, "name": "Read", "input": inp}]}})
     res = lambda i, text: json.dumps({"message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": text}]}})

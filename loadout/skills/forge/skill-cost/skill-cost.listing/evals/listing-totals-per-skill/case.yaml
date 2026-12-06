@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: listing-totals-per-skill
+expected_outcome: |
+  Reports the listed skills, the listing bytes of each (name plus description), the total as about tokens (bytes divided by 4), the biggest skill and the description to shorten first.
+context:
+  scaffold_script: place-files.sh

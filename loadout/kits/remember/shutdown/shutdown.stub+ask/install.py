@@ -28,14 +28,14 @@ def base():
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     stub = base()
     stub.install(repo)
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": stub.HOOK + " --ask"}]}]})
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+    if len(sys.argv) > 2:
         sys.exit("usage: install.py <repo>")
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("shutdown.stub+ask installed")

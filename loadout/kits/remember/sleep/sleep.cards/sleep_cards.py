@@ -104,7 +104,7 @@ def check(top: Path) -> list:
 
 def selftest() -> int:
     import tempfile
-    top = kit.sandbox()
+    top = kit.sandbox().resolve()
     (top / "src").mkdir()
     (top / "src" / "m.py").write_text("".join(f"line {n}\n" for n in range(1, 41)), encoding="utf-8")
     folder = Path(tempfile.mkdtemp())

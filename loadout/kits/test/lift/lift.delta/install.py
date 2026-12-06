@@ -26,7 +26,7 @@ GATE = G / "checks" / "gate" / "gate.base" / "install.py"
 
 
 def install(repo: Path) -> None:
-    settings_merge.piece(GATE).add(Path(repo).resolve(), HERE / "delta_check.py", "lift.delta")
+    settings_merge.piece(GATE).add(settings_merge.repo_folder(Path(repo)).resolve(), HERE / "delta_check.py", "lift.delta")
 
 
 if __name__ == "__main__":

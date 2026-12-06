@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: broken-hook-plain-words
+expected_outcome: |
+  Reports the broken hook in plain words in the HEALTH shape, installs nothing.
+context:
+  scaffold_script: place-files.sh

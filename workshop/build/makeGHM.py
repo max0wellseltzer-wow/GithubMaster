@@ -17,6 +17,7 @@ its README.md row.
     python -B workshop/build/makeGHM.py check-preset <preset>             lint one preset before it is benched
     python -B workshop/build/makeGHM.py promote <preset> "<situation>"    experiments/ -> use/ + README row (needs `measured`)
     python -B workshop/build/makeGHM.py prompt <map> <NN>                 the message that starts a new session on a ticket
+    python -B workshop/build/makeGHM.py flow <name> "<what it does>"      a workflow script (.claude/workflows/<name>.js)
     python -B workshop/build/makeGHM.py --selftest
 
 Why it exists: before it, every new piece, stack, preset and map was copied by hand from an old one, the steps that
@@ -45,6 +46,9 @@ GM = HERE.parents[1]                                  # the GithubMaster checkou
 TEMPLATES = HERE / "templates"
 sys.path.insert(0, str(GM / "loadout"))
 import settings_merge  # noqa: E402   find_piece: one piece by its name, at any depth
+sys.path.insert(0, str(HERE))
+import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs are filled
+import opsGHM  # noqa: E402   the operator compiler: every composition must pass flowGHM
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
@@ -97,7 +101,7 @@ STEPS = {
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
      One piece a line, a name then its arguments. `stack <other>` pulls in another stack's pieces first.
      Names: python -B loadout/applyGHM.py   or   workshop/maps/PIECES.md
-  2. python -B workshop/bench/benchGHM.py --stacks                 every stack file is proven; writes STACKS.md
+  2. python -B workshop/bench/benchGHM.py --stacks --only <name>   proves just your stack, swaps only its row in STACKS.md
      (checkup's `proof` check needs your **stack <name>** row there; the bench writes it, never by hand)
   3. python -B workshop/bench/checkupGHM.py                        no fault
   4. Add one row to the Stack table in README.md ("| `<name>` | <pick it when> |").
@@ -145,8 +149,58 @@ STEPS = {
   6. Measure against bare:               benchGHM.py --exam ... --arm       recipes/bench-arms.md
   7. Change a piece only after a bet:    evolveGHM.py bet, then settle      recipes/bet-then-settle.md
   8. Promote what pays:                  makeGHM.py steps promote
-  9. Leave a handoff that outlives you:  recipes/handoff-note.md""",
+  9. Leave a handoff that outlives you:  recipes/handoff-note.md
+  (A multi-agent Workflow-tool script is a different thing: makeGHM.py steps flow)""",
+    "flow": """A NEW WORKFLOW SCRIPT (.claude/workflows/<name>.js, run by the Workflow tool: many agents in a fixed shape):
+  Fastest: let the designer do it. Workflow {name: "githubmaster", args: {ramble: "<the idea>"}}; read its plan;
+  re-run with go:true (and resumeFromRunId) to write, check and stranger-test the script.
+  By hand:
+  1. Ramble, then answer: the outcome; what the output looks like; what counts as done (a check you can run);
+     what is good enough; the ONE thing it must do well.        recipes/design-a-workflow.md
+  2. Look first: python -B workshop/build/flowGHM.py list      (a saved workflow may do it, or be composed)
+  3. Fastest: write a spec of operators (python -B workshop/build/opsGHM.py ops; example
+     templates/ops-spec.example.json), `opsGHM.py search <spec>` for the 0-token cost table, then
+     `opsGHM.py compile <spec>`: script + fixture, already chaos-clean. Or by hand:
+     makeGHM.py flow <name> "<what it does>" [--pattern <shape>]   then fill every TODO in the file
+     Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; each with a fixture
+     Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
+  4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
+     Dry-run each path: args that stop at the gate, args with go, an empty list.
+     Save the args (and --stubs where schema stubs stop it early) as .claude/workflows/<name>.fixture.json
+     ({"args": ..., "stubs": ...}): check then uses it, and --selftest makes it reach every phase.
+  5. Run it once small (a canary: one item, or plan mode), read what came back, then at full size.
+  6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.""",
 }
+
+
+# The proven shapes a new workflow can start from (recipes/design-a-workflow.md, "Pattern catalog"), each with the
+# fixture (args, canned stubs) that drives its dry run through every phase. fan-verify is templates/workflow.js.tmpl.
+PATTERNS = {
+    "fan-verify": ("workflow.js.tmpl", {"task": "x"}, {}, "scout then fan: find a list, then try to refute each item"),
+    "judge-panel": ("workflow.judge-panel.js.tmpl", {"task": "x", "go": True}, {}, "3 designers from 3 angles, 1 judge, a plan gate"),
+    "loop-until-dry": ("workflow.loop-until-dry.js.tmpl", {"task": "x"}, {}, "finders until rounds bring nothing new, each find refuted"),
+    "self-repair": ("workflow.self-repair.js.tmpl", {"task": "x", "check": "pytest -q"}, {}, "write, run the check, fix, at most 3 times"),
+    "tournament": ("workflow.tournament.js.tmpl", {"task": "x"}, {}, "entrants from different angles, pairs judged blind until one wins"),
+    "map-reduce": ("workflow.map-reduce.js.tmpl", {"task": "x", "paths": ["a.py", "b.py"]}, {}, "one reader per path, one writer who cites them"),
+    "canary": ("workflow.canary.js.tmpl", {"task": "x", "go": True}, {"scout": {"items": ["first", "second"]}}, "one item through every stage first; the rest only with go"),
+}
+
+
+def make_flow(name: str, says: str, pattern: str = "fan-verify") -> int:
+    """A workflow script from a pattern template, and its fixture. It fails flowGHM's lint (TODOs) until filled in."""
+    if pattern not in PATTERNS:
+        raise SystemExit("REFUSED: no pattern {!r}. There are:\n".format(pattern) +
+                         "\n".join(f"  {k:15} {v[3]}" for k, v in PATTERNS.items()))
+    if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name):
+        raise SystemExit(f"REFUSED: {name!r} is not a kebab-case name (like doubt-sieve).")
+    if "'" in says or "\\" in says:
+        raise SystemExit("REFUSED: the description may not hold ' or a backslash (it goes in a JS string).")
+    path = ROOT / ".claude" / "workflows" / f"{name}.js"
+    template, example, stubs, _ = PATTERNS[pattern]
+    write_new(path, fill(template, name=name, says=says, date=today()))
+    write_new(path.with_name(f"{name}.fixture.json"), json.dumps({"args": example, "stubs": stubs, "returns": []}) + "\n")
+    print(STEPS["flow"])
+    return 0
 
 
 def steps(kind: str) -> int:
@@ -532,6 +586,7 @@ def main(args: list[str]) -> int:
     family, start_from = option(args, "--family", "drafts"), option(args, "--from")
     kind, blocked = option(args, "--type", "research"), option(args, "--blocked-by", "none")
     hook = option(args, "--hook")
+    pattern = option(args, "--pattern", "fan-verify")
     verb, rest = args[0], args[1:]
     commands = {
         "steps": (1, steps),
@@ -545,6 +600,7 @@ def main(args: list[str]) -> int:
         "check-preset": (1, lint),
         "promote": (2, promote),
         "prompt": (2, prompt),
+        "flow": (2, lambda *a: make_flow(*a, pattern=pattern)),
     }
     if verb not in commands:
         raise SystemExit(f"REFUSED: no command {verb!r}. Run makeGHM.py alone for the list.")
@@ -673,6 +729,35 @@ def selftest() -> int:
             prompt("trial", "2")
         bad += ["the session prompt does not name its ticket"] * ("workshop/vaults/wayfinder/trial/02-second.md" not in said.getvalue())
         bad += ["the session prompt does not say how to close"] * ("makeGHM.py close trial 02-second" not in said.getvalue())
+        bad += ["flow was not made"] * (not runs("flow", "doubt-sieve", "Checks every claim twice."))
+        flow = ROOT / ".claude/workflows/doubt-sieve.js"
+        lint_flow = flowGHM.lint(flow.read_text(encoding="utf-8")) if flow.is_file() else []
+        bad += ["a made workflow does not fail its lint on TODO"] * (not any("TODO" in m for _, m in lint_flow))
+        filled = flow.read_text(encoding="utf-8").replace("TODO", "filled") if flow.is_file() else ""
+        bad += ["a filled-in workflow template does not lint clean: " + str(flowGHM.lint(filled))] * bool(
+            [m for level, m in flowGHM.lint(filled) if level != "NOTE"])
+        bad += ["a workflow was made twice"] * runs("flow", "doubt-sieve", "again")
+        for shape in PATTERNS:
+            made = f"shape-{shape}"
+            bad += [f"flow --pattern {shape} was not made"] * (not runs("flow", made, "A shape.", "--pattern", shape))
+            js = ROOT / f".claude/workflows/{made}.js"
+            if not js.is_file():
+                continue
+            text = js.read_text(encoding="utf-8")
+            bad += [f"pattern {shape} does not fail its lint on TODO"] * (not any("TODO" in m for _, m in flowGHM.lint(text)))
+            filled = text.replace("TODO", "filled")
+            fixed = json.loads(js.with_name(f"{made}.fixture.json").read_text(encoding="utf-8"))
+            found, got = flowGHM.dry_run(filled, fixed["args"], fixed["stubs"]) if shutil.which("node") else ([], None)
+            bad += [f"pattern {shape}'s fixture leaves a phase with no agent"] * bool(got and {
+                c["phase"] for c in got["calls"]} != set(re.findall(r"title: '([^']+)'", flowGHM.meta_block(filled) or "")))
+            bad += [f"pattern {shape}, filled in, with its fixture: {m}" for level, m in
+                    flowGHM.lint(filled) + found + flowGHM.prompt_holes(got) + flowGHM.coverage(filled, got)
+                    + flowGHM.chaos(filled, fixed["args"], fixed["stubs"], got) if level != "NOTE"]
+        bad += ["an unknown pattern was allowed"] * runs("flow", "shape-x", "x", "--pattern", "nope")
+        bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
+        with contextlib.redirect_stdout(io.StringIO()):
+            bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (flowGHM.selftest() != 0)
+            bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (opsGHM.selftest() != 0)
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")
@@ -710,7 +795,7 @@ def selftest() -> int:
         ROOT = real
     for item in bad:
         print("  " + item)
-    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, preset, promote, map, ticket, frontier, close, prompt, lint; {len(STEPS)} checklists)")
+    print("MAKEGHM FAILED" if bad else f"MAKEGHM OK (piece, hook piece, stack, preset, promote, map, ticket, frontier, close, prompt, flow, lint; {len(STEPS)} checklists)")
     return 1 if bad else 0
 
 

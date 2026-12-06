@@ -11,6 +11,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
+    ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -20,10 +21,17 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm serve [--port 8765] [--lan]  the dashboard (apps/ui) in a browser or on a phone, with its JSON API
     ghm shell-integration install|remove   "Make GHM workspace" in Explorer, Finder and the Linux file managers
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
-    ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage
+    ghm chain list|run|show|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
+    ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
+    ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
+    ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
+    ghm spell '<a-b-c = word>'       word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
+    ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
+    ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
     ghm where | version
+    ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
 (settings_merge.start_hook), so that path must hold across updates. In order: $GHM_HOME; the folder named in
@@ -62,10 +70,11 @@ __version__ = "0.1.0"
 LOADOUT = Path(__file__).resolve().parent
 SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
-CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md")   # what the package carries
+CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
-SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update"}    # what the dashboard may run
+SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
+          "chain", "clinic", "compile"}       # ... and the buttons, whose every step chainGHM.check() holds to its own fence
 LISTS = ("config/checks.txt", "config/allowed-new.txt", "config/do-not-edit.txt")   # a line in one is GHM's alone
 STAMP = ".ghm-version"
 sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
@@ -189,6 +198,13 @@ def own_tools():
     return applyGHM, doctorGHM, readyGHM, usageGHM
 
 
+def buttons():
+    """chainGHM of home, imported: the buttons, the clinic, compile and the console."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import chainGHM
+    return chainGHM
+
+
 def workspace_state(repo: Path) -> dict:
     """One workspace as the apps show it: its stacks, preset, the doctor's faults and the programs it lacks."""
     apply, doctor, ready, _ = own_tools()
@@ -249,7 +265,9 @@ def api(name: str, args: list) -> object:
         return {"sessions": [plain(row) | {"start": plain(row)["began"], "tokens": spent(row)} for row in rows],
                 "weeks": [{"week": row["label"], "tokens": spent(row), "sessions": row.get("count", 0)} for row in usage.by_week(rows)],
                 "scoreboard": usage.scoreboard(rows) if rows else []}
-    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage")
+    if name == "chains":
+        return buttons().described(DATA) | {"served": sorted(SERVED)}
+    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage, chains")
 
 
 # ---------------------------------------------------------------- the guide that asks (ghm init)
@@ -790,6 +808,13 @@ def main(argv: list | None = None) -> int:
     if word == "where":
         print(home().as_posix())
         return 0
+    if word == "contract":
+        page = home() / "CONTRACT.md"
+        if not page.is_file():
+            print(f"REFUSED: {page.as_posix()} is missing: run `ghm setup --force`")
+            return 1
+        print(page.read_text(encoding="utf-8"), end="")
+        return 0
     if word == "api":
         try:
             print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
@@ -797,11 +822,14 @@ def main(argv: list | None = None) -> int:
         except (Exception, SystemExit) as error:
             print(json.dumps({"error": str(error)}))
             return 1
-    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
+    if word in ("chain", "clinic", "compile", "console"):
+        return buttons().main(argv, DATA)
+    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
-        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word == "doctor" else [])))
+        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
         return code
@@ -833,16 +861,12 @@ def main(argv: list | None = None) -> int:
     if word == "list":
         print("".join(f"{'ok  ' if path.is_dir() else 'GONE'} {path}\n" for path in tracked()) or "no workspace tracked yet: ghm init")
         return 0
-    if word == "run" and rest[:1] == ["bench"]:
-        bench = home() / "workshop" / "bench" / "benchGHM.py"
-        if not bench.is_file():
-            raise SystemExit("REFUSED: the bench comes with a clone of GithubMaster, not with the package.")
-        return subprocess.run([sys.executable, "-B", str(bench), *rest[1:]]).returncode
-    if word == "run" and rest[:1] == ["lab"]:              # the lab: test anything from trial files (workshop/lab)
-        lab = home() / "workshop" / "lab" / "labGHM.py"
-        if not lab.is_file():
-            raise SystemExit("REFUSED: the lab comes with a clone of GithubMaster, not with the package.")
-        return subprocess.run([sys.executable, "-B", str(lab), *rest[1:]]).returncode
+    workshop = {"bench": "bench/benchGHM.py", "lab": "lab/labGHM.py", "flow": "build/flowGHM.py"}   # (lab: workshop/lab trials)
+    if word == "run" and rest[:1] and rest[0] in workshop:
+        program = home() / "workshop" / workshop[rest[0]]
+        if not program.is_file():
+            raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
+        return subprocess.run([sys.executable, "-B", str(program), *rest[1:]]).returncode
     doors = {"init": init, "update": update, "uninstall": uninstall, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
