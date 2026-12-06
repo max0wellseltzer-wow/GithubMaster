@@ -31,8 +31,8 @@ empty.
   every required field in one call); the lookGHM repeats are a few small calls, under any strand's rent.
 
 ## Decisions so far
-- Strands kept (built, UNMEASURED): defs-where (index.defs `--where` + prompt hook), usage-digest
-  (`armsGHM.py --digest`), watch-ci-reason-at-start (reason keyed on the commit; a cancelled run is not a
+- Strands kept (built; measured 2026-12-05, decided 2026-12-06): defs-where (index.defs `--where` + prompt hook, SAVES 31%), usage-digest (CUT 2026-12-06: +59% tokens)
+  (`armsGHM.py --digest`), watch-ci-reason-at-start (on trial) (reason keyed on the commit; a cancelled run is not a
   failure), brace-name-match (brain: a prompt of 4 words or fewer that names a brace gets it).
 - Kept in round 3: watch.state (one line of a checkout's git state for an agent waiting on a background gate; one
   agent ran a 917-char git log + status bundle 55 times), trim.shell prefix (a long file's printed head is outlined
@@ -45,8 +45,11 @@ empty.
   (NO_STRAND: rows hold counts, not causes; ticket 05); compaction defaults and reads.once in lean-long (both
   Max's config calls; reads.once was cut on his word 2026-11-23); recall.focus per question (the piece exists;
   quality floor 28/36 vs 31/36 on his handoffs).
-- [04-digest-in-survey](04-digest-in-survey.md): the Survey runs armsGHM --digest and reads this map's kept and killed strands
+- [04-digest-in-survey](04-digest-in-survey.md): the Survey runs armsGHM --digest and reads this map's kept and killed strands (undone 2026-12-06: digest cut, ticket 03)
 - Killed in round 3: kit-card (its doneCheck could not fail; applyGHM has no --card); a second trim.shell cut for
   python cards (trim.pointer already cuts the same output to within 27 bytes); a reads-digest hook (its matcher
   missed every read but one, since agents read with pipes; the menu pointer above does the job).
+- [01-defs-where-hook](01-defs-where-hook.md): Max 2026-12-06: keep the defs-where hook (-31% tokens, p 0.029).
+- [02-stop-recommit-settle](02-stop-recommit-settle.md): Max 2026-12-06: patch merged into check_gate.py, live in the repo's Stop hook; the launcher's script is outside reach.
+- [03-measure-strands](03-measure-strands.md): Max 2026-12-06: usage-digest cut, watch-ci on trial, defs-where kept.
 

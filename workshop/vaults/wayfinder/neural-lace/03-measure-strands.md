@@ -1,5 +1,5 @@
 type: experiment
-status: open
+status: closed 2026-12-06
 blocked-by: none
 
 ## Question
@@ -32,3 +32,12 @@ strand is UNMEASURED; a strand that loses here leaves the lace.
   usage-digest: on the two questions that grade, 6/6 right both sides, +59% tokens with it (p 0.006): it LOSES on
   single-count questions. A third question was void (its wording allowed two counts). A full Survey is unmeasured.
   Neither is cut here: cutting a strand is Max's call.
+
+## Resolution
+
+Max, 2026-12-06, on the measurements above (whole write-up: workshop/research/2026-12-05_lace-03-measure/README.md):
+- defs-where: kept (saves 31%, p 0.029; ticket 01).
+- usage-digest: cut from the lace. The Survey step of `.claude/workflows/neural-lace.js` no longer calls
+  `armsGHM.py --digest` (+59% tokens, p 0.006); the command stays, called by nothing.
+- watch-ci: kept on trial (asked about CI: +14% tokens, p 0.17, no saving or loss shown; its unprompted case is
+  unmeasured).
