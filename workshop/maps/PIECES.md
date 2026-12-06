@@ -96,6 +96,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.conductor` | budget.conductor: Conductor: attributes the usage-saving hooks' footprints in the session transcript, one owner meter line per Stop, and at most one cross-saver tip per reply. | not benched yet: run the full bench | meters |
 | `kits/limit/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. |  | meters |
 | `kits/limit/budget/budget.dead` | The dead weight of a session, measured from its transcript: the file reads it never named again, in bytes x turns. |  |  |
+| `kits/limit/budget/budget.deck` | budget.deck: wire a repo to Deck, Max's program that runs many Claude sessions at once (desktop and cloud). | not benched yet: run the full bench | deck |
 | `kits/limit/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. |  | rhythm |
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  |  |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
@@ -172,7 +173,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/recipe/recipe.bash` | Records each shell command that succeeded, per session, so the owner can replay what a session did as a script. |  |  |
 | `kits/remember/rescue/rescue.reflog` | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said. |  | orbit |
 | `kits/remember/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | foolproof, max, quality |
-| `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | full, knowing, max, rhythm |
+| `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | deck, full, knowing, max, rhythm |
 | `kits/remember/shutdown/shutdown.stub+ask` | shutdown.stub, plus one question at Stop: name what is open before leaving work uncommitted. |  |  |
 | `kits/remember/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. |  | foolproof, safe |
