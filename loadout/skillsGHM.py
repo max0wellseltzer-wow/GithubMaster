@@ -93,19 +93,21 @@ def faults(rows: list[dict]) -> list[str]:
     return bad
 
 
-RUNS = re.compile(r"python3?[ \t]+(?:-\w+[ \t]+)*\S*?([\w.-]+\.py)(?:[ \t]+([a-z][\w-]*)(?=[\s`]|$))?")
+RUNS = re.compile(r"python3?[ \t]+(?:-\w+[ \t]+)*\S*?([\w.-]+\.py)(?:[ \t]+`?([a-z][\w-]*)`?(?=[\s`]|$))?")
+PROSE = {"to", "and", "or", "on", "in", "with", "for", "from", "then", "first", "again", "once"}  # "run x.py to check"
 GENERIC = {"install.py"}                            # every piece has one: sharing it says nothing about the job
 
 
 def commands(text: str) -> set:
-    """The (script, subcommand) pairs a SKILL.md runs, e.g. ("provenance_lint.py", "check"); "" when none."""
-    return {(m.group(1), m.group(2) or "") for m in RUNS.finditer(text)}
+    """The (script, subcommand) pairs a SKILL.md runs, e.g. ("provenance_lint.py", "check"); "" when none.
+    Known limit: a flag that takes a value (`-X utf8`, `--max 2 check`) hides the script or the subcommand."""
+    return {(m.group(1), "" if m.group(2) in PROSE else m.group(2) or "") for m in RUNS.finditer(text)}
 
 
 def overlap(rows: list[dict], most: int = 3) -> list[tuple]:
     """Skills of different ideas that run the same script and subcommand: the cheap first pass of a duplicate hunt.
-    On 2026-12-04 both real duplicates found by reading (skill-bet-card, stale-sweep-report) ran the same command
-    as the skill they copied. A command shared by more than `most` ideas is a common entry point (benchGHM.py,
+    On 2026-12-04 both real duplicates found by reading ran the same command as the skill they copied, before
+    they were merged away (skill-bet-card -> idea-card-write, stale-sweep-report -> provenance-note-check). A command shared by more than `most` ideas is a common entry point (benchGHM.py,
     presetGHM.py apply), not a sign of one job done twice, and is left out. A hit is a pair to read, not a verdict."""
     ideas: dict = {}
     for row in rows:
@@ -166,6 +168,8 @@ def selftest() -> int:
         fake.append({"idea": idea, "name": idea, "folder": planted / idea})
     fake.append({"idea": "a", "name": "a-deep", "folder": planted / "a"})   # a variant of the same idea is not a pair
     found = overlap(fake)
+    bad += ["commands: prose or a backticked subcommand read wrong"] * (
+        commands("run python x/a.py to check") != {("a.py", "")} or commands("python3 x/a.py `check`") != {("a.py", "check")})
     bad += [f"overlap: wanted only lint.py check shared by a and b, got {found}"] * (
         found != [(("lint.py", "check"), ["a", "a-deep", "b"])])
     try:
@@ -193,7 +197,11 @@ def main(argv: list[str]) -> int:
         print("\n".join(bad) or f"check: ok ({len(catalogue())} skills)")
         return 1 if bad else 0
     if argv[0] == "overlap":
-        most = int(argv[argv.index("--max") + 1]) if "--max" in argv else 3
+        given = argv[argv.index("--max") + 1:argv.index("--max") + 2] if "--max" in argv else ["3"]
+        if not given or not given[0].isdigit() or int(given[0]) < 2:
+            print("REFUSED: --max takes a whole number of at least 2")
+            return 2
+        most = int(given[0])
         found = overlap(catalogue(), most)
         for (script, sub), names in found:
             print(f"{(script + ' ' + sub).strip():<32} {', '.join(names)}")
