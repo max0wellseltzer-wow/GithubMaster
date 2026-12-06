@@ -361,8 +361,7 @@ def server(port: int = 7377, public: bool = False, folder: Path | None = None, t
     deck = Deck(folder)
 
     class Handler(BaseHTTPRequestHandler):
-        # headers and body leave as two small writes; with Nagle on, Windows holds the second for the client's
-        # delayed ACK (~100-200 ms a round trip on CI). TCP_NODELAY sends each at once.
+        # headers and body leave as two small writes; TCP_NODELAY sends each at once (no wait on a delayed ACK).
         disable_nagle_algorithm = True
 
         def do_POST(self):  # noqa: N802
@@ -413,11 +412,21 @@ def last_words(ev: dict, size: int = 600) -> str:
     return ""
 
 
+def repo_name(ev: dict) -> str:
+    """The checkout's folder name: nearest parent holding .git. No git process: a process start costs ~100 ms
+    on Windows, twice the whole hook's budget (it made --selftest's round trip 150 ms there)."""
+    start = Path(ev.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    for d in (start, *start.parents):
+        if (d / ".git").exists():
+            return d.name
+    return start.name
+
+
 def reply(ev: dict) -> dict | None:
     name, sid = ev.get("hook_event_name"), str(ev.get("session_id") or "")
     if not sid:
         return None
-    here = {"where": where(), "repo": kit.root(ev).name}
+    here = {"where": where(), "repo": repo_name(ev)}
     if name == "SessionStart":
         return call("start", sid, **here).get("hook")
     if name == "UserPromptSubmit":
