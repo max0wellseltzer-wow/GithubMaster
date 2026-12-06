@@ -544,6 +544,29 @@ def skill_lists(repo: Path) -> tuple[int, int]:
     return len(names), size
 
 
+CRLF_SITE = """import pathlib
+_write = pathlib.Path.write_text
+def _crlf(self, data, encoding=None, errors=None, newline=None):
+    return _write(self, data, encoding=encoding, errors=errors, newline="\\r\\n" if newline is None else newline)
+pathlib.Path.write_text = _crlf
+"""
+
+
+def crlf_selftests() -> int:
+    """--selftests again in a child whose Path.write_text (and every selftest's it starts: PYTHONPATH carries a
+    sitecustomize) writes Windows newlines. A Linux run of it would have caught deep.check's \\r\\r\\n bug.
+    Not reached: children started with -S (they load no sitecustomize), and a sitecustomize of the machine's own,
+    which this one hides; the run says so first."""
+    import importlib.util
+    print("crlf: Path.write_text writes \\r\\n in every selftest but those run with -S"
+          + ("; this machine's own sitecustomize is hidden for the run" if importlib.util.find_spec("sitecustomize") else ""),
+          flush=True)
+    with tempfile.TemporaryDirectory(prefix="ghm-crlf-") as site:
+        Path(site, "sitecustomize.py").write_text(CRLF_SITE, encoding="utf-8", newline="\n")
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [site, os.environ.get("PYTHONPATH")]))}
+        return subprocess.run([sys.executable, "-B", __file__, "--selftests"], env=env).returncode
+
+
 def selftests() -> list[tuple[str, bool]]:
     """Every piece's --selftest, then the bench's own, in one throwaway temp folder (in_scratch)."""
     return in_scratch(selftests_in)
@@ -563,6 +586,10 @@ def in_scratch(work):
             os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
 
 
+SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests only, so STACKS.md never changes with it
+SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot checked\b|\bno bash found\b", re.I)
+
+
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
@@ -574,7 +601,11 @@ def selftests_in() -> list[tuple[str, bool]]:
                                   encoding="utf-8", errors="replace",       # a session's project dir would aim a selftest's hooks at the real repo
                                   env={k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"})
             name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
+            # a pass that skipped its real check says so on the ok line: deep.check passed in CI for weeks having
+            # tested nothing ("pytest is not installed"), and the log showed only `ok` (2026-12-03)
+            skip = next((ln.strip() for ln in done.stdout.splitlines() if done.returncode == 0 and SKIPPED.search(ln)), "")
             out.append((name, done.returncode == 0))
+            SKIPS.update({name: skip[:100]} if skip else {})
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
                 print(f"--- {name} (exit {done.returncode}) ---\n"
                       + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
@@ -2885,7 +2916,7 @@ def keep_selftest() -> bool:
         (repo / ".claude").mkdir(parents=True)
         side.mkdir()
         (repo / ".claude" / "settings.json").write_text('{"hooks": {}}', encoding="utf-8")
-        (repo / "a.txt").write_text("old\n", encoding="utf-8")
+        (repo / "a.txt").write_text("old\n", encoding="utf-8", newline="\n")   # as its patches: CRLF would not apply
         (side / "good.reference.patch").write_text(patch, encoding="utf-8", newline="\n")
         (side / "stale.reference.patch").write_text(patch.replace("-old", "-older"), encoding="utf-8", newline="\n")
         def faults(ident: str, **q) -> int:
@@ -3128,6 +3159,8 @@ def main() -> int:
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
+    ap.add_argument("--crlf", action="store_true", help="with --selftests: every Path.write_text writes \\r\\n, as on "
+                    "Windows, so a Linux run finds the newline bugs only Windows showed (deep.check, 2026-12-02)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
     ap.add_argument("--worktree", action="store_true", help="only ask every hook the same things in a checkout and in a worktree of it")
     ap.add_argument("--map", action="store_true", help="only rewrite PIECES.md and pieces.canvas, from the docstrings "
@@ -3280,9 +3313,12 @@ def main() -> int:
         asked, apart = worktree()
         print("\n".join(apart + [f"WORKTREE {'FAILED' if apart else 'OK'} ({asked} things asked, {len(apart)} findings)"]))
         return 1 if apart else 0
+    if a.selftests and a.crlf:
+        return crlf_selftests()
     if a.selftests:
         tests = selftests()
-        print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" for path, ok in tests))
+        print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
+                        for path, ok in tests))
         # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
         # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
         failed = [path for path, ok in tests if not ok]
