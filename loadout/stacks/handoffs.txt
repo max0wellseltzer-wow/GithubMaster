@@ -1,0 +1,6 @@
+# A handoff note that holds up: secrets masked after it is written, its pinned lines kept, a question asked at
+# the end and the answer shown at the next start, and how many notes are open. Bred pieces, cards 241-257;
+# not measured.
+kits/remember/handoff/handoff.redact
+kits/remember/handoff/handoff.ask
+kits/remember/handoff/handoff.census

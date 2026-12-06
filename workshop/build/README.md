@@ -44,6 +44,7 @@ Every command is run from the GithubMaster folder.
 | to check a workflow script before it spends a token (lint + dry run with stub agents) | `python -B workshop/build/flowGHM.py check <name> --args '<json>'` | until FLOW OK |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
+| many pieces from bred cards: what is left, batches + a builder brief, proof of what builders made | `python -B workshop/build/breedGHM.py todo`, then `batch`, then `check` | `recipes/breed-to-build.md` |
 | the message that starts a new session on one ticket | `python -B workshop/build/makeGHM.py prompt <map> <NN>` | paste it into a new session |
 
 makeGHM never overwrites a file and refuses a name that is taken. A new piece is made so that it FAILS its own
@@ -64,6 +65,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | Folder / file | Holds |
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
+| `breedGHM.py` | the breeder's pipeline: `todo`, `batch`, `check`, `crosses` (recipe `breed-to-build.md`) |
 | `opsGHM.py` | the workflow compiler: a JSON spec of tested operators (scout, hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report) -> script + fixture that pass `flowGHM.py check`, chaos included; `explain` prints the plan on one screen; `search` dry-runs every variant of the spec's `vary` knobs and prints agents and tokens, cheapest first, for 0 tokens (`--max-tokens`, `--archive`) |
 | `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates, a token range), `list`; githubmaster's door to the forge: `args`, `record` |
 | `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules), `doc-drift` and `test-gap` (compiled by `opsGHM.py`); each `<name>.fixture.json` drives its dry run through every phase |

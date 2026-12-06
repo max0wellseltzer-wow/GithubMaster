@@ -17,6 +17,7 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 | change a piece after a bench result, honestly | `bet-then-settle.md` |
 | race many presets at once | `contest.md` |
 | build dozens of candidates without building on unproven ones | `waves-of-cards.md` |
+| breed cards from pieces, then build them in batches with builder sessions | `breed-to-build.md` |
 | leave a handoff that survives the session | `handoff-note.md` |
 | keep a source's ideas without carrying the source | `distill-source.md` |
 | make a way of working repeatable on any PC | `one-place-settings.md` |

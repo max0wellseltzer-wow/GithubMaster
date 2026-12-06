@@ -70,6 +70,12 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
+| `dusk` | on top of any: before a session ends, what it leaves behind is named (uncommitted files, promises, an unpushed branch, running processes, start weight). Bred, not measured |
+| `shellguard` | on top of any: rm on a root, curl piped to a shell, a force-push and a second running server are refused before they run. Bred, not measured |
+| `helpers` | on top of any, when a session hands work to helpers: ids and role cards, long reports named, duplicate helpers refused, retries capped. Bred, not measured |
+| `proven` | on top of any: tests that flip, depend on order or run slow are named, the cheapest falsifying test is offered, no TODO is left in changed lines. Bred, not measured |
+| `handoffs` | on top of any: handoff notes with secrets masked, a question carried to the next start, open notes counted. Bred, not measured |
+| `cachewatch` | on top of any: a lost prompt cache is named, the start file that broke it is blamed, a resume that keeps it is pinned. Bred, not measured |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |

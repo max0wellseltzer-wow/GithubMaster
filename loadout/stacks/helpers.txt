@@ -1,0 +1,9 @@
+# A session that hands work to helpers: each helper gets an id and a role card, a report longer than its brief
+# asked is named, a helper sent twice for one job is refused, and retries stop at a limit. Bred route pieces,
+# cards 167-176; not measured.
+kits/find/route/route.delegid
+kits/find/route/route.rolecard
+kits/find/route/route.echo
+kits/find/route/route.dupspawn
+kits/find/route/route.retrylimit
+kits/find/route/route.returncap

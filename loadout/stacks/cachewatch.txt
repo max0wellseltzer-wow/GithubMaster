@@ -1,0 +1,6 @@
+# The prompt cache, watched: a gap long enough to lose it is named, a start file that changes and breaks it is
+# blamed, and a resume that keeps it is pinned. Bred cache pieces, cards 141-160; not measured.
+kits/limit/cache/cache.gap
+kits/limit/cache/cache.blame
+kits/limit/cache/cache.resume
+kits/limit/cache/cache.hookbytes
