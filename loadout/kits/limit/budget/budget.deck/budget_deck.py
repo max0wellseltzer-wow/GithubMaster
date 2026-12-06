@@ -30,8 +30,8 @@ Commands (from any session or terminal that can reach the deck):
   python budget_deck.py --selftest
 
 Client settings: GHM_DECK_URL (http://127.0.0.1:7377), GHM_DECK_TOKEN (sent as X-Deck-Token; a secret, never in
-a repo). The server keeps a copy of the RAM in GHM_DECK_DIR/deck.json (~/.claude/ghm-deck) so a restart loses
-nothing. Fail open: a deck not reached within GHM_DECK_WAIT_MS (400) never stops a session; the hook is silent.
+a repo). The server keeps a copy of the RAM in GHM_DECK_DIR/deck.json (~/.claude/ghm-deck) so a restart loses at most
+the last second (SAVE_EVERY). Fail open: a deck not reached within GHM_DECK_WAIT_MS (400) never stops a session; the hook is silent.
 Cost: no tokens unless the deck speaks; one Python start (~30 ms) plus one round trip per hook (a few ms on one
 machine, measured by --selftest; a cloud session's round trip is its network's).
 """
@@ -58,6 +58,7 @@ import fresh_start  # noqa: E402   the bloat rule, kept once (budget.fresh); ins
 
 WRITERS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 NOTE_BYTES = 1500
+SAVE_EVERY = 1.0                         # seconds the disk copy may trail RAM
 STOP = set("the and for with that this from into are was were not but you your have has its our they them then "
            "than what when where which who how all any can will just also more most some such only own same".split())
 ME = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/budget_deck.py"'
@@ -336,6 +337,7 @@ def op(deck: dict, name: str, sid: str, a: dict, t: float) -> dict:
 class Deck:
     def __init__(self, folder: Path | None):
         self.lock, self.file = threading.Lock(), (Path(folder) / "deck.json") if folder else None
+        self.pending = None
         try:
             self.ram = json.loads(self.file.read_text(encoding="utf-8")) if self.file else blank()
         except (OSError, ValueError):
@@ -344,15 +346,22 @@ class Deck:
     def ask(self, name: str, sid: str, a: dict) -> dict:
         with self.lock:
             out = op(self.ram, name, sid, a, time.time())
-            if self.file:
-                try:
-                    self.file.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = self.file.with_suffix(".tmp")
-                    tmp.write_text(json.dumps(self.ram), encoding="utf-8")
-                    os.replace(tmp, self.file)
-                except OSError:
-                    pass
+            if self.file and not self.pending:    # the disk copy trails RAM by at most SAVE_EVERY seconds: a write
+                self.pending = threading.Timer(SAVE_EVERY, self.save)    # per hook cost ~100 ms on Windows CI
+                self.pending.daemon = True
+                self.pending.start()
             return out
+
+    def save(self) -> None:
+        with self.lock:
+            self.pending = None
+            try:
+                self.file.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self.file.with_suffix(".tmp")
+                tmp.write_text(json.dumps(self.ram), encoding="utf-8")
+                os.replace(tmp, self.file)
+            except OSError:
+                pass
 
 
 def server(port: int = 7377, public: bool = False, folder: Path | None = None, token: str = "") -> ThreadingHTTPServer:
@@ -385,6 +394,7 @@ def server(port: int = 7377, public: bool = False, folder: Path | None = None, t
 
     srv = ThreadingHTTPServer(("0.0.0.0" if public else "127.0.0.1", port), Handler)
     srv.daemon_threads = True
+    srv.deck = deck
     return srv
 
 
@@ -515,6 +525,18 @@ def selftest() -> int:
             after("BBBB2222")
         ms = (time.perf_counter() - t0) * 1000 / 50
         bad += [f"a round trip took {ms:.1f} ms (over 50)"] * (ms > 50)
+        t0 = time.perf_counter()
+        for _ in range(50):
+            srv.deck.ask("after", "BBBB2222", {})
+        inside = (time.perf_counter() - t0) * 1000 / 50
+        t0 = time.perf_counter()
+        for _ in range(50):
+            call("after", "BBBB2222")
+        http = (time.perf_counter() - t0) * 1000 / 50
+        print(f"  of which: deck work {inside:.2f} ms, HTTP call {http:.2f} ms")
+        time.sleep(SAVE_EVERY + 0.5)
+        copy = srv.deck.file.read_text(encoding="utf-8") if srv.deck.file.is_file() else ""
+        bad += ["the disk copy was not written within SAVE_EVERY"] * ("BBBB2222" not in copy)
 
         # 4. RAM: a fact in, a task that pulls only what it needs back out
         reply(ev("UserPromptSubmit", "BBBB2222", prompt="deck: the billing api lives in services/bill"))
