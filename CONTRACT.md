@@ -72,3 +72,4 @@ Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it
 4. Update the row in this file.
 5. New command worth pinning: add a line to `workshop/bench/surface/cases.txt`, run `update <case>`.
 6. Edited this page? Case 30-contract prints it whole, so run `python -B workshop/bench/surfaceGHM.py update 30-contract`.
+7. Output that differs on Windows by design (not by accident): save it as `surface/<case>.windows.txt`; Windows uses it, every other OS uses `<case>.txt`.

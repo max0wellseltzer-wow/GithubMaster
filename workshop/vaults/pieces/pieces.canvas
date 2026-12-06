@@ -838,11 +838,20 @@
    "height": 70
   },
   {
+   "id": "kits/limit/budget/budget.deck",
+   "type": "text",
+   "text": "**budget.deck**\nbudget.deck: wire a repo to Deck, Max's program that runs many Claude sessions a",
+   "x": 1200,
+   "y": 4590,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/limit/budget/budget.fresh",
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 4590,
+   "y": 4680,
    "width": 300,
    "height": 70
   },
@@ -851,7 +860,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 4680,
+   "y": 4770,
    "width": 300,
    "height": 70
   },
@@ -860,7 +869,7 @@
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
    "x": 1200,
-   "y": 4770,
+   "y": 4860,
    "width": 300,
    "height": 70
   },
