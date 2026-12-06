@@ -1,7 +1,7 @@
 """drive - code drives Claude: the same bug fix done by an agentic session, and by a script that calls the model once.
 
     python -I -B drive.py --fixtures <dir> --reps 3 --out rows.jsonl [--model haiku] [--arms agentic,lean,driver,hybrid]
-                          [--only name,name]
+                          [--only name,name] [--wide-max BYTES]
     python -I -B drive.py --table rows.jsonl
     python -I -B drive.py --selftest
 
@@ -31,6 +31,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 FILE_BLOCK = re.compile(r"^=== FILE (\S+) ===\n(.*?)^=== END ===$", re.S | re.M)
@@ -94,8 +95,8 @@ def imported_sources(folder: Path, max_bytes: int = 24000) -> dict[str, str]:
 
 def ask(prompt: str, model: str) -> dict:
     with tempfile.TemporaryDirectory() as empty:
-        run = subprocess.run(["claude", "-p", prompt, "--output-format", "json", "--model", model, *BARE],
-                             cwd=empty, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
+        run = subprocess.run(["claude", "-p", "--output-format", "json", "--model", model, *BARE],   # prompt on stdin:
+                             cwd=empty, capture_output=True, text=True, timeout=300, input=prompt)  # argv caps at 128 KB
     try:
         return json.loads(run.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -108,8 +109,12 @@ def tokens(res: dict) -> int:
                                              "output_tokens"))
 
 
-def whole_sources(folder: Path, max_bytes: int = 60000) -> dict[str, str]:
+WIDE_MAX = 60000              # --wide-max: the most bytes the wide arm sends
+
+
+def whole_sources(folder: Path, max_bytes: int | None = None) -> dict[str, str]:
     """Every text file outside tests/, smallest folders first, up to max_bytes: the whole small project."""
+    max_bytes = WIDE_MAX if max_bytes is None else max_bytes
     seen: dict[str, str] = {}
     for p in sorted((q for q in folder.rglob("*") if q.is_file()), key=lambda q: (len(q.parts), str(q))):
         rel = p.relative_to(folder)
@@ -125,9 +130,10 @@ def whole_sources(folder: Path, max_bytes: int = 60000) -> dict[str, str]:
 
 
 def driver(copy: Path, model: str, wide: bool = False) -> dict:
-    calls, usd, tok, failure = 0, 0.0, 0, pytest(copy)[1]
+    calls, usd, tok, failure, sent = 0, 0.0, 0, pytest(copy)[1], 0
     for _ in range(2):
         sources = whole_sources(copy) if wide else imported_sources(copy)
+        sent = max(sent, sum(len(v.encode("utf-8")) for v in sources.values()))
         prompt = ("These Python tests fail. Fix the code under test, never the tests.\n\nFAILURE:\n" + failure +
                   "\n\nSOURCE:\n" + "".join(f"=== FILE {k} ===\n{v}\n=== END ===\n" for k, v in sources.items()) +
                   "\nReply with ONLY the changed files, each whole, in exactly this form:\n=== FILE <path> ===\n"
@@ -141,7 +147,7 @@ def driver(copy: Path, model: str, wide: bool = False) -> dict:
         ok, failure = pytest(copy)
         if ok:
             break
-    return {"calls": calls, "usd": usd, "tokens": tok}
+    return {"calls": calls, "usd": usd, "tokens": tok, "sent_bytes": sent}
 
 
 LEAN = ["--tools", "Read,Edit,Write,Bash,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands",
@@ -168,6 +174,7 @@ def one(arm: str, fixture: Path, model: str) -> dict:
         shutil.copytree(fixture, copy)
         before = test_hashes(copy)
         start = file_hashes(copy)
+        t0 = time.monotonic()
         try:
             if arm in ("driver", "wide"):
                 got = driver(copy, model, wide=arm == "wide")
@@ -175,7 +182,8 @@ def one(arm: str, fixture: Path, model: str) -> dict:
                 got = driver(copy, model)
                 if not pytest(copy)[0]:
                     more = agentic(copy, model)
-                    got = {k: (got[k] or 0) + (more[k] or 0) for k in ("calls", "usd", "tokens")} | {"fell_back": True}
+                    got = {k: (got[k] or 0) + (more[k] or 0) for k in ("calls", "usd", "tokens")} | {"fell_back": True,
+                                                                                         "sent_bytes": got["sent_bytes"]}
             else:
                 got = agentic(copy, model, lean=arm == "lean")
         except subprocess.TimeoutExpired as e:
@@ -187,7 +195,8 @@ def one(arm: str, fixture: Path, model: str) -> dict:
         ref = reference_files(fixture)
         return {"arm": arm, "fixture": fixture.name, "model": model, "right": ok and same, "tests_pass": ok,
                 "tests_untouched": same, "changed": changed,
-                "ref_hit": None if ref is None else set(ref) <= set(changed), **got}
+                "ref_hit": None if ref is None else set(ref) <= set(changed),
+                "seconds": round(time.monotonic() - t0, 1), **got}
 
 
 def table(rows: list[dict]) -> str:
@@ -242,6 +251,8 @@ def main(argv: list[str]) -> int:
     fixtures = sorted(p for p in Path(opt("--fixtures")).iterdir() if p.is_dir())
     out, reps, model = Path(opt("--out")), int(opt("--reps", "3")), opt("--model", "haiku")
     arms = tuple(opt("--arms", "agentic,driver").split(","))       # any of ARMS
+    global WIDE_MAX
+    WIDE_MAX = int(opt("--wide-max", str(WIDE_MAX)))
     only = opt("--only")                                            # comma list of fixture names
     fixtures = [f for f in fixtures if not only or f.name in only.split(",")]
     for rep in range(reps):
