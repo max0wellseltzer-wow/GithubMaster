@@ -11,7 +11,8 @@ An arm counts as a winner only if EVERY run of it was RIGHT. A cheap WRONG run i
 `vs bare` is the arm's mean cost against bare's mean cost on the same sheet and model. A cost is the lead's plus
 its helpers' (`helpers_usd`), so a preset that hands work to helpers is not shown cheaper than it was.
 
-`--digest` prints numbers only and judges nothing. It groups by arm over every sheet whose name holds WORDS (all
+`--digest` prints numbers only and judges nothing. Cut from the neural-lace lace 2026-12-06 (Max): it cost +59% tokens
+with no gain in an A/B (p 0.006); it stays as a command, and no workflow or hook calls it. It groups by arm over every sheet whose name holds WORDS (all
 sheets when empty) and, with --arms, keeps only those arms. `right=R/V` counts RIGHT over the V rows that carry a
 verdict. rereads, denials and compactions are summed, a missing field counting as 0; `carry` says how many rows
 carry each of them, so a thin field shows. Without --arms it shows the --top N arms (default 15) with most runs and a
