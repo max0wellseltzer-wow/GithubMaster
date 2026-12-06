@@ -187,15 +187,7 @@
     ],
     "ask": [
       "Bash(claude plugin*)",
-      "PowerShell(claude plugin*)",
-      "Bash(git commit*)",
-      "PowerShell(git commit*)",
-      "Bash(git -C * commit*)",
-      "PowerShell(git -C * commit*)",
-      "Bash(git push*)",
-      "PowerShell(git push*)",
-      "Bash(git -C * push*)",
-      "PowerShell(git -C * push*)"
+      "PowerShell(claude plugin*)"
     ]
   },
   "hooks": {
