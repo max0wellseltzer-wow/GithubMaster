@@ -46,6 +46,9 @@ SIX = "Read,Edit,Write,Bash,Grep,Glob"
 SWITCHES = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
 ADDS = ["ToolSearch", "Task", "Skill", "Monitor", "WebSearch", "Workflow", "NotebookEdit"]
 ARMS = ["lean"] + [f"+{t}" for t in ADDS] + ["+settings", "default"]
+# lace-8b: is ToolSearch worth it once MCP servers load? Same settings arm with and without it, and Skill with the
+# skill listing on (the +Skill arm above runs with slash commands off, so it has no skills to call).
+EXTRA = ["settings-noTS", "+Skill-listed"]
 LACE4 = HERE.parent / "2026-12-04_lace-4-driver-limits"
 LACE6 = HERE.parent / "2026-12-06_lace-6-size-threshold"
 FIXES = [LACE4 / "fixtures" / n for n in ("fx-datafile", "fx-deep", "fx-registry", "fx-twostage")] + \
@@ -62,11 +65,16 @@ def flags(arm: str, write: bool = True) -> list[str] | None:
         return ["--tools", six, *SWITCHES]
     if arm == "+settings":
         return ["--tools", six + ",ToolSearch"]
+    if arm == "settings-noTS":
+        return ["--tools", six]
+    if arm == "+Skill-listed":
+        return ["--tools", six + ",ToolSearch,Skill"]          # +settings plus Skill: skills listed, compare to +settings
     return ["--tools", six + "," + arm[1:], *SWITCHES]
 
 
 def deny(arm: str, base: str) -> str:
     keep = {"Task": ["Task", "Agent"], "WebSearch": ["WebSearch"]}.get(arm[1:], [])
+    keep = keep or (["Skill"] if arm == "+Skill-listed" else [])
     return ",".join(t for t in base.split(",") if t not in keep)
 
 
@@ -104,7 +112,7 @@ def run_open(arm: str, qid: str, model: str, root: Path) -> dict:
         qa.DENY = ",".join(t for t in qa.DENY.split(",") if t != "NotebookEdit")
     qa.flags = lambda _arm: [] if f is None else f
     row = qa.one(arm, q[0], q[1], q[2], q[3], q[4], root, model)
-    added = arm[1:] if arm.startswith("+") and arm != "+settings" else ""
+    added = {"+settings": "ToolSearch", "+Skill-listed": "Skill"}.get(arm, arm[1:] if arm.startswith("+") else "")
     used = tool_calls(qa.transcript(root, str(row.get("session"))), added) if added else 0
     return {**row, "task": qid, "kind": "open", "used": used}
 
@@ -123,11 +131,11 @@ def start_size(arm: str, model: str) -> dict:
 
 
 def table(rows: list[dict], starts: list[dict]) -> str:
-    st = {a: statistics.median([s["start"] for s in starts if s.get("arm") == a and "start" in s] or [0]) for a in ARMS}
+    st = {a: statistics.median([s["start"] for s in starts if s.get("arm") == a and "start" in s] or [0]) for a in ARMS + EXTRA}
     out = ["| arm | start tokens | fix right | fix mean $ | open right | open mean $ | all right | all mean $ | "
            "added tool used (runs) | pays? |", "|---" * 10 + "|"]
     base = None
-    for arm in ARMS:
+    for arm in ARMS + [a for a in EXTRA if any(r["arm"] == a for r in rows)]:
         cell = []
         for kind in ("fix", "open", None):
             rs = [r for r in rows if r["arm"] == arm and "error" not in r and kind in (None, r.get("kind"))]
@@ -158,6 +166,8 @@ def selftest() -> int:
     bad += ["add"] if flags("+Task") != ["--tools", SIX + ",Task", *SWITCHES] else []
     bad += ["settings"] if flags("+settings") != ["--tools", SIX + ",ToolSearch"] else []
     bad += ["default"] if flags("default") is not None else []
+    bad += ["noTS"] if flags("settings-noTS") != ["--tools", SIX] else []
+    bad += ["skill-listed"] if flags("+Skill-listed") != ["--tools", SIX + ",ToolSearch,Skill"] else []
     bad += ["read-only six"] if flags("lean", write=False)[1] != "Read,Bash,Grep,Glob" else []
     bad += ["deny task"] if deny("+Task", "WebFetch,WebSearch,Agent,Task") != "WebFetch,WebSearch" else []
     bad += ["deny other"] if deny("+Skill", "WebFetch,WebSearch,Agent,Task") != "WebFetch,WebSearch,Agent,Task" else []

@@ -1,0 +1,77 @@
+# lace-8: which tools pay for their place in the start load?
+
+Run 2026-12-06, haiku. Files: `tools.py` (runner, table), `rows.jsonl` (240 runs), `start.jsonl` (30 start probes in
+an empty folder), `start-home.jsonl` (start probes at `/home/user`), `rows-8b.jsonl` (lace-8b, below).
+
+## Question
+Max, 2026-12-06: "consider expanding the tool list. Starting context can be absolutely worth the usage savings it
+provides (some tools pay for themselves)". The lace-3 to lace-7 harnesses gave a lean session six tools: Read, Edit,
+Write, Bash, Grep and Glob. Does adding a tool back ever make a session cheaper or more often right?
+
+## Method
+- Arms. Each is the lean six plus one tool, with no MCP, slash commands or settings, except the last two.
+  - `lean`: the six only (the base).
+  - `+ToolSearch`, `+Task`, `+Skill`, `+Monitor`, `+WebSearch`, `+Workflow`.
+  - `+NotebookEdit`: a control. Nothing here needs it, so its row is the price of one unused schema.
+  - `+settings`: the six plus ToolSearch, with settings, CLAUDE.md files and MCP servers loaded (MCP deferred).
+  - `default`: a normal session.
+  An arm's added tool is taken off the deny list the harnesses otherwise apply (Task, WebSearch).
+- Tasks, 2 reps each, arm order rotated per task:
+  - `fix`: 6 bug fixes. These are the 4 lace-4 fixtures plus the 60 KB lure versions of fx-deep and fx-registry from
+    lace-6, run with lace-3's `drive.py`. Right means the tests pass and the tests are untouched.
+  - `open`: 6 lace-7 questions, graded by code: cache-weight, brain-core, clinic-list, what-prices-tokens, coroner-what
+    and next-refresh. These are the questions where lace-7's arms differed, or that need a search.
+- Whether the model called the added tool is counted from each open run's transcript. Fix runs keep no session id, so
+  for them it is not known.
+
+## Result
+
+| arm | start tokens (empty folder) | fix right | fix mean $ | open right | open mean $ | all right | all mean $ | runs that called the added tool |
+|---|---|---|---|---|---|---|---|---|
+| lean | 7,790 | 12/12 | 0.0027 | 11/12 | 0.0053 | 23/24 | 0.0040 | - |
+| +ToolSearch | 7,698 | 12/12 | 0.0026 | 8/12 | 0.0056 | 20/24 | 0.0041 | 0 |
+| +Task | 10,493 | 12/12 | 0.0029 | 10/12 | 0.0047 | 22/24 | 0.0038 | 0 |
+| +Skill | 7,792 | 12/12 | 0.0025 | 11/12 | 0.0047 | 23/24 | 0.0036 | 0 |
+| +Monitor | 10,710 | 12/12 | 0.0031 | 11/12 | 0.0046 | 23/24 | 0.0038 | 0 |
+| +WebSearch | 8,365 | 12/12 | 0.0029 | 9/12 | 0.0051 | 21/24 | 0.0040 | 0 |
+| +Workflow | 16,139 | 12/12 | 0.0030 | 10/12 | 0.0055 | 22/24 | 0.0042 | 0 |
+| +NotebookEdit | 8,423 | 12/12 | 0.0027 | 10/12 | 0.0053 | 22/24 | 0.0040 | 0 |
+| +settings | 7,699 | 12/12 | 0.0025 | 12/12 | 0.0049 | 24/24 | 0.0037 | 0 (ToolSearch) |
+| default | 26,127 | 12/12 | 0.0049 | 10/12 | 0.0062 | 22/24 | 0.0056 | - |
+
+Start probes are 3 per arm and agree to within 2 tokens. At `/home/user`, where the open questions ran, the first call
+of an open run carried a median of 7,223 tokens for lean, 9,213 for `+settings` and 23,476 for default.
+
+`tools.py --table` also prints a "pays?" column. Read the next section before trusting it.
+
+## What this says
+1. **On these 12 tasks, no added tool was ever called: 0 of 120 open runs.** Default called ToolSearch 3 times and
+   Skill once in its 12 open runs, and lean-plus-one arms never did. So here a tool could not pay for itself; it could
+   only cost its schema. This does not refute "some tools pay for themselves". These tasks do not need subagents, the
+   web, skills or background jobs, so a fair test needs tasks that do.
+2. **Because the added tools were never used, the seven lean-plus-one arms behave like lean.** Their spread is the noise
+   floor of this design: all-right 20 to 23 of 24 and mean $0.0036 to $0.0042, with lean in the middle. The "pays?"
+   verdicts (yes for Skill and Monitor, no for the rest) are inside that band, so they are noise. The differences on
+   open questions come mostly from cache-weight and clinic-list, where every arm scores 0/2 to 2/2.
+   - cache-weight still uses lace-7's narrow key (it marks `bill.py` answers wrong; see lace-7).
+3. **What an unused tool costs is its schema, and the cache keeps that cheap.**
+   - Start tokens over lean: Workflow +8,349, Monitor +2,920, Task +2,703, NotebookEdit +633, WebSearch +575.
+   - Skill +2: with slash commands off, no skills are listed, so this arm had nothing to call (fixed in lace-8b).
+   - ToolSearch -92: with no MCP servers there is nothing to defer.
+   - Even Workflow's +8,349 tokens moved the mean by about $0.0002 a run, because after the first call the schema is
+     read from cache at a tenth of the input price.
+4. **Settings with deferred MCP (`+settings`) cost no more than lean** ($0.0037 against $0.0040, 24/24 against 23/24).
+   **A default session cost 40% more** ($0.0056) for the same 22/24.
+   - The fix tasks show it most clearly: $0.0049 against $0.0025 to $0.0031 for every lean-plus-one arm.
+   - Default's own start is 26,127 tokens in an empty folder, 3.4 times lean's.
+
+## Limits
+- One model (haiku). 2 reps of 12 tasks per arm. At this n, a 1-in-24 difference in right answers means nothing.
+- The start probes ran in an empty folder, which shows the price of the tool list alone. The `/home/user` first-call
+  figures include that folder's settings.
+- Tool use was counted for open runs only.
+
+## lace-8b: ToolSearch with MCP loaded, and Skill with skills listed (running)
+Arms: `+settings` (six + ToolSearch, settings and MCP on), `settings-noTS` (the same without ToolSearch, so MCP tools
+load in full), `+Skill-listed` (`+settings` plus Skill, with the skill listing on). Same 12 tasks, 2 reps.
+Start at `/home/user` (`start-home.jsonl`, one probe each): 9,771, 25,042 and 17,965 tokens. Results follow when the run ends.

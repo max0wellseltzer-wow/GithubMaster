@@ -14,7 +14,7 @@ is most of real cost.
 ## For a bounded fix, by project size
 
 1. **A few files: send the whole project in one call with no tools.** The driver runs pytest, sends every non-test
-   file and the failure text, and retries once.
+   file and the failure text, and retries once. *(2026-12-06: lace-6 narrows this a lot; see the update below.)*
    - haiku was right 11 of 12, at $0.0008 to $0.0029 (lace-4 `rows-wide.jsonl`).
    - That is 0.20 to 0.52 of a default session's cost.
    - It was cheaper than a lean session on three of four fixtures. On fx-twostage it cost $0.0029 against $0.0027.
@@ -51,8 +51,41 @@ is most of real cost.
 - **The read-only Bash allowlist (lace-2 v2):** refusals did not drop (46 of 150 against 47 of 160). Compound commands
   and variables that can't be checked before they run still trigger the refusal.
 
+## Update 2026-12-06: lace-6, lace-7 and lace-8
+
+Each was checked afterwards by reviewers told to refute it; their corrections are on the study pages.
+
+- **lace-6 (`../2026-12-06_lace-6-size-threshold`): there is no project size from 20 KB to 480 KB where sending the
+  whole project beats a lean session.**
+  - Lean was right 190 of 192 times at $0.0026 to $0.0033 a run, almost flat with size.
+  - Whole-project sending (wide) was right 114 of 144. On a first run, before its own repeats could read the prompt
+    cache, it cost 1.4 times lean at 20 KB and 85 times at 480 KB.
+  - Above about 100,000 prompt tokens, Haiku 5.5's price is 5 times higher
+    (`loadout/kits/limit/budget/budget.bill/prices.json`).
+  - Stale copies of the buggy file broke wide on one fixture: 1 right of 18.
+  - Wide's one win is a few seconds of wall time. Item 1 above now holds only for projects of about 20 KB or less with
+    no near-duplicate files, and even there lace-4's cheaper runs were helped by the cache.
+- **lace-7 (`../2026-12-06_lace-7-lean-open`): on open questions, lean showed no sign of losing accuracy.**
+  - With two answer keys widened, lean was right 32 of 36 and default 31 of 36, at 61% of default's mean cost.
+  - The sample is small (12 questions, haiku), and at the multi-repo root no CLAUDE.md loaded, so what the repo maps
+    are worth was not tested.
+  - Cutting only the tool list, with MCP servers still loading, cost 25% more than default. Its later calls rewrote
+    more of the cache.
+- **lace-8 (`../2026-12-06_lace-8-tool-value`): added tools were never called on bug fixes and lookups.**
+  - Task, Skill, Monitor, WebSearch, Workflow and NotebookEdit were each added to the lean six. None was called in 120
+    open runs, so they only added start tokens (Workflow +8,349). The arms' spread is noise.
+  - The one tool with a measured job is ToolSearch, when MCP servers load. It keeps their tools deferred: 9,771 start
+    tokens with it, 25,042 without (lace-8b on that page).
+  - Whether Task, WebSearch or a listed skill pays for itself needs tasks that call for them. That is not tested yet.
+- **Built from these:** `loadout/kits/limit/run/run.fixtests`. It runs the test command, has one lean session fix
+  the code (not the tests), checks that every test file's hash is unchanged and that the tests pass, and prints
+  FIXED, NOT FIXED, TESTS TOUCHED, NO RUN or PASS with the cost.
+  - Real runs: fx-datafile with lures at 60 KB, $0.0036, the reference file only; fx-twostage with lures at 480 KB,
+    $0.0032, the reference files only.
+
 ## Not measured
 
-- [IMAGINED] The project size where sending everything stops beating a lean session. This is the next experiment.
-- [IMAGINED] Lean sessions on open exploration, with no failing test. The default for that work is untested here.
+- Measured since: the project-size threshold (lace-6) and lean sessions on open questions (lace-7); see the update.
+- [IMAGINED] Whether Task, WebSearch or a listed skill pays for itself on tasks that need them.
+- [IMAGINED] What a repo's CLAUDE.md map is worth to a session started inside that repo.
 - [IMAGINED] Max's own day-to-day sessions. None in this container is known to be Max's.
