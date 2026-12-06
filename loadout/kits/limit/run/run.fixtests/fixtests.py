@@ -93,7 +93,9 @@ def prompt(cmd: str, failure: str) -> str:
 
 def command(cmd: str, failure: str, repo: Path, model: str = "haiku", settings: bool = False) -> list[str]:
     tools = SIX + (",ToolSearch" if settings else "")
-    allow = [*SIX.split(","), f"Bash({cmd}*)"]
+    # As measured (lace-3 to lace-8): file tools run unasked, Bash only for the test command; any other shell command
+    # is refused, since nobody is there to approve it.
+    allow = [t for t in SIX.split(",") if t != "Bash"] + [f"Bash({cmd}*)"]
     return ["claude", "-p", prompt(cmd, failure), "--output-format", "json", "--model", model,
             "--permission-mode", "acceptEdits", "--tools", tools, "--allowedTools", *allow,
             "--disallowedTools", "WebFetch,WebSearch,Agent,Task",
@@ -156,6 +158,8 @@ def selftest() -> int:
         argv = command(cmd, "boom", repo)
         bad += ["six tools"] if argv[argv.index("--tools") + 1] != SIX else []
         bad += ["lean switches"] if argv[-4:] != SWITCHES else []
+        allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
+        bad += ["bash open"] if "Bash" in allowed or f"Bash({cmd}*)" not in allowed else []
         bad += ["floor"] if "Bash(git push*)" not in json.loads(argv[argv.index("--settings") + 1])["permissions"]["deny"] else []
         s = command(cmd, "boom", repo, settings=True)
         bad += ["settings arm"] if s[s.index("--tools") + 1] != SIX + ",ToolSearch" or "--strict-mcp-config" in s else []

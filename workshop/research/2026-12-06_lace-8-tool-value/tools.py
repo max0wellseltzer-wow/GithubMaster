@@ -144,8 +144,8 @@ def table(rows: list[dict], starts: list[dict]) -> str:
             cell.append((right, len(rs), usd))
         allr, n, usd = cell[2]
         used = sum(1 for r in rows if r["arm"] == arm and (r.get("used") or 0) > 0)
-        if arm == "lean":
-            base, verdict = (allr / n if n else 0, usd), "base"
+        if arm == "lean" or (arm == "+settings" and not any(r["arm"] == "lean" for r in rows)):
+            base, verdict = (allr / n if n else 0, usd), "base"     # lace-8b has no lean rows: +settings is its base
         elif base and n:
             rate = allr / n
             verdict = "yes" if (rate >= base[0] and usd <= base[1]) or rate > base[0] else "no"

@@ -71,7 +71,40 @@ of an open run carried a median of 7,223 tokens for lean, 9,213 for `+settings` 
   figures include that folder's settings.
 - Tool use was counted for open runs only.
 
-## lace-8b: ToolSearch with MCP loaded, and Skill with skills listed (running)
-Arms: `+settings` (six + ToolSearch, settings and MCP on), `settings-noTS` (the same without ToolSearch, so MCP tools
-load in full), `+Skill-listed` (`+settings` plus Skill, with the skill listing on). Same 12 tasks, 2 reps.
-Start at `/home/user` (`start-home.jsonl`, one probe each): 9,771, 25,042 and 17,965 tokens. Results follow when the run ends.
+## lace-8b: ToolSearch with MCP loaded, and Skill with skills listed
+72 runs, haiku, 0 failed: the same 12 tasks, 2 reps, three arms.
+- `+settings`: the six plus ToolSearch, with settings, CLAUDE.md files and MCP servers loaded.
+- `settings-noTS`: the same without ToolSearch, so every MCP tool loads in full.
+- `+Skill-listed`: `+settings` plus Skill, with the skill listing on.
+
+| arm | start at /home/user | fix right | fix mean $ | open right | open mean $ | all mean $ | runs that called the added tool |
+|---|---|---|---|---|---|---|---|
+| +settings | 9,771 | 12/12 | 0.0028 | 8/12 | 0.0048 | 0.0038 | 4 of 12 open (ToolSearch) |
+| settings-noTS | 25,042 | 12/12 | 0.0025 | 10/12 | 0.0086 | 0.0056 | - |
+| +Skill-listed | 17,965 | 12/12 | 0.0049 | 11/12 | 0.0070 | 0.0060 | 0 of 12 (Skill) |
+
+The start figures are one probe each (`start-home.jsonl`).
+
+1. **ToolSearch pays for itself as soon as MCP servers load.**
+   - On open questions, which ran at `/home/user` where the MCP servers load, the arm with ToolSearch cost $0.0048
+     against $0.0086 without it, 44% less. It was cheaper on every one of the 6 questions.
+   - It also started 15,271 tokens smaller.
+   - It called ToolSearch in 4 of 12 open runs, once to reach a graph tool.
+   - Its right count is lower (8/12 against 10/12), from clinic-list 0/2 and what-prices-tokens 1/2. Every lean-plus-one
+     arm in the main run scored between 8/12 and 11/12 on the same questions, so that is inside the noise band
+     measured above.
+   - The fix tasks run in a temporary copy, where no project MCP server loads, so there the two arms cost the same
+     ($0.0028 against $0.0025).
+2. **The skill listing does not pay on these tasks.** With skills listed, Skill was called 0 times in 12 open runs.
+   The arm cost 75% more than `+settings` on fixes ($0.0049) and 46% more on open questions ($0.0070). The listing is
+   about 8,200 start tokens, the same order lace-1 measured (about 8k tokens a session).
+3. `tools.py --table` marks both of the other arms "pays? yes" against `+settings`. The rule counts any higher right
+   count as a win, so 22/24 and 23/24 against 20/24 pass it although they cost 47% and 58% more. At this n, read the
+   cost columns and ignore that column.
+
+## What this means for the tool list
+- Keep the six for a session that loads nothing else. `fix-tests` (`loadout/kits/limit/run/run.fixtests`) does this.
+- When a session keeps settings and MCP servers, add ToolSearch. It is the one tool here that measurably paid for
+  itself: 44% cheaper on open questions.
+- Leave the skill listing off for bug fixes and lookups. Whether a listed skill pays on a task that needs one is the
+  next thing to test, together with Task and WebSearch on tasks that need subagents or the web.
