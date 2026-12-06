@@ -16,6 +16,7 @@ kits/remember/compact/compact.base
 # Walls in time (README): one goal per session, and the shutdown ritual run by a hook. Max's ruling,
 # 2026-11-20, said again 2026-11-27 after merge 6152384 had left them out.
 kits/limit/goal/goal.line
+kits/limit/goal/goal.word
 kits/remember/shutdown/shutdown.stub
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the guards above.
 guards/herdr/herdr.verbs

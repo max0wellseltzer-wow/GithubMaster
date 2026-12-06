@@ -7,6 +7,7 @@
 # this list is how to get them. No saving measured as a stack yet. compact.window comes
 # before the seal because the seal's mark is the window less 50,000 (300,000 - 50,000); lean-long has it too.
 kits/limit/goal/goal.line
+kits/limit/goal/goal.word
 kits/remember/shutdown/shutdown.stub
 kits/limit/budget/budget.fresh
 kits/remember/packet/packet.state

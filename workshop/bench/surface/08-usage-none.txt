@@ -1,0 +1,3 @@
+# command: ghm usage {ws}
+No Claude Code transcripts found for {ws}, its worktrees or any folder above it.
+[exit 0]

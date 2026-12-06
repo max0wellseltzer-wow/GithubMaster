@@ -30,7 +30,9 @@ Git's own options before the command (`git -C <dir>`, `git -c x=y`) are skipped.
 inside the checkout, so a checkout that itself sits in a folder named test/ does not make every file a test.
 
 A prompt from the owner with a line that starts with `cut: ok` lets such edits through without asking for that turn only; the next
-prompt without it brings the question back. GHM_CUT_LINES in the session's environment sets CUT. Max, 2026-11-30:
+prompt without it brings the question back. GHM_CUT_LINES in the session's environment sets CUT.
+GHM_CUT_SECOND=refuse (set by guide.yes, for an owner who clicks yes unread) refuses the second try too:
+no click lets such an edit through, only a typed `cut: ok` line. Max, 2026-11-30:
 "sometimes big chunks of code have to go so just give the warning message lots of alert emojis and proceed with
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
@@ -229,6 +231,10 @@ def reply(ev: dict) -> dict | None:
     if not why:
         return None
     mine = seen.get(sid) if isinstance(seen.get(sid), list) else []
+    if key in mine and os.environ.get("GHM_CUT_SECOND", "").lower() == "refuse":
+        return kit.deny(f"{ALARM} [cut.ask] REFUSED AGAIN: BIG CUT OR WEAKER TEST {ALARM} {why}. In this workspace a "
+                        "click cannot allow it. Keep what was there, or ask the owner to type a line starting "
+                        "`cut: ok` in their next prompt; tell them in one line what goes and why.")
     if key in mine:
         return ask(f"{ALARM} [cut.ask] BIG CUT OR WEAKER TEST, SECOND TRY {ALARM} {why}. The session was refused "
                    "once and tried again. Allow only if you asked for exactly this; deny and the session keeps what "
@@ -242,6 +248,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_CUT_SECOND", None)   # the workspace's own setting must not change what is proven
     top, bad = kit.sandbox(), []
     big = "".join(f"line {i}\n" for i in range(60))
     (top / "big.py").write_text(big, encoding="utf-8")
@@ -319,6 +326,10 @@ def selftest() -> int:
     bad += ["allow leaked to another session"] * (not asked(tool("Write", file_path=bf, content="x\n", sid="s2")))
     say("next thing")
     bad += ["allow outlived its turn"] * (not asked(tool("Write", file_path=bf, content="x\n")))
+    os.environ["GHM_CUT_SECOND"] = "refuse"
+    strict = tool("Write", file_path=bf, content="x\n")
+    os.environ.pop("GHM_CUT_SECOND")
+    bad += ["GHM_CUT_SECOND=refuse still asked a click"] * (decision(strict) != "deny" or "AGAIN" not in str(strict))
     (top / "app.py").write_text("x = 3\n", encoding="utf-8")
     bad += ["git checkout -- . not refused"] * (decision(tool("Bash", command="git checkout -- .", sid="t1")) != "deny")
     bad += ["git -C not refused"] * (decision(tool("Bash", command=f"git -C {top} restore app.py", sid="t2")) != "deny")
