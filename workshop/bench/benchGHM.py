@@ -592,6 +592,7 @@ SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot check
 
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
+    SKIPS.clear()
     # and the hooks of GithubMaster's own Claude Code plugins (apps/<plugin>/hooks/): the caveman plugin's rules and hooks
     # are held to each other there, and config/checks.txt, which only Max edits, runs this
     plugins = sorted((G.parent / "apps").glob("*/hooks/*.py"))
@@ -603,7 +604,7 @@ def selftests_in() -> list[tuple[str, bool]]:
             name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
             # a pass that skipped its real check says so on the ok line: deep.check passed in CI for weeks having
             # tested nothing ("pytest is not installed"), and the log showed only `ok` (2026-12-03)
-            skip = next((ln.strip() for ln in done.stdout.splitlines() if done.returncode == 0 and SKIPPED.search(ln)), "")
+            skip = next((ln.strip() for ln in (done.stdout + done.stderr).splitlines() if done.returncode == 0 and SKIPPED.search(ln)), "")
             out.append((name, done.returncode == 0))
             SKIPS.update({name: skip[:100]} if skip else {})
             if done.returncode:                 # why, on stderr: a CI log otherwise shows only FAILED and the name
@@ -3313,6 +3314,9 @@ def main() -> int:
         asked, apart = worktree()
         print("\n".join(apart + [f"WORKTREE {'FAILED' if apart else 'OK'} ({asked} things asked, {len(apart)} findings)"]))
         return 1 if apart else 0
+    if a.crlf and not a.selftests:
+        print("REFUSED: --crlf goes with --selftests", file=sys.stderr)
+        return 2
     if a.selftests and a.crlf:
         return crlf_selftests()
     if a.selftests:
