@@ -133,6 +133,12 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     return out
 
 
+def unsigned_env() -> dict:
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.unsigned()
+
+
 def cloud_cut(where: Path) -> str:
     """tools.connectors' CLOUD_UNUSED as deny rules in <where>/.claude/settings.local.json: the file the preset's
     --local apply writes, which git never sees. Each rule is added once; everything else in the file is kept."""
@@ -201,7 +207,7 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
             pass                                       # told once, by the last receipt below
         try:
             if isinstance(do, list):
-                done = subprocess.run(do, capture_output=True, text=True)
+                done = subprocess.run(do, capture_output=True, text=True, env=unsigned_env())   # a step's own test commits: no signer needed
                 ok, said = done.returncode == 0, ([" | ".join((done.stderr or done.stdout).strip().splitlines()[-2:])] if (done.stderr or done.stdout).strip() else [] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
             else:
                 result, ok, said = do(), True, []
@@ -300,6 +306,8 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    for lent in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"):   # settings_merge.LENT: the folder given is the repo
+        os.environ.pop(lent, None)
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]

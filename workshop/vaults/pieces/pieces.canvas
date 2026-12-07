@@ -874,6 +874,15 @@
    "height": 70
   },
   {
+   "id": "kits/limit/budget/budget.plan",
+   "type": "text",
+   "text": "**budget.plan**\nTell every session, once per level, how much of Max's plan window is spent (70, ",
+   "x": 1200,
+   "y": 4860,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/limit/budget/budget.price",
    "type": "text",
    "text": "**budget.price**\nA price tag on a task before it starts: what like tasks cost this repo's session",
@@ -1534,6 +1543,15 @@
    "id": "kits/remember/savepoint/savepoint.prompt",
    "type": "text",
    "text": "**savepoint.prompt**\nTake a savepoint of the whole working tree at every prompt, kept in git under re",
+   "x": 1200,
+   "y": 11520,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/remember/shutdown/shutdown.mine",
+   "type": "text",
+   "text": "**shutdown.mine**\nAt Stop, mine the session's own transcript for owed work and send the session ba",
    "x": 1200,
    "y": 11520,
    "width": 300,
