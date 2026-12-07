@@ -95,9 +95,11 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.conductor` | budget.conductor: Conductor: attributes the usage-saving hooks' footprints in the session transcript, one owner meter line per Stop, and at most one cross-saver tip per reply. | not benched yet: run the full bench | meters |
 | `kits/limit/budget/budget.count` | Real token counts for a workspace: Anthropic's own counter asked once a text, the answer kept, never an estimate. |  | meters |
 | `kits/limit/budget/budget.dead` | The dead weight of a session, measured from its transcript: the file reads it never named again, in bytes x turns. |  |  |
+| `kits/limit/budget/budget.deck` | budget.deck: wire a repo to Deck, Max's program that runs many Claude sessions at once (desktop and cloud). | not benched yet: run the full bench | deck |
 | `kits/limit/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. |  | rhythm |
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  |  |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
+| `kits/limit/budget/budget.plan` | Tell every session, once per level, how much of Max's plan window is spent (70, 85, 95%), without any model call. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. |  |  |
 | `kits/limit/budget/budget.startgate` | budget.startgate: Fails when a preset's start bytes pass its json budget, through the bench's --startgate (card 011). |  |  |
 | `kits/limit/budget/budget.window` | Tell a session, once, when this PC's five-hour usage window is near its own largest, and when it resets. |  |  |
@@ -118,6 +120,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/plugins/plugins.drift` | Install the plugin drift note (plugins_drift.py): an edit a plugin is built from says which plugin to rebuild. |  | orbit |
 | `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | full, knowing, lean, max, recall, swarm, talk |
 | `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
+| `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench |  |
 | `kits/limit/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). |  |  |
 | `kits/limit/scope/scope.path` | Install the path scope (scope_path.py): a prompt `scope: <path>` limits the session's edits to that path. |  |  |
 | `kits/limit/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |
@@ -171,7 +174,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/recipe/recipe.bash` | Records each shell command that succeeded, per session, so the owner can replay what a session did as a script. |  |  |
 | `kits/remember/rescue/rescue.reflog` | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said. |  | orbit |
 | `kits/remember/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | foolproof, max, quality |
-| `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | full, knowing, max, rhythm |
+| `kits/remember/shutdown/shutdown.mine` | At Stop, mine the session's own transcript for owed work and send the session back once with a list. | not benched yet: run the full bench |  |
+| `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | deck, full, knowing, max, rhythm |
 | `kits/remember/shutdown/shutdown.stub+ask` | shutdown.stub, plus one question at Stop: name what is open before leaving work uncommitted. |  |  |
 | `kits/remember/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. |  | foolproof, safe |

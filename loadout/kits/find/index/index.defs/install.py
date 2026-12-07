@@ -116,6 +116,11 @@ def selftest() -> int:
     # The checks that the piece's own doneCheck names, on this repo: forms is one live file, replay is silent.
     bad += ["--where forms is not loadout/settings_merge.py"] * (defs_map.where(G.parent, "forms") != ["loadout/settings_merge.py"])
     bad += ["--where replay answered on two live files"] * bool(defs_map.lone(G.parent, "replay"))
+    # indexed(name) is guard.index().get(name) for one name (6x faster): the same files, on this repo's own names
+    defs_map.guard.ROOT = G.parent.resolve()
+    full = defs_map.guard.index()
+    same = [n for n in sorted(full)[::97] + ["forms", "replay", "no_such_name"] if set(full.get(n, ())) != defs_map.indexed(n)]
+    bad += [f"indexed() differs from guard.index() on {same}"] * bool(same)
     for item in bad:
         print("  " + item)
     print("INDEX DEFS FAILED" if bad else f"INDEX DEFS OK ({len(entries)} definitions of this repo ranked; budgets kept; module, alias and import references counted, json.loads and plain words not)")
