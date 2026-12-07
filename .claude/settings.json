@@ -503,6 +503,11 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/index/index.defs/defs_map.py\" --hook",
+            "timeout": 10
           }
         ]
       }
