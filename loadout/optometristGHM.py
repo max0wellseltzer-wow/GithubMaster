@@ -89,23 +89,57 @@ def denied(repo: Path) -> list[str]:
 
 
 def hidden(repo: Path) -> list[str]:
-    """The patterns of the repo's own .ignore and .rgignore: ripgrep, so Grep and Glob, never return those files.
-    Read the simple way: a line is a glob of the path (no slash in it: of the file name), a trailing / a folder;
-    comments and ! lines are skipped."""
+    """The lines of the repo's own root .ignore and .rgignore, in order: ripgrep, so Grep and Glob, never return the
+    files they hide. Comments and blank lines dropped; `!` lines kept (they re-include). Not read: .gitignore and
+    .ignore files in subfolders, so a file only those hide is still reported (the safe direction)."""
     out = []
     for name in (".ignore", ".rgignore"):
         try:
-            text = (repo / name).read_text(encoding="utf-8", errors="replace")
+            text = (repo / name).read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             continue
-        out += [ln.strip().lstrip("/") for ln in text.splitlines() if ln.strip() and ln.strip()[0] not in "#!"]
+        out += [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith("#")]
     return out
 
 
-def unsearched(path: str, patterns: list[str]) -> bool:
-    for pat in patterns:
-        if pat.endswith("/") and (path + "/").startswith(pat) or fnmatch.fnmatchcase(path if "/" in pat else
-                                                                                       Path(path).name, pat):
+def _glob(pat: str) -> re.Pattern:
+    """A gitignore glob as a regex: `**` crosses folders, `*` and `?` do not."""
+    rx, i = "", 0
+    while i < len(pat):
+        if pat.startswith("**/", i):
+            rx, i = rx + "(?:.*/)?", i + 3
+        elif pat.startswith("**", i):
+            rx, i = rx + ".*", i + 2
+        elif pat[i] == "*":
+            rx, i = rx + "[^/]*", i + 1
+        elif pat[i] == "?":
+            rx, i = rx + "[^/]", i + 1
+        else:
+            rx, i = rx + re.escape(pat[i]), i + 1
+    return re.compile(rx)
+
+
+def _rule_hits(rule: str, rel: str, is_dir: bool) -> bool:
+    pat = rule.rstrip("/")
+    if rule.endswith("/") and not is_dir:
+        return False
+    anchored = "/" in pat  # a slash at the start or in the middle ties the pattern to the root
+    pat = pat.lstrip("/")
+    return bool(_glob(pat).fullmatch(rel if anchored else rel.rsplit("/", 1)[-1]))
+
+
+def unsearched(path: str, rules: list[str]) -> bool:
+    """Would ripgrep skip this tracked file for these .ignore lines? gitignore rules: the last line that matches
+    decides, `!` re-includes, a hidden folder hides all under it (nothing inside it can be re-included)."""
+    parts = path.split("/")
+    for depth in range(1, len(parts) + 1):
+        rel, is_dir = "/".join(parts[:depth]), depth < len(parts)
+        verdict = False
+        for rule in rules:
+            neg = rule.startswith("!")
+            if _rule_hits(rule[1:] if neg else rule, rel, is_dir):
+                verdict = not neg
+        if verdict:
             return True
     return False
 
@@ -224,12 +258,16 @@ def selftest() -> int:
         cases.append(("a wide line is found", seen("wide.txt", b"x" * (WIDE + 1) + b"\n") == ["wide"]))
         cases.append(("a minified .js is found", seen("a.js", b"var a=1;" * 400 + b"\n") == ["minified"]))
         cases.append(("a *.min.* file is found", seen("b.min.css", b"a{}\n") == ["minified"]))
-        (repo / ".ignore").write_text("# kept out of Grep\ndata/*.json\nvendor/\n")
+        (repo / ".ignore").write_text("# kept out of Grep\n/top.js\ndata/*.json\nout/\nkeep/*.js\n!keep/b.js\n")
+        mini = b"var a=1;" * 400 + b"\n"
         cases.append((".ignore keeps a minified file out of Grep: not a finding",
-                      seen("a", b'{"a":1}' * 900 + b"\n", "data/x.json") == []
-                      and seen("a", b"var a=1;" * 400 + b"\n", "vendor/a.js") == []))
-        cases.append(("a minified file .ignore does not name is still found",
-                      seen("a", b"var a=1;" * 400 + b"\n", "src/a.js") == ["minified"]))
+                      seen("a", b'{"a":1}' * 900 + b"\n", "data/x.json") == [] and seen("a", mini, "out/a.js") == []
+                      and seen("a", mini, "out/deep/a.js") == [] and seen("top.js", mini) == []
+                      and seen("a", mini, "keep/a.js") == []))
+        cases.append(("what rg still searches is still found: * stops at a folder, ! re-includes, / anchors",
+                      seen("a", b'{"a":1}' * 900 + b"\n", "data/sub/x.json") == ["minified"]
+                      and seen("a", mini, "keep/b.js") == ["minified"] and seen("a", mini, "src/top.js") == ["minified"]
+                      and seen("a", mini, "src/out.js") == ["minified"]))
         (repo / ".ignore").unlink()
         cases.append(("a generated lockfile is found", seen("yarn.lock", b"a b\n" * 60_000) == ["generated"]))
         cases.append(("a big binary is found, in an assets folder it is not",
