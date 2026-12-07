@@ -280,7 +280,7 @@ def selftest() -> int:
     if os.name == "posix":
         tools = Path(tempfile.mkdtemp())
         (tools / "graphify").write_text("#!/bin/sh\n[ \"$1\" = update ] || exit 0\n[ -n \"$(ls src 2>/dev/null)\" ] || exit 1\n"
-                                        "mkdir -p graphify-out && echo '{\"nodes\": [{\"id\": \"go\"}]}' > graphify-out/graph.json\n", encoding="utf-8")
+                                        "mkdir -p graphify-out && echo '{\"nodes\": [{\"id\": \"go\"}]}' > graphify-out/graph.json\n", encoding="utf-8", newline="\n")
         (tools / "graphify").chmod(0o755)
         path = os.environ.get("PATH", "")
         os.environ["PATH"] = str(tools) + os.pathsep + path
