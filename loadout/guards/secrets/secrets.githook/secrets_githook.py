@@ -78,7 +78,7 @@ def selftest() -> int:
         run("add", "leak.txt")
         bad += ["removing a secret was refused"] * (run("commit", "-qm", "fixed").returncode != 0)
         bad += ["a second install changed it"] * ("pre-commit written" not in install.install(top))
-        (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         bad += ["replaced a hook that was not ours"] * ("left alone" not in install.install(top))
     for item in bad:
         print("  " + item)
