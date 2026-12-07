@@ -763,6 +763,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                      "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
+                                                     capture_output=True, **ALONE).returncode == 0))
     return out
 
 
