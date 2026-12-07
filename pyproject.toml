@@ -43,9 +43,10 @@ bypass-selection = true
 "workshop/maps" = "githubmaster/workshop/maps"
 "apps/ui" = "githubmaster/apps/ui"
 "README.md" = "githubmaster/README.md"
+"CONTRACT.md" = "githubmaster/CONTRACT.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "pyproject.toml", "install"]
+include = ["loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md", "pyproject.toml", "install"]
 exclude = ["**/__pycache__"]
 
 # `pytest -q` from the repository root (conftest.py runs the script-style tests). Skeleton folders are templates
