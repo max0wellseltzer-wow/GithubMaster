@@ -740,6 +740,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("no piece makes a repo that is no folder", stray_selftest()))
     out.append(("bench --odds", odds_selftest()))
+    out.append(("bench --power", power_selftest()))
+    out.append(("bench --keys", keys_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
@@ -1174,6 +1176,12 @@ def plan_probe() -> dict:
             plan.update({name: w.get("utilization") for name, w in ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
         if event.get("type") == "result" and event.get("api_error") == "usage_limit_reached":
             plan["limit"] = 1.0
+    if plan:          # shared with every session's budget.plan hook (ticket 36): the bench reads the window, others hear it
+        try:
+            with (Path.home() / ".claude" / "plan-readings.jsonl").open("a", encoding="utf-8") as out:
+                out.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "plan_used": plan, "source": "bench probe"}) + "\n")
+        except OSError:
+            pass
     return plan
 
 
@@ -1851,6 +1859,67 @@ def refs(repo: Path, sheet: dict) -> list[str]:
     return faults
 
 
+def keys_check(repo: Path, sheet: dict) -> list[str]:
+    """Every question that is graded by its key's answer (not `build`), the sheet's own questions and their `then`
+    turns, must give one truth on the repo as a session would leave it: a copy of the repo's committed files with the
+    sheet's reference patches applied (each `build` question's `reference`, or none). Returns one line a fault: a key
+    that prints nothing its `pick` matches, or fails. Ticket 36: twice a key broke when master grew and every run of
+    a sheet read WRONG on one turn (late-presets counted the top folder after presets moved into subfolders;
+    late-where found four more `def where(` in workshop/archived/). No session, no tokens."""
+    faults, patches = [], []
+    for q in sheet.get("q") or []:
+        named = q.get("reference")
+        if q.get("build") and named:
+            patches += [found for found in ((Path(sheet["_dir"]) / one).resolve() for one in ([named] if isinstance(named, str) else named))
+                        if found not in patches]          # two questions on the same work name the same patches: apply each once
+    asked = [(q, q) for q in sheet.get("q") or [] if not q.get("build") and q.get("key")]
+    asked += [(q, t) for q in sheet.get("q") or [] for t in q.get("then") or [] if not t.get("build") and t.get("key")]
+    if not asked:
+        return faults
+    with tempfile.TemporaryDirectory(prefix="keys-", ignore_cleanup_errors=True) as tmp:
+        copy = Path(tmp) / "repo"
+        # the files a session's copy holds: the sheet's pinned base (sheet_of reads base.txt), else the newest commit;
+        # exam_base unpacks with Python's tarfile (a `tar` program failed on Windows through a symlinked temp folder)
+        if not exam_base(repo, sheet.get("base") or "HEAD", copy, set()):
+            faults.append(f"its base {sheet.get('base')} cannot be read here: the keys were read on HEAD instead")
+            if not exam_base(repo, "HEAD", copy, set()):
+                return faults + ["the repo's newest commit cannot be read either: no key was checked"]
+        for one in patches:
+            done = subprocess.run(["git", "apply", "-C1", "--whitespace=nowarn", str(one)], cwd=copy, capture_output=True, text=True)
+            if done.returncode:
+                return [f"{one.name}: the reference no longer applies, so the keys cannot be read on a finished copy"]
+        for args in (["init", "-q"], ["add", "-A"],       # a key may read git: the copy has one commit, as exam's copy does
+                     ["-c", "user.name=keys", "-c", "user.email=keys@localhost", "commit", "-qm", "the copy", "--no-verify"]):
+            subprocess.run(["git", *args], cwd=copy, check=True, capture_output=True)
+        for q, item in asked:
+            where = item["id"] if item is q else f"{q['id']} then {item['id']}"
+            truth = exam_truth(copy, item, dict(sheet.get("session_env") or {}))
+            if truth is None:
+                faults.append(f"{where}: its key gives no truth (nothing its pick matches, or the key fails)")
+            elif str(item.get("pick", "")).startswith("^at ") and len(truth.split()) > 1:     # one place asked, several found
+                faults.append(f"{where}: its key gives {len(truth.split())} answers where one is asked: {truth[:120]}")
+    return faults
+
+
+def keys_selftest() -> bool:
+    """A key that prints one match passes, one that prints two paths where pick wants one fails, a failing key fails,
+    and a `then` turn is checked too; a build question is left to refs()."""
+    with tempfile.TemporaryDirectory(prefix="keys-test-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / "a.txt").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c"], cwd=repo, check=True)
+        one = {"id": "one", "key": "python -c \"print('n 1')\"", "pick": r"^n (\d+)$"}
+        two = {"id": "two", "key": "python -c \"print('at a b')\"", "pick": r"^at (\S+)$"}
+        bad = {"id": "bad", "key": "python -c \"raise SystemExit(1)\"", "pick": r"^n (\d+)$"}
+        many = {"id": "many", "key": "python -c \"print('at a b')\"", "pick": r"^at (.+)$"}
+        sheet = {"_dir": tmp, "q": [{**one, "then": [two]}, bad, many, {"id": "built", "build": True, "key": "python -c pass"}]}
+        got = keys_check(repo, sheet)
+    return (len(got) == 3 and any(line.startswith("one then two:") for line in got) and any(line.startswith("bad:") for line in got)
+            and any(line.startswith("many:") and "2 answers" in line for line in got))
+
+
 def refs_selftest() -> bool:
     """A sound grade with its reference passes; each of the four faults is named. On a made-up repo and sheet."""
     with tempfile.TemporaryDirectory(prefix="refs-test-", ignore_cleanup_errors=True) as tmp:
@@ -2425,6 +2494,67 @@ def odds(rows: list[dict] | None = None) -> list[str]:
                      f"{p_value:.4f} | {right_with} / {right_without} | {call} |")
     return lines
 
+
+def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
+    """How noisy one run's cost is on this bench, and how many runs a side a saving of each size needs before a test
+    can see it (ticket 36). A run is one session: a question's row, or a `then` task's rows from phase 1 up. Only valid
+    runs count (every row RIGHT, billed, no api error), and only setups with 3 or more of them on one sheet and
+    question. The noise is the pooled standard deviation of log cost within each setup. Runs needed: a one-sided
+    rank test at 5% with an 80% chance to see the saving, n = 1.05 x 2 x (1.645 + 0.842)^2 x sd^2 / ln(1/(1-saving))^2,
+    plus 1 (a simulation of this bench's noise needed one more run than the formula at small n). Reads only."""
+    import math
+    from collections import defaultdict
+    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
+                                          if line.strip().startswith("{")]
+    runs, open_run = defaultdict(list), {}
+    for row in rows:
+        if model and row.get("model") != model:
+            continue
+        key = (row.get("sheet"), row.get("q"), row.get("model"), row.get("arm") or "bare")
+        phase = int(row.get("phase") or 0)
+        last = open_run.get(key)
+        if not phase or last is None or phase <= int(last[-1].get("phase") or 0):
+            open_run[key] = last = []
+            runs[key].append(last)
+        last.append(row)
+    spread, n_runs = [], 0
+    for key, sessions in runs.items():
+        costs = [sum(float(r.get("cost_list_usd") or 0) for r in run) for run in sessions
+                 if all(r.get("verdict") == "RIGHT" and float(r.get("cost_list_usd") or 0) > 0 and not r.get("api_error") for r in run)]
+        if len(costs) >= 3:
+            logs = [math.log(c) for c in costs]
+            mean_log = sum(logs) / len(logs)
+            spread.append((sum((x - mean_log) ** 2 for x in logs), len(logs) - 1))
+            n_runs += len(costs)
+    if not spread:
+        return ["no setup has 3 valid runs on one question yet"]
+    sd = math.sqrt(sum(ss for ss, _ in spread) / sum(df for _, df in spread))
+    need = lambda saving: math.ceil(1.05 * 2 * (1.645 + 0.842) ** 2 * sd ** 2 / math.log(1 / (1 - saving)) ** 2) + 1  # noqa: E731
+    lines = [f"noise: one run's cost varies by about {sd:.0%} (pooled log sd {sd:.3f}, {len(spread)} setups, {n_runs} valid runs"
+             f"{', model ' + model if model else ''})", "| saving | runs a side for an 80% chance to see it |", "|---|---|"]
+    lines += [f"| {saving:.0%} | {need(saving)} |" for saving in (0.05, 0.10, 0.15, 0.20, 0.30)]
+    lines.append("Every run of one side under every run of the other is no better than this at more runs: with 3 a side it "
+                 "sees a real 10% saving 1 time in 5. A tie on fewer runs than the table says is 'not shown', not 'no effect'.")
+    return lines
+
+
+def power_selftest() -> bool:
+    """Made-up runs whose log cost spreads by 0.1: the pooled noise reads near 0.1, a saving of a fifth needs fewer runs
+    than one of a tenth, an invalid run and a two-run setup are left out, and phases of one task make one run."""
+    import random
+    rng, rows = random.Random(3), []
+    for arm in ("a", "b", "c"):
+        for run in range(8):
+            cost = 0.8 * 2.718281828 ** rng.gauss(0, 0.1)
+            rows += [{"sheet": "s", "q": "q", "model": "m", "arm": arm, "phase": ph, "cost_list_usd": cost / 2, "verdict": "RIGHT"}
+                     for ph in (1, 2)]
+    rows += [{"sheet": "s", "q": "q", "model": "m", "arm": "a", "phase": 1, "cost_list_usd": 9.0, "verdict": "WRONG"},
+             {"sheet": "s", "q": "q", "model": "m", "arm": "a", "phase": 2, "cost_list_usd": 9.0, "verdict": "WRONG"}]
+    rows += [{"sheet": "s", "q": "q", "model": "m", "arm": "two", "cost_list_usd": c, "verdict": "RIGHT"} for c in (0.1, 5.0)]
+    lines = power(rows)
+    sd = float(lines[0].split("log sd ")[1].split(",")[0])
+    table = {line.split("|")[1].strip(): int(line.split("|")[2]) for line in lines[3:8]}
+    return 0.06 < sd < 0.14 and "3 setups, 24 valid runs" in lines[0] and table["20%"] < table["10%"] < table["5%"]
 
 def stray_selftest() -> bool:
     """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
@@ -3428,6 +3558,8 @@ def main() -> int:
                     "question's measures go to usage.txt. Costs tokens")
     ap.add_argument("--no-preflight", action="store_true", help="with --exam --arm: skip running each arm's commit "
                     "gate on its copy before the first session (the exam refuses to start when it fails)")
+    ap.add_argument("--keys", metavar="SHEET", nargs="+", help="every question graded by its key's answer must give one truth "
+                    "on the copy a session would leave (the sheet's pinned base, its reference patches applied). No session, no tokens")
     ap.add_argument("--refs", metavar="SHEET", nargs="+", help="grades kept like code: each build question's grade must "
                     "fail on the repo as committed and pass with its reference solution (reference/<id>.patch beside "
                     "the sheet). No session, no tokens")
@@ -3438,6 +3570,8 @@ def main() -> int:
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                     "(usage.txt rows; --model narrows it)")
+    ap.add_argument("--power", action="store_true", help="how noisy one run's cost is (from usage.txt) and how many runs "
+                    "a side each saving size needs before a test can see it (--model narrows it). No session, no tokens")
     ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
                     "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
@@ -3458,6 +3592,19 @@ def main() -> int:
         lines = meter(Path(a.meter))
         print("\n".join(lines))
         return 1 if lines[0].startswith("REFUSED") else 0
+    if a.keys:
+        faults = []
+        for name in a.keys:
+            path = Path(name).resolve()
+            if not path.is_file():
+                print(f"REFUSED: not a file: {path}")
+                return 2
+            loaded = sheet_of(path, path.read_text(encoding="utf-8"))
+            found = keys_check(G.parent, loaded)
+            faults += [f"{path.name}: {fault}" for fault in found]
+            print(f"{path.name} [{(loaded.get('base') or 'HEAD')[:8]}]: " + ("every key gives one truth" if not found else f"{len(found)} faults"))
+        print("\n".join(faults))
+        return 1 if faults else 0
     if a.refs:
         faults = []
         for name in a.refs:
@@ -3494,6 +3641,10 @@ def main() -> int:
         return 0
     if a.odds:
         print("\n".join(odds()))
+        return 0
+    if a.power:
+        named = any(arg == "--model" or arg.startswith("--model=") for arg in sys.argv)      # --model has a default for --exam
+        print("\n".join(power(model=a.model if named else "")))
         return 0
     if a.hindsight is not None:
         folder = Path.home() / ".claude" / "projects" if a.hindsight.isdigit() else Path(a.hindsight)
@@ -3532,6 +3683,13 @@ def main() -> int:
         if from1 and not from1.is_dir():
             print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
             return 1
+
+        if a.arm and not a.no_preflight:       # ticket 36: a key with no truth makes every run of a turn WRONG; cheaper to refuse
+            broken = keys_check(repo, loaded)
+            if broken:
+                print("REFUSED: the sheet's keys are broken, so every run would be graded wrong on them (--no-preflight runs it "
+                      "anyway):\n" + "\n".join("  " + line for line in broken), file=sys.stderr)
+                return 2
         if a.arm and not from1 and not a.no_preflight:
             refused = arms_install(repo, a.arm)
             if refused:

@@ -426,8 +426,9 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
             pool["preset_count"].append(lambda rel=rel, name=name, n=len(pieces): add(
                 "preset_count", f"How many pieces does the preset named `{name}` list? Count each entry of its `pieces` list. "
                 "Give the number.",
-                f"import json\nD = json.load(open({rel!r}, encoding='utf-8'))\nprint('n', len(D['pieces']))\n", "^n (\\d+)$", n))
-    paths = tuple(rel for rel, _, _ in presets)
+                # found by its file name at grading time: presets move between use/, experiments/ and archive/ (ticket 36)
+                f"import json\nD = json.load(open(next(pathlib.Path('loadout/presets').rglob({rel.rsplit('/', 1)[-1]!r})), encoding='utf-8'))\n"
+                "print('n', len(D['pieces']))\n", "^n (\\d+)$", n))
     for rel, name, pieces in presets:
         for piece in sorted(set(pieces)):
             fam = piece.split(".")[0]
@@ -437,7 +438,8 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
                     "preset_holds", f"Which preset lists the piece `{piece}` and no other piece of its family `{fam}` (a family is "
                     "the part of a piece's name before the first dot)? Give the preset's name.",
                     "import json\n"
-                    f"DATA = [json.load(open(p, encoding='utf-8')) for p in {paths!r}]\n"
+                    "DATA = [d for d in (json.load(open(p, encoding='utf-8')) for p in sorted(pathlib.Path('loadout/presets').rglob('*.json'))) "
+                    "if isinstance(d, dict) and isinstance(d.get('pieces'), list)]\n"
                     f"hits = [d['name'] for d in DATA if {piece!r} in d['pieces'] and not any(y != {piece!r} and y.split('.')[0] == {fam!r} for y in d['pieces'])]\n"
                     "print('at', *hits)\n", "^at (.+)$", hit))
     for rel, _ in trees:
