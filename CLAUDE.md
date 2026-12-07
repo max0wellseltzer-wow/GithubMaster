@@ -27,3 +27,9 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 - Before finishing: `python -B workshop/bench/checkupGHM.py` must print `0 faults`.
 - Changed anything `ghm` runs? `python -B workshop/bench/surfaceGHM.py` must print `SURFACE HOLDS` (or `update <case>` on purpose, and fix `CONTRACT.md`).
 - Commands in `config/checks.txt` must exit 0 before a commit.
+
+## Deck: every session works through it (Max, 2026-12-07)
+Start: `deck brief`. Look in one call: `deck x find WORDS`, `deck x outline FILE`, `deck x show FILE NAME` (before grep/ls/cat).
+Memory: `deck recall WORDS` before asking Max; `deck note KEY TEXT` for facts later sessions need.
+Progress: `deck log TEXT`. Before your last reply: `deck handoff "Done: ... Left: ... Watch: ..."`.
+No `deck` command? `python -m deck` from a deck checkout (C:\deck, or ../deck); how-to: deck/CLAUDE.md.
