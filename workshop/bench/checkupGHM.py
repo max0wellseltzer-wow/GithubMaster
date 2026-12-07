@@ -258,6 +258,38 @@ def copies() -> list:
             if name in bench.STACKS and [p for p in bench.STACKS[name] if p not in bench.STARTS] != bench.STACKS.get("stack " + name)]
 
 
+def installed() -> list:
+    """GithubMaster's own .claude/hooks and .claude/bin hold installed copies of loadout code: one that differs from
+    its only source is a piece this repo runs unlike it was built, and the next preset apply rewrites it, so every
+    session finds a tracked file changed. Twice refreshed by hand (2026-11-30, 2026-12-02) before this check."""
+    sources: dict = {}
+    for path in CODE:
+        if path.is_relative_to(G):
+            sources.setdefault(path.name, []).append(path)
+    return [f"{name} differs from {rel(sources[Path(name).name][0])}: copy it over (an apply of the preset does)"
+            for name in git("ls-files", ".claude/hooks", ".claude/bin").splitlines()
+            if name.endswith(".py") and len(sources.get(Path(name).name, [])) == 1 and (GM / name).is_file()
+            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()]
+
+
+def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
+    """The native port (plugins/native/hookkit.hpp) knows the same machine-delivered tags and heads as hookkit.py's
+    from_person: a tag added on one side only makes a native hook read another session's words as the owner's."""
+    py = read("loadout/kits/hookkit.py") if py is None else py
+    hpp = read("loadout/plugins/native/hookkit.hpp") if hpp is None else hpp
+    out = []
+    for name, py_name in (("tags", "MACHINE_TAGS"), ("heads", "MACHINE_HEADS")):
+        ours = re.search(py_name + r" = \(([^)]*)\)", py)
+        theirs = re.search(r"static const char\* " + name + r"\[\] = \{([^}]*)\}", hpp)
+        if not ours or not theirs:
+            out.append(f"hookkit.py's {py_name} or hookkit.hpp's {name}[] is not found: the port cannot be compared")
+            continue
+        a, b = set(re.findall(r'"([^"]+)"', ours.group(1))), set(re.findall(r'"([^"]+)"', theirs.group(1)))
+        out += [f"hookkit.py's {py_name} has {x!r} and hookkit.hpp's {name}[] does not" for x in sorted(a - b)]
+        out += [f"hookkit.hpp's {name}[] has {x!r} and hookkit.py's {py_name} does not" for x in sorted(b - a)]
+    return out
+
+
 def map_() -> list:
     """workshop/maps/PIECES.md lists exactly the pieces on disk: a new piece, and the bench was not run since."""
     listed = set(re.findall(r"^\| `([^`]+)` \|", read("workshop/maps/PIECES.md"), re.M))
@@ -623,7 +655,7 @@ def constitution_selftest() -> bool:
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          stacks, order, copies, installed, native_prompt, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, constitution, windows, contract, hooks]
 
 
