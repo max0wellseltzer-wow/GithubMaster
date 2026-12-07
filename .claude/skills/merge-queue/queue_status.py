@@ -237,6 +237,8 @@ def spent(base: str, items: list[tuple[int, str]], cwd: str | None = None) -> li
 
 def selftest() -> int:
     """Two PRs that each merge cleanly into the base but not after each other, plus one that is unrelated."""
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         def g(*args: str) -> str:

@@ -122,7 +122,7 @@ def state(repo: Path, since: str = "") -> dict:
     out = {"at": [], "open": [], "diff": [], "done": []}
     for one in repos(repo):
         name = f"{one.name}: " if one != repo else ""
-        status = git(one, "status", "--short").splitlines()
+        status = git(one, "status", "--porcelain").splitlines()
         out["at"].append(f"{name}{git(one, 'branch', '--show-current') or '?'} at {git(one, 'log', '-1', '--format=%h %s')[:90]}")
         out["open"].append(f"{name}uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}")
         out["diff"].append(f"{name}{git(one, 'diff', '--shortstat') or 'none'}")
@@ -223,7 +223,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
     source = told.get("source")
-    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--short") for one in repos(repo))
+    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--porcelain") for one in repos(repo))
     if source in ("clear", "compact") or (source == "startup" and fresh):
         return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                        "additionalContext": saved.read_text(encoding="utf-8", errors="replace")}}
@@ -234,8 +234,9 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                      "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
@@ -289,7 +290,7 @@ def selftest() -> int:
     for item in bad:
         print("  " + item)
     top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
-    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(top)], capture_output=True)
     shutil.move(str(repo), str(top / "one"))
     many = packet(top)
     bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (

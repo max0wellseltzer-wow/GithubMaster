@@ -40,6 +40,8 @@ def trunk_githook_main() -> int:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import subprocess
     import tempfile
     zero = "0" * 40

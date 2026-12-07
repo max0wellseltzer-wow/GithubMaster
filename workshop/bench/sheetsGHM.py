@@ -55,7 +55,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from benchGHM import COPY_SKIP, exam_grade, exam_truth  # noqa: E402
+from benchGHM import COPY_SKIP, NOMACHINE, exam_grade, exam_truth  # noqa: E402
 
 KINDS = ("def_file", "class_file", "call_count", "defs_in_file", "param_count", "constant", "line_count",
          "longest_fn", "importers", "stack_size", "preset_count", "preset_holds", "selftest_last")
@@ -494,10 +494,10 @@ def copy_for_bare_arm(repo: Path, hide: tuple, dest: Path) -> Path:
         n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
     if (dest / ".git").is_file():
         (dest / ".git").unlink()
-        subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+        subprocess.run(["git", "init", "-q", "--template="], cwd=dest, check=True)
     if (dest / ".git").is_dir() or not (dest / ".git").exists():
-        subprocess.run(["git", "add", "-A"], cwd=dest, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=sheets", "-c", "user.email=sheets@localhost", "commit", "-q", "--no-verify",
+        subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=dest, capture_output=True)
+        subprocess.run(["git", *NOMACHINE, "-c", "user.name=sheets", "-c", "user.email=sheets@localhost", "commit", "-q", "--no-verify",
                         "--allow-empty", "-m", "the copy"], cwd=dest, capture_output=True)
     shutil.rmtree(dest / ".claude", ignore_errors=True)   # the bare arm's copy has no .claude folder: keys must match it
     return dest
@@ -619,7 +619,7 @@ def make_repo(root: Path) -> None:
     (root / ".tools" / "side.py").write_text("def ghost_three(x):\n    return x\n", encoding="utf-8")  # a dot folder
     (root / "pkg" / "short.py").write_text("def long_short(a):\n" + "    a = a + 1\n" * 30 + "    return a\n", encoding="utf-8")
     (root / "pkg" / "big.py").write_text('"""' + "filler\n" * (DEEP + 50) + '"""\n\n\n' + BIG_TAIL, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "init", "-q", "--template="], cwd=root, check=True)
 
 
 # The end of the selftest's big file, past DEEP: line 1 here is `def tail_big`. Line 4 is inside nested_big; line 8 is

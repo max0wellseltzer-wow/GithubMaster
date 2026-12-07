@@ -257,6 +257,7 @@ def start() -> int:
 
 def selftest() -> int:
     """Each point planted in a throwaway repo is found alone; a clean one shows none; a start tells a point once."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import tempfile
     cases = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

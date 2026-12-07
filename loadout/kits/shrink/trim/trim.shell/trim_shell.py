@@ -70,7 +70,7 @@ def head_args(words: list[str]) -> tuple[int, str | None] | None:
 
 def printed(command: str, cwd: str) -> tuple[Path, int | None] | None:
     """The file `command` prints from line 1, and how many of its lines (None: all of them), or None."""
-    lead = re.match(r"\s*cd\s+(\S+)\s*&&\s*", command)
+    lead = re.match(r"\s*cd\s+(\"[^\"$`\\]*\"|'[^']*'|\S+)\s*&&\s*", command)   # a quoted path may hold spaces, never a $( or ` the shell would run (2026-12-04)
     rest = command[lead.end():] if lead else command
     cut = None                                               # `cat FILE | head -N`: the first N lines of FILE
     if rest.count("|") == 1:
@@ -170,8 +170,8 @@ def selftest() -> int:
     body = big.read_text(encoding="utf-8")
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("cat big.py", "cat -n big.py", f"cd {tmp} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
-                    "sed -n 1,900p big.py", f"cat {big}"):
+    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
+                    "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or "sed -n 'A,Bp' big.py" not in told)
@@ -200,7 +200,7 @@ def selftest() -> int:
     wide_lines = wide.read_text(encoding="utf-8").splitlines()
     first = lambda n: "\n".join(wide_lines[:n]) + "\n"           # noqa: E731  what head -n prints
     for command in ("head -200 wide.py", "head -n 200 wide.py", "cat wide.py | head -200", "cat wide.py | head -n 200",
-                    "sed -n 1,200p wide.py", f"cd {tmp} && head -200 wide.py"):
+                    "sed -n 1,200p wide.py", f"cd {shlex.quote(str(tmp))} && head -200 wide.py"):
         told = json.dumps(ask(command, stdout=first(200)) or {})
         bad += [f"{command!r} printed a prefix and was not outlined"] * (
             "the first 200 of " not in told or "lines of wide.py were printed" not in told or "def w0" not in told
