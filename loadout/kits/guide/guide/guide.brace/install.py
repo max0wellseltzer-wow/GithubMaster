@@ -19,6 +19,7 @@ Measured: not measured. Whether a brace changes what a model does, and for which
 Stacks on anything. Safe to run again.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -34,7 +35,7 @@ def seed(repo: Path) -> list[str]:
     folder.mkdir(parents=True, exist_ok=True)
     added = []
     for brace in sorted((HERE / "braces").glob("*.brace")):
-        if not (folder / brace.name).exists():
+        if not os.path.lexists(folder / brace.name):    # a link that points nowhere is still the owner's
             shutil.copyfile(brace, folder / brace.name)
             added.append(brace.stem)
     return added

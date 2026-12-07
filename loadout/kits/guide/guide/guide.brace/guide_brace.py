@@ -16,10 +16,12 @@ At each prompt the hook counts how many of a brace's @when words are in the prom
 with the most, and at least 2, is given: its @do, @check and @stop lines, under 900 bytes, with "follow unless the
 task says otherwise". A prompt of four words or fewer that says a brace's own name ("fix bug", "review changes") also
 calls it. Equal scores: the first name in a-z order. Silent on every other prompt, and where there is no braces
-folder. A brace that cannot be read is passed over.
+folder. A brace that cannot be read is passed over, and one with no @do, @check or @stop line says nothing. A step
+line that would pass 900 bytes is left off whole, with those after it.
 
-The same text goes to whichever model reads the prompt: nothing here names a model, so a lead, a subagent told to run
-the command line form, and a headless run (leanp) all get the one route. It is the hook form of brain's
+The same text goes to whichever model reads the prompt: nothing here names a model. The hook speaks only to the
+session whose prompt it is; a subagent or a headless run gets the same route only when it is told to run the command
+line form. It is the hook form of brain's
 fractal-memory `fz.py brace` and prompt_brace.py (the match rule is theirs), without the packs.
 """
 
@@ -43,7 +45,7 @@ def braces(top: Path) -> list[tuple[str, set, str]]:
     out = []
     for f in sorted((Path(top) / ".claude" / "braces").glob("*.brace")):
         try:
-            text = f.read_text(encoding="utf-8")
+            text = f.read_text(encoding="utf-8-sig")          # Notepad's mark before line 1 is not part of @when
         except (OSError, UnicodeDecodeError):
             continue
         m = re.search(r"^@when (.+)$", text, re.M)
@@ -70,14 +72,26 @@ def best(top: Path, task: str) -> tuple[int, str, str]:
 
 
 def said(name: str, text: str) -> str:
-    body = "\n".join(line for line in text.splitlines() if line.startswith(GIVEN))
-    out = f"[guide.brace {name}] follow unless the task says otherwise:\n{body}"
-    return out.encode("utf-8")[:LIMIT].decode("utf-8", "ignore")
+    """The brace's step lines under a header, whole lines only, LIMIT bytes at most; "" when it has no step line."""
+    out = f"[guide.brace {name}] follow unless the task says otherwise:"
+    steps = 0
+    for line in text.splitlines():
+        if not line.startswith(GIVEN):
+            continue
+        room = LIMIT - len(out.encode("utf-8")) - 1
+        if len(line.encode("utf-8")) > room:
+            if steps:
+                break                                   # the next line does not fit: stop at the last whole one
+            line = line.encode("utf-8")[:room].decode("utf-8", "ignore")   # one line longer than the limit: its start
+        out += "\n" + line
+        steps += 1
+    return out if steps else ""
 
 
 def reply(ev: dict) -> dict | None:
     score, name, text = best(kit.root(ev), kit.prompt(ev))
-    return kit.context("UserPromptSubmit", said(name, text)) if score >= NEED else None
+    words = said(name, text) if score >= NEED else ""
+    return kit.context("UserPromptSubmit", words) if words else None
 
 
 def selftest() -> int:
@@ -107,6 +121,12 @@ def selftest() -> int:
     long = text("a zebra and a quagga")
     bad += [f"over {LIMIT} bytes: {len(long.encode('utf-8'))}"] * (not long or len(long.encode("utf-8")) > LIMIT)
     bad += ["a brace that cannot be read was not passed over"] * (not text("bug fix error").startswith("[guide.brace fix-bug]"))
+    bad += ["a brace with no step line spoke"] * bool(text("empty"))
+    (folder / "bom.brace").write_bytes("\ufeff@when walrus narwhal\n@do swim\n".encode("utf-8"))
+    bad += ["a brace saved with a byte order mark was not read"] * (not text("a walrus and a narwhal").startswith("[guide.brace bom]"))
+    (folder / "cut.brace").write_text("@when okapi tapir\n@do " + "a" * 500 + "\n@check " + "b" * 500 + "\n@stop end\n", encoding="utf-8")
+    cut = text("an okapi and a tapir")
+    bad += [f"a line was cut in half: {cut[-40:]!r}"] * (not cut.endswith("a" * 500) or len(cut.encode("utf-8")) > LIMIT)
     bad += ["best() gave a brace for words no brace holds"] * (best(top, "paint the fence")[0] != 0)
     return kit.report("guide.brace", bad)
 
@@ -128,6 +148,8 @@ def main(args: list) -> int:
 
 
 if __name__ == "__main__":
+    if not sys.argv[1:] and sys.stdin.isatty():         # run by hand with nothing: say how, do not wait on stdin
+        sys.exit(__doc__)
     if sys.argv[1:2] == ["--hook"] or not sys.argv[1:]:
         kit.run(reply)
     else:
