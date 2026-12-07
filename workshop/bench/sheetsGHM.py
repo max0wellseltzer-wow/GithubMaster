@@ -55,7 +55,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from benchGHM import COPY_SKIP, exam_grade, exam_truth  # noqa: E402
+from benchGHM import COPY_SKIP, NOMACHINE, exam_grade, exam_truth  # noqa: E402
 
 KINDS = ("def_file", "class_file", "call_count", "defs_in_file", "param_count", "constant", "line_count",
          "longest_fn", "importers", "stack_size", "preset_count", "preset_holds", "selftest_last")
@@ -426,8 +426,9 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
             pool["preset_count"].append(lambda rel=rel, name=name, n=len(pieces): add(
                 "preset_count", f"How many pieces does the preset named `{name}` list? Count each entry of its `pieces` list. "
                 "Give the number.",
-                f"import json\nD = json.load(open({rel!r}, encoding='utf-8'))\nprint('n', len(D['pieces']))\n", "^n (\\d+)$", n))
-    paths = tuple(rel for rel, _, _ in presets)
+                # found by its file name at grading time: presets move between use/, experiments/ and archive/ (ticket 36)
+                f"import json\nD = json.load(open(next(pathlib.Path('loadout/presets').rglob({rel.rsplit('/', 1)[-1]!r})), encoding='utf-8'))\n"
+                "print('n', len(D['pieces']))\n", "^n (\\d+)$", n))
     for rel, name, pieces in presets:
         for piece in sorted(set(pieces)):
             fam = piece.split(".")[0]
@@ -437,7 +438,8 @@ def candidates(root: Path, trees: list, hide: tuple, rng: random.Random, per_kin
                     "preset_holds", f"Which preset lists the piece `{piece}` and no other piece of its family `{fam}` (a family is "
                     "the part of a piece's name before the first dot)? Give the preset's name.",
                     "import json\n"
-                    f"DATA = [json.load(open(p, encoding='utf-8')) for p in {paths!r}]\n"
+                    "DATA = [d for d in (json.load(open(p, encoding='utf-8')) for p in sorted(pathlib.Path('loadout/presets').rglob('*.json'))) "
+                    "if isinstance(d, dict) and isinstance(d.get('pieces'), list)]\n"
                     f"hits = [d['name'] for d in DATA if {piece!r} in d['pieces'] and not any(y != {piece!r} and y.split('.')[0] == {fam!r} for y in d['pieces'])]\n"
                     "print('at', *hits)\n", "^at (.+)$", hit))
     for rel, _ in trees:
@@ -494,10 +496,10 @@ def copy_for_bare_arm(repo: Path, hide: tuple, dest: Path) -> Path:
         n for n in names if n in COPY_SKIP or (Path(folder) / n).resolve() in hidden})
     if (dest / ".git").is_file():
         (dest / ".git").unlink()
-        subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+        subprocess.run(["git", "init", "-q", "--template="], cwd=dest, check=True)
     if (dest / ".git").is_dir() or not (dest / ".git").exists():
-        subprocess.run(["git", "add", "-A"], cwd=dest, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=sheets", "-c", "user.email=sheets@localhost", "commit", "-q", "--no-verify",
+        subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=dest, capture_output=True)
+        subprocess.run(["git", *NOMACHINE, "-c", "user.name=sheets", "-c", "user.email=sheets@localhost", "commit", "-q", "--no-verify",
                         "--allow-empty", "-m", "the copy"], cwd=dest, capture_output=True)
     shutil.rmtree(dest / ".claude", ignore_errors=True)   # the bare arm's copy has no .claude folder: keys must match it
     return dest
@@ -619,7 +621,7 @@ def make_repo(root: Path) -> None:
     (root / ".tools" / "side.py").write_text("def ghost_three(x):\n    return x\n", encoding="utf-8")  # a dot folder
     (root / "pkg" / "short.py").write_text("def long_short(a):\n" + "    a = a + 1\n" * 30 + "    return a\n", encoding="utf-8")
     (root / "pkg" / "big.py").write_text('"""' + "filler\n" * (DEEP + 50) + '"""\n\n\n' + BIG_TAIL, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "init", "-q", "--template="], cwd=root, check=True)
 
 
 # The end of the selftest's big file, past DEEP: line 1 here is `def tail_big`. Line 4 is inside nested_big; line 8 is

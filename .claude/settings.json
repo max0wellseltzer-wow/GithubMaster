@@ -260,7 +260,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py edit\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" edit",
             "timeout": 10
           },
           {
@@ -425,6 +425,15 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "PreModelSwitch": [
@@ -454,7 +463,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py bash\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" bash",
             "timeout": 10
           }
         ]
@@ -496,12 +505,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "timeout": 90
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" prompt",
             "timeout": 10
           },
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/index/index.defs/defs_map.py\" --hook",
             "timeout": 10
           }
         ]

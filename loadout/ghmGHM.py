@@ -418,7 +418,7 @@ def stand_ins(folder: Path) -> str:
     for name in own_tools()[2].PROGRAMS:
         if name in ("python", "git"):
             continue
-        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         (folder / name).chmod(0o755)
         (folder / f"{name}.bat").write_text("@exit /b 0\r\n", encoding="utf-8")
     return os.environ.get("PATH", "") + os.pathsep + str(folder)

@@ -100,9 +100,11 @@ def selftest() -> int:
     import os
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
-    git = lambda *a, when=None: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True,  # noqa: E731
+    # 2026-12-04: a fixture repo must not take the machine's signing, hooks or line-ending config
+    SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+    git = lambda *a, when=None: subprocess.run(["git", "-C", str(repo), *SAFE, *a], capture_output=True, text=True,  # noqa: E731
                                                env={**os.environ, **({"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when} if when else {})})
-    git("init", "-q"), git("config", "user.email", "t@t"), git("config", "user.name", "t")
+    git("init", "-q", "--template="), git("config", "user.email", "t@t"), git("config", "user.name", "t")
     for name in [f"vendor/old/lib{n}.py" for n in range(6)] + [f"vendor/old/deep/x{n}.py" for n in range(6)] + ["src/a.py"] * 1:
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text("x = 1\n", encoding="utf-8")

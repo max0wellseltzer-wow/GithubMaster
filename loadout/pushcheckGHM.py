@@ -54,7 +54,7 @@ def selftest() -> bool:
     with tempfile.TemporaryDirectory(prefix="pushcheck-test-") as tmp:
         repo, retired = Path(tmp), {digest("old@example.com")}
         def commit(email, message):
-            subprocess.run(["git", "-C", tmp, "-c", f"user.email={email}", "-c", "user.name=t", "commit", "-q",
+            subprocess.run(["git", "-C", tmp, "-c", f"user.email={email}", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q",
                             "--allow-empty", "--no-verify", "-m", message], check=True)
             return git(repo, "rev-parse", "HEAD").strip()
         subprocess.run(["git", "init", "-q", tmp], check=True)

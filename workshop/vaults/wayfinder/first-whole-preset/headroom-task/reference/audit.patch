@@ -1,0 +1,105 @@
+diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
+index 4a8ba0f2..21fc32c4 100644
+--- a/loadout/usageGHM.py
++++ b/loadout/usageGHM.py
+@@ -41,7 +41,7 @@ import os
+ import re
+ import subprocess
+ import sys
+-from datetime import datetime, timedelta
++from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+ 
+ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+@@ -76,34 +76,48 @@ def read_jsonl(path: Path) -> tuple[list[dict], int]:
+     """The lines of a transcript, and how many could not be read."""
+     out, bad = [], 0
+     try:
+-        text = path.read_text(encoding="utf-8", errors="replace")
++        text = path.read_bytes().decode("utf-8-sig", errors="replace")
+     except OSError:
+         return [], 1
+-    for line in text.splitlines():
++    for line in text.split("\n"):          # a line ends at a line feed only: splitlines would also cut at U+2028 and its kin
++        if not line.strip():
++            continue
+         try:
+             item = json.loads(line)
+-        except ValueError:
+-            bad += 1
+-            continue
++        except (ValueError, RecursionError):
++            item = None
+         if isinstance(item, dict):
+             out.append(item)
++        else:
++            bad += 1
+     return out, bad
+ 
+ 
++def count(value) -> int:
++    """A token count: a JSON whole number of 0 or more. Anything else where a count belongs is 0."""
++    return value if type(value) is int and value >= 0 else 0
++
++
+ def when(item: dict) -> datetime | None:
++    said = item.get("timestamp")
++    if not isinstance(said, str) or "T" not in said:
++        return None
+     try:
+-        return datetime.fromisoformat(str(item.get("timestamp")).replace("Z", "+00:00"))
++        at = datetime.fromisoformat(said.replace("Z", "+00:00"))
+     except ValueError:
+         return None
++    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+ 
+ 
+ def calls(lines: list[dict]) -> list[tuple[datetime | None, dict, str]]:
+     """One (time, usage, model) per model call: the last line of each message id."""
+-    last: dict[str, tuple] = {}
+-    for item in lines:
++    last: dict[tuple, tuple] = {}
++    for number, item in enumerate(lines):
+         message = item.get("message") if isinstance(item.get("message"), dict) else {}
+         if item.get("type") == "assistant" and isinstance(message.get("usage"), dict):
+-            last[str(message.get("id") or len(last))] = (when(item), message["usage"], str(message.get("model", "")))
++            mid = message.get("id")
++            key = (True, mid) if isinstance(mid, str) else (False, number)      # no id, or one that is not a string: a call of its own
++            last[key] = (when(item), message["usage"], str(message.get("model", "")))
+     return sorted(last.values(), key=lambda call: (call[0] is not None, call[0].timestamp() if call[0] else 0))
+ 
+ 
+@@ -123,10 +137,10 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+            "unread": bad}
+     before = None
+     for at, usage, model in calls(lines):
+-        get = lambda key: int(usage.get(key) or 0)      # noqa: E731
++        get = lambda key: count(usage.get(key))      # noqa: E731
+         wrote = get("cache_creation_input_tokens")
+         split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+-        hour = int(split.get("ephemeral_1h_input_tokens") or 0)
++        hour = count(split.get("ephemeral_1h_input_tokens"))
+         row["calls"] += 1
+         row["in"], row["write"], row["read"], row["out"] = (row["in"] + get("input_tokens"), row["write"] + wrote,
+                                                            row["read"] + get("cache_read_input_tokens"), row["out"] + get("output_tokens"))
+@@ -159,16 +173,18 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+             if str(said.get("type", "")).startswith("hook"):
+                 row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
+     for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
++        if not helper.is_file():
++            continue
+         row["helpers"] += 1
+         for _, usage, _ in calls(read_jsonl(helper)[0]):
+-            row["helper_tokens"] += sum(int(usage.get(key) or 0) for key in
++            row["helper_tokens"] += sum(count(usage.get(key)) for key in
+                                         ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
+     return row
+ 
+ 
+ def rows_for(repo: Path) -> list[dict]:
+     done_stubs = stubs(repo)
+-    paths = [path for folder in project_dirs(repo) for path in folder.glob("*.jsonl")]
++    paths = [path for folder in project_dirs(repo) for path in folder.glob("*.jsonl") if path.is_file()]
+     rows = [session_row(path, done_stubs) for path in paths]
+     return sorted(rows, key=lambda row: row["began"] or datetime.fromtimestamp(0).astimezone())
+ 

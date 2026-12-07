@@ -293,7 +293,7 @@ def main(argv: list | None = None, ask=None) -> int:
     for at, (piece, arguments, _) in enumerate(rows):
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
             done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
-                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT)
+                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT, env=settings_merge.unsigned())
         except subprocess.TimeoutExpired:
             raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
                              f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
@@ -377,4 +377,5 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else main())
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook.
+    sys.exit(selftest() if "--selftest" in sys.argv else main())   # Only here: a caller of main() keeps its own environment

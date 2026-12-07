@@ -23,11 +23,17 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 
+def far_zone() -> str:
+    """A time zone this machine is not in: on a machine already set to the first, that one would change nothing
+    and a TZ dependence would pass unseen (found 2026-12-04)."""
+    return "Pacific/Pago_Pago" if os.environ.get("TZ") == "Pacific/Kiritimati" else "Pacific/Kiritimati"
+
+
 def shake(command: str, repo: Path) -> dict:
     """{perturbation: exit code}, 'normal' first."""
     base = {**os.environ, "REPO": str(repo)}
     seed = str(random.randint(1, 4294967295))
-    cases = {"normal": ({}, repo), "TZ=Pacific/Kiritimati": ({"TZ": "Pacific/Kiritimati"}, repo),
+    cases = {"normal": ({}, repo), f"TZ={far_zone()}": ({"TZ": far_zone()}, repo),
              "LANG=C LC_ALL=C": ({"LANG": "C", "LC_ALL": "C"}, repo),
              f"PYTHONHASHSEED={seed}": ({"PYTHONHASHSEED": seed}, repo),
              "cwd=empty temp folder": ({}, None), "HOME=empty temp folder": ({"HOME": None}, repo)}
@@ -48,8 +54,8 @@ def shake(command: str, repo: Path) -> dict:
 def selftest() -> int:
     top = kit.sandbox()
     py = f'"{sys.executable}" -S -B -c'
-    tz = shake(f"{py} \"import os,sys; sys.exit(os.environ.get('TZ')=='Pacific/Kiritimati')\"", top)
-    bad = ["TZ dependence not found"] * (tz["TZ=Pacific/Kiritimati"] != 1 or tz["normal"] != 0)
+    tz = shake(f"{py} \"import os,sys; sys.exit(os.environ.get('TZ')=='{far_zone()}')\"", top)
+    bad = ["TZ dependence not found"] * (tz[f"TZ={far_zone()}"] != 1 or tz["normal"] != 0)
     bad += ["innocent perturbation flagged"] * (tz["LANG=C LC_ALL=C"] != 0 or tz["HOME=empty temp folder"] != 0)
     cwd = shake(f"{py} \"import os,sys; sys.exit(not os.path.isfile('README.md'))\"", top)
     bad += ["cwd dependence not found"] * (cwd["cwd=empty temp folder"] != 1 or cwd["normal"] != 0)
