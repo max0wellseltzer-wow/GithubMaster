@@ -49,4 +49,7 @@ empty.
 - Killed in round 3: kit-card (its doneCheck could not fail; applyGHM has no --card); a second trim.shell cut for
   python cards (trim.pointer already cuts the same output to within 27 bytes); a reads-digest hook (its matcher
   missed every read but one, since agents read with pipes; the menu pointer above does the job).
+- [01-defs-where-hook](01-defs-where-hook.md): yes (Max, 2026-12-05); this repo's own sessions run defs_map.py --hook on every prompt
+- [03-measure-strands](03-measure-strands.md): dropped (Max, 2026-12-05); not measured
+- [05-denial-causes](05-denial-causes.md): dropped with 03 (Max, 2026-12-05)
 
