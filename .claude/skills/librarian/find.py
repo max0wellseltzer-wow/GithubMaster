@@ -19,10 +19,13 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 CANDIDATES = [os.environ.get("SKILL_LIBRARY", ""), _HERE.parents[3] / "skill-library",
+              _HERE.parents[3] / "workshop" / "archived" / "brain" / "skill-library",  # brain archived into this repo (2026-12-04)
               _HERE.parents[4] / "brain" / "skill-library",  # cloud: <repo>/.claude/skills/librarian/, brain cloned beside the repo (2026-11-28)
               _HERE.parents[1] if _HERE.parents[1].name == "skill-library" else "",  # this copy lives in skill-library/librarian/ (brain repo, 2026-11-16)
               "C:/Autotrade/skill-library"]
-LIB = next(Path(p) for p in CANDIDATES if p and Path(p).is_dir())
+LIB = next((Path(p) for p in CANDIDATES if p and Path(p).is_dir()), None)
+if LIB is None:
+    sys.exit("find.py: no skill-library found; set SKILL_LIBRARY. Looked in: " + ", ".join(str(p) for p in CANDIDATES if p))
 FOUND = LIB.parent / "skills-extras" / "found"
 CACHE = Path(tempfile.gettempdir()) / "skill_finder_index_v4.json"
 K1, B, NAME_WEIGHT = 1.2, 0.75, 3
