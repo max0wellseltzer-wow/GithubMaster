@@ -24,6 +24,19 @@ CAP = 2_000_000
 SECONDS = 10
 
 
+def program_for(name: str) -> str:
+    """The program PATH names, but never System32's WSL bash: with no Linux installed it fails every file, so each
+    .sh would be told as broken. Git for Windows' bash (next to git.exe) is used instead, or nothing."""
+    found = shutil.which(name) or ""
+    if name != "bash" or "system32" not in found.lower():
+        return found
+    git = shutil.which("git")
+    for near in ((Path(git).resolve().parent.parent / sub / "bash.exe") for sub in ("bin", "usr/bin")) if git else ():
+        if near.is_file():
+            return str(near)
+    return ""
+
+
 def problem(path: Path) -> str:
     """The parse error of one file, or "" when it parses or cannot be checked here."""
     if not path.is_file() or path.stat().st_size > CAP:
@@ -43,7 +56,7 @@ def problem(path: Path) -> str:
             tomllib.loads(text)
         elif kind in (".js", ".mjs", ".cjs", ".sh", ".bash"):
             program = ["node", "--check"] if kind.endswith("js") else ["bash", "-n"]
-            program[0] = shutil.which(program[0]) or ""      # as PATH says: Windows itself runs System32's WSL bash first
+            program[0] = program_for(program[0])      # as PATH says: Windows itself runs System32's WSL bash first
             if not program[0]:
                 return ""
             done = subprocess.run([*program, str(path)], capture_output=True, text=True, timeout=SECONDS,
@@ -82,7 +95,19 @@ def selftest() -> int:
     bad += ["a good .json was said"] * (edit("d.json", '{"a": 1}') is not None)
     bad += ["a broken .toml was not said"] * (edit("e.toml", "a = = 1\n") is None)
     bad += ["a file of another kind was said"] * (edit("f.md", "# {{{ not code") is not None)
-    if shutil.which("bash"):
+    real, git_home = shutil.which, root / "Git"
+    (git_home / "cmd").mkdir(parents=True)
+    (git_home / "bin").mkdir()
+    (git_home / "bin" / "bash.exe").write_text("", encoding="utf-8")
+    try:                                     # Windows as Max's PC has it: PATH finds System32's WSL bash first
+        shutil.which = lambda n: r"C:\Windows\System32\bash.exe" if n == "bash" else None
+        bad += ["System32's WSL bash was used"] * (program_for("bash") != "")
+        shutil.which = lambda n: (r"C:\Windows\System32\bash.exe" if n == "bash"
+                                  else str(git_home / "cmd" / "git.exe") if n == "git" else None)
+        bad += ["Git for Windows' bash was not found next to git"] * (program_for("bash") != str((git_home / "bin" / "bash.exe").resolve()))
+    finally:
+        shutil.which = real
+    if program_for("bash"):
         bad += ["a broken .sh was not said"] * (edit("g.sh", "if then fi\n") is None)
         bad += ["a good .sh was said"] * (edit("h.sh", "echo ok\n") is not None)
     bad += ["another tool was answered"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read",

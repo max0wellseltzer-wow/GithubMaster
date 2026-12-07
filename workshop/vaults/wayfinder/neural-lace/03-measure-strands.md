@@ -1,5 +1,5 @@
 type: experiment
-status: open
+status: closed 2026-12-05
 blocked-by: none
 
 ## Question
@@ -32,3 +32,7 @@ strand is UNMEASURED; a strand that loses here leaves the lace.
   usage-digest: on the two questions that grade, 6/6 right both sides, +59% tokens with it (p 0.006): it LOSES on
   single-count questions. A third question was void (its wording allowed two counts). A full Survey is unmeasured.
   Neither is cut here: cutting a strand is Max's call.
+
+## Resolution
+
+Dropped, Max 2026-12-05 ("too many changes"). The measurements above stand as the record; no strand is cut or taken further here.

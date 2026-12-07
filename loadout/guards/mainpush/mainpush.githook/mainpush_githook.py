@@ -68,7 +68,7 @@ def selftest() -> int:
         bad += ["--no-verify did not skip it"] * (run("push", "--no-verify", "origin", "HEAD:main").returncode != 0)
         again = install.install(top)
         bad += [f"a second install changed it: {again}"] * ("pre-push written" not in again)
-        (top / ".git/hooks/pre-push").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (top / ".git/hooks/pre-push").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         bad += ["replaced a hook that was not ours"] * ("left alone" not in install.install(top))
     for item in bad:
         print("  " + item)

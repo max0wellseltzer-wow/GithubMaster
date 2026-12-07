@@ -189,7 +189,10 @@ def selftest() -> int:
         test.write_text("import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).parent.parent))\n"
                         "from calc import add\nassert add(2, 2) == 4\n", encoding="utf-8")
         orig, stamp = test.read_text(encoding="utf-8"), (repo / "calc.py").stat().st_mtime_ns
-        cmd = f"{shlex.quote(sys.executable)} tests/test_calc.py"
+        # cmd.exe runs a shell=True command on Windows, and it reads no single quotes: shlex.quote's 'C:\...\python.exe'
+        # was "not recognized", so the suite never ran there (windows-latest CI, 2026-12-06: good NOT FIXED, pass NO RUN)
+        cmd = (subprocess.list2cmdline([sys.executable, "tests/test_calc.py"]) if os.name == "nt"
+               else f"{shlex.quote(sys.executable)} tests/test_calc.py")
 
         def reset():
             test.write_text(orig, encoding="utf-8")
