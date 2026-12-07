@@ -1549,6 +1549,15 @@
    "height": 70
   },
   {
+   "id": "kits/remember/shutdown/shutdown.mine",
+   "type": "text",
+   "text": "**shutdown.mine**\nAt Stop, mine the session's own transcript for owed work and send the session ba",
+   "x": 1200,
+   "y": 11520,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/remember/shutdown/shutdown.stub",
    "type": "text",
    "text": "**shutdown.stub**\nEnd every session with a ready-to-resume note, written by a hook, and show it to",
