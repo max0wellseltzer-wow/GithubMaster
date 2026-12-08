@@ -32,7 +32,7 @@ is shown and never guessed. "also found at" is where a program counts as install
 | python | | |
 | uv | `sh -c "curl -LsSf https://astral.sh/uv/install.sh \| sh"` | `sh -c "curl -LsSf https://astral.sh/uv/install.sh \| sh"` |
 | graphify | | |
-| rtk | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` |
+| rtk | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh \|\| cargo install --git https://github.com/rtk-ai/rtk --locked rtk"` |
 | claude | `sh -c "curl -fsSL https://claude.ai/install.sh \| bash"` | `sh -c "curl -fsSL https://claude.ai/install.sh \| bash"` |
 | hc | | |
 | deck | | |
