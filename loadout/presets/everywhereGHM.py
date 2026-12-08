@@ -113,55 +113,96 @@ def is_repo(folder: Path) -> bool:
     return inside or any((child / ".git").exists() for child in folder.iterdir() if child.is_dir())
 
 
-def start(preset: str, without: list[str], folder: Path, home: Path | None = None) -> str:
-    """The line for the owner (empty: nothing to say). Never raises: a failing start hook must not stop a session."""
+class quiet:
+    """Everything printed by this process and its child programs goes to a log file: a hook's stdout is its JSON."""
+
+    def __init__(self, logfile: Path, mode: str = "a"):
+        self.logfile, self.mode = logfile, mode
+
+    def __enter__(self):
+        sys.stdout.flush()
+        self.saved, self.log = os.dup(1), open(self.logfile, self.mode, encoding="utf-8")
+        os.dup2(self.log.fileno(), 1)
+        return self
+
+    def __exit__(self, *_):
+        sys.stdout.flush()
+        os.dup2(self.saved, 1)
+        os.close(self.saved)
+        self.log.close()
+
+
+def take(lock: Path) -> bool:
+    """One holder at a time; a lock older than STALE was left by a run that died."""
+    try:
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        if time.time() - lock.stat().st_mtime < STALE:
+            return False
+        lock.unlink(missing_ok=True)
+        return take(lock)
+
+
+def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
+    """The line for the owner (empty: nothing to say). Never raises: a failing start hook must not stop a session.
+    Every start, in every folder the preset is (or is about to be) in: a program a wanted piece runs that is not on
+    this PC is installed first, readyGHM's own install (Max, 2026-12-08: "it needs to HAPPEN AUTOMATICLY ... every
+    single time no fail"). A folder this hook applied with pieces left out gets them once their program is there."""
     folder = folder.resolve()
     if folder == (home or Path.home()).resolve() or folder.parent == folder:
         return f"everywhere: {folder} is the home folder or a drive's top; no preset applied there"
     record = folder / ".claude" / "preset.txt"
+    named = ""
     if record.is_file():
         lines = record.read_text(encoding="utf-8", errors="replace").splitlines()
         named = lines[0].strip() if lines else ""
-        return "" if named == preset else f"everywhere: this folder records preset {named or '(none)'}; {preset} not applied over it"
-    if not is_repo(folder):
+        if named != preset:
+            return f"everywhere: this folder records preset {named or '(none)'}; {preset} not applied over it"
+    elif not is_repo(folder):
         return f"everywhere: {folder} is not a git repository nor a folder of repos; {preset} not applied"
     import hashlib
     key = hashlib.sha1(str(folder).encode("utf-8")).hexdigest()[:12]
     DATA.mkdir(parents=True, exist_ok=True)
-    lock, logfile = DATA / f"{key}.lock", DATA / f"{key}.log"      # one apply at a time per folder; what it printed
-    try:
-        handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        if time.time() - lock.stat().st_mtime < STALE:
-            return ""
-        lock.unlink(missing_ok=True)
-        handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    os.close(handle)
+    lock, logfile, state = DATA / f"{key}.lock", DATA / f"{key}.log", DATA / f"{key}.json"
+    if not take(lock):                                  # another session is applying here right now
+        return ""
     try:
         sys.path.insert(0, str(HERE.parent))
         sys.path.insert(0, str(HERE.parents[1]))
         import presetGHM
         import readyGHM
         pieces = [piece.split()[0] for piece in presetGHM.presets()[preset]["pieces"]]
-        gaps = readyGHM.missing(pieces)
-        unready = [piece for piece in pieces if any(piece in users for users in gaps.values())]
-        left = list(dict.fromkeys([*without, *unready]))
-        # The installers run as child programs and print to the same stdout, which a hook must keep for its JSON:
-        # everything printed while applying goes to the folder's log in DATA instead.
-        sys.stdout.flush()
-        saved = os.dup(1)
-        with open(logfile, "w", encoding="utf-8") as log:
-            os.dup2(log.fileno(), 1)
+        wanted = [piece for piece in pieces if piece not in without]
+        gaps, told = readyGHM.missing(wanted), []
+        if gaps and take(DATA / "install.lock"):        # one install at a time on this PC
             try:
-                for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
-                    print(line)
-                sys.stdout.flush()
+                with quiet(logfile, "w"):
+                    told = (install or readyGHM.install)(gaps)
             finally:
-                sys.stdout.flush()
-                os.dup2(saved, 1)
-                os.close(saved)
+                (DATA / "install.lock").unlink(missing_ok=True)
+            fresh = readyGHM.missing(wanted)
+            said = [line.strip() for line in told]
+            told = [f"installed {name}" for name in gaps if name not in fresh] + \
+                   [f"{name} NOT installed ({next((l for l in said if l.startswith(name + ':')), 'no line')})"
+                    for name in gaps if name in fresh]
+            gaps = fresh
+        unready = [piece for piece in wanted if any(piece in users for users in gaps.values())]
+        left = list(dict.fromkeys([*without, *unready]))
+        news = "; ".join(told)
+        if named:                                       # already this preset: only what this hook left out may change
+            try:
+                before = json.loads(state.read_text(encoding="utf-8")).get("left") if state.is_file() else None
+            except ValueError:
+                before = None
+            if before is None or set(before) <= set(left):
+                return f"everywhere: {news}" if news else ""
+        with quiet(logfile):
+            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
+                print(line)
+        state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left}) + "\n", encoding="utf-8")
         return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")
-                + (f" (not on this PC: {', '.join(gaps)})" if gaps else ""))
+                + (f" (not on this PC: {', '.join(gaps)})" if gaps else "") + (f"; {news}" if news else ""))
     except SystemExit as error:
         return f"everywhere: {preset} NOT applied to {folder}: {error}"
     except Exception as error:                                    # noqa: BLE001 told to the owner, never a crash
@@ -181,12 +222,22 @@ def hook_output(said: str, folder: Path) -> str:
     return json.dumps(out)
 
 
+def import_ready():
+    sys.path.insert(0, str(HERE.parents[1]))
+    import readyGHM
+    return readyGHM
+
+
 def selftest() -> int:
     import subprocess
     import tempfile
     bad: list[str] = []
     global DATA
     real_data = DATA
+    asked: list = []
+    def none(gaps: dict) -> list:                         # an install that installs nothing, and is counted
+        asked.append(sorted(gaps))
+        return [f"  {name}: the command failed (exit 1)" for name in gaps]
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         DATA = tmp / "data"                                     # the locks and logs of this test stay in it
@@ -211,12 +262,19 @@ def selftest() -> int:
         other = tmp / "other"
         (other / ".claude").mkdir(parents=True)
         (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
-        bad += ["another preset: not told, or changed"] * ("records preset lean-bone" not in start("sure-quality", [], other, home))
+        bad += ["another preset: not told, or changed"] * ("records preset lean-bone" not in start("sure-quality", [], other, home, none))
         (other / ".claude" / "preset.txt").write_text("sure-quality\n", encoding="utf-8")
-        bad += ["same preset: not silent"] * (start("sure-quality", [], other, home) != "")
+        sys.path.insert(0, str(HERE.parent))
+        import presetGHM
+        ready_all = not import_ready().missing([p.split()[0] for p in presetGHM.presets()["sure-quality"]["pieces"]
+                                                 if p.split()[0] != "rtk.base"])
+        bad += ["same preset, all ready: not silent"] * (ready_all and start("sure-quality", ["rtk.base"], other, home, none) != "")
+        said = start("sure-quality", [], other, home, none)
+        bad += [f"same preset, rtk missing: failed install not told ({said})"] * (
+            not import_ready().there("rtk") and "rtk NOT installed" not in said)
         plain = tmp / "plain"
         plain.mkdir()
-        bad += ["no git: applied"] * ("not a git repository" not in start("sure-quality", [], plain, home))
+        bad += ["no git: applied"] * ("not a git repository" not in start("sure-quality", [], plain, home, none))
         bad += ["no git: a file was written"] * any(plain.iterdir())
         repo = tmp / "repo"
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
@@ -224,9 +282,9 @@ def selftest() -> int:
         busy = DATA / (hashlib.sha1(str(repo.resolve()).encode("utf-8")).hexdigest()[:12] + ".lock")
         busy.parent.mkdir(parents=True, exist_ok=True)
         busy.write_text("", encoding="utf-8")
-        bad += ["a busy folder: not left alone"] * (start("sure-quality", [], repo, home) != "" or (repo / ".claude" / "preset.txt").exists())
+        bad += ["a busy folder: not left alone"] * (start("sure-quality", [], repo, home, none) != "" or (repo / ".claude" / "preset.txt").exists())
         busy.unlink()
-        said = start("sure-quality", ["rtk.base"], repo, home)
+        said = start("sure-quality", ["rtk.base"], repo, home, none)
         bad += [f"repo: not applied ({said})"] * (" applied to " not in said or "NOT" in said)
         bad += ["repo: rtk.base not said left out"] * ("rtk.base" not in said)
         bad += ["repo: preset.txt not sure-quality"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[:1] != ["sure-quality"])
@@ -235,8 +293,34 @@ def selftest() -> int:
         bad += [f"repo: git sees files ({seen.strip()[:120]})"] * bool(seen.strip())
         local = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
         bad += ["repo: rtk hook wired though left out"] * ("rtk" in json.dumps(local.get("hooks", {})))
-        bad += ["repo: again not silent"] * (start("sure-quality", ["rtk.base"], repo, home) != "")
+        bad += ["repo: again not silent"] * (start("sure-quality", ["rtk.base"], repo, home, none) != "")
         bad += ["hook output: steps not handed over"] * ("PRESET sure-quality" not in hook_output(said, repo))
+        # rtk missing and not left out: installed first (here: a fake rtk on PATH), then rtk.base goes in
+        auto = tmp / "auto"
+        subprocess.run(["git", "init", "-q", str(auto)], check=True)
+        path = os.environ["PATH"]                         # a PC without rtk: every folder holding one is hidden
+        os.environ["PATH"] = os.pathsep.join(d for d in path.split(os.pathsep)
+                                             if not any((Path(d) / n).exists() for n in ("rtk", "rtk.exe")))
+        said = start("sure-quality", [], auto, home, none)
+        bad += [f"auto: rtk install not asked ({asked[-1:]})"] * (not import_ready().there("rtk") and "rtk" not in (asked[-1] if asked else []))
+        bad += [f"auto: a failed install not told ({said})"] * (not import_ready().there("rtk") and "rtk NOT installed" not in said)
+        bin_ = tmp / "bin"
+        bin_.mkdir()
+        fake = bin_ / ("rtk.bat" if os.name == "nt" else "rtk")
+        def really(gaps: dict) -> list:
+            fake.write_text("@echo off\n" if os.name == "nt" else "#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+            return [f"  {name}: ready" for name in gaps]
+        hidden = os.environ["PATH"]
+        os.environ["PATH"] = str(bin_) + os.pathsep + hidden
+        try:
+            said = start("sure-quality", [], auto, home, really)
+            bad += [f"auto: not re-applied once rtk is there ({said})"] * ("installed rtk" not in said or " applied to " not in said)
+            hooks = json.dumps(json.loads((auto / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+            bad += ["auto: rtk hook not wired after the install"] * ("rtk hook claude" not in hooks)
+            bad += ["auto: third start not silent"] * (start("sure-quality", [], auto, home, really) != "")
+        finally:
+            os.environ["PATH"] = path
         bad += ["log: what the apply printed was not kept"] * (not busy.with_suffix(".log").read_text(encoding="utf-8"))
     DATA = real_data
     print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
