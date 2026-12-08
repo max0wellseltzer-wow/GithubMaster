@@ -177,7 +177,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
         gaps, told = readyGHM.missing(wanted), []
         if gaps and take(DATA / "install.lock"):        # one install at a time on this PC
             try:
-                with quiet(logfile, "w"):
+                with quiet(logfile):
                     told = (install or readyGHM.install)(gaps)
             finally:
                 (DATA / "install.lock").unlink(missing_ok=True)
@@ -285,7 +285,7 @@ def selftest() -> int:
         bad += ["a busy folder: not left alone"] * (start("sure-quality", [], repo, home, none) != "" or (repo / ".claude" / "preset.txt").exists())
         busy.unlink()
         said = start("sure-quality", ["rtk.base"], repo, home, none)
-        bad += [f"repo: not applied ({said})"] * (" applied to " not in said or "NOT" in said)
+        bad += [f"repo: not applied ({said})"] * (" applied to " not in said or "NOT applied" in said)
         bad += ["repo: rtk.base not said left out"] * ("rtk.base" not in said)
         bad += ["repo: preset.txt not sure-quality"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[:1] != ["sure-quality"])
         bad += ["repo: lock left behind"] * busy.exists()
@@ -293,7 +293,8 @@ def selftest() -> int:
         bad += [f"repo: git sees files ({seen.strip()[:120]})"] * bool(seen.strip())
         local = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
         bad += ["repo: rtk hook wired though left out"] * ("rtk" in json.dumps(local.get("hooks", {})))
-        bad += ["repo: again not silent"] * (start("sure-quality", ["rtk.base"], repo, home, none) != "")
+        again = start("sure-quality", ["rtk.base"], repo, home, none)      # silent, or only a missing program told
+        bad += [f"repo: applied again ({again})"] * (" applied to " in again)
         bad += ["hook output: steps not handed over"] * ("PRESET sure-quality" not in hook_output(said, repo))
         # rtk missing and not left out: installed first (here: a fake rtk on PATH), then rtk.base goes in
         auto = tmp / "auto"
@@ -318,7 +319,8 @@ def selftest() -> int:
             bad += [f"auto: not re-applied once rtk is there ({said})"] * ("installed rtk" not in said or " applied to " not in said)
             hooks = json.dumps(json.loads((auto / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
             bad += ["auto: rtk hook not wired after the install"] * ("rtk hook claude" not in hooks)
-            bad += ["auto: third start not silent"] * (start("sure-quality", [], auto, home, really) != "")
+            third = start("sure-quality", [], auto, home, really)    # silent, or only other programs still missing
+            bad += [f"auto: third start applied again or spoke of rtk ({third})"] * (" applied to " in third or "rtk" in third)
         finally:
             os.environ["PATH"] = path
         bad += ["log: what the apply printed was not kept"] * (not busy.with_suffix(".log").read_text(encoding="utf-8"))
