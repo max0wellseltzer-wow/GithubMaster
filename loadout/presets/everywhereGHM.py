@@ -41,6 +41,17 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve()
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
+# The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
+# anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
+# these clash with deck's own hooks (a second Stop block, a second handoff ask, a second compaction brief, a second
+# shell-output cut) or repeat what deck already does (state cards, notes, its log). memory.base stays: memory.graph
+# needs it.
+SKIP = {
+    "deck": {"marker": "deck/hookrun.py",
+             "pieces": ["trim.pointer", "lift.changed", "lift.decider", "deep.check", "cache.handoff", "compact.base",
+                        "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base"]},
+}
+
 # Kept in GithubMaster's own data folder, not in the folder applied to: there git would see them.
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "everywhere"
 STALE = 900                               # seconds: a lock older than this was left by a run that died
@@ -144,6 +155,10 @@ def take(lock: Path) -> bool:
         return take(lock)
 
 
+def skipped(folder: Path) -> list[str]:
+    return [piece for kind in SKIP.values() if (folder / kind["marker"]).is_file() for piece in kind["pieces"]]
+
+
 def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
     """The line for the owner (empty: nothing to say). Never raises: a failing start hook must not stop a session.
     Every start, in every folder the preset is (or is about to be) in: a program a wanted piece runs that is not on
@@ -173,6 +188,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
         import presetGHM
         import readyGHM
         pieces = [piece.split()[0] for piece in presetGHM.presets()[preset]["pieces"]]
+        without = list(dict.fromkeys([*without, *skipped(folder)]))
         wanted = [piece for piece in pieces if piece not in without]
         gaps, told = readyGHM.missing(wanted), []
         if gaps and take(DATA / "install.lock"):        # one install at a time on this PC
@@ -195,7 +211,10 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
                 before = json.loads(state.read_text(encoding="utf-8")).get("left") if state.is_file() else None
             except ValueError:
                 before = None
-            if before is None or set(before) <= set(left):
+            # the preset itself changed since: a limit it no longer sets is still in this folder (Max, 2026-12-08:
+            # the subagent model and effort are not to be pinned), so the folder gets it again
+            stale = set(json.loads(lines[1])) - set(presetGHM.presets()[preset]["env"]) if len(lines) > 1 else set()
+            if before is None or (set(before) == set(left) and not stale):
                 return f"everywhere: {news}" if news else ""
         with quiet(logfile):
             for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
@@ -323,6 +342,31 @@ def selftest() -> int:
             bad += [f"auto: third start applied again or spoke of rtk ({third})"] * (" applied to " in third or "rtk" in third)
         finally:
             os.environ["PATH"] = path
+        # deck's folder: the pieces its own hooks already do are left out (SKIP, Q11, 2026-12-09)
+        deck = tmp / "deckrepo"
+        subprocess.run(["git", "init", "-q", str(deck)], check=True)
+        (deck / "deck").mkdir()
+        (deck / "deck" / "hookrun.py").write_text("", encoding="utf-8")
+        said = start("sure-quality", ["rtk.base"], deck, home, none)
+        kept = json.loads((DATA / (hashlib.sha1(str(deck.resolve()).encode("utf-8")).hexdigest()[:12] + ".json")).read_text(encoding="utf-8"))["left"]
+        bad += [f"deck: skip list not left out ({said})"] * (not set(SKIP["deck"]["pieces"]) <= set(kept))
+        bad += ["deck: memory.base left out (memory.graph needs it)"] * ("memory.base" in kept)
+        # the preset dropped a limit since this folder got it: the folder is applied again and loses it
+        record, local_file = repo / ".claude" / "preset.txt", repo / ".claude" / "settings.local.json"
+        lines = record.read_text(encoding="utf-8").splitlines()
+        lines[1] = json.dumps(json.loads(lines[1]) + ["CLAUDE_CODE_SUBAGENT_MODEL"])
+        record.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        local = json.loads(local_file.read_text(encoding="utf-8"))
+        local.setdefault("env", {})["CLAUDE_CODE_SUBAGENT_MODEL"] = "haiku"
+        local_file.write_text(json.dumps(local), encoding="utf-8")
+        applied = repo / ".claude" / "state" / "preset-local.json"        # an older apply wrote it: it says so
+        wrote = json.loads(applied.read_text(encoding="utf-8"))
+        wrote.setdefault("settings.local.json", {}).setdefault("env", {})["CLAUDE_CODE_SUBAGENT_MODEL"] = "haiku"
+        applied.write_text(json.dumps(wrote), encoding="utf-8")
+        said = start("sure-quality", ["rtk.base"], repo, home, none)
+        bad += [f"stale: not applied again ({said})"] * (" applied to " not in said)
+        bad += ["stale: the dropped limit stayed"] * ("CLAUDE_CODE_SUBAGENT_MODEL" in local_file.read_text(encoding="utf-8")
+                                                       or "CLAUDE_CODE_SUBAGENT_MODEL" in record.read_text(encoding="utf-8"))
         bad += ["log: what the apply printed was not kept"] * (not busy.with_suffix(".log").read_text(encoding="utf-8"))
     DATA = real_data
     print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
