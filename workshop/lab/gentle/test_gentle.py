@@ -151,3 +151,14 @@ def test_the_burst_tool_writes_nothing_on_a_bad_block(tmp_path, blocks, said):
     done = burst(tmp_path, blocks, "echo ran")
     assert done.returncode == 2 and said in done.stdout and "ran" not in done.stdout.replace("ran over", "")
     assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "one\ntwo\n"
+
+
+def test_a_session_the_api_cut_short_is_not_a_reading(tmp_path, monkeypatch):
+    def cut(folder, question, model, **dials):
+        got = pretend(lambda dials: 0.001)(folder, question, model, **dials)
+        got["usage"].update(stop="api_error", api_error="usage limit")
+        return got
+    monkeypatch.setattr(gentleGHM, "READINGS", tmp_path / "readings.json")
+    monkeypatch.setattr(gentleGHM.bench, "exam_ask", cut)
+    assert set(map(len, gentleGHM.measure("cap", 2, "stand-in")["arms"].values())) == {0}
+    assert gentleGHM.result("cap")[1]["verdict"] == "NOT MEASURED"

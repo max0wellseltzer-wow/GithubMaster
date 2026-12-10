@@ -177,6 +177,10 @@ def measure(name: str, runs: int, model_name: str, only: list | None = None) -> 
             row.update(second_read=parts[1]["usage"].get("cache_read") or 0, second_write=parts[1]["usage"].get("cache_write") or 0)
         elif "sittings" in dials:
             row["tokens"] = 0           # the first sitting gave no session to come back to
+        if any(part["usage"].get("error") or part["usage"].get("api_error") or part["usage"].get("stop") == "api_error"
+               for part in parts):
+            row["tokens"] = 0           # a session the API cut short (a usage limit, an outage) is not a reading:
+                                        # 2026-12-10, two sittings ran into the weekly limit and were kept as 0 of 2
         shutil.rmtree(folder, ignore_errors=True)
         return arm, row
 
