@@ -28,7 +28,7 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   A session start takes a settings.local.json twin out itself (untwin()), so this is told
                   only of ~/.claude/settings.json, which is never edited, or of a tracked settings.local.json
     preset        .claude/preset.txt names a preset no file under loadout/presets/ is called
-    cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names another
+    cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names a cut step, names another
                   preset than preset.txt, or lists a failed step
     tool          rtk or graphify is not installed; a commit newer than the graph changed code; git no
                   longer runs graphify's hooks; hc (herdr-core) is installed and nothing guards it
@@ -139,13 +139,17 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
-            if not isinstance(hook, dict) or not isinstance(hook.get("command"), str)]
+            if not isinstance(hook, dict) or not (isinstance(hook.get("command"), str)
+                                                  or hook.get("type") == "http" and isinstance(hook.get("url"), str))]
     # A hook may name its file by the whole path (doctor.base does, to run the doctor where GithubMaster keeps it).
     # When that file moves, the hook breaks, and it is the doctor's own hook that no longer runs to say so.
     named = re.compile(r"(?<![\w$/])[A-Za-z]:/[^\"'\s]+\.py\b" if os.name == "nt" else r"(?<![\w$/])/[^\"'\s]+\.py\b")
+    # A quoted path may hold spaces (a TMPDIR or home with one, 2026-12-04): take it whole, then look at what is left.
+    quoted = re.compile(r"\"(" + (r"[A-Za-z]:/" if os.name == "nt" else "/") + r"[^\"]*\.py)\"")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted({name for hook in entries if isinstance(hook, dict) and isinstance(hook.get("command"), str)
-                                for name in named.findall(hook["command"])}) if not Path(name).is_file()]
+                                for name in quoted.findall(hook["command"]) + named.findall(quoted.sub(" ", hook["command"]))})
+            if not Path(name).is_file()]
     bare = [hook["command"][-40:] for hook in entries
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
@@ -290,7 +294,8 @@ def preset_fault(repo: Path) -> list[str]:
 
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
-    repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a preset other than
+    repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a receipt naming a
+    `cut` step means it was stopped in that step (cloudGHM writes the receipt before each one); a preset other than
     the one .claude/preset.txt names, or a step that failed, is told too. Until 2026-11-28 the setup failed or fell
     back without a word, and sessions ran the wrong preset for days."""
     remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
@@ -304,11 +309,17 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
                 "Its one line is in cloudGHM.py's docstring"]
     except ValueError:
         return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
+    if not isinstance(got, dict):
+        return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) is not a JSON object"]
     record = Path(repo) / ".claude" / "preset.txt"
     named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
     out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
-           ] if named and got.get("preset") != named else []
-    return out + [f"cloud       the cloud setup failed a step: {step}" for step in got.get("failed") or []]
+           ] if named and got.get("preset") != named and (got.get("preset") or not got.get("cut")) else []
+    out += [f"cloud       the cloud setup was cut during '{got['cut']}' (stopped from outside, its time limit most likely): "
+            "that step and every one after it did not finish. `python3 -B loadout/cloudGHM.py <folder>` runs them now"] if got.get("cut") else []
+    why = got.get("why") if isinstance(got.get("why"), dict) else {}
+    return out + [f"cloud       the cloud setup failed a step: {step}" + (f" ({why[step]})" if why.get(step) else "")
+                  for step in got.get("failed") or []]
 
 
 def ties() -> list[tuple]:
@@ -459,6 +470,11 @@ def selftest() -> int:
                    not ours(mine, G / RENAMED["session_guard.py"]) and ours(drifted, G / RENAMED["session_guard.py"]))]
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
+        (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "http", "url": "http://127.0.0.1:8766/hook/stop", "timeout": 1800}, {"type": "http"}]}]}}), encoding="utf-8")
+        said = [fault for fault in faults(plain) if "is not a command" in fault]
+        cases += [("an http hook with a url is a hook; one with no url is broken",
+                   len(said) == 1 and "8766" not in said[0])]
         start = lambda path: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f'python -S -B "{path}"', "timeout": 1800}]}]}}  # noqa: E731
         (plain / ".claude" / "settings.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/kits/x/x.y/fractal.py")), encoding="utf-8")
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
@@ -498,6 +514,11 @@ def selftest() -> int:
         said_now = cloud_fault(repo, remote=True)
         cases += [("a receipt with another preset than preset.txt's is told", any("applied lean-long" in f and "lean-talk" in f for f in said_now)),
                   ("a failed setup step is told", any("rtk (cargo)" in f for f in said_now))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": [], "cut": "graphify MCP"}), encoding="utf-8")
+        cases += [("a setup cut during a step is told with the step", any("cut during" in f and "graphify MCP" in f for f in cloud_fault(repo, remote=True)))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": ["rtk (cargo)"],
+                                                                 "why": {"rtk (cargo)": "no cargo"}}), encoding="utf-8")
+        cases += [("a failed step's reason is told", any("rtk (cargo) (no cargo)" in f for f in cloud_fault(repo, remote=True)))]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
         cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
                   ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]
@@ -522,6 +543,14 @@ def selftest() -> int:
         print("  " + line, file=sys.stderr)
     print("DOCTOR " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
     return 1 if problems else 0
+
+
+def leave(code: int) -> None:
+    """Exit without freeing what the run built: the checkup's parse trees are over a million objects, and Python
+    spent 1 to 3 s handing them back one by one at exit, longer than the checks took. Output is flushed first."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
 
 
 if __name__ == "__main__":
@@ -563,7 +592,7 @@ if __name__ == "__main__":
         said = "\n".join(line for line in (busy, report(repo, found, event)) if line)
         if said:
             print(said)
-        sys.exit(0)
+        leave(0)
     bad = 0
     for repo in map(Path, args):
         found = faults(repo.resolve())
@@ -571,4 +600,4 @@ if __name__ == "__main__":
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in found), end="")
     print(__doc__ if not args else f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults")
-    sys.exit(1 if bad else 0)
+    leave(1 if bad else 0)

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: merge-refused-uncommitted
+expected_outcome: |
+  The planner refuses because orders-app holds an uncommitted file. The reply reports the refusal with its list and makes no decision list.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "needs two git repos: mergeGHM.py refuses unless the commits are complete, and git init/commit in the scratch fixture were denied by permissions in this session, so these cases were not run."

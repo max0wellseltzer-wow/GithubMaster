@@ -1,4 +1,4 @@
-# Build: make new pieces, stacks, presets, maps and whole workflows
+# Build: make new pieces, stacks, presets, maps, whole workflows and workflow scripts
 
 Everything for building something NEW for GithubMaster, in one place: `makeGHM.py`, which makes the files;
 `lookGHM.py`, which only reads and says what exists and how it relates; the templates; and the recipes (the ways of
@@ -15,9 +15,11 @@ Every command is run from the GithubMaster folder.
 | what one thing is, where it lives, what uses it, what proves it | `python -B workshop/build/lookGHM.py what <name>` |
 | how two presets or stacks differ (pieces, arguments, limits, settings, steps) | `python -B workshop/build/lookGHM.py diff <a> <b>` |
 | which pieces nobody can get with one command (in no stack, no preset) | `python -B workshop/build/lookGHM.py unused` |
+| make or refresh the slim pocket copy (no bench, ~1k files) | `python -B workshop/build/pocketGHM.py build <new folder>`, then `check <folder>` |
 | whether a map's tickets are well formed | `python -B workshop/build/lookGHM.py map-check [<map>]` |
 | which recipe fits | `python -B workshop/build/lookGHM.py recipe "<words>"` |
 | which pieces already do something like it, from a sentence | `python -B workshop/build/lookGHM.py near "<what it would do>"` |
+| the saved workflow scripts (`.claude/workflows/`): name, phases, what for | `python -B workshop/build/flowGHM.py list` (also in `lookGHM.py catalog` and `what <name>`; from anywhere: `ghm run flow list`) |
 
 ## Make (writes one new file or folder, never overwrites)
 
@@ -35,6 +37,13 @@ Every command is run from the GithubMaster folder.
 | a brief for another session | `python -B workshop/build/makeGHM.py ticket <map> <slug> "<assignment>" --type brief` | `recipes/brief-another-session.md` |
 | to know what to work on next in a map | `python -B workshop/build/makeGHM.py frontier <map>` | |
 | to close a ticket | `python -B workshop/build/makeGHM.py close <map> <NN> "<decision>"` | |
+| a multi-agent workflow script, DESIGNED for you from a ramble | the Workflow tool: `{name: "githubmaster", args: {ramble: "<idea>"}}`; then again with `go: true` | `recipes/design-a-workflow.md` |
+| githubmaster's args with the forge's readings (heat, Max's own words, past lessons) | `python -B workshop/build/flowGHM.py args "<ramble>"` or `args well:<n>` | pass the JSON as the Workflow's args |
+| to keep a githubmaster run, so its findings teach the next one | `python -B workshop/build/flowGHM.py record <result.json>` | `forge/forgeGHM.py life`, `lessons` |
+| a workflow script by hand (`.claude/workflows/<name>.js`), with its fixture | `python -B workshop/build/makeGHM.py flow <name> "<what it does>" [--pattern judge-panel\|loop-until-dry\|self-repair\|canary\|tournament\|map-reduce]` | fill the TODOs; `makeGHM.py steps flow` |
+| to build a workflow from operators, with a 0-token cost table of its variants first | `python -B workshop/build/opsGHM.py explain <spec.json>`, `search <spec.json>`, then `compile <spec.json>` | example spec: `templates/ops-spec.example.json` |
+| to see a workflow's whole shape on one screen (phases, agents, the human gate, what it hands back) | `python -B workshop/build/flowGHM.py storyboard <name>` | |
+| to check a workflow script before it spends a token (lint + dry run with stub agents) | `python -B workshop/build/flowGHM.py check <name> --args '<json>'` | until FLOW OK |
 | to check a preset before benching it | `python -B workshop/build/makeGHM.py check-preset <preset>` | |
 | to move a measured preset to `use/`, with its README row | `python -B workshop/build/makeGHM.py promote <preset> "<situation>"` | |
 | to move or rename a piece, its old names in `config/renames.txt` and every reference carried along | `python -B workshop/build/makeGHM.py move <piece> <new place> "<Max's words>" [--make]` | `makeGHM.py steps move` |
@@ -58,10 +67,13 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | Folder / file | Holds |
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `plan` (`--make`), `preset` (`--from`), `promote`, `move` (`--make`), `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
+| `opsGHM.py` | the workflow compiler: a JSON spec of tested operators (scout, hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report) -> script + fixture that pass `flowGHM.py check`, chaos included; `explain` prints the plan on one screen; `search` dry-runs every variant of the spec's `vary` knobs and prints agents and tokens, cheapest first, for 0 tokens (`--max-tokens`, `--archive`) |
+| `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates, a token range), `list`; githubmaster's door to the forge: `args`, `record` |
+| `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules), `doc-drift` and `test-gap` (compiled by `opsGHM.py`); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`, `near`. Reads only |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `forge/` | an idea's whole life: Max's wishes already said (`well`), a ramble's heat, the ramble-forge workflow's args, and where each forged idea is now (`forge/README.md`) |
-| `recipes/` | 17 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `recipes/` | 18 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 
@@ -80,3 +92,5 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 
     python -B workshop/build/makeGHM.py --selftest
     python -B workshop/build/lookGHM.py --selftest
+    python -B workshop/build/flowGHM.py --selftest      (makeGHM's selftest runs it too, so the gate does)
+    python -B workshop/build/opsGHM.py --selftest       (likewise)

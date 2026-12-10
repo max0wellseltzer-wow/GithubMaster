@@ -1,0 +1,293 @@
+diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
+index 4a8ba0f2..2fdc7131 100644
+--- a/loadout/usageGHM.py
++++ b/loadout/usageGHM.py
+@@ -36,13 +36,17 @@ Per session:
+ from __future__ import annotations
+ 
+ import argparse
++import csv
++import io
+ import json
+ import os
+ import re
+ import subprocess
+ import sys
+-from datetime import datetime, timedelta
++from datetime import date, datetime, timedelta, timezone
++from decimal import ROUND_HALF_UP, Decimal
+ from pathlib import Path
++from zoneinfo import ZoneInfo
+ 
+ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+ sys.path.insert(0, str(Path(__file__).resolve().parent))
+@@ -52,6 +56,8 @@ FLOOR = 20_000          # a cold call smaller than this is not worth naming (cac
+ TTL_1H, TTL_5M = 3600, 300
+ WRITE_5M, WRITE_1H = 1.25, 2.0
+ GOAL = re.compile(r"\A\s*goal\s*:", re.I)
++PRICES = {"opus": (Decimal(5), Decimal(25)), "sonnet": (Decimal(3), Decimal(15)), "haiku": (Decimal(1), Decimal(5))}   # dollars per million tokens: input, output
++CALL_KEYS = ("calls", "in", "write", "read", "out", "cold", "rewritten", "weight_write", "weight_read", "cost")
+ 
+ 
+ def project_dirs(repo: Path) -> list[Path]:
+@@ -107,6 +113,19 @@ def calls(lines: list[dict]) -> list[tuple[datetime | None, dict, str]]:
+     return sorted(last.values(), key=lambda call: (call[0] is not None, call[0].timestamp() if call[0] else 0))
+ 
+ 
++def cost_of(usage: dict, model: str) -> Decimal:
++    """What one call cost, in dollars, exactly. A model with no price costs nothing."""
++    price = next((price for name, price in PRICES.items() if name in model), None)
++    if price is None:
++        return Decimal(0)
++    get = lambda key: int(usage.get(key) or 0)      # noqa: E731
++    wrote = get("cache_creation_input_tokens")
++    split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
++    hour = int(split.get("ephemeral_1h_input_tokens") or 0)
++    weighed = (get("input_tokens") + Decimal("1.25") * (wrote - hour) + 2 * hour + Decimal("0.1") * get("cache_read_input_tokens"))
++    return (price[0] * weighed + price[1] * get("output_tokens")) / Decimal(1_000_000)
++
++
+ def message_text(content) -> str:
+     if isinstance(content, str):
+         return content
+@@ -119,6 +138,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+     lines, bad = read_jsonl(path)
+     row = {"session": path.stem[:8], "began": None, "calls": 0, "in": 0, "write": 0, "read": 0, "out": 0,
+            "cold": 0, "rewritten": 0, "weight_write": 0.0, "weight_read": 0.0, "helpers": 0, "helper_tokens": 0,
++           "cost": Decimal(0), "helper_cost": Decimal(0), "by_call": [],
+            "goals": 0, "stub": path.stem[:8] in done_stubs, "back": 0, "hooks": 0, "results": 0, "skills": 0,
+            "unread": bad}
+     before = None
+@@ -127,16 +147,16 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+         wrote = get("cache_creation_input_tokens")
+         split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+         hour = int(split.get("ephemeral_1h_input_tokens") or 0)
+-        row["calls"] += 1
+-        row["in"], row["write"], row["read"], row["out"] = (row["in"] + get("input_tokens"), row["write"] + wrote,
+-                                                           row["read"] + get("cache_read_input_tokens"), row["out"] + get("output_tokens"))
+-        row["weight_write"] += WRITE_1H * hour + WRITE_5M * (wrote - hour)
+-        row["weight_read"] += (0.05 if "5-5" in model else 0.1) * get("cache_read_input_tokens")
++        one = {"calls": 1, "in": get("input_tokens"), "write": wrote, "read": get("cache_read_input_tokens"),
++               "out": get("output_tokens"), "cold": 0, "rewritten": 0, "weight_write": WRITE_1H * hour + WRITE_5M * (wrote - hour),
++               "weight_read": (0.05 if "5-5" in model else 0.1) * get("cache_read_input_tokens"), "cost": cost_of(usage, model)}
+         if before and at and before[0]:
+             life = TTL_1H if before[1] else TTL_5M
+             if (at - before[0]).total_seconds() > life and wrote >= FLOOR:
+-                row["cold"] += 1
+-                row["rewritten"] += wrote
++                one["cold"], one["rewritten"] = 1, wrote
++        for key in CALL_KEYS:
++            row[key] += one[key]
++        row["by_call"].append((at, one))
+         before = (at, hour > 0)
+         row["began"] = row["began"] or at
+     for item in lines:
+@@ -160,9 +180,11 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+                 row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
+     for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
+         row["helpers"] += 1
+-        for _, usage, _ in calls(read_jsonl(helper)[0]):
++        for _, usage, model in calls(read_jsonl(helper)[0]):
+             row["helper_tokens"] += sum(int(usage.get(key) or 0) for key in
+                                         ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
++            row["helper_cost"] += cost_of(usage, model)
++    row["cost"] += row["helper_cost"]
+     return row
+ 
+ 
+@@ -182,15 +204,23 @@ def share(row: dict) -> str:
+     return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
+ 
+ 
+-COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cold", "rewritten", "w%", "helpers", "goals",
++def cents(money: Decimal) -> str:
++    return str(money.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
++
++
++def local(at: datetime, zone) -> datetime:
++    return at.astimezone(zone) if zone else at
++
++
++COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cost", "cold", "rewritten", "w%", "helpers", "goals",
+            "stub", "back", "hooks", "results", "skills")
+ 
+ 
+-def table(rows: list[dict], label: str) -> list[str]:
++def table(rows: list[dict], label: str, zone=None) -> list[str]:
+     out = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
+     for row in rows:
+-        cells = [row["began"].strftime("%Y-%m-%d %H:%M") if label == "session" and row["began"] else row.get("label", "?"),
+-                 row["session"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
++        cells = [local(row["began"], zone).strftime("%Y-%m-%d %H:%M") if label == "session" and row["began"] else row.get("label", "?"),
++                 row["session"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]), "$" + cents(row["cost"]),
+                  str(row["cold"]), k(row["rewritten"]), share(row), f"{row['helpers']} ({k(row['helper_tokens'])})",
+                  str(row["goals"]), ("yes" if row["stub"] else "no") if label == "session" else str(row["stub"]),
+                  str(row["back"]), k(row["hooks"]) + "B", k(row["results"]) + "B", str(row["skills"])]
+@@ -198,18 +228,82 @@ def table(rows: list[dict], label: str) -> list[str]:
+     return out
+ 
+ 
+-def by_week(rows: list[dict]) -> list[dict]:
+-    weeks: dict[str, dict] = {}
++def as_csv(rows: list[dict], label: str, zone=None) -> str:
++    """The table as RFC 4180 CSV: whole numbers, and one more column, the helpers' tokens."""
++    out = io.StringIO()
++    sheet = csv.writer(out, lineterminator="\r\n")
++    sheet.writerow([*COLUMNS[:COLUMNS.index("helpers") + 1], "helper_tokens", *COLUMNS[COLUMNS.index("helpers") + 1:]])
+     for row in rows:
+-        began = row["began"]
+-        label = (began - timedelta(days=began.weekday())).strftime("week of %Y-%m-%d") if began else "undated"
+-        week = weeks.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": began})
++        spent = row["weight_write"] + row["weight_read"]
++        sheet.writerow([(local(row["began"], zone).isoformat(timespec="seconds") if row["began"] else "") if label == "session" else row["label"],
++                        row["session"], row["calls"], row["in"], row["write"], row["read"], row["out"], cents(row["cost"]),
++                        row["cold"], row["rewritten"], f"{100 * row['weight_write'] / spent:.0f}" if spent else "", row["helpers"],
++                        row["helper_tokens"], row["goals"], ("yes" if row["stub"] else "no") if label == "session" else int(row["stub"]),
++                        row["back"], row["hooks"], row["results"], row["skills"]])
++    return out.getvalue()
++
++
++def grouped(rows: list[dict], label_of) -> list[dict]:
++    groups: dict[str, dict] = {}
++    for row in rows:
++        label = label_of(row["began"]) if row["began"] else "undated"
++        group = groups.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": row["began"]})
+         for key, value in row.items():
+-            if isinstance(value, (int, float)) and key != "began":
+-                week[key] += value
+-        week["count"] = week.get("count", 0) + 1
+-        week["session"] = f"{week['count']} sessions"
+-    return list(weeks.values())
++            if isinstance(value, (int, float, Decimal)) and key != "began":
++                group[key] += value
++        group["count"] = group.get("count", 0) + 1
++        group["session"] = f"{group['count']} sessions"
++    return list(groups.values())
++
++
++def by_week(rows: list[dict], zone=None) -> list[dict]:
++    return grouped(rows, lambda began: (local(began, zone) - timedelta(days=local(began, zone).weekday())).strftime("week of %Y-%m-%d"))
++
++
++def by_isoweek(rows: list[dict], zone=None) -> list[dict]:
++    """One row per ISO 8601 week, oldest first, the undated row last."""
++    made = grouped(rows, lambda began: "{}-W{:02d}".format(*local(began, zone).isocalendar()[:2]))
++    return sorted(made, key=lambda week: (week["label"] == "undated", week["label"]))
++
++
++def day_of(at: datetime, zone) -> date:
++    return at.astimezone(zone or timezone.utc).date()
++
++
++def by_day(rows: list[dict], zone=None) -> list[dict]:
++    """One row per day. A call counts on its own day; what is a session's and not a call's, on the day the session began."""
++    days: dict[str, dict] = {}
++    blank = {key: 0 for key in CALL_KEYS + ("helpers", "helper_tokens", "goals", "stub", "back", "hooks", "results", "skills")}
++    for number, row in enumerate(rows):
++        def day(at):
++            label = day_of(at, zone).isoformat() if at else "undated"
++            made = days.setdefault(label, dict(blank) | {"cost": Decimal(0), "label": label, "began": None, "seen": set()})
++            made["seen"].add(number)
++            return made
++        for at, one in row["by_call"]:
++            into = day(at)
++            for key in CALL_KEYS:
++                into[key] += one[key]
++        first = day(row["began"])
++        for key in ("helpers", "helper_tokens", "goals", "stub", "back", "hooks", "results", "skills"):
++            first[key] += row[key]
++        first["cost"] += row["helper_cost"]
++    for made in days.values():
++        made["session"] = f"{len(made['seen'])} sessions"
++    return sorted(days.values(), key=lambda made: (made["label"] == "undated", made["label"]))
++
++
++def period(text: str) -> tuple[date, date]:
++    """The first and the last day of an ISO 8601 day (YYYY-MM-DD), month (YYYY-MM) or week (YYYY-Www)."""
++    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
++        return date.fromisoformat(text), date.fromisoformat(text)
++    if re.fullmatch(r"\d{4}-\d{2}", text):
++        first = date(int(text[:4]), int(text[5:]), 1)
++        return first, (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
++    if re.fullmatch(r"\d{4}-W\d{2}", text):
++        first = date.fromisocalendar(int(text[:4]), int(text[6:]), 1)
++        return first, first + timedelta(days=6)
++    raise ValueError(text)
+ 
+ 
+ def scoreboard(rows: list[dict]) -> list[str]:
+@@ -262,8 +356,10 @@ def selftest() -> int:
+                 problems.append(f"{key}: wanted {want}, got {row[key]}")
+         if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
+             problems.append(f"the cache writes' share came out {share(row)}, not 99%")
+-        rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
+-        for want in ("2026-11-20 08:00", "week of 2026-11-16", "one goal (a fenced block):       100%", "1 sessions"):
++        rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + table(by_isoweek([row]), "week")
++                             + table(by_day([row]), "day") + scoreboard([row])) + as_csv([row], "session")
++        for want in ("2026-11-20 08:00", "week of 2026-11-16", "one goal (a fenced block):       100%", "1 sessions",
++                     "| 2026-W47 |", "| 2026-11-20 |", "| $0.63 |", "2026-11-20T08:00:06+00:00,abcdef12,3,"):
+             if want not in rendered:
+                 problems.append(f"the report does not say {want!r}")
+     for line in problems:
+@@ -279,19 +375,56 @@ def main() -> int:
+     ap = argparse.ArgumentParser(description="what a workspace's sessions spent, from Claude Code's transcripts")
+     ap.add_argument("repo")
+     ap.add_argument("--last", type=int, default=15, help="sessions shown (default 15)")
+-    ap.add_argument("--week", action="store_true", help="one row per week")
++    one = ap.add_mutually_exclusive_group()
++    one.add_argument("--week", action="store_true", help="one row per week")
++    one.add_argument("--isoweek", action="store_true", help="one row per ISO 8601 week (2026-W48)")
++    one.add_argument("--day", action="store_true", help="one row per day, each call on its own day")
++    ap.add_argument("--tz", help="an IANA time zone (Europe/Paris): times, days and weeks are that zone's")
++    ap.add_argument("--since", help="no session that began before this day (YYYY-MM-DD), month (YYYY-MM) or week (YYYY-Www)")
++    ap.add_argument("--until", help="no session that began after it")
++    ap.add_argument("--csv", action="store_true", help="the rows as CSV (RFC 4180) and nothing else")
+     a = ap.parse_args()
++    zone = None
++    if a.tz is not None:
++        try:
++            zone = ZoneInfo(a.tz)
++        except (KeyError, ValueError, OSError):
++            ap.error(f"--tz {a.tz}: not a time zone this machine knows")
++    edges = {}
++    for flag in ("since", "until"):
++        if getattr(a, flag) is not None:
++            try:
++                edges[flag] = period(getattr(a, flag))
++            except ValueError:
++                ap.error(f"--{flag} {getattr(a, flag)}: not a day (YYYY-MM-DD), a month (YYYY-MM) or a week (YYYY-Www)")
++    if len(edges) == 2 and edges["since"][0] > edges["until"][1]:
++        ap.error(f"--since {a.since} is after --until {a.until}")
+     repo = Path(a.repo).resolve()
+     rows = rows_for(repo)
+     if not rows:
+         print(f"No Claude Code transcripts found for {repo.as_posix()} or its worktrees.")
+         return 0
+-    shown = rows[-a.last:]
+-    print("\n".join(table(by_week(rows), "week") if a.week else table(shown, "session")))
++    if edges:
++        first, last = edges.get("since", (date.min,))[0], edges.get("until", (None, date.max))[1]
++        rows = [row for row in rows if row["began"] and first <= day_of(row["began"], zone) <= last]
++    shown = rows if a.week or a.isoweek or a.day else rows[-a.last:]
++    made, label = ((by_week(rows, zone), "week") if a.week else (by_isoweek(rows, zone), "week") if a.isoweek
++                   else (by_day(rows, zone), "day") if a.day else (shown, "session"))
+     unread = sum(row["unread"] for row in rows)
++    note = f"{unread} transcript lines could not be read (the format may have changed); they are left out."
++    if a.csv:
++        sys.stdout.flush()
++        sys.stdout.buffer.write(as_csv(made, label, zone).encode("utf-8"))
++        if unread:
++            print(note, file=sys.stderr)
++        return 0
++    if not rows:
++        print("No sessions in that period.")
++        return 0
++    print("\n".join(table(made, label, zone)))
+     if unread:
+-        print(f"\n{unread} transcript lines could not be read (the format may have changed); they are left out.")
+-    print("\n" + "\n".join(scoreboard(rows if a.week else shown)))
++        print("\n" + note)
++    print("\n" + "\n".join(scoreboard(shown)))
+     return 0
+ 
+ 

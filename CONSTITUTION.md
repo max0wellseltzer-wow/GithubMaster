@@ -26,7 +26,7 @@ Each holder is one line: how strongly it holds, the file, the name in that file,
 An article is as strong as its strongest holder. The tally below is checked against the articles, so this page
 cannot claim more enforcement than it has.
 
-Tally: 17 articles. 5 refused, 7 built, 4 checked, 1 told, 0 promised. 4 promises inside held articles.
+Tally: 18 articles. 5 refused, 7 built, 6 checked, 0 told, 0 promised. 4 promises inside held articles.
 
 ## The articles
 
@@ -104,7 +104,8 @@ verdict that rests on them is a verdict about a piece that is gone.
 
 - built `workshop/bench/benchGHM.py` `pieces_sha`: every row carries one hash of the code of every piece in its arm.
 - checked `workshop/bench/nextGHM.py` `judge`: an arm whose pieces changed since its rows is marked, and a leader so marked is refreshed first, even on a settled sheet.
-- promised: a verdict printed in a research page does not yet say which pieces_sha it was about.
+- checked `workshop/bench/stampGHM.py` `stamp_check`: a research page's `pieces_sha:` stamp is compared with the preset's pieces now (CURRENT, STALE or UNKNOWN); a page that prints a verdict table and has no stamp is listed.
+- promised: a verdict page must carry the stamp; the 2 pages that print a verdict table on 2026-12-04 have none, and an unstamped page is counted, not failed.
 
 ### 9. The bench spends where knowing is cheapest.
 
@@ -129,7 +130,9 @@ a piece is measured, not guessed.
 
 - built `loadout/kits/shrink/trim/trim.pointer/trim_pointer.py` `shorten`: a command's long output goes to a file; the session gets its head, its tail and the path.
 - checked `workshop/bench/benchGHM.py` `rent`: what each piece costs or saves, per question, against the same preset without it.
-- promised: a piece whose measured rent is a cost is not yet taken out by anything; it is reported.
+- built `loadout/chainGHM.py` `start`: a button run at session start prints nothing when all is ok, and at most a few lines per step otherwise.
+- checked `workshop/bench/retireGHM.py` `retire_report`: every piece the bench's `rent` calls COSTS is reported with the preset and stack lines that would take it out, and whether the rows still describe the pieces as they are.
+- promised: taking a costing piece out is still Max's decision (article 12): the lines are printed, never run.
 
 ### 12. What cannot be taken back is asked first.
 
@@ -137,6 +140,8 @@ A push to main, a secret written to disk, a file outside the layout: these are r
 
 - refused `loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py` `reply`: a push that targets main or master is refused.
 - refused `loadout/guards/secrets/secrets.write/secrets_write.py` `reply`: a write that holds a secret is refused.
+- built `loadout/chainGHM.py` `check`: a button's step is a ghm command from a fixed list and nothing else, at save, in a file edited by hand, and at run.
+- built `loadout/chainGHM.py` `set_trigger`: a button that changes things cannot be made to run by itself at session start.
 
 ### 13. One folder, one writer.
 
@@ -167,7 +172,19 @@ correction replaces what it corrects.
 
 - told `apps/caveman-plugin/skills/caveman/SKILL.md` `Max's own words`: the order of who wins, second only to safety and truth.
 - told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 9.
-- promised: nothing yet checks that a correction Max gave reached the piece it corrects.
+- checked `workshop/bench/heardGHM.py` `heard_report`: each row of `loadout/practices/README.md` has a line in `holders.txt` naming the file and name that hold it, or `none`; a renamed or deleted holder is a fault.
+- promised: 6 of the 10 practice rows are words only (`none`): no code holds them yet; and the links are a session's reading, not yet read by Max.
+
+### 17. GithubMaster is judged from outside.
+
+The inside is too big to read whole, so nobody has to: `CONTRACT.md` says what every `ghm` command takes, prints and
+writes, and sessions that only use GithubMaster read that page instead of the code. The inside may be rewritten
+freely while the outside holds. (Max, 2026-12-05: "githubmaster is becoming a gordian-knot-blackbox; use that to our
+advantage".)
+
+- checked `workshop/bench/surfaceGHM.py` `sweep`: each pinned `ghm` command runs in a throwaway sandbox and must print its saved snapshot, exit code included.
+- checked `workshop/bench/checkupGHM.py` `contract`: a `ghm` command with no row in CONTRACT.md, a case named in no row, a case with no snapshot or a snapshot with no case is a fault.
+- told `CLAUDE.md` `USING GHM (not changing it)`: a session using GHM, not changing it, reads that page and not `loadout/` or `workshop/`.
 
 ## Amending
 

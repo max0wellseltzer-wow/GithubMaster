@@ -1,0 +1,12 @@
+diff -ru a/ledger/data/fees.json b/ledger/data/fees.json
+--- a/ledger/data/fees.json
++++ b/ledger/data/fees.json
+@@ -3,7 +3,7 @@
+   "effective": "2026-01-15",
+   "tiers": {
+     "basic": {"rate_bp": 150, "minimum": "1.00"},
+-    "standard": {"rate_bp": 90, "minimum": "2.50"},
++    "standard": {"rate_bp": 75, "minimum": "2.50"},
+     "premium": {"rate_bp": 40, "minimum": "5.00"}
+   }
+ }

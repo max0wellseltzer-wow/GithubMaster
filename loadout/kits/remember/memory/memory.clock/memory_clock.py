@@ -73,15 +73,20 @@ def asof(file: Path, commit: str) -> subprocess.CompletedProcess:
 
 def selftest() -> int:
     import tempfile
-    bad, repo, old = [], Path(tempfile.mkdtemp()), {key: os.environ.get(key) for key in ("GIT_DIR", "PATH")}
+    signing = {"GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "commit.gpgsign", "GIT_CONFIG_VALUE_0": "true",
+               "GIT_CONFIG_KEY_1": "gpg.format", "GIT_CONFIG_VALUE_1": "ssh",
+               "GIT_CONFIG_KEY_2": "gpg.ssh.program", "GIT_CONFIG_VALUE_2": "/no-signer-here"}
+    bad, repo, old = [], Path(tempfile.mkdtemp()), {key: os.environ.get(key) for key in ("GIT_DIR", "PATH", *signing)}
     notes, heads, decoy = repo / "MEMORY.md", [], Path(tempfile.mkdtemp()) / "decoy"
     os.environ["GIT_DIR"] = str(decoy)                       # planted: a git hook's environment, naming another repo
+    os.environ.update(signing)                               # planted: signing on and no signer, as at a cloud setup
     try:
-        git(repo, "init", "-q")
+        git(repo, "init", "-q", "--template=")               # 2026-12-04: no machine template (its hooks) in the fixture
         for text in (b"first \xe2\x86\x92 \xff\r\n", b"second\n", b"third\n"):
             notes.write_bytes(text)
             git(repo, "-c", "core.autocrlf=false", "add", "MEMORY.md")
-            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one more")
+            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",   # a cloud setup signs commits and its signer is not running yet; nor the machine's hooks
+                "-c", "core.hooksPath=" + os.devnull, "commit", "-q", "-m", "one more")
             heads.append(git(repo, "rev-parse", "HEAD").stdout.strip())
         if len(set(heads)) != 3 or not all(heads):
             print("MEMORY CLOCK FAILED (git made no commits here)")

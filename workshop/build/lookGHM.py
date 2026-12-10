@@ -43,6 +43,7 @@ import applyGHM  # noqa: E402      stacks_here, read_stack, installable
 import makeGHM  # noqa: E402       tickets, frontier: one reader of ticket heads, not two
 import presetGHM  # noqa: E402     presets
 import settings_merge  # noqa: E402  find_piece
+import flowGHM  # noqa: E402       flows: the saved workflow scripts
 
 PIECES_MD = GM / "workshop" / "maps" / "PIECES.md"
 STACKS_MD = GM / "workshop" / "bench" / "STACKS.md"
@@ -162,6 +163,7 @@ def catalog() -> int:
         print(f"  {slug}: {len(known)} tickets, {closed} closed, ready now: {', '.join(ready) or 'none'}")
     print(f"RECIPES: {len(recipes())}  (workshop/build/recipes/README.md)")
     print(f"SKILLS: {len(skills())}  ({', '.join(skills())})")
+    print(f"WORKFLOWS: {len(flowGHM.flows())}  ({', '.join(flowGHM.flows())}; check one: flowGHM.py check <name>)")
     print("Next: lookGHM.py what <name> | makeGHM.py (to make something)")
     return 0
 
@@ -211,6 +213,13 @@ def what(name: str) -> int:
         print(f"MAP {name}  workshop/vaults/wayfinder/{name}/MAP.md  ({len(known)} tickets)")
         print(f"  ready now: {', '.join(makeGHM.frontier(name, show=False)) or 'none'}")
         print(f"  all tickets: python -B workshop/build/makeGHM.py frontier {name}")
+    saved = flowGHM.flows()
+    if name in saved:
+        hits += 1
+        flow = saved[name]
+        print(f"WORKFLOW {name}  {flow['path'].relative_to(GM).as_posix()}  ({' > '.join(flow['phases'])})")
+        print(f"  {flow['description']}\n  use it: {flow['when']}")
+        print(f"  check: python -B workshop/build/flowGHM.py check {name} --args '<json>'   run: the Workflow tool, name {name}")
     found = recipes()
     if name in found:
         hits += 1
@@ -350,7 +359,9 @@ def map_check(slug: str | None = None) -> int:
 
 
 def recipe(words: str) -> int:
-    want = [w for w in re.findall(r"[a-z0-9]+", words.lower()) if len(w) > 2]
+    filler = {"the", "that", "and", "for", "with", "this", "from", "are", "was", "what", "how", "who", "which", "into",
+              "its", "you", "your", "not", "but", "one", "all", "can", "will", "has", "have", "when", "then", "than"}
+    want = [w for w in re.findall(r"[a-z0-9]+", words.lower()) if len(w) > 2 and w not in filler]   # "the" made long pages win
     scored = []
     for stem, r in recipes().items():
         head, body = (r["title"] + " " + r["use"] + " " + stem).lower(), r["text"].lower()

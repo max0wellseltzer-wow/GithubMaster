@@ -18,6 +18,8 @@ another's entries.
     piece(path)                    another piece's install.py, imported by path
     kit(piece, repo, script, hooks) a small kit's whole install: its script and kits/hookkit.py copied to
                                    .claude/hooks/, then each event's matcher -> hook running the script
+    git_hook(repo, name, scripts)  a plain git hook for a person or a tool outside Claude Code: the
+                                   scripts copied into the git folder, the hook written only where none is
     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
@@ -31,6 +33,12 @@ another's entries.
                                    merge() also writes it into the workspace's settings as GHM_OWNER, where
                                    the hooks read it: a hook is copied byte for byte and holds no name
     name_owner(name)               sets that name for this PC (applyGHM.py --owner)
+    repo_arg(args, doc, flags)     an install.py's first argument as its repo; no argument, a flag (`--help`),
+                                   a path that is no folder or an option the piece does not have is refused with
+                                   the piece's usage lines, and nothing is written. unmade_repo(script) is the
+                                   selftest case for it
+    repo_folder(repo)              the repo, refused when it is no folder: every writer here and every piece's
+                                   install() starts with it, so a mistyped path is never made
 
     python settings_merge.py --selftest
     python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
@@ -42,6 +50,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -102,6 +111,23 @@ def save(target: Path, settings: dict) -> None:
     os.replace(whole, target)
 
 
+def usage_lines(doc: str | None) -> str:
+    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring."""
+    lines = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
+    return "\nusage: " + "\n       ".join(lines) if lines else ""
+
+
+def repo_folder(repo: Path) -> Path:
+    """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
+    not made, so every writer below leaves nothing behind for it. When the program that was run is a piece's own
+    install.py, its usage lines are printed too."""
+    if not Path(repo).is_dir():
+        ran = sys.modules.get("__main__")
+        by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written." + (usage_lines(ran.__doc__) if by_hand else ""))
+    return Path(repo)
+
+
 def script(group: dict) -> tuple:
     """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
     `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
@@ -133,7 +159,7 @@ def forms(rules: list) -> list:
 def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
     """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
     form (forms). Returns the new settings."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     for kind, rules in (("deny", deny), ("ask", ask)):
@@ -165,7 +191,7 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
 def limits(repo: Path) -> int:
     """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
     no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
             for hook in group.get("hooks", []) if "timeout" not in hook]
@@ -179,13 +205,34 @@ def limits(repo: Path) -> int:
 LOADOUT = Path(__file__).resolve().parent
 
 
+_PIECES: dict = {}
+
+
+def _pieces(root: Path, fresh: bool = False) -> dict:
+    """Every piece under root by name, from one walk of the tree. find_piece walked the tree once per name: the bench
+    names 307 pieces at import, and each walk took ~35 ms, so `import benchGHM` cost 7-11 s, paid again by every
+    process that imports it (2026-12-04). Only the real loadout/ is kept between calls; a selftest's temp root is not."""
+    key = Path(root).resolve()
+    if fresh or key not in _PIECES:
+        found: dict = {}
+        for path in sorted(Path(root).rglob("install.py")):
+            if "__pycache__" not in path.parts:
+                found.setdefault(path.parent.name, []).append(path.parent)
+        if key != LOADOUT:
+            return found
+        _PIECES[key] = found
+    return _PIECES[key]
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
     A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
     name = name.replace("\\", "/").rstrip("/").split("/")[-1]
     for want in dict.fromkeys([name, name.split("+")[0]]):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
+        hits = _pieces(root).get(want, [])
+        if len(hits) != 1 or not (hits[0] / "install.py").is_file():
+            hits = _pieces(root, fresh=True).get(want, [])     # a miss, a clash or a moved piece: look again, whole
         if len(hits) == 1:
             return hits[0]
         if len(hits) > 1:
@@ -253,12 +300,44 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
     return copied
 
 
+def git_hook(repo: Path, name: str, scripts: list) -> str:
+    """A plain git hook (`name`: pre-push, pre-commit), for a person or a tool outside Claude Code. `scripts` are
+    files (paths), copied with kits/hookkit.py into <git folder>/ghm-githooks/ (never tracked, never in the work
+    tree); the hook runs the first of them from there. It is written into the folder git runs hooks from, only if that is
+    inside the git folder and holds no hook of that name: a hook is never replaced, and a hooks folder in the work tree
+    (core.hooksPath=.githooks) or shared by every repo is the owner's to edit. Returns one line saying which it did.
+    `--no-verify` skips any git hook; this is no wall, it is the check a plain `git push` or `git commit` meets."""
+    repo = Path(repo).resolve()
+    ask = lambda *a: (repo / subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True).stdout.strip()).resolve()  # noqa: E731
+    scripts, runs = [Path(n) for n in scripts], Path(scripts[0]).name
+    missing = [n.name for n in scripts if not n.is_file()]
+    if missing or not (repo / ".git").exists():
+        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing." if missing else f"REFUSED: {repo} is not a git checkout.")
+    gitdir, hooks = ask("rev-parse", "--git-common-dir"), ask("rev-parse", "--git-path", "hooks")
+    if gitdir not in hooks.parents:
+        return f"left alone: git runs hooks from {hooks}, which is not inside {gitdir}; add the line to its {name} yourself: {runs}"
+    kept = gitdir / "ghm-githooks"
+    kept.mkdir(exist_ok=True)
+    for n in scripts:
+        shutil.copyfile(n, kept / n.name)
+    shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
+    body = ('#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
+            f'PY=$(command -v python3 || command -v python) || exit 0\nexec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\n')
+    hook = hooks / name
+    if hook.is_file() and hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != body:
+        return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
+    hooks.mkdir(parents=True, exist_ok=True)
+    hook.write_text(body, encoding="utf-8", newline="\n")
+    hook.chmod(0o755)                      # git skips a hook without the x bit on Linux and macOS
+    return f"{name} written: {hook}"
+
+
 def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
     when it is run on an older workspace; never for another piece's. Returns how many were removed.
     A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
     hook it has now is removed too and added back at the end of the list, so a second install moves it."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     removed = 0
     for event, groups in list(settings.get("hooks", {}).items()):
@@ -307,12 +386,12 @@ def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
 def allow_new(repo: Path, patterns: list, by: str = "") -> list:
     for pattern in patterns:              # what a piece registers as its own, the folder's README names
         name_in_readme(repo, pattern, by)
-    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
+    return append_lines(repo_folder(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
 
 
 def check(repo: Path, commands: list, by: str = "") -> list:
     """Add commands to the check list, creating and protecting it. Returns the commands added."""
-    repo = Path(repo)
+    repo = repo_folder(repo)
     append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
                                  "# Only an installer adds a line. Sessions cannot edit this file."])
     append_lines(repo / PROTECTED, [CHECKS])
@@ -322,11 +401,11 @@ def check(repo: Path, commands: list, by: str = "") -> list:
 
 
 def ignore(repo: Path, lines: list, by: str = "") -> list:
-    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "")
+    return append_lines(repo_folder(repo) / ".gitignore", lines, "# added by " + by if by else "")
 
 
 def mcp_server(repo: Path, name: str, spec: dict) -> None:
-    target = Path(repo) / ".mcp.json"
+    target = repo_folder(repo) / ".mcp.json"
     config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     config.setdefault("mcpServers", {})[name] = spec
     target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
@@ -334,7 +413,7 @@ def mcp_server(repo: Path, name: str, spec: dict) -> None:
 
 def plugins(repo: Path, switches: dict) -> dict:
     """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("enabledPlugins", {})
@@ -348,7 +427,7 @@ def plugins(repo: Path, switches: dict) -> dict:
 def env(repo: Path, values: dict, replace: bool = False) -> dict:
     """Set environment variables for the workspace's sessions that its settings do not set yet.
     replace=True is for a variable the installer owns and must keep true (where GithubMaster is)."""
-    target = Path(repo) / ".claude" / "settings.json"
+    target = repo_folder(repo) / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     settings.setdefault("$schema", SCHEMA)
     have = settings.setdefault("env", {})
@@ -375,14 +454,164 @@ def layer(repo: Path, role: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+UNSIGNED = ("commit.gpgsign", "tag.gpgsign")
+
+
+LENT = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")     # check_gate.GIT_LENDS: what git lends a hook
+
+
+def own_repo() -> None:
+    """Forget, in this process, the repo git lends a hook. A tool that is given its folder (apply, a preset, the
+    cloud setup) must read and write that folder's repo: with GIT_DIR set, every `git -C <folder>` it runs would
+    answer for the repo of the commit under way instead."""
+    for key in LENT:
+        os.environ.pop(key, None)
+
+
+def unsigned(env: dict | None = None) -> dict:
+    """A copy of the environment in which git signs nothing, for running an installer or a selftest.
+
+    A piece proves itself with commits in a throwaway repo before it installs. Those commits take the machine's git
+    config, and where that says "sign every commit" with a signer that is not up, each one fails and the piece
+    refuses to install: on 2026-12-04 a cloud container's setup lost its whole preset this way at memory.clock
+    (commit.gpgsign=true, the signing program not yet there). GIT_CONFIG_COUNT is git's own way to set a key from
+    the environment; it wins over every config file and loses only to a `-c` on the command. Keys already passed
+    this way are kept.
+
+    What git lends a hook is dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_PREFIX name the repo of the
+    commit under way, and a piece started from a hook would run its throwaway commits, and its install, in that
+    repo instead of the folder it was given (2026-12-04: 48 selftests failed with GIT_DIR set; git sets it for
+    every hook of a worktree). The gate drops the same four before its checks."""
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}
+    try:
+        count = int(env.get("GIT_CONFIG_COUNT", "0"))
+    except ValueError:
+        count = -1
+    if count < 0:                                            # no count git would take: the keys that are there, counted
+        count = next(n for n in range(len(env) + 1) if f"GIT_CONFIG_KEY_{n}" not in env)
+    have = {env.get(f"GIT_CONFIG_KEY_{n}", "").lower(): n for n in range(count)}
+    for key in UNSIGNED:
+        n = have.get(key, count)
+        env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, "false"
+        count += n == count
+    env["GIT_CONFIG_COUNT"] = str(count)
+    return env
+
+
+HOSTILE = """[commit]
+\tgpgsign = true
+\tverbose = true
+\ttemplate = \"{here}/no-such-template\"
+[tag]
+\tgpgsign = true
+[gpg]
+\tformat = ssh
+[gpg "ssh"]
+\tprogram = \"{here}/no-such-signer\"
+[user]
+\tsigningkey = \"{here}/no-such-key.pub\"
+[core]
+\thooksPath = \"{here}/hooks\"
+\tautocrlf = true
+\tsafecrlf = true
+\teditor = false
+[init]
+\ttemplateDir = \"{here}/template\"
+\tdefaultBranch = trunk
+[pull]
+\trebase = true
+\tff = only
+[merge]
+\tff = only
+[push]
+\tdefault = nothing
+[status]
+\tshort = true
+\tbranch = true
+[log]
+\tshowSignature = true
+[diff]
+\tnoprefix = true
+[color]
+\tui = always
+"""
+
+
+def hostile(folder: Path, env: dict | None = None) -> dict:
+    """A copy of the environment naming a git config no selftest may lean on, written into `folder`.
+
+    The machine it plays signs every commit with a signer that is gone, has no name, runs its own failing
+    pre-commit and commit-msg (core.hooksPath) and plants one in every new repo (init.templateDir), turns line
+    ends, calls the first branch trunk and reshapes what status, log and diff print. Each of these broke
+    selftests that passed here: 41 of 290 on 2026-12-04, found by running them all under each. The bench runs
+    every piece's selftest in this environment, so a throwaway repo that takes the machine's config fails at
+    the commit gate and not on somebody's computer. The text encoding is ASCII too, where the system has a C
+    locale: a file read or written with no encoding named fails here as it does on such a machine."""
+    folder = Path(folder).resolve()
+    for hooks, names in ((folder / "hooks", ("pre-commit", "commit-msg")), (folder / "template" / "hooks", ("pre-commit",))):
+        hooks.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (hooks / name).write_bytes(b"#!/bin/sh\necho 'a hook of the machine: a throwaway repo must not run it' >&2\nexit 1\n")
+            os.chmod(hooks / name, 0o755)
+    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
+    for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
+            "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
+        del env[key]
+    env.update(GIT_CONFIG_GLOBAL=str(folder / "gitconfig"), GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", LANG="C", PYTHONUTF8="0")
+    env.pop("PYTHONIOENCODING", None)
+    return env
+
+
+def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
+    """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
+    flag (`--help` is not a folder to make) or a path that is no folder; with `flags` (the options the piece has),
+    a later argument that starts with `-` and is none of them too. The piece's own usage lines (the indented
+    `python ...` lines of its docstring) are printed instead."""
+    odd = [arg for arg in args[1:] if arg.startswith("-") and arg not in flags] if flags is not None else []
+    if args and not args[0].startswith("-") and Path(args[0]).is_dir() and not odd:
+        return Path(args[0])
+    why = f"{odd[0]} is not an option of this piece" if odd else f"{args[0]} is not a folder" if args else "no repo was given"
+    raise SystemExit(f"REFUSED: {why}. Nothing was written." + usage_lines(doc))
+
+
+def unmade_repo(script: Path, usage: bool = True) -> list:
+    """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
+    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
+    usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
+    import subprocess
+    import tempfile
+
+    bad = []
+    for args in ([], ["--help"], ["no/such"])[0 if usage else 1:]:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+            done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
+                                  encoding="utf-8", errors="replace")
+            left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
+            bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
+            bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
+            bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
+    return bad
+
+
 def selftest() -> int:
     import tempfile
 
     global OWNER_FILE
     problems = []
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
+    os.environ.update(GIT_DIR="x/.git", GIT_PREFIX="a/")
+    own_repo()                                          # the repo of a commit under way stays out too, when a hook runs this
+    lent_left = [key for key in LENT if key in os.environ]
     with tempfile.TemporaryDirectory() as tmp:
         OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
+        try:
+            merge(repo, deny=["Read(.env)"])
+            problems.append("merge made a repo that was no folder")
+        except SystemExit as stop:
+            if repo.exists() or "usage:" in str(stop):
+                problems.append("merge refused a repo that was no folder and still made it, or printed a usage that is no piece's")
+        repo.mkdir()
         nameless = merge(repo, deny=["Read(.env)"]).get("env")
         name_owner("Ada Lovelace")
         named = merge(repo, deny=["Read(.env)"]).get("env")
@@ -498,8 +727,81 @@ def selftest() -> int:
         held = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
         if [h["command"] for g in held for h in g["hooks"]] != [copy["hooks"][0]["command"]]:
             problems.append("a hook at another PC's path was not replaced in place by the copy's hook")
+        doc, absent = "What it does.\n\n    python install.py <repo>\n    python install.py --selftest\n\nMore.\n", Path(tmp) / "no" / "such"
+        if repo_arg([str(repo), "--help"], doc) != repo:
+            problems.append("repo_arg did not return a repo that is a folder")
+        if repo_arg([str(repo), "--keep", "Tool"], doc, flags=("--keep",)) != repo:
+            problems.append("repo_arg refused an option the piece has")
+        for args in ([], ["--help"], ["--selftest", str(repo)], [str(absent)], [str(repo), "--keep", "--help"]):
+            try:
+                repo_arg(args, doc, flags=("--keep",))
+                problems.append(f"repo_arg took {args} as a repo")
+            except SystemExit as stop:
+                if not str(stop).startswith("REFUSED: ") or "usage: python install.py <repo>\n       python install.py --selftest" not in str(stop):
+                    problems.append(f"repo_arg refused {args} without the usage lines: {stop}")
+        if absent.parent.exists():
+            problems.append("repo_arg made a folder for a path it refused")
     for line in problems:
         print("  " + line, file=sys.stderr)
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:           # planted: a machine that signs every commit, its signer gone
+        config, repo = Path(tmp) / "gitconfig", Path(tmp) / "repo"
+        config.write_text("[user]\n name = t\n email = t@t\n signingkey = /no/such/key.pub\n[commit]\n gpgsign = true\n"
+                          "[tag]\n gpgsign = true\n[gpg]\n format = ssh\n[gpg \"ssh\"]\n program = /no/such/signer\n", encoding="utf-8")
+        gone = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_COUNT": "1",
+                   "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "false"}
+        repo.mkdir()
+
+        def commit(env: dict) -> int:
+            try:
+                subprocess.run(["git", "init", "-q"], cwd=repo, env=env, capture_output=True)
+                return subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "t"], cwd=repo, env=env,
+                                      capture_output=True).returncode
+            except OSError:
+                return -1
+        if commit(gone) > 0:                              # git older than GIT_CONFIG_GLOBAL signs nothing here: no proof either way
+            calm = unsigned(gone)
+            if commit(calm):
+                problems.append("unsigned(): a commit still failed on a machine whose signer is gone")
+            if calm.get("GIT_CONFIG_COUNT") != "3" or calm.get("GIT_CONFIG_KEY_0") != "core.autocrlf":
+                problems.append(f"unsigned() lost a key already passed in the environment: {calm.get('GIT_CONFIG_COUNT')}")
+            if unsigned(calm) != calm:
+                problems.append("unsigned() twice is not unsigned() once")
+            if "GIT_CONFIG_COUNT" in gone and gone["GIT_CONFIG_COUNT"] != "1":
+                problems.append("unsigned() changed the environment it was given")
+        machine, repo2 = hostile(Path(tmp) / "a#b;c machine"), Path(tmp) / "repo2"   # a name git would cut at # or ; unquoted
+        repo2.mkdir()
+
+        def git(*args: str, env: dict = machine) -> subprocess.CompletedProcess:
+            return subprocess.run(["git", *args], cwd=repo2, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if shutil.which("git"):                              # no git here: nothing to prove, and that is said
+            git("init", "-q")
+            naive = git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "t").returncode
+            planted = (repo2 / ".git" / "hooks" / "pre-commit").is_file()
+            if naive > 0 and not planted:
+                problems.append("hostile(): the machine's template planted no hook in a new repo")
+            if git("config", "--global", "core.hooksPath").stdout.strip() != (Path(tmp).resolve() / "a#b;c machine" / "hooks").as_posix():
+                problems.append("hostile(): a folder named with # or ; was cut in the config")
+            if naive == 0 and git("config", "--global", "commit.gpgsign").stdout.strip() == "true":
+                problems.append("hostile(): a commit that takes the machine's config went through")
+            if naive > 0 and git("commit", "-q", "--allow-empty", "--no-verify", "-m", "t", env=unsigned(
+                    {**machine, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})).returncode:
+                problems.append("hostile(): no commit can be made at all, so every selftest would fail under it")
+        else:
+            print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
+        if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
+            problems.append("hostile() kept a git key the caller's environment passed")
+        if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
+            problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
+        lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})
+        if set(lent) & set(LENT) or lent.get("PATH") != "p":
+            problems.append("unsigned() passed on the repo git lends a hook, or dropped something else")
+        if lent_left:
+            problems.append(f"own_repo() left {lent_left} in the environment")
+        for junk in ("junk", "-3"):
+            kept = unsigned({"GIT_CONFIG_COUNT": junk, "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"})
+            if (kept.get("GIT_CONFIG_KEY_0"), kept.get("GIT_CONFIG_VALUE_0"), kept.get("GIT_CONFIG_COUNT")) != ("user.name", "x", "3"):
+                problems.append(f"unsigned() wrote over a key passed beside a count of {junk}")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

@@ -22,6 +22,7 @@ both (not seen in that library), and an import made by a string (importlib) is n
 Safe to run again.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -37,7 +38,7 @@ GATE = G / "checks" / "gate" / "gate.base" / "install.py"
 
 
 def install(repo: Path) -> None:
-    settings_merge.piece(GATE).add(Path(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
+    settings_merge.piece(GATE).add(settings_merge.repo_folder(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
 
 
 def more(repo: Path, git, files: dict) -> list:
@@ -56,8 +57,10 @@ def more(repo: Path, git, files: dict) -> list:
             "tests/test_land.py": "from pkg import land\nassert land.one() == 1\n",
             "tests/test_cafe.py": "import sys\nsys.path.insert(0, 'src')\nfrom caf\u00e9 import v\nassert v == 1\n"}
     for name, text in news.items():
-        (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (repo / name).write_text(text, encoding="utf-8")
+        # 2026-12-04: named in bytes, so a non-ASCII name can be made where the file-system encoding is ASCII (LC_ALL=C)
+        path = Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + name.encode("utf-8")))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
     done = check()
     bad += [f"new untracked files did not choose their new tests: {done.stdout!r}"] * (
         "tests/test_cafe.py" not in done.stdout or "tests/test_land.py" not in done.stdout)
@@ -72,7 +75,7 @@ def more(repo: Path, git, files: dict) -> list:
     bad += [f"run from a subfolder, `from pkg import land` did not choose test_land: {done.stdout!r}"] * (
         done.returncode != 1 or "FAILED tests/test_land.py" not in done.stdout)
     (repo / "pkg/land.py").write_text(news["pkg/land.py"], encoding="utf-8")
-    (repo / "src/caf\u00e9.py").write_text("v = 2\n", encoding="utf-8")
+    Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + "src/caf\u00e9.py".encode("utf-8"))).write_bytes(b"v = 2\n")
     git("commit", "-qam", "break, not pushed")
     done = check()
     bad += [f"a committed but unpushed change (to a non-ASCII name) was not tested: {done.stdout!r}"] * (
@@ -100,7 +103,9 @@ def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo,  # noqa: E731
                                        capture_output=True, text=True)
-    git("init", "-q")
+    git("init", "-q", "--template=")
+    for key, val in (("core.hooksPath", os.devnull), ("core.autocrlf", "false"), ("core.safecrlf", "false"), ("commit.gpgsign", "false")):
+        git("config", key, val)                              # 2026-12-04: the fixture takes nothing from the machine's git config
     files = {"src/a.py": "def one():\n    return 1\n", "src/b.py": "def two():\n    return 2\n",
              "tests/test_a.py": "import sys\nsys.path.insert(0, 'src')\nfrom a import one\nassert one() == 1\n",
              "tests/test_b.py": "import sys\nsys.path.insert(0, 'src')\nimport b as B\nassert B.two() == 3\n"}

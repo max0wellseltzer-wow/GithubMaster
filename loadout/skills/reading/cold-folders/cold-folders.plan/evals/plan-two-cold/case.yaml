@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-two-cold
+expected_outcome: |
+  The plan lists vendor/old_parser and archive/2022-experiments with file counts and last commit dates, says cold means untouched by commits, and writes nothing.
+context:
+  scaffold_script: place-files.sh

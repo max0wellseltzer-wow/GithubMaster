@@ -1,0 +1,314 @@
+"""coronerGHM, GithubMaster's coroner (GHM marks a tool that lives in GithubMaster). At the start of a NEW session
+it performs an autopsy on the previous session in this folder and names the cause of death, if it died badly, so
+the new session picks up where it fell. It reads only: it changes nothing but its own told-once memory.
+
+    python <GithubMaster>/loadout/coronerGHM.py <repo> [--session <id>]   every cause for the newest (or named)
+                                                                          transcript, or "died peacefully"
+    python <GithubMaster>/loadout/coronerGHM.py --start                   for a SessionStart hook: event JSON on
+                                                                          stdin; acts on source "startup" only;
+                                                                          silent when nothing to say, never exit 1
+    python <GithubMaster>/loadout/coronerGHM.py --selftest
+
+The previous session is the newest transcript in usageGHM.project_dirs(repo) that is not the event's session_id.
+Causes (each line reads `<cause>  <what>  needle: <next step>`):
+  cut          the last assistant turn ends with a tool_use that has no tool_result: killed mid-action
+  limit        the last messages hold a usage/rate limit or API error
+  failing      the last 3 tool results were all errors
+  unanswered   the final assistant text ends with a question that got no reply
+  orphaned     Edit/Write calls on files git still shows modified or untracked, and no `git commit` after the last edit
+A session that ended cleanly (last message assistant text, no error, no question) gets no lines. Told once per dead
+session id (coroner-told.json in the git common dir).
+Not repeated here: commits that arrived since the last session (watch_since) and handoffs written before the cache
+goes cold (idle_handoff). This names how the last session ENDED, which neither says.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import usageGHM  # noqa: E402
+
+TOLD = "coroner-told.json"      # in the repository's shared git folder
+LIMIT = re.compile(r"usage limit|rate limit|overloaded|API Error|credit balance", re.I)
+EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+
+
+def git(repo: Path, *args: str) -> tuple[str, int]:
+    try:
+        run = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=20)
+        return run.stdout.strip("\n"), run.returncode
+    except (OSError, subprocess.SubprocessError):
+        return "", 1
+
+
+def common(repo: Path) -> Path | None:
+    out, code = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(out.strip()) if code == 0 and out.strip() else None
+
+
+def one(text: str, n: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def parts(item: dict) -> list[dict]:
+    content = (item.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    return [p for p in content if isinstance(p, dict)] if isinstance(content, list) else []
+
+
+def said_in(item: dict) -> str:
+    return "".join(p.get("text", "") for p in parts(item) if p.get("type") == "text")
+
+
+def last_request(msgs: list[dict]) -> str:
+    for item in reversed(msgs):
+        if item["type"] == "user" and not item.get("isMeta") and not any(p.get("type") == "tool_result" for p in parts(item)):
+            text = said_in(item).strip()
+            if text and not text.startswith("<"):
+                return text
+    return ""
+
+
+def ended(lines: list[dict]) -> str:
+    for item in reversed(lines):
+        try:
+            return datetime.fromisoformat(str(item["timestamp"]).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+        except (KeyError, ValueError):
+            continue
+    return "unknown time"
+
+
+def autopsy(path: Path, repo: Path) -> list[str]:
+    """Every cause of death shown by one transcript, one line each; [] when the session ended cleanly."""
+    lines, _ = usageGHM.read_jsonl(Path(path))
+    msgs = [i for i in lines if i.get("type") in ("user", "assistant") and not i.get("isSidechain")]
+    if not msgs:
+        return []
+    last = msgs[-1]
+    found = []
+    results = []                                # (tool_use_id, is_error, text)
+    for item in msgs:
+        for p in parts(item):
+            if p.get("type") == "tool_result":
+                results.append((p.get("tool_use_id"), bool(p.get("is_error")), usageGHM.message_text(p.get("content", ""))))
+    answered = {r[0] for r in results}
+    last_uses = [p for p in parts(last) if p.get("type") == "tool_use"] if last["type"] == "assistant" else []
+    pending = [u for u in last_uses if u.get("id") not in answered]
+    if pending:
+        u = pending[-1]
+        inp = u.get("input") if isinstance(u.get("input"), dict) else {}
+        target = inp.get("file_path") or inp.get("command") or inp.get("path") or inp.get("pattern") or inp.get("url") or ""
+        found.append(f"cut          killed mid-action: {u.get('name', '?')} {one(target, 80)} had no result  "
+                     "needle: check that file/command's effect before redoing it")
+    for item in msgs[-3:]:
+        if item.get("isApiErrorMessage") or (item["type"] == "assistant" and len(said_in(item)) < 600 and LIMIT.search(said_in(item))):
+            found.append(f"limit        the session hit a limit or API error: {one(said_in(item), 60)}  "
+                         f"needle: the work resumes from the last user request: \"{one(last_request(msgs), 100)}\"")
+            break
+    if len(results) >= 3 and all(r[1] for r in results[-3:]):
+        first = (results[-1][2].strip().splitlines() or [""])[0]
+        found.append(f"failing      the last 3 tool results were all errors, the last: \"{one(first, 100)}\"  "
+                     "needle: change approach, do not retry the same call")
+    if last["type"] == "assistant" and not last_uses:
+        text = said_in(last).strip()
+        if text.endswith("?"):
+            q = re.split(r"(?<=[.!?:])\s+|\n+", text)[-1]
+            found.append(f"unanswered   the last turn ended asking: \"{one(q, 120)}\"  needle: answer it or ask the owner")
+    if last["type"] == "assistant" and not last_uses and not found:
+        return []                               # ended cleanly
+    edit_at, files = -1, []
+    for n, item in enumerate(msgs):
+        for p in parts(item):
+            if p.get("type") == "tool_use" and p.get("name") in EDITS and isinstance(p.get("input"), dict):
+                target = p["input"].get("file_path") or p["input"].get("notebook_path")
+                if target:
+                    edit_at = n
+                    files.append(str(target))
+    committed = edit_at >= 0 and any(
+        p.get("type") == "tool_use" and p.get("name") == "Bash" and "git commit" in str((p.get("input") or {}).get("command", ""))
+        for item in msgs[edit_at + 1:] for p in parts(item))
+    if files and not committed:
+        top = Path(git(repo, "rev-parse", "--show-toplevel")[0] or repo).resolve()
+        dirty = []
+        for row in git(repo, "status", "--porcelain")[0].splitlines():
+            name = row[3:].split(" -> ")[-1].strip().strip('"')
+            # as_posix() drops the "/" git puts after an untracked folder; keep it so the prefix match below works
+            dirty.append((top / name).as_posix() + ("/" if name.endswith("/") else ""))
+        hit = []
+        for f in dict.fromkeys(files):
+            # resolved like top: on macOS the temp folder /var/... is /private/var/..., and an edit's path and git's
+            # toplevel then never matched (macOS CI, 2026-12-04: "edits left dirty are orphaned" failed there only)
+            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()  # also Windows short names (RUNNER~1)
+            if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
+                hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
+        if hit:
+            more = f" +{len(hit) - 3} more" if len(hit) > 3 else ""
+            found.append(f"orphaned     edited and left uncommitted: {', '.join(hit[:3])}{more}  "
+                         "needle: `git diff --stat`, then commit or discard")
+    return found
+
+
+def previous(repo: Path, skip: str = "", session: str = "") -> Path | None:
+    paths = [p for d in usageGHM.project_dirs(repo) for p in d.glob("*.jsonl")]
+    paths = [p for p in paths if p.stem.startswith(session)] if session else [p for p in paths if p.stem != skip]
+    return max(paths, key=lambda p: p.stat().st_mtime, default=None)
+
+
+def header(path: Path) -> str:
+    lines, _ = usageGHM.read_jsonl(path)
+    return f"coronerGHM: THE LAST SESSION HERE ({path.stem[:8]}, ended {ended(lines)}) DIED OF:"
+
+
+def report(path: Path, repo: Path, found: list[str]) -> str:
+    """The start's words: only for a session not told before; the id is then remembered."""
+    keep = common(repo)
+    try:
+        told = json.loads((keep / TOLD).read_text(encoding="utf-8")) if keep else []
+    except (OSError, ValueError):
+        told = []
+    told = told if isinstance(told, list) else []
+    if not found or path.stem in told:
+        return ""
+    if keep:
+        try:
+            (keep / (TOLD + ".tmp")).write_text(json.dumps(told[-200:] + [path.stem]), encoding="utf-8")
+            os.replace(keep / (TOLD + ".tmp"), keep / TOLD)
+        except OSError:
+            pass
+    return "\n".join([header(path)] + ["  " + line for line in found])
+
+
+def start() -> int:
+    try:
+        event = {} if sys.stdin.isatty() else json.load(sys.stdin)
+    except (ValueError, OSError):
+        event = {}
+    event = event if isinstance(event, dict) else {}
+    try:
+        if event.get("source") == "startup":
+            at = Path(event.get("cwd") or os.getcwd())
+            repo = Path(git(at, "rev-parse", "--show-toplevel")[0] or at).resolve()
+            path = previous(repo, skip=str(event.get("session_id") or ""))
+            said = report(path, repo, autopsy(path, repo)) if path else ""
+            if said:
+                print(said)
+    except Exception:                           # never stops a session from starting
+        pass
+    return 0
+
+
+def selftest() -> int:
+    import shutil
+    import tempfile
+    cases = []
+
+    def line(role, content, **extra):
+        return {"type": role, "timestamp": "2026-12-01T10:00:00Z", "message": {"role": role, "content": content}, **extra}
+
+    def use(i, name, **inp):
+        return line("assistant", [{"type": "tool_use", "id": i, "name": name, "input": inp}])
+
+    def res(i, text="ok", err=False):
+        return line("user", [{"type": "tool_result", "tool_use_id": i, "content": text, "is_error": err}])
+
+    def say(text):
+        return line("assistant", [{"type": "text", "text": text}])
+
+    def write(path, rows):
+        path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+        return path
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        t = Path(tmp)
+        repo = t / "repo"
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        ask = line("user", "please fix the parser")
+        names = lambda rows: [x.split()[0] for x in autopsy(write(t / "s.jsonl", [ask] + rows), repo)]
+        cases.append(("clean end is silent", names([say("Done.")]) == []))
+        cases.append(("empty transcript is silent", autopsy(write(t / "e.jsonl", []), repo) == []))
+        cut = autopsy(write(t / "c.jsonl", [ask, use("a", "Bash", command="rm -rf build")]), repo)
+        cases.append(("cut names the tool and target", len(cut) == 1 and cut[0].startswith("cut") and "rm -rf build" in cut[0]))
+        cases.append(("answered tool_use is not cut", names([use("a", "Bash", command="ls"), res("a"), say("ok")]) == []))
+        lim = autopsy(write(t / "l.jsonl", [ask, say("You have hit your usage limit")]), repo)
+        cases.append(("limit quotes the last request", len(lim) == 1 and lim[0].startswith("limit") and "fix the parser" in lim[0]))
+        cases.append(("api error flag is a limit", names([line("assistant", [{"type": "text", "text": "x"}], isApiErrorMessage=True)]) == ["limit"]))
+        fail = [x for i in "abc" for x in (use(i, "Bash", command=i), res(i, "boom\nmore", True))]
+        got = autopsy(write(t / "f.jsonl", [ask] + fail), repo)
+        cases.append(("three errors are failing", len(got) == 1 and got[0].startswith("failing") and "boom" in got[0] and "more" not in got[0]))
+        mixed = [x for i, e in zip("abc", (True, False, True)) for x in (use(i, "Bash", command=i), res(i, "x", e))]
+        cases.append(("mixed results are not failing", names(mixed + [say("done")]) == []))
+        got = autopsy(write(t / "u.jsonl", [ask, say("I changed it. Which file do you want?")]), repo)
+        cases.append(("question is unanswered", len(got) == 1 and got[0].startswith("unanswered") and "Which file" in got[0]))
+        f = repo / "p.py"
+        f.write_text("x")
+        edit = [use("e", "Write", file_path=str(f)), res("e")]
+        cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        try:                                             # the same file named through a link to the repo, as macOS names /var
+            (t / "link").symlink_to(repo, target_is_directory=True)
+            linked = [use("e", "Write", file_path=str(t / "link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is the same file", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:                                  # Windows without the right to make links: its short names are the same case
+            pass
+        cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
+        commit = [use("g", "Bash", command="git commit -m x"), res("g")]
+        cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))
+        f.unlink()
+        (repo / "new").mkdir()
+        (repo / "new" / "q.py").write_text("x")
+        inner = [use("n", "Write", file_path=str(repo / "new" / "q.py")), res("n")]
+        cases.append(("an edit inside a new untracked folder is orphaned",
+                      names(inner + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        shutil.rmtree(repo / "new")
+        cases.append(("edited files no longer dirty are not orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut"]))
+        dead = write(t / "dead.jsonl", [ask, use("a", "Bash", command="make")])
+        found = autopsy(dead, repo)
+        first, second = report(dead, repo, found), report(dead, repo, found)
+        cases.append(("told once per session id", first.startswith("coronerGHM: THE LAST SESSION HERE (dead, ended") and second == ""))
+        cases.append(("a peaceful session reports nothing", report(t / "s.jsonl", repo, []) == ""))
+        os.environ["CLAUDE_CONFIG_DIR"] = str(t / "cfg")
+        pd = t / "cfg" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
+        pd.mkdir(parents=True)
+        for name, when in (("aaaa1111", 2_000), ("bbbb2222", 3_000)):
+            (pd / f"{name}.jsonl").write_text(dead.read_text())
+            os.utime(pd / f"{name}.jsonl", (when, when))
+        cases.append(("the current session is skipped", previous(repo, skip="bbbb2222").stem == "aaaa1111"))
+        cases.append(("a named session is found", previous(repo, session="aaaa").stem == "aaaa1111"))
+    problems = [label for label, held in cases if not held]
+    for p in problems:
+        print("  " + p, file=sys.stderr)
+    print("CORONER " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+    if "--start" in sys.argv:
+        sys.exit(start())
+    argv = sys.argv[1:]
+    sid = argv[argv.index("--session") + 1] if "--session" in argv and argv.index("--session") + 1 < len(argv) else ""
+    args = [a for a in argv if not a.startswith("--") and a != sid]
+    if not args:
+        print(__doc__)
+        sys.exit(0)
+    folder = Path(args[0]).resolve()
+    path = previous(folder, session=sid)
+    if not path:
+        print(f"{folder}: no transcript found")
+    else:
+        found = autopsy(path, folder)
+        print(header(path) if found else f"{path.stem[:8]}: died peacefully")
+        print("".join(f"  {x}\n" for x in found), end="")
+    sys.exit(0)

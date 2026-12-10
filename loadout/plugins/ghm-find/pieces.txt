@@ -8,6 +8,7 @@ kits/find/reads/reads.search
 kits/find/reads/reads.outline
 # Found before: an answer, a fix, the files that change together, the files touched last.
 kits/find/recall/recall.again
+kits/find/recall/recall.ledger
 kits/remember/memory/memory.errors
 kits/find/coupling/coupling.git
 kits/find/recent/recent.files

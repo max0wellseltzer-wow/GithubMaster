@@ -1,0 +1,1 @@
+{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"python3 -S -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/breaker_trip.py"}]}]}}

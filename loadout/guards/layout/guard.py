@@ -56,7 +56,8 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 SELF = HERE.relative_to(ROOT).as_posix()
 PROFILE = "master" if MASTER else "project" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
-CAP = 3_000               # how much of README / the handoff is printed at startup
+START_CAP = os.environ.get("GHM_START_CAP", "")   # a workspace may print less at startup (bytes, 400 at least)
+CAP = max(400, int(START_CAP)) if START_CAP.isdigit() else 3_000   # how much of README / the handoff is printed at startup
 CLAUDE_MD_BUDGET = 2_400
 STARTUP_BUDGET = 9_000    # everything a session reads before anyone types
 HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",), "master": (),     # GithubMaster holds no handoffs
@@ -155,9 +156,9 @@ FOLDER_SHELL = (   # (what, the shell's folder, the command, where it lands: Non
     ("cd -, back where the shell was", "", "cd scratch && cd - && touch NOTES.md", "NOTES.md"),
     ("pushd, then popd back", "", "pushd scratch && touch a.txt && popd && touch NOTES.md", "NOTES.md"),
     ("cd to somewhere the text does not say", "", 'cd "$ELSEWHERE" && touch NOTES.md', None),
-    ("a full path, whatever folder the shell is in", "scratch", "touch " + ROOT.as_posix() + "/NOTES.md", "NOTES.md"),
+    ("a full path, whatever folder the shell is in", "scratch", "touch " + shlex.quote(ROOT.as_posix() + "/NOTES.md"), "NOTES.md"),   # quoted when the path needs it (a space: 2026-12-04)
 ) + ((("a drive written the Git Bash way", "scratch",
-       "touch /" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md", "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
+       "touch " + shlex.quote("/" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md"), "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
           ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
@@ -249,6 +250,17 @@ def deny(reason: str) -> int:
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": reason}}))
     return 0
+
+
+def own_handoff(relative: str, session: str, exists: bool) -> bool:
+    """The one main-folder file a GithubMaster session may edit: the handoff note cache.handoff already started for
+    this same session, in GHM_HANDOFF_DIR. Found 2026-12-02: the hook started the note in the main folder and asked the
+    session to fill it, and this guard refused the edit, so every note stayed blank. A note's name carries its
+    session's first 8 hex digits, so no session can fill (or overwrite) another's, and the hook must have made it."""
+    folder = (os.environ.get("GHM_HANDOFF_DIR") or "").strip("/")
+    sid = re.sub(r"[^0-9a-f]", "", (session or "").lower())[:8]
+    return bool(exists and folder and sid and not os.path.isabs(folder)
+                and re.fullmatch(re.escape(folder) + r"/\d{4}-\d{2}-\d{2}_\d{4}_" + sid + r"_handoff\.md", relative))
 
 
 # ------------------------------------------------------------------ session start
@@ -473,7 +485,7 @@ def frozen(relative: str) -> bool:
 
 def names_advice(old: str, new: str) -> str:
     return ("`" + old + " -> " + new + "` is not in " + RENAMES + ": names under loadout/, workshop/ and .claude/ "
-            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (Max must agree to the name), then retry.")
+            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (ask Max first; add it once he says yes), then retry.")
 
 
 def names_refusal(command: str, cwd=None):
@@ -552,12 +564,15 @@ def selftest() -> int:
     global ROOT
     held, tmp, problems = ROOT, Path(tempfile.mkdtemp()), []
     def run(*args):
-        return subprocess.run(("git",) + args, cwd=tmp, capture_output=True, text=True)
+        # 2026-12-04: the fixture repo takes nothing from the machine: signing, hooks, identity, line ends
+        return subprocess.run(("git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                               "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t") + args,
+                              cwd=tmp, capture_output=True, text=True)
     def expect(label, got, want):
         if got != want:
             problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
     try:
-        run("init", "-q")
+        run("init", "-q", "--template=")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
             (tmp / relative).parent.mkdir(parents=True, exist_ok=True)
             (tmp / relative).write_text(relative + "\n")       # each its own text: git pairs renames by content
@@ -604,6 +619,19 @@ def selftest() -> int:
     finally:
         ROOT = held
         shutil.rmtree(tmp, ignore_errors=True)
+    # the session's own handoff note is the one main-folder edit allowed; another session's, or one not yet made, is not
+    held_dir = os.environ.get("GHM_HANDOFF_DIR")
+    os.environ["GHM_HANDOFF_DIR"] = "workshop/vaults/perm handoffs"
+    note = "workshop/vaults/perm handoffs/2026-12-02_0250_8bb5a5b4_handoff.md"
+    expect("own handoff note", own_handoff(note, "8bb5a5b4-8e5d-5735", True), True)
+    expect("another session's note", own_handoff(note, "11111111-2222", True), False)
+    expect("a note the hook never made", own_handoff(note, "8bb5a5b4-8e5d-5735", False), False)
+    expect("a note in another folder", own_handoff("loadout/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
+    expect("another file in the folder", own_handoff("workshop/vaults/perm handoffs/x.md", "8bb5a5b4", True), False)
+    os.environ.pop("GHM_HANDOFF_DIR")
+    expect("no handoff folder set", own_handoff(note, "8bb5a5b4", True), False)
+    if held_dir is not None:
+        os.environ["GHM_HANDOFF_DIR"] = held_dir
     for problem in problems:
         print("FAIL " + problem)
     print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))
@@ -669,12 +697,12 @@ def startup_allowance(relative: str):
     return None
 
 
-def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False) -> int:
+def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
     for pattern in globs(PROTECTED_LIST):
         if matches(relative, pattern):
             return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                         "is genuinely wrong, say so and stop; the owner changes that list.")
-    if MASTER and not copy and subprocess.run(
+    if MASTER and not copy and not own_handoff(relative, session, path.exists()) and subprocess.run(
             ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
         # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
         return deny(relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
@@ -809,7 +837,8 @@ def main() -> int:
     except (ValueError, OSError):
         return 0                      # not a file in this repo
     if tool in EDITING:               # ROOT is already the checkout that holds the file; a worktree's .git is a file
-        return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file())
+        return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file(),
+                          session=str(event.get("session_id") or ""))
     size = path.stat().st_size if path.is_file() else 0
     reason = read_refusal(relative, size, bool(tool_input.get("limit")))
     return deny(reason) if reason else 0

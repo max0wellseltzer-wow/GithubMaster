@@ -107,16 +107,19 @@ def needed(piece: str) -> list[str]:
     A program an installer needs (rtk, graphify) is not a piece: the installer says that itself when it runs."""
     script = G / piece / "install.py"
     text = script.read_text(encoding="utf-8") if script.is_file() else ""
-    last = {name.rsplit("/", 1)[-1] for name in installable()}
     found = re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
+    if not found:                       # most installers need nothing: skip listing every piece
+        return []
+    last = {name.rsplit("/", 1)[-1] for name in installable()}
     return [need for need in found if need in last]
 
 
 def installable() -> list[str]:
     """Every piece an install.py installs, as its path under loadout/: `<kind>/<thing>/<thing>.<variant>`, with a
     group folder or none between (`kits/<group>/<thing>/...`). A piece's folder sits in the one named for its thing."""
-    return sorted(path.parent.relative_to(G).as_posix() for path in G.rglob("install.py")
-                  if path.parent.name.split(".")[0].split("+")[0] == path.parent.parent.name)
+    from settings_merge import _pieces  # one walk of loadout/ per process, shared with find_piece
+    return sorted(folder.relative_to(G).as_posix() for folders in _pieces(G).values() for folder in folders
+                  if folder.name.split(".")[0].split("+")[0] == folder.parent.name)
 
 
 def where(piece: str) -> str:
@@ -290,7 +293,7 @@ def main(argv: list | None = None, ask=None) -> int:
     for at, (piece, arguments, _) in enumerate(rows):
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
             done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
-                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT)
+                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT, env=settings_merge.unsigned())
         except subprocess.TimeoutExpired:
             raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
                              f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
@@ -374,4 +377,5 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else main())
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook.
+    sys.exit(selftest() if "--selftest" in sys.argv else main())   # Only here: a caller of main() keeps its own environment

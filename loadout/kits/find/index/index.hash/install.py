@@ -38,7 +38,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "digests.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "digests.py").read_bytes())
@@ -49,9 +49,9 @@ def install(repo: Path) -> Path:
 def small(tool: Path) -> list:
     """A bare repo where it was not installed: run from a subfolder, symlinks, its own record."""
     bad, repo = [], Path(tempfile.mkdtemp())
-    git = lambda *args: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], capture_output=True, text=True)  # noqa: E731
+    git = lambda *args: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *SAFE, *args], capture_output=True, text=True)  # noqa: E731
     run = lambda where, *args: subprocess.run([sys.executable, "-S", "-B", str(tool), *args], cwd=where, capture_output=True, text=True)  # noqa: E731
-    git("init", "-q")
+    git("init", "-q", "--template=")
     (repo / "sub").mkdir()
     for name in ("a", "c", "sub/f.txt"):
         (repo / name).write_text("same\n", encoding="utf-8")
@@ -81,15 +81,20 @@ def small(tool: Path) -> list:
     return bad
 
 
+# 2026-12-04: fixture repos must not take the machine's signing, hooks or line-ending config
+SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+
+
 def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", "clone", "-q", "--depth", "1", G.parent.resolve().as_uri(), str(clone)], check=True)
+    subprocess.run(["git", *SAFE, "clone", "-q", "--template=", "--depth", "1", "-c", "core.longpaths=true",   # Windows: skill eval files pass 260 chars in a temp dir
+                    G.parent.resolve().as_uri(), str(clone)], check=True, stdin=subprocess.DEVNULL, timeout=600)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)
     cli = lambda *args: subprocess.run([sys.executable, "-S", "-B", str(tool), *args, "--repo", str(clone)], capture_output=True, text=True)  # noqa: E731
-    subprocess.run(["git", "-C", str(clone), "add", "."], check=True)
-    subprocess.run(["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "installed"], check=True)
+    subprocess.run(["git", "-C", str(clone), *SAFE, "add", "."], check=True)
+    subprocess.run(["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@t", *SAFE, "commit", "-qm", "installed"], check=True)
     cli("mark", "night")
     ran = cli("changed", "night")
     bad += [f"nothing changed, yet it said (exit {ran.returncode}): {ran.stdout[:200]}"] * ((ran.returncode, ran.stdout) != (1, ""))
