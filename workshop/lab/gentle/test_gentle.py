@@ -71,7 +71,8 @@ def pretend(price):
 def test_live_readings_are_kept_and_read_back(tmp_path, monkeypatch):
     monkeypatch.setattr(gentleGHM, "READINGS", tmp_path / "readings.json")
     assert gentleGHM.result("effort")[1]["verdict"] == "NOT MEASURED"
-    monkeypatch.setattr(gentleGHM.bench, "exam_ask", pretend(lambda dials: {"max": 0.006, "xhigh": 0.005, "high": 0.004, "medium": 0.003, "low": 0.002}[dials["settings"]["effortLevel"]]))
+    monkeypatch.setattr(gentleGHM.bench, "exam_ask", pretend(lambda dials: {"max": 0.006, "xhigh": 0.005, "high": 0.004, "medium": 0.003, "low": 0.002}[
+        (dials["settings"] or {}).get("effortLevel") or dials["env"]["CLAUDE_CODE_EFFORT_LEVEL"]]))
     kept = gentleGHM.measure("effort", 3, "stand-in")
     assert {arm: len(rows) for arm, rows in kept["arms"].items()} == dict.fromkeys(gentleGHM.load("effort").ARMS, 3)
     module, got = gentleGHM.result("effort")

@@ -64,7 +64,7 @@ def recorded(name: str, module) -> dict:
     """A live model's kept readings as a result; NOT MEASURED when there are none."""
     kept = json.loads(READINGS.read_text(encoding="utf-8")).get(name) if READINGS.is_file() else None
     if not kept:
-        return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar at list price, per task",
+        return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar a job, as the CLI prices the session",
                 "price": f"run: python -B workshop/lab/gentle/gentleGHM.py live {name}", "rows": []}
     arms = kept["arms"]
     cost = {arm: [1000 * row["cost"] for row in rows] for arm, rows in arms.items()}
@@ -83,12 +83,12 @@ def recorded(name: str, module) -> dict:
                              f"{mean([r['second_write'] for r in runs]):,.0f}" if "second_read" in runs[0] else "")))
     urgent, gentle = arms.get(module.URGENT), arms.get(module.GENTLE)
     if not urgent or not gentle:
-        return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar at list price, per task", "rows": rows,
+        return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar a job, as the CLI prices the session", "rows": rows,
                 "price": f"no reading yet for {module.GENTLE if urgent else module.URGENT!r}: "
                          f"python -B workshop/lab/gentle/gentleGHM.py live {name}"}
     return {"urgent": mean(cost[module.URGENT]), "gentle": mean(cost[module.GENTLE]),
             "runs": (cost[module.URGENT], cost[module.GENTLE]), "rows": rows,
-            "unit": f"thousandths of a dollar at list price, per task ({module.URGENT} against {module.GENTLE}; "
+            "unit": f"thousandths of a dollar a job, as the CLI prices the session ({module.URGENT} against {module.GENTLE}; "
                     f"{kept['model']}, {len(urgent)} runs an arm, {kept['when']})",
             "price": f"{mean([r['wall_s'] for r in gentle]):.0f} s a task against {mean([r['wall_s'] for r in urgent]):.0f} s; "
                      f"passed {sum(r['passed'] for r in gentle)} of {len(gentle)} against {sum(r['passed'] for r in urgent)} of {len(urgent)}",

@@ -44,7 +44,11 @@ gentle way. Where a run has chance in it, the verdict is called by the bench's e
 
 Models 10 to 13 run real Claude Code sessions through the bench's own launcher (`benchGHM.exam_ask`) on one
 small repair job (`ledger_task.py`: a 160-line module with three faults, a test the session sees and one it
-does not). A session on haiku costs about a third of a cent. Their readings are kept in `readings.json` with the
+does not). What is counted is the CLI's own cost figure for the session, in thousandths of a dollar: a weighted
+token count in which output and thinking tokens count 5 times an input token, a cache read a tenth and a 1-hour
+cache write double. On haiku a job comes to about 3, a third of a cent as the CLI prices it (it prices this
+haiku at $0.10 a million input tokens, which was not checked against the price list: read the figure as a
+relative measure, not a bill). Their readings are kept in `readings.json` with the
 day and the model; a reading is of that job on that model and expires when either changes (article 8).
 
 `DIALS.md` lists every dial that was found, which of them a hook can turn (none of the ones that change how hard

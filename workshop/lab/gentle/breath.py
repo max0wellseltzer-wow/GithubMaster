@@ -17,7 +17,7 @@ That bet lost too: asked for several tool calls in one turn, the session still m
 same as plain). Words cannot make a burst, so the last two arms give the session a tool that can (burst.py:
 several edits and one command in a single call). The fourth bet, written before their run: with the burst tool
 a session takes 3 to 4 turns and costs at least 30% less than plain, with the same passes.
-What is counted: the list price of the whole session."""
+What is counted: the cost, as the CLI prices it, of the whole session."""
 from pathlib import Path
 
 KIND = "live protocol (words)"

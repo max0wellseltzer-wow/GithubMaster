@@ -1,5 +1,5 @@
 """effort: the intensity dial of a real session. `effortLevel` in its settings is set to high, medium or low, and
-the same small repair job is given to each. What is counted: the list price of the whole session."""
+the same small repair job is given to each. What is counted: the cost, as the CLI prices it, of the whole session."""
 KIND = "live dial (launch setting)"
 DIAL = "intensity"
 BET = ("Low effort thinks less at each step and the job still passes, so it costs less than high. It will not "

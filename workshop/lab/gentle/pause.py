@@ -7,7 +7,7 @@ The 6-minute silence cost the same as the 1-minute one (2026-12-10): these sessi
 more arms set the cache to live 5 minutes (CLAUDE_CODE_PROMPT_CACHE_TTL=5m), which puts the window's edge
 between 1 minute and 6. The second bet, written before their run: with a 5-minute cache, the second sitting 6
 minutes later reads almost nothing from the cache and writes the whole context again, and the job costs clearly
-more than the same two sittings 1 minute apart. What is counted: the list price of the whole job."""
+more than the same two sittings 1 minute apart. What is counted: the cost, as the CLI prices it, of the whole job."""
 import sys
 
 KIND = "live dial (hook)"
