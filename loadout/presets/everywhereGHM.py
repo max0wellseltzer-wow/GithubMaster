@@ -1,5 +1,6 @@
 """everywhereGHM: one preset in every folder a Claude session opens on this PC, not only in GithubMaster's own.
 Max, 2026-12-07: "I want all sessions to start with sure-quality applied, not just githubmaster s sessions."
+Max, 2026-12-10: "yes replace": frugal is the preset now (`on` with no name), and a folder on sure-quality is moved.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -40,6 +41,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve()
+# A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
+# old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
+# .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
+REPLACES = {"frugal": ("sure-quality",)}
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
@@ -159,6 +164,63 @@ def skipped(folder: Path) -> list[str]:
     return [piece for kind in SKIP.values() if (folder / kind["marker"]).is_file() for piece in kind["pieces"]]
 
 
+def strip_old(folder: Path, old: str) -> str:
+    """Take a replaced preset's local wiring out of a folder: each hook group in .claude/settings.local.json that runs
+    a script some GithubMaster piece installs (its file name is one in loadout/) or a GithubMaster tool, and each of
+    the old preset's settings and limits still at the value it set. The owner's own hooks (in .claude/hooks/ or not),
+    values and permissions stay. The file as it was is kept once as settings.local.before-<preset>.json."""
+    local = folder / ".claude" / "settings.local.json"
+    if not local.is_file():
+        return ""
+    sys.path.insert(0, str(HERE.parent))
+    import presetGHM
+    data = json.loads(local.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        return "settings.local.json is not an object; left as it is"
+    backup = local.with_name(f"settings.local.before-{old}.json")
+    if not backup.exists():                             # a run that failed after this keeps the owner's first copy
+        backup.write_bytes(local.read_bytes())
+    scripts = {path.name for path in HERE.parents[0].parent.rglob("*.py")}
+    def ours(group) -> bool:
+        if not isinstance(group, dict):
+            return False
+        for hook in group.get("hooks", []) if isinstance(group.get("hooks"), list) else []:
+            line = str(hook.get("command", "") if isinstance(hook, dict) else "").replace("\\", "/")
+            rest = line.split(".claude/hooks/", 1)[1].split() if ".claude/hooks/" in line else []
+            named = rest[0].strip('"\'') if rest else ""
+            if named in scripts or "githubmaster" in line.lower() or "GHM.py" in line:
+                return True
+        return False
+    taken, hooks = 0, data.get("hooks")
+    if isinstance(hooks, dict):
+        for event in list(hooks):
+            groups = hooks[event] if isinstance(hooks[event], list) else []
+            kept = [group for group in groups if not ours(group)]
+            taken += len(groups) - len(kept)
+            if kept or not groups:
+                hooks[event] = kept if groups else hooks[event]
+            else:
+                del hooks[event]
+        if not hooks:
+            del data["hooks"]
+    try:
+        was = presetGHM.presets()[old]
+    except (KeyError, SystemExit):
+        was = {}
+    for key, value in was.get("settings", {}).items():
+        if data.get(key) == value:
+            data.pop(key)
+    env = data.get("env")
+    if isinstance(env, dict):
+        for key, value in was.get("env", {}).items():
+            if env.get(key) == value:
+                env.pop(key)
+        if not env:
+            del data["env"]
+    local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return f"{taken} hook group(s) of {old} taken out"
+
+
 def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
     """The line for the owner (empty: nothing to say). Never raises: a failing start hook must not stop a session.
     Every start, in every folder the preset is (or is about to be) in: a program a wanted piece runs that is not on
@@ -168,11 +230,13 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
     if folder == (home or Path.home()).resolve() or folder.parent == folder:
         return f"everywhere: {folder} is the home folder or a drive's top; no preset applied there"
     record = folder / ".claude" / "preset.txt"
-    named = ""
+    named, replaced, replacing = "", "", ""
     if record.is_file():
         lines = record.read_text(encoding="utf-8", errors="replace").splitlines()
         named = lines[0].strip() if lines else ""
-        if named != preset:
+        if named in REPLACES.get(preset, ()):
+            replacing, named = named, ""
+        elif named != preset:
             return f"everywhere: this folder records preset {named or '(none)'}; {preset} not applied over it"
     elif not is_repo(folder):
         return f"everywhere: {folder} is not a git repository nor a folder of repos; {preset} not applied"
@@ -183,6 +247,8 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
     if not take(lock):                                  # another session is applying here right now
         return ""
     try:
+        if replacing:
+            replaced = f"; {replacing} replaced ({strip_old(folder, replacing) or 'no local settings'})"
         sys.path.insert(0, str(HERE.parent))
         sys.path.insert(0, str(HERE.parents[1]))
         import presetGHM
@@ -221,7 +287,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
                 print(line)
         state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left}) + "\n", encoding="utf-8")
         return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")
-                + (f" (not on this PC: {', '.join(gaps)})" if gaps else "") + (f"; {news}" if news else ""))
+                + (f" (not on this PC: {', '.join(gaps)})" if gaps else "") + replaced + (f"; {news}" if news else ""))
     except SystemExit as error:
         return f"everywhere: {preset} NOT applied to {folder}: {error}"
     except Exception as error:                                    # noqa: BLE001 told to the owner, never a crash
@@ -368,6 +434,26 @@ def selftest() -> int:
         bad += ["stale: the dropped limit stayed"] * ("CLAUDE_CODE_SUBAGENT_MODEL" in local_file.read_text(encoding="utf-8")
                                                        or "CLAUDE_CODE_SUBAGENT_MODEL" in record.read_text(encoding="utf-8"))
         bad += ["log: what the apply printed was not kept"] * (not busy.with_suffix(".log").read_text(encoding="utf-8"))
+        # a folder on sure-quality is moved to frugal: its GithubMaster hooks out, the owner's own hook kept, a copy kept
+        mine = json.loads(local_file.read_text(encoding="utf-8"))
+        mine.setdefault("hooks", {}).setdefault("Stop", []).append({"hooks": [{"type": "command", "command": "echo owner"}]})
+        mine["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/my_own.py"'}]})
+        local_file.write_text(json.dumps(mine), encoding="utf-8")
+        said = start("frugal", ["rtk.base"], repo, home, none)
+        after = local_file.read_text(encoding="utf-8")
+        bad += [f"replace: not applied ({said})"] * (" applied to " not in said or "sure-quality replaced" not in said)
+        bad += ["replace: preset.txt not frugal"] * (record.read_text(encoding="utf-8").split()[:1] != ["frugal"])
+        bad += ["replace: the owner's own hook was taken out"] * ("echo owner" not in after or "my_own.py" not in after)
+        copy = local_file.with_name("settings.local.before-sure-quality.json")
+        first = copy.read_bytes() if copy.is_file() else b""
+        record.write_text("sure-quality\n", encoding="utf-8")
+        start("frugal", ["rtk.base"], repo, home, none)
+        bad += ["replace: a second run overwrote the owner's first copy"] * (not first or copy.read_bytes() != first)
+        bad += ["replace: a sure-quality-only hook stayed"] * any(name in after for name in ("review_diff", "claims_tests", "decider"))
+        bad += ["replace: no copy of the old settings"] * (not local_file.with_name("settings.local.before-sure-quality.json").is_file())
+        (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
+        bad += ["replace: lean-bone moved though frugal does not replace it"] * (
+            "not applied over it" not in start("frugal", [], other, home, none))
     DATA = real_data
     print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
     return 1 if bad else 0
@@ -381,7 +467,7 @@ def parse(args: list[str]) -> tuple[str, list[str], list[str]]:
             without.append(args.pop(0))
         else:
             rest.append(word)
-    return (rest[0] if rest else "sure-quality"), without, rest[1:]
+    return (rest[0] if rest else "frugal"), without, rest[1:]
 
 
 if __name__ == "__main__":

@@ -46,8 +46,8 @@ YOURS = ("What only the person can do (caveman.steps; beats any terse style): a 
          "on their computer goes under a heading '👉 YOUR TURN', as numbered steps from step 1, one action each, "
          "then what the screen shows. Never bury it among what you did.")
 WHERE = ("Where it runs (caveman.steps, Max 2026-12-05): every command for the person starts with the folder it runs "
-         "in, inside the same copy block: `cd <full path on their computer>` (for GithubMaster: `cd \"$(ghm where)\"`), "
-         "then the command. A line to paste into a file: name the file's full path first. Never a bare command.")
+         "in, in the same copy block, in their shell's syntax: `cd <full path>` (Windows cmd: `cd /d <path>`; `ghm` "
+         "runs from any folder), then the command. A line for a file: name its full path first. Never a bare command.")
 
 
 def line(prompt: str) -> str:
