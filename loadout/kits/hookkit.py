@@ -335,12 +335,13 @@ def code_of(command: str) -> str:
 # run anything. Limits: a script file's contents, aliases, functions defined in another call, and code built at run
 # time beyond echo/printf/base64 -d (curl | sh gives OPAQUE, which no guard stops on its own).
 _OPS = ";&|()<>\n"
-_KEYWORDS = {"{", "}", "!", "then", "do", "else", "elif", "if", "while", "until", "time", "done", "fi", "coproc", "esac"}
-_SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "busybox"}
+_KEYWORDS = {"{", "}", "!", "then", "do", "else", "elif", "if", "while", "until", "done", "fi", "coproc", "esac"}
+_SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "fish", "tcsh", "csh", "yash", "posh"}
 _SHELL_TAKES = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
 _WRAPPER_TAKES = {"sudo": "ugCDhpr", "doas": "uC", "nice": "n", "timeout": "sk", "xargs": "IiEeLlnPsd",
                   "env": "uC", "ionice": "cnp", "stdbuf": "", "setsid": "", "nohup": "", "command": "",
-                  "builtin": "", "exec": "a", "chronic": "", "unbuffer": "", "time": "f", "watch": "nd"}
+                  "builtin": "", "exec": "a", "chronic": "", "unbuffer": "", "time": "f", "watch": "nd",
+                  "busybox": "", "flock": "wEc"}
 _NAMES = ("rm", "rmdir", "unlink", "git", "env", "printenv", "cat", "head", "tail", "less", "more", "bash", "sh",
           "zsh", "dash", "eval", "find", "xargs", "declare", "typeset", "set", "export", "sudo", "python3", "python")
 _ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
@@ -452,17 +453,17 @@ def _ansi_c(text: str) -> str:
 
 
 def _tokens(text: str) -> list:
-    """Words and operators; an operator is ("op", text)."""
-    lex = shlex.shlex(text, posix=True, punctuation_chars=_OPS)
-    lex.whitespace = " \t\r"
-    lex.whitespace_split = True
-    out = []
-    try:
-        for tok in lex:
-            out.append(("op", tok) if tok and set(tok) <= set(_OPS) else tok)
-    except ValueError:                                   # an unclosed quote: read what came before it
-        pass
-    return out
+    """Words and operators; an operator is ("op", text). An unclosed quote or a trailing backslash is closed, so
+    `rm -rf ~\\` still names ~."""
+    for attempt in (text, text.rstrip("\\"), text + '"', text + "'", text.rstrip("\\") + '"', text.rstrip("\\") + "'"):
+        lex = shlex.shlex(attempt, posix=True, punctuation_chars=_OPS)
+        lex.whitespace = " \t\r"
+        lex.whitespace_split = True
+        try:
+            return [("op", tok) if tok and set(tok) <= set(_OPS) else tok for tok in lex]
+        except ValueError:
+            continue
+    return text.split()
 
 
 def _unwrap(argv: list) -> list:
@@ -491,7 +492,7 @@ def _unwrap(argv: list) -> list:
             except ValueError:
                 argv = split.split() + argv[i:]
             continue
-        if head == "timeout" and i < len(argv):
+        if head in ("timeout", "flock") and i < len(argv):
             i += 1                                       # the duration
         while head == "env" and i < len(argv) and _ASSIGN.match(argv[i]):
             i += 1
@@ -516,7 +517,7 @@ def _stdout_of(argv: list, stdin: str | None) -> str | None:
         if name == "echo":
             return _unescape(" ".join(a for a in argv[1:] if a not in ("-n", "-e", "-E"))) + "\n"
         if name == "printf" and len(argv) > 1:
-            fmt = argv[1]
+            fmt = re.sub(r"%(-?\d*)b", r"%\1s", argv[1])         # %b prints its argument with escapes read
             try:
                 text = fmt % tuple(argv[2:]) if argv[2:] else fmt
             except (TypeError, ValueError):
@@ -540,7 +541,10 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
     {rm,-rf,x} brace words, /bin/r[m] globs, `c=rm; $c` and `for d in x; do rm $d`. Code that cannot be read here
     (curl ... | sh, a variable command, nesting past the depth limit) gives [OPAQUE]. slashes=True reads backslashes
     as path separators (Windows paths)."""
-    return _run(command, slashes, _depth, _stdin)[0]
+    try:
+        return _run(command.replace("\x00", ""), slashes, _depth, _stdin)[0]   # NUL is our marker; bash drops it too
+    except RecursionError:
+        return [[OPAQUE]]
 
 
 def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
@@ -551,7 +555,7 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
         return [], None
     text, bodies = _heredocs(command)
     text = text.replace("\\\n", "")
-    text = re.sub(r"\$\{IFS\}|\$IFS\b", " ", _ansi_c(text))
+    text = re.sub(r"\$\{IFS\}|\$IFS\b", " ", _ansi_c(text)).replace("\x00", "")   # $'\x00' decodes to our marker
     if slashes:
         text = text.replace("\\", "/")
     text, subs = _substitutions(text)
@@ -606,8 +610,12 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     if raw[:1] == ["for"] and len(raw) > 2 and raw[2] == "in":
         assigned[raw[1]] = " ".join(raw[3:])             # for d in ~; do rm -rf $d
         return None
-    if raw[:1] in (["case"], ["for"], ["select"], ["function"]):
+    if raw[:1] == ["function"]:
+        raw = raw[2:]                                    # function f { rm -rf ~; }: the body runs when f is called
+    if raw[:1] in (["case"], ["for"], ["select"]):
         return None
+    while raw and raw[0] in _KEYWORDS:
+        raw = raw[1:]
     raw = [assigned.get(m.group(1), w) if (m := re.fullmatch(r"\$\{?(\w+)\}?", w)) else w for w in raw]
     if raw and re.fullmatch(r"\{[^{}]*,[^{}]*\}", raw[0]):
         raw = raw[0][1:-1].split(",") + raw[1:]          # {rm,-rf,x} is rm -rf x
@@ -616,9 +624,12 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     argv = _unwrap(raw)
     if not argv:
         return None
-    if argv[0].startswith("$"):
-        found.append([OPAQUE])
-        return None
+    if "$" in argv[0]:                                   # r${x}m is rm when x is unset; $c alone cannot be read
+        bare = re.sub(r"\$\{\w*\}|\$\w+|\$\([^)]*\)", "", argv[0])
+        if bare not in _NAMES and bare not in _SHELLS:
+            found.append([OPAQUE])
+            return None
+        argv = [bare, *argv[1:]]
     name, rest = argv[0], argv[1:]
     feed = herestr if herestr is not None else stdin
     if name in _SHELLS:
@@ -653,6 +664,11 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
         return None
     if name == "eval":
         found += _run(" ".join(rest), slashes, depth + 1, feed)[0]
+        return None
+    if name in ("source", ".") and rest:                 # source <(echo ...) runs what the inner command prints
+        out = state["procs"].get(rest[0]) if rest[0].startswith("<(") else None
+        found += _run(out, slashes, depth + 1, None)[0] if out is not None else []
+        found.append(argv)
         return None
     if name == "git":
         aliases, k = {}, 0
@@ -823,13 +839,20 @@ def selftest() -> int:
                   "/bin/r[m] -rf ~", "printf '\\x72\\x6d -rf ~\\n' | sh", "echo $((1<<2))\nrm -rf ~",
                   "python3 -c 'print(1 << 3)'\nrm -rf ~", "coproc rm -rf ~", "git -c alias.p='!rm -rf ~' p",
                   "find . -name x -exec rm -rf ~ \\;", "printf '%s\\n' a b; rm -rf ~", "for d in ~; do rm -rf $d; done",
-                  "bash <<'E'\nrm -rf ~\nE", "cat <<E | sh\nrm -rf ~\nE"):
+                  "bash <<'E'\nrm -rf ~\nE", "cat <<E | sh\nrm -rf ~\nE", "function f { rm -rf ~; }; f",
+                  "time -p rm -rf ~", "printf '%b' '\\x72\\x6d -rf ~' | sh", "r${x}m -rf ~", "rbash -c 'rm -rf ~'",
+                  "busybox rm -rf ~", "flock /tmp/l rm -rf ~", "rm -rf ~\\", "source <(echo 'rm -rf ~')"):
         bad += [f"commands({given!r}) missed rm -rf ~: {commands(given)}"] * (rm not in commands(given))
     for given, want in (("python3 - <<'E'\nprint(env)\nE\nls", [["python3", "-"], ["ls"]]),
                         ("grep -E 'a;b|c' x", [["grep", "-E", "a;b|c", "x"]]), ("env", [["env"]]),
                         ("env FOO=1 python3 -V", [["python3", "-V"]]), ("rm -rf x 2>/dev/null", [["rm", "-rf", "x"]]),
                         ("curl x | bash", [["curl", "x"], [OPAQUE]]), ("echo '$(env)'", [["echo", "$(env)"]])):
         bad += [f"commands({given!r}) gave {commands(given)}"] * (commands(given) != want)
+    for given in ("echo $'\\x00S0\\x00'", "echo \x00S5\x00", "echo " + "$((" * 3000):   # no crash: a crash lets it all run
+        try:
+            commands(given)
+        except Exception as error:                       # noqa: BLE001
+            bad += [f"commands crashed on {given[:20]!r}: {error!r}"]
     for row, want in (({"type": "user", "message": {"role": "user", "content": "fix it"}}, True),
                       ({"type": "user", "message": {"content": [{"type": "text", "text": "and this"}]}}, True),
                       ({"type": "user", "isMeta": True, "message": {"content": "caveat"}}, False),
