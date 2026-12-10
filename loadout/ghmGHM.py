@@ -330,7 +330,7 @@ def init(argv: list) -> int:
     if not stack and kind in ("seed", "existing") and asking:
         options = [("none", "no stack now: add one later with ghm apply")] + \
                   [(name, apply.meant_for(name)) for name in apply.stacks_here() if name != "project"]
-        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == "frugal"), 1)
+        recommended = next((at for want in ("frugal", "lean") for at, (name, _) in enumerate(options, 1) if name == want), 1)
         stack = pick("4. Which stack of pieces?", options, recommended)
     stack = "" if stack == "none" else stack
     nobody = apply.settings_merge.owner() == apply.settings_merge.NOBODY

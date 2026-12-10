@@ -21,7 +21,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | You want | Run |
 |---|---|
 | a folder set up, one question at a time | `ghm init` |
-| the brief to fill in before each task (cuts the most usage) | `ghm brief` |
+| the brief to fill in before each task (short prompts cost the most in the 2026-10-31 usage atlas) | `ghm brief` |
 | whether a workspace's pieces work | `ghm doctor <folder>` |
 | a stack on a workspace, or its update | `ghm apply <folder> [<stack>]` |
 | the programs the pieces run, installed | `ghm ready <folder> --install-tools` |
@@ -60,7 +60,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 
 | Stack | Pick it when |
 |---|---|
-| `frugal` | the default, and the one `ghm init` recommends: few pieces, each aimed at a measured cost. The graph asked first from the shell, memory notes and an Obsidian vault so nothing is explained twice, one goal per session, a resume note, unused plugins and tools off. Nothing adds text to every prompt or sends a session back |
+| `frugal` | the default, and the one `ghm init` recommends: few pieces, each aimed at a measured cost. The graph asked first from the shell, memory notes and an Obsidian vault so nothing is explained twice, one goal per session, a resume note, unused plugins and tools off. Text is added to a prompt only when it sets a goal; nothing sends a session back |
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
 | `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
