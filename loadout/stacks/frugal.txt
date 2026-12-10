@@ -1,8 +1,8 @@
 # The conservative default (Max, 2026-12-10: "much more conservative, the right pieces in the right places").
 # Few pieces, each aimed at a measured cost: replies spent exploring (the graph, asked first from the shell),
 # re-explaining (memory notes, an Obsidian vault, a resume note at session end), long sessions (one goal, one
-# line when a fresh start is cheaper), start text (unused plugins and tools off). Nothing here adds text to every
-# prompt or sends a session back. Left out on purpose: rtk (measured -5% to +1%), herdr, dupes, compaction
+# line when a fresh start is cheaper), start text (unused plugins and tools off). Text is added to a prompt only when
+# it sets a goal; nothing sends a session back. Left out on purpose: rtk (-5% to +1% in 1,740 runs, usage atlas 2026-10-31), herdr, dupes, compaction
 # helpers, per-edit tests. Add one of those only where its cost has shown up. To take graphify's MCP server out
 # as well: `ghm apply <ws> frugal --with kits/find/graphify/graphify.nomcp` (the bench counts its removal as a drop).
 kits/limit/deny/deny.base
