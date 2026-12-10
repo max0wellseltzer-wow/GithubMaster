@@ -1,10 +1,9 @@
-# The pieces that need no graph and no herdr, to stack on any other stack: long output cut to a
-# pointer, a repeated output cut to one line, and a warning before a warm prompt cache is thrown away; a
-# search or read into generated folders, minified files and git objects, and runaway paid `claude -p` calls refused. (A re-read of unchanged bytes and
-# a whole huge file read are handled by kits/find/reads: reads.once and reads.outline, not stacked here
-# because `python -B workshop/bench/receiptsGHM.py` says COSTS or no receipt yet, 2026-12-10.)
+# The pieces that need no graph and no herdr, to stack on any other stack: long output cut to a pointer, a repeated
+# output cut to one line, a warning before a warm prompt cache is thrown away, and runaway paid `claude -p` calls
+# refused. A re-read of unchanged bytes and a whole huge file read are handled by kits/find/reads (reads.once,
+# reads.outline); they are not stacked here because `python -B workshop/bench/receiptsGHM.py` says COSTS or no
+# receipt yet (2026-12-10). paidfuse.fuse has no bench receipt yet either: it guards spend, not tokens.
 kits/shrink/trim/trim.pointer
 kits/shrink/trim/trim.same
 kits/limit/cache/cache.keep
 guards/paidfuse/paidfuse.fuse
-guards/junk/junk.sweep

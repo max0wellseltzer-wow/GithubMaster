@@ -36,7 +36,6 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. |  | foolproof, safe |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
-| `guards/junk/junk.sweep` | Install junk.sweep (junk_sweep.py): a Grep or Glob into node_modules, .venv, dist, build and the like, and a Read of a minified file or git object, are refused: one sweep pours tens of KB into every later request. | not benched yet: run the full bench | savers |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | foolproof, guarded, judged, max, project, quality |
 | `guards/loop/loop.repeat` | Refuse the third identical tool call in a row after two that got the same answer back: a loop, not a poll. | not benched yet: run the full bench | foolproof, quality |

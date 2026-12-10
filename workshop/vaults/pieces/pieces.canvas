@@ -241,7 +241,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 1590
+   "height": 1500
   },
   {
    "id": "guards/bigwrite/bigwrite.cap",
@@ -298,20 +298,11 @@
    "height": 70
   },
   {
-   "id": "guards/junk/junk.sweep",
-   "type": "text",
-   "text": "**junk.sweep**\nInstall junk.sweep (junk_sweep.py): a Grep or Glob into node_modules, .venv, dis",
-   "x": 800,
-   "y": 540,
-   "width": 300,
-   "height": 70
-  },
-  {
    "id": "guards/layout/layout.project",
    "type": "text",
    "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
    "x": 800,
-   "y": 630,
+   "y": 540,
    "width": 300,
    "height": 70
   },
@@ -320,7 +311,7 @@
    "type": "text",
    "text": "**loop.cycle**\nRefuse, once, an edit that would put a file back a third time into content it al",
    "x": 800,
-   "y": 720,
+   "y": 630,
    "width": 300,
    "height": 70
   },
@@ -329,7 +320,7 @@
    "type": "text",
    "text": "**loop.repeat**\nRefuse the third identical tool call in a row after two that got the same answer",
    "x": 800,
-   "y": 810,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -338,7 +329,7 @@
    "type": "text",
    "text": "**mainpush.githook**\nmainpush.githook: refuse a push to main or master as a plain git pre-push hook, ",
    "x": 800,
-   "y": 900,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -347,7 +338,7 @@
    "type": "text",
    "text": "**mainpush.refuse**\nInstall the main-push guard (mainpush_refuse.py): `git push` to main or master i",
    "x": 800,
-   "y": 990,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -356,7 +347,7 @@
    "type": "text",
    "text": "**paidfuse.fuse**\nInstall paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Cla",
    "x": 800,
-   "y": 1080,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -365,7 +356,7 @@
    "type": "text",
    "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
-   "y": 1170,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -374,7 +365,7 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 1260,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -383,7 +374,7 @@
    "type": "text",
    "text": "**secrets.githook**\nsecrets.githook: refuse a commit whose staged lines hold a private key or a clou",
    "x": 800,
-   "y": 1350,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -392,7 +383,7 @@
    "type": "text",
    "text": "**secrets.write**\nInstall the secret-write guard (secrets_write.py): a file edit that would put a ",
    "x": 800,
-   "y": 1440,
+   "y": 1350,
    "width": 300,
    "height": 70
   },

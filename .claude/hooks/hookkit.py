@@ -552,6 +552,21 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
         return [[OPAQUE]]
 
 
+_FEEDS: list | None = None                               # set only while fed() reads a line
+
+
+def fed(command: str) -> list:
+    """(argv, stdin text) for each command the line feeds known text to: a heredoc, <<<, or a pipe from echo/printf.
+    `python3 - <<'E' ... E` gives (["python3", "-"], the program), so a guard can read the code that really runs."""
+    global _FEEDS
+    _FEEDS = []
+    try:
+        commands(command)
+        return _FEEDS
+    finally:
+        _FEEDS = None
+
+
 def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
     """(commands, what the last one prints or None)."""
     if depth > _DEPTH:
@@ -704,6 +719,8 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     if raw and raw[0].rsplit("/", 1)[-1] == "xargs" and stdin is not None:
         argv = argv + stdin.split()
     found.append(argv)
+    if _FEEDS is not None and feed is not None:
+        _FEEDS.append((argv, feed))
     return _stdout_of(argv, feed)
 
 
@@ -856,6 +873,8 @@ def selftest() -> int:
                         ("env FOO=1 python3 -V", [["python3", "-V"]]), ("rm -rf x 2>/dev/null", [["rm", "-rf", "x"]]),
                         ("curl x | bash", [["curl", "x"], [OPAQUE]]), ("echo '$(env)'", [["echo", "$(env)"]])):
         bad += [f"commands({given!r}) gave {commands(given)}"] * (commands(given) != want)
+    bad += [f"fed gave {fed(chr(10).join(['python3 - <<E', 'print(1)', 'E']))}"] * (
+        fed("python3 - <<E\nprint(1)\nE") != [(["python3", "-"], "print(1)")])
     for given in ("echo $'\\x00S0\\x00'", "echo \x00S5\x00", "echo " + "$((" * 3000):   # no crash: a crash lets it all run
         try:
             commands(given)
