@@ -11,6 +11,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
+    ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -20,11 +21,18 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm serve [--port 8765] [--lan]  the dashboard (apps/ui) in a browser or on a phone, with its JSON API
     ghm shell-integration install|remove   "Make GHM workspace" in Explorer, Finder and the Linux file managers
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
-    ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage
+    ghm chain list|run|show|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
+    ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
+    ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
+    ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
+    ghm spell '<a-b-c = word>'       word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
+    ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
+    ghm brief                        the brief to fill in before a task: effort, goal, done when, where, don't, then
     ghm where | version
+    ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
 (settings_merge.start_hook), so that path must hold across updates. In order: $GHM_HOME; the folder named in
@@ -63,10 +71,11 @@ __version__ = "0.1.0"
 LOADOUT = Path(__file__).resolve().parent
 SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
-CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md")   # what the package carries
+CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
-SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update"}    # what the dashboard may run
+SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
+          "chain", "clinic", "compile"}       # ... and the buttons, whose every step chainGHM.check() holds to its own fence
 LISTS = ("config/checks.txt", "config/allowed-new.txt", "config/do-not-edit.txt")   # a line in one is GHM's alone
 STAMP = ".ghm-version"
 sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
@@ -101,6 +110,10 @@ def keep_home(force: bool = False) -> Path:
     if not force and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == __version__:
         return target
     fresh, old = target.with_name("home.new"), target.with_name("home.old")
+    # Max, 2026-12-10: "it might be frozen". Thousands of files and no word looked like a hang on Windows,
+    # where each file is scanned as it is written. stderr: a hook's stdout is its JSON.
+    print(f"GithubMaster {__version__}: copying its files to {target} (on Windows this can take a few minutes; "
+          "nothing is printed until it is done)", file=sys.stderr, flush=True)
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)
     for part in CARRIED:
@@ -190,6 +203,13 @@ def own_tools():
     return applyGHM, doctorGHM, readyGHM, usageGHM
 
 
+def buttons():
+    """chainGHM of home, imported: the buttons, the clinic, compile and the console."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import chainGHM
+    return chainGHM
+
+
 def workspace_state(repo: Path) -> dict:
     """One workspace as the apps show it: its stacks, preset, the doctor's faults and the programs it lacks."""
     apply, doctor, ready, _ = own_tools()
@@ -250,7 +270,9 @@ def api(name: str, args: list) -> object:
         return {"sessions": [plain(row) | {"start": plain(row)["began"], "tokens": spent(row)} for row in rows],
                 "weeks": [{"week": row["label"], "tokens": spent(row), "sessions": row.get("count", 0)} for row in usage.by_week(rows)],
                 "scoreboard": usage.scoreboard(rows) if rows else []}
-    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage")
+    if name == "chains":
+        return buttons().described(DATA) | {"served": sorted(SERVED)}
+    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage, chains")
 
 
 # ---------------------------------------------------------------- the guide that asks (ghm init)
@@ -312,7 +334,7 @@ def init(argv: list) -> int:
     if not stack and kind in ("seed", "existing") and asking:
         options = [("none", "no stack now: add one later with ghm apply")] + \
                   [(name, apply.meant_for(name)) for name in apply.stacks_here() if name != "project"]
-        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == ("knowing" if kind == "seed" else "lean")), 1)
+        recommended = next((at for want in ("frugal", "lean") for at, (name, _) in enumerate(options, 1) if name == want), 1)
         stack = pick("4. Which stack of pieces?", options, recommended)
     stack = "" if stack == "none" else stack
     nobody = apply.settings_merge.owner() == apply.settings_merge.NOBODY
@@ -401,7 +423,7 @@ def stand_ins(folder: Path) -> str:
     for name in own_tools()[2].PROGRAMS:
         if name in ("python", "git"):
             continue
-        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         (folder / name).chmod(0o755)
         (folder / f"{name}.bat").write_text("@exit /b 0\r\n", encoding="utf-8")
     return os.environ.get("PATH", "") + os.pathsep + str(folder)
@@ -770,6 +792,23 @@ def setup(argv: list) -> int:
     return 1 if wrong and "--strict" in argv else 0
 
 
+# ---------------------------------------------------------------- the brief
+# Max's usage atlas (2026-10-31, 16 days): prompts of 6-20 characters averaged 500k weighted tokens, briefs of
+# 2k-10k averaged 346k with fewer replies; "fix it" cost 1.87M a time. Effort is set first because a switch in
+# the middle of a conversation re-reads it uncached; right after /clear it costs nothing.
+BRIEF = """\
+1. /clear              one task per session: start each task fresh
+2. /effort medium      or high for a bug hunt, a design, a change across files. Set it now, never mid-task
+3. Paste and fill in:
+
+Goal: <one sentence: what should be different when this is done>
+Done when: <the check that proves it: a test, a command and its output, a file>
+Where: <the files or folder, if you know them; else "find it with the graph">
+Don't: <what not to touch, change or try>
+Then: <commit and push | open a draft PR | only tell me>
+"""
+
+
 # ---------------------------------------------------------------- the door
 
 def main(argv: list | None = None) -> int:
@@ -791,6 +830,16 @@ def main(argv: list | None = None) -> int:
     if word == "where":
         print(home().as_posix())
         return 0
+    if word == "brief":
+        print(BRIEF, end="")
+        return 0
+    if word == "contract":
+        page = home() / "CONTRACT.md"
+        if not page.is_file():
+            print(f"REFUSED: {page.as_posix()} is missing: run `ghm setup --force`")
+            return 1
+        print(page.read_text(encoding="utf-8"), end="")
+        return 0
     if word == "api":
         try:
             print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
@@ -798,11 +847,14 @@ def main(argv: list | None = None) -> int:
         except (Exception, SystemExit) as error:
             print(json.dumps({"error": str(error)}))
             return 1
-    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "preset": "presets/presetGHM.py"}
+    if word in ("chain", "clinic", "compile", "console"):
+        return buttons().main(argv, DATA)
+    passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
-        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word == "doctor" else [])))
+        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
         return code

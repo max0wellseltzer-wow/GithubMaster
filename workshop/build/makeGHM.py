@@ -101,7 +101,7 @@ STEPS = {
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
      One piece a line, a name then its arguments. `stack <other>` pulls in another stack's pieces first.
      Names: python -B loadout/applyGHM.py   or   workshop/maps/PIECES.md
-  2. python -B workshop/bench/benchGHM.py --stacks                 every stack file is proven; writes STACKS.md
+  2. python -B workshop/bench/benchGHM.py --stacks --only <name>   proves just your stack, swaps only its row in STACKS.md
      (checkup's `proof` check needs your **stack <name>** row there; the bench writes it, never by hand)
   3. python -B workshop/bench/checkupGHM.py                        no fault
   4. Add one row to the Stack table in README.md ("| `<name>` | <pick it when> |").
