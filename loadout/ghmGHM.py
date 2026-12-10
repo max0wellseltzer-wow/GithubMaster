@@ -110,6 +110,10 @@ def keep_home(force: bool = False) -> Path:
     if not force and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == __version__:
         return target
     fresh, old = target.with_name("home.new"), target.with_name("home.old")
+    # Max, 2026-12-10: "it might be frozen". Thousands of files and no word looked like a hang on Windows,
+    # where each file is scanned as it is written. stderr: a hook's stdout is its JSON.
+    print(f"GithubMaster {__version__}: copying its files to {target} (on Windows this can take a few minutes; "
+          "nothing is printed until it is done)", file=sys.stderr, flush=True)
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)
     for part in CARRIED:

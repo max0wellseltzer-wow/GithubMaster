@@ -1,0 +1,38 @@
+{
+  "name": "frugal",
+  "for": "The conservative default for every folder on a PC (Max, 2026-12-10: \"yes replace\" sure-quality as the everywhere preset; goal: usage per finished task at 60% of today's or less). The frugal stack's pieces, each aimed at a measured cost: the graph asked first from the shell, memory notes, one goal per session, a resume note, a line when a fresh start is cheaper, unused plugins and tools off. Nothing sends a session back for another reply. The limits and settings are lean-long's, without its git-instructions cut.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "tools.unused",
+    "graphify.base+map",
+    "memory.base",
+    "goal.line",
+    "budget.fresh",
+    "shutdown.stub"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET frugal (fewer replies per finished task)",
+    "1. One task per session. Done: say so, the owner runs /clear.",
+    "2. Find code with one graphify call (def, callers, outline) before grep or opening files.",
+    "3. Batch independent calls in one reply. Never wait on a background job inside a reply.",
+    "4. Unclear goal or done-check: one question first, not a guess and a redo."
+  ],
+  "leaves_out": "sure-quality's checkers that send a session back (review.diff, claims.tests, claims.files, lift.decider, deep.check), rtk (-5% to +1% in 1,740 runs, usage atlas 2026-10-31), compaction helpers, fractal cards, per-edit tests, the obsidian vault (a local apply cannot carry its files)."
+}
