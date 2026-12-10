@@ -11,6 +11,7 @@ kits/limit/tools/tools.unused
 kits/find/graphify/graphify.base+map
 kits/remember/memory/memory.base
 kits/remember/obsidian/obsidian.base --templates notes/templates --new-notes notes
+kits/remember/obsidian/obsidian.inbox
 kits/limit/goal/goal.line
 kits/limit/budget/budget.fresh
 kits/remember/shutdown/shutdown.stub
