@@ -7,7 +7,7 @@ secrets.write reads what a Claude Code session is about to write; text typed or 
 met no guard. Here the lines being added to the commit (`git diff --cached -U0`, added lines only: taking a secret OUT of
 a file is never refused) go through secrets_write.py's own `kind`: one list of patterns, nothing copied. The refusal names
 the file and the kind and never echoes the secret. Kinds: private key, AWS key, GitHub token, Slack token, Anthropic key,
-OpenAI-style key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
+OpenAI-style key, Google API key, Stripe live key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
 which skips every git hook. A history that already holds a secret is not scanned: this is the next commit, not an audit.
 """
 

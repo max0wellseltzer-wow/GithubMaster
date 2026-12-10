@@ -9,18 +9,24 @@ This hook parses the file just edited and, only when it no longer parses, gives 
 and column as context of the edit's own turn. Python is compiled in this process (`compile`), JSON and TOML are
 loaded (the standard library's json and tomllib), JavaScript is checked with `node --check` and shell with `bash -n`
 when those programs are on PATH (each capped at SECONDS). Any other file, a file over CAP bytes, a missing program:
-nothing is said. Silent when the file parses: no tokens.
+nothing is said. Silent when the file parses: no tokens. Any text file holding a merge-conflict marker (the three-line
+shape, or one marker line with its one label as git writes it) is said too, a turn before conflict.markers would send it back at the stop (merged from
+Forge's syntax piece, 2026-12-10).
 nearest: tests.autotest (after a .py edit, the repo's tests, which costs a test run); delta: here only whether the
 file parses, for more kinds of file, in milliseconds, and nothing at all when it does. Standard library only; no state.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 CAP = 2_000_000
+MARKER = re.compile(r"^(?:<{7}(?: [^\n]*)?\n(?:[^\n]*\n)*?={7}\n(?:[^\n]*\n)*?>{7}(?: |$)|[<>]{7} \S+[ \t]*$)", re.M)
+# a marker is the three-line shape, or one line as git writes it ("<<<<<<< HEAD": seven < or > and one label);
+# prose that starts with seven < and goes on in words, or a lone ======= heading underline, is not
 SECONDS = 10
 
 
@@ -46,6 +52,9 @@ def problem(path: Path) -> str:
         text = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         return ""
+    marker = MARKER.search(text)
+    if marker:                                           # any text file: a conflict left in breaks it whatever it is
+        return f"line {text.count(chr(10), 0, marker.start()) + 1}: a merge-conflict marker is left in the file"
     try:
         if kind in (".py", ".pyw"):
             compile(text, str(path), "exec", dont_inherit=True)
@@ -95,6 +104,9 @@ def selftest() -> int:
     bad += ["a good .json was said"] * (edit("d.json", '{"a": 1}') is not None)
     bad += ["a broken .toml was not said"] * (edit("e.toml", "a = = 1\n") is None)
     bad += ["a file of another kind was said"] * (edit("f.md", "# {{{ not code") is not None)
+    marked = edit("n.md", "x\n<<<<<<< HEAD\ny\n=======\nz\n>>>>>>> b\n")
+    bad += ["a conflict marker was not said with its line"] * (not marked or "line 2" not in marked["hookSpecificOutput"]["additionalContext"])
+    bad += ["a heading underline was taken for a marker"] * (edit("r.md", "a\n=======\nheading\n") is not None)
     real, git_home = shutil.which, root / "Git"
     (git_home / "cmd").mkdir(parents=True)
     (git_home / "bin").mkdir()
