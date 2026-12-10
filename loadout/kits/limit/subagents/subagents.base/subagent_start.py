@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
@@ -118,7 +119,7 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     """(kind, text, command) for each thing the workspace's SessionStart hooks say, each hook run once."""
     payload = json.dumps(dict(event, hook_event_name="SessionStart", source="startup"))
     env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT.as_posix(), GHM_SUBAGENT="1")
-    ran, parts = set(), []
+    ran, jobs = set(), []
     for group in settings.get("hooks", {}).get("SessionStart", []):
         if not matches(group):
             continue
@@ -128,21 +129,29 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
             if not command or not key or "subagent_start.py" in command or key in ran:
                 continue                          # a hook registered twice (two copies of one script) runs once
             ran.add(key)
+            jobs.append((command, key))
+
+    def one(job: tuple[str, tuple]) -> list[tuple[str, str, str]]:
+        command, key = job
+        try:
+            done = subprocess.run(shlex.split(command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())),
+                                  input=payload, capture_output=True, text=True, cwd=ROOT, env=env, timeout=20,
+                                  encoding="utf-8", errors="replace")
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return []                             # a hook that cannot run tells the subagent nothing; it never stops it
+        text = done.stdout.strip()
+        if text.startswith("{"):                  # a hook may answer in JSON instead of plain text
             try:
-                done = subprocess.run(shlex.split(command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())),
-                                      input=payload, capture_output=True, text=True, cwd=ROOT, env=env, timeout=20,
-                                      encoding="utf-8", errors="replace")
-            except (OSError, ValueError, subprocess.TimeoutExpired):
-                continue                          # a hook that cannot run tells the subagent nothing; it never stops it
-            text = done.stdout.strip()
-            if text.startswith("{"):              # a hook may answer in JSON instead of plain text
-                try:
-                    text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or text
-                except (ValueError, AttributeError):
-                    pass
-            text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()
-            for part in split(text):
-                parts.append((part_kind(part, key[0]), part, command))
+                text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or text
+            except (ValueError, AttributeError):
+                pass
+        text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()
+        return [(part_kind(part, key[0]), part, command) for part in split(text)]
+
+    # Side by side, as Claude Code runs one event's hooks: the wait is the slowest hook, not their sum (12 hooks
+    # one after another took 4.4 s, and 42 s while a graph rebuilt, 2026-12-05). The parts keep settings order.
+    with ThreadPoolExecutor(max(1, min(8, len(jobs)))) as pool:
+        parts = [part for found in pool.map(one, jobs) for part in found]
     return parts
 
 
@@ -193,11 +202,13 @@ def selftest() -> int:
         say = lambda text: {"hooks": [{"type": "command", "command": f'python -S -B -c "print({text!r})"'}]}
         (ROOT / ".claude").mkdir()
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
-            say("RULE ONE"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
+            say("RULE ONE"), say("RULE TWO"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
             {"hooks": [{"type": "command", "command": "   "}]},
         ]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
+        if not 0 <= text.find("RULE ONE") < text.find("RULE TWO"):
+            problems.append("the parts are not in the settings' order")
         if "RULE ONE" not in text:
             problems.append("a SessionStart hook's output did not reach the subagent")
         if len(text.encode()) > CAP or "x" * (EACH + 50) in text:

@@ -30,6 +30,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
+    ghm brief                        the brief to fill in before a task: effort, goal, done when, where, don't, then
     ghm where | version
     ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
@@ -109,6 +110,10 @@ def keep_home(force: bool = False) -> Path:
     if not force and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == __version__:
         return target
     fresh, old = target.with_name("home.new"), target.with_name("home.old")
+    # Max, 2026-12-10: "it might be frozen". Thousands of files and no word looked like a hang on Windows,
+    # where each file is scanned as it is written. stderr: a hook's stdout is its JSON.
+    print(f"GithubMaster {__version__}: copying its files to {target} (on Windows this can take a few minutes; "
+          "nothing is printed until it is done)", file=sys.stderr, flush=True)
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)
     for part in CARRIED:
@@ -329,7 +334,7 @@ def init(argv: list) -> int:
     if not stack and kind in ("seed", "existing") and asking:
         options = [("none", "no stack now: add one later with ghm apply")] + \
                   [(name, apply.meant_for(name)) for name in apply.stacks_here() if name != "project"]
-        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == ("knowing" if kind == "seed" else "lean")), 1)
+        recommended = next((at for want in ("frugal", "lean") for at, (name, _) in enumerate(options, 1) if name == want), 1)
         stack = pick("4. Which stack of pieces?", options, recommended)
     stack = "" if stack == "none" else stack
     nobody = apply.settings_merge.owner() == apply.settings_merge.NOBODY
@@ -418,7 +423,7 @@ def stand_ins(folder: Path) -> str:
     for name in own_tools()[2].PROGRAMS:
         if name in ("python", "git"):
             continue
-        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         (folder / name).chmod(0o755)
         (folder / f"{name}.bat").write_text("@exit /b 0\r\n", encoding="utf-8")
     return os.environ.get("PATH", "") + os.pathsep + str(folder)
@@ -787,6 +792,23 @@ def setup(argv: list) -> int:
     return 1 if wrong and "--strict" in argv else 0
 
 
+# ---------------------------------------------------------------- the brief
+# Max's usage atlas (2026-10-31, 16 days): prompts of 6-20 characters averaged 500k weighted tokens, briefs of
+# 2k-10k averaged 346k with fewer replies; "fix it" cost 1.87M a time. Effort is set first because a switch in
+# the middle of a conversation re-reads it uncached; right after /clear it costs nothing.
+BRIEF = """\
+1. /clear              one task per session: start each task fresh
+2. /effort medium      or high for a bug hunt, a design, a change across files. Set it now, never mid-task
+3. Paste and fill in:
+
+Goal: <one sentence: what should be different when this is done>
+Done when: <the check that proves it: a test, a command and its output, a file>
+Where: <the files or folder, if you know them; else "find it with the graph">
+Don't: <what not to touch, change or try>
+Then: <commit and push | open a draft PR | only tell me>
+"""
+
+
 # ---------------------------------------------------------------- the door
 
 def main(argv: list | None = None) -> int:
@@ -807,6 +829,9 @@ def main(argv: list | None = None) -> int:
         return handed
     if word == "where":
         print(home().as_posix())
+        return 0
+    if word == "brief":
+        print(BRIEF, end="")
         return 0
     if word == "contract":
         page = home() / "CONTRACT.md"

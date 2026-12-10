@@ -284,7 +284,8 @@ def selftest() -> int:
     bash = lambda c: ev("PreToolUse", tool_name="Bash", tool_input={"command": c})  # noqa: E731
     bad += ["hard line let a Bash redirect make a new file"] * (not bash("echo hi > made.txt"))
     bad += ["hard line refused a Bash append to a changed file"] * bool(bash("echo hi >> f3.txt"))
-    (top / "café notes.txt").write_text("x\n", encoding="utf-8")
+    # named in bytes: where the file-system encoding is ASCII (LC_ALL=C) a str path with an accent cannot be made
+    Path(os.fsdecode(os.fsencode(top) + os.sep.encode() + "café notes.txt".encode("utf-8"))).write_bytes(b"x\n")
     bad += ["an odd-named changed file was read as new"] * bool(write("café notes.txt"))
     bad += ["file outside the checkout refused"] * bool(write(str(Path(tempfile.gettempdir()) / "elsewhere.txt")))
     os.environ["GHM_SAVE"] = "soft"

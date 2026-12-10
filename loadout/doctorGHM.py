@@ -144,9 +144,12 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     # A hook may name its file by the whole path (doctor.base does, to run the doctor where GithubMaster keeps it).
     # When that file moves, the hook breaks, and it is the doctor's own hook that no longer runs to say so.
     named = re.compile(r"(?<![\w$/])[A-Za-z]:/[^\"'\s]+\.py\b" if os.name == "nt" else r"(?<![\w$/])/[^\"'\s]+\.py\b")
+    # A quoted path may hold spaces (a TMPDIR or home with one, 2026-12-04): take it whole, then look at what is left.
+    quoted = re.compile(r"\"(" + (r"[A-Za-z]:/" if os.name == "nt" else "/") + r"[^\"]*\.py)\"")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted({name for hook in entries if isinstance(hook, dict) and isinstance(hook.get("command"), str)
-                                for name in named.findall(hook["command"])}) if not Path(name).is_file()]
+                                for name in quoted.findall(hook["command"]) + named.findall(quoted.sub(" ", hook["command"]))})
+            if not Path(name).is_file()]
     bare = [hook["command"][-40:] for hook in entries
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:

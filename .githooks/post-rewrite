@@ -1,4 +1,10 @@
 #!/bin/sh
+# graph-fresh-guard: one rebuild at a time, under the heavy-job lock (graph_fresh.py)
+[ "${GRAPHIFY_SKIP_HOOK:-0}" = "1" ] && exit 0
+_GF_TOP=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+_GF_PY=python3; [ -n "${WINDIR:-}" ] && _GF_PY=python
+( "$_GF_PY" -S -B "$_GF_TOP/loadout/kits/find/graphify/graphify.base/graph_fresh.py" --after-git "$_GF_TOP" </dev/null >/dev/null 2>&1 & )
+exit 0
 # graphify-rewrite-hook-start
 # Auto-rebuilds the knowledge graph (code only) when a rebase finishes, including
 # `git pull --rebase`. post-commit cannot cover it: it skips while rebase-merge/

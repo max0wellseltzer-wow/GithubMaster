@@ -42,8 +42,16 @@ def last_text(lines: list) -> str:
 def missing(text: str, places: list) -> list:
     names = [n.split(":")[0].rstrip(".,;") for n in CLAIM.findall(text)]
     names = [n for n in dict.fromkeys(names) if PATHY.search(n) and "*" not in n and not n.startswith("-")]
-    return [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
+    gone = [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
                                         for base in places)]
+    # a path written from a deeper folder ("skill.log/evals/RESULTS.md") or a bare file name ("fractal.py") is the
+    # tail of a file in the checkout: until 2026-12-04 such a name was sent back as missing although it was there
+    deep = [n for n in gone if not Path(n).is_absolute()]
+    if deep and places:
+        files = kit.git(places[-1], "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
+        gone = [n for n in gone if n not in deep or not any(f.endswith("/" + n.strip("/")) and (places[-1] / f).is_file()
+                                                             for f in files)]      # a tracked file deleted is gone
+    return gone
 
 
 def reply(ev: dict) -> dict | None:
@@ -66,11 +74,22 @@ def selftest() -> int:
     say = lambda t: json.dumps({"message": {"role": "assistant", "content": [{"type": "text", "text": t}]}})  # noqa
     (top / "src").mkdir()
     (top / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (top / "skills" / "a.log" / "evals").mkdir(parents=True)
+    (top / "skills" / "a.log" / "evals" / "R.md").write_text("r\n", encoding="utf-8")
+    (top / "skills" / "old").mkdir()
+    (top / "skills" / "old" / "D.md").write_text("d\n", encoding="utf-8")
+    kit.git(top, "add", "skills/old/D.md")
+    (top / "skills" / "old" / "D.md").unlink()                # tracked, then deleted: git still lists it
     cases = {"real file": ("I created `src/a.py`.", False),
              "missing file": ("I created `src/b.py` and updated `README.md`.", True),
              "line suffix": ("Edited `src/a.py:12`.", False),
              "not a path": ("I added `--verbose` and changed `foo`.", False),
-             "no claim": ("See `src/zzz.py` later.", False)}
+             "no claim": ("See `src/zzz.py` later.", False),
+             "a deeper folder's path": ("I changed `a.log/evals/R.md`.", False),
+             "a missing deeper path": ("I changed `a.log/evals/gone.md`.", True),
+             "a bare name in a subfolder": ("I changed `R.md`.", False),
+             "a missing bare name": ("I changed `gone.md`.", True),
+             "a tracked file deleted": ("I changed `D.md`.", True)}
     for name, (text, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text(say(text), encoding="utf-8")

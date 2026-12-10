@@ -33,3 +33,4 @@
 28-chain-delete   | chain delete friday
 29-chain-gone     | chain show friday
 30-contract       | contract
+31-brief          | brief
