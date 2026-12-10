@@ -11,6 +11,7 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 | `apps/` | desktop, phone UI, VS Code, plugins |
 | `install/` | one-line installers |
 | `cloud-environment/` | versioned copies of cloud settings |
+| `MUST-DO/` | work Max has said must happen, one file per item |
 | `config/` | Max's lists. Sessions cannot edit `checks.txt`, `twins-allowed.txt` |
 | `shared/` | `skill-maestro` (one shared skill) |
 | `.claude/` | this repo's own hooks, agents, settings |
