@@ -168,6 +168,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | frugal, project |
 | `kits/remember/obsidian/obsidian.base+canvas` | Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts. | graphify.base+map, obsidian.base | max |
 | `kits/remember/obsidian/obsidian.base+dash` | obsidian.base, plus dashboards: live tables over the header block of the repo's notes. |  | full, knowing, max |
+| `kits/remember/obsidian/obsidian.inbox` | obsidian.inbox: At session start, name each vault note the owner changed since the last session ended, and the code it points to, found through graphify's graph. | not benched yet: run the full bench | frugal |
 | `kits/remember/owner/owner.todo` | Install the owner's to-do (owner_todo.py): what a session asks the owner to do ("👉 YOU: ...") is kept and shown again. |  | orbit |
 | `kits/remember/packet/packet.delta` | Handoffs as a chain of deltas: one block a commit range, appended by code, the last one given at a session start. | packet.state |  |
 | `kits/remember/packet/packet.handbrief` | packet.state, laid out as ops-lean's handbrief and held under 600 tokens by code: what a /clear gives back. | packet.state | rhythm |
