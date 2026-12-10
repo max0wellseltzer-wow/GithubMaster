@@ -102,7 +102,8 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     bad += ["a folder that is not a repo got a savepoint"] * (take(repo, "x") != 0)
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")   # 2026-12-04: no machine template hooks in the fixture
+    git(repo, "config", "core.autocrlf", "false"), git(repo, "config", "core.safecrlf", "false"), git(repo, "config", "core.hooksPath", os.devnull)
     (repo / ".gitignore").write_text("secret.env\n", encoding="utf-8")
     (repo / "a.py").write_text("one\n", encoding="utf-8")
     bad += ["a repo with no commit yet was not saved"] * (take(repo, "first prompt") != 1)

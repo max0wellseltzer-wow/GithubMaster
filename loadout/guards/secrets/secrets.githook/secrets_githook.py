@@ -45,6 +45,8 @@ def secret_githook_main() -> int:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import importlib.util
     import tempfile
     token = "ghp_" + "a" * 36
@@ -76,7 +78,7 @@ def selftest() -> int:
         run("add", "leak.txt")
         bad += ["removing a secret was refused"] * (run("commit", "-qm", "fixed").returncode != 0)
         bad += ["a second install changed it"] * ("pre-commit written" not in install.install(top))
-        (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         bad += ["replaced a hook that was not ours"] * ("left alone" not in install.install(top))
     for item in bad:
         print("  " + item)
