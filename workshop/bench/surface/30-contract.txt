@@ -20,6 +20,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm where` | nothing | the folder GHM runs from | 0 | 01-where |
 | `ghm version` | nothing | `githubmaster <version>` | 0 | 02-version |
 | `ghm contract` | nothing | this page, from any folder (the label of the box) | 0 | 30-contract |
+| `ghm brief` | nothing | the brief to fill in before a task: /clear, effort, then Goal, Done when, Where, Don't, Then | 0 | 31-brief |
 | `ghm list` | nothing | one line per tracked workspace: `ok <path>`; none: `no workspace tracked yet: ghm init` | 0 | 03-list-empty, 12-list-tracked, 19-list-untracked |
 | `ghm plan <ws> <stack>` | folder, stack | numbered pieces with one line each, ends `PLAN ONLY: nothing was installed` | 0 | 06-plan-stack |
 | `ghm doctor [<ws>...]` | folders (default: here) | per folder `alive` or `N faults` + one line per fault; ends `ALIVE: 0 faults` or `NOT ALIVE: N faults` | 0 alive, 1 faults | 07-doctor-bare, 11-doctor-applied, 15-doctor-removed |

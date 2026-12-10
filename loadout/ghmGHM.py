@@ -30,6 +30,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
+    ghm brief                        the brief to fill in before a task: effort, goal, done when, where, don't, then
     ghm where | version
     ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
@@ -329,7 +330,7 @@ def init(argv: list) -> int:
     if not stack and kind in ("seed", "existing") and asking:
         options = [("none", "no stack now: add one later with ghm apply")] + \
                   [(name, apply.meant_for(name)) for name in apply.stacks_here() if name != "project"]
-        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == ("knowing" if kind == "seed" else "lean")), 1)
+        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == "frugal"), 1)
         stack = pick("4. Which stack of pieces?", options, recommended)
     stack = "" if stack == "none" else stack
     nobody = apply.settings_merge.owner() == apply.settings_merge.NOBODY
@@ -787,6 +788,23 @@ def setup(argv: list) -> int:
     return 1 if wrong and "--strict" in argv else 0
 
 
+# ---------------------------------------------------------------- the brief
+# Max's usage atlas (2026-10-31, 16 days): prompts of 6-20 characters averaged 500k weighted tokens, briefs of
+# 2k-10k averaged 346k with fewer replies; "fix it" cost 1.87M a time. Effort is set first because a switch in
+# the middle of a conversation re-reads it uncached; right after /clear it costs nothing.
+BRIEF = """\
+1. /clear              one task per session: start each task fresh
+2. /effort medium      or high for a bug hunt, a design, a change across files. Set it now, never mid-task
+3. Paste and fill in:
+
+Goal: <one sentence: what should be different when this is done>
+Done when: <the check that proves it: a test, a command and its output, a file>
+Where: <the files or folder, if you know them; else "find it with the graph">
+Don't: <what not to touch, change or try>
+Then: <commit and push | open a draft PR | only tell me>
+"""
+
+
 # ---------------------------------------------------------------- the door
 
 def main(argv: list | None = None) -> int:
@@ -807,6 +825,9 @@ def main(argv: list | None = None) -> int:
         return handed
     if word == "where":
         print(home().as_posix())
+        return 0
+    if word == "brief":
+        print(BRIEF, end="")
         return 0
     if word == "contract":
         page = home() / "CONTRACT.md"
