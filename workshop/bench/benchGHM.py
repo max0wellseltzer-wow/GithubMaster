@@ -745,6 +745,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
+    out.append(("bench sprt", sprt_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -1130,6 +1131,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
         "cost_list_usd": out.get("total_cost_usd"), "plan_used": plan, "stop": out.get("terminal_reason"),
         **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
+        # The model never answered (an API error, a bad key: 0 tokens). Rows before 2026-12-05 lack the mark and were
+        # graded WRONG: about 80 such rows of 2026-11-25 and 3 of 2026-12-05 are no evidence about their arm.
+        **({"error": True, "error_text": str(out.get("result") or "")[:300]}
+           if out.get("is_error") or not sum(measures[name] for name in kinds) else {}),
         "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
         **helper_cost(repo, there, out.get("session_id"))})
     if not (persist or session):
@@ -1744,6 +1749,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 phases = [got]
                 verdict = ("NO KEY" if truth is None else "NO ANSWER" if not got["answer"]
                            else "RIGHT" if exam_grade(got["answer"], truth, float(q.get("tolerance", 0))) else "WRONG")
+            if any((p.get("usage") or {}).get("error") for p in phases):
+                verdict = "NO RUN"     # a session never reached the model: no evidence either way, never WRONG
             for name in spent:
                 spent[name] += got[name]
             verdicts.append(verdict)
@@ -1762,10 +1769,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
-    proven = len(verdicts) - verdicts.count("NO KEY")
-    score = f"{verdicts.count('RIGHT')}/{proven} right" if proven else "no score: the repo's code proved no answer"
+    proven = len(verdicts) - verdicts.count("NO KEY") - verdicts.count("NO RUN")
+    score = (f"{verdicts.count('RIGHT')}/{proven} right" if proven else "no score: the model never answered"
+             if "NO RUN" in verdicts else "no score: the repo's code proved no answer")
+    norun = f"{verdicts.count('NO RUN')} no run | " if "NO RUN" in verdicts else ""
     line = (f"{time.strftime('%Y-%m-%dT%H:%M')} | {repo.as_posix()} | {model} | {score} | {verdicts.count('NO KEY')} "
-            f"no key | {verdicts.count('NO ANSWER')} no answer | {spent['tokens']:,} tokens | {spent['seconds']} s | "
+            f"no key | {verdicts.count('NO ANSWER')} no answer | {norun}{spent['tokens']:,} tokens | {spent['seconds']} s | "
             f"${spent['cost']:.2f} | {label}" + (f" | arm {arm}" if arm else ""))
     if not quiet:
         print("\n".join(rows + [line]))
@@ -2292,6 +2301,56 @@ def sign_test(wins: int, losses: int) -> float:
     two arms was a coin toss. Questions on which the arms did the same say nothing and are left out."""
     n, k = wins + losses, min(wins, losses)
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+
+
+SPRT_P0, SPRT_P1, SPRT_ALPHA, SPRT_BETA = 0.5, 0.8, 0.05, 0.05   # H0: the arm is cheaper in half the rounds; H1: in 80%
+
+
+def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P1,
+         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA) -> tuple[str, float, int]:
+    """Wald's sequential probability ratio test over (arm row, bare row) rounds of one question: (word, log ratio, rounds used).
+
+    A second verdict beside rent()'s receipt, for when runs are bought one round at a time and the buying should stop as
+    soon as the answer is clear. It changes no receipt: rent() and receiptsGHM do not call it. Each round counts for the
+    arm when the arm's row is RIGHT and costs less (all_cost) than the bare row, against it when it costs the same or
+    more; a WRONG arm row ends it at once as "not better". Words: "better" (the log ratio passed the upper line),
+    "not better" (the lower one), "undecided" (neither yet: run another round). Origin: Forge (max0wellseltzer-wow/forge),
+    forge/bench.py sprt, Wald 1945."""
+    upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
+    win, lose = math.log(p1 / p0), math.log((1 - p1) / (1 - p0))
+    llr = 0.0
+    for n, (arm, bare) in enumerate(pairs, 1):
+        if arm.get("verdict") != "RIGHT":
+            return "not better", llr, n
+        llr += win if all_cost(arm) < all_cost(bare) else lose
+        if llr >= upper:
+            return "better", llr, n
+        if llr <= lower:
+            return "not better", llr, n
+    return "undecided", llr, len(pairs)
+
+
+def sprt_pairs(rows: list[dict], arm: str, base: str = "bare") -> list[tuple[dict, dict]]:
+    """Each row of `arm` with the `base` row of the same sheet, question, model and run number, in file order."""
+    key = lambda r: (r.get("sheet"), r.get("q"), r.get("model"), r.get("run"))  # noqa: E731
+    bare = {key(r): r for r in rows if r.get("arm") == base}
+    return [(r, bare[key(r)]) for r in rows if r.get("arm") == arm and key(r) in bare]
+
+
+def sprt_selftest() -> bool:
+    """sprt on made-up rounds, worked by hand: a cheaper round adds ln(0.8/0.5) = 0.47, a dearer one ln(0.2/0.5) = -0.92;
+    the lines are ln(19) = 2.94 and -2.94. So six cheaper rounds (2.82) are undecided and the seventh decides "better";
+    the fourth dearer round (-3.67; three are -2.75) decides "not better"."""
+    row = lambda arm, cost, ok=True, run=1: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "run": run,  # noqa: E731
+                                              "cost_list_usd": cost, "verdict": "RIGHT" if ok else "WRONG"}
+    cheap = [(row("a", 1), row("bare", 2))] * 7
+    dear = [(row("a", 2), row("bare", 1))] * 4
+    rows = [row("bare", 2, run=1), row("a", 1, run=1), row("a", 1, run=2), row("bare", 3, run=2)]
+    return (sprt(cheap[:6])[0] == "undecided" and sprt(cheap) == ("better", 7 * math.log(1.6), 7)
+            and sprt(dear)[0] == "not better" and sprt(dear)[2] == 4 and sprt(dear[:3])[0] == "undecided"
+            and sprt([(row("a", 1, ok=False), row("bare", 2))] + cheap) == ("not better", 0.0, 1)
+            and sprt([]) == ("undecided", 0.0, 0)
+            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2)
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -3207,10 +3266,15 @@ def exam_selftest() -> bool:
         exam(repo, {"q": [{**late, "then": late["then"][:1] + [{"id": "w", "build": True, "ask": "two", "key": made.format("three")}]}]},
              "none", record, ask=kept, quiet=True)
         unworked = record.read_text(encoding="utf-8").splitlines()[-1]
+        def refused(copy: Path, text: str, model: str, sources: str, **how) -> dict:   # an API error: 0 tokens
+            return {"answer": "API Error: 400", "tokens": 0, "seconds": 0, "cost": 0.0, "usage": {"error": True}}
+        exam(repo, {"q": [{"id": "x", "build": True, "ask": "one", "key": both}]}, "none", record, ask=refused, quiet=True)
+        norun = record.read_text(encoding="utf-8").splitlines()[-1]
         helpers = helper_selftest(Path(tmp))
     return (helpers and code == 0 and len(lines) == 2 and "| 4/5 right | 1 no key | 0 no answer |" in lines[1]
             and "| 1/1 right |" in resumed and "| 2 tokens |" in resumed and replay_ok
             and "| 0/1 right |" in lated and "| 6 tokens |" in lated and "| 1/1 right |" in good and "| 1/1 right |" in worked and "| 0/1 right |" in unworked
+            and "| no score: the model never answered |" in norun and "| 1 no run |" in norun
             and asked[:3] == [("one", None, True), ("seven", "s1", True), ("eight", "s1", True)])
 
 

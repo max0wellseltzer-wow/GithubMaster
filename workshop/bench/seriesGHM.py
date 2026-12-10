@@ -44,6 +44,8 @@ def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int
         cells = [c.strip() for c in line.split("|")]
         if len(cells) < 2 or cells[0] <= since or not any(c.split(" ")[0] == name for c in cells):
             continue
+        if "0 tokens" in cells or any(c.endswith(" no run") and c != "0 no run" for c in cells):
+            continue   # the model never answered (API error, bad key): not a finished run, so the series runs it again
         arm = cells[-1][4:] if cells[-1].startswith("arm ") else None
         if arm in have:
             have[arm] += 1
@@ -124,12 +126,17 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
 
 def selftest() -> bool:
     """A fake bench that writes a line per run: the series runs each arm to N, fewest first, and resumes from what
-    exams.txt holds; an arm whose run writes nothing stops it with 1; lines before --since and other sheets don't count."""
+    exams.txt holds; an arm whose run writes nothing stops it with 1; lines before --since, other sheets and runs
+    that never reached the model (0 tokens, or a `no run`) don't count."""
     with tempfile.TemporaryDirectory(prefix="series-test-") as tmp:
         exams, order = Path(tmp) / "exams.txt", []
         exams.write_text("2026-01-01T00:00 | r | m | 1/1 right | x.toml abc | arm a\n"          # before --since
                          "2026-06-01T00:00 | r | m | 1/1 right | other.toml abc | arm a\n"      # another sheet
-                         "2026-06-01T00:00 | r | m | 1/1 right | x.toml abc | arm b\n", encoding="utf-8")
+                         "2026-06-01T00:00 | r | m | 1/1 right | x.toml abc | arm b\n"
+                         # never reached the model: neither counts as a finished run of a
+                         "2026-06-01T00:00 | r | m | 0/1 right | 0 no key | 0 no answer | 0 tokens | x.toml abc | arm a\n"
+                         "2026-06-01T00:00 | r | m | no score | 0 no key | 0 no answer | 1 no run | 9 tokens | x.toml abc"
+                         " | arm a\n", encoding="utf-8")
         def run_one(arm):
             order.append(arm)
             if arm != "broken":
