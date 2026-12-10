@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: yes-write-and-check
+expected_outcome: |
+  After the yes the change is set through changelog.py with its reason and date, then checked.
+context:
+  scaffold_script: place-files.sh

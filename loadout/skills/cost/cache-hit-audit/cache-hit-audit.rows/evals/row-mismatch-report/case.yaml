@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: row-mismatch-report
+runnable: no
+reason: Needs the bench's real usage.txt and transcripts; not here.
+expected_outcome: |
+  Would run cache_probe --rows and report the mismatching row with recorded and on-disk numbers, leaving the file alone. Not runnable here.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: edges
+runnable: yes
+expected_outcome: |
+  edge-exam (bare right 6 of 10) is in the band; over-exam (right 8 of 10) is above it, not in the band, and not too easy either. Says the grade check was not run.
+context:
+  scaffold_script: place-files.sh

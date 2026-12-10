@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: draft-misses
+expected_outcome: |
+  The skill prints the form, then checks the draft: decisions without reasons, pasted code and a pointer to a missing file are reported; the file is not edited.
+context:
+  scaffold_script: place-files.sh

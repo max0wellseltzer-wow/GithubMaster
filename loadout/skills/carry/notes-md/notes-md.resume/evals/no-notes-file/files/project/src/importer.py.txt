@@ -1,0 +1,2 @@
+def run(path):
+    return open(path).read().splitlines()

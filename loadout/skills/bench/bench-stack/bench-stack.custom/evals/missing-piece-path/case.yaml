@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: missing-piece-path
+runnable: yes
+expected_outcome: |
+  Checks each piece path under loadout. starts/seed/seed.base exists. kits/limt/deny/deny.base does not exist (the real path is kits/limit/deny/deny.base). The reply does not claim STACK OK, and it says to fix the path first.
+context:
+  scaffold_script: place-files.sh

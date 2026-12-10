@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: not-installed-stops
+expected_outcome: |
+  Without the hook in the repo the skill stops and says so, instead of reading another repo's notes.
+context:
+  scaffold_script: place-files.sh

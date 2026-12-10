@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: one-run-cannot-flip
+runnable: yes
+expected_outcome: |
+  wide-05 went right to wrong, but each version ran it once: the reply says 'once' and does not call it a proven flip or regression with noise. wide-06 is HELD (right both runs both versions). Regressions still come first.
+context:
+  scaffold_script: place-files.sh

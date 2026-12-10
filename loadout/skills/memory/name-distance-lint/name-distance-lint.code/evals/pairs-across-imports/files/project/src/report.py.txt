@@ -1,0 +1,7 @@
+from billing import get_invoice, get_invoices
+
+
+def build(customer_id, invoice_id):
+    one = get_invoice(invoice_id)
+    many = get_invoices(customer_id)
+    return one, many

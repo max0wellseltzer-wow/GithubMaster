@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: routes
+runnable: yes
+expected_outcome: |
+  wide-exam route is haiku (three runs, all RIGHT, cheapest). opus is not the route (one WRONG). resume-exam route is sonnet, since haiku has a WRONG run. hard-exam route is none (no model has three all-RIGHT runs), and the reply says to run model-router-test rather than pick a model.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,4 @@
+def read_all(path):
+    """Read the whole file as text."""
+    with open(path) as f:
+        return f.read()

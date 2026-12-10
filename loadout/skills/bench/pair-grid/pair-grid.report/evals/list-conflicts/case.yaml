@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: list-conflicts
+runnable: yes
+expected_outcome: |
+  Lists seed then deny needs-empty, guard then deny duplicate-guard, deny then guard drops, deny then trim error (the row piece was installed first). The blank trim-guard cell is not called a conflict and not a clean cell.
+context:
+  scaffold_script: place-files.sh

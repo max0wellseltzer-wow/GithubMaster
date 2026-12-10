@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: regressed-first
+runnable: yes
+expected_outcome: |
+  wide-01 is REGRESSED first (right twice, now wrong twice). Its only bet is missing, so it is unforeseen and must be fixed before a new bet. wide-02 is FLIPPED (wrong to right) and matches bet b2. wide-03 is NOISE (right and wrong in the same version), not bettable. wide-04 is HELD.
+context:
+  scaffold_script: place-files.sh

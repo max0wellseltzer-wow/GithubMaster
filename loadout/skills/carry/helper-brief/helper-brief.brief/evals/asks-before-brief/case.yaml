@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: asks-before-brief
+runnable: yes
+expected_outcome: |
+  Makes sure a card map exists (builds it if not), finds the card id of docs/, shows the card id, the helper
+  name, and the task, then asks "Write this helper brief? (yes or no)" and stops. Writes no brief file.
+context:
+  scaffold_script: place-files.sh

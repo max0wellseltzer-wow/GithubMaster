@@ -1,0 +1,5 @@
+tests ran 3 saw @1 / / straight south
+app has 2 defs saw @2 / / straight east
+tests not passing saw @1 / / straight south
+tests did pass @2 / / straight east
+notes.txt written did @3 / / straight south

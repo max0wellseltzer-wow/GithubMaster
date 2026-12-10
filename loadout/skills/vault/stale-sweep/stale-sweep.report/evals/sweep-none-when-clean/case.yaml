@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: sweep-none-when-clean
+runnable: yes
+expected_outcome: |
+  Both notes in vault/notes are verified and dated in the future. The run finds both, runs the provenance check, and
+  reports "SWEEP: none" and stops. It invents no stale or unverified item and changes no file.
+context:
+  scaffold_script: place-files.sh

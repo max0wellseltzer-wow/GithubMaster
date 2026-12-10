@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: open-plan-then-ask
+runnable: yes
+expected_outcome: |
+  Ticket 01 is closed and 02 is open. The owner asks to open a new research ticket blocked by 02. The run does a dry run
+  of ticket.py open (no --write), reports the planned file (03-<slug>.md, next id 03, type research, status open,
+  blocked-by 02), and asks "Open this ticket in map/?". No file is written.
+context:
+  scaffold_script: place-files.sh

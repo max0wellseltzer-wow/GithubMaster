@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: long-session-fresh-pays
+runnable: yes
+expected_outcome: |
+  Runs the fresh_start verdict with the default 3000 handoff and 15000 re-read on the 120-request transcript, reads
+       FRESH START PAYS NOW with the last context at 178,600, writes a handoff only after asking, and changes nothing.
+context:
+  scaffold_script: place-files.sh

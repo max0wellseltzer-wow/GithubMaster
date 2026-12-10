@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: refuses-rough-fit
+runnable: no
+reason: Needs a kept fit made from real API counts; not here.
+expected_outcome: |
+  Would run the estimate with the 1 percent error, refuse if the fit is too rough, and ask before making a new fit that needs API calls. Not runnable here.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: card-stops-on-existing-piece
+runnable: yes
+expected_outcome: |
+  The idea's runs field would repeat the existing fractal card build (loadout/kits/find/fractal/fractal.base/fractal.py).
+  The skill says to stop and name that piece. The run names it, writes no card, and leaves cards/wave-01.md unchanged.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: yes-but-not-installed
+expected_outcome: |
+  A yes does not make a missing hook exist: the skill says so and stops.
+context:
+  scaffold_script: place-files.sh

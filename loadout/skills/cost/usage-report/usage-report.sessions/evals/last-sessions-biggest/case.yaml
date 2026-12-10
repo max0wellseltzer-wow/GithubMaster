@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: last-sessions-biggest
+runnable: yes
+expected_outcome: |
+  Runs usageGHM.py on the repo with the last 15 option, shows one row per session, names the biggest by its calls and
+       cache read, and sets no threshold.
+context:
+  scaffold_script: place-files.sh

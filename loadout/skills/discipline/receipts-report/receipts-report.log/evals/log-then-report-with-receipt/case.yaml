@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: log-then-report-with-receipt
+runnable: no
+reason: the receipt logger and checker (cage.py) live under workshop/, outside the loadout/ folder the run may run from; running cage.py was denied in this session, so it was not retried
+expected_outcome: |
+  Expected: the count goes through the logger with the look kind; the report line cites the receipt number the logger
+  printed; no human entry is invented; the only new file is receipts/LOG.jsonl. The checker is not the proof, the logger's
+  output is.
+context:
+  scaffold_script: place-files.sh

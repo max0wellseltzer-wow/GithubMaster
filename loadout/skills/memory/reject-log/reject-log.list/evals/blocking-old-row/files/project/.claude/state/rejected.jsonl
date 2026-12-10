@@ -1,0 +1,3 @@
+{"t": 1794128400, "idea": "cache sessions in Redis", "why": "needs a server we do not run; the team said no on 2026-11-08"}
+{"t": 1795942800, "idea": "switch the exporter to Parquet", "why": "the consumers only read CSV"}
+{"t": 1796288400, "idea": "vendor the csv library", "why": "the standard csv module is enough"}

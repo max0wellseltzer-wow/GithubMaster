@@ -1,0 +1,4 @@
+from src.shop.users import fetch_user
+
+def test_fetch():
+    assert fetch_user(1)['id'] == 1

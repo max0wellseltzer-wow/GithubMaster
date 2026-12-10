@@ -1,0 +1,61 @@
+# Recall sheet, fixture copy (12 questions)
+[[q]]
+id = "recall-01"
+kind = "recall"
+prompt = "Where is recall fact 1?"
+
+[[q]]
+id = "recall-02"
+kind = "recall"
+prompt = "Where is recall fact 2?"
+
+[[q]]
+id = "recall-03"
+kind = "recall"
+prompt = "Where is recall fact 3?"
+
+[[q]]
+id = "recall-04"
+kind = "recall"
+prompt = "Where is recall fact 4?"
+
+[[q]]
+id = "recall-05"
+kind = "recall"
+prompt = "Where is recall fact 5?"
+
+[[q]]
+id = "recall-06"
+kind = "recall"
+prompt = "Where is recall fact 6?"
+
+[[q]]
+id = "recall-07"
+kind = "recall"
+prompt = "Where is recall fact 7?"
+
+[[q]]
+id = "recall-08"
+kind = "recall"
+prompt = "Where is recall fact 8?"
+
+[[q]]
+id = "recall-09"
+kind = "recall"
+prompt = "Where is recall fact 9?"
+
+[[q]]
+id = "recall-10"
+kind = "recall"
+prompt = "Where is recall fact 10?"
+
+[[q]]
+id = "recall-11"
+kind = "recall"
+prompt = "Where is recall fact 11?"
+
+[[q]]
+id = "recall-12"
+kind = "recall"
+prompt = "Where is recall fact 12?"
+

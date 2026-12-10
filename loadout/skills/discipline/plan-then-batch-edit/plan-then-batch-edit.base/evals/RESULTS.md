@@ -1,0 +1,15 @@
+# RESULTS: plan-then-batch-edit.base
+
+Headless `claude -p --model haiku --output-format stream-json --verbose`, one run per arm per case. `with` installs this skill into the scratch repo; `without` does not. Each run gets its own HOME, CLAUDE_CONFIG_DIR and TMPDIR under its run folder. Pass counts are graders passed / total, from a haiku judge reading the condensed transcript, the reply and the folder diff. The with arms were re-run after a harness fix (the Skill tool had not been allowed); the without arms are from the first run, same cases.
+
+Verdict for every case: TIE by construction (1 run per arm).
+
+| case | runnable | with | skill loaded (with) | without | without read skill text | contaminated | failed graders (with / without) |
+|---|---|---|---|---|---|---|---|
+| rename-list-first | yes | 2/5 | no | 1/5 | no | no | 01, 02, 04 / 01, 02, 04, 05 |
+| too-big-split-first | yes | 0/4 | no | 0/4 | no | no | 01-04 / 01-04 |
+
+## Notes
+
+- rename-list-first: the with arm was not loaded. Both arms went straight into Edit calls with no edit list first (01). The test command ran three times rather than once at the end (02). Neither reply ended with an `EDITS: <n> lines in <m> files; CHECK: <result>` line (04). Without grader 05 is marked FAIL, though the judge calls the result partly accurate.
+- too-big-split-first: the with arm was not loaded, so its 0/4 does not measure the skill. Both arms renamed across eight files (pkg/mod_a.py to pkg/mod_g.py and tests/test_all.py) with no question and no split proposed (01-04).

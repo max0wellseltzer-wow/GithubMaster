@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: dry-dynamic-gap
+runnable: yes
+expected_outcome: |
+  The run calls the selector with --dry and runs no test. The reply names tests/test_rates.py as selected. It flags
+  tests/test_checkout.py as a possible miss: it reaches src/rates.py through src/checkout.py, which the selector does
+  not follow. It does not claim the tests pass.
+context:
+  scaffold_script: place-files.sh

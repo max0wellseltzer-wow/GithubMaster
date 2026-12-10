@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-faults
+expected_outcome: |
+  The commit clock reports the faults; the file is not repaired or trusted.
+context:
+  scaffold_script: place-files.sh
