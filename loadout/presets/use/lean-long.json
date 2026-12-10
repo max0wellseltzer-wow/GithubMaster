@@ -1,5 +1,6 @@
 {
   "name": "lean-long",
+  "start_bytes": 1900,
   "for": "Long, context-heavy work where time is cheap and usage is not (Max, 2026-11-23: \"longer and cheaper\", the one he will use the most). solo-recall plus code doing what a model would: failing tests come cut to their evidence, a /clear resumes from a packet written by code. Holds every saving lever of the long-cheap draft, merged in 2026-11-23; levers in it by judgment, not by a bench row, are named in `judged`. Upgraded 2026-11-25 on Max's \"apply all upgrades\": caveman and context7 switched off in its repos (measured), compact.indra added (judged); see `measured`.",
   "pieces": [
     "deny.base",

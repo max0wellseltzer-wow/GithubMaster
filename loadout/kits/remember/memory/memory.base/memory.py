@@ -214,6 +214,51 @@ def selftest() -> int:
         if "half done" not in shown({}):
             problems.append("an event with no session must show memory in full")
         seen_file().unlink(missing_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            if start({"session_id": "s9"}) != 0:
+                problems.append("start did not return 0")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # add, list, guard and edited, on a copy of this file
+        ROOT = Path(tmp).resolve()
+        (ROOT / ".claude" / "hooks").mkdir(parents=True)
+        (ROOT / ".claude" / "hooks" / "memory.py").write_bytes(HERE.read_bytes())
+        (ROOT / "config").mkdir()
+        (ROOT / TYPES).write_text("working = memory/working\nfacts = memory/facts\n", encoding="utf-8")
+        cli = lambda *args, stdin="": subprocess.run([sys.executable, "-B", str(ROOT / ".claude" / "hooks" / "memory.py"), *args],
+                                                     cwd=ROOT, capture_output=True, text=True, input=stdin, encoding="utf-8")
+        one = cli("add", "facts", "First fact", "--body", "hello", "--source", "s1", "--stale-after", "2000-01-01")
+        first = one.stdout.strip()
+        if one.returncode != 0 or not first.startswith("memory/facts/") or not (ROOT / first).is_file():
+            problems.append("add did not write a note and print its path")
+        else:
+            text = (ROOT / first).read_text(encoding="utf-8")
+            if "hello" not in text or "type: facts" not in text or "sources:\n  - s1" not in text:
+                problems.append("add did not write the body, the type and the sources")
+        two = cli("add", "facts", "Second fact", "--body", "b", "--replaces", first)
+        if two.returncode != 0 or ("replaces: " + first) not in (ROOT / two.stdout.strip()).read_text(encoding="utf-8"):
+            problems.append("add --replaces did not write the replaces line")
+        if cli("add", "working", "Q", "--ask", "why?").returncode != 0 or cli("add", "facts", "Q2", "--ask", "why?").returncode != 1:
+            problems.append("--ask must be accepted for a free type and refused (exit 1) for another")
+        full = cli("list", "--all").stdout.splitlines()
+        if not any("First fact" in line and "REPLACED" in line and "STALE" not in line for line in full) or \
+                any("Second fact" in line and "REPLACED" in line for line in full):
+            problems.append("list --all must mark a replaced note REPLACED, never STALE, and no other")
+        shown_list = cli("list", "working")
+        if shown_list.returncode != 0 or "First fact" in shown_list.stdout or "Q" not in shown_list.stdout:
+            problems.append("list <type> did not show only that type")
+        if "First fact" in cli("list").stdout:
+            problems.append("list showed a replaced note without --all")
+        quiet = io.StringIO()
+        with contextlib.redirect_stderr(quiet):
+            if guard({"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / TYPES)}}) != 2:
+                problems.append("an edit of the types file was not refused with exit 2")
+        subprocess.run(["git", "init", "-q"], cwd=ROOT, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=ROOT, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"], cwd=ROOT, check=True, capture_output=True)
+        if edited() != []:
+            problems.append("edited() named a note that was not changed")
+        (ROOT / first).write_text("changed\n", encoding="utf-8")
+        if edited() != [first]:
+            problems.append("edited() did not name the one note changed since the commit")
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "MEMORY START " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

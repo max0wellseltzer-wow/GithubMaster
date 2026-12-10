@@ -11,11 +11,11 @@ No card in this wave cuts billed tokens by a measured amount against bare. None 
 ## Part A: Max's five decisions
 | # | Decision | Done? | Number or reason |
 |---|---|---|---|
-| 1 | `budget.meter` floor: warm price never more than 10% above the next request's billed input side | done, floor NOT met | `budget_meter.py --check` on this session's transcript (the only one here): 381 pairs, 53 broke it (13.9%), median ratio 0.92, worst 2.92; one model (fable-5-2) |
+| 1 | `budget.meter` floor: warm price never more than 10% above the next request's billed input side | done, floor NOT met | `budget_meter.py --check` on this session's transcript (the only one here); recheck 2026-12-04 on this container's 9 transcripts of 20+ lines: 1 usable, 13 of 266 pairs broke (4.9%), see Single point of failure: 381 pairs, 53 broke it (13.9%), median ratio 0.92, worst 2.92; one model (fable-5-2) |
 | 2 | `--armer` kill test replaced | done | benchGHM docstring and ticket 19 (dated line; the 2026-11-24 wording kept) |
 | 3 | Layer contract: price layer built, shared reader | done | `budget.meter` writes `.claude/layers/price.json` (state file kept); `settings_merge.layer(repo, role)` with selftest |
 | 4 | API key for api.anthropic.com, one real count | not done | `ANTHROPIC_API_KEY` is not set in this shell; nothing was run |
-| 5 | start_bytes budgets for `presets/use/` | done, 12 of 12 | measured total plus 20%, rounded to 100; `deep-read` 4,212 (see repairs); presetGHM selftest OK (178 presets) |
+| 5 | start_bytes budgets for `presets/use/` | done, 10 of 10 (2026-12-04; the earlier '12 of 12' was false: none carried the key) | `"start_bytes"` = highest measured +20%, rounded up to 100: deep-read 5,100 (4,242), lean-bone 1,900 (1,515), lean-deep 1,800 (1,459), lean-lang 3,400 (2,814), lean-long 1,900 (1,514), lean-short 1,900 (1,515), lean-skeleton 1,800 (1,497), ship-guarded 1,700 (1,392), solo-recall 1,600 (1,293), sure-quality 2,500 (2,015). `--startgate` is not stable: 7 of 10 presets measured two values about 375 bytes apart across runs (e.g. lean-long 1,139 and 1,514), so each budget uses the high one; cause not found. presetGHM selftest OK (200 presets) |
 
 ## Part B: the 13 cards of wave 3
 State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or why cut. Receipt = the real-data check run for this card.
@@ -44,10 +44,12 @@ State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or wh
 - OPEN-WITH-DECIDER: 7 (7, 24, 27, 36, 37, 55, 71)
 
 ## Repairs, filed apart (bugs and measurement faults, not levers)
-- `benchGHM.py --startgate`: the first run of this round gave `deep-read` 3,803 bytes; four later runs gave 4,212. The cause is not found. The budget was set from the stable 4,212 (5,100), not the outlier. Open.
+- `benchGHM.py --startgate`: the first run of this round gave `deep-read` 3,803 bytes; four later runs gave 4,212. The budget was set from the stable 4,212 (5,100), not the outlier. CAUSE FOUND (2026-12-04): `fractal.py hook` (SessionStart) prints one line, "fractal: first build started...", while the repo has no card index, and starts the build in the background; once built it prints the root card plus help (about 1,335 bytes). `graph_fresh.py` likewise printed 92 bytes only on its first run ("The code graph was rebuilt"). Evidence: five hook runs on one throwaway deep-read repo gave fractal 834, 1335, 1335, 1335, 1335 and graph_fresh 92, 0, 0, 0, 0; totals 3,805 then 4,214. `run_hooks` keeps the fastest of three runs, so which of the first-run (short) or settled (long) output was counted depended on timing against the background build: a race, not a measuring fault in the preset. FIXED: `start_bytes` now repeats the SessionStart hooks (0.5 s apart, at most 10 times) until two runs in a row print the same size, so it reports the settled workspace; `startgate_selftest` has a hook that is brief on its first run only and asserts 100 bytes. Budgets set from the 4,212 figure stand.
 - Nothing else was repaired here. No bug turned up in the code this round.
 
 ## Single point of failure
+Recheck 2026-12-04 (command: `python3 loadout/kits/limit/budget/budget.meter/budget_meter.py --check <transcript>` over every `~/.claude/projects/**/*.jsonl` in this container, turns under 20 lines skipped by line count): 12 transcripts found, 3 skipped as tiny, 9 run. 8 of the 9 are subagent transcripts and hold 0 main-thread requests, so they price nothing. Only 2 transcripts gave requests: one long session with 267 requests, 266 pairs priced, 13 broke the 10% floor (4.9%), median ratio 0.90, worst 1.36; and one with 1 request, 0 pairs. Pooled rate is therefore the same 13/266 = 4.9% (one usable transcript, one model family). Verdict: the 13.9% was not reproduced (4.9% here), the two rates differ by almost 3x between sessions, and the sample is still effectively one transcript. The floor is still unproven either way: not enough independent transcripts here to settle it.
+
 The meter floor. On the one transcript here, 13.9% of next requests break the 10% floor, and the median is 0.92. The number moves with the model mix and the size of tool results, and only one model family was measured. It is a lead, not a verdict.
 
 ## Next decider
@@ -65,7 +67,7 @@ Second: a paid bare run per round for `ledger.control` (about $2 cap), to measur
 This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
 
 - Claim: start_bytes budgets for presets/use/: done, 12 of 12
-  Later reading: Change to: 'start_bytes budgets: NOT written. presets/use/ has 10 json files and 0 carry start_bytes; benchGHM.startgate reads the key from the json, so the gate checks nothing yet. Measured figures (deep-read 4,212 etc.) are in the run log only.'
+  Later reading (fixed 2026-12-04, row 5 now true): Change to: 'start_bytes budgets: NOT written. presets/use/ has 10 json files and 0 carry start_bytes; benchGHM.startgate reads the key from the json, so the gate checks nothing yet. Measured figures (deep-read 4,212 etc.) are in the run log only.'
 - Claim: presetGHM selftest OK (178 presets)
   Later reading: Append a dated note: '(178 presets on 2026-11-28, pre-port; 190 on 2026-11-30)'.
 - Claim: trim/tools.unused receipt: ticket 19: 39 to 8 tools, -54%

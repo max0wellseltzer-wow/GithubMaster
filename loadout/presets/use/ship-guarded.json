@@ -1,5 +1,6 @@
 {
   "name": "ship-guarded",
+  "start_bytes": 1700,
   "for": "Changing code that must land clean: every guard and the gate, with cards used to find the place and the duplicates.",
   "pieces": [
     "layout.project",

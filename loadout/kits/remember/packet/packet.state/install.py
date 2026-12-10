@@ -30,6 +30,20 @@ def install(repo: Path) -> None:
     settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "SessionStart": [{"hooks": hook}]})
 
 
+def selftest() -> int:
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp).resolve()
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        bad = [] if (hooks / "state_packet.py").read_bytes() == (HERE / "state_packet.py").read_bytes() else ["state_packet.py was not copied to .claude/hooks/"]
+        bad += [] if (hooks / "hookkit.py").is_file() else ["hookkit.py was not placed beside it"]
+    print("\n".join("  " + line for line in bad) + ("\n" if bad else "") + "PACKET INSTALL " + ("FAILED" if bad else "OK"))
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("packet.state installed")

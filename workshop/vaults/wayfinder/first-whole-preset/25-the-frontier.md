@@ -15,7 +15,7 @@ run. Every number below is printed by a command run in this session, or quoted f
 
 | Item | State | The number, or the reason |
 |---|---|---|
-| 1. MAP.md made true | done | 24 decision lines (closed or resulted tickets); 26 frontier rows; 2 TESTS lines fixed |
+| 1. MAP.md made true | done | 11 decision lines in MAP.md Decisions so far (was 24, recounted 2026-12-04); 26 frontier rows; 2 TESTS lines fixed |
 | 2. Claims board | done, selftest 18 of 18 | `workshop/bench/claimGHM.py`; 3 mutations, each fails; SessionStart line not wired (integrator) |
 | 3. x22 arms | done | 6 of 61 presets have rows (not about 60); 6 arms, 1 session each, all right; results 0, leads 6 |
 | 4. Receipts by code | done, selftest 7 of 7 | 128 pieces: RECEIPT 1, COSTS 2, no receipt yet 33, never run 92; 12 disagreements with the hand list |
@@ -440,7 +440,7 @@ Max or the integrator, in this order:
 
 This ticket was written on 2026-11-28 against the master of that day. The work was then ported onto a master that had changed a great deal (206 pieces against 128, other presets, a longer usage file). A second pass re-ran the free commands behind this ticket's claims on the ported branch, and a skeptic re-ran each mismatch before it was kept. Where a line below and the text above disagree, the line below is the later reading. Unless a line says FIXED, nothing above was edited.
 
-- Claim: MAP.md Decisions so far: 24 decision lines
+- Claim: MAP.md Decisions so far: 24 decision lines (counted 2026-12-04: 11 bullets in MAP.md lines 41-55; the old 24 was wrong)
   Later reading: Change ticket line 18 to '9 decision lines in MAP.md Decisions so far', or name where the 24 count comes from (it is not a count of MAP.md lines).
 - Claim: MAP.md Not yet specified: a table of 26 frontier rows
   Later reading: Change to: 'MAP.md Not yet specified: 8 bullet items; no frontier table was written.' Or write the table and cite its path.

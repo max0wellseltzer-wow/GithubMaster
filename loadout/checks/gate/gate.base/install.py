@@ -121,9 +121,102 @@ def selftest() -> int:
             refused = False
         except SystemExit:
             refused = not (repo / ".githooks" / "pre-commit").exists()
-    print("GATE INSTALL " + ("OK" if ok and refused else "FAILED: " + ("a pre-commit hook of another piece was replaced"
-                                                                         if ok else "a hook git ran before --commits no longer runs")))
-    return 0 if ok and refused else 1
+    # What the installed check_gate.py does: run it, as a session's Stop hook and as --list / --run would.
+    import importlib.util
+    import json
+    bad = []
+    gitq = lambda r, *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=r, capture_output=True, text=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp).resolve()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        install(repo, [f'"{sys.executable}" -c "pass"'])
+        if f'"{sys.executable}" -c "pass"' not in (repo / "config" / "checks.txt").read_text(encoding="utf-8"):
+            bad.append("install did not write its check into config/checks.txt")
+        gate = lambda *a, event=None: subprocess.run([sys.executable, "-S", "-B", str(repo / FILE), *a], cwd=repo, input=json.dumps(event or {}),
+                                                    capture_output=True, text=True, encoding="utf-8")
+        done = gate("--list")
+        if done.returncode != 0 or "-c" not in done.stdout:
+            bad.append("--list did not exit 0 and print the check")
+        done = gate("--run")
+        if done.returncode != 0 or "GATE OK (1 checks)" not in done.stdout or "ok      " not in done.stdout:
+            bad.append("--run did not pass a passing check")
+        (repo / "config" / "checks.txt").unlink()
+        done = gate("--list")
+        if done.returncode != 0 or "(no checks)" not in done.stdout:
+            bad.append("--list without a checks file did not say (no checks)")
+        failing = f'"{sys.executable}" -c "print(\'boom\'); raise SystemExit(1)"'
+        (repo / "config" / "checks.txt").write_text(failing + "\n", encoding="utf-8")
+        done = gate("--run")
+        if done.returncode != 1 or "FAILED  " not in done.stdout or "GATE FAILED (1 checks)" not in done.stdout or "    boom" not in done.stdout:
+            bad.append("--run did not fail a failing check with its output")
+        event = {"session_id": "s1", "cwd": str(repo)}
+        done = gate(event=event)
+        if done.returncode != 2 or "CHECK FAILED" not in done.stderr or "sent back 1 of 8" not in done.stderr:
+            bad.append("a Stop with a failing check and changes was not sent back (exit 2)")
+        if not (repo / ".git" / "gate-sent-back.json").is_file():
+            bad.append("the sent-back count was not kept in the git folder")
+        for turn in range(2, 10):
+            done = gate(event={**event, "stop_hook_active": True})
+            if turn == 2 and "sent back 2 of 8" not in done.stderr:
+                bad.append("the sent-back count did not rise on a continuation")
+        if done.returncode != 0 or '"continue": false' not in done.stdout:
+            bad.append("after 8 sends back the gate did not shut the response down")
+        gitq(repo, "add", "-A")
+        gitq(repo, "commit", "-qm", "t")
+        done = gate(event=event)
+        if done.returncode != 0 or done.stderr:
+            bad.append("a Stop on a clean tree was checked")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # a worktree's .git is a file: read, not asked of git
+        folder = Path(tmp).resolve()
+        (folder / ".git").write_text(f"gitdir: {folder / 'real'}\n", encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("check_gate_copy", HERE / "check_gate.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.ROOT = folder
+        if module.git_folder() != folder / "real":
+            bad.append("git_folder did not read the gitdir: line of a .git file")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # add(): needs, and the line in the list
+        repo = Path(tmp).resolve()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        try:
+            add(repo, HERE / "check_gate.py", "t", needs=("x.py", "piece x"))
+            bad.append("add did not refuse when the file it needs was missing")
+        except SystemExit:
+            pass
+        (repo / HOOKS).mkdir(parents=True)
+        (repo / HOOKS / "x.py").write_text("", encoding="utf-8")
+        try:
+            add(repo, HERE / "check_gate.py", "t", needs=("x.py", "piece x"))
+        except SystemExit:
+            bad.append("add refused although the file it needs was there")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # --commits: another hooks folder, and hooks already there
+        repo = Path(tmp).resolve()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "core.hooksPath", "elsewhere"], cwd=repo, check=True)
+        try:
+            install(repo, commits=True)
+            bad.append("--commits did not refuse a repo that runs its hooks from another folder")
+        except SystemExit:
+            pass
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp).resolve()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / ".githooks").mkdir()
+        (repo / ".githooks" / "pre-merge-commit").write_text("#!/bin/sh\necho mine\n", encoding="utf-8", newline="\n")
+        (repo / ".githooks" / "post-commit").write_text("mine\n", encoding="utf-8", newline="\n")
+        (repo / ".git" / "hooks" / "post-commit").write_text("theirs\n", encoding="utf-8", newline="\n")
+        (repo / ".git" / "hooks" / "x.sample").write_text("sample\n", encoding="utf-8", newline="\n")
+        install(repo, commits=True)
+        if "mine" not in (repo / ".githooks" / "pre-merge-commit").read_text(encoding="utf-8"):
+            bad.append("--commits replaced a pre-merge-commit hook that was not the gate's")
+        if (repo / ".githooks" / "post-commit").read_text(encoding="utf-8") != "mine\n" or list((repo / ".githooks").glob("*.sample")):
+            bad.append("--commits copied over a hook already in .githooks, or copied a .sample")
+    for line in bad:
+        print("  " + line)
+    print("GATE INSTALL " + ("OK" if ok and refused and not bad else "FAILED: " + ("a hook git ran before --commits no longer runs" if not ok
+                                                                         else "a pre-commit hook of another piece was replaced" if not refused
+                                                                         else "check_gate.py or add() misbehaves")))
+    return 0 if ok and refused and not bad else 1
 
 
 if __name__ == "__main__":
