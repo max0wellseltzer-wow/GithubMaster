@@ -3,13 +3,17 @@
     SessionStart (startup), Stop hook:  python -S -B .claude/hooks/obsidian_inbox.py --hook
     python obsidian_inbox.py --selftest
 
-Stop: notes the time (.claude/state/obsidian_inbox.json), says nothing. What a session wrote before it stopped is
-then older than the mark, so only what changed between sessions (the owner, in Obsidian) is told.
+Stop: notes the time (hookkit's state folder: .git/obsidian_inbox.json in a repo), says nothing. What a session
+wrote before it stopped is then older than the mark, so only what changed between sessions (the owner, in Obsidian)
+is told. Known gap, kept for cheapness: a note the owner edits WHILE a session runs is older than that session's
+last Stop, so it is not told; the owner edits between sessions. Cost: one walk of the checkout's folders at start
+(pruned by folder name, not measured on a large Windows repo).
 SessionStart: every Markdown note changed after the mark, newest first, at most NOTES of them, one line each: the
 note, how long ago, and the code it names, as `[[wikilinks]]` or `backticked` names, each looked up with
 `graphify def <name>` (file:line). A name the graph does not hold is shown as it is; no graphify on this PC: names
 only. Then the mark moves to now. Silent when nothing changed, and on the first start (it only sets the mark).
-Folders never read: .git, .claude, .obsidian, graphify-out, node_modules, archived.
+Folders never read: .git, .claude, .obsidian, graphify-out, node_modules, archived, __pycache__. At most LOOKUPS
+`graphify def` calls a start, each with a 2-second limit.
 Standard library only (checkup's `stdlib` check): it runs as `python -S`. The helpers: loadout/kits/hookkit.py.
 """
 
@@ -29,7 +33,7 @@ import hookkit as kit  # noqa: E402
 
 STATE = "obsidian_inbox.json"
 SKIP = {".git", ".claude", ".obsidian", "graphify-out", "node_modules", "archived", "__pycache__"}
-NOTES, NAMES, CAP = 8, 3, 1200
+NOTES, NAMES, CAP, LOOKUPS = 8, 3, 1200, 6
 LINK = re.compile(r"\[\[([^\]|#]+)")
 TICK = re.compile(r"`([A-Za-z_][\w.]{2,60})(?:\(\))?`")
 
@@ -56,14 +60,16 @@ def names(text: str) -> list[str]:
 
 
 def where(top: Path, name: str, tool: str | None) -> str:
+    """`name path:line` when `graphify def` finds it (exit 0, first word `path:line`), else the name alone."""
     if not tool:
         return name
     try:
-        out = subprocess.run([tool, "def", name], cwd=top, capture_output=True, text=True, timeout=5).stdout
+        done = subprocess.run([tool, "def", name], cwd=top, capture_output=True, text=True, timeout=2)
     except (OSError, subprocess.SubprocessError):
         return name
-    first = out.splitlines()[0].split()[0] if out.strip() and not out.startswith("not found") else ""
-    return f"{name} {first}" if ":" in first else name
+    words = done.stdout.split()
+    first = words[0] if done.returncode == 0 and words else ""
+    return f"{name} {first}" if re.fullmatch(r"[^\s:]+:\d+", first) else name
 
 
 def ago(seconds: float) -> str:
@@ -80,20 +86,29 @@ def reply(ev: dict) -> dict | None:
     notes = changed(top, float(mark))
     if not notes:
         return None
-    tool = shutil.which("graphify")
+    tool, budget = shutil.which("graphify"), LOOKUPS
     lines = []
     for when, path in notes[:NOTES]:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        code = [where(top, n, tool) for n in names(text)]
+        code = []
+        for name in names(text):
+            code.append(where(top, name, tool if budget > 0 else None))
+            budget -= 1
         lines.append(f"- {path.relative_to(top).as_posix()} ({ago(now - when)} ago)"
                      + (f": names {', '.join(code)}" if code else ""))
     more = len(notes) - NOTES
-    text = ("[obsidian.inbox] notes changed since the last session (the owner, in Obsidian): read one before "
-            "asking about it\n" + "\n".join(lines) + (f"\n(+{more} more)" if more > 0 else ""))
-    return kit.context("SessionStart", text[:CAP])
+    head = ("[obsidian.inbox] notes changed since the last session (the owner, in Obsidian): read one before "
+            "asking about it")
+    kept = []
+    for line in lines:                                   # whole lines only, and the count of the rest always fits
+        if len("\n".join([head, *kept, line])) > CAP - 20:
+            break
+        kept.append(line)
+    more = len(notes) - len(kept)
+    return kit.context("SessionStart", "\n".join([head, *kept]) + (f"\n(+{more} more)" if more > 0 else ""))
 
 
 def selftest() -> int:
@@ -116,6 +131,12 @@ def selftest() -> int:
     bad += ["a skipped folder was read"] * ("hidden.md" in text)
     bad += ["a note before the mark was told"] * ("session.md" in text)
     bad += ["told twice"] * (reply(ev("SessionStart")) is not None)
+    many = top / "many"
+    many.mkdir()
+    for n in range(30):
+        (many / f"n{n:02d}.md").write_text("x" * 300, encoding="utf-8")
+    said = reply(ev("SessionStart"))["hookSpecificOutput"]["additionalContext"]
+    bad += ["over CAP, or the rest not counted"] * (len(said) > CAP or "more)" not in said.splitlines()[-1])
     bad += ["names wrong"] * (names("[[A b|alias]] [[C#h]] `x.y()` `no space ok`") != ["A b", "C", "x.y"])
     return kit.report("OBSIDIAN INBOX", bad)
 
