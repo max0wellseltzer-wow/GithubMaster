@@ -341,7 +341,7 @@ _SHELL_TAKES = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
 _WRAPPER_TAKES = {"sudo": "ugCDhpr", "doas": "uC", "nice": "n", "timeout": "sk", "xargs": "IiEeLlnPsd",
                   "env": "uC", "ionice": "cnp", "stdbuf": "", "setsid": "", "nohup": "", "command": "",
                   "builtin": "", "exec": "a", "chronic": "", "unbuffer": "", "time": "f", "watch": "nd",
-                  "busybox": "", "flock": "wEc"}
+                  "busybox": "", "flock": "wE"}
 _NAMES = ("rm", "rmdir", "unlink", "git", "env", "printenv", "cat", "head", "tail", "less", "more", "bash", "sh",
           "zsh", "dash", "eval", "find", "xargs", "declare", "typeset", "set", "export", "sudo", "python3", "python")
 _ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
@@ -476,6 +476,11 @@ def _unwrap(argv: list) -> list:
             continue
         if head not in _WRAPPER_TAKES:
             break
+        if head == "flock":                              # flock [-o] LOCK -c 'cmd': the -c text is a shell line
+            given = next((k for k, a in enumerate(argv) if a in ("-c", "--command")), None)
+            if given is not None:
+                argv = ["sh", "-c", argv[given + 1] if given + 1 < len(argv) else ""]
+                break
         i, takes, split = 1, _WRAPPER_TAKES[head], None
         while i < len(argv) and argv[i].startswith("-") and argv[i] != "-":
             flag = argv[i]
@@ -667,7 +672,8 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
         return None
     if name in ("source", ".") and rest:                 # source <(echo ...) runs what the inner command prints
         out = state["procs"].get(rest[0]) if rest[0].startswith("<(") else None
-        found += _run(out, slashes, depth + 1, None)[0] if out is not None else []
+        found += _run(out, slashes, depth + 1, None)[0] if out is not None else \
+            ([[OPAQUE]] if rest[0].startswith("<(") else [])
         found.append(argv)
         return None
     if name == "git":
@@ -841,7 +847,9 @@ def selftest() -> int:
                   "find . -name x -exec rm -rf ~ \\;", "printf '%s\\n' a b; rm -rf ~", "for d in ~; do rm -rf $d; done",
                   "bash <<'E'\nrm -rf ~\nE", "cat <<E | sh\nrm -rf ~\nE", "function f { rm -rf ~; }; f",
                   "time -p rm -rf ~", "printf '%b' '\\x72\\x6d -rf ~' | sh", "r${x}m -rf ~", "rbash -c 'rm -rf ~'",
-                  "busybox rm -rf ~", "flock /tmp/l rm -rf ~", "rm -rf ~\\", "source <(echo 'rm -rf ~')"):
+                  "busybox rm -rf ~", "flock /tmp/l rm -rf ~",
+                  "flock -c 'rm -rf ~' /tmp/x", "flock /tmp/x -c 'rm -rf ~'", "flock -o /tmp/x -c 'rm -rf ~'",
+                  "fish -c 'rm -rf ~'", "tcsh -c 'rm -rf ~'", "rm -rf '~", 'rm -rf ~; echo "unclosed', "rm -rf ~\\", "source <(echo 'rm -rf ~')"):
         bad += [f"commands({given!r}) missed rm -rf ~: {commands(given)}"] * (rm not in commands(given))
     for given, want in (("python3 - <<'E'\nprint(env)\nE\nls", [["python3", "-"], ["ls"]]),
                         ("grep -E 'a;b|c' x", [["grep", "-E", "a;b|c", "x"]]), ("env", [["env"]]),
