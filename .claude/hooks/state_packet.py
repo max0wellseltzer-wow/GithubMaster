@@ -122,7 +122,7 @@ def state(repo: Path, since: str = "") -> dict:
     out = {"at": [], "open": [], "diff": [], "done": []}
     for one in repos(repo):
         name = f"{one.name}: " if one != repo else ""
-        status = git(one, "status", "--short").splitlines()
+        status = git(one, "status", "--porcelain").splitlines()
         out["at"].append(f"{name}{git(one, 'branch', '--show-current') or '?'} at {git(one, 'log', '-1', '--format=%h %s')[:90]}")
         out["open"].append(f"{name}uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}")
         out["diff"].append(f"{name}{git(one, 'diff', '--shortstat') or 'none'}")
@@ -223,7 +223,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
     source = told.get("source")
-    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--short") for one in repos(repo))
+    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--porcelain") for one in repos(repo))
     if source in ("clear", "compact") or (source == "startup" and fresh):
         return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                        "additionalContext": saved.read_text(encoding="utf-8", errors="replace")}}
@@ -234,29 +234,45 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                      "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
     log = repo.parent / (repo.name + ".jsonl")
+    outside = Path(tempfile.gettempdir()) / "zz-packet-outside.py"       # not in the repo: kept as given
     events = [{"type": "user", "message": {"content": "Add rsi to bars.py and make the tests pass"}},
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
                                                             "input": {"file_path": str(repo / "a.py")}}]}},
               {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}},
-              {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}}]
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}},
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "  "}]}},      # a blank text never replaces what was said
+              {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+                                                            "input": {"command": f"echo hi > '{repo / 'shellwrote.py'}'"}}]}},
+              {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
+                                                            "input": {"file_path": str(outside)}}]}},
+              {"type": "system", "message": {"content": [{"type": "tool_use", "name": "Edit",      # only an assistant's tool calls count
+                                                         "input": {"file_path": str(repo / "ghost.py")}}]}}]
     log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
     reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)})
     saved = saved_at(repo)
     text = saved.read_text(encoding="utf-8") if saved and saved.is_file() else ""
-    for want in ("Add rsi to bars.py", "streak next", "a.py", "M a.py", "1 file changed"):
+    for want in ("Add rsi to bars.py", "streak next", "a.py", "M a.py", "1 file changed", "Go on from here",
+                 f"edited this session: a.py, shellwrote.py, {outside}"):
         bad += [f"the packet lacks {want!r}"] * (want not in text)
+    bad += ["a non-assistant row's tool call was counted as an edit"] * ("ghost.py" in text)
+    bad += ["the parts no longer add up to 1,470 bytes"] * (sum(PARTS.values()) != 1470)
+    cut = ends("a" * 500 + "b" * 500, 100)
+    bad += ["ends() did not keep 2/5 of its size from the end"] * (not cut.endswith(" … " + "b" * 40) or "a" * 60 not in cut)
     bad += ["the packet is in the tree"] * (any(p.name == "ghm-packet.md" for p in repo.iterdir()))
     bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
     given = lambda source: reply({"hook_event_name": "SessionStart", "cwd": str(repo), "source": source})  # noqa: E731
     bad += ["a /clear did not get the packet"] * (not given("clear"))
     bad += ["a fresh start with work in flight did not get it"] * (not given("startup"))
     bad += ["a resume was given it (its context is whole)"] * (given("resume") is not None)
+    bad += ["an event that is not SessionStart or Stop got the packet"] * (
+        reply({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "source": "clear"}) is not None)
     run("commit", "-q", "-am", "done")
     bad += ["a fresh start on a clean tree was given an old packet"] * (given("startup") is not None)
     bad += ["outside git it did something"] * (reply({"hook_event_name": "Stop", "cwd": tempfile.mkdtemp()}) is not None)
@@ -289,7 +305,7 @@ def selftest() -> int:
     for item in bad:
         print("  " + item)
     top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
-    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(top)], capture_output=True)
     shutil.move(str(repo), str(top / "one"))
     many = packet(top)
     bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (

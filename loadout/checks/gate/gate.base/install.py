@@ -15,6 +15,7 @@ Every other check piece is installed through add() below, so each one is: a scri
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -80,6 +81,17 @@ def add(repo: Path, script: Path, by: str, flags: str = "", needs: tuple = ()) -
     settings_merge.merge(repo, deny=[f"Edit({HOOKS}{script.name})", f"Write({HOOKS}{script.name})"])
 
 
+def fresh(repo: Path) -> None:
+    """A throwaway repo that keeps its OWN hooks and takes nothing else from the machine (2026-12-04: a global
+    hooksPath, init template or gpgsign failed this selftest): the machine's config is shut out, the repo's hooks stay."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    subprocess.run(["git", "init", "-q", "--template="], cwd=repo, check=True)
+    (repo / ".git" / "hooks").mkdir(exist_ok=True)       # no template, no hooks folder
+    for key, value in (("commit.gpgsign", "false"), ("core.autocrlf", "false"),
+                       ("user.name", "t"), ("user.email", "t@t")):
+        subprocess.run(["git", "config", key, value], cwd=repo, check=True)
+
+
 def selftest() -> int:
     """--commits must not stop a hook another piece gave git: the fault found 2026-11-16, when installing
     the gate after graphify silently ended the graph's rebuild."""
@@ -87,11 +99,10 @@ def selftest() -> int:
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp)
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        fresh(repo)
         (repo / ".git" / "hooks" / "post-commit").write_text("#!/bin/sh\necho ran > ran.txt\n", encoding="utf-8", newline="\n")
         (repo / ".git" / "hooks" / "post-commit").chmod(0o755)       # as a hook git runs is, on Linux and macOS
         install(repo, commits=True)
-        import os
         armed = all((repo / ".githooks" / name).is_file() and (os.name == "nt" or os.access(repo / ".githooks" / name, os.X_OK))
                     for name in ("pre-commit", "pre-merge-commit"))       # a 644 hook is skipped by git off Windows
         (repo / "a.txt").write_text("a", encoding="utf-8")
@@ -103,7 +114,7 @@ def selftest() -> int:
             ok = False
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # and it refuses to replace a pre-commit
         repo = Path(tmp)
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        fresh(repo)
         (repo / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         try:
             install(repo, commits=True)

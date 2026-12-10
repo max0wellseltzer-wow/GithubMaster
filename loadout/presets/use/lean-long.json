@@ -20,14 +20,13 @@
     "compact.indra",
     "subagents.base",
     "subagents.lean",
-    "run.lean"
+    "run.lean",
+    "budget.plan"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",
     "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
     "MAX_MCP_OUTPUT_TOKENS": "8000",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
-    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
     "ENABLE_TOOL_SEARCH": "true",
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
     "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
@@ -42,16 +41,17 @@
     "skillListingMaxDescChars": 250
   },
   "judged": {
+    "left out: CLAUDE_CODE_SUBAGENT_MODEL, CLAUDE_CODE_SUBAGENT_EFFORT": "Max, 2026-12-08: \"the subagent model is not supposed to be locked into haiku its supposed to be the best for the task at hand\" and \"nor is the subagent supposed to be locked into a effort level\": Claude picks a helper's model and effort per task",
     "skillListingMaxDescChars": "each skill's description in the listing cut to 250 characters (Claude Code default 1,536). Measured (haiku, one-turn start, GithubMaster): 2026-11-27, 87 skills: 36,296 -> 24,913 tokens; 2026-11-30 rebuilt master, 67 skills: 13,237 -> 11,836. 150 and 80 saved nothing more. skillOverrides does not reach account-synced plugin skills",
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
-    "CLAUDE_CODE_SUBAGENT_EFFORT": "subagents do reading (step 3), not judgment",
     "outputStyle": "shorter replies; corrections and error output keep their full length",
     "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more). With nobody pausing the 5-minute cache is cheaper (ticket 17: -40% against bare, this one -33%): that is lean-short; ticket 25: on the long task lean-short is 27% cheaper ($0.563-0.580 against $0.715-0.872), but on a cloud session with a person or long waits in it 5m would have cost 17% more (22 of 468 calls after a 5-minute gap): those stay on 1h",
     "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
     "skillListingBudgetFraction": "0.001: almost no skill listing; the librarian finds skills. Not 0: Claude Code 2.1.332 refuses a settings file holding 0 and drops all of it (found 2026-11-29: Concise, the 1h cache and the rest never applied)",
     "subagents.lean": "a helper's start is its tool list: lean-reader 5/5 right at a median 3,515 units against general-purpose 22,708 (-85%, 5 v 5, haiku, 2026-11-25)",
-    "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
+    "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)",
+    "budget.plan": "silent under 70% of Max's plan window, then one line a level (70, 85, 95%): the week was spent unseen on 2026-11-25 and stood at 86-99% on 2026-12-02/03 while sessions worked on (ticket 36). Not measurable on the bench: it acts only where the bench must not run"
   },
   "workflow": [
     "PRESET lean-long (whole; slower is allowed, more usage is not)",

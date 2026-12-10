@@ -252,8 +252,8 @@ def selftest() -> int:
             if guard({"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / TYPES)}}) != 2:
                 problems.append("an edit of the types file was not refused with exit 2")
         subprocess.run(["git", "init", "-q"], cwd=ROOT, check=True)
-        subprocess.run(["git", "add", "-A"], cwd=ROOT, check=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"], cwd=ROOT, check=True, capture_output=True)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"], cwd=ROOT, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "commit", "-qm", "t"], cwd=ROOT, check=True, capture_output=True)
         if edited() != []:
             problems.append("edited() named a note that was not changed")
         (ROOT / first).write_text("changed\n", encoding="utf-8")
