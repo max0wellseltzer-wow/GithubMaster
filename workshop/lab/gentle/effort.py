@@ -6,5 +6,8 @@ BET = ("Low effort thinks less at each step and the job still passes, so it cost
        "take more turns on a job this small.")
 MEANS = "Match how hard each step is thought to how hard the step is; a small job does not need the top setting."
 
-ARMS = {f"{level} effort": {"settings": {"effortLevel": level}} for level in ("high", "medium", "low")}
+# `effortLevel` takes low to xhigh. Set to "max" it ran like the default (2026-12-10: 640 thinking tokens, between
+# medium and high), so max goes in through CLAUDE_CODE_EFFORT_LEVEL, which the docs say takes every level.
+ARMS = {"max effort": {"env": {"CLAUDE_CODE_EFFORT_LEVEL": "max"}},
+        **{f"{level} effort": {"settings": {"effortLevel": level}} for level in ("xhigh", "high", "medium", "low")}}
 URGENT, GENTLE = "high effort", "low effort"

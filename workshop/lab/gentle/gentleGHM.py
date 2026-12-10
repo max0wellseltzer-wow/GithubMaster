@@ -160,10 +160,12 @@ def measure(name: str, runs: int, model_name: str, only: list | None = None) -> 
         task.lay(folder)
         dials = module.ARMS[arm]
         if "sittings" in dials:
-            parts = [bench.exam_ask(folder, task.FIRST, model_name, build=True, persist=True)]
+            parts = [bench.exam_ask(folder, task.FIRST, model_name, build=True, persist=True,
+                                    settings=dials.get("settings"), env=dials.get("env"))]
             if parts[0].get("session"):
                 time.sleep(dials["sittings"])
-                parts.append(bench.exam_ask(folder, task.SECOND, model_name, build=True, session=parts[0]["session"]))
+                parts.append(bench.exam_ask(folder, task.SECOND, model_name, build=True, session=parts[0]["session"],
+                                            settings=dials.get("settings"), env=dials.get("env")))
                 bench.forget_session(parts[0]["session"])
         else:
             parts = [bench.exam_ask(folder, dials.get("says", "") + task.ASK, model_name, build=True,

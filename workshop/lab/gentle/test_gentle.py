@@ -2,7 +2,8 @@
 launcher. What is covered: the selftest; one model twice gives the same numbers; the verdict three ways (LESS,
 SAME as noise, MORE) and without runs; kept readings read back, and NOT MEASURED without them; `live` keeps the
 arms it did not run; the repair job fails as laid, passes when mended, fails when the seen test is edited; the
-read-cap hook cuts a limit, keeps a smaller one, and says nothing on input it cannot read; unknown names exit 2."""
+read-cap hook cuts a limit, keeps a smaller one, and says nothing on input it cannot read; unknown names exit 2;
+the burst tool writes every edit and runs the command, and writes nothing when one block does not match once."""
 import json
 import subprocess
 import sys
@@ -70,9 +71,9 @@ def pretend(price):
 def test_live_readings_are_kept_and_read_back(tmp_path, monkeypatch):
     monkeypatch.setattr(gentleGHM, "READINGS", tmp_path / "readings.json")
     assert gentleGHM.result("effort")[1]["verdict"] == "NOT MEASURED"
-    monkeypatch.setattr(gentleGHM.bench, "exam_ask", pretend(lambda dials: {"high": 0.004, "medium": 0.003, "low": 0.002}[dials["settings"]["effortLevel"]]))
+    monkeypatch.setattr(gentleGHM.bench, "exam_ask", pretend(lambda dials: {"max": 0.006, "xhigh": 0.005, "high": 0.004, "medium": 0.003, "low": 0.002}[dials["settings"]["effortLevel"]]))
     kept = gentleGHM.measure("effort", 3, "stand-in")
-    assert {arm: len(rows) for arm, rows in kept["arms"].items()} == {"high effort": 3, "medium effort": 3, "low effort": 3}
+    assert {arm: len(rows) for arm, rows in kept["arms"].items()} == dict.fromkeys(gentleGHM.load("effort").ARMS, 3)
     module, got = gentleGHM.result("effort")
     assert (got["urgent"], got["gentle"], got["verdict"]) == (4.0, 2.0, "LESS")
     assert "passed 0 of 3" in gentleGHM.page("effort", module, got)       # the stand-in mends nothing
@@ -120,3 +121,32 @@ def test_the_read_cap_hook_on_bad_input():
 def test_unknown_names(capsys):
     assert gentleGHM.main(["nothing"]) == 2 and gentleGHM.main(["live", "wald"]) == 2
     assert "there are: sip" in capsys.readouterr().out
+
+
+def burst(folder, blocks, *command):
+    return subprocess.run([sys.executable, "-B", str(HERE / "burst.py"), *command], cwd=folder, input=blocks,
+                          capture_output=True, text=True)
+
+
+def test_the_burst_tool(tmp_path):
+    (tmp_path / "a.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("left\n", encoding="utf-8")
+    block = "{}\n<<<<<<< SEARCH\n{}\n=======\n{}\n>>>>>>> REPLACE\n"
+    done = burst(tmp_path, block.format("a.txt", "two", "2") + block.format("", "three", "3\n4") + block.format("b.txt", "left", "right"),
+                 f'"{sys.executable}" -c "print(open(\'a.txt\').read().split())"')
+    assert done.returncode == 0 and "3 edits written to 2 files" in done.stdout and "['one', '2', '3', '4']" in done.stdout
+    assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "right\n"
+
+
+@pytest.mark.parametrize("blocks, said", [
+    ("a.txt\n<<<<<<< SEARCH\none\n=======\n1\n>>>>>>> REPLACE\na.txt\n<<<<<<< SEARCH\nnine\n=======\n9\n>>>>>>> REPLACE\n", "block 2 (a.txt): its text is there 0 times"),
+    ("a.txt\n<<<<<<< SEARCH\no\n=======\n0\n>>>>>>> REPLACE\n", "there 2 times"),
+    ("<<<<<<< SEARCH\none\n=======\n1\n>>>>>>> REPLACE\n", "no file named"),
+    ("a.txt\n<<<<<<< SEARCH\none\n=======\n1\n", "not closed"),
+    ("gone.txt\n<<<<<<< SEARCH\none\n=======\n1\n>>>>>>> REPLACE\n", "nothing written"),
+])
+def test_the_burst_tool_writes_nothing_on_a_bad_block(tmp_path, blocks, said):
+    (tmp_path / "a.txt").write_text("one\ntwo\n", encoding="utf-8")
+    done = burst(tmp_path, blocks, "echo ran")
+    assert done.returncode == 2 and said in done.stdout and "ran" not in done.stdout.replace("ran over", "")
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "one\ntwo\n"

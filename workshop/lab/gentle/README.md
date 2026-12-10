@@ -37,15 +37,18 @@ gentle way. Where a run has chance in it, the verdict is called by the bench's e
 | 7 | `cliff` | price model | spacing | a step every 10 s against one past the cache window (arithmetic on the price list) |
 | 8 | `stride` | step size | stride | a long stride against a short one, on clean and on noisy ground |
 | 9 | `rest` | replay of this repo's git history | spacing | check at every commit against check once the file has rested |
-| 10 | `effort` | live: launch setting | intensity | `effortLevel` high against low |
-| 11 | `pause` | live: hook, and two sittings | spacing | no pause against a pause before every tool call; one go against two sittings 1 min, 6 min, 65 min apart |
-| 12 | `cap` | live: hook and environment | width | reads as it likes against 40 lines a read |
-| 13 | `breath` | live: words | stride | told to hurry against given the breath card (`breath.md`) |
+| 10 | `effort` | live: launch setting | intensity | Claude Code's own effort setting, all five levels; high against low is the pair judged |
+| 11 | `pause` | live: hook, and two sittings | spacing | no pause against a pause before every tool call; one go against two sittings 1 min, 6 min, 65 min apart, and the same with a 5-minute cache |
+| 12 | `cap` | live: hook and environment | width | reads as it likes against 40 lines a read and 2,000 characters a command |
+| 13 | `breath` | live: words, and a tool | stride | told to hurry against given the breath card (`breath.md`); also plain, the first card, burst by words, and the burst tool (`burst.py`: several edits and one command in a single call) |
 
 Models 10 to 13 run real Claude Code sessions through the bench's own launcher (`benchGHM.exam_ask`) on one
 small repair job (`ledger_task.py`: a 160-line module with three faults, a test the session sees and one it
 does not). A session on haiku costs about a third of a cent. Their readings are kept in `readings.json` with the
 day and the model; a reading is of that job on that model and expires when either changes (article 8).
+
+`DIALS.md` lists every dial that was found, which of them a hook can turn (none of the ones that change how hard
+a session thinks), and which were measured here.
 
 ## Play with it
 
