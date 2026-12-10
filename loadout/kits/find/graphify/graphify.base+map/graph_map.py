@@ -53,14 +53,14 @@ CAP = int(os.environ.get("GHM_MAP_CAP") or 900)
 NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
-ASK = ("`graphify query \"<words>\" --budget 600`, `graphify explain <name>`, `graphify affected <name>` (what a "
-       "change would touch). These commands are all it takes: do not load the graphify skill to ask the graph (52 KB, "
-       "then carried in every request; it is for building a graph from new material).")
-INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). Before you create a file, "
-         "a function or a class, find it below or ask: " + ASK + " Extend what exists. Do not build a second one.")
-AGAIN = ("The map of what already exists is printed when a session starts, and after a clear or a compaction: not "
-         "again when a session is resumed. Before you create a file, a function or a class, ask the graph: "
-         + ASK + " Extend what exists. Do not build a second one.")
+ASK = ("Find code through the graph, one Bash call, before grep or opening files: `graphify def <name>` (where), "
+       "`graphify callers <name>` (who calls it), `graphify outline <file>`, `graphify affected <name>` (what a "
+       "change touches), `graphify query \"<words>\" --budget 600` (fuzzy). Grep only what the graph misses. No "
+       "graphify skill needed (52 KB in every request).")
+INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). " + ASK + " Before you create "
+         "a file, a function or a class, find it below or ask. Extend what exists. Do not build a second one.")
+AGAIN = ("The map is printed at start and after a clear or a compaction, not on resume. " + ASK + " Before you "
+         "create a file, a function or a class, ask the graph. Extend what exists. Do not build a second one.")
 
 
 def about() -> list:
