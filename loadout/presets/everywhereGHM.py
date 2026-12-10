@@ -186,7 +186,8 @@ def strip_old(folder: Path, old: str) -> str:
             return False
         for hook in group.get("hooks", []) if isinstance(group.get("hooks"), list) else []:
             line = str(hook.get("command", "") if isinstance(hook, dict) else "").replace("\\", "/")
-            named = line.split(".claude/hooks/", 1)[1].split()[0].strip('"\'') if ".claude/hooks/" in line else ""
+            rest = line.split(".claude/hooks/", 1)[1].split() if ".claude/hooks/" in line else []
+            named = rest[0].strip('"\'') if rest else ""
             if named in scripts or "githubmaster" in line.lower() or "GHM.py" in line:
                 return True
         return False
