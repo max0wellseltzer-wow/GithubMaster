@@ -231,7 +231,7 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     return said
 
 
-def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
+def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) -> list[str]:
     """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
     cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
     hooks, deny rules, limits and settings into .claude/settings.local.json (what is already there wins), hook
@@ -256,7 +256,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
-        said = [line for line in apply(name, stage, root) if not line.startswith("outside")]
+        said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
         from doctorGHM import hook_keys, prune                      # one key for a hook: event, matcher, script by name
@@ -316,7 +316,7 @@ def apply_local(name: str, repo: Path, root: Path = G) -> list[str]:
         # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
         # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
         # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
-        for piece in presets()[name]["pieces"]:
+        for piece in (p for p in presets()[name]["pieces"] if p.split()[0] not in without):
             for source in sorted(settings_merge.find_piece(piece.split()[0], root).glob("*.py")):
                 old = repo / ".claude" / "hooks" / source.name
                 if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():

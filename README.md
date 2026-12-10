@@ -21,6 +21,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | You want | Run |
 |---|---|
 | a folder set up, one question at a time | `ghm init` |
+| the brief to fill in before each task (short prompts cost the most in the 2026-10-31 usage atlas) | `ghm brief` |
 | whether a workspace's pieces work | `ghm doctor <folder>` |
 | a stack on a workspace, or its update | `ghm apply <folder> [<stack>]` |
 | the programs the pieces run, installed | `ghm ready <folder> --install-tools` |
@@ -59,6 +60,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 
 | Stack | Pick it when |
 |---|---|
+| `frugal` | the default, and the one `ghm init` recommends: few pieces, each aimed at a measured cost. The graph asked first from the shell, memory notes and an Obsidian vault so nothing is explained twice, one goal per session, a resume note, unused plugins and tools off. Text is added to a prompt only when it sets a goal; nothing sends a session back |
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
 | `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
@@ -197,7 +199,8 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 |---|---|---|
 | one session, one repo, everyday work | `solo-recall` | cheapest whole setup: cards before files, filtered output, capped reads |
 | long, context-heavy work; time cheap, usage not | `lean-long` | solo-recall plus tests cut to their evidence, /clear resumes from a packet |
-| the default (Max, 2026-11-29): everyday work, quality tripled at lean-long's usage | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
+| the default (Max, 2026-12-10): every folder on a PC, through `everywhereGHM.py on` | `frugal` | the frugal stack with lean-long's limits (not its git-instructions cut); nothing sends a session back for another reply. A folder on sure-quality is moved to it at its next session start |
+| everyday work where the checkers are worth their extra replies (the default 2026-11-29 to 2026-12-10) | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
 | long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
 | long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |

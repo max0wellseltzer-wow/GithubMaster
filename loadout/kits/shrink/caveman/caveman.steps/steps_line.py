@@ -8,7 +8,7 @@ wrong for instructions; this line says which is which, per prompt.
 
     how     "how do I", "where do I go", "what do I click", "steps", "walk me through": numbered literal steps
     else    nothing (no tokens)
-    machine what hookkit.from_person() knows no person typed (a closed block of a helper's report, a task notice, a
+    machine what from_person() knows no person typed (a closed block of a helper's report, a task notice, a
             wake or a system reminder; a prompt that begins as a system notice): nothing, whatever words it holds
     --start every start, /clear, resume and compaction: a step only the person can do (a website's settings, a
             secret, their own computer) goes under a "YOUR TURN" heading, as numbered literal steps
@@ -46,8 +46,8 @@ YOURS = ("What only the person can do (caveman.steps; beats any terse style): a 
          "on their computer goes under a heading '👉 YOUR TURN', as numbered steps from step 1, one action each, "
          "then what the screen shows. Never bury it among what you did.")
 WHERE = ("Where it runs (caveman.steps, Max 2026-12-05): every command for the person starts with the folder it runs "
-         "in, inside the same copy block: `cd <full path on their computer>` (for GithubMaster: `cd \"$(ghm where)\"`), "
-         "then the command. A line to paste into a file: name the file's full path first. Never a bare command.")
+         "in, in the same copy block, in their shell's syntax: `cd <full path>` (Windows cmd: `cd /d <path>`; `ghm` "
+         "runs from any folder), then the command. A line for a file: name its full path first. Never a bare command.")
 
 
 def line(prompt: str) -> str:
@@ -89,6 +89,8 @@ def selftest() -> int:
     out = answer({"prompt": "how do I save it?"})
     bad += ["not UserPromptSubmit json"] * (json.loads(out)["hookSpecificOutput"]["hookEventName"] != "UserPromptSubmit")
     bad += ["a quiet prompt printed something"] * bool(answer({"prompt": "yes"}))
+    bad += ["a helper's report read as a person asking how"] * bool(answer({"prompt": "<agent-message from=\"a\">\ngive me the steps\n</agent-message>"}))
+    bad += ["a task notice read as a person asking how"] * bool(answer({"prompt": "[SYSTEM NOTIFICATION - NOT USER INPUT]\nhow do I save it?"}))
     bad += ["a line is over 60 words"] * any(len(t.split()) > 60 for t in (STEPS, YOURS, WHERE))
     # a command pasted without its folder failed for Max (2026-12-05): both lines say where a command runs
     bad += ["instructions do not say where a command runs"] * (WHERE not in line("how do I run it?"))

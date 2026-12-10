@@ -1,0 +1,11 @@
+# command: ghm brief
+1. /clear              one task per session: start each task fresh
+2. /effort medium      or high for a bug hunt, a design, a change across files. Set it now, never mid-task
+3. Paste and fill in:
+
+Goal: <one sentence: what should be different when this is done>
+Done when: <the check that proves it: a test, a command and its output, a file>
+Where: <the files or folder, if you know them; else "find it with the graph">
+Don't: <what not to touch, change or try>
+Then: <commit and push | open a draft PR | only tell me>
+[exit 0]
