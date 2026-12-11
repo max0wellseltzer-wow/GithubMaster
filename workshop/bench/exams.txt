@@ -1336,3 +1336,5 @@
 2026-12-05T10:22 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 515,895 tokens | 40 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where~index.defs
 2026-12-05T10:23 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 405,744 tokens | 42 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where
 2026-12-05T10:24 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 455,322 tokens | 37 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm x-defs-where~index.defs
+2026-12-10T23:13 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 809,538 tokens | 444 s | $0.40 | wide-exam.toml 9447a9c52134 | arm lean-long
+2026-12-10T23:22 | /home/user/GithubMaster | sonnet | 0/1 right | 0 no key | 0 no answer | 762,820 tokens | 274 s | $0.32 | wide-exam.toml 9447a9c52134 | arm soup-brace
