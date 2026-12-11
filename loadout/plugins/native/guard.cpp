@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <sstream>
 
 using kit::Json;
 
@@ -32,7 +33,12 @@ GHM_HOOK(mainpush_refuse) {
         bool split = false;
         for (const std::string& attempt : {part, cut, part + "\"", part + "'", cut + "\"", cut + "'"})
             if ((split = kit::shsplit(attempt, w))) break;
-        if (!split || w.empty() || w[0] != "git") continue;
+        if (!split) {                                    // _tokens' last resort: text.split()
+            w.clear();
+            std::istringstream words(part);
+            for (std::string word; words >> word;) w.push_back(word);
+        }
+        if (w.empty() || w[0] != "git") continue;
         size_t i = 1;
         std::string where;
         while (i < w.size() && !w[i].empty() && w[i][0] == '-') {
@@ -123,17 +129,19 @@ std::string anycase(const std::string& word) {
     return out;
 }
 
-// secrets_write.py KINDS, in the same order.
+// secrets_write.py KINDS, in the same order. Only whether a kind is present matters, so Python's {n,} is {n} here:
+// same answer, and std::regex (which recurses once per character matched) never walks a 1 MB token and overflows.
+// [A-Z ]* between BEGIN and PRIVATE is capped at 64 for the same reason (real key headers are under 20).
 const std::vector<std::pair<const char*, std::regex>>& secret_kinds() {
     static const std::vector<std::pair<const char*, std::regex>> kinds = {
-        {"private key", std::regex("-----BEGIN [A-Z ]*PRIVATE KEY-----")},
+        {"private key", std::regex("-----BEGIN [A-Z ]{0,64}PRIVATE KEY-----")},
         {"AWS access key", std::regex("AKIA(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}")},
-        {"GitHub token", std::regex("(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}")},
-        {"Slack token", std::regex("xox[baprs]-[A-Za-z0-9-]{10,}")},
-        {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10,}")},
-        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32,}")},
+        {"GitHub token", std::regex("(?:ghp_|gho_)[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}")},
+        {"Slack token", std::regex("xox[baprs]-[A-Za-z0-9-]{10}")},
+        {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10}")},
+        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32}")},
         {"Google API key", std::regex("AIza[0-9A-Za-z_-]{35}")},
-        {"Stripe live key", std::regex("(?:sk|rk)_live_[0-9A-Za-z]{24,}")},
+        {"Stripe live key", std::regex("(?:sk|rk)_live_[0-9A-Za-z]{24}")},
         {"password in a URL", std::regex(
             std::string(R"(\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'"]+):)") +
             R"((?!\1@)(?![A-Z0-9_-]+@))" +
@@ -144,11 +152,26 @@ const std::vector<std::pair<const char*, std::regex>>& secret_kinds() {
     return kinds;
 }
 
+// The URL pattern's open classes still recurse per character, so a long text is searched in 4 KB windows that
+// overlap by 512 bytes (every secret's witness is far shorter) and start after a space where one is near.
+bool found_in(const std::string& text, const std::regex& pattern) {
+    const size_t window = 4096, overlap = 512;
+    if (text.size() <= window) return std::regex_search(text, pattern);
+    for (size_t start = 0; start < text.size();) {
+        if (std::regex_search(text.substr(start, window), pattern)) return true;
+        if (start + window >= text.size()) break;
+        size_t next = start + window - overlap;
+        size_t space = text.find_first_of(" \t\r\n", next);
+        start = space != std::string::npos && space < next + 256 ? space + 1 : next;   // keeps >= 256 bytes of overlap
+    }
+    return false;
+}
+
 std::string secret_kind(const std::string& text) {
     std::string bare;
     for (char c : text) if (c != '"' && c != '\'') bare += c;
     for (auto& [name, pattern] : secret_kinds())
-        if (std::regex_search(text, pattern) || std::regex_search(bare, pattern)) return name;
+        if (found_in(text, pattern) || found_in(bare, pattern)) return name;
     return "";
 }
 }  // namespace
