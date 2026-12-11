@@ -258,6 +258,16 @@ def status(top: Path) -> int:
 
 
 def selftest() -> int:
+    """Run with GHM_SAVE unset: one the shell set (=off for a bench exam, 2026-12-11) made every line fail."""
+    held = os.environ.pop("GHM_SAVE", None)
+    try:
+        return _selftest()
+    finally:
+        if held is not None:
+            os.environ["GHM_SAVE"] = held
+
+
+def _selftest() -> int:
     import shutil
     import tempfile
     top, bad = kit.sandbox(), []

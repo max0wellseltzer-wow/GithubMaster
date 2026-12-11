@@ -113,6 +113,15 @@ def report(rows: list[dict]) -> None:
           f"total {fb} find bytes, {gb} grep bytes")
 
 
+def taken_away(answer: str) -> bool:
+    """git still holds the answer, but it is not on disk: a copy that took the folder away (the bench's exam arms
+    delete .claude/ before a preset goes on, so q09's .claude/skills/ answer was \"missing\" in every arm and
+    sent every sure-quality turn back 8 times, 2026-12-11). A file git no longer holds is a stale question."""
+    done = subprocess.run(["git", "-C", str(REPO), "ls-files", "--deleted", "--", answer],
+                          capture_output=True, text=True, timeout=60)
+    return done.returncode == 0 and bool(done.stdout.strip())
+
+
 def selftest() -> int:
     bad = []
     if len(QUESTIONS) != 10:
@@ -123,7 +132,7 @@ def selftest() -> int:
     for qid, _question, words, answer in QUESTIONS:
         if not words.strip():
             bad.append(f"{qid}: no words")
-        if not (REPO / answer).is_file():
+        if not (REPO / answer).is_file() and not taken_away(answer):
             bad.append(f"{qid}: answer file missing in the repo: {answer}")
     # the matcher: 1 only when the path (or the name) is really in the output
     if recalled("x ./a/b/c.py y", "a/b/c.py") != (1, 1):
