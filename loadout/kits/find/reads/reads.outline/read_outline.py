@@ -16,7 +16,12 @@ FAT files (22-mine.md, from Max's skills forward-line-length-first and decision-
 BIG lines can still be heavy when its lines are long (a JSONL log, a TSV, a table-row Markdown file: 23 lines in
 14 KB). Over FAT bytes (GHM_OUTLINE_BYTES, default 16000) such a file is answered with its byte map instead: the
 lines cut into blocks of about BLOCK bytes, each with its line range, its bytes and how it starts. The outline by
-headings is used when it has 3 marks or more. A file over BIG lines with no outline still passes, as before.
+headings is used when it has 3 marks or more. A file over BIG lines with no outline passes, unless it is HUGE.
+
+HUGE files (merged from Forge's bigread, 2026-12-10): a text file over HUGE bytes (GHM_OUTLINE_HUGE_KB, default 200)
+that has no outline and no byte map (one minified line, a JSON blob, a .log, any type, even over 20 MB) is refused
+with no map: read a part with offset and limit, or Grep it. A binary file (a NUL in its first 4 KB) passes.
+A relative file_path is read from the event's cwd.
 """
 
 import ast
@@ -29,6 +34,7 @@ from pathlib import Path
 BIG = int(os.environ.get("GHM_OUTLINE_LINES") or 400)
 CAP = 120                                                    # outline lines at most
 FAT = int(os.environ.get("GHM_OUTLINE_BYTES") or 16000)
+HUGE = int(os.environ.get("GHM_OUTLINE_HUGE_KB") or 200) * 1024   # past this, a whole read is refused even with no outline
 BLOCK = 2000                                                 # bytes per block of a byte map, at least
 TEXT = {".json", ".jsonl", ".tsv", ".csv", ".py", ".md", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java", ".kt", ".cs", ".rb", ".php", ".c", ".h",
         ".cpp", ".hpp", ".swift", ".scala", ".sh", ".ps1", ".toml", ".yaml", ".yml", ".txt", ".rst"}
@@ -76,17 +82,42 @@ def byte_map(text: str) -> list[str]:
     return out
 
 
+def texty(path: Path) -> bool:
+    """A file that reads as text: no NUL byte in its first 4 KB (an image or archive the Read tool shows its own way)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(4096)
+        return head[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\0" not in head   # UTF-16 text holds NULs
+    except OSError:
+        return False
+
+
+def whole(path: Path, size: int, lines: int = 0) -> dict:
+    how = ("search it with Grep, or take a slice in the shell (head -c 4000)" if lines == 1
+           else "read a part with offset and limit, or search it with Grep")
+    why = (f"[read.outline: {path.name} is {size // 1024} KB with no outline to read it by; a whole read stays in the context "
+           f"for every later turn. Instead, {how}.]")
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                   "permissionDecisionReason": why}}
+
+
 def reply(told: dict) -> dict | None:
     ask = told.get("tool_input") or {}
     if told.get("tool_name") != "Read" or ask.get("offset") or ask.get("limit") or ask.get("pages"):
         return None
     path = Path(str(ask.get("file_path") or ""))
-    if path.suffix.lower() not in TEXT or not path.is_file() or path.stat().st_size > 20_000_000:
+    path = path if path.is_absolute() else Path(str(told.get("cwd") or ".")) / path
+    if not path.is_file():
         return None
+    size = path.stat().st_size
+    if path.suffix.lower() not in TEXT or size > 20_000_000:
+        return whole(path, size) if size > HUGE and texty(path) else None
     try:
         text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError:
         return None
+    except UnicodeDecodeError:                           # latin-1 or UTF-16 text: no outline, but HUGE still holds
+        return whole(path, size) if size > HUGE and texty(path) else None
     count, size = text.count("\n") + 1, len(text.encode())
     if count <= BIG and size <= FAT:
         return None
@@ -94,7 +125,7 @@ def reply(told: dict) -> dict | None:
     if len(marks) < 3 and count <= BIG and count > 1:
         marks = byte_map(text)                               # few lines, many bytes: map the bytes
     if len(marks) < 3:
-        return None
+        return whole(path, size, count) if size > HUGE else None    # one huge line (minified, a JSON blob): nothing to map
     shown = marks[:CAP] + ([f"... {len(marks) - CAP} more"] if len(marks) > CAP else [])
     why = (f"[read.outline: {path.name} has {count} lines, {size} bytes; a whole read stays in the context for every later turn. "
            f"Its outline is below: Read again with offset and limit for the lines you need (offset 1, limit {count} "
@@ -140,6 +171,19 @@ def selftest() -> int:
     one = tmp / "one.json"
     one.write_text('{"k": "' + "y" * 30000 + '"}', encoding="utf-8")
     bad += ["a one-line file was refused (it cannot be read by range)"] * (reply({"tool_name": "Read", "tool_input": {"file_path": str(one)}}) is not None)
+    huge = tmp / "huge.json"
+    huge.write_text('{"k": "' + "y" * 300_000 + '"}', encoding="utf-8")
+    said = (reply({"tool_name": "Read", "tool_input": {"file_path": str(huge)}}) or {}).get("hookSpecificOutput", {})
+    bad += ["a 300 KB one-line file passed whole, or was told to use offset"] * (
+        said.get("permissionDecision") != "deny" or "head -c" not in said.get("permissionDecisionReason", ""))
+    log = tmp / "app.log"
+    log.write_text("same line\n" * 40_000, encoding="utf-8")
+    bad += ["a 400 KB .log of no outline passed whole"] * (reply({"tool_name": "Read", "tool_input": {"file_path": "app.log"},
+                                                                  "cwd": str(tmp)}) is None)
+    blob = tmp / "pic.bin"
+    blob.write_bytes(b"\0" * 300_000)
+    bad += ["a binary file was refused"] * (reply({"tool_name": "Read", "tool_input": {"file_path": str(blob)}}) is not None)
+    bad += ["a huge read with a limit was refused"] * (reply({"tool_name": "Read", "tool_input": {"file_path": str(log), "limit": 5}}) is not None)
     for item in bad:
         print("  " + item)
     print("READ OUTLINE FAILED" if bad else f"READ OUTLINE OK ({len(big.read_text().encode())} bytes -> {len(why.encode())})")

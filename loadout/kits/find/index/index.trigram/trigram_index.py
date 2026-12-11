@@ -39,6 +39,11 @@ def trigrams(text: str) -> set:
     return {t for t in (text[i:i + 3] for i in range(len(text) - 2)) if " " not in t}
 
 
+def real(repo: Path, rel: str) -> Path:
+    """The file on disk for a utf-8 path git printed: 2026-12-04, where the file-system encoding is ASCII (LC_ALL=C) the str itself cannot be opened."""
+    return repo / os.fsdecode(rel.encode("utf-8"))
+
+
 def build(repo: Path) -> tuple:
     """Index the repo; returns (files indexed, the index file)."""
     repo = Path(repo).resolve()
@@ -48,9 +53,9 @@ def build(repo: Path) -> tuple:
     paths, held = [], {}
     for rel in filter(None, listed.stdout.decode("utf-8", "replace").split("\0")):
         try:
-            if (repo / rel).is_symlink() or (repo / rel).stat().st_size > CAP:
+            if real(repo, rel).is_symlink() or real(repo, rel).stat().st_size > CAP:
                 continue
-            data = (repo / rel).read_bytes()
+            data = real(repo, rel).read_bytes()
         except OSError:                                      # deleted, or a folder git tracks as one entry
             continue
         if b"\0" in data:                                    # not text
@@ -89,7 +94,7 @@ def find(repo: Path, words: list, top: int = 10) -> list:
         for i in maybe:
             if i not in texts:
                 try:
-                    texts[i] = flat((repo / path(i)).read_bytes().decode("utf-8", "ignore"))
+                    texts[i] = flat(real(repo, path(i)).read_bytes().decode("utf-8", "ignore"))
                 except OSError:
                     texts[i] = ""
             held[i] += (word in texts[i]) * (1 + 1 / ((len(words) + 1) * len(maybe)))    # a whole point a word; the rarer word breaks ties

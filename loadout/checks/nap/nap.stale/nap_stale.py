@@ -55,6 +55,7 @@ def stale(top: Path, days: int, folder: str = "cards", now: float | None = None)
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     import tempfile
     top = Path(tempfile.mkdtemp())
     env_old = dict(os.environ, GIT_AUTHOR_DATE="2000-01-01T00:00:00", GIT_COMMITTER_DATE="2000-01-01T00:00:00")

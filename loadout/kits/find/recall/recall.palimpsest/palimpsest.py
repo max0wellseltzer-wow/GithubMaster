@@ -56,6 +56,8 @@ def main(argv: list) -> int:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     import contextlib
     import io
     import tempfile

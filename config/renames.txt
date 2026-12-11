@@ -1,4 +1,4 @@
-# Names freeze: the renames, moves and deletes Max has agreed to. Only Max adds a line here.
+# Names freeze: the renames, moves and deletes Max has agreed to. A session may add a line once Max has said yes to that exact change in the conversation.
 # A tracked path under loadout/, workshop/ or .claude/ cannot be moved, renamed or deleted
 # (git mv, mv, rm -r, git rm) unless the exact pair is listed, and a commit that stages such a
 # rename or delete fails its check unless it is listed. Paths are repo-relative, with forward slashes.
@@ -19,3 +19,9 @@ workshop/bench/surface/06-plan-lean.txt -> (deleted)
 workshop/bench/surface/10-apply-lean.txt -> workshop/bench/surface/10-apply-stack.txt
 workshop/bench/surface/10-apply-lean.txt -> (deleted)
 loadout/kits/find/index/index.stale/stale.py -> loadout/kits/find/index/index.stale/index_stale.py
+# 2026-12-04, Max (session vibrant-ride): "You add both lines" (merge two duplicate skills)
+loadout/skills/forge/skill-bet/skill-bet.card -> (deleted)
+loadout/skills/vault/stale-sweep/stale-sweep.report -> (deleted)
+# 2026-12-10, Max (session festive-maxwell): "Yes, add both" (junk.sweep never reached master; native Read deny covers Grep/Glob)
+loadout/guards/junk/junk.sweep/install.py -> (deleted)
+loadout/guards/junk/junk.sweep/junk_sweep.py -> (deleted)

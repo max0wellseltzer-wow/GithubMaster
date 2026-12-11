@@ -33,7 +33,7 @@ def code_names(note_text: str) -> list:
     return found
 
 
-def defined_names(repo: Path) -> set:
+def repo_defined_names(repo: Path) -> set:
     names = set()
     for top, dirs, files in os.walk(repo):
         dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
@@ -46,7 +46,7 @@ def defined_names(repo: Path) -> set:
 
 def missing_names(repo: Path, notes: Path) -> list:
     """(note file name, line number, name) for each code name in the notes that no def or class gives."""
-    have = defined_names(repo)
+    have = repo_defined_names(repo)
     out = []
     for note in sorted(notes.glob("*.md")):
         for number, name in code_names(note.read_text(encoding="utf-8", errors="replace")):

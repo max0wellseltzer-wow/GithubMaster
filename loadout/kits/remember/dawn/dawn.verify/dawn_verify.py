@@ -66,6 +66,8 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_HANDOFF_DIR", None)   # the machine's own folder is not the sandbox's
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     import tempfile
     bad, top = [], Path(tempfile.mkdtemp())
     subprocess.run(["git", "init", "-q", str(top)], check=False)

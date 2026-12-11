@@ -57,6 +57,7 @@ def check(top: Path) -> list[str]:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     top = Path(tempfile.mkdtemp(prefix="delta-"))
     run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=top, capture_output=True)
     run("init", "-q")

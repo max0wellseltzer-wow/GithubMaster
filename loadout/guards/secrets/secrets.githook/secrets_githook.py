@@ -7,7 +7,7 @@ secrets.write reads what a Claude Code session is about to write; text typed or 
 met no guard. Here the lines being added to the commit (`git diff --cached -U0`, added lines only: taking a secret OUT of
 a file is never refused) go through secrets_write.py's own `kind`: one list of patterns, nothing copied. The refusal names
 the file and the kind and never echoes the secret. Kinds: private key, AWS key, GitHub token, Slack token, Anthropic key,
-OpenAI-style key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
+OpenAI-style key, Google API key, Stripe live key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
 which skips every git hook. A history that already holds a secret is not scanned: this is the next commit, not an audit.
 """
 
@@ -45,6 +45,8 @@ def secret_githook_main() -> int:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import importlib.util
     import tempfile
     token = "ghp_" + "a" * 36
@@ -76,7 +78,7 @@ def selftest() -> int:
         run("add", "leak.txt")
         bad += ["removing a secret was refused"] * (run("commit", "-qm", "fixed").returncode != 0)
         bad += ["a second install changed it"] * ("pre-commit written" not in install.install(top))
-        (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         bad += ["replaced a hook that was not ours"] * ("left alone" not in install.install(top))
     for item in bad:
         print("  " + item)

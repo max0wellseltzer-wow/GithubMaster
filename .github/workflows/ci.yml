@@ -46,6 +46,7 @@ jobs:
           git config --global user.name "ci"
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
+          git config --global core.longpaths true   # Windows: skill eval paths pass 260 characters in a selftest's clone
       - name: Windows runs hooks with Git Bash, as Claude Code does (the runner's own bash is WSL, with no Linux)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -56,6 +57,9 @@ jobs:
         run: python -m pip install --quiet pytest
       - name: every piece's own selftest
         run: python -B workshop/bench/benchGHM.py --selftests
+      - name: the selftests again with Windows newlines (one Linux run finds what only Windows showed)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: python -B workshop/bench/benchGHM.py --selftests --crlf
       - name: nothing exists twice
         run: python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
       - name: GithubMaster's checkup

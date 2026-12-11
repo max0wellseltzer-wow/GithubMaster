@@ -63,6 +63,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_HANDOFF_DIR", None)   # the machine's own folder is not the sandbox's
     import tempfile
     bad, top = [], Path(tempfile.mkdtemp())
     now = time.time()

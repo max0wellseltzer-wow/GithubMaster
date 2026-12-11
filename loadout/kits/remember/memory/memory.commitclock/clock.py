@@ -79,6 +79,8 @@ def at(path: Path, commit: str) -> list:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     top = Path(tempfile.mkdtemp(prefix="clock-"))
     for a in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t"), ("config", "commit.gpgsign", "false")):
         git(top, *a)

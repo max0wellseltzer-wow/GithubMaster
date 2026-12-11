@@ -66,6 +66,8 @@ def dump(top: Path) -> list:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     import trigram_index
     top = kit.sandbox()
     (top / "a.txt").write_text("alpha beta gamma\n")

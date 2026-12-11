@@ -54,9 +54,9 @@ def selftest() -> int:
     half = d / "half.py"    # checks only the id
     half.write_text("import json,sys\nr=[json.loads(x) for x in open(sys.argv[1])][-1]\nassert r.get('id')\n", encoding="utf-8")
     py = f"{shlex.quote(sys.executable)} -S -B"
-    bad = ["a lax command passed fewer than 8"] * (len(accepted(f"{py} {lax}")) != 8)
-    bad += ["a strict command passed a bad row"] * (accepted(f"{py} {strict}") != [])
-    got = accepted(f"{py} {half}")
+    bad = ["a lax command passed fewer than 8"] * (len(accepted(f"{py} {shlex.quote(str(lax))}")) != 8)
+    bad += ["a strict command passed a bad row"] * (accepted(f"{py} {shlex.quote(str(strict))}") != [])
+    got = accepted(f"{py} {shlex.quote(str(half))}")
     bad += ["a half-strict command was misjudged"] * (len(got) != 7 or "missing id" in got)
     bad += ["a missing command counted as accepting"] * (accepted("/no/such/cmd") != [])
     for item in bad:

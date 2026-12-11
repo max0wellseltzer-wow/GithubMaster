@@ -22,7 +22,11 @@ the session's environment (the installer's `--after N` writes it in the workspac
 caught: the same command retried with a space of difference is the same command, but one with a flag added is a new
 one, and so is the same failure reached by another command.
 Seen live on 2026-11-24 (one haiku session, Claude Code on Linux): a command exiting 7 ran three times and the fourth
-was refused. On a Claude Code without the PostToolUseFailure event nothing is ever counted and nothing is refused.
+was refused. On a Claude Code without the PostToolUseFailure event nothing is counted from events, so when
+a PreToolUse finds no count for the command it reads transcript_path instead, back to the person's last message: the
+same command failing with the same error TRIP times running, with no edit since, is refused the same way. The
+transcript is only read when the state holds nothing for the command, so half-open and reset work as above. Not read
+for a subagent (its transcript is not the lead's).
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
 
@@ -45,6 +49,48 @@ def blur(error: str) -> str:
     return hashlib.sha256(re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()).encode("utf-8", "replace")).hexdigest()[:16]
 
 
+def seen(path: str, command: str) -> tuple[int, str]:
+    """Failures of this command in a row with one error, in the transcript since the person last spoke: (count, error)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 3_000_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return 0, ""
+    ran, n, error = {}, 0, ""
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            body = (rec.get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        if rec.get("type") not in ("user", "assistant") or not isinstance(rec.get("message"), dict):
+            continue
+        typed = rec["type"] == "user" and not rec.get("isMeta") and (rec.get("origin") or {}).get("kind") != "task-notification" \
+            and (isinstance(body, str) or not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in body or []))
+        if typed and not str(body if isinstance(body, str) else "").lstrip().startswith(("[SYSTEM NOTIFICATION", "<task-notification")):
+            ran, n, error = {}, 0, ""                        # the person spoke: a fresh start
+            continue
+        for b in body if isinstance(body, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                if b.get("name") in EDITS:
+                    n, error = 0, ""
+                ran[b.get("id")] = " ".join(str((b.get("input") or {}).get("command") or "").split())
+            elif b.get("type") == "tool_result" and ran.get(b.get("tool_use_id")) == command:
+                text = b.get("content")
+                if isinstance(text, list):
+                    text = " ".join(str(c.get("text", "")) for c in text if isinstance(c, dict))
+                if not b.get("is_error"):
+                    n, error = 0, ""
+                else:
+                    now = blur(str(text or ""))
+                    n, error = (n + 1 if now == error else 1), now
+    return n, error
+
+
 def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     event, tool = told.get("hook_event_name"), told.get("tool_name")
     state = home / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
@@ -60,6 +106,10 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
         fails = {}
     key = f"{told.get('agent_id') or ''}|{command}"
     was, answer = fails.get(key) or {}, None
+    if event == "PreToolUse" and not was and not told.get("agent_id") and told.get("transcript_path"):
+        n, error = seen(str(told["transcript_path"]), command)      # no event has counted anything: read what happened
+        if n:
+            was = fails[key] = {"n": n, "error": error}
     if event == "PostToolUseFailure" and not told.get("is_interrupt"):
         error = blur(str(told.get("error") or ""))
         fails[key] = {"n": was.get("n", 0) + 1 if was.get("error") == error else 1, "error": error}
@@ -115,6 +165,23 @@ def selftest() -> int:
     fail(), fail()
     bad += ["a limit of 2 did not refuse after two"] * (not refused(reply(
         {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "pytest -q"}}, 2, home)))
+    log = Path(tempfile.mkdtemp()) / "t.jsonl"
+    use = lambda i, c: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": c}}]}}   # noqa: E731
+    res = lambda i, t, bad=True: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "is_error": bad, "content": t}]}}   # noqa: E731
+    base = [{"type": "user", "message": {"content": "fix it"}}] + [r for i in "123" for r in (use(i, "make  x"), res(i, f"E boom {i}"))]
+    def ask(rows, session, command="make x", **more):
+        log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        return say("PreToolUse", command, session=session, transcript_path=str(log), **more)
+    bad += ["three failures in the transcript alone did not refuse"] * (not refused(ask(base, "t1")))
+    bad += ["the transcript refusal gave no half-open try"] * (ask(base, "t1") is not None)
+    bad += ["two failures in the transcript refused"] * (ask(base[:-2], "t2") is not None)
+    bad += ["an edit in the transcript did not reset"] * (ask(base[:5] + [{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "e", "name": "Edit", "input": {}}]}}] + base[5:], "t3") is not None)
+    bad += ["the person speaking did not reset"] * (ask(base + [{"type": "user", "message": {"content": "again"}}], "t4") is not None)
+    bad += ["a task notification reset as if the person spoke"] * (ask(base + [{"type": "user", "isMeta": True, "origin": {
+        "kind": "task-notification"}, "message": {"content": "[SYSTEM NOTIFICATION - NOT USER INPUT] job done"}}], "t4b") is None)
+    bad += ["a success in the transcript did not reset"] * (ask(base + [use("9", "make x"), res("9", "ok", False)], "t5") is not None)
+    bad += ["the transcript was read for a subagent"] * (ask(base, "t6", agent_id="sub") is not None)
     bad += ["a tool that is not a shell was answered"] * (say("PreToolUse", tool="Read") is not None)
     for item in bad:
         print("  " + item)
