@@ -3,6 +3,7 @@
 
 #include "hookkit.hpp"
 
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -25,7 +26,13 @@ GHM_HOOK(mainpush_refuse) {
     bool found_top = false;
     for (const std::string& part : kit::parts(kit::command(ev))) {
         std::vector<std::string> w;
-        if (!kit::shsplit(part, w) || w.empty() || w[0] != "git") continue;
+        // hookkit.py _tokens: an unclosed quote or a trailing backslash is closed, so `git push origin 'main` names main
+        std::string cut = part;
+        while (!cut.empty() && cut.back() == '\\') cut.pop_back();
+        bool split = false;
+        for (const std::string& attempt : {part, cut, part + "\"", part + "'", cut + "\"", cut + "'"})
+            if ((split = kit::shsplit(attempt, w))) break;
+        if (!split || w.empty() || w[0] != "git") continue;
         size_t i = 1;
         std::string where;
         while (i < w.size() && !w[i].empty() && w[i][0] == '-') {
@@ -105,26 +112,60 @@ GHM_HOOK(bigwrite_cap) {
 }
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
-GHM_HOOK(secrets_write) {
+namespace {
+// Python's (?i:word): std::regex has no inline flag, so each letter becomes [xX].
+std::string anycase(const std::string& word) {
+    std::string out;
+    for (char c : word)
+        out += std::isalpha(static_cast<unsigned char>(c))
+                   ? std::string("[") + static_cast<char>(std::tolower(c)) + static_cast<char>(std::toupper(c)) + "]"
+                   : std::string(1, c);
+    return out;
+}
+
+// secrets_write.py KINDS, in the same order.
+const std::vector<std::pair<const char*, std::regex>>& secret_kinds() {
     static const std::vector<std::pair<const char*, std::regex>> kinds = {
         {"private key", std::regex("-----BEGIN [A-Z ]*PRIVATE KEY-----")},
-        {"AWS access key", std::regex("AKIA[0-9A-Z]{16}")},
+        {"AWS access key", std::regex("AKIA(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}")},
         {"GitHub token", std::regex("(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}")},
         {"Slack token", std::regex("xox[baprs]-[A-Za-z0-9-]{10,}")},
         {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10,}")},
-        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32,}")}};
+        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32,}")},
+        {"Google API key", std::regex("AIza[0-9A-Za-z_-]{35}")},
+        {"Stripe live key", std::regex("(?:sk|rk)_live_[0-9A-Za-z]{24,}")},
+        {"password in a URL", std::regex(
+            std::string(R"(\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'"]+):)") +
+            R"((?!\1@)(?![A-Z0-9_-]+@))" +
+            "(?!(?:" + anycase("pass") + "(?:" + anycase("word") + ")?|" + anycase("secret") + "|" + anycase("changeme") +
+            "|" + anycase("hunter2") + "|[xX]+|\\*+)@)" +
+            "(?![^\\s@]*(?:" + anycase("example") + "|" + anycase("dummy") + "|" + anycase("fake") + "|" + anycase("test") + "))" +
+            R"([^\s:/@'"$<{%]{4,}@)")}};
+    return kinds;
+}
+
+std::string secret_kind(const std::string& text) {
+    std::string bare;
+    for (char c : text) if (c != '"' && c != '\'') bare += c;
+    for (auto& [name, pattern] : secret_kinds())
+        if (std::regex_search(text, pattern) || std::regex_search(bare, pattern)) return name;
+    return "";
+}
+}  // namespace
+
+GHM_HOOK(secrets_write) {
     const Json& ask = ev["tool_input"];
     if (!ask.is_obj()) return Json();
     std::vector<std::string> texts;
-    for (const char* k : {"content", "new_string"}) if (ask[k].is_str()) texts.push_back(ask[k].str);
-    for (auto& e : ask["edits"].arr) if (e["new_string"].is_str()) texts.push_back(e["new_string"].str);
-    std::string all;
-    for (size_t i = 0; i < texts.size(); ++i) all += (i ? "\n" : "") + texts[i];
-    for (auto& [name, pattern] : kinds)
-        if (std::regex_search(all, pattern))
-            return kit::deny(std::string("[secrets.write] This edit holds a secret (") + name + "). Put it in an env "
-                             "var or a git-ignored file and write only the variable's name here.");
-    return Json();
+    for (const char* k : {"content", "new_string", "new_source", "command"}) if (ask[k].is_str()) texts.push_back(ask[k].str);
+    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
+    std::string lines, joined;
+    for (size_t i = 0; i < texts.size(); ++i) { lines += (i ? "\n" : "") + texts[i]; joined += texts[i]; }
+    std::string found = secret_kind(lines);
+    if (found.empty()) found = secret_kind(joined);
+    if (found.empty()) return Json();
+    return kit::deny("[secrets.write] This edit or command holds a secret (" + found + "). Put it in an env var or a "
+                     "git-ignored file and write only the variable's name here.");
 }
 
 // ---- kits/limit/dry/dry.switch ----------------------------------------------------------------------------
