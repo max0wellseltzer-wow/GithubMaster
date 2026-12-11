@@ -421,7 +421,8 @@ def selftest() -> int:
     bad += [f"a branch behind master was not named: {text!r}"] * ("side is 1 behind origin/master" not in text)
 
     hook = origin / "hooks" / "pre-receive"
-    hook.write_text("#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
+    # bytes, so a \r never reaches the shebang (benchGHM --selftests --crlf makes write_text write \r\n)
+    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
     hook.chmod(0o755)
     git(top, "checkout", "-q", "-b", "claude/x")
     git(top, "push", "-q", "-u", "origin", "claude/x")
