@@ -3,7 +3,8 @@
 Programs are named `<thing>GHM.py`. Start with these:
 | File | Use |
 |---|---|
-| `checkupGHM.py` | 32 checks on this repo. Run before finishing: must print `0 faults`. |
+| `verifyGHM.py` | the three proofs a change must pass (gate, checkup, surface), side by side. Run before finishing: must print `VERIFY OK`. |
+| `checkupGHM.py` | the checks on this repo (part of verify). Run before finishing: must print `0 faults`. |
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` |
 | `nextGHM.py` | says which bench run to buy next |
