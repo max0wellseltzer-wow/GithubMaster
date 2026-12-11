@@ -4,14 +4,16 @@
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
 
-    python -B workshop/bench/verifyGHM.py
+    python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
+    python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
+                                                    "exit", "last", "next", "tail"}]}
 
-One line per proof (`ok` or `FAIL`, and its last line), the tail of each that failed, then `VERIFY OK` (exit 0)
-or `VERIFY FAILED: <names>` (exit 1). A surface change made on purpose: `surfaceGHM.py update <case>`, then again.
+Each proof that failed gets the tail of its output and a `next:` line, what to do about it. Exit 0 all held, 1 not.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +26,12 @@ PROOFS = (
     ("surface", [sys.executable, "-B", "workshop/bench/surfaceGHM.py"]),
 )
 TAIL = 15   # lines of a failed proof's output shown
+NEXT = {    # what to do when a proof fails
+    "gate": "each `FAILED` line above names a config/checks.txt command: run that one alone, fix what it says",
+    "checkup": "each fault line names the file and what is untrue there: fix that file (or the page that says it)",
+    "surface": "a ghm command prints something new: on purpose, run surfaceGHM.py update <case> and fix CONTRACT.md; "
+               "else fix the code",
+}
 
 
 def run(command: list[str]) -> tuple[int, list[str]]:
@@ -34,15 +42,20 @@ def run(command: list[str]) -> tuple[int, list[str]]:
 def main() -> int:
     with ThreadPoolExecutor(len(PROOFS)) as pool:
         results = list(pool.map(lambda proof: run(proof[1]), PROOFS))
-    failed = []
-    for (name, _), (code, lines) in zip(PROOFS, results):
-        print(f"{'ok  ' if code == 0 else 'FAIL'}  {name:8} {lines[-1]}")
-        if code:
-            failed.append(name)
-    for (name, _), (code, lines) in zip(PROOFS, results):
-        if code:
-            print(f"\n--- {name} (exit {code}), last {min(TAIL, len(lines))} lines:")
-            print("\n".join(lines[-TAIL:]))
+    proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
+               "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
+              for (name, _), (code, lines) in zip(PROOFS, results)]
+    failed = [proof["name"] for proof in proofs if not proof["ok"]]
+    if "--json" in sys.argv:
+        print(json.dumps({"ok": not failed, "proofs": proofs}, indent=1))
+        return 1 if failed else 0
+    for proof in proofs:
+        print(f"{'ok  ' if proof['ok'] else 'FAIL'}  {proof['name']:8} {proof['last']}")
+    for proof in proofs:
+        if not proof["ok"]:
+            print(f"\n--- {proof['name']} (exit {proof['exit']}), last {len(proof['tail'])} lines:")
+            print("\n".join(proof["tail"]))
+            print(f"next: {proof['next']}")
     print(f"\nVERIFY FAILED: {', '.join(failed)}" if failed else f"VERIFY OK ({len(PROOFS)} proofs)")
     return 1 if failed else 0
 

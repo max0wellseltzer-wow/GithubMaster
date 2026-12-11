@@ -1,2 +1,0 @@
-# Context management
-Long conversations are summarized and work continues in the next window; you need not wrap up early or hand off mid-task.

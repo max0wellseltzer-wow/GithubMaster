@@ -1,9 +1,0 @@
-type                    n  brief med  brief p90  start med  start - brief
-general-purpose       124        429        965      44104          43434
-lean-reader            45         53        525       7743           7665
-Explore                25        491        723      26751          26323
-claude-code-guide       8        212        358     183476         183318
-numbers-auditor         3        401        536      11485          11165
-Plan                    1       1806       1806      30593          28787
-lean-worker             1        712        712      11808          11096
-edge-adversary          1        466        466       9864           9398

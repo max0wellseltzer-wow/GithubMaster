@@ -1,1 +1,0 @@
-source: https://github.com/nidhinjs/prompt-master @ 49b3a72 (MIT), installed 2026-10-23

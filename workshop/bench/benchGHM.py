@@ -741,6 +741,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
+    out.append(("bench --incidents finds its repo", incident_repo_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --exam base", base_selftest()))
@@ -1016,6 +1017,22 @@ def replay(repo: Path, tool: str, typed: str) -> str:
     return "not-tried"
 
 
+def incident_repo(where: str) -> Path | None:
+    """The repo an incident line names, as found on this machine: the path itself; else, when it names this checkout
+    by its folder (C:/GithubMaster on Linux), this checkout; else None, and its incidents are not tried here.
+    2026-12-10: the one C:/GithubMaster line made `--incidents` crash on every machine but Max's PC."""
+    if Path(where).is_dir():
+        return Path(where)
+    name = re.split(r"[\\/]", where.rstrip("\\/"))[-1]
+    return G.parent if name and name.lower() == G.parent.name.lower() else None
+
+
+def incident_repo_selftest() -> bool:
+    with tempfile.TemporaryDirectory() as tmp:
+        return (incident_repo(tmp) == Path(tmp) and incident_repo("C:/" + G.parent.name) == G.parent
+                and incident_repo("C:\\" + G.parent.name + "\\") == G.parent and incident_repo("D:/Elsewhere") is None)
+
+
 def incidents() -> int:
     """Replay every line of incidents.txt and write INCIDENTS.md. Exit code 1 while any incident is open."""
     cases = [[cell.strip() for cell in line.split("|", 4)]
@@ -1028,8 +1045,12 @@ def incidents() -> int:
         if where == "project":
             stack(STACKS["project alone"], probe=probe)
         else:                                # what the repo has committed, with no remote to push to
+            source = incident_repo(where)
+            if source is None:               # not on this machine: said as not-tried, not a crash
+                got.update({(where, tool, typed): "not-tried" for _, at, tool, typed, _ in cases if at == where})
+                continue
             with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
-                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", where, tmp + "/repo"], check=True)
+                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", str(source), tmp + "/repo"], check=True)
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "

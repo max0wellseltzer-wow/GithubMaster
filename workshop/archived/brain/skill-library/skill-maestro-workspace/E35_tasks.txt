@@ -1,5 +1,0 @@
-T1	CODE types family, decision 1: partition the act of coding into 12 or more types, each with a made-up name and a real, specific, understandable definition; choose the basis of the partition (by purpose of the work, not language) so the types do not overlap and cover all coding, absorbing existing skills
-T2	CODE types family, decision 2: each code type gets a full profile - personality, strategy, protocols, state, thinking pattern, abilities, memory, toolset, context, harness, build - so it is expert at its kind of code; decide how strong a profile is: prose the instance reads vs enforced parts (allowed tools, hooks, own memory file, gates)
-T3	CODE types family, decision 3: how a code type is chosen for a task - a marker Max types like #code, automatic detection from the request, or a dispatcher skill that names the type and why
-C1	make the nightly cache refresh finish inside its 8 hour window without changing any answer
-C2	find why the Alpaca poller stops writing rows after midnight and fix it

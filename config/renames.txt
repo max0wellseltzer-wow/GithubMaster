@@ -24,3 +24,7 @@ loadout/skills/vault/stale-sweep/stale-sweep.report -> (deleted)
 # 2026-12-10, Max (session festive-maxwell): "Yes, add both" (junk.sweep never reached master; native Read deny covers Grep/Glob)
 loadout/guards/junk/junk.sweep/install.py -> (deleted)
 loadout/guards/junk/junk.sweep/junk_sweep.py -> (deleted)
+# 2026-12-11, Max: "if that improves everything then delete it" / "see what else we can delete to save per checkout".
+# 151 MB of a ~180 MB checkout. Every file is kept in master's history: git checkout 8831c8d1 -- workshop/archived/<path>
+# The 13 files the wayfinder exam sheets read stay where they are.
+workshop/archived -> (deleted)

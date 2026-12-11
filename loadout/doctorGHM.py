@@ -575,8 +575,8 @@ if __name__ == "__main__":
             # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
             # so the checkout examined is the one that holds the session's folder: never the one this hook was given.
             at = Path(os.path.abspath(str(event.get("cwd") or repo)))
-            repo = repo and next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                                    for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), repo)
+            repo = repo and next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                                    for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), repo)
             put = refresh(repo) if repo else []
             gone = untwin(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
