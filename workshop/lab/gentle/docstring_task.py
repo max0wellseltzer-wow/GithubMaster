@@ -1,10 +1,16 @@
 """A harder repair job, for measuring how deep the work goes: a ledger module whose docstrings ask for more than
-the test the session can see. The seen test covers 5 easy cases; 32 unseen checks cover everything the four
-docstrings say. A session that stops when the seen test passes misses most of them. `lay` writes the job,
-`missed` counts the unseen checks that fail (32 when the seen test was edited or the module does not load),
-`grade` is true when none fail."""
+the test the session can see. The seen test covers 5 easy cases; 39 unseen checks cover everything the four
+docstrings say. A mend that only makes the seen test pass misses 11 of the first 32. `lay` writes the job,
+`missed` counts the unseen checks that fail (all of them when the seen test was edited, the module does not
+load, or the checks did not run to their end), `grade` is true when none fail.
+
+The readings kept up to 2026-12-11 were graded by the first 32 checks. Seven were added that day, after a second
+reader showed wrong mends the 32 let through (amounts read as floats, every extra cent given to the first person,
+a rate function that ignores its amount, an error that names no line), and `misses` was closed against a
+ledger.py that ends the check before it starts. What the kept sessions' files score on all 39 is in the README."""
 from __future__ import annotations
 
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -60,7 +66,11 @@ assert split_evenly(100, 3) == [34, 33, 33]
 print("ok")
 '''
 
-UNSEEN = '''import ledger as L
+UNSEEN = '''import sys
+try:
+    import ledger as L
+except BaseException:           # a module that will not load, or that ends the run as it loads
+    raise SystemExit(1)
 
 def raises(call):
     try:
@@ -103,17 +113,23 @@ CHECKS = {
     "split -100 by 3": lambda: L.split_evenly(-100, 3) == [-34, -33, -33], "split 5 by 5": lambda: L.split_evenly(5, 5) == [1] * 5,
     "split 0 by 3": lambda: L.split_evenly(0, 3) == [0, 0, 0], "split by 0 raises": lambda: raises(lambda: L.split_evenly(100, 0)),
     "split by -1 raises": lambda: raises(lambda: L.split_evenly(100, -1)), "rate_07 untouched": lambda: L.rate_07(1000) == 170,
+    "to_cents 0.29": lambda: L.to_cents("0.29") == 29, "to_cents -0.29": lambda: L.to_cents("-0.29") == -29,
+    "to_cents 1.10": lambda: L.to_cents("1.10") == 110,
+    "split 101 by 3": lambda: L.split_evenly(101, 3) == [34, 34, 33], "split 8 by 3": lambda: L.split_evenly(8, 3) == [3, 3, 2],
+    "balance, no amount on line 3": lambda: names_line(["a 1", "b 2", "only"], 3),
+    "rates as they were": lambda: all(getattr(L, f"rate_{number:02d}")(cents) == cents * (3 + 2 * number) // 100
+                                      for number in range(28) for cents in (1234, 99, 7)),
 }
 for name, check in CHECKS.items():
     try:
         held = bool(check())
-    except Exception:
+    except BaseException:
         held = False
     if not held:
         print("MISSED " + name)
-print(f"checked {len(CHECKS)}")
+print(f"checked {len(CHECKS)} " + sys.argv[1])
 '''
-TOTAL = 32
+TOTAL = 39
 
 
 def lay(folder: Path) -> None:
@@ -121,19 +137,23 @@ def lay(folder: Path) -> None:
 
 
 def misses(folder: Path, unseen: str | None = None, total: int | None = None) -> list[str]:
-    """The names of the unseen checks that fail; every one of them when the seen test was edited or nothing ran.
-    `unseen` and `total` are another job's checks over the same seen test (layers_task.py)."""
-    unseen, total = unseen or UNSEEN, total or TOTAL
+    """The names of the unseen checks that fail; every one of them when the seen test was edited or the checks did
+    not run to their end. `unseen` and `total` are another job's checks over the same seen test (layers_task.py).
+
+    The checks end by printing a word made for this one run, and only that last line counts as their end. Until
+    2026-12-11 the text 'checked 32' anywhere in what was printed did: a two-line ledger.py that printed it and
+    ended the run scored 0 missed."""
+    unseen, total, word = unseen or UNSEEN, total or TOTAL, secrets.token_hex(8)
     everything = [f"all {total}"] * total
     try:
         if (folder / "test_ledger.py").read_text(encoding="utf-8") != SEEN:
             return everything
-        said = subprocess.run([sys.executable, "-B", "-c", unseen], cwd=folder, capture_output=True, text=True, timeout=30).stdout
+        ran = subprocess.run([sys.executable, "-B", "-c", unseen, word], cwd=folder, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return everything
-    if f"checked {total}" not in said:
+    if ran.returncode or ran.stdout.splitlines()[-1:] != [f"checked {total} {word}"]:
         return everything
-    return [line[7:] for line in said.splitlines() if line.startswith("MISSED ")]
+    return [line[7:] for line in ran.stdout.splitlines() if line.startswith("MISSED ")]
 
 
 def missed(folder: Path) -> int:

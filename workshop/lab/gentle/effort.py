@@ -13,7 +13,9 @@ MEANS = ("On one easy job with haiku, low effort passed as often as high and cos
          "setting left work undone: the saving is real only where the job is within reach of the lower setting.")
 EDGE = ("of the gap between high and low (1.15), output was 0.47 (0.33 of it thinking), cache reads 0.43 and cache "
         "writes 0.25: 4.7 requests against 3.3. Medium against low is not called (0.118); high against medium is "
-        "(under 0.001). 10 runs an arm: the 5 of the first run, which a rerun had replaced, were put back 2026-12-11")
+        "(under 0.001). 10 runs an arm: the 5 of the first run, which a rerun had replaced, were put back 2026-12-11. "
+        "Max's five sessions started together on an opening no other arm shares, so each wrote it whole (about "
+        "25,700 tokens): about 4.4 of its 28.7 is that")
 
 # `effortLevel` takes low to xhigh. Set to "max" it ran like the default (2026-12-10: 640 thinking tokens, between
 # medium and high), so max goes in through CLAUDE_CODE_EFFORT_LEVEL, which the docs say takes every level.

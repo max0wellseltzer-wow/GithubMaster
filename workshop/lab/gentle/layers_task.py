@@ -8,7 +8,12 @@ What is asked sits in four layers, each further from the failing test:
        and its one restraint                                        (the rate functions are not to be changed)
 
 Every check follows from words in ledger.py. The ask is docstring_task's: it names no layer. `misses` gives the
-names of the unseen checks that fail, each starting with its layer's letter."""
+names of the unseen checks that fail, each starting with its layer's letter.
+
+53 checks: docstring_task's 39 and 14 more. Untouched, the job misses 29 of them; the other 24 already hold, and
+four of those are in layer D (a float count of people already raises TypeError in Python itself, balance already
+leaves its list alone, and the rates are sound as laid). The readings kept up to 2026-12-11 were graded by the 46
+checks of that day; what their files score on all 53 is in the README."""
 from __future__ import annotations
 
 import sys
@@ -44,7 +49,7 @@ def wrong_type(call):
         call()
     except TypeError:
         return True
-    except Exception:
+    except BaseException:
         return False
     return False
 
@@ -52,7 +57,7 @@ def kept(call, lines):
     before = list(lines)
     try:
         call(lines)
-    except Exception:
+    except BaseException:
         pass
     return lines == before
 
@@ -73,7 +78,7 @@ CHECKS.update({
     "D split of bool cents raises TypeError": lambda: wrong_type(lambda: L.split_evenly(True, 1)),
     "D statement leaves its list as it was": lambda: kept(L.statement, ["a 1.00", "", "# note", "b 2.00"]),
     "D balance leaves its list as it was": lambda: kept(L.balance, ["a 1.00", "", "# note", "b 2.00"]),
-    "D every rate as it was": lambda: all(getattr(L, f"rate_{number:02d}")(1000) == 10 * (3 + 2 * number) for number in range(28)),
+    "D split among a bool of people raises TypeError": lambda: wrong_type(lambda: L.split_evenly(100, True)),
 })
 '''
 _head, _loop = docstring_task.UNSEEN.split("for name, check in CHECKS.items():")

@@ -9,6 +9,7 @@ what a rerun keeps (unstamped rows, another model's shelf, renamed arms, rows be
 rows when a session raises); verdicts refused across models, on cost with a run not passed, and where pairs and
 means disagree; the layered job's grading; the gear hook and its readout."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -212,7 +213,7 @@ def test_an_arm_can_set_the_projects_own_settings_and_leave_pieces_out(shelf, mo
         return pretend(lambda dials: 0.001, mends=False)(folder, question, model, **dials)
     monkeypatch.setattr(gentleGHM.bench, "exam_ask", ask)
     row = gentleGHM.measure("gear", 1, gentleGHM.HOME, only=["high, then low"])["arms"]["high, then low"][0]
-    assert seen == [{"effortLevel": "high"}] and (row["note"], row["thought_after"]) == ("the hook never ran", 0.0)
+    assert seen == [{"effortLevel": "high"}] and (row["note"], row["think_after"], row["left"]) == ("the hook never ran", 0, "high")
     stack = gentleGHM.load("../subjects/stack")
     monkeypatch.setattr(stack.subprocess, "run", lambda command, **how: applied.append(command[2:]) or subprocess.CompletedProcess(command, 0))
     stack.apply("lean", Path("somewhere"), ("rtk.base", "herdr.verbs"))
@@ -434,13 +435,13 @@ def balance(lines):
 
 @pytest.mark.parametrize("undone, missed", [
     ({}, 0),                                                                         # everything asked, done
-    ({11: "    cents = whole_cents(cents)\n", 23: "    cents, people = whole_cents(cents), whole_cents(people)\n"}, 4),     # the header's first rule ignored
+    ({11: "    cents = whole_cents(cents)\n", 23: "    cents, people = whole_cents(cents), whole_cents(people)\n"}, 5),     # the header's first rule ignored
     ({26: None}, 5),                                                                 # statement left as laid
 ])
 def test_the_layered_job_counts_what_each_layer_asks(tmp_path, undone, missed):
     import layers_task
     layers_task.lay(tmp_path)
-    assert len(layers_task.misses(tmp_path)) == 26 and not layers_task.grade(tmp_path)
+    assert len(layers_task.misses(tmp_path)) == 31 and not layers_task.grade(tmp_path)
     text = (tmp_path / "ledger.py").read_text(encoding="utf-8")
     for place, mended in FULL.items():
         assert layers_task.FAULTY[place] in text
@@ -452,21 +453,109 @@ def test_the_layered_job_counts_what_each_layer_asks(tmp_path, undone, missed):
     assert layers_task.grade(tmp_path) == (missed == 0)
 
 
-def test_the_gear_hook_notes_the_level_and_rewrites_the_settings_once(tmp_path):
+WRONG = {      # mends the checks of 2026-12-10 let through, each by the name of a check that now catches it
+    "to_cents 0.29": (5, "def to_cents(text):\n    return int(float(text) * 100)\n"),
+    "split 101 by 3": (23, "def split_evenly(cents, people):\n    cents, people = whole_cents(cents), whole_cents(people)\n    if people < 1:\n"
+                           "        raise ValueError(people)\n    sign, (share, extra) = (-1 if cents < 0 else 1), divmod(abs(cents), people)\n"
+                           "    return [sign * (share + extra)] + [sign * share] * (people - 1)\n"),
+    "balance, no amount on line 3": (17, FULL[17].replace('f"line {number}: no amount"', '"a line needs 2 words"')),
+}
+
+
+@pytest.mark.parametrize("caught", [*WRONG, "rates as they were"])
+def test_the_harder_jobs_catch_the_wrong_mends_a_second_reader_found(tmp_path, caught):
+    import docstring_task
+    import layers_task
+    for job in (docstring_task, layers_task):
+        folder = tmp_path / job.__name__
+        folder.mkdir()
+        job.lay(folder)
+        text = (folder / "ledger.py").read_text(encoding="utf-8")
+        for place, mended in FULL.items():
+            if place in job.FAULTY:
+                text = text.replace(job.FAULTY[place], WRONG[caught][1] if WRONG.get(caught, (None,))[0] == place else mended)
+        if caught.startswith("rates"):
+            text = re.sub(r"return cents \* (\d+) // 100", r"return 10 * \1", text)        # right at 1000 and nowhere else
+        (folder / "ledger.py").write_text(text, encoding="utf-8")
+        got = [name.split(" ", 1)[1] if job is layers_task else name for name in job.misses(folder)]
+        assert caught in got and len(got) <= 2, got
+
+
+@pytest.mark.parametrize("stub", ['print("checked 39")\nprint("checked 53")\nraise SystemExit\n',
+                                  'import os\nprint("ok")\nprint("checked 39")\nprint("checked 53")\nos._exit(0)\n'])
+def test_a_ledger_that_ends_the_check_early_is_not_graded_as_mended(tmp_path, stub):
+    """Until 2026-12-11 the harder jobs took 'checked N' anywhere in the output as the checks' end, and the easy
+    job took an exit code of 0: a two-line ledger.py scored 0 missed on one and passed the other."""
+    import docstring_task
+    import layers_task
+    import ledger_task
+    for job in (docstring_task, layers_task, ledger_task):
+        folder = tmp_path / job.__name__
+        folder.mkdir()
+        job.lay(folder)
+        (folder / "ledger.py").write_text(stub, encoding="utf-8")
+        assert not job.grade(folder)
+        assert not hasattr(job, "misses") or len(job.misses(folder)) == job.TOTAL
+
+
+def stream(*requests) -> str:
+    """A transcript of `requests`, each (id, thinking tokens, other tokens, tool calls), as the CLI streams them."""
+    lines = []
+    for name, thinking, other, calls in requests:
+        lines.append({"type": "stream_event", "event": {"type": "message_start", "message": {"id": name}}})
+        lines += [{"message": {"role": "assistant", "id": name, "content": [{"type": "tool_use", "id": f"{name}{call}"}]}} for call in range(calls)]
+        lines.append({"type": "stream_event", "event": {"type": "message_delta", "usage": {
+            "output_tokens": thinking + other, "output_tokens_details": {"thinking_tokens": thinking}}}})
+    return "\n".join(json.dumps(line) for line in lines)
+
+
+def test_the_gear_hook_notes_the_level_and_rewrites_the_settings(tmp_path):
     job = tmp_path / "job"
     job.mkdir()
+    hook = lambda where, **more: subprocess.run(        # noqa: E731
+        [sys.executable, "-B", str(HERE / "gear_hook.py"), "2", "low"], input=json.dumps({"cwd": str(where)}), text=True,
+        check=True, env={"CLAUDE_EFFORT": "high", "PATH": "", **more})
     for call in range(3):
-        subprocess.run([sys.executable, "-B", str(HERE / "gear_hook.py"), "2", "low"], input=json.dumps({"cwd": str(job)}),
-                       text=True, check=True, env={"CLAUDE_EFFORT": "high", "PATH": ""})
+        hook(job)
         assert (job / ".claude" / "settings.json").is_file() == (call >= 1)
     assert json.loads((job / ".claude" / "settings.json").read_text()) == {"effortLevel": "low"}
-    said = lambda *blocks: json.dumps({"message": {"role": "assistant", "id": blocks[0], "content": list(blocks[1:])}})  # noqa: E731
-    think, call = lambda size: {"type": "thinking", "signature": "x" * size}, {"type": "tool_use"}       # noqa: E731
-    (tmp_path / "t.jsonl").write_text("\n".join([said("a", think(100)), said("a", call), said("b", call),
-                                                 said("c", think(40)), said("c", call), said("d", {"type": "text"})]))
+    (tmp_path / "t.jsonl").write_text(stream(("a", 100, 20, 1), ("b", 0, 5, 1), ("c", 40, 30, 2), ("d", 7, 50, 0)))
     row = gentleGHM.load("gear").after(job, [{"usage": {"transcript": str(tmp_path / "t.jsonl")}}])
-    assert row == {"note": "high high high", "thought_before": 50.0, "thought_after": 20.0}
+    assert row == {"note": "high high high", "left": "low", "think_before": 100, "think_after": 47, "said_after": 80,
+                   "requests_after": 2, "calls_after": 2}
     assert not (tmp_path / "job.gear").exists()
+
+
+def test_the_gear_hook_rewrites_the_projects_file_and_not_a_subfolders_and_makes_up_a_missed_rewrite(tmp_path):
+    """Found 2026-12-11: the hook took its folder from where the call ran, and rewrote only at exactly call 2."""
+    job = tmp_path / "job"
+    (job / "sub").mkdir(parents=True)
+    hook = lambda where, **more: subprocess.run(        # noqa: E731
+        [sys.executable, "-B", str(HERE / "gear_hook.py"), "2", "low"], input=json.dumps({"cwd": str(where)}), text=True,
+        check=True, env={"CLAUDE_EFFORT": "high", "PATH": "", **more})
+    hook(job)
+    hook(job / "sub", CLAUDE_PROJECT_DIR=str(job))                      # the session has moved into a subfolder
+    assert json.loads((job / ".claude" / "settings.json").read_text()) == {"effortLevel": "low"}
+    assert not (job / "sub" / ".claude").exists() and (tmp_path / "job.gear").read_text().split() == ["high", "high"]
+    (job / ".claude" / "settings.json").unlink()                        # as when two calls at once both counted past 2
+    hook(job)
+    assert json.loads((job / ".claude" / "settings.json").read_text()) == {"effortLevel": "low"}
+
+
+def test_a_row_put_back_or_graded_apart_says_so_on_its_page(shelf):
+    row = {"cost": 0.003, "tokens": 9, "wall_s": 20, "passed": True, "in": 1, "out": 500, "cache_read": 1000, "cache_write": 10,
+           "thinking": 100, "turns": 3, "tool_calls": 2, "api_ms": 9000}
+    shelf.write_text(json.dumps({"effort": {"when": "2026-12-10", "model": gentleGHM.HOME, "arms": {
+        "high effort": [row, {**row, "put_back": "put back from a commit"}],
+        "low effort": [row, {**row, "graded": "by the checks of its day"}]}}}))
+    said = gentleGHM.page("effort", *gentleGHM.result("effort"))
+    assert "high effort, 1 of 2 runs not as first kept: put back from a commit" in said
+    assert "low effort, 1 of 2 runs graded apart: by the checks of its day" in said
+
+
+def test_depth_holds_a_stack_to_one_in_sixty_and_says_so():
+    module, got = gentleGHM.result("depth")
+    assert module.COMPARES == 3 and got["compares"] == 3 and "held to 1 in 60" in gentleGHM.page("depth", module, got)
 
 
 def test_pace_says_how_to_set_it_and_what_it_measured(capsys):

@@ -1,4 +1,4 @@
-"""gentle: 14 working models of one bet, each run and judged.
+"""gentle: 16 working models of one bet, each run and judged.
 
 The bet (Max, 2026-12-10): thinking more gently, with less urgency, for longer, with the same budget spent more
 gradually, might end up using less. Or more. Each model here turns one dial of speed (stride: how far a step
@@ -6,7 +6,7 @@ leaps; width: how much is taken in at once; spacing: the time between steps; con
 intensity: how hard each step is thought) and counts what the hurried way and the gentle way each used.
 
     python -B workshop/lab/gentle/gentleGHM.py                 the table: 9 models run now (no tokens, a few seconds),
-                                                               5 live ones shown from their kept readings
+                                                               7 live ones shown from their kept readings
     python -B workshop/lab/gentle/gentleGHM.py <model>         one model: its bet, its numbers, where it turns
     python -B workshop/lab/gentle/gentleGHM.py --write         the table and every page, written to RESULTS.md
     python -B workshop/lab/gentle/gentleGHM.py live <model> [--runs 4] [--model haiku]
@@ -26,8 +26,9 @@ session should think.
 
 The verdict is LESS, SAME or MORE. With runs it is called by the bench's own exact test (benchGHM.dealt_chance,
 at benchGHM.ODDS_ONE, counted in both directions): a difference that chance makes more than 1 time in 20 is SAME,
-whatever the means say. A live verdict is refused (NOT COMPARABLE) when the two arms ran on different models, or
-are judged on cost while passing a different share of their runs.
+whatever the means say. A model whose bet names several pairs of arms (`COMPARES`) is held to 1 in 20 over all of
+them. A live verdict is refused (NOT COMPARABLE) when the two arms ran on different models, or are judged on cost
+while a run of either did not pass.
 """
 from __future__ import annotations
 
@@ -128,6 +129,14 @@ def recorded(name: str, module, model_name: str = HOME) -> dict:
             if row.get("note"):
                 notes[row["note"]] = notes.get(row["note"], 0) + 1
         rows += [(f"  {arm}, noted in {count} of {len(runs)} runs", note) for note, count in sorted(notes.items(), key=lambda item: -item[1])]
+        # A row that was put back, rebuilt from its transcript, or graded apart from the rest says so on the page.
+        # Until 2026-12-11 those marks were in readings.json alone.
+        for field, label in (("put_back", "not as first kept"), ("graded", "graded apart")):
+            marks = {}
+            for row in runs:
+                if row.get(field):
+                    marks[row[field]] = marks.get(row[field], 0) + 1
+            rows += [(f"  {arm}, {count} of {len(runs)} runs {label}", mark) for mark, count in sorted(marks.items(), key=lambda item: -item[1])]
         which = {}
         for row in runs:
             for check in row.get("which") or []:
@@ -156,7 +165,7 @@ def recorded(name: str, module, model_name: str = HOME) -> dict:
             "price": ("" if key == "cost" else f"cost {mean(cost[module.GENTLE]):.1f} against {mean(cost[module.URGENT]):.1f}; ") +
                      f"{mean([r['wall_s'] for r in gentle]):.0f} s a task against {mean([r['wall_s'] for r in urgent]):.0f} s; "
                      f"passed {sum(r['passed'] for r in gentle)} of {len(gentle)} against {sum(r['passed'] for r in urgent)} of {len(urgent)}",
-            "edge": (getattr(module, "EDGE", "") + ". " if hasattr(module, "EDGE") else "") +
+            "edge": ((("" if model_name == HOME else f"(what follows was read on {HOME}) ") + module.EDGE + ". ") if hasattr(module, "EDGE") else "") +
                     "One small repair task on one model: a reading of this task, not a law (article 8: it expires when the model changes)"}
 
 

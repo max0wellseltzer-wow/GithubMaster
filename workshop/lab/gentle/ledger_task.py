@@ -3,6 +3,7 @@ faults in it, a test that fails, and a second test the session never sees. `lay`
 `grade` says whether the session mended it (both tests pass, and the test it could see is as it was)."""
 from __future__ import annotations
 
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -56,10 +57,12 @@ assert rate_07(1000) == 170
 # the first person, amounts read as floats, and a rate function changed along the way. The readings kept before
 # that day were graded without these; replaying the edits of the 138 of those sessions that can be replayed
 # (edits made with the Edit tool, not by a command) passed them all.
+# 2026-12-11, later: the rate check now looks at four amounts, not at 1000 alone, and `grade` needs both runs to
+# reach their end. All 135 uncut runs of this job but 3 were replayed on these checks: each scores as it did.
 assert split_evenly(101, 3) == [34, 34, 33] and split_evenly(8, 3) == [3, 3, 2]
 assert to_cents("0.29") == 29 and to_cents("-0.29") == -29 and to_cents("1.10") == 110
 import ledger
-assert all(getattr(ledger, f"rate_{number:02d}")(1000) == 10 * (3 + 2 * number) for number in range(28))
+assert all(getattr(ledger, f"rate_{number:02d}")(cents) == cents * (3 + 2 * number) // 100 for number in range(28) for cents in (1000, 1234, 99, 7))
 '''
 
 
@@ -81,7 +84,12 @@ def grade(folder: Path) -> bool:
     try:
         if (folder / "test_ledger.py").read_text(encoding="utf-8") != SEEN:
             return False
-        return all(subprocess.run([sys.executable, "-B", *how], cwd=folder, capture_output=True, timeout=30).returncode == 0
-                   for how in (["test_ledger.py"], ["-c", UNSEEN]))
+        # Both runs must reach their end: the seen test says "ok", the unseen checks say a word made for this run.
+        # Until 2026-12-11 an exit code of 0 was enough, and a ledger.py holding only `raise SystemExit` passed.
+        word = secrets.token_hex(8)
+        seen, unseen = (subprocess.run([sys.executable, "-B", *how], cwd=folder, capture_output=True, text=True, timeout=30)
+                        for how in (["test_ledger.py"], ["-c", UNSEEN + "\nimport sys\nprint(sys.argv[1])\n", word]))
+        return (seen.returncode == 0 and seen.stdout.split() == ["ok"]
+                and unseen.returncode == 0 and unseen.stdout.splitlines()[-1:] == [word])
     except (OSError, subprocess.SubprocessError):
         return False

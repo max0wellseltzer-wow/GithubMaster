@@ -1,6 +1,6 @@
 # Dials: what changes how a Claude Code session spends, and from where
 
-Checked on 2026-12-10 for Claude Code 2.1.341, three ways: the docs at code.claude.com (hooks, settings,
+Checked on 2026-12-10 for Claude Code 2.1.341 (the sessions of `depth`, `layers` and `gear` ran on 2.1.345), three ways: the docs at code.claude.com (hooks, settings,
 model-config, environment variables), the name tables of the installed binary (it is compiled, so names could be
 read and code paths could not), and, where a row says "measured", a live model in this folder. Each doc claim
 was given to a second agent to refute. This page expires when the CLI changes (article 8).
@@ -22,7 +22,7 @@ effort (`$CLAUDE_EFFORT`) and cannot write it. What a hook can do:
 | `PreModelSwitch` deny | stops a requested `/model` switch; cannot pick a model, cannot stop a fallback | documented |
 | `CLAUDE_ENV_FILE` at SessionStart | the environment of later Bash commands only, never the CLI itself | documented |
 | `PostToolUse` `updatedToolOutput` (replace what the model sees of a result) | tool result tokens | one reading of the docs found it, the check did not: unsettled |
-| a hook that rewrites the project's settings file mid-session | nothing: the session keeps the `effortLevel` it started with | measured in `gear`, headless: the level told to hooks never changed in 24 of 24 sessions |
+| a hook that rewrites the project's settings file mid-session | not the level the session reports within the turn; whether the work changes is not settled | measured in `gear`, headless, one prompt, CLI 2.1.345: the level told to later hooks stayed the starting one in 12 of 12 rewritten sessions. A later turn, an interactive session and `/effort` were not tested |
 
 ## Set when the session starts
 
@@ -43,5 +43,6 @@ effort (`$CLAUDE_EFFORT`) and cannot write it. What a hook can do:
 
 The dials that change how hard a session thinks are set from outside it, when it starts: a setting, a variable
 or a flag. Hooks work on what goes in and out around the model: they can wait, trim, refuse, stop or add words.
-The four live models here turn one dial of each kind: `effort` (a setting), `pause` (a hook that waits), `cap`
-(a hook that rewrites, plus a variable) and `breath` (words, and a tool).
+Four of the seven live models here turn one dial of each kind: `effort` (a setting), `pause` (a hook that waits),
+`cap` (a hook that rewrites, plus a variable) and `breath` (words, and a tool). `depth` and `layers` turn effort
+and GithubMaster stacks on harder jobs, and `gear` tries the one indirect route from a hook to effort.

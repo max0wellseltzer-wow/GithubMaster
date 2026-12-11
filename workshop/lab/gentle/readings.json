@@ -1432,7 +1432,8 @@
      "api_ms": 12714,
      "when": "2026-12-10",
      "model": "haiku",
-     "requests": 4
+     "requests": 4,
+     "graded": "by the checks of its day: its edits were made by a command and cannot be replayed"
     },
     {
      "cost": 0.00447591,
@@ -1483,7 +1484,8 @@
      "api_ms": 13697,
      "when": "2026-12-10",
      "model": "haiku",
-     "requests": 4
+     "requests": 4,
+     "graded": "by the checks of its day: its edits were made by a command and cannot be replayed"
     },
     {
      "cost": 0.00401183,
@@ -1587,7 +1589,8 @@
      "api_ms": 12438,
      "when": "2026-12-10",
      "model": "haiku",
-     "requests": 4
+     "requests": 4,
+     "graded": "by the checks of its day: its edits were made by a command and cannot be replayed"
     }
    ]
   }
@@ -1876,7 +1879,8 @@
      "first_cost": 0.00655477,
      "requests": 9,
      "back_read": 33477,
-     "back_write": 636
+     "back_write": 636,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.006835869999999999,
@@ -1896,7 +1900,8 @@
      "first_cost": 0.00498241,
      "requests": 8,
      "back_read": 31526,
-     "back_write": 803
+     "back_write": 803,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.00759951,
@@ -1916,7 +1921,8 @@
      "first_cost": 0.0056923799999999995,
      "requests": 8,
      "back_read": 32725,
-     "back_write": 638
+     "back_write": 638,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.007386440000000001,
@@ -1936,7 +1942,8 @@
      "first_cost": 0.0045388500000000005,
      "requests": 8,
      "back_read": 31362,
-     "back_write": 602
+     "back_write": 602,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.00770831,
@@ -1956,7 +1963,8 @@
      "first_cost": 0.0056933800000000005,
      "requests": 9,
      "back_read": 32234,
-     "back_write": 610
+     "back_write": 610,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     }
    ],
    "two sittings, 6 min apart": [
@@ -1978,7 +1986,8 @@
      "first_cost": 0.00460364,
      "requests": 6,
      "back_read": 31245,
-     "back_write": 721
+     "back_write": 721,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.00863129,
@@ -1998,7 +2007,8 @@
      "first_cost": 0.00669516,
      "requests": 10,
      "back_read": 33168,
-     "back_write": 587
+     "back_write": 587,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.008274459999999999,
@@ -2018,7 +2028,8 @@
      "first_cost": 0.005456389999999999,
      "requests": 8,
      "back_read": 32132,
-     "back_write": 607
+     "back_write": 607,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.00951834,
@@ -2038,7 +2049,8 @@
      "first_cost": 0.00676275,
      "requests": 11,
      "back_read": 33361,
-     "back_write": 687
+     "back_write": 687,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.006837349999999999,
@@ -2058,7 +2070,8 @@
      "first_cost": 0.005284809999999999,
      "requests": 6,
      "back_read": 32604,
-     "back_write": 546
+     "back_write": 546,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     }
    ],
    "two sittings, 65 min apart": [
@@ -2092,7 +2105,8 @@
      "first_cost": 0.007995370000000002,
      "requests": 8,
      "back_read": 33722,
-     "back_write": 613
+     "back_write": 613,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.007542414999999999,
@@ -2112,7 +2126,8 @@
      "first_cost": 0.0045165399999999994,
      "requests": 9,
      "back_read": 31995,
-     "back_write": 626
+     "back_write": 626,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.008546945,
@@ -2132,7 +2147,8 @@
      "first_cost": 0.0048150549999999995,
      "requests": 11,
      "back_read": 32540,
-     "back_write": 554
+     "back_write": 554,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.00629335,
@@ -2152,7 +2168,8 @@
      "first_cost": 0.00491175,
      "requests": 7,
      "back_read": 32989,
-     "back_write": 542
+     "back_write": 542,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.007783645000000001,
@@ -2172,7 +2189,8 @@
      "first_cost": 0.005969970000000001,
      "requests": 8,
      "back_read": 34687,
-     "back_write": 566
+     "back_write": 566,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     }
    ],
    "5-minute cache, two sittings 6 min apart": [
@@ -2194,7 +2212,8 @@
      "first_cost": 0.007257415,
      "requests": 9,
      "back_read": 23531,
-     "back_write": 9201
+     "back_write": 9201,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.01129919,
@@ -2214,7 +2233,8 @@
      "first_cost": 0.007895255,
      "requests": 8,
      "back_read": 23531,
-     "back_write": 10615
+     "back_write": 10615,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.010185725,
@@ -2234,7 +2254,8 @@
      "first_cost": 0.00727434,
      "requests": 6,
      "back_read": 23531,
-     "back_write": 10174
+     "back_write": 10174,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.008597470000000001,
@@ -2254,7 +2275,8 @@
      "first_cost": 0.00636364,
      "requests": 6,
      "back_read": 23531,
-     "back_write": 8056
+     "back_write": 8056,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     },
     {
      "cost": 0.01015233,
@@ -2274,7 +2296,8 @@
      "first_cost": 0.0073735,
      "requests": 8,
      "back_read": 23531,
-     "back_write": 10005
+     "back_write": 10005,
+     "put_back": "rebuilt 2026-12-11 from its two transcripts: the first sitting had been counted twice"
     }
    ]
   }
@@ -6083,7 +6106,12 @@
      "missed": 0,
      "note": "high high high high high high high high",
      "thought_before": 6596.0,
-     "thought_after": 152.57142857142858
+     "thought_after": 152.57142857142858,
+     "think_before": 3586,
+     "think_after": 71,
+     "said_after": 2572,
+     "requests_after": 7,
+     "calls_after": 6
     },
     {
      "when": "2026-12-11",
@@ -6105,7 +6133,12 @@
      "missed": 0,
      "note": "high high high high high high high high high",
      "thought_before": 6252.0,
-     "thought_after": 1092.0
+     "thought_after": 1092.0,
+     "think_before": 3380,
+     "think_after": 208,
+     "said_after": 3075,
+     "requests_after": 3,
+     "calls_after": 6
     },
     {
      "when": "2026-12-11",
@@ -6127,7 +6160,12 @@
      "missed": 0,
      "note": "high high high high high high high high",
      "thought_before": 6066.0,
-     "thought_after": 688.0
+     "thought_after": 688.0,
+     "think_before": 3320,
+     "think_after": 116,
+     "said_after": 2545,
+     "requests_after": 3,
+     "calls_after": 6
     },
     {
      "when": "2026-12-11",
@@ -6149,7 +6187,12 @@
      "missed": 0,
      "note": "high high high high high high high high high high",
      "thought_before": 908.0,
-     "thought_after": 2166.6666666666665
+     "thought_after": 2166.6666666666665,
+     "think_before": 14,
+     "think_after": 3363,
+     "said_after": 3134,
+     "requests_after": 6,
+     "calls_after": 8
     },
     {
      "when": "2026-12-11",
@@ -6171,7 +6214,12 @@
      "missed": 0,
      "note": "high high high high high high high high high high high",
      "thought_before": 6652.0,
-     "thought_after": 764.0
+     "thought_after": 764.0,
+     "think_before": 3746,
+     "think_after": 360,
+     "said_after": 4423,
+     "requests_after": 6,
+     "calls_after": 9
     },
     {
      "when": "2026-12-11",
@@ -6193,7 +6241,12 @@
      "missed": 0,
      "note": "high high high high high high high high high high",
      "thought_before": 4234.0,
-     "thought_after": 1390.0
+     "thought_after": 1390.0,
+     "think_before": 2121,
+     "think_after": 1550,
+     "said_after": 2738,
+     "requests_after": 6,
+     "calls_after": 8
     }
    ],
    "high, then low": [
@@ -6217,7 +6270,12 @@
      "missed": 0,
      "note": "high high high high high high high",
      "thought_before": 4866.0,
-     "thought_after": 701.0
+     "thought_after": 701.0,
+     "think_before": 2772,
+     "think_after": 87,
+     "said_after": 2434,
+     "requests_after": 4,
+     "calls_after": 5
     },
     {
      "when": "2026-12-11",
@@ -6239,7 +6297,12 @@
      "missed": 0,
      "note": "high high high high high high high high high high high",
      "thought_before": 6576.0,
-     "thought_after": 703.3333333333334
+     "thought_after": 703.3333333333334,
+     "think_before": 3661,
+     "think_after": 259,
+     "said_after": 3178,
+     "requests_after": 6,
+     "calls_after": 9
     },
     {
      "when": "2026-12-11",
@@ -6261,7 +6324,12 @@
      "missed": 0,
      "note": "high high high high high high high high high",
      "thought_before": 3436.0,
-     "thought_after": 1756.0
+     "thought_after": 1756.0,
+     "think_before": 1742,
+     "think_after": 1705,
+     "said_after": 2795,
+     "requests_after": 4,
+     "calls_after": 7
     },
     {
      "when": "2026-12-11",
@@ -6283,7 +6351,12 @@
      "missed": 0,
      "note": "high high high high high high high high high high",
      "thought_before": 7120.0,
-     "thought_after": 616.0
+     "thought_after": 616.0,
+     "think_before": 4054,
+     "think_after": 153,
+     "said_after": 3040,
+     "requests_after": 5,
+     "calls_after": 7
     },
     {
      "when": "2026-12-11",
@@ -6305,7 +6378,12 @@
      "missed": 0,
      "note": "high high high high high high high high",
      "thought_before": 6296.0,
-     "thought_after": 357.3333333333333
+     "thought_after": 357.3333333333333,
+     "think_before": 3420,
+     "think_after": 69,
+     "said_after": 1428,
+     "requests_after": 3,
+     "calls_after": 2
     },
     {
      "when": "2026-12-11",
@@ -6327,7 +6405,12 @@
      "missed": 0,
      "note": "high high high high high high high high high high",
      "thought_before": 8920.0,
-     "thought_after": 456.0
+     "thought_after": 456.0,
+     "think_before": 5225,
+     "think_after": 191,
+     "said_after": 3406,
+     "requests_after": 5,
+     "calls_after": 8
     }
    ],
    "low throughout": [
@@ -6354,7 +6437,12 @@
      "missed": 2,
      "note": "low low low low low low",
      "thought_before": 1844.0,
-     "thought_after": 0.0
+     "thought_after": 0.0,
+     "think_before": 949,
+     "think_after": 0,
+     "said_after": 861,
+     "requests_after": 2,
+     "calls_after": 1
     },
     {
      "when": "2026-12-11",
@@ -6376,7 +6464,12 @@
      "missed": 0,
      "note": "low low low low low low low low low",
      "thought_before": 1550.0,
-     "thought_after": 1044.0
+     "thought_after": 1044.0,
+     "think_before": 729,
+     "think_after": 532,
+     "said_after": 2564,
+     "requests_after": 4,
+     "calls_after": 5
     },
     {
      "when": "2026-12-11",
@@ -6398,7 +6491,12 @@
      "missed": 0,
      "note": "low low low low low low low low",
      "thought_before": 2674.0,
-     "thought_after": 525.0
+     "thought_after": 525.0,
+     "think_before": 1455,
+     "think_after": 129,
+     "said_after": 2339,
+     "requests_after": 4,
+     "calls_after": 6
     },
     {
      "when": "2026-12-11",
@@ -6423,7 +6521,12 @@
      "missed": 2,
      "note": "low low low low low low",
      "thought_before": 2178.0,
-     "thought_after": 1052.0
+     "thought_after": 1052.0,
+     "think_before": 1145,
+     "think_after": 60,
+     "said_after": 512,
+     "requests_after": 1,
+     "calls_after": 0
     },
     {
      "when": "2026-12-11",
@@ -6445,7 +6548,12 @@
      "missed": 0,
      "note": "low low low low low low low",
      "thought_before": 2202.0,
-     "thought_after": 582.0
+     "thought_after": 582.0,
+     "think_before": 1155,
+     "think_after": 127,
+     "said_after": 1217,
+     "requests_after": 2,
+     "calls_after": 2
     },
     {
      "when": "2026-12-11",
@@ -6470,7 +6578,12 @@
      "missed": 2,
      "note": "low low low low low",
      "thought_before": 2226.0,
-     "thought_after": 0.0
+     "thought_after": 0.0,
+     "think_before": 1144,
+     "think_after": 0,
+     "said_after": 474,
+     "requests_after": 1,
+     "calls_after": 0
     }
    ],
    "low, then high": [
@@ -6494,7 +6607,12 @@
      "missed": 0,
      "note": "low low low low low low low low",
      "thought_before": 2404.0,
-     "thought_after": 752.0
+     "thought_after": 752.0,
+     "think_before": 1318,
+     "think_after": 184,
+     "said_after": 1430,
+     "requests_after": 3,
+     "calls_after": 3
     },
     {
      "when": "2026-12-11",
@@ -6519,7 +6637,12 @@
      "missed": 2,
      "note": "low low low low low low",
      "thought_before": 2190.0,
-     "thought_after": 0.0
+     "thought_after": 0.0,
+     "think_before": 1171,
+     "think_after": 0,
+     "said_after": 803,
+     "requests_after": 2,
+     "calls_after": 1
     },
     {
      "when": "2026-12-11",
@@ -6544,7 +6667,12 @@
      "missed": 2,
      "note": "low low low low low low low",
      "thought_before": 2680.0,
-     "thought_after": 352.0
+     "thought_after": 352.0,
+     "think_before": 1468,
+     "think_after": 60,
+     "said_after": 1163,
+     "requests_after": 3,
+     "calls_after": 2
     },
     {
      "when": "2026-12-11",
@@ -6566,7 +6694,12 @@
      "missed": 0,
      "note": "low low low low low low low low",
      "thought_before": 1916.0,
-     "thought_after": 732.0
+     "thought_after": 732.0,
+     "think_before": 1021,
+     "think_after": 164,
+     "said_after": 1972,
+     "requests_after": 3,
+     "calls_after": 4
     },
     {
      "when": "2026-12-11",
@@ -6588,7 +6721,12 @@
      "missed": 0,
      "note": "low low low low low low low low",
      "thought_before": 2390.0,
-     "thought_after": 386.6666666666667
+     "thought_after": 386.6666666666667,
+     "think_before": 1254,
+     "think_after": 102,
+     "said_after": 2147,
+     "requests_after": 3,
+     "calls_after": 6
     },
     {
      "when": "2026-12-11",
@@ -6610,7 +6748,12 @@
      "missed": 0,
      "note": "low low low low low low low low low low",
      "thought_before": 2256.0,
-     "thought_after": 682.2222222222222
+     "thought_after": 682.2222222222222,
+     "think_before": 1206,
+     "think_after": 320,
+     "said_after": 3334,
+     "requests_after": 9,
+     "calls_after": 8
     }
    ]
   }
@@ -7526,7 +7669,8 @@
      "api_ms": 17093,
      "requests": 4,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "graded": "by the checks of its day: its edits were made by a command and cannot be replayed"
     },
     {
      "when": "2026-12-11",
