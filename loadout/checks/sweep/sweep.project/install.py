@@ -66,7 +66,8 @@ def selftest() -> int:
         install(repo)
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
         check = lambda: subprocess.run([sys.executable, "-S", "-B", str(copied)], cwd=repo, capture_output=True, text=True, encoding="utf-8")
-        git = ["git", "-C", str(repo), "-c", "user.name=selftest", "-c", "user.email=selftest@localhost"]
+        git = ["git", "-C", str(repo), "-c", "user.name=selftest", "-c", "user.email=selftest@localhost",
+               "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "-c", "commit.gpgsign=false"]   # a hostile machine turns line ends and signing on
         subprocess.run([*git, "add", "--all"], check=True)                       # what the installers wrote is committed,
         subprocess.run([*git, "commit", "-q", "--no-verify", "-m", "installed"], check=True)   # as in a real workspace
         clean = check()

@@ -41,7 +41,7 @@ Your job: list doc passages (README, recipes, docstrings) that make a checkable 
 Look through this lens: ${LENS[(round - 1) % LENS.length]}
 Already found (do not repeat): ${JSON.stringify([...seen])}
 Return only NEW items: a short unique id, what it is, evidence as file:line.`,
-      { label: `hunt:${round}`, phase: "Find", schema: LIST, effort: 'medium' })
+      { label: `hunt:${round}`, phase: "Find", schema: LIST, effort: 'medium', model: 'sonnet' })
     if (!got) { log(`hunt round ${round}: the finder died; counted as a dry round`); break }
     if (got.blocked) { log(`hunt round ${round}: blocked: ${got.blocked}`); break }
     const fresh = (got.items || []).filter(it => it && it.id && !seen.has(it.id))
@@ -120,4 +120,5 @@ Your lens: ${lens}`,
     .join('\n')
 }
 
-return { stage: acted ? (acted.passed ? 'done_and_checked' : 'done_check_failing') : 'done', items, dropped, missing, notes, markdown, acted }
+const savepoint = !acted ? '' : acted.passed ? `SAVE POINT: commit ${(acted.changed || []).join(', ') || 'the changes'} now, before any next step` : 'NOT a save point: the check fails; fix or revert before committing'
+return { stage: acted ? (acted.passed ? 'done_and_checked' : 'done_check_failing') : 'done', items, dropped, missing, notes, markdown, acted, savepoint }

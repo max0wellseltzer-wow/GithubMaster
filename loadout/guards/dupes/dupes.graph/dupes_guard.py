@@ -129,11 +129,21 @@ def defined(name: str, text: str) -> bool:
     return bool(re.search(r"\b(?:def|class|function|func|fn)\s+" + re.escape(name) + r"\b", text))
 
 
+DEFINES = re.compile(r"(?=\b(?:def|class|function|func|fn)\s+([A-Za-z_]\w*))")
+
+
+def defined_names(text: str) -> set:
+    """Every name defined(name, text) is true for, in one pass: index() asked defined() once per graph node, one
+    regex compiled each time (about 6,000 here, 1.3 s every Edit and Write, 2026-12-05). The lookahead finds
+    overlapping matches too (`def def foo` defines def and foo), as defined()'s search does."""
+    return set(DEFINES.findall(text))
+
+
 def index() -> dict[str, set]:
     """name -> the live files that define it. The graph first, then every code file the graph does not
     hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
     found: dict[str, set] = defaultdict(set)
-    graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
+    graph, built, held, names = ROOT / "graphify-out" / "graph.json", 0.0, set(), {}
     if graph.is_file():
         try:
             nodes = json.loads(read(graph) or "{}").get("nodes", [])
@@ -146,7 +156,7 @@ def index() -> dict[str, set]:
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
-                    and defined(name, read(ROOT / source)):
+                    and name in (names.get(source) if source in names else names.setdefault(source, defined_names(read(ROOT / source)))):
                 found[name].add(source)
                 held.add(source)
     for path in live():
@@ -303,6 +313,9 @@ def selftest() -> int:
                   "a/settings_merge.py" in write("b/helper.py", "def merge_all_settings(x):\n    return x\n")[1], True),
                  ("no hint for a new file that shares nothing",
                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
+        samples = ("def def foo(): pass", "class A:\n  def bar(self)", "fn x9()", "def foobar", "function  _z(){}", "xdef nope")
+        cases.append(("defined_names() says what defined() says", [(t, w) for t in samples for w in ("def", "foo", "bar", "A", "x9", "foobar", "_z", "nope")
+                                                               if (w in defined_names(t)) != defined(w, t)], []))
         (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
         cases.append(("a twin the owner allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
         (ROOT / "proj").mkdir()

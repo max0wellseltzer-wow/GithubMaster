@@ -1,39 +1,68 @@
 """A shell command's long output goes to a file; the session gets its head, its tail and the path.
 
-    PostToolUse hook for the Bash and PowerShell tools:  python -S -B .claude/hooks/trim_pointer.py
+    PostToolUse and PostToolUseFailure hook for the Bash and PowerShell tools:  python -S -B .claude/hooks/trim_pointer.py
     python trim_pointer.py --selftest
+    python trim_pointer.py --rate [<folder>] [<transcript.jsonl> ...]    how many cuts were read back
 
 RTK shortens the commands it knows. This is the floor under it for every other command: when stdout or
 stderr is over LIMIT bytes the whole text is written to scratch/out/<tool_use_id>.txt (stderr: .err.txt)
 and the session is given one header line (lines, bytes, about how many tokens, and the path), then the
-lines that fit in KEEP bytes, half from the start and half from the end, with one line between them
-counting the lines and bytes left out (Claude Code's `updatedToolOutput`, which replaces what the model
-sees after the command has run). The budget is in bytes, not lines, so one huge line cannot blow it; a
-line over WIDE bytes is cut. Taken from OpenAI Codex (utils/string truncate.rs, output-truncation): the
-middle is what is dropped, the original size is said up front, and the marker counts what is missing.
-The command itself is never changed, so no permission rule, ask rule or guard sees anything different,
-and its exit status is passed through as it was. Output under the limit, images, interrupted commands and
-anything this hook does not understand are left exactly alone. Standard library only. A pytest run is told apart: its
-tally goes to scratch/out/last-test.txt (the state packet names it), and a failing run over TEST_LIMIT bytes is cut
-to its evidence (each failure's header, the line it failed at, its E lines, the FAILED lines and the tally), never
-to head and tail, which can cut a failure in half. Standard library only.
+lines that fit in KEEP bytes (GHM_TRIM_KEEP in the session's environment sets it, 1000 to 60000), half from
+the start and half from the end, with one line between them counting the lines and bytes left out (Claude
+Code's `updatedToolOutput`, which replaces what the model sees after the command has run). The budget is in
+bytes, not lines, so one huge line cannot blow it; a line over WIDE bytes is cut. Taken from OpenAI Codex
+(utils/string truncate.rs, output-truncation): the middle is what is dropped, the original size is said up
+front, and the marker counts what is missing. The command itself is never changed, so no permission rule, ask
+rule or guard sees anything different, and its exit status is passed through as it was. Output under the limit,
+images, interrupted commands and anything this hook does not understand are left exactly alone.
+
+Above Claude Code's own inline cap (bashOutputMaxChars, else BASH_MAX_OUTPUT_LENGTH, else 30,000 chars) the CLI
+has already saved the whole output and says so in tool_response.persistedOutputPath; this hook is then handed
+only its first part. Then it writes no copy: it names that file and its true size, and gives LAST LINES (read
+from the end of that file) before FIRST LINES, so the tail survives the CLI's 2 KB preview (seen live
+2026-11-24: before this, a 45,019-byte output was called whole in an 11,999-byte copy and lost its tail).
+
+A command that exits non-zero fires PostToolUseFailure, not PostToolUse (seen live 2026-11-24), and that event
+cannot replace the output. There this hook adds context only: a failing pytest run's evidence (FAILED lines,
+E lines, the line it failed at, the tally) in at most FAIL_CAP bytes when its output is over TEST_LIMIT, and
+one plain line when the CLI cut the output ('[N characters truncated]'), which it saves nowhere.
+
+A pytest run is told apart by its real tally line ("==== 1 failed, 41 passed in 2.1s ===="): that line goes to
+scratch/out/last-test.txt (the state packet names it), and a failing run over TEST_LIMIT bytes is cut to its
+evidence, never to head and tail, which can cut a failure in half. Every cut is a row in
+scratch/out/trim-ledger.txt, and so is every later shell command that names a cut's file (a read-back);
+--rate counts both, and Read or Grep calls in the transcripts it is given. Standard library only.
 
 PowerShell since 2026-11-23: in every transcript on Max's PC (2026-10-04 to 2026-11-23) reply() would have cut 2,903
-Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,646,807. The hooks page says
-updatedToolOutput "also works for built-in tools"; it has not been seen acting on PowerShell in a live session.
+Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,646,807 (measured on the 40+40-line
+code of f1e556d, not on this byte budget). The hooks page says updatedToolOutput "also works for built-in tools";
+it has not been seen acting on PowerShell in a live session.
 """
 
 import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 LIMIT, KEEP, WIDE = 6000, 4000, 400          # bytes before it acts; bytes kept, half from each end; bytes kept of one line
+HEAD_SAVED, TAIL_SAVED = 500, 900            # above the CLI's cap: bytes of first and last lines (the preview is 2 KB)
+TEST_LIMIT, FAIL_CAP = 1500, 1500            # a test run over this is squeezed; context added on a failure, at most
+SHELLS = ("Bash", "PowerShell")
+LEDGER = "trim-ledger.txt"
 
 
 def size(text: str) -> int:
     return len(text.encode("utf-8", "replace"))
+
+
+def keep() -> int:
+    """KEEP, or GHM_TRIM_KEEP when the session's environment sets a whole number (held to 1000..60000)."""
+    try:
+        return min(60000, max(1000, int(os.environ.get("GHM_TRIM_KEEP") or KEEP)))
+    except ValueError:
+        return KEEP
 
 
 def cut(line: str) -> str:
@@ -57,10 +86,10 @@ def take(lines: list[str], budget: int) -> list[str]:
 
 
 def shorten(text: str, where: str) -> str:
-    lines = text.splitlines()
-    head = take(lines, KEEP // 2)
+    lines, half = text.splitlines(), keep() // 2
+    head = take(lines, half)
     rest = lines[len(head):]
-    tail = take(rest[::-1], KEEP // 2)[::-1] if rest else []
+    tail = take(rest[::-1], half)[::-1] if rest else []
     left = rest[:len(rest) - len(tail)]
     told = f"{len(lines)} lines, {size(text)} bytes (~{size(text) // 4} tokens)"
     if not left:                                             # every line kept, but long ones cut (minified, base64)
@@ -70,21 +99,19 @@ def shorten(text: str, where: str) -> str:
                       f"Read it with offset and limit, or grep it; do not print it whole.]", *head, gone, *tail])
 
 
-TALLY = re.compile(r"\b\d+ (passed|failed|errors?|skipped|xfailed|xpassed)\b")
+COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
+TALLY = re.compile(rf"^\s*=*\s*({COUNTED}(?:, {COUNTED})* in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)\s*=*\s*$")
+# pytest's only text after the seconds is " (0:02:03)" on a long run; anything else (a `cat` of last-test.txt,
+# whose line ends in "(<command>)") is not a test run (seen live 2026-11-28: such a cat was squeezed)
 EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\.py:\d+:|>\s)")
-TEST_LIMIT = 1500
-
-
-SUMMARY = re.compile(r"^=*\s*\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)"
-                     r"(, \d+ \w+)*\s+in \d+(\.\d+)?s\b.*?=*\s*$")
 
 
 def test_run(text: str) -> str | None:
-    """pytest's tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run. The whole line
-    must be pytest's summary and stand among the last three lines: a protocol or a source file printed with cat
-    that mentions "FAILED" or "3 passed" is not a test run (2026-11-25, a handoff cut to nothing)."""
+    """pytest's last tally line ("2 failed, 40 passed in 3.1s"), or None when this is not a pytest run. Only a whole
+    line in pytest's own form counts, and it must stand among the last three lines: source code, a log or a protocol
+    printed with cat that merely holds the words is not a test run (2026-11-25, a handoff cut to nothing)."""
     tail = [line for line in text.splitlines() if line.strip()][-3:]
-    tallies = [line.strip(" =") for line in tail if SUMMARY.match(line.strip()) and TALLY.search(line)]
+    tallies = [found.group(1) for line in tail if (found := TALLY.match(line))]
     return tallies[-1] if tallies else None
 
 
@@ -97,27 +124,95 @@ def squeeze_tests(text: str, where: str) -> str:
     return "\n".join(kept)
 
 
+def places(told: dict) -> tuple[Path, Path]:
+    """The folder a command ran in, and scratch/out in the session's folder (CLAUDE_PROJECT_DIR), whose ignore or
+    exclude file covers scratch/: in a session with several repos a cd into one of them left untracked files in
+    that repo (2026-11-24, brain)."""
+    here = Path(told.get("cwd") or ".")
+    return here, Path(os.environ.get("CLAUDE_PROJECT_DIR") or here) / "scratch" / "out"
+
+
+def ledger(folder: Path, *fields) -> None:
+    """One tab-separated row: time, kind (cut | back), tool_use_id, then the kind's own fields."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / LEDGER).open("a", encoding="utf-8", newline="\n") as rows:
+            rows.write("\t".join([time.strftime("%Y-%m-%dT%H:%M:%S"), *map(str, fields)]) + "\n")
+    except OSError:
+        pass
+
+
+def cuts(folder: Path) -> list[list[str]]:
+    try:
+        rows = (folder / LEDGER).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    return [row.split("\t") for row in rows if row.count("\t") >= 3]
+
+
+def read_back(told: dict, folder: Path, name: str) -> None:
+    """A shell command that names the file of an earlier cut is a read-back: one `back` row per file it names."""
+    command = str((told.get("tool_input") or {}).get("command") or "")
+    if not command:
+        return
+    for row in cuts(folder):
+        if row[1] == "cut" and Path(row[-1]).name in command:
+            ledger(folder, "back", name, row[2], row[-1])
+
+
+def tail_of(path: str, budget: int) -> tuple[list[str], str, int, int]:
+    """The last lines of a saved file that fit in `budget` bytes, its last 4 KB as text, its bytes and lines."""
+    with open(path, "rb") as f:
+        whole = os.fstat(f.fileno()).st_size
+        lines = sum(block.count(b"\n") for block in iter(lambda: f.read(1 << 20), b""))
+        f.seek(max(0, whole - 4096))
+        end = f.read().decode("utf-8", "replace")
+    rows = end.splitlines()[1 if whole > 4096 else 0:]
+    return take(rows[::-1], budget)[::-1], end, whole, lines + (not end.endswith("\n") and bool(end))
+
+
+def saved(out: dict, path: str) -> tuple[str, str]:
+    """The short form of an output the CLI saved itself: true path and size, LAST LINES, then FIRST LINES."""
+    try:
+        tail, end, whole, lines = tail_of(path, TAIL_SAVED)
+        told = f"{lines} lines, {whole} bytes (~{whole // 4} tokens)"
+    except OSError:                                          # the file is gone: say what is known, keep the part handed in
+        rest = out["stdout"].splitlines()
+        tail, end = take(rest[::-1], TAIL_SAVED)[::-1], out["stdout"][-4096:]
+        whole = out.get("persistedOutputSize")
+        told = f"{whole} bytes" if whole else "size unknown"
+        told += "; its end could not be read, these are the last lines handed to this hook"
+    head = take(out["stdout"].splitlines(), HEAD_SAVED)
+    return "\n".join([f"[trim.pointer: {told}; the whole text is in {path} (Claude Code saved it; no copy made). "
+                      f"Grep it, or Read it with offset and limit; do not print it whole. LAST LINES:]",
+                      *tail, "[FIRST LINES:]", *head,
+                      "[the output's real end is under LAST LINES, above]"]), end
+
+
 def reply(told: dict) -> dict | None:
     out = told.get("tool_response")
-    if told.get("tool_name") not in ("Bash", "PowerShell") or not isinstance(out, dict) or not isinstance(out.get("stdout"), str):
+    if told.get("tool_name") not in SHELLS or not isinstance(out, dict) or not isinstance(out.get("stdout"), str):
         return None
     if out.get("isImage") or out.get("interrupted"):
         return None
     name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
-    # Into the session's folder, whose ignore or exclude file covers scratch/, not the folder a command ran in: in a
-    # session with several repos a cd into one of them left untracked files in that repo (2026-11-24, brain).
-    here = Path(told.get("cwd") or ".")
-    folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or here) / "scratch" / "out"
-    tally = test_run(out["stdout"])
+    here, folder = places(told)
+    read_back(told, folder, name)
+    new, path = dict(out), out.get("persistedOutputPath")
+    if isinstance(path, str) and path:
+        new["stdout"], end = saved(out, path)
+        ledger(folder, "cut", name, out.get("persistedOutputSize") or size(out["stdout"]), size(new["stdout"]), path)
+    else:
+        end = out["stdout"]
+    tally = test_run(end)
     if tally:                                                 # the state packet names the last test run
         folder.mkdir(parents=True, exist_ok=True)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
-    failing = bool(tally and re.search(r"^(FAILED|ERROR) ", out["stdout"], re.M))
-    new = dict(out)
+    failing = bool(tally and ("failed" in tally or "error" in tally))
     for key, file in (("stdout", f"{name}.txt"), ("stderr", f"{name}.err.txt")):
         text, squeeze = out.get(key), failing and key == "stdout"
-        if not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
+        if (key == "stdout" and path) or not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
             continue
         where = f"scratch/out/{file}" if folder.parent.parent == here else (folder / file).as_posix()
         short = squeeze_tests(text, where) if squeeze else shorten(text, where)
@@ -125,24 +220,96 @@ def reply(told: dict) -> dict | None:
             continue
         folder.mkdir(parents=True, exist_ok=True)
         (folder / file).write_text(text, encoding="utf-8", errors="replace")
+        ledger(folder, "cut", name, size(text), size(short), where)
         new[key] = short
     if new == out:
         return None
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": new}}
 
 
+def failed(told: dict) -> dict | None:
+    """PostToolUseFailure: the output cannot be replaced, so add what a fix needs and what the CLI threw away."""
+    error = told.get("error")
+    if told.get("tool_name") not in SHELLS or told.get("is_interrupt") or not isinstance(error, str):
+        return None
+    name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
+    folder = places(told)[1]
+    read_back(told, folder, name)
+    parts, tally = [], test_run(error)
+    if tally:
+        folder.mkdir(parents=True, exist_ok=True)
+        command = str((told.get("tool_input") or {}).get("command") or "")[:120]
+        (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
+    gone = re.search(r"\[(\d[\d,]*) characters truncated\]", error)
+    rerun = ("run it once more with its output sent to a file (`... > scratch/out/run.txt 2>&1`), then grep or tail "
+             "that file; do not print it whole.]")
+    if gone and tally:                                       # the tally is pytest's last line: the end survived
+        parts.append(f"[trim.pointer: Claude Code cut {gone.group(1)} characters out of the middle of this output and "
+                     "saved them nowhere; its end is shown. A failure in the cut part is missing above: if what is "
+                     "shown is not enough, " + rerun)
+    elif gone:
+        parts.append(f"[trim.pointer: Claude Code cut {gone.group(1)} characters out of this failed command's output "
+                     "and saved them nowhere, so the end above may not be its real end. Before guessing, " + rerun)
+    if tally and size(error) > TEST_LIMIT:
+        evidence = [cut(line) for line in error.splitlines() if EVIDENCE.match(line) and not TALLY.match(line)
+                    and "test session starts" not in line]
+        room = FAIL_CAP - size("\n".join(parts)) - size(tally) - 120
+        kept = take(evidence[::-1], room)[::-1] if evidence and room > 0 else []    # the last failures, nearest the tally
+        dropped = len(evidence) - len(kept)
+        parts.insert(0, "\n".join([f"[trim.pointer: the failing test run's evidence"
+                                   + (f" ({dropped} earlier evidence lines left out)" if dropped else "") + ":]",
+                                   *kept, tally]))
+    if not parts:
+        return None
+    text = "\n".join(parts)
+    while size(text) > FAIL_CAP and "\n" in text:            # never over the cap, whatever the lines were
+        text = text[:text.rindex("\n", 0, max(1, len(text) - 1))]
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": text[:FAIL_CAP]}}
+
+
+def answer(told: dict) -> dict | None:
+    if told.get("hook_event_name") == "PostToolUseFailure" or ("error" in told and "tool_response" not in told):
+        return failed(told)
+    return reply(told)
+
+
+def rate(folder: Path, transcripts: list[Path]) -> dict:
+    """Cuts made, cuts read back at least once (a shell command, or a Read or Grep in the transcripts, naming the
+    file), all read-backs, bytes the cuts kept out of the session."""
+    rows = cuts(folder / "scratch" / "out")
+    made = {row[-1]: row for row in rows if row[1] == "cut"}
+    backs = [row[-1] for row in rows if row[1] == "back"]
+    for transcript in transcripts:
+        for line in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                content = (json.loads(line).get("message") or {}).get("content") or []
+            except (ValueError, AttributeError):
+                continue
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") in ("Read", "Grep"):
+                    named = json.dumps(block.get("input") or {})
+                    backs += [path for path in made if Path(path).name in named]
+    kept_out = sum(int(row[3]) - int(row[4]) for row in made.values() if row[3].isdigit() and row[4].isdigit())
+    return {"cuts": len(made), "back": len(set(backs) & set(made)), "reads": len(backs), "bytes_kept_out": kept_out}
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], tempfile.mkdtemp()
+    os.environ.pop("GHM_TRIM_KEEP", None)
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # the cases below are a session in tmp itself
     top, repo = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())    # a multi-repo session folder, a cd into a repo
     os.environ["CLAUDE_PROJECT_DIR"] = str(top)
     far = reply({"tool_name": "Bash", "cwd": str(repo), "tool_use_id": "toolu_01FAR",
                  "tool_response": {"stdout": "\n".join("y" * 70 for _ in range(3000)), "stderr": ""}})
+    away = failed({"tool_name": "Bash", "cwd": str(repo), "tool_use_id": "toolu_01FARF", "error":
+                   "Exit code 1\n" + "x" * 2000 + "\nE   boom\nFAILED t.py::a - boom\n==== 1 failed in 0.1s ===="})
     del os.environ["CLAUDE_PROJECT_DIR"]
     bad += ["after a cd into a repo the output landed in that repo, not the session's folder"] * (
         (repo / "scratch").exists() or not (top / "scratch" / "out" / "toolu_01FAR.txt").is_file()
         or (top / "scratch" / "out" / "toolu_01FAR.txt").as_posix() not in str(far))
+    bad += ["a failing run in a repo was not recorded in the session's folder"] * (
+        not away or not (top / "scratch" / "out" / "last-test.txt").is_file())
     ask = lambda stdout, **more: reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01ABC",       # noqa: E731
                                         "tool_response": {"stdout": stdout, "stderr": "warn", "interrupted": False, "isImage": False, **more}})
     long = "\n".join(f"line {i} " + "x" * 60 for i in range(3000))
@@ -177,12 +344,17 @@ def selftest() -> int:
         or not one["hookSpecificOutput"]["updatedToolOutput"]["stdout"].endswith("END"))
     wide = ask("\n".join("z" * 5000 for _ in range(30)))
     bad += ["thirty very long lines blew the budget"] * (not wide or len(wide["hookSpecificOutput"]["updatedToolOutput"]["stdout"]) > KEEP + 2 * WIDE + 400)
+    os.environ["GHM_TRIM_KEEP"] = "1200"
+    small = (ask(long) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    os.environ.pop("GHM_TRIM_KEEP")
+    bad += ["GHM_TRIM_KEEP did not set the budget"] * (not small or size(small) > 1200 + 400 or "line 2999 " not in small)
+
     frames = "\n".join(f"    frame {i} body line" for i in range(60))
     failing = ("============ FAILURES ============\n____ test_rsi ____\n" + frames + "\n>       assert r.value == 57.92\n"
                "E       assert 59.81 == 57.92\ntests/market/test_bars.py:40: AssertionError\n" + "PASSED x\n" * 40 +
                "FAILED tests/market/test_bars.py::test_rsi - assert 59.81 == 57.92\n==== 1 failed, 41 passed in 2.1s ====")
-    cut = ask(failing)
-    told = (cut or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    squeezed = ask(failing)
+    told = (squeezed or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
     for want in ("E       assert 59.81 == 57.92", "tests/market/test_bars.py:40:", "FAILED tests/market", "1 failed, 41 passed",
                  "assert r.value == 57.92", "____ test_rsi ____"):
         bad += [f"the squeezed test run lost {want!r}"] * (want not in told)
@@ -197,9 +369,84 @@ def selftest() -> int:
     bad += ["a markdown file was recorded as the last test run"] * ("Protocol" in last.read_text(encoding="utf-8")
                                                                      or "2 failed, 40" in last.read_text(encoding="utf-8"))
     bad += ["a short passing run was changed"] * (ask("..........\n10 passed in 0.5s\n") is not None)
+    source = 'x = "FAILED a\\n==== 1 failed, 41 passed in 2.1s ===="\n' + "passed = 1  # 3 passed in the log\n" * 200
+    last.unlink()
+    ask(source)
+    bad += ["source code that holds a tally's words was taken for a test run"] * last.is_file()
+    ask("noise\n" * 300 + "1 failed, 41 passed in 2.1s  (python -m pytest -v)\n")       # a cat of last-test.txt
+    bad += ["last-test.txt's own line was taken for a test run"] * last.is_file()
+    bad += ["a long run's tally with its clock was not taken"] * (test_run("== 1 passed in 125.10s (0:02:05) ==") != "1 passed in 125.10s (0:02:05)")
+    bad += ["source code that holds a tally's words was squeezed"] * (
+        "pytest cut" in str((ask(source) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")))
+
+    # Above the CLI's own cap: the CLI saved the whole text; the hook is handed only its head.
+    whole = "\n".join(f"row {i:04} " + "y" * 40 for i in range(900)) + "\nTAIL-MARKER the real end\n"
+    cli = Path(tmp) / "tool-results" / "b0persist.txt"
+    cli.parent.mkdir()
+    cli.write_text(whole, encoding="utf-8", newline="\n")
+    seen = len(list((Path(tmp) / "scratch" / "out").glob("*.txt")))
+    big = reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01BIG", "tool_response": {
+        "stdout": whole[:12000], "stderr": "", "interrupted": False, "isImage": False,
+        "persistedOutputPath": str(cli), "persistedOutputSize": size(whole)}})
+    text = (big or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["a saved output was left alone"] * (not big)
+    bad += ["a saved output's true path is not named"] * (str(cli) not in text)
+    bad += ["a saved output's true size is not said"] * (f"{size(whole)} bytes" not in text)
+    bad += ["a saved output's tail is gone"] * ("TAIL-MARKER the real end" not in text)
+    bad += ["LAST LINES do not come before FIRST LINES"] * (not 0 < text.find("LAST LINES") < text.find("TAIL-MARKER") < text.find("[FIRST LINES:]") < text.find("row 0000"))
+    bad += ["a saved output's short form is over the 2 KB preview"] * (size(text) > 2000)
+    bad += ["a saved output was called whole in a partial copy"] * ("scratch/out/toolu_01BIG" in text)
+    bad += ["a copy was written of an output the CLI saved"] * (len(list((Path(tmp) / "scratch" / "out").glob("*.txt"))) != seen)
+    gone = reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01GONE", "tool_response": {
+        "stdout": whole[:12000], "stderr": "", "persistedOutputPath": str(cli) + ".missing", "persistedOutputSize": 99}})
+    bad += ["a saved output whose file is gone was not handled"] * ("could not be read" not in str(gone))
+
+    # A failing command: PostToolUseFailure, context only.
+    pytest_out = ("Exit code 1\n" + "\n".join(f"tests/test_long.py::test_ok[{i}] PASSED" for i in range(300)) +
+                  "\n=================================== FAILURES ===================================\n"
+                  "___________________________________ test_rate ___________________________________\n"
+                  ">       assert rate(3) == 0.25\nE       assert 0.3333 == 0.25\ntests/test_long.py:12: AssertionError\n"
+                  "FAILED tests/test_long.py::test_rate - assert 0.3333 == 0.25\n"
+                  "========================= 1 failed, 300 passed in 0.91s =========================")
+    fail = lambda error, **more: answer({"hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "cwd": tmp,  # noqa: E731
+                                         "tool_use_id": "toolu_01F", "tool_input": {"command": "pytest -v"},
+                                         "error": error, "is_interrupt": False, **more})
+    said = (fail(pytest_out) or {}).get("hookSpecificOutput", {})
+    context = said.get("additionalContext", "")
+    bad += ["a failure was not answered as PostToolUseFailure"] * (said.get("hookEventName") != "PostToolUseFailure")
+    for want in ("FAILED tests/test_long.py::test_rate", "E       assert 0.3333 == 0.25", "1 failed, 300 passed in 0.91s"):
+        bad += [f"a failing run's context lost {want!r}"] * (want not in context)
+    bad += ["a failing run's context holds passing lines"] * ("PASSED" in context)
+    bad += [f"a failing run's context is {size(context)} bytes, over {FAIL_CAP}"] * (size(context) > FAIL_CAP)
+    many = pytest_out.replace("FAILED tests", "\n".join(f"FAILED tests/test_long.py::test_{i} - assert {i} == 0" for i in range(200)) + "\nFAILED tests")
+    bad += ["two hundred failures blew the cap"] * (size((fail(many) or {}).get("hookSpecificOutput", {}).get("additionalContext", "x" * 9999)) > FAIL_CAP)
+    bad += ["a failure did not record the last test run"] * ("1 failed, 300 passed" not in last.read_text(encoding="utf-8"))
+    cut_note = (fail("Exit code 1\nrow 1\n\n... [2012 characters truncated] ...\n\nrow 9") or {}).get("hookSpecificOutput", {})
+    bad += ["a cut failure was not named"] * ("2012 characters" not in cut_note.get("additionalContext", ""))
+    middle = (fail(pytest_out.replace("[150] PASSED", "[150] PASSED\n\n... [9000 characters truncated] ...\n")) or {})
+    bad += ["a run cut in the middle, with its tally kept, was said to have lost its end"] * (
+        "its end is shown" not in middle.get("hookSpecificOutput", {}).get("additionalContext", ""))
+    bad += ["a short plain failure got context"] * (fail("Exit code 2\nls: cannot access 'x'") is not None)
+    bad += ["an interrupt got context"] * (fail(pytest_out, is_interrupt=True) is not None)
+    bad += ["a short failing test run got its own lines again"] * (fail("Exit code 1\nFAILED t.py::a\n1 failed in 0.1s") is not None)
+
+    # The ledger: cuts, and later commands that name a cut's file.
+    lab = Path(tempfile.mkdtemp())
+    run = lambda n, command, stdout: reply({"tool_name": "Bash", "cwd": str(lab), "tool_use_id": f"toolu_0{n}",   # noqa: E731
+                                            "tool_input": {"command": command}, "tool_response": {"stdout": stdout, "stderr": ""}})
+    for n in range(3):
+        run(n, f"make step{n}", long)
+    run(7, "grep -n 'line 2999' scratch/out/toolu_01.txt", "line 2999")
+    counted = rate(lab, [])
+    bad += [f"--rate said {counted}, not 3 cuts and 1 read back"] * (counted["cuts"] != 3 or counted["back"] != 1)
+    chat = lab / "t.jsonl"
+    chat.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Read", "input": {
+        "file_path": str(lab / "scratch/out/toolu_02.txt"), "offset": 10}}]}}) + "\n", encoding="utf-8")
+    bad += ["a Read in a transcript was not counted as a read-back"] * (rate(lab, [chat])["back"] != 2)
     for item in bad:
         print("  " + item)
-    print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())})")
+    print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())}; "
+          f"saved {size(whole)} -> {size(text)}; failure context {size(context)} bytes)")
     if session is not None:
         os.environ["CLAUDE_PROJECT_DIR"] = session
     return 1 if bad else 0
@@ -208,11 +455,18 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--rate"]:
+        names = sys.argv[2:]
+        place = Path(names.pop(0)) if names and Path(names[0]).is_dir() else Path(".")
+        got = rate(place, [Path(name) for name in names])
+        print(f"trim.pointer: {got['cuts']} cuts, {got['back']} read back ({got['reads']} reads); "
+              f"{got['bytes_kept_out']:,} bytes kept out of the session")
+        sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))   # UTF-8, not the codepage
-        if answer:
+        said = answer(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))   # UTF-8, not the codepage
+        if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-            print(json.dumps(answer))
+            print(json.dumps(said))
     except Exception:                                        # whatever went wrong, the session keeps the real output
         pass
     sys.exit(0)

@@ -224,6 +224,12 @@ def _pieces(root: Path, fresh: bool = False) -> dict:
     return _PIECES[key]
 
 
+FLOOR = ["kits/limit/breath/breath.ladder",   # save points: told, then held, at commit, push and merge (Max, 2026-12-05)
+         "checks/doctor/doctor.base"]          # self-heals: hook copies older than GithubMaster's are refreshed at start.
+# Under every stack (applyGHM) and every preset (presetGHM), last; `--without <name>` leaves one out. Found 2026-12-05:
+# a cloud folder kept a graph_fresh.py from before its fix and failed graphify at every session start, unseen.
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
@@ -288,12 +294,35 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     return dest / names[0]
 
 
+def rewire(repo: Path, line: str, hooks: dict) -> int:
+    """A kit runs its script on one matcher per event. An older install of it on another matcher (the piece's
+    matcher was widened or narrowed since) is taken out first, or the old and new group both run the script on
+    the tools they share: the hook runs twice (secrets.write widened to Bash, 2026-12-10). Returns groups taken out."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    mine = script({"hooks": [{"command": line}]})[1]
+    gone = 0
+    for event, match in hooks.items():
+        have = settings.get("hooks", {}).get(event, [])
+        keep = [g for g in have if runs_where_it_lives(g)                     # GithubMaster's own in-place hooks stay
+                or not (script(g)[1] == mine and g.get("matcher", "") != (match or ""))]
+        gone += len(have) - len(keep)
+        if gone:
+            settings["hooks"][event] = keep
+    if gone:
+        save(target, settings)
+    return gone
+
+
 def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
     ({event: matcher or ""}) to run the script. Returns the copied script."""
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
     line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    rewire(Path(repo).resolve(), line, hooks)
     merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
                                         "hooks": [{"type": "command", "command": line}]}]
                                  for name, match in hooks.items()})
@@ -454,6 +483,115 @@ def layer(repo: Path, role: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+UNSIGNED = ("commit.gpgsign", "tag.gpgsign")
+
+
+LENT = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")     # check_gate.GIT_LENDS: what git lends a hook
+
+
+def own_repo() -> None:
+    """Forget, in this process, the repo git lends a hook. A tool that is given its folder (apply, a preset, the
+    cloud setup) must read and write that folder's repo: with GIT_DIR set, every `git -C <folder>` it runs would
+    answer for the repo of the commit under way instead."""
+    for key in LENT:
+        os.environ.pop(key, None)
+
+
+def unsigned(env: dict | None = None) -> dict:
+    """A copy of the environment in which git signs nothing, for running an installer or a selftest.
+
+    A piece proves itself with commits in a throwaway repo before it installs. Those commits take the machine's git
+    config, and where that says "sign every commit" with a signer that is not up, each one fails and the piece
+    refuses to install: on 2026-12-04 a cloud container's setup lost its whole preset this way at memory.clock
+    (commit.gpgsign=true, the signing program not yet there). GIT_CONFIG_COUNT is git's own way to set a key from
+    the environment; it wins over every config file and loses only to a `-c` on the command. Keys already passed
+    this way are kept.
+
+    What git lends a hook is dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_PREFIX name the repo of the
+    commit under way, and a piece started from a hook would run its throwaway commits, and its install, in that
+    repo instead of the folder it was given (2026-12-04: 48 selftests failed with GIT_DIR set; git sets it for
+    every hook of a worktree). The gate drops the same four before its checks."""
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}
+    try:
+        count = int(env.get("GIT_CONFIG_COUNT", "0"))
+    except ValueError:
+        count = -1
+    if count < 0:                                            # no count git would take: the keys that are there, counted
+        count = next(n for n in range(len(env) + 1) if f"GIT_CONFIG_KEY_{n}" not in env)
+    have = {env.get(f"GIT_CONFIG_KEY_{n}", "").lower(): n for n in range(count)}
+    for key in UNSIGNED:
+        n = have.get(key, count)
+        env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, "false"
+        count += n == count
+    env["GIT_CONFIG_COUNT"] = str(count)
+    return env
+
+
+HOSTILE = """[commit]
+\tgpgsign = true
+\tverbose = true
+\ttemplate = \"{here}/no-such-template\"
+[tag]
+\tgpgsign = true
+[gpg]
+\tformat = ssh
+[gpg "ssh"]
+\tprogram = \"{here}/no-such-signer\"
+[user]
+\tsigningkey = \"{here}/no-such-key.pub\"
+[core]
+\thooksPath = \"{here}/hooks\"
+\tautocrlf = true
+\tsafecrlf = true
+\teditor = false
+[init]
+\ttemplateDir = \"{here}/template\"
+\tdefaultBranch = trunk
+[pull]
+\trebase = true
+\tff = only
+[merge]
+\tff = only
+[push]
+\tdefault = nothing
+[status]
+\tshort = true
+\tbranch = true
+[log]
+\tshowSignature = true
+[diff]
+\tnoprefix = true
+[color]
+\tui = always
+"""
+
+
+def hostile(folder: Path, env: dict | None = None) -> dict:
+    """A copy of the environment naming a git config no selftest may lean on, written into `folder`.
+
+    The machine it plays signs every commit with a signer that is gone, has no name, runs its own failing
+    pre-commit and commit-msg (core.hooksPath) and plants one in every new repo (init.templateDir), turns line
+    ends, calls the first branch trunk and reshapes what status, log and diff print. Each of these broke
+    selftests that passed here: 41 of 290 on 2026-12-04, found by running them all under each. The bench runs
+    every piece's selftest in this environment, so a throwaway repo that takes the machine's config fails at
+    the commit gate and not on somebody's computer. The text encoding is ASCII too, where the system has a C
+    locale: a file read or written with no encoding named fails here as it does on such a machine."""
+    folder = Path(folder).resolve()
+    for hooks, names in ((folder / "hooks", ("pre-commit", "commit-msg")), (folder / "template" / "hooks", ("pre-commit",))):
+        hooks.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (hooks / name).write_bytes(b"#!/bin/sh\necho 'a hook of the machine: a throwaway repo must not run it' >&2\nexit 1\n")
+            os.chmod(hooks / name, 0o755)
+    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
+    for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
+            "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
+        del env[key]
+    env.update(GIT_CONFIG_GLOBAL=str(folder / "gitconfig"), GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", LANG="C", PYTHONUTF8="0")
+    env.pop("PYTHONIOENCODING", None)
+    return env
+
+
 def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
     """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
     flag (`--help` is not a folder to make) or a path that is no folder; with `flags` (the options the piece has),
@@ -491,6 +629,9 @@ def selftest() -> int:
     global OWNER_FILE
     problems = []
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
+    os.environ.update(GIT_DIR="x/.git", GIT_PREFIX="a/")
+    own_repo()                                          # the repo of a commit under way stays out too, when a hook runs this
+    lent_left = [key for key in LENT if key in os.environ]
     with tempfile.TemporaryDirectory() as tmp:
         OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
         try:
@@ -631,6 +772,82 @@ def selftest() -> int:
             problems.append("repo_arg made a folder for a path it refused")
     for line in problems:
         print("  " + line, file=sys.stderr)
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:           # planted: a machine that signs every commit, its signer gone
+        config, repo = Path(tmp) / "gitconfig", Path(tmp) / "repo"
+        config.write_text("[user]\n name = t\n email = t@t\n signingkey = /no/such/key.pub\n[commit]\n gpgsign = true\n"
+                          "[tag]\n gpgsign = true\n[gpg]\n format = ssh\n[gpg \"ssh\"]\n program = /no/such/signer\n", encoding="utf-8")
+        gone = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_COUNT": "1",
+                   "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "false"}
+        repo.mkdir()
+
+        def commit(env: dict) -> int:
+            try:
+                subprocess.run(["git", "init", "-q"], cwd=repo, env=env, capture_output=True)
+                return subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "t"], cwd=repo, env=env,
+                                      capture_output=True).returncode
+            except OSError:
+                return -1
+        if commit(gone) > 0:                              # git older than GIT_CONFIG_GLOBAL signs nothing here: no proof either way
+            calm = unsigned(gone)
+            if commit(calm):
+                problems.append("unsigned(): a commit still failed on a machine whose signer is gone")
+            if calm.get("GIT_CONFIG_COUNT") != "3" or calm.get("GIT_CONFIG_KEY_0") != "core.autocrlf":
+                problems.append(f"unsigned() lost a key already passed in the environment: {calm.get('GIT_CONFIG_COUNT')}")
+            if unsigned(calm) != calm:
+                problems.append("unsigned() twice is not unsigned() once")
+            if "GIT_CONFIG_COUNT" in gone and gone["GIT_CONFIG_COUNT"] != "1":
+                problems.append("unsigned() changed the environment it was given")
+        machine, repo2 = hostile(Path(tmp) / "a#b;c machine"), Path(tmp) / "repo2"   # a name git would cut at # or ; unquoted
+        repo2.mkdir()
+
+        def git(*args: str, env: dict = machine) -> subprocess.CompletedProcess:
+            return subprocess.run(["git", *args], cwd=repo2, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if shutil.which("git"):                              # no git here: nothing to prove, and that is said
+            git("init", "-q")
+            naive = git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "t").returncode
+            planted = (repo2 / ".git" / "hooks" / "pre-commit").is_file()
+            if naive > 0 and not planted:
+                problems.append("hostile(): the machine's template planted no hook in a new repo")
+            if git("config", "--global", "core.hooksPath").stdout.strip() != (Path(tmp).resolve() / "a#b;c machine" / "hooks").as_posix():
+                problems.append("hostile(): a folder named with # or ; was cut in the config")
+            if naive == 0 and git("config", "--global", "commit.gpgsign").stdout.strip() == "true":
+                problems.append("hostile(): a commit that takes the machine's config went through")
+            if naive > 0 and git("commit", "-q", "--allow-empty", "--no-verify", "-m", "t", env=unsigned(
+                    {**machine, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})).returncode:
+                problems.append("hostile(): no commit can be made at all, so every selftest would fail under it")
+        else:
+            print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
+        if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
+            problems.append("hostile() kept a git key the caller's environment passed")
+        if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
+            problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
+        lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})
+        if set(lent) & set(LENT) or lent.get("PATH") != "p":
+            problems.append("unsigned() passed on the repo git lends a hook, or dropped something else")
+        if lent_left:
+            problems.append(f"own_repo() left {lent_left} in the environment")
+        for junk in ("junk", "-3"):
+            kept = unsigned({"GIT_CONFIG_COUNT": junk, "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"})
+            if (kept.get("GIT_CONFIG_KEY_0"), kept.get("GIT_CONFIG_VALUE_0"), kept.get("GIT_CONFIG_COUNT")) != ("user.name", "x", "3"):
+                problems.append(f"unsigned() wrote over a key passed beside a count of {junk}")
+    with tempfile.TemporaryDirectory() as tmp:            # a widened matcher replaces the old group, never doubles it
+        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/w.py"'
+        other = {"matcher": "Write", "hooks": [{"type": "command", "command": "python -B other.py"}]}
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Write|Edit", "hooks": [{"type": "command", "command": line}]}, other]}}), encoding="utf-8")
+        taken = rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"})
+        merge(Path(tmp), {"PreToolUse": [{"matcher": "Write|Edit|Bash", "hooks": [{"type": "command", "command": line}]}]})
+        left = json.loads((Path(tmp) / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        if taken != 1 or [g.get("matcher") for g in left] != ["Write", "Write|Edit|Bash"]:
+            problems.append(f"rewire left a widened hook twice, or took another hook out: {[g.get('matcher') for g in left]}")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out the group on the very matcher it wires")
+        here = {"matcher": "Write", "hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/w.py"'}]}
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [here]}}), encoding="utf-8")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

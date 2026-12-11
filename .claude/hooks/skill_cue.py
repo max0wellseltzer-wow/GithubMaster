@@ -118,6 +118,8 @@ def reply(ev: dict, mode: str):
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     bad = []
     cases = [("why is the gate so slow", ["profile-first"]), ("the commit hangs at the gate", ["profile-first"]),
              ("CI is red on my PR", ["steward"]), ("the macOS checks got cancelled", ["steward"]),

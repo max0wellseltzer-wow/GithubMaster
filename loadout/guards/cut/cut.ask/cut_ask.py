@@ -25,12 +25,20 @@ Watched:
                     behind sudo, env, xargs, command, nohup, time or VAR=value
     thrown-away work  a shell `git checkout [<ref>] -- <path>` or `git restore <path>` (not --staged) naming a path,
                     `.` included, with uncommitted changes
+    wiped work      a shell `rm -r` of a whole tree (`.`, `./`, `/*`, `~`, `$HOME`, `*`, `..`), `git reset --hard`, `git clean`
+                    with -f or --force (any flag order), `git checkout -f .`, `git restore .` (not --staged), `git stash clear`
+                    or `git stash drop`, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
+                    `find` that deletes (-delete, -exec rm) with no name, path or age filter from a whole tree; an `rm -r`
+                    of the project folder itself or a folder holding it, `cd` followed through the command. These skip the refusal: a second thought does not help, so they go
+                    straight to the permission prompt ("ask"). `cut: ok` lets them through for that turn too.
     a skipped hook  a shell `git commit` with `--no-verify` or `-n`, or `git push` with `--no-verify`
 Git's own options before the command (`git -C <dir>`, `git -c x=y`) are skipped. A test file is judged by its path
 inside the checkout, so a checkout that itself sits in a folder named test/ does not make every file a test.
 
 A prompt from the owner with a line that starts with `cut: ok` lets such edits through without asking for that turn only; the next
-prompt without it brings the question back. GHM_CUT_LINES in the session's environment sets CUT. Max, 2026-11-30:
+prompt without it brings the question back. GHM_CUT_LINES in the session's environment sets CUT.
+GHM_CUT_SECOND=refuse (set by guide.yes, for an owner who clicks yes unread) refuses the second try too:
+no click lets such an edit through, only a typed `cut: ok` line. Max, 2026-11-30:
 "sometimes big chunks of code have to go so just give the warning message lots of alert emojis and proceed with
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
@@ -155,12 +163,8 @@ def changed(top: Path, name: str) -> bool:
     return bool(kit.git(top, "status", "--porcelain", "--", name).strip())
 
 
-def words(part: str) -> list:
-    """One simple command split into words, backslashes kept as path separators, wrappers and VAR=x dropped."""
-    try:
-        argv = shlex.split(part.replace("\\", "/"))
-    except ValueError:
-        return []
+def words(argv: list) -> list:
+    """One simple command from kit.commands, git -C dir / -c k=v / --git-dir=x dropped before the verb."""
     while argv and (argv[0] in WRAPPERS or re.match(r"^\w+=", argv[0]) or (argv[0].startswith("-") and len(argv) > 1)):
         argv = argv[1:]
     if argv[:1] == ["git"]:                                     # git -C dir / -c k=v / --git-dir=x before the verb
@@ -171,11 +175,18 @@ def words(part: str) -> list:
     return argv
 
 
+def readings(ev: dict) -> list:
+    """The command's simple commands read as the shell reads them, and again with backslashes as path separators
+    when it holds any (a Windows path typed into Git Bash: rm tests\\test_x.py)."""
+    text = kit.command(ev)
+    return [kit.commands(text)] + ([kit.commands(text, slashes=True)] if "\\" in text else [])
+
+
 def why_shell(ev: dict, top: Path) -> tuple[str, str]:
     """What a shell command deletes, throws away or skips, said plainly, and a key for it; ("", "") when none."""
     found, keys = [], []
-    for part in re.split(r"&&|\|\||;|\n|\|", kit.command(ev)):
-        argv = words(part)
+    for argv in [a for reading in readings(ev) for a in reading]:   # through ( ), eval, bash -c, | sh...
+        argv = words(argv)
         if not argv:
             continue
         files = [a for a in argv if not a.startswith("-")]
@@ -195,7 +206,78 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
                 argv[1] == "commit" and any(re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", a) for a in argv))):
             found.append(f"`git {argv[1]} --no-verify` skips the checks this repo runs before a {argv[1]}")
             keys.append("noverify|" + argv[1])
-    return "; ".join(found), "+".join(keys)
+    return "; ".join(dict.fromkeys(found)), "+".join(dict.fromkeys(keys))   # two readings may find one thing twice
+
+
+WHOLE = {"/", "/*", "*"} | {base + end for end in ("", "/", "/*") for base in (
+    "~", ".", "..", "$HOME", "${HOME}", "$PWD", "${PWD}", "$(pwd)", "`pwd`", "$CLAUDE_PROJECT_DIR", "${CLAUDE_PROJECT_DIR}")}
+NARROW = {"-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex", "-newer", "-mtime", "-mmin",
+          "-atime", "-amin", "-ctime", "-cmin", "-empty", "-size", "-user", "-group", "-perm", "-maxdepth", "-links"}
+ERASERS = {"rm", "shred", "unlink"}
+
+
+def wiped(argv: list) -> str:
+    """What one simple command wipes for good, said plainly; "" when it is not such a command."""
+    if not argv:
+        return ""
+    flags = [a for a in argv[1:] if a.startswith("-") and a != "--"]
+    if argv[0] == "rm":
+        deep = any(a in ("--recursive", "-R") or (a[1:2] != "-" and "r" in a[1:].lower()) for a in flags)
+        if deep and any(a in WHOLE for a in argv[1:] if not a.startswith("-") or a == "."):
+            return "deletes a whole tree"
+    if argv[0] == "find":                       # find . -delete, find ~ -exec rm {} +: no name or age filter
+        starts = [a for a in argv[1:] if not a.startswith(("-", "(", "!"))][:1] if argv[1:2] and not argv[1].startswith(("-", "(", "!")) else ["."]
+        kills = "-delete" in argv or any(a in ("-exec", "-execdir", "-ok", "-okdir") and i + 1 < len(argv)
+                                         and argv[i + 1].rsplit("/", 1)[-1] in ERASERS for i, a in enumerate(argv))
+        if kills and not NARROW & set(argv) and starts[0] in WHOLE:
+            return "deletes every file under a whole tree"
+    if argv[:1] != ["git"] or len(argv) < 2:
+        return ""
+    verb, rest = argv[1], argv[2:]
+    short = [a for a in rest if a.startswith("-") and not a.startswith("--")]
+    if verb == "reset" and "--hard" in rest:
+        return "throws away uncommitted work"
+    if verb == "clean" and ("--force" in rest or any("f" in a for a in short)):
+        return "deletes untracked files"
+    if verb == "checkout" and "." in rest and ("--force" in rest or any("f" in a for a in short)):
+        return "throws away every edit"
+    if verb == "restore" and "." in rest and "--staged" not in rest and "-S" not in rest:
+        return "throws away every unstaged edit"
+    if verb == "stash" and rest[:1] in (["clear"], ["drop"]):
+        return "deletes stashed work"
+    if verb == "branch" and "-D" in rest:
+        return "deletes a branch that may hold unmerged work"
+    return ""
+
+
+def deep_rm(argv: list) -> list:
+    """The targets of an `rm -r`, or [] when argv is no recursive rm."""
+    flags = [a for a in argv[1:] if a.startswith("-") and a != "--"]
+    deep = argv[:1] == ["rm"] and any(a in ("--recursive", "-R") or (a[1:2] != "-" and "r" in a[1:].lower()) for a in flags)
+    return [a for a in argv[1:] if not a.startswith("-")] if deep else []
+
+
+def why_wipe(ev: dict, top: Path | None = None) -> str:
+    """What the command wipes for good. Follows `cd` through the command, so `cd .. && rm -rf proj` that deletes the
+    project folder itself (or a folder that holds it) is seen; a folder beside it is not."""
+    for reading in readings(ev):
+        here = Path(str(ev.get("cwd") or top or ".")).expanduser()
+        for argv in reading:                            # through ( ), eval, bash -c, pipes into a shell...
+            argv = words(argv)
+            said = wiped(argv)
+            if said:
+                return said
+            if argv[:1] == ["cd"]:
+                to = argv[1] if len(argv) > 1 else "~"
+                here = None if here is None or "$" in to or "`" in to else (here / Path(to).expanduser()).resolve()
+            elif top is not None and here is not None:
+                for gone in deep_rm(argv):
+                    if "$" in gone or "*" in gone or "`" in gone:
+                        continue
+                    path = (here / Path(gone).expanduser()).resolve()
+                    if path == Path(top).resolve() or path in Path(top).resolve().parents:
+                        return "deletes the project folder itself, or a folder that holds it"
+    return ""
 
 
 def recent(table: dict, sid: str, value) -> dict:
@@ -225,10 +307,19 @@ def reply(ev: dict) -> dict | None:
                            "turn only.") if on else None
     if allowed.get(sid):
         return None
+    gone = why_wipe(ev, top) if ev.get("tool_name") == "Bash" else ""
+    if gone:
+        return ask(f"{ALARM} [cut.ask] THROWN-AWAY WORK {ALARM} This command {gone} and cannot be undone. Allow only if "
+                   "you asked for exactly this; deny and commit or stash first. `cut: ok` in your next prompt skips "
+                   "this for that turn.")
     why, key = why_shell(ev, top) if ev.get("tool_name") == "Bash" else why_edit(ev, top)
     if not why:
         return None
     mine = seen.get(sid) if isinstance(seen.get(sid), list) else []
+    if key in mine and os.environ.get("GHM_CUT_SECOND", "").lower() == "refuse":
+        return kit.deny(f"{ALARM} [cut.ask] REFUSED AGAIN: BIG CUT OR WEAKER TEST {ALARM} {why}. In this workspace a "
+                        "click cannot allow it. Keep what was there, or ask the owner to type a line starting "
+                        "`cut: ok` in their next prompt; tell them in one line what goes and why.")
     if key in mine:
         return ask(f"{ALARM} [cut.ask] BIG CUT OR WEAKER TEST, SECOND TRY {ALARM} {why}. The session was refused "
                    "once and tried again. Allow only if you asked for exactly this; deny and the session keeps what "
@@ -242,6 +333,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    os.environ.pop("GHM_CUT_SECOND", None)   # the workspace's own setting must not change what is proven
     top, bad = kit.sandbox(), []
     big = "".join(f"line {i}\n" for i in range(60))
     (top / "big.py").write_text(big, encoding="utf-8")
@@ -319,9 +411,13 @@ def selftest() -> int:
     bad += ["allow leaked to another session"] * (not asked(tool("Write", file_path=bf, content="x\n", sid="s2")))
     say("next thing")
     bad += ["allow outlived its turn"] * (not asked(tool("Write", file_path=bf, content="x\n")))
+    os.environ["GHM_CUT_SECOND"] = "refuse"
+    strict = tool("Write", file_path=bf, content="x\n")
+    os.environ.pop("GHM_CUT_SECOND")
+    bad += ["GHM_CUT_SECOND=refuse still asked a click"] * (decision(strict) != "deny" or "AGAIN" not in str(strict))
     (top / "app.py").write_text("x = 3\n", encoding="utf-8")
     bad += ["git checkout -- . not refused"] * (decision(tool("Bash", command="git checkout -- .", sid="t1")) != "deny")
-    bad += ["git -C not refused"] * (decision(tool("Bash", command=f"git -C {top} restore app.py", sid="t2")) != "deny")
+    bad += ["git -C not refused"] * (decision(tool("Bash", command=f"git -C {shlex.quote(str(top))} restore app.py", sid="t2")) != "deny")
     bad += ["backslash path missed"] * (decision(tool("Bash", command="rm tests\\test_x.py", sid="t3")) != "deny")
     bad += ["sudo/xargs wrapper missed"] * (decision(tool("Bash", command="echo x | xargs rm tests/test_x.py",
                                                          sid="t4")) != "deny" or
@@ -344,6 +440,20 @@ def selftest() -> int:
     bad += ["quoted cut: ok mid-line allowed"] * (say("he wrote cut: ok once", sid="t9") is not None)
     for n in range(SESSIONS + 5):
         tool("Write", file_path=bf, content="z\n", sid=f"many{n}")
+    for c in ("rm -rf .", "rm -rf ./", "rm -rf \".\"", "rm -rf /*", "rm -rf $HOME/", "rm --recursive --force .",
+              "rm -rf -- .", "rm -R .", "rm -r -f ~", "git reset --hard HEAD~3", "git -C /x reset --hard",
+              "git clean -fdx", "git -C /x clean -fd", "git clean --force -d", "git clean -xf", "git checkout -f .",
+              "git restore .", "git stash clear", "git branch -D old", 'rm -rf "$PWD"', "rm -rf $(pwd)", "rm -rf ${PWD}/",
+              "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
+              f"cd .. && rm -rf {shlex.quote(top.name)}", f"rm -rf {shlex.quote(str(top))}",
+              f"cd {shlex.quote(str(top.parent))} && rm -rf ./{shlex.quote(top.name)}/"):
+        bad += [f"wipe not asked: {c}"] * (decision(tool("Bash", command=c, sid="w1")) != "ask")
+    for c in ("rm -rf build/tmp", "cd build && rm -rf *.o", "git checkout main",
+              "git branch -d old", "git stash pop", "git clean -n", "git clean -nd", "git reset --soft HEAD~1",
+              "echo rm -rf .", "git reset HEAD file.py", "git restore --staged .", "find . -name '*.pyc' -delete",
+              "find build -delete", "find . -type d -empty -delete", "cd .. && rm -rf other-folder",
+              f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +"):
+        bad += [f"innocent wipe asked: {c}"] * (tool("Bash", command=c, sid="w2") is not None)
     bad += ["state not pruned"] * (len(kit.load(top, STATE).get("seen", {})) > SESSIONS)
     return kit.report("CUT.ASK", bad)
 
