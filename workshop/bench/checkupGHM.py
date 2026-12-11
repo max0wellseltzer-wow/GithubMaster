@@ -299,11 +299,15 @@ def map_() -> list:
 
 
 def proof() -> list:
-    """workshop/bench/STACKS.md proves every stack file, and nothing in its stacks or selftests failed."""
+    """workshop/bench/STACKS.md proves every stack file, each row lists its stack's pieces as they are now (a piece
+    added after the row was proven is caught), and nothing in its stacks or selftests failed."""
     page = read("workshop/bench/STACKS.md")
     proven = page.split("## Every pair")[0]
     out = [f"stack {name} has no row in STACKS.md: run the bench" for name in STACKS
            if name != "project" and f"**stack {name}**" not in proven]
+    rows = {line.split("**")[1][6:]: line.split("|")[2] for line in proven.splitlines() if line.startswith("| **stack ")}
+    out += [f"stack {name}'s STACKS.md row predates its {piece.split('/')[-1]}: benchGHM.py --stacks {name}"
+            for name, pieces in STACKS.items() if name in rows for piece in pieces if piece.split("/")[-1] not in rows[name]]
     return out + [f"STACKS.md records a failure: {line[:90]}" for line in proven.splitlines() if "✗" in line]
 
 

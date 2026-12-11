@@ -10,6 +10,13 @@
 loadout/presets/use/lean-talk.json -> loadout/presets/archive/use/lean-talk.json
 loadout/presets/use/ultra-cloud.json -> loadout/presets/archive/use/ultra-cloud.json
 loadout/presets/experiments/t20/t20-plug-madhan-reducer.json -> loadout/presets/archive/t20/t20-plug-madhan-reducer.json
+# 2026-12-02, Max: "Yes make the page family" (the page readers out of test/deep, which is the deep check's)
+loadout/kits/test/deep/deep.stranger -> loadout/kits/test/page/page.stranger
+loadout/kits/test/deep/deep.cta -> loadout/kits/test/page/page.cta
+loadout/kits/test/deep/deep.ship -> loadout/kits/test/page/page.ship
+loadout/kits/test/deep/deep.stranger/deep_stranger.py -> loadout/kits/test/page/page.stranger/page_stranger.py
+loadout/kits/test/deep/deep.cta/deep_cta.py -> loadout/kits/test/page/page.cta/page_cta.py
+loadout/kits/test/deep/deep.ship/deep_ship.py -> loadout/kits/test/page/page.ship/page_ship.py
 # 2026-12-04, Max (PR 197, the clinic experiment's hybrid): "Yes, record both"
 loadout/acupunctureGHM.py -> loadout/pulseGHM.py
 loadout/acupunctureGHM.py -> (deleted)

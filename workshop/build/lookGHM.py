@@ -12,6 +12,9 @@ pieces, stacks, presets, maps and recipes, from the files themselves. Reads only
                                                                    blockers that are no ticket, blocker loops, closed
                                                                    tickets with no Resolution or no Decisions line
     python -B workshop/build/lookGHM.py recipe "<words>"           which recipe page fits, best first
+    python -B workshop/build/lookGHM.py near "<what it would do>"   the pieces that already do something like it, best
+                                                                   first: the find-before-build question asked in words,
+                                                                   not names (makeGHM.py plan asks it of every line)
     python -B workshop/build/lookGHM.py --selftest
 
 Why it exists: before building something new, a session has to know what is there and how the parts relate.
@@ -373,12 +376,50 @@ def recipe(words: str) -> int:
     return 0
 
 
+QUIET = set("that this with have from they them their what when your just than then into been were will would could "
+            "should about over more most very also even only once each every some does done made make makes said says "
+            "session sessions piece pieces file files tool tools hook hooks owner told".split())
+
+
+def stems(text: str) -> set[str]:
+    """The words of a text that carry meaning, cut to five letters, so skill and skills, draft and drafted meet."""
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in QUIET}
+
+
+def near_rows(words: str, top: int = 6, skip: str = "") -> list[tuple[int, str, str]]:
+    """(score, piece path, what it is) for the pieces whose name, map row and docstring share the most meaning with
+    `words`. The name counts three times, the map row twice, the docstring's first paragraph once."""
+    want, rows, out = stems(words), piece_rows(), []
+    for path in all_pieces():
+        if short(path) == skip:
+            continue
+        what = rows.get(path, {}).get("what", "")
+        try:
+            doc = (LOADOUT / path / "install.py").read_text(encoding="utf-8", errors="replace").split("\n\n")[0]
+        except OSError:
+            doc = ""
+        score = (3 * len(want & stems(" ".join(re.split(r"[./_-]", "/".join(path.split("/")[-2:])))))
+                 + 2 * len(want & stems(what)) + len(want & stems(doc)))
+        if score >= 3:
+            out.append((score, path, what or doc.strip('" \n').splitlines()[0][:160]))
+    return sorted(out, key=lambda row: (-row[0], row[1]))[:top]
+
+
+def near(words: str) -> int:
+    found = near_rows(words)
+    for score, path, what in found:
+        print(f"{score:>3}  {path}\n     {what[:170]}")
+    if not found:
+        print("nothing near: no piece shares enough words with that. Still try lookGHM.py catalog before building.")
+    return 0
+
+
 # ------------------------------------------------------------------ main and selftest
 
 
 def main(args: list[str]) -> int:
     commands = {"catalog": (0, catalog), "what": (1, what), "diff": (2, diff), "unused": (0, show_unused),
-                "recipe": (1, recipe), "map-check": (None, map_check)}
+                "recipe": (1, recipe), "near": (1, near), "map-check": (None, map_check)}
     if not args or args[0] in ("-h", "--help", "help"):
         print(__doc__.split("\n\n")[1])
         return 0
@@ -462,9 +503,16 @@ def selftest() -> int:
     finally:
         shutil.rmtree(makeGHM.ROOT, ignore_errors=True)
         makeGHM.ROOT = real
+    # near: the overlaps a session found only after building (2026-12-02) are found from words alone
+    for words, want in (("keep one goal for the session through a compaction", "kits/limit/goal/goal.line"),
+                        ("replay the shell commands that succeeded as a script", "kits/remember/recipe/recipe.bash")):
+        found = [path for _, path, _ in near_rows(words, 3)]
+        bad += [f"near did not find {short(want)} for {words!r}: {found}"] * (want not in found)
+    bad += ["near skipped nothing"] * any(short(p) == "goal.line" for _, p, _ in near_rows("goal line", 6, skip="goal.line"))
+    bad += ["near found something for nothing"] * bool(near_rows("zzzz qqqq"))
     for item in bad:
         print("  " + item)
-    print("LOOKGHM FAILED" if bad else "LOOKGHM OK (catalog, what, diff, unused, map-check, recipe)")
+    print("LOOKGHM FAILED" if bad else "LOOKGHM OK (catalog, what, diff, unused, map-check, recipe, near)")
     return 1 if bad else 0
 
 
