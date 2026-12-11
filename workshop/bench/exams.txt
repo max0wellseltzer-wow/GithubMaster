@@ -1387,3 +1387,5 @@
 2026-12-11T16:00 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,811,578 tokens | 917 s | $0.91 | long-cloud-exam.toml e421333d6a2b | arm lean-long
 2026-12-11T16:06 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,115,232 tokens | 934 s | $0.93 | long-cloud-exam.toml e421333d6a2b | arm lean-deep~reads.once
 2026-12-11T16:28 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,978,754 tokens | 1108 s | $0.91 | long-cloud-exam.toml e421333d6a2b | arm lean-deep~reads.fence
+2026-12-11T16:58 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,868,534 tokens | 3133 s | $1.14 | long-cloud-exam.toml e421333d6a2b | arm sure-quality
+2026-12-11T17:11 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,543,474 tokens | 602 s | $0.93 | long-cloud-exam.toml e421333d6a2b | arm bare
