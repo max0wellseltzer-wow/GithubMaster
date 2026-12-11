@@ -22,7 +22,7 @@ effort (`$CLAUDE_EFFORT`) and cannot write it. What a hook can do:
 | `PreModelSwitch` deny | stops a requested `/model` switch; cannot pick a model, cannot stop a fallback | documented |
 | `CLAUDE_ENV_FILE` at SessionStart | the environment of later Bash commands only, never the CLI itself | documented |
 | `PostToolUse` `updatedToolOutput` (replace what the model sees of a result) | tool result tokens | one reading of the docs found it, the check did not: unsettled |
-| a hook that rewrites the project's settings file mid-session | not the level the session reports within the turn; whether the work changes is not settled | measured in `gear`, headless, one prompt, CLI 2.1.345: the level told to later hooks stayed the starting one in 12 of 12 rewritten sessions. A later turn, an interactive session and `/effort` were not tested |
+| a hook that rewrites the project's settings file mid-session | nothing within the turn: the level the session reports and its thinking both stay those of the start | measured in `gear`, headless, one prompt, CLI 2.1.345: in 20 sessions rewritten before the main think (the file seen changed in each) every later hook was told the starting level, and thinking after was 3,909 tokens geared down against 3,672 left high and 1,257 left low. A later turn, an interactive session and `/effort` were not tested |
 
 ## Set when the session starts
 

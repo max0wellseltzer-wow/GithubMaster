@@ -98,8 +98,7 @@ shows the numbers beside them. The offline models are seeded: the same numbers c
 ## What the seven steps found (2026-12-11)
 
 1. **A second pass of skeptics** read `pause`, `breath`, the runner and this file's table, and a second reader
-   checked every finding: 31 confirmed, 10 partly, none refuted (the count is the pass's own report; its list is
-   not kept in this folder). What they changed is below.
+   checked every finding: 30 confirmed, 11 partly, none refuted (`SKEPTICS.md`; I first reported 31 and 10). What they changed is below.
 2. **Bare against the frugal stack.** On the harder job a bare workspace got 17 of 30 runs fully right and the
    frugal stack 27 of 30 (chance 0.008, held to 1 in 60 for the three stacks the bet names; it came on a second
    look, after a first 15 runs a side gave 0.21). Quality got 14 of 15 (0.024) and lean 12 of 15 (0.23): neither
@@ -115,15 +114,17 @@ shows the numbers beside them. The offline models are seeded: the same numbers c
 5. **Sonnet.** On the harder job sonnet missed nothing at low, medium, plain and high effort (5 runs each). The
    effort dial shows on haiku, where the job is at the edge of reach, and not here.
 6. **`pace`.** The command above.
-7. **The gearbox: the reported level does not turn.** In a headless session of one prompt, a hook rewrote the
-   project's `effortLevel` to the other level in 12 sessions, and every later hook (78 calls) was still told the
-   starting level. Whether the model's work changed is not settled: the thinking after the rewrite is too small
-   to tell high from low at all. An interactive session, a later turn and `/effort` were not tested.
+7. **The gearbox does not turn, in a headless session of one prompt.** A hook rewrote the project's `effortLevel`
+   to the other level before the session's main think, in 20 sessions (the file is seen changed in each). Every
+   later hook was told the starting level, and the thinking stayed there: 3,909 tokens geared down, against 3,672
+   left high and 1,257 left low. The first design rewrote after the main think and could not show this. An
+   interactive session, a later turn and `/effort` were not tested.
 
 ## The bets, settled (2026-12-11)
 
-21 bets (16 models; `breath` made 4, `pause` 2, `depth` 2), 59 claims: 35 held, 15 lost, 4 half and half, 5 not
-settled. A third pass on 2026-12-11 moved four rows and added one (below).
+21 bets (16 models; `breath` made 4, `pause` 2, `depth` 2), 59 claims: 36 held, 15 lost, 4 half and half, 4 not
+settled. A third pass on 2026-12-11 moved four rows and added one; a rerun of `gear` then settled one of them
+(below). Every finding of the three passes, with its verdict, is in `SKEPTICS.md`.
 
 | Model | Claim | Came out |
 |---|---|---|
@@ -184,8 +185,8 @@ settled. A third pass on 2026-12-11 moved four rows and added one (below).
 | layers | the header's rules are the layer most missed in every arm | lost: 38 of 40 runs missed nothing |
 | layers | even xhigh misses a header rule in most runs | lost: none |
 | layers | no stack helps with the header rules: each within one check of bare | held, with nothing to help: layer D checks missed a run were bare 0.4, frugal 0, quality 0, lean 0.4, and 38 of 40 runs missed nothing |
-| gear | after the rewrite, the level the hooks are told stays what it was | held: 12 of 12 sessions whose file was rewritten to the other level, over 78 later tool calls (headless, one prompt). 12 more were rewritten to the level they had |
-| gear | thinking after the rewrite is the same as in the session left high | not settled: thinking tokens after the rewrite were 411 a session against 945 (0.45), but the same count does not tell high from low between sessions never rewritten (945 against 141, 0.16) |
+| gear | after the rewrite, the level the hooks are told stays what it was | held: 32 of 32 sessions whose file was rewritten to the other level, over 219 later tool calls (headless, one prompt); in 20 of them the file is seen changed |
+| gear | thinking after the rewrite is the same as in the session left high | held: with the rewrite before the main think, 3,909 thinking tokens after it against 3,672 left high (0.42), and told apart from 1,257 left low (under 0.001). The first design, with the rewrite after the main think, could not tell high from low at all |
 
 ## What the skeptics changed
 
@@ -226,8 +227,8 @@ changing anything. What moved:
 ### A third pass (2026-12-11)
 
 Four skeptics read `depth`, `layers`, `gear` and this file's table, and a second reader tried to refute each
-finding: 40 findings, 38 confirmed, 2 partly, none refuted (the pass's own report; its list is not kept in this
-folder). I checked the numbers again before changing anything. What moved:
+finding: 40 findings, 37 confirmed, 3 partly, none refuted (`SKEPTICS.md`; I first reported 38 and 2). I checked the numbers again before
+changing anything. What moved:
 
 - **Four rows of the table, and a 59th claim.** Quality against bare on `depth` (0.024) was given as a result
   while the same figure was refused for `breath`; it is not called over the three stacks. "No single piece of
@@ -254,8 +255,8 @@ folder). I checked the numbers again before changing anything. What moved:
   on their pages. This replaces the count given for the easy job above.
 - **20 more runs had been replaced without a word**: the first 5 each of bare, frugal, medium and low in
   `depth` (2026-12-10, 23:13). Their transcripts do not say which of bare, medium and low a session was, so
-  they are not put back; they are listed under "Not done". Replayed, frugal's 5 are all fully right and the
-  other 15 are 11 right: the frugal result stands either way.
+  they are back as two arms of their own, rebuilt and marked: frugal's 5 (all fully right) and the 15 others
+  (11 right). With frugal's 5 counted the frugal result stands, whichever of the 15 were bare (0.001 to 0.008).
 - **`depth`'s timing and arms.** Only bare, frugal, medium and low ran in turn with each other; lean, quality and
   high ran 5 the evening before and 10 just after bare. The frugal arm ran without two of its pieces (obsidian is
   not on this machine), and plugins.lean had nothing to switch off, so "lean without plugins.lean" is lean again.
@@ -265,21 +266,31 @@ folder). I checked the numbers again before changing anything. What moved:
 - **The bets of `layers` and `gear`** entered git in the same commit as their readings, so git does not show
   that they were written first. (`layers` lost three of its four claims.)
 
+### After the third pass (2026-12-11)
+
+What the third pass found wrong and I had only written down, then put right:
+
+- **`gear` was run again with the rewrite before the main think**: four arms, 10 real sessions each, the hook now
+  keeping what the settings file said before its call and at the end. The thinking claim, which the first design
+  could not test, held: a session geared down thought 3,909 tokens after the rewrite, a session left high 3,672
+  (0.42), a session left low 1,257 (under 0.001 against either). Geared up: 1,289.
+- **The 20 replaced runs of `depth`** are in the readings again (above).
+- **`pace`** printed quick, plain and deep as a ladder. It now says which steps are told apart: quick from plain
+  is not (0.11).
+- **The skeptics' findings had no record.** All three passes are in `SKEPTICS.md`, each finding with its verdict.
+- A test failed whenever the machine was busy (it counted the grader's own short sleeps). Fixed.
+
 Not done, and not in the readings:
 
-- The changes of the third pass (the stronger graders, the new `gear` counts, the replay) have not themselves
-  been read by a skeptic.
 - The 65-minute sitting has no valid reading. Its two rows hold the mark alone: the figures of the two first
   sittings that ran (3.58 and 4.02) were not kept.
 - Runs that are in no reading: `cap`'s first design (a Read cap alone, which measured nothing), 5 runs of
-  `effort` with max asked through the settings file (it ran like the default), the first 5 runs each of bare,
-  frugal, medium and low in `depth` (replaced by a rerun; frugal 5 of 5 fully right, the other 15 together 11),
-  and the pilots (one run an arm for `depth` and `gear`, three sessions for `layers`). One pilot is in a reading:
-  the first row of "lean stack, without rtk.base".
+  `effort` with max asked through the settings file (it ran like the default), and the pilots (12 sessions for
+  `depth`, five for `gear`, three for `layers`). One pilot is in a reading: the first row of "lean stack, without
+  rtk.base".
 - A lone session's silence past a 5-minute cache was not measured: other sessions kept the shared opening alive.
 - What lifted low effort on the four-layer job: its header, or the new function that names `from_cents`.
-- `gear` in an interactive session, on a later turn of the same session, or with `/effort`; and a rerun with the
-  rewrite before the main think, which is the only place the thinking could show a change.
+- `gear` in an interactive session, on a later turn of the same session, or with `/effort`.
 - Whether a stack arm ran at the effort its name says: the transcripts hold neither the ask nor the level, so
   that rests on the runner and on thinking tokens rising with effort.
 - `cap`: its two dials (the Read cap and the Bash cap) are not told apart, and a file too big to take whole was

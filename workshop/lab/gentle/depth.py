@@ -45,12 +45,20 @@ EDGE = ("every miss in every arm was the same two checks, on the one function no
         "machine, so that arm is the lean stack again (with it lean is 18 of 25, 0.37 against bare). The frugal arm "
         "ran without two of that stack's pieces (obsidian is not on this machine). Timing: only bare, frugal, medium "
         "and low ran in turn with each other; lean, quality and high ran 5 the evening before and 10 just after "
-        "bare (on those 10 alone: high 0.018, quality 0.11, lean 0.71); xhigh has the evening's 5 only. Graded by "
+        "bare (on those 10 alone: high 0.018, quality 0.11, lean 0.71); xhigh has the evening's 5 only. The first 20 "
+        "runs of bare, frugal, medium and low (that evening) were replaced by a rerun and are back as two arms of "
+        "their own, rebuilt from their transcripts, which do not say which of bare, medium and low a session was: "
+        "frugal 5 of 5 fully right, the 15 others 11. With frugal's 5 counted, frugal against bare is between 0.001 "
+        "and 0.008, whichever of the 15 were bare. Graded by "
         "the 32 checks of the day; every run, its edits replayed, scores the same on today's 39. On sonnet "
         "(`--model sonnet`, 5 runs an arm) low, medium, plain and high effort each missed nothing (19 of its 20 "
         "runs replayed on the 39: the same)")
 
 URGENT, GENTLE = "bare, high effort", "bare, low effort"
+
+# What `pace` may say of its ladder, and no more (2026-12-11: it showed quick under plain as if that were shown).
+TOLD = ("told apart on the harder job (haiku): deep from plain and from quick, and steady from plain. Quick from "
+        "plain is not (0.11), and deepest has 5 runs")
 
 # The paces `gentleGHM.py pace` offers: its arm here, its arm in the effort model (the easy job), and how to set it.
 PACES = {

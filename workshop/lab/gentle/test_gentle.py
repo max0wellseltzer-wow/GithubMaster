@@ -523,9 +523,17 @@ def test_the_gear_hook_notes_the_level_and_rewrites_the_settings(tmp_path):
     assert json.loads((job / ".claude" / "settings.json").read_text()) == {"effortLevel": "low"}
     (tmp_path / "t.jsonl").write_text(stream(("a", 100, 20, 1), ("b", 0, 5, 1), ("c", 40, 30, 2), ("d", 7, 50, 0)))
     row = gentleGHM.load("gear").after(job, [{"usage": {"transcript": str(tmp_path / "t.jsonl")}}])
-    assert row == {"note": "high high high", "left": "low", "think_before": 100, "think_after": 47, "said_after": 80,
-                   "requests_after": 2, "calls_after": 2}
-    assert not (tmp_path / "job.gear").exists()
+    assert row == {"note": "high high high; the file said nothing before call 2, low at the end", "left": "low",
+                   "think_before": 100, "think_after": 47, "said_after": 80, "requests_after": 2, "calls_after": 2}
+    assert not (tmp_path / "job.gear").exists() and not (tmp_path / "job.gear-at").exists()
+    # A hook set to the first call cuts the same transcript one call sooner, and says what the file held before.
+    (job / ".claude" / "settings.json").write_text(json.dumps({"effortLevel": "high"}))
+    subprocess.run([sys.executable, "-B", str(HERE / "gear_hook.py"), "1", "low"], input=json.dumps({"cwd": str(job)}), text=True,
+                   check=True, env={"CLAUDE_EFFORT": "high", "PATH": ""})
+    row = gentleGHM.load("gear").after(job, [{"usage": {"transcript": str(tmp_path / "t.jsonl")}}])
+    assert (row["note"], row["think_before"], row["think_after"]) == ("high; the file said high before call 1, low at the end", 100, 47)
+    (tmp_path / "t.jsonl").write_text(stream(("a", 100, 20, 1), ("b", 60, 5, 1), ("c", 40, 30, 0)))
+    assert gentleGHM.load("gear").spent([str(tmp_path / "t.jsonl")], 1)["think_after"] == 100
 
 
 def test_the_gear_hook_rewrites_the_projects_file_and_not_a_subfolders_and_makes_up_a_missed_rewrite(tmp_path):
@@ -564,6 +572,8 @@ def test_pace_says_how_to_set_it_and_what_it_measured(capsys):
     assert gentleGHM.main(["pace", "quick"]) == 0
     said = capsys.readouterr().out
     assert '"effortLevel": "low"' in said and "the harder job (haiku," in said and "the easy job (haiku," in said
-    assert "pace deep" not in said and gentleGHM.main(["pace"]) == 0 and "pace deepest" in capsys.readouterr().out
+    assert "pace deep" not in said and gentleGHM.main(["pace"]) == 0
+    said = capsys.readouterr().out
+    assert "pace deepest" in said and "Quick from plain is not (0.11)" in said        # the ladder says what is shown, no more
     assert gentleGHM.main(["pace", "frantic"]) == 2 and "one of: quick, plain, steady, deep, deepest" in capsys.readouterr().out
     assert gentleGHM.main(["pace", "quick", "--model", "nothing-ran-on-this"]) == 0 and "no reading on" in capsys.readouterr().out

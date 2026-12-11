@@ -251,7 +251,8 @@ def pace(wanted: str | None, model_name: str = HOME) -> str:
                              f"{len(rows)}, cost {mean([1000 * row['cost'] for row in rows]):.1f}, {mean([row['wall_s'] for row in rows]):.0f} s a job")
             elif key:
                 lines.append(f"  {label}: no reading on {model_name}")
-    return "\n".join(lines) + "\n  cost: thousandths of a dollar a job, as the CLI prices the session; a reading of these two jobs, not a law"
+    return ("\n".join(lines) + "\n  cost: thousandths of a dollar a job, as the CLI prices the session; a reading of these two jobs, not a law"
+            + ("" if wanted or model_name != HOME else f"\n  {depth.TOLD}"))
 
 
 def measure(name: str, runs: int, model_name: str, only: list | None = None, add: bool = False) -> dict:
