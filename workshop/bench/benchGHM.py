@@ -829,6 +829,7 @@ def worktree() -> tuple[int, list[str]]:
     def prove(where: str, repo: Path, code: str, name: str, more: list) -> None:
         """`code` is a code file the workspace has, `name` a function in it, `more` cases only this one can answer."""
         nonlocal count
+        (repo / ".git" / "info").mkdir(parents=True, exist_ok=True)   # `git init --template=` makes no info/ folder
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
             handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
         # --no-verify: this commit only gives the worktree a HEAD. The copy's own pre-commit gate (GithubMaster's
