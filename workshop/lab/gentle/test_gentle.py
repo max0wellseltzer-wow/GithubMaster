@@ -235,8 +235,10 @@ def test_two_sittings_are_one_reading(shelf, monkeypatch, tmp_path):
                           "transcript": str(tmp_path / ("second.jsonl" if late else "first.jsonl"))}}
     monkeypatch.setattr(gentleGHM.bench, "exam_ask", ask)
     monkeypatch.setattr(gentleGHM.bench, "forget_session", lambda session: None)
-    waited = []
-    monkeypatch.setattr(gentleGHM.time, "sleep", waited.append)
+    # Only the harness's own wait is taken: on a busy machine the grader's subprocess sleeps a few hundredths of a
+    # second while it waits, through the same time.sleep, and until 2026-12-11 those landed in `waited` too.
+    waited, real = [], gentleGHM.time.sleep
+    monkeypatch.setattr(gentleGHM.time, "sleep", lambda seconds: waited.append(seconds) if seconds >= 1 else real(seconds))
     row = gentleGHM.measure("pause", 1, gentleGHM.HOME, only=["two sittings, 1 min apart"])["arms"]["two sittings, 1 min apart"][0]
     assert (round(row["cost"], 6), row["out"], row["api_ms"], row["requests"]) == (0.003, 150, 3000, 4)
     assert (row["first_cost"], row["back_read"], row["back_write"], waited) == (0.001, 700, 250, [60])
