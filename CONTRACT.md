@@ -55,7 +55,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | Command | Why not pinned |
 |---|---|
 | `ghm init` | asks questions |
-| `ghm update` | network (pulls GHM), then applies to every tracked workspace |
+| `ghm update` | network (pulls GHM), then applies to every tracked workspace. On Windows a package update runs in a new window after `ghm` closes (a running program cannot be replaced) |
 | `ghm ready [--install-tools]` | installs programs on the PC |
 | `ghm serve [--lan]` | stays running (dashboard server) |
 | `ghm setup`, `ghm shell-integration install\|remove`, `ghm uninstall --self` | change the PC itself |
