@@ -320,6 +320,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
+            "timeout": 1800
+          },
+          {
+            "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
             "timeout": 1800
           }
@@ -550,6 +555,17 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
             "timeout": 90
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",
+            "timeout": 1800
           }
         ]
       }

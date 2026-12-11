@@ -184,6 +184,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. |  | foolproof, safe |
 | `kits/remember/undo/undo.edit` | Copies a file aside before every Write or Edit, so the owner can put the previous bytes back, and undo the undo. |  | foolproof, safe |
+| `kits/remember/unsaved/unsaved.push` | At every Stop, push all work that exists only on this machine to hidden refs/backup/<session>/ refs, and name what could not be. | not benched yet: run the full bench | foolproof, safe |
+| `kits/remember/unsaved/unsaved.push+ask` | unsaved.push, plus the send-back: when work is still only on this machine at Stop, the session goes on to save it. | not benched yet: run the full bench |  |
 | `kits/shrink/ansi/ansi.strip` | Shell output full of color codes and progress-bar rewrites reaches the session without them. |  |  |
 | `kits/shrink/briefs/briefs.base` | One owner for start text: fold every SessionStart hook under one runner with one byte budget and a resume diet. |  |  |
 | `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  |  |
