@@ -3,7 +3,9 @@ graph as MCP tools for Claude sessions (.mcp.json; other servers there are kept)
 
     python <GithubMaster>/loadout/kits/find/graphify/graphify.base/install.py <repo> [--no-graph]
 
-Needs graphify installed (uv tool) and git initialised. --no-graph writes the config only.
+Needs graphify installed (uv tool) and git initialised. --no-graph writes the config only. The first graph is
+built by graph_fresh.py in the background and waited for WAIT seconds (GHM_GRAPH_WAIT); a bigger repo's goes on
+building after the install, so `ghm apply` never stops at its time limit on a graph (build_graph).
 Two things keep the graph true: graphify's own git hooks rebuild it after a commit, checkout or merge, and
 graph_fresh.py (a SessionStart hook) rebuilds it when it is behind and puts those git hooks back if git
 stopped running them. Archive folders are left out of the graph (.graphifyignore): what is archived is not
@@ -17,9 +19,11 @@ works for any user, on Windows, Linux and in a cloud session (it named C:/Users/
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +37,7 @@ GRAPHIFY_PY = Path.home() / "AppData/Roaming/uv/tools/graphifyy/Scripts/python.e
 SERVER = {"command": "python", "args": ["-B", "${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/graph_serve.py"]}
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'
 ARCHIVES = ["archived/", "archive/", "90-archive/"]
+WAIT = 300        # seconds the install waits for the first graph; a longer build goes on in the background
 
 
 def install(repo: Path, build: bool = True) -> None:
@@ -51,8 +56,31 @@ def install(repo: Path, build: bool = True) -> None:
     settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]},
                          ["Edit(.mcp.json)", "Write(.mcp.json)"])
     if build:
-        subprocess.run(["graphify", "update", ".", "--force"], cwd=repo, check=True)   # --force: archived code leaves now
         subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
+        print(build_graph(repo))
+
+
+def build_graph(repo: Path, wait: float | None = None) -> str:
+    """The graph built through the repo's own graph_fresh.py, in the background (one build at a time on the PC,
+    stopped with its workers past graph_fresh's LONGEST), waited for at most `wait` seconds (GHM_GRAPH_WAIT,
+    else WAIT). A huge repo is left building and the apply goes on: `ghm apply` stopped at 1800 s on one while
+    graphify kept running (2026-12-11). A build that failed stops the install, as `graphify update` did."""
+    wait = float(os.environ.get("GHM_GRAPH_WAIT") or WAIT) if wait is None else wait
+    fresh, out = repo / ".claude" / "hooks" / "graph_fresh.py", repo / "graphify-out"
+    subprocess.run([sys.executable, "-S", "-B", str(fresh), "--after-git", str(repo)], cwd=repo,
+                   stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+    started, lock = time.time(), out / ".fresh.lock"
+    while lock.is_file() and time.time() - started < wait:
+        time.sleep(0.5)
+    refused, deferred = out / ".fresh.refused", out / ".fresh.deferred"
+    if lock.is_file():
+        return (f"graph: still building after {wait:.0f} s; it goes on in the background, and every session start "
+                "says when it is there")
+    if refused.is_file():
+        raise SystemExit(f"REFUSED: the code graph was not built: {refused.read_text(encoding='utf-8', errors='replace')}")
+    if deferred.is_file():
+        return "graph: waits for another heavy job on this PC; the next session start or commit builds it"
+    return "graph: built" if (out / "graph.json").is_file() else "graph: graphify built nothing here (no code it reads)"
 
 
 if __name__ == "__main__":
