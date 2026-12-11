@@ -647,11 +647,20 @@ def via_link(scratch: str) -> str:
         return scratch
 
 
+# The variables that tie a git command to one repo (`git rev-parse --local-env-vars`, less the GIT_CONFIG* ones,
+# which carry settings, not a repo). Set by `git bisect run`, by a git hook and so by the commit gate itself.
+GIT_REPO_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_GRAFT_FILE",
+                 "GIT_SHALLOW_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE")
+
+
 def in_scratch(work):
     """work() with TMPDIR (and tempfile's own default) aimed at one folder, removed after. Selftests and the bench's
     throwaway repos are made with tempfile and most are never deleted: one --selftests run left ~237 folders in /tmp,
-    a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance."""
+    a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance.
+    And with no GIT_REPO_VARS: with them, git in a scratch repo works on the repo they name (scratch_git_selftest)."""
     held = (os.environ.get("TMPDIR"), tempfile.tempdir)
+    held_git = {name: os.environ.pop(name) for name in GIT_REPO_VARS if name in os.environ}
     with tempfile.TemporaryDirectory(prefix="ghm-scratch-", ignore_cleanup_errors=True) as scratch:
         scratch = via_link(scratch)
         os.environ["TMPDIR"], tempfile.tempdir = scratch, scratch
@@ -660,6 +669,7 @@ def in_scratch(work):
         finally:
             tempfile.tempdir = held[1]
             os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
+            os.environ.update(held_git)
 
 
 SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests only, so STACKS.md never changes with it
@@ -742,6 +752,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --odds", odds_selftest()))
     out.append(("bench --stacks NAME: one row swapped, the rest kept", swap_row_selftest()))
     out.append(("bench --power", power_selftest()))
+    out.append(("a git variable does not steer the scratch repos", scratch_git_selftest()))
     out.append(("bench --keys", keys_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
@@ -830,6 +841,7 @@ def worktree() -> tuple[int, list[str]]:
     def prove(where: str, repo: Path, code: str, name: str, more: list) -> None:
         """`code` is a code file the workspace has, `name` a function in it, `more` cases only this one can answer."""
         nonlocal count
+        (repo / ".git" / "info").mkdir(parents=True, exist_ok=True)   # `git init --template=` makes no info/ folder
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
             handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
         # --no-verify: this commit only gives the worktree a HEAD. The copy's own pre-commit gate (GithubMaster's
@@ -2570,6 +2582,29 @@ def stray_selftest() -> bool:
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
     return bool(scripts) and not any(found)
+
+
+def scratch_git_selftest() -> bool:
+    """A git variable the bench was started under must not steer the scratch repos' git. 2026-12-10: run under
+    `git bisect run`, `git init --template=` in a scratch repo set core.bare = true in the real checkout and
+    `git worktree add` made a bench-worktree branch there. A decoy repo stands in for the real one here."""
+    with tempfile.TemporaryDirectory(prefix="decoy-") as decoy:
+        subprocess.run(["git", "init", "-q", decoy], check=True, capture_output=True)
+        config = Path(decoy, ".git", "config")
+        before = config.read_bytes()
+        steer = {"GIT_DIR": str(Path(decoy, ".git")), "GIT_WORK_TREE": decoy, "GIT_INDEX_FILE": str(Path(decoy, ".git", "index"))}
+        held = {name: os.environ.get(name) for name in steer}
+        os.environ.update(steer)
+        try:
+            def made() -> bool:
+                repo = Path(tempfile.mkdtemp(prefix="made-"))
+                subprocess.run(["git", "init", "-q", "--template="], cwd=repo, check=True, capture_output=True)
+                return (repo / ".git" / "HEAD").is_file()
+            made_here = in_scratch(made)
+        finally:
+            for name, value in held.items():
+                os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
+        return made_here and config.read_bytes() == before
 
 
 def odds_selftest() -> bool:
