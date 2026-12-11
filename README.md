@@ -139,7 +139,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/retireGHM.py` | the pieces the bench's `--rent` calls COSTS, each with the presets and stacks that name it and the lines that would take it out; prints, never edits or runs |
 | `workshop/bench/stampGHM.py` | `stamp <preset>` prints the `pieces_sha:` line a research page that prints a verdict carries; `check` says whether each stamp is still CURRENT, and lists verdict pages with none |
 | `workshop/bench/heardGHM.py` | whether each correction in `loadout/practices/README.md` reached code: reads its sidecar `holders.txt`, faults a holder that is gone, lists the rows that are words only |
-| `workshop/bench/checkupGHM.py` | 32 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | the checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
