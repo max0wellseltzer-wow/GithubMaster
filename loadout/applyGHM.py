@@ -28,6 +28,9 @@ nothing recorded and no stack named, it asks which stack, what to leave out, and
 script gets the guide and a refusal instead: nobody is there to answer.
 A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
 
+Every stack gets the FLOOR pieces last (settings_merge.FLOOR: breath.ladder, save points at commit, push and merge;
+doctor.base, which refreshes hook copies older than GithubMaster's at each start); --without leaves one out.
+
 Before the first piece is installed, the programs the pieces run (rtk, graphify, Obsidian...) are looked for
 (readyGHM.py). One that is missing is shown in a banner that moves for a moment at a terminal: what it stops
 and the command that installs it. --install-tools runs those commands first. The workspace also gets
@@ -64,6 +67,7 @@ ME = f'python "{(G / "applyGHM.py").as_posix()}"'    # this tool where it is now
 NOTED = "# The stacks applied here."
 NOTE = f"{NOTED} To apply them again: {ME} <this folder>"
 MAP = G.parent / "workshop" / "maps" / "PIECES.md"
+FLOOR = settings_merge.FLOOR                # under every stack, last; `--without <name>` leaves one out
 
 
 def stacks_here() -> list[str]:
@@ -178,6 +182,7 @@ def lineup(stacks: list, extra: dict, without: list) -> list[tuple[str, list, st
     skipped, `with` arguments follow the stack's own, and a piece only `with` names comes last."""
     rows = [(piece, arguments + extra.get(piece, []), "stack " + name) for name in stacks for piece, arguments in read_stack(name)]
     rows += [(piece, arguments, "added by --with") for piece, arguments in extra.items() if piece not in {row[0] for row in rows}]
+    rows += [(piece, [], "floor: under every stack") for piece in FLOOR if stacks and piece not in {row[0] for row in rows}]
     out = []
     for row in rows:
         if row[0] not in without and row[:2] not in [had[:2] for had in out]:      # in two stacks: installed once
@@ -293,7 +298,7 @@ def main(argv: list | None = None, ask=None) -> int:
     for at, (piece, arguments, _) in enumerate(rows):
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
             done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
-                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT)
+                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT, env=settings_merge.unsigned())
         except subprocess.TimeoutExpired:
             raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
                              f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
@@ -377,4 +382,5 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else main())
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook.
+    sys.exit(selftest() if "--selftest" in sys.argv else main())   # Only here: a caller of main() keeps its own environment

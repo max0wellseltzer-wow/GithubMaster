@@ -1,0 +1,14 @@
+# command: ghm plan {ws} handoff
+{ws}: stack handoff, 4 pieces, in this order
+  1  kits/remember/packet/packet.state
+       The state packet: where the work stands, written by code at every reply's end, given back after a /clear.
+  2  kits/limit/cache/cache.handoff
+       Have a session write its handoff before the prompt cache is lost, and at the size where it would be
+       compacted.
+  3  kits/limit/breath/breath.ladder   (floor: under every stack)
+       Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of
+       workspace.
+  4  checks/doctor/doctor.base   (floor: under every stack)
+       Install the doctor at session start: a workspace says for itself when one of its pieces is not working.
+PLAN ONLY: nothing was installed. The same command without --plan installs these.
+[exit 0]

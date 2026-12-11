@@ -1,0 +1,36 @@
+# The ghm surface: one case per line, `<name> | <ghm arguments>`, run IN ORDER in one sandbox (so apply comes before
+# the doctor that checks it). {ws} is a fresh git workspace, {new} a folder that does not exist yet.
+# Each case's saved output is surface/<name>.txt. Only offline, quick, non-interactive commands belong here:
+# not init, update, serve, setup, shell-integration, ready --install-tools, run.
+# Run: python -B workshop/bench/surfaceGHM.py      Accept a deliberate change: ... surfaceGHM.py update <name>
+01-where          | where
+02-version        | version
+03-list-empty     | list
+04-chain-list     | chain list
+05-compile        | compile "Friday: check health, then what did I spend"
+06-plan-stack     | plan {ws} handoff
+07-doctor-bare    | doctor {ws}
+08-usage-none     | usage {ws}
+09-pulse-none     | pulse {ws}
+10-apply-stack    | apply {ws} handoff
+11-doctor-applied | doctor {ws}
+12-list-tracked   | list
+13-uninstall-show | uninstall {ws}
+14-uninstall-yes  | uninstall {ws} --yes
+15-doctor-removed | doctor {ws}
+16-new-seed       | new seed {new} --purpose "a surface test"
+17-owner          | owner Tester
+18-untrack        | untrack {ws}
+19-list-untracked | list
+20-track          | track {ws}
+21-apply-plan     | apply {ws} handoff --plan
+22-apply-again    | apply {ws} handoff
+23-apply-update   | apply {ws}
+24-compile-save   | compile "Friday: check health, then what did I spend" --save
+25-chain-show     | chain show friday
+26-chain-on       | chain on friday {ws}
+27-chain-off      | chain off friday {ws}
+28-chain-delete   | chain delete friday
+29-chain-gone     | chain show friday
+30-contract       | contract
+31-brief          | brief

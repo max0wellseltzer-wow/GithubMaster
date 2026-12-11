@@ -1,5 +1,5 @@
-"""A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset
-or limit pass.
+"""A whole read of a big file (over 400 lines) is answered with its outline and line ranges, and one over 200 KB with
+no outline is refused; reads with an offset or limit pass.
 
     python <GithubMaster>/loadout/kits/find/reads/reads.outline/install.py <repo>
 

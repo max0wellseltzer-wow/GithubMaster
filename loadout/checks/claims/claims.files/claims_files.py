@@ -7,7 +7,7 @@ claims.tests' twin: that one checks "tests pass", this one checks "I created `x`
 searched for created / wrote / added / saved / updated / edited / changed / made followed by a path in backticks
 (`src/a.py`, `notes/x.md`). A path is judged when it has a / or a file extension; it is looked up from the
 event's cwd and from the checkout's top. Any named file that is in neither place: sent back with the names.
-Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
+The record's type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
 """
 
 from __future__ import annotations
@@ -29,10 +29,11 @@ def last_text(lines: list) -> str:
     text = ""
     for line in lines:
         try:
-            msg = json.loads(line).get("message") or {}
+            rec = json.loads(line)
+            msg = rec.get("message") or {}
         except (ValueError, AttributeError):
             continue
-        parts = msg.get("content") if msg.get("role") == "assistant" else None
+        parts = msg.get("content") if (msg.get("role") or rec.get("type")) == "assistant" else None
         for part in parts if isinstance(parts, list) else []:
             if isinstance(part, dict) and part.get("type") == "text" and str(part.get("text") or "").strip():
                 text = str(part.get("text"))
@@ -42,8 +43,16 @@ def last_text(lines: list) -> str:
 def missing(text: str, places: list) -> list:
     names = [n.split(":")[0].rstrip(".,;") for n in CLAIM.findall(text)]
     names = [n for n in dict.fromkeys(names) if PATHY.search(n) and "*" not in n and not n.startswith("-")]
-    return [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
+    gone = [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
                                         for base in places)]
+    # a path written from a deeper folder ("skill.log/evals/RESULTS.md") or a bare file name ("fractal.py") is the
+    # tail of a file in the checkout: until 2026-12-04 such a name was sent back as missing although it was there
+    deep = [n for n in gone if not Path(n).is_absolute()]
+    if deep and places:
+        files = kit.git(places[-1], "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
+        gone = [n for n in gone if n not in deep or not any(f.endswith("/" + n.strip("/")) and (places[-1] / f).is_file()
+                                                             for f in files)]      # a tracked file deleted is gone
+    return gone
 
 
 def reply(ev: dict) -> dict | None:
@@ -66,11 +75,22 @@ def selftest() -> int:
     say = lambda t: json.dumps({"message": {"role": "assistant", "content": [{"type": "text", "text": t}]}})  # noqa
     (top / "src").mkdir()
     (top / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (top / "skills" / "a.log" / "evals").mkdir(parents=True)
+    (top / "skills" / "a.log" / "evals" / "R.md").write_text("r\n", encoding="utf-8")
+    (top / "skills" / "old").mkdir()
+    (top / "skills" / "old" / "D.md").write_text("d\n", encoding="utf-8")
+    kit.git(top, "add", "skills/old/D.md")
+    (top / "skills" / "old" / "D.md").unlink()                # tracked, then deleted: git still lists it
     cases = {"real file": ("I created `src/a.py`.", False),
              "missing file": ("I created `src/b.py` and updated `README.md`.", True),
              "line suffix": ("Edited `src/a.py:12`.", False),
              "not a path": ("I added `--verbose` and changed `foo`.", False),
-             "no claim": ("See `src/zzz.py` later.", False)}
+             "no claim": ("See `src/zzz.py` later.", False),
+             "a deeper folder's path": ("I changed `a.log/evals/R.md`.", False),
+             "a missing deeper path": ("I changed `a.log/evals/gone.md`.", True),
+             "a bare name in a subfolder": ("I changed `R.md`.", False),
+             "a missing bare name": ("I changed `gone.md`.", True),
+             "a tracked file deleted": ("I changed `D.md`.", True)}
     for name, (text, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text(say(text), encoding="utf-8")
@@ -81,6 +101,9 @@ def selftest() -> int:
     path.write_text(say("I created `src/b.py`."), encoding="utf-8")
     got = str(reply({"transcript_path": str(path), "cwd": str(top)}))
     bad += ["missing name not said"] * ("src/b.py" not in got)
+    path.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "I created `src/b.py`."}]}}),
+                    encoding="utf-8")
+    bad += ["no role, type only"] * (reply({"transcript_path": str(path), "cwd": str(top)}) is None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.FILES", bad)
 

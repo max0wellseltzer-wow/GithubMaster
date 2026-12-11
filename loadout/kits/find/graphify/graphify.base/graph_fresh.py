@@ -7,7 +7,12 @@ so a deleted or archived file leaves it; a rebuild that loses more than half the
 old graph is kept and every session is told until a rebuild holds. It also puts graphify's own git hooks
 back when git was pointed at another hooks folder after they were installed (gate.base --commits does that).
 What it cannot see until the next commit: a file deleted or moved into an archive folder and not committed.
-graphify's own rebuild after a commit has no such guard; this one only guards the rebuilds it starts.
+graphify's own git hooks (after a commit, checkout, merge or rewrite) each started a rebuild of their own, with
+no lock: on 2026-12-08 rebuilds from several sessions piled up on a 4 GB PC. So each of those hooks is guarded
+(GUARD): it asks this file to rebuild instead (--after-git), and every rebuild runs one at a time under Deck's
+machine-wide heavy-job lock (DECK_HOME/locks/heavy-job.lock, the lock `deck heavy` and `deck sys run` hold).
+While another heavy job holds it, the rebuild waits for the next session start or commit (DEFERRED says why).
+A rebuild that runs past LONGEST is stopped with every process it started (graphify's workers too).
 A git worktree has its own graph (aim): its first one is built in the background without making the session
 wait, and until it is there the map (graph_map.py) is drawn from the main checkout's.
 A folder with no code of its own that holds git repos (a cloud session's /home/user, with one checkout per
@@ -19,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,10 +36,15 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 OUT = ROOT / "graphify-out"
 GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+TOOK = OUT / ".fresh.took"         # seconds the last rebuild took: a start does not wait for one that never fits in WAIT
+DEFERRED = OUT / ".fresh.deferred"  # why the last rebuild waited: another heavy job held the PC
+GIT_HOOKS = ("post-commit", "post-checkout", "post-merge", "post-rewrite")   # the ones `graphify hook install` writes
+GUARD = "# graph-fresh-guard"      # marks a git hook whose rebuild goes through this file
 HOME = GRAPH      # the graph of the checkout this file is in: what a new worktree is mapped from until its own is built
 # Seconds: a session start waits WAIT for a rebuild; graphify is stopped after LONGEST; a lock older than STUCK
 # is a dead one. STUCK is longer than LONGEST, so a lock is never taken from a rebuild that is still running.
 WAIT, LONGEST, STUCK = 20, 1500, 1800
+QUEUE = 1500     # seconds a rebuild waits for another heavy job before it leaves the graph for the next start or commit
 SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cs", ".rb",
           ".php", ".swift", ".sh", ".ps1", ".sql"}
 # git log asks for the files each commit changed; a merge counts what it brought in over its first parent.
@@ -59,9 +70,10 @@ def aim(event: dict) -> Path:
 
 def turn(root: Path) -> Path:
     """Make `root` the checkout whose graph is kept, and return it."""
-    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED
+    global ROOT, OUT, GRAPH, LOCK, KEPT, REFUSED, TOOK, DEFERRED
     ROOT, OUT = Path(root), Path(root) / "graphify-out"
     GRAPH, LOCK, KEPT, REFUSED = OUT / "graph.json", OUT / ".fresh.lock", OUT / ".fresh.kept.json", OUT / ".fresh.refused"
+    TOOK, DEFERRED = OUT / ".fresh.took", OUT / ".fresh.deferred"
     return ROOT
 
 
@@ -128,6 +140,103 @@ def nodes() -> int:
         return 0
 
 
+def heavy_lock() -> Path | None:
+    """Deck's machine-wide heavy-job lock (deck/run/heavy.py), or None on a PC without Deck."""
+    home = Path(os.environ.get("DECK_HOME") or Path.home() / ".deck")
+    return home / "locks" / "heavy-job.lock" if home.is_dir() else None
+
+
+def running(pid: int) -> bool:
+    """Whether a process runs. Never signals it: os.kill on Windows would end it."""
+    if os.name == "nt":
+        try:
+            listed = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return True
+        return str(pid) in listed
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as stat:    # Linux: a zombie has ended
+            if stat.read().rsplit(")", 1)[-1].split()[0] == "Z":
+                return False
+    except (OSError, IndexError):
+        pass
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def heavy_take(wait: float = 0) -> str:
+    """Take the heavy-job lock for this rebuild: '' when taken (or there is no Deck), else who held it all `wait`
+    seconds. Waiting, this repo's LOCK is kept fresh, so it is never taken for a dead one (STUCK).
+    A lock whose time ran out, or whose process is gone, is dead and taken over."""
+    end = time.time() + wait
+    while True:
+        holder = heavy_try()
+        if not holder or time.time() >= end:
+            return holder
+        LOCK.touch()
+        time.sleep(2)
+
+
+def heavy_try() -> str:
+    lock = heavy_lock()
+    if not lock:
+        return ""
+    lock.parent.mkdir(exist_ok=True)
+    for _ in range(2):
+        try:
+            handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                held = json.loads(lock.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                held = None
+            if not isinstance(held, dict):
+                if time.time() - lock.stat().st_mtime < 5:
+                    return "another job is taking it"
+            elif float(held.get("until") or 0) > time.time() and not (held.get("proc") and not running(int(held.get("pid") or 0))):
+                return str(held.get("run") or held.get("cmd") or "another heavy job")
+            lock.unlink(missing_ok=True)
+            continue
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump({"run": f"graph rebuild of {ROOT.name}", "cmd": "graphify update . --force", "pid": os.getpid(),
+                       "proc": True, "t": time.time(), "until": time.time() + LONGEST + 60}, out)
+        return ""
+    return "another job"
+
+
+def heavy_drop() -> None:
+    lock = heavy_lock()
+    try:
+        if lock and json.loads(lock.read_text(encoding="utf-8")).get("pid") == os.getpid():
+            lock.unlink()
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def graphify() -> str:
+    """Run `graphify update . --force`: '' when it worked, else why not. Past LONGEST it is stopped with every
+    process it started; stopping only graphify left its workers running (2026-12-08)."""
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    job = subprocess.Popen(["graphify", "update", ".", "--force"], cwd=ROOT, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **group)
+    try:
+        code = job.wait(timeout=LONGEST)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(job.pid), "/T", "/F"], capture_output=True, timeout=60)
+        else:
+            os.killpg(job.pid, 9)
+        job.wait(timeout=60)
+        return f"graphify did not finish in {LONGEST} seconds (it and its workers were stopped)"
+    return "" if code == 0 else f"graphify stopped with exit code {code}"
+
+
 def rebuild() -> None:
     """Run detached, holding LOCK. A rebuild that fails (graphify stops, runs past LONGEST, or loses more than
     half the graph) leaves REFUSED saying why: every session is told, doctorGHM counts it, and it is not tried
@@ -136,18 +245,20 @@ def rebuild() -> None:
     try:
         if not stale():
             return                     # another rebuild finished between the check and this one starting
-        before, failed = nodes(), ""
+        holder = heavy_take(QUEUE)     # the repos of a folder rebuild one after another, not all at once
+        if holder:                     # one heavy job at a time on this PC: the graph waits, nothing is marked failed
+            DEFERRED.write_text(holder, encoding="utf-8")
+            return
+        DEFERRED.unlink(missing_ok=True)
+        before, t0 = nodes(), time.time()
         if before:
             shutil.copyfile(GRAPH, KEPT)
-        try:
-            done = subprocess.run(["graphify", "update", ".", "--force"], cwd=ROOT, capture_output=True, timeout=LONGEST)
-            failed = "" if done.returncode == 0 else f"graphify stopped with exit code {done.returncode}"
-        except subprocess.TimeoutExpired:
-            failed = f"graphify did not finish in {LONGEST} seconds"
+        failed = graphify()
         after = nodes()
         if before and after * 2 < before:
             shutil.copyfile(KEPT, GRAPH)
             failed = f"the rebuild lost more than half of it ({before} nodes before, {after} after), so the old graph is kept"
+        TOOK.write_text(str(round(time.time() - t0)), encoding="utf-8")
         if failed:
             REFUSED.write_text(failed, encoding="utf-8")
         else:
@@ -156,20 +267,49 @@ def rebuild() -> None:
             stamp = max(time.time(), float(git("log", "-1", "--format=%ct") or 0))
             os.utime(GRAPH, (stamp, stamp))
     finally:
+        heavy_drop()
         KEPT.unlink(missing_ok=True)
         LOCK.unlink(missing_ok=True)
 
 
 def git_hooks() -> None:
+    """graphify's git hooks are there (installed again if git lost them), and each is guarded: its rebuild is
+    asked of this file (--after-git), which starts one only when the graph is behind and no rebuild runs, under
+    the heavy-job lock. The rest of graphify's hook is kept below the guard, never run, so `graphify hook
+    install` and doctorGHM still find it. GRAPHIFY_SKIP_HOOK=1 still skips it."""
     folder = git("rev-parse", "--git-path", "hooks")
-    hook = ROOT / folder / "post-commit" if folder else None
-    if hook and "graphify" not in (hook.read_text(encoding="utf-8", errors="replace") if hook.is_file() else ""):
+    if not folder:
+        return
+    hooks = ROOT / folder
+    post = hooks / "post-commit"
+    if "graphify" not in (post.read_text(encoding="utf-8", errors="replace") if post.is_file() else ""):
         subprocess.run(["graphify", "hook", "install"], cwd=ROOT, capture_output=True)
+    try:               # inside the repo: a path from its top, so a hook git tracks (.githooks) works on every PC
+        me = "$_GF_TOP/" + HERE.relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        me = HERE.as_posix()
+    guard = (f'{GUARD}: one rebuild at a time, under the heavy-job lock (graph_fresh.py)\n'
+             '[ "${GRAPHIFY_SKIP_HOOK:-0}" = "1" ] && exit 0\n'
+             '_GF_TOP=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0\n'
+             '_GF_PY=python3; [ -n "${WINDIR:-}" ] && _GF_PY=python\n'
+             f'( "$_GF_PY" -S -B "{me}" --after-git "$_GF_TOP" </dev/null >/dev/null 2>&1 & )\nexit 0\n')
+    for name in GIT_HOOKS:
+        hook = hooks / name
+        text = hook.read_text(encoding="utf-8", errors="replace") if hook.is_file() else ""
+        if not re.search(r"^# graphify-[\w-]*hook-start", text, re.M) or GUARD in text:
+            continue
+        head, _, rest = text.partition("\n")
+        hook.write_text(head + "\n" + guard + rest if head.startswith("#!") else "#!/bin/sh\n" + guard + text,
+                        encoding="utf-8", newline="\n")
 
 
 def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
-    In a folder of repos with no code of its own, each repo's graph instead, one line for each."""
+    In a folder of repos with no code of its own, each repo's graph instead, one line for each.
+    A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
+    session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds."""
+    if os.environ.get("GHM_SUBAGENT") == "1":
+        return ""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()
@@ -177,7 +317,7 @@ def keep(wait: int = WAIT) -> str:
         why, first = begin()
         return told(why, first, wait)
     started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
-    end = time.time() + wait           # every repo rebuilds at once: the session waits WAIT once, not once a repo
+    end = time.time() + (0 if all(slow(kid, wait) for kid, b in started if b) else wait)   # every repo rebuilds at once: the session waits WAIT once, not once a repo
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
         time.sleep(0.5)
     lines = [f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"]
@@ -187,6 +327,14 @@ def keep(wait: int = WAIT) -> str:
         lines.append(f"  {kid.name}: " + (said or "The code graph is fresh."))
     turn(home)
     return "\n".join(lines)
+
+
+def slow(kid: Path, wait: int) -> bool:
+    """Whether this repo's last rebuild took longer than a start is willing to wait."""
+    try:
+        return float((kid / "graphify-out" / ".fresh.took").read_text()) > wait
+    except (OSError, ValueError):
+        return False
 
 
 def begin() -> tuple:
@@ -219,6 +367,11 @@ def begin() -> tuple:
 
 def told(why: str, first: bool, wait: int) -> str:
     """Wait up to `wait` seconds for ROOT's rebuild, then say how its graph stands ('' when nothing changed)."""
+    try:                               # measured 2026-12-04: brain's rebuild never fits in 20 s, so every start
+        if float(TOOK.read_text()) > wait:   # waited 20 s (twice: fractal.py calls keep too) for nothing
+            wait = 0
+    except (OSError, ValueError):
+        pass
     end = time.time() + (0 if first else wait)
     while LOCK.is_file() and time.time() < end:
         time.sleep(0.5)
@@ -226,6 +379,9 @@ def told(why: str, first: bool, wait: int) -> str:
         return "This worktree's code graph is being built in the background; until it is there, the map is the main checkout's."
     if LOCK.is_file():
         return f"The code graph is rebuilding in the background ({why or 'started by another hook'}); it may miss the newest files."
+    if DEFERRED.is_file() and why:
+        return (f"The code graph is behind ({why}) and waits: one heavy job at a time on this PC, and "
+                f"{DEFERRED.read_text(encoding='utf-8', errors='replace')[:120]} holds it. It rebuilds at the next start or commit.")
     if REFUSED.is_file():
         return "THE CODE GRAPH WAS NOT REBUILT: " + REFUSED.read_text(encoding="utf-8") + ". Tell " + OWNER + "."
     return f"The code graph was rebuilt ({why})." if why else ""
@@ -239,6 +395,7 @@ def selftest() -> int:
     must be left at once, with no sleep and no rebuild."""
     import tempfile
     bad, top = [], Path(tempfile.mkdtemp())
+    os.environ["DECK_HOME"] = str(Path(tempfile.mkdtemp()))      # never the PC's own heavy-job lock
     def repo(at: Path) -> Path:    # a git repo with one code file and no graph yet
         (at / "src").mkdir(parents=True)
         (at / "src" / "main.py").write_text("def go():\n    return 1\n", encoding="utf-8")
@@ -260,7 +417,7 @@ def selftest() -> int:
     if os.name == "posix":
         tools = Path(tempfile.mkdtemp())
         (tools / "graphify").write_text("#!/bin/sh\n[ \"$1\" = update ] || exit 0\n[ -n \"$(ls src 2>/dev/null)\" ] || exit 1\n"
-                                        "mkdir -p graphify-out && echo '{\"nodes\": [{\"id\": \"go\"}]}' > graphify-out/graph.json\n", encoding="utf-8")
+                                        "mkdir -p graphify-out && echo '{\"nodes\": [{\"id\": \"go\"}]}' > graphify-out/graph.json\n", encoding="utf-8", newline="\n")
         (tools / "graphify").chmod(0o755)
         path = os.environ.get("PATH", "")
         os.environ["PATH"] = str(tools) + os.pathsep + path
@@ -312,14 +469,86 @@ def selftest() -> int:
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
         bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)
         bad += ["the folder itself was given a graph"] * (top / "graphify-out").exists()
+    bad += heavy_selftest(tempfile)
     for item in bad:
         print("  " + item)
     print("GRAPH FRESH FAILED" if bad else "GRAPH FRESH OK (own graph; a folder of two repos keeps both, no fault)")
     return 1 if bad else 0
 
+def heavy_selftest(tempfile) -> list:
+    """One heavy job at a time (2026-12-08): a rebuild while another job holds the heavy-job lock waits, then is
+    left for later, and nothing is marked failed; a dead holder is taken over; a rebuild holds the lock and frees
+    it; graphify's git hooks are guarded once, shebang first, and a guarded hook is valid sh; a graphify that runs
+    past LONGEST is stopped with its workers (posix only, through a stand-in graphify)."""
+    global QUEUE, LONGEST
+    bad, queue, longest, path = [], QUEUE, LONGEST, os.environ.get("PATH", "")
+    lock = heavy_lock()
+    lock.parent.mkdir(exist_ok=True)
+    at = Path(tempfile.mkdtemp()) / "heavy"
+    (at / "src").mkdir(parents=True)
+    (at / "src" / "main.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(at)], capture_output=True)
+    turn(at)
+    OUT.mkdir()
+    try:
+        QUEUE = 0
+        lock.write_text(json.dumps({"run": "session aaaa1111: learn bench", "until": time.time() + 600}), encoding="utf-8")
+        LOCK.write_text("", encoding="utf-8")
+        rebuild()
+        said = told("there was no graph", False, 0)
+        bad += [f"a rebuild did not wait for another heavy job: {said!r}"] * ("learn bench holds it" not in said or GRAPH.is_file())
+        bad += ["a rebuild that waited was marked failed"] * REFUSED.is_file()
+        bad += ["the other job's heavy-job lock was taken or dropped"] * ("aaaa1111" not in lock.read_text(encoding="utf-8"))
+        lock.write_text(json.dumps({"run": "gone", "proc": True, "pid": 2 ** 22 + 7, "until": time.time() + 600}), encoding="utf-8")
+        bad += ["a dead holder's lock was not taken over"] * bool(heavy_try())
+        bad += ["this rebuild's own lock does not name it"] * ("graph rebuild of heavy" not in lock.read_text(encoding="utf-8"))
+        heavy_drop()
+        bad += ["a rebuild's heavy-job lock was not freed"] * lock.exists()
+        hooks = at / git("rev-parse", "--git-path", "hooks")     # where git runs them (a PC may point it elsewhere)
+        hooks.mkdir(parents=True, exist_ok=True)
+        (hooks / "post-commit").write_text("#!/bin/sh\n# graphify-hook-start\necho rebuild\n", encoding="utf-8")
+        (hooks / "post-merge").write_text("#!/bin/sh\n# graphify-merge-hook-start\necho rebuild\n", encoding="utf-8")
+        (hooks / "post-checkout").write_text("#!/bin/sh\necho someone else's hook\n", encoding="utf-8")
+        git_hooks()
+        git_hooks()
+        text = (hooks / "post-commit").read_text(encoding="utf-8")
+        bad += [f"graphify's post-commit hook was not guarded once, shebang first: {text!r}"] * (
+            text.count(GUARD) != 1 or not text.startswith("#!/bin/sh\n" + GUARD) or "graphify-hook-start" not in text)
+        bad += ["graphify's post-merge hook was not guarded"] * (GUARD not in (hooks / "post-merge").read_text(encoding="utf-8"))
+        bad += ["a git hook that is not graphify's was changed"] * (GUARD in (hooks / "post-checkout").read_text(encoding="utf-8"))
+        if shutil.which("sh"):
+            bad += ["a guarded git hook is not valid sh"] * bool(subprocess.run(["sh", "-n", str(hooks / "post-commit")]).returncode)
+            skipped = subprocess.run(["sh", str(hooks / "post-commit")], cwd=at, capture_output=True, text=True,
+                                     env={**os.environ, "GRAPHIFY_SKIP_HOOK": "1"})
+            bad += [f"a guarded hook ran graphify's own rebuild: {skipped.stdout!r}"] * ("rebuild" in skipped.stdout or skipped.returncode)
+        if os.name == "posix":
+            tools = Path(tempfile.mkdtemp())
+            mark = tools / "worker.pid"
+            (tools / "graphify").write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {mark}\nsleep 60\n", encoding="utf-8", newline="\n")
+            (tools / "graphify").chmod(0o755)
+            os.environ["PATH"] = str(tools) + os.pathsep + path
+            LONGEST, t0 = 1, time.time()
+            why = graphify()
+            time.sleep(0.3)
+            worker = int(mark.read_text().strip()) if mark.is_file() else 0
+            bad += [f"a graphify past LONGEST was not stopped: {why!r}"] * ("did not finish" not in why or time.time() - t0 > 30)
+            bad += ["graphify's worker outlived the stopped rebuild"] * bool(worker and running(worker))
+    finally:
+        QUEUE, LONGEST, os.environ["PATH"] = queue, longest, path
+        lock.unlink(missing_ok=True)
+    return bad
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    if "--after-git" in sys.argv:      # a guarded git hook: start a rebuild if one is due, say nothing
+        try:
+            turn(Path(sys.argv[-1]))
+            begin()
+        except Exception:              # noqa: BLE001 a git command must never fail because of the graph
+            pass
+        sys.exit(0)
     try:
         event = {"cwd": sys.argv[-1]} if "--rebuild" in sys.argv else {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:

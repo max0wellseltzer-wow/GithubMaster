@@ -1,0 +1,6 @@
+# Variables (names only: values are never returned)
+
+BASH_MAX_OUTPUT_LENGTH
+ENABLE_TOOL_SEARCH
+MAX_MCP_OUTPUT_TOKENS
+VERCEL_BYPASS

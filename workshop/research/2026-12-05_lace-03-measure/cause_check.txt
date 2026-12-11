@@ -1,0 +1,24 @@
+7db2f79455 failed=0 OLD (silent)
+           NEW (silent)
+4aa3f472ca failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.13) (step every piece's own selftest): Process completed with exit code 1.
+4edaee656e failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.13) (step every piece's own selftest): Process completed with exit code 1.
+0b91893d28 failed=0 OLD (silent)
+           NEW (silent)
+4c5bf76d7d failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.13) (step every piece's own selftest): Process completed with exit code 1.
+59e4cda3df failed=0 OLD (silent)
+           NEW (silent)
+970b9a1327 failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.12) (step the ghm surface holds (every pinned ghm command prints what CONTRACT.md promises)): Pro
+6dc7c21e7b failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (windows-latest, python 3.12) (step every piece's own selftest): Process completed with exit code 1.
+a733279ca2 failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (windows-latest, python 3.12) (step every piece's own selftest): Process completed with exit code 1.
+eba9e0877d failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.13) (step every piece's own selftest): Process completed with exit code 1.
+90a6974d1d failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.12) (step the ghm surface holds (every pinned ghm command prints what CONTRACT.md promises)): Pro
+31adeb7415 failed=1 OLD warning: Node.js 20 is deprecated. The following actions target Node.
+           NEW CI failed: checks (ubuntu-latest, python 3.12) (step the ghm surface holds (every pinned ghm command prints what CONTRACT.md promises)): Pro
