@@ -114,9 +114,14 @@ def report(rows: list[dict]) -> None:
 
 
 def taken_away(answer: str) -> bool:
-    """git still holds the answer, but it is not on disk: a copy that took the folder away (the bench's exam arms
-    delete .claude/ before a preset goes on, so q09's .claude/skills/ answer was \"missing\" in every arm and
-    sent every sure-quality turn back 8 times, 2026-12-11). A file git no longer holds is a stale question."""
+    """The answer is not on disk because a copy took its folder away, not because the question went stale. Two
+    ways: git still holds the file but it is deleted from the working tree; or it lies in a .claude/ folder
+    (.claude/skills/) that is gone whole, as in the bench's exam arms, which delete .claude/ and commit the preset
+    over it. q09's answer was "missing" in every arm and sent every sure-quality turn back 8 times (2026-12-11).
+    A file gone from a folder that is still there is a stale question."""
+    parts = Path(answer).parts
+    if len(parts) > 2 and parts[0] == ".claude" and not (REPO / parts[0] / parts[1]).is_dir():
+        return True
     done = subprocess.run(["git", "-C", str(REPO), "ls-files", "--deleted", "--", answer],
                           capture_output=True, text=True, timeout=60)
     return done.returncode == 0 and bool(done.stdout.strip())
