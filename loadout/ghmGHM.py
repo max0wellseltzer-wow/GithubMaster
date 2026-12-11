@@ -382,10 +382,50 @@ def backup(repo: Path, paths: list[Path], why: str) -> Path | None:
     return target
 
 
-def update(argv: list) -> int:
-    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again."""
+UPDATE_TRIES = 60          # 2-second tries the hand-off makes while the old ghm is still closing
+
+
+def hand_off(command: list, argv: list, launch=None) -> Path:
+    """Windows: a running program cannot be replaced (os error 32), and `ghm update` is ghm.exe and the python of
+    the package uv installed, both running while uv tries to replace them (Max's PC, 2026-12-10). So the update is
+    written as a script that runs after this ghm has closed, in a window of its own: the package command, tried
+    again every 2 seconds until the old files are free, then `ghm setup` and `ghm update --after-package`, which
+    applies the tracked workspaces with the new version. Returns the script."""
+    ghm = shutil.which("ghm") or "ghm"
+    line = lambda words: subprocess.list2cmdline([str(w) for w in words]).replace("%", "%%")     # noqa: E731
+    after = [ghm, "update", "--after-package", *[w for w in argv if w == "--no-apply"]]
+    script = DATA / "update.cmd"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("\r\n".join([
+        "@echo off",
+        "title GithubMaster update",
+        "echo GithubMaster update: waiting for the old ghm to close, then updating the package.",
+        "set tries=0",
+        ":again",
+        "timeout /t 2 /nobreak >nul",
+        line(command) + " && goto updated",
+        "set /a tries+=1",
+        f"if %tries% lss {UPDATE_TRIES} goto again",
+        f"echo STOPPED: the package could not be updated after {UPDATE_TRIES} tries. Close every ghm window and run: ghm update",
+        "pause",
+        "exit /b 1",
+        ":updated",
+        line([ghm, "setup", "--force", "--quiet"]) + " || (echo STOPPED: ghm setup could not put the new version in place. & pause & exit /b 1)",
+        line(after),
+        "pause",
+        ""]), encoding="utf-8", newline="")
+    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x10)
+    (launch or (lambda words: subprocess.Popen(words, creationflags=flags, close_fds=True)))(["cmd.exe", "/c", str(script)])
+    return script
+
+
+def update(argv: list, system: str | None = None, launch=None) -> int:
+    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again.
+    On Windows a package (not a clone) is updated by hand_off, after this ghm closes."""
     target = home()
-    if (target / ".git").exists():
+    if "--after-package" in argv:
+        pass                                                # the hand-off updated the package; apply with it
+    elif (target / ".git").exists():
         print(f"updating the clone at {target}")
         if subprocess.run(["git", "-C", str(target), "pull", "--ff-only"]).returncode:
             raise SystemExit("STOPPED: git could not update the clone (local changes, or another branch). Nothing else was run.")
@@ -395,6 +435,11 @@ def update(argv: list) -> int:
         source = (DATA / "source.txt").read_text(encoding="utf-8").strip() if (DATA / "source.txt").is_file() else ""
         command = ([uv, "tool", "install", "--force", "--reinstall", source] if source else [uv, "tool", "upgrade", "githubmaster"]) \
             if "githubmaster" in listed else [sys.executable, "-m", "pip", "install", "--upgrade", source or "githubmaster"]
+        if (system or os.name) == "nt":
+            script = hand_off(command, argv, launch)
+            print(f"updating the package after this ghm closes, in a new window ({script}): Windows cannot replace "
+                  "a program while it runs. That window then brings every tracked workspace up to date.")
+            return 0
         print("updating the package: " + " ".join(command))
         if subprocess.run(command).returncode:
             raise SystemExit("STOPPED: the package could not be updated. Nothing else was run.")
@@ -1033,6 +1078,28 @@ def selftest() -> int:
                 problems.append("uninstall saved no backup")
             if repo.resolve() in tracked():
                 problems.append("uninstall left the workspace tracked")
+            # Windows: a package update is handed to a script that runs after this ghm closes (os error 32)
+            packaged_home = Path(tmp) / "packaged" / "home"
+            (packaged_home / "loadout").mkdir(parents=True)
+            os.environ["GHM_HOME"] = str(packaged_home)
+            launched: list = []
+            with contextlib.redirect_stdout(io.StringIO()) as told:
+                code = update(["--no-apply"], system="nt", launch=launched.append)
+            script = DATA / "update.cmd"
+            text = script.read_bytes().decode("utf-8") if script.is_file() else ""       # bytes: the line ends as written
+            if code != 0 or launched != [["cmd.exe", "/c", str(script)]]:
+                problems.append(f"update on Windows did not hand off to a new window ({code}, {launched})")
+            if not all(part in text for part in ("goto again", "setup --force --quiet", "update --after-package --no-apply",
+                                                  "\r\n")) or "githubmaster" not in text:
+                problems.append("the hand-off script lacks the retry, the setup, the apply or CRLF lines")
+            if "new window" not in told.getvalue():
+                problems.append("update on Windows did not say where the update goes on")
+            launched.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = update(["--after-package", "--no-apply"], system="nt", launch=launched.append)
+            if code != 0 or launched:
+                problems.append("update --after-package updated the package again, or handed off again")
+            os.environ.pop("GHM_HOME", None)
             problems.extend(serve_problems(Path(tmp)))
         finally:
             DATA = real

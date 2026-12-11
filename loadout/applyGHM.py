@@ -56,6 +56,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parent        # loadout/
@@ -248,6 +249,36 @@ def choose(repo: Path, extra: dict, without: list, ask) -> tuple[str, list] | No
     return (name, without + left) if yes else None
 
 
+def stop_tree(job: subprocess.Popen) -> None:
+    """Stop a program and every program it started. Stopping only the installer left graphify building a huge repo
+    in the background after apply had already said STOPPED (2026-12-11)."""
+    if job.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(job.pid), "/T", "/F"], capture_output=True, timeout=60)
+    else:
+        try:
+            os.killpg(job.pid, 9)
+        except ProcessLookupError:
+            pass
+    try:
+        job.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        job.kill()
+
+
+def run_installer(command: list[str], timeout: float | None = None) -> int:
+    """Run one piece's installer in a process group of its own; past the time limit (or on Ctrl+C) the whole group
+    is stopped, then subprocess.TimeoutExpired (or KeyboardInterrupt) is raised. Returns the exit code."""
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    job = subprocess.Popen(command, stdin=subprocess.DEVNULL, env=settings_merge.unsigned(), **group)
+    try:
+        return job.wait(timeout=INSTALL_TIMEOUT if timeout is None else timeout)
+    except BaseException:
+        stop_tree(job)
+        raise
+
+
 def main(argv: list | None = None, ask=None) -> int:
     """`ask` is how a person is asked (input, at a terminal). False: nobody is there to answer."""
     ap = argparse.ArgumentParser(description="Apply a stack to a workspace. With no folder: the guide.")
@@ -317,13 +348,13 @@ def main(argv: list | None = None, ask=None) -> int:
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
-            done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
-                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT, env=settings_merge.unsigned())
+            code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
         except subprocess.TimeoutExpired:
             remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
-            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
-                             f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
-        if done.returncode:
+            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
+                             f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
+                             "yourself to see what it waits for.") from None
+        if code:
             remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
             raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
                              "this again; nothing is installed twice.")
@@ -396,6 +427,39 @@ def selftest() -> int:
         except SystemExit as refusal:
             if "rtk.base" not in str(refusal):
                 problems.append("a misspelt piece was refused without the name it is near")
+        # an installer past its time is stopped with what it started (a graph build it ran kept going, 2026-12-11)
+        mark = Path(tmp) / "grandchild.pid"
+        child = ("import subprocess, sys, time\n"
+                 "kid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                 f"open({str(mark)!r}, 'w').write(str(kid.pid))\n"
+                 "time.sleep(120)\n")
+        started = time.time()
+        try:
+            run_installer([sys.executable, "-c", child], timeout=3)
+            problems.append("an installer past its time limit was not stopped")
+        except subprocess.TimeoutExpired:
+            pass
+        if time.time() - started > 60:
+            problems.append("stopping an installer past its time took over a minute")
+        try:
+            pid = int(mark.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pid = 0
+            problems.append("the test installer never started its own program")
+        if pid:
+            time.sleep(0.5)
+            if os.name == "nt":
+                alive = str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+            else:
+                try:
+                    os.kill(pid, 0)
+                    alive = not Path(f"/proc/{pid}/stat").is_file() or ") Z " not in Path(f"/proc/{pid}/stat").read_text()
+                except ProcessLookupError:
+                    alive = False
+            if alive:
+                problems.append("a program the installer started kept running after the installer was stopped")
+        if run_installer([sys.executable, "-c", "raise SystemExit(3)"]) != 3:
+            problems.append("an installer's exit code was not returned")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(said):
         out, bad = Path(tmp) / "out", Path(tmp) / "bad"
         for name, held in (("settings.json", "// c\n{}"), ("settings.local.json", ""), ("settings.json", "[1]")):

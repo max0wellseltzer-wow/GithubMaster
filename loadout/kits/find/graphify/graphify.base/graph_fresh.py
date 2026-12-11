@@ -49,6 +49,7 @@ SOURCE = {".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".c
           ".php", ".swift", ".sh", ".ps1", ".sql"}
 # git log asks for the files each commit changed; a merge counts what it brought in over its first parent.
 CHANGED = ("--diff-merges=first-parent", "--name-only", "--format=")
+LEFT_OUT = "what the graph leaves out was changed"     # stale()'s reason when .graphifyignore is newer than the graph
 
 
 def code_in(names: str) -> bool:
@@ -125,7 +126,7 @@ def stale() -> str:
         return "a commit newer than the graph changed code"
     ignore = ROOT / ".graphifyignore"
     if ignore.is_file() and ignore.stat().st_mtime > built:
-        return "what the graph leaves out was changed"
+        return LEFT_OUT
     for name in git("ls-files", "-m", "-o", "--exclude-standard").splitlines():
         path = ROOT / name
         if path.suffix in SOURCE and path.is_file() and path.stat().st_mtime > built:
@@ -243,7 +244,8 @@ def rebuild() -> None:
     again at every session start, because the graph (or REFUSED) is dated now. The next change to the code
     tries again. Dated the last commit's date if that is later: a clock set wrong must not rebuild forever."""
     try:
-        if not stale():
+        why = stale()
+        if not why:
             return                     # another rebuild finished between the check and this one starting
         holder = heavy_take(QUEUE)     # the repos of a folder rebuild one after another, not all at once
         if holder:                     # one heavy job at a time on this PC: the graph waits, nothing is marked failed
@@ -255,7 +257,9 @@ def rebuild() -> None:
             shutil.copyfile(GRAPH, KEPT)
         failed = graphify()
         after = nodes()
-        if before and after * 2 < before:
+        # .graphifyignore changed: a graph that shrinks is what was asked (brain, 2026-12-11: skill-library/ and
+        # harnesses/ left it, 247,434 nodes to 13,209), so it is kept; any other rebuild that loses half is refused
+        if before and after * 2 < before and why != LEFT_OUT:
             shutil.copyfile(KEPT, GRAPH)
             failed = f"the rebuild lost more than half of it ({before} nodes before, {after} after), so the old graph is kept"
         TOOK.write_text(str(round(time.time() - t0)), encoding="utf-8")
@@ -469,11 +473,41 @@ def selftest() -> int:
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
         bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)
         bad += ["the folder itself was given a graph"] * (top / "graphify-out").exists()
+    if os.name == "posix":
+        bad += shrink_selftest(tempfile)
     bad += heavy_selftest(tempfile)
     for item in bad:
         print("  " + item)
     print("GRAPH FRESH FAILED" if bad else "GRAPH FRESH OK (own graph; a folder of two repos keeps both, no fault)")
     return 1 if bad else 0
+
+def shrink_selftest(tempfile) -> list:
+    """A rebuild that loses more than half the graph is refused, unless .graphifyignore is what changed."""
+    bad, tools = [], Path(tempfile.mkdtemp())
+    (tools / "graphify").write_text("#!/bin/sh\n[ \"$1\" = update ] || exit 0\nmkdir -p graphify-out && "
+                                    "echo '{\"nodes\": [{\"id\": \"go\"}]}' > graphify-out/graph.json\n", encoding="utf-8", newline="\n")
+    (tools / "graphify").chmod(0o755)
+    path = os.environ.get("PATH", "")
+    os.environ["PATH"] = str(tools) + os.pathsep + path
+    try:
+        for case, ignored in (("ignore", True), ("code", False)):
+            at = Path(tempfile.mkdtemp()) / case
+            (at / "src").mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", str(at)], capture_output=True)
+            turn(at)
+            OUT.mkdir()
+            GRAPH.write_text(json.dumps({"nodes": [{"id": str(n)} for n in range(4)]}), encoding="utf-8")
+            old = time.time() - 60
+            os.utime(GRAPH, (old, old))
+            (at / (".graphifyignore" if ignored else "src/main.py")).write_text("big/\n" if ignored else "x = 1\n", encoding="utf-8")
+            rebuild()
+            kept = nodes()
+            bad += [f"{case}: a shrink after .graphifyignore changed was refused ({kept} nodes)"] * (ignored and kept != 1)
+            bad += [f"{case}: a rebuild that lost half was kept ({kept} nodes)"] * (not ignored and (kept != 4 or not REFUSED.is_file()))
+    finally:
+        os.environ["PATH"] = path
+    return bad
+
 
 def heavy_selftest(tempfile) -> list:
     """One heavy job at a time (2026-12-08): a rebuild while another job holds the heavy-job lock waits, then is
