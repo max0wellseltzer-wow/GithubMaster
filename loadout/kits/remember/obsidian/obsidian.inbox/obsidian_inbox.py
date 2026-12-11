@@ -144,14 +144,14 @@ def selftest() -> int:
         import tempfile
         tmp = Path(tempfile.mkdtemp())
         fake = tmp / "graphify"
-        fake.write_text(f'#!/bin/sh\necho "$@" >> "{tmp / "log"}"\n[ "$2" = fail ] && exit 1\necho src/x.py:1 extra\n', encoding="utf-8")
+        fake.write_text(f'#!/bin/sh\necho "$@" >> "{tmp / "log"}"\n[ "$2" = fail ] && exit 1\necho src/x.py:1 extra\n', encoding="utf-8", newline="\n")
         fake.chmod(0o755)
         bad += ["a found name has no path:line"] * (where(top, "thing", str(fake)) != "thing src/x.py:1")
         bad += ["a lookup that failed still gave a place"] * (where(top, "fail", str(fake)) != "fail")
         bad += ["no tool did not give the bare name"] * (where(top, "thing", None) != "thing")
         bad += ["a tool that is not there broke the lookup"] * (where(top, "thing", str(tmp / "nope")) != "thing")
         silent = tmp / "silent"
-        silent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        silent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         silent.chmod(0o755)
         bad += ["a tool that said nothing gave a place"] * (where(top, "thing", str(silent)) != "thing")
         (tmp / "log").write_text("", encoding="utf-8")

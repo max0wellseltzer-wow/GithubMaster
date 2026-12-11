@@ -109,7 +109,7 @@ def selftest() -> int:
         tmp = Path(tempfile.mkdtemp())
         (tmp / "claude").write_text(f"#!{sys.executable}\nimport json, sys\nopen({str(tmp / 'calls')!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
                                     "r = '--resume' in sys.argv\nprint(json.dumps({'result': 'R2' if r else 'R1', 'session_id': 'sid', "
-                                    "'total_cost_usd': 0.02 if r else 0.01}))\n", encoding="utf-8")
+                                    "'total_cost_usd': 0.02 if r else 0.01}))\n", encoding="utf-8", newline="\n")
         (tmp / "claude").chmod(0o755)
         old, os.environ["PATH"] = os.environ["PATH"], f"{tmp}{os.pathsep}{os.environ['PATH']}"
         try:

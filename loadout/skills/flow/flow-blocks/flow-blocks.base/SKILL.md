@@ -8,6 +8,8 @@ description: The standard for flow blocks - small steps of Claude's own work (in
 A **block** is one step of work with a clear end: think, do, check, decide, play, or carry. A **flow** is a list
 of blocks, with bounded loops, that can `use` another flow, the way a stack can hold another stack. One runner,
 `flow.py`, keeps the place, fills the blocks in and logs each step. To build a new flow, follow `flow-blocks-sop`.
+Flow blocks are one session's own steps. Many agents at once is a Workflow tool script instead: check one with
+`python {{GHM}}/workshop/build/flowGHM.py check <name>` before it spends a token.
 
 Runner: `python {{GHM}}/loadout/skills/flow/flow-blocks/flow.py <command>`, run from the repo you work in.
 

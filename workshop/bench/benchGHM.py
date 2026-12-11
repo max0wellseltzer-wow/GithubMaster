@@ -1658,6 +1658,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)
+                if (copy / GATE).is_file() and (copy / ".githooks").is_dir():
+                    # an arm with the gate runs the repo's checks, and GithubMaster's ask for its hook switched on, as
+                    # in every clone: a fresh copy never had it, so sure-quality failed its preflight (2026-12-11)
+                    subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=copy, capture_output=True)
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")

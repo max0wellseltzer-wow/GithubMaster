@@ -28,7 +28,7 @@ def selftest() -> int:
     if os.name != "nt":                      # forward(): a stand-in `deck` on PATH that echoes its arguments and exits 7
         import tempfile
         tmp = Path(tempfile.mkdtemp())
-        (tmp / "deck").write_text("#!/bin/sh\necho \"deck: $*\"\nexit 7\n", encoding="utf-8")
+        (tmp / "deck").write_text("#!/bin/sh\necho \"deck: $*\"\nexit 7\n", encoding="utf-8", newline="\n")
         (tmp / "deck").chmod(0o755)
         gone = subprocess.run([sys.executable, "-S", "-B", __file__, "x"], env={"PATH": str(tmp / "none")}, capture_output=True, text=True)
         ok = ok and gone.returncode == 1 and "deck is not installed" in gone.stdout

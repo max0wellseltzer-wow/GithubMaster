@@ -56,12 +56,12 @@ def selftest() -> int:
     # an average over 300); a longest line of 5000 passes among short ones, 5001 does not; under 2000 bytes or with a NUL, never
     import hashlib
     noise = lambda n, k=0: "".join(hashlib.sha256(f"{k}-{i}".encode()).hexdigest() for i in range(n // 64 + 1))[:n]  # noqa: E731
-    (top / "avg300.txt").write_text("".join("x" + noise(298, k) + "\n" for k in range(20)), encoding="utf-8")
-    (top / "avg301.txt").write_text("".join("x" + noise(299, k) + "\n" for k in range(20)), encoding="utf-8")
+    (top / "avg300.txt").write_text("".join("x" + noise(298, k) + "\n" for k in range(20)), encoding="utf-8", newline="\n")
+    (top / "avg301.txt").write_text("".join("x" + noise(299, k) + "\n" for k in range(20)), encoding="utf-8", newline="\n")
     for n in (5000, 5001):
-        (top / f"long{n}.txt").write_text(noise(n) + "\n" + "".join(noise(100, k) + "\n" for k in range(60)), encoding="utf-8")
-    (top / "rep2000.txt").write_text("a" * 1999 + "\n", encoding="utf-8")
-    (top / "rep1999.txt").write_text("a" * 1998 + "\n", encoding="utf-8")
+        (top / f"long{n}.txt").write_text(noise(n) + "\n" + "".join(noise(100, k) + "\n" for k in range(60)), encoding="utf-8", newline="\n")
+    (top / "rep2000.txt").write_text("a" * 1999 + "\n", encoding="utf-8", newline="\n")
+    (top / "rep1999.txt").write_text("a" * 1998 + "\n", encoding="utf-8", newline="\n")
     (top / "bin.dat").write_bytes(b"\0" + b"a" * 6000)
     kit.git(top, "add", ".")
     got = {f: why for _, f, _, why in flagged(top)}
