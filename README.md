@@ -78,6 +78,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
+| `flow` | on top of any: big asks worked in focused bursts. Wave 1: a big ask is first split into 3-7 one-subject blocks in flow/plan.md, and nothing else is written until the plan is whole |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 

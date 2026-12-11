@@ -1,0 +1,8 @@
+# you want big asks worked in focused bursts: split, relay, judge (the flow protocol)
+# Wave 1 of 7 (Max, 2026-12-11): stratagem 1, the splitter. Relay, judge, dream/build, effort and evolve join in later waves.
+# No saving measured as a stack yet.
+# Below: one piece a line, its name then its arguments. `stack <other>` first pulls in another stack's pieces.
+# Names: python -B loadout/applyGHM.py, or workshop/maps/PIECES.md. Example lines:
+#   kits/limit/goal/goal.line
+#   stack lean
+kits/guide/flow/flow.split
