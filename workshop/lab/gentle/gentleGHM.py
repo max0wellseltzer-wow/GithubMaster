@@ -41,7 +41,7 @@ sys.path.insert(0, str(HERE.parents[1] / "bench"))
 import benchGHM as bench  # noqa: E402
 
 OFFLINE = ("sip", "wald", "halving", "cool", "crowd", "slowburn", "cliff", "stride", "rest")
-LIVE = ("effort", "pause", "cap", "breath")
+LIVE = ("effort", "pause", "cap", "breath", "depth")
 READINGS = HERE / "readings.json"       # what the live models measured, with the day and the model
 
 
@@ -66,31 +66,45 @@ def recorded(name: str, module) -> dict:
     if not kept:
         return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar a job, as the CLI prices the session",
                 "price": f"run: python -B workshop/lab/gentle/gentleGHM.py live {name}", "rows": []}
-    arms = kept["arms"]
+    cut = {arm: [row["cut"] for row in rows if row.get("cut")] for arm, rows in kept["arms"].items()}
+    arms = {arm: [row for row in rows if not row.get("cut")] for arm, rows in kept["arms"].items()}
     cost = {arm: [1000 * row["cost"] for row in rows] for arm, rows in arms.items()}
+    key, counted = getattr(module, "COUNTS", ("cost", "thousandths of a dollar a job, as the CLI prices the session"))
+    judged = cost if key == "cost" else {arm: [row[key] for row in rows] for arm, rows in arms.items()}
     rows = []
     for arm, runs in arms.items():
+        said_cut = f"{len(cut[arm])} cut short by the API, kept and not counted ({cut[arm][0]})" if cut[arm] else ""
         if not runs:
-            rows.append((arm, "no reading"))
+            rows.append((arm, "no reading" + (": " + said_cut if said_cut else "")))
             continue
         per_second = mean([row["out"] / (row["api_ms"] / 1000) for row in runs if row.get("api_ms")])
-        rows.append((arm, f"cost {mean(cost[arm]):.1f}, thinking {mean([r['thinking'] for r in runs]):.0f}, "
+        rows.append((arm, (f"missed {mean([r['missed'] for r in runs]):.1f} ({', '.join(str(r['missed']) for r in runs)}), "
+                           if "missed" in runs[0] else "") + f"cost {mean(cost[arm]):.1f}, thinking {mean([r['thinking'] for r in runs]):.0f}, "
                           f"said {mean([r['out'] for r in runs]):.0f}, read from cache {mean([r['cache_read'] for r in runs]):,.0f}, "
                           f"turns {mean([r['turns'] or 0 for r in runs]):.1f}, tool calls {mean([r['tool_calls'] for r in runs]):.1f}, "
                           f"{mean([r['wall_s'] for r in runs]):.0f} s, {per_second:.0f} tokens said a second, "
                           f"passed {sum(r['passed'] for r in runs)} of {len(runs)}"
                           + (f"; the second sitting read {mean([r['second_read'] for r in runs]):,.0f} from cache and wrote "
-                             f"{mean([r['second_write'] for r in runs]):,.0f}" if "second_read" in runs[0] else "")))
+                             f"{mean([r['second_write'] for r in runs]):,.0f}" if "second_read" in runs[0] else "")
+                          + ("; " + said_cut if said_cut else "")))
+        which = {}
+        for row in runs:
+            for check in row.get("which") or []:
+                which[check] = which.get(check, 0) + 1
+        if which:
+            rows.append((f"  what {arm} missed", ", ".join(f"{check} ({count} of {len(runs)} runs)" for check, count in
+                                                             sorted(which.items(), key=lambda item: -item[1]))))
     urgent, gentle = arms.get(module.URGENT), arms.get(module.GENTLE)
     if not urgent or not gentle:
         return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar a job, as the CLI prices the session", "rows": rows,
                 "price": f"no reading yet for {module.GENTLE if urgent else module.URGENT!r}: "
                          f"python -B workshop/lab/gentle/gentleGHM.py live {name}"}
-    return {"urgent": mean(cost[module.URGENT]), "gentle": mean(cost[module.GENTLE]),
-            "runs": (cost[module.URGENT], cost[module.GENTLE]), "rows": rows,
-            "unit": f"thousandths of a dollar a job, as the CLI prices the session ({module.URGENT} against {module.GENTLE}; "
+    return {"urgent": mean(judged[module.URGENT]), "gentle": mean(judged[module.GENTLE]),
+            "runs": (judged[module.URGENT], judged[module.GENTLE]), "rows": rows,
+            "unit": f"{counted} ({module.URGENT} against {module.GENTLE}; "
                     f"{kept['model']}, {len(urgent)} runs an arm, {kept['when']})",
-            "price": f"{mean([r['wall_s'] for r in gentle]):.0f} s a task against {mean([r['wall_s'] for r in urgent]):.0f} s; "
+            "price": ("" if key == "cost" else f"cost {mean(cost[module.GENTLE]):.1f} against {mean(cost[module.URGENT]):.1f}; ") +
+                     f"{mean([r['wall_s'] for r in gentle]):.0f} s a task against {mean([r['wall_s'] for r in urgent]):.0f} s; "
                      f"passed {sum(r['passed'] for r in gentle)} of {len(gentle)} against {sum(r['passed'] for r in urgent)} of {len(urgent)}",
             "edge": "one small repair task on one model: a reading of this task, not a law (article 8: it expires when the model changes)"}
 
@@ -151,14 +165,21 @@ def measure(name: str, runs: int, model_name: str, only: list | None = None) -> 
     turn so that no arm has a time of day to itself, six at once. An arm with `sittings` does the job in two
     sittings of one kept session, that many seconds apart, and may set its own `runs`. The readings replace
     those arms in readings.json; the other arms stay."""
-    import ledger_task as task
     module = load(name)
+    task = load(getattr(module, "TASK", "ledger_task"))
+    sys.path.insert(0, str(HERE.parent))
+    import labGHM as lab                        # its subjects make the repo copy, with a stack applied or without
     counted = ("in", "out", "cache_read", "cache_write", "thinking", "turns", "tool_calls", "api_ms")
 
     def one(arm: str) -> tuple:
         folder = Path(tempfile.mkdtemp(prefix=f"gentle-{name}-")).resolve()
         task.lay(folder)
         dials = module.ARMS[arm]
+        if getattr(module, "REPO", False):
+            laid, folder = folder, folder.with_name(folder.name + "-repo")
+            lab.plugin("subjects", "stack" if dials.get("stack") else "repo").make(
+                f"{dials['stack']} on {laid}" if dials.get("stack") else str(laid), folder)
+            shutil.rmtree(laid, ignore_errors=True)
         if "sittings" in dials:
             parts = [bench.exam_ask(folder, task.FIRST, model_name, build=True, persist=True,
                                     settings=dials.get("settings"), env=dials.get("env"))]
@@ -169,18 +190,25 @@ def measure(name: str, runs: int, model_name: str, only: list | None = None) -> 
                 bench.forget_session(parts[0]["session"])
         else:
             parts = [bench.exam_ask(folder, dials.get("says", "") + task.ASK, model_name, build=True,
-                                    settings=dials.get("settings"), env=dials.get("env"))]
+                                    settings=dials.get("settings"), env=dials.get("env"),
+                                    implements=getattr(module, "REPO", False))]
         row = {"cost": sum(part["cost"] for part in parts), "tokens": min(part["tokens"] for part in parts),
                "wall_s": sum(part["seconds"] for part in parts), "passed": task.grade(folder),
                **{key: sum(part["usage"].get(key) or 0 for part in parts) for key in counted}}
+        if hasattr(task, "misses"):
+            row["which"] = task.misses(folder)
+            row["missed"] = len(row["which"])
         if "sittings" in dials and len(parts) == 2:
             row.update(second_read=parts[1]["usage"].get("cache_read") or 0, second_write=parts[1]["usage"].get("cache_write") or 0)
         elif "sittings" in dials:
             row["tokens"] = 0           # the first sitting gave no session to come back to
-        if any(part["usage"].get("error") or part["usage"].get("api_error") or part["usage"].get("stop") == "api_error"
-               for part in parts):
-            row["tokens"] = 0           # a session the API cut short (a usage limit, an outage) is not a reading:
-                                        # 2026-12-10, two sittings ran into the weekly limit and were kept as 0 of 2
+        why = [str(part["usage"].get("api_error") or part["usage"].get("stop") or "no result") for part in parts
+               if part["usage"].get("error") or part["usage"].get("api_error") or part["usage"].get("stop") == "api_error"]
+        if why or not row["tokens"]:
+            # A session the API cut short (a usage limit, an outage) or that gave no result is kept and marked,
+            # never dropped: it is shown as a count and left out of the means. 2026-12-10: two sittings ran into
+            # the weekly limit and were first kept as "passed 0 of 2", then dropped without a word. Both were wrong.
+            row["cut"] = "; ".join(why) or "no session to come back to, or no result"
         shutil.rmtree(folder, ignore_errors=True)
         return arm, row
 
@@ -191,8 +219,7 @@ def measure(name: str, runs: int, model_name: str, only: list | None = None) -> 
     arms = {arm: [] for arm in wanted}
     with ThreadPoolExecutor(6) as pool:
         for arm, row in pool.map(one, jobs):
-            if row["tokens"]:               # a session that gave no result is not a reading
-                arms[arm].append(row)
+            arms[arm].append(row)
     kept = json.loads(READINGS.read_text(encoding="utf-8")) if READINGS.is_file() else {}
     before = (kept.get(name) or {}).get("arms") or {}
     kept[name] = {"when": time.strftime("%Y-%m-%d"), "model": model_name,

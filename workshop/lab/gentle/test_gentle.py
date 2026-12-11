@@ -2,7 +2,8 @@
 launcher. What is covered: the selftest; one model twice gives the same numbers; the verdict three ways (LESS,
 SAME as noise, MORE) and without runs; kept readings read back, and NOT MEASURED without them; `live` keeps the
 arms it did not run; the repair job fails as laid, passes when mended, fails when the seen test is edited; the
-read-cap hook cuts a limit, keeps a smaller one, and says nothing on input it cannot read; unknown names exit 2;
+read-cap hook cuts a limit, keeps a smaller one, and says nothing on input it cannot read; unknown names exit 2; a session the
+API cut short is kept, marked, shown as a count and left out of the means;
 the burst tool writes every edit and runs the command, and writes nothing when one block does not match once."""
 import json
 import subprocess
@@ -34,7 +35,7 @@ MENDED = {
 
 def test_selftest_holds(capsys):
     assert gentleGHM.main(["--selftest"]) == 0
-    assert "GENTLE HOLDS: 13 models" in capsys.readouterr().out
+    assert "GENTLE HOLDS: 14 models" in capsys.readouterr().out
 
 
 def test_a_model_run_twice_says_the_same():
@@ -153,12 +154,15 @@ def test_the_burst_tool_writes_nothing_on_a_bad_block(tmp_path, blocks, said):
     assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "one\ntwo\n"
 
 
-def test_a_session_the_api_cut_short_is_not_a_reading(tmp_path, monkeypatch):
+def test_a_session_the_api_cut_short_is_kept_marked_and_not_counted(tmp_path, monkeypatch):
     def cut(folder, question, model, **dials):
         got = pretend(lambda dials: 0.001)(folder, question, model, **dials)
         got["usage"].update(stop="api_error", api_error="usage limit")
         return got
     monkeypatch.setattr(gentleGHM, "READINGS", tmp_path / "readings.json")
     monkeypatch.setattr(gentleGHM.bench, "exam_ask", cut)
-    assert set(map(len, gentleGHM.measure("cap", 2, "stand-in")["arms"].values())) == {0}
-    assert gentleGHM.result("cap")[1]["verdict"] == "NOT MEASURED"
+    arms = gentleGHM.measure("cap", 2, "stand-in")["arms"]
+    assert {row["cut"] for rows in arms.values() for row in rows} == {"usage limit"} and set(map(len, arms.values())) == {2}
+    module, got = gentleGHM.result("cap")
+    assert got["verdict"] == "NOT MEASURED"
+    assert "2 cut short by the API, kept and not counted (usage limit)" in gentleGHM.page("cap", module, got)

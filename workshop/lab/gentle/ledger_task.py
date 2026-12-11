@@ -55,16 +55,18 @@ assert rate_07(1000) == 170
 '''
 
 
-def lay(folder: Path) -> None:
-    parts = ['"""A small ledger. Amounts are kept in whole cents."""\n']
+def lay(folder: Path, faulty: dict | None = None, seen: str | None = None) -> None:
+    """Write the job into `folder`: ledger.py (28 small sound functions, with the `faulty` ones set among them
+    by place) and test_ledger.py (`seen`). The defaults are this file's own job."""
+    faulty, parts = FAULTY if faulty is None else faulty, ['"""A small ledger. Amounts are kept in whole cents."""\n']
     for number in range(28):
-        if number in FAULTY:
-            parts.append(FAULTY[number])
+        if number in faulty:
+            parts.append(faulty[number])
         share = 3 + 2 * number
         parts.append(f'def rate_{number:02d}(cents):\n    """{share}% of an amount, rounded down to a whole cent."""\n'
                      f'    return cents * {share} // 100\n')
     (folder / "ledger.py").write_text("\n\n".join(parts), encoding="utf-8")
-    (folder / "test_ledger.py").write_text(SEEN, encoding="utf-8")
+    (folder / "test_ledger.py").write_text(SEEN if seen is None else seen, encoding="utf-8")
 
 
 def grade(folder: Path) -> bool:
