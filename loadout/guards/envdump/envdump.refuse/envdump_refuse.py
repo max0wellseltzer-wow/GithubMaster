@@ -28,10 +28,10 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 SECRET = re.compile(r"TOKEN|KEY|SECRET|PASS", re.I)          # PASSWORD holds PASS
-DOTENV = re.compile(r"(^|/)\.env(\.(?!example$|sample$|template$)[\w.-]+)?$")
+DOTENV = re.compile(r"(^|/)\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)$")
 READERS = ("cat", "less", "more", "head", "tail", "bat", "sed", "awk", "grep", "xxd", "od", "strings", "nl", "tac", "sort", "cut")
 ALL_ENV = (r"(?:os\.environ(?!\s*\[|\.get\b|\.setdefault\b|\.pop\b)"                 # python: the dict, .items(), .copy()
-           r"|process\.env(?!\s*[.\[])"                                                   # node
+           r"|process\.env(?!\s*[.\[])|process\[\s*['\"]env['\"]\s*\](?!\s*[.\[])|Deno\.env\.toObject\(\s*\)"   # node, deno
            r"|(?<=[\s(])ENV(?:\.(?:to_h|to_a|to_s|inspect))?\s*\)?\s*(?=['\";]|$)"              # ruby: ENV alone, printed whole
            r"|%ENV\b|getenv\(\s*\)|\$_(?:ENV|SERVER)\b(?!\s*\[))")                                   # perl, php
 WHOLE = re.compile(r"\b(?:print|pprint|pp|p|puts|say|echo|print_r|var_dump|dump|dumps|log|info|debug|write|"
@@ -99,10 +99,17 @@ def programs(command: str) -> list:
         got = inline(tongue, argv[1:]) if tongue else None
         if got is not None:
             out.append((tongue, f"console.log({got[0]})" if got[1] else got[0]))
+        elif tongue == "js" and argv[1:2] == ["eval"]:
+            code = next((a for a in argv[2:] if not a.startswith("-")), "")
+            out.append((tongue, code))                   # deno eval CODE
     for argv, text in kit.fed(command):
         if lang(argv[0]) and flags_only(lang(argv[0]), argv[1:]):   # python3 - <<E, not python3 script.py
             out.append((lang(argv[0]), text))
     return out
+
+
+JS_ALIAS = re.compile(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:process\.env|\{\s*\.\.\.process\.env\s*\})\s*[;\n]"
+                      r"[\s\S]*?\b(?:log|dir|info|stringify|write|table)\s*\(\s*\1\s*[,)]")   # const e = process.env; console.log(e)
 
 
 def python_prints_env(code: str) -> bool:
@@ -114,7 +121,7 @@ def python_prints_env(code: str) -> bool:
             warnings.simplefilter("ignore")   # '\$' in a quoted line: no noise on stderr
             tree = ast.parse(code)
     except (SyntaxError, ValueError, RecursionError):
-        return bool(WHOLE.search(code))                  # not Python after all: read it as text
+        return bool(WHOLE.search(code))             # not Python this guard can parse: read it as text
     parent = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     module, bare = {"os"}, {"environ", "environb"}       # import os as o; from os import environ as E
     for node in ast.walk(tree):
@@ -133,7 +140,7 @@ def python_prints_env(code: str) -> bool:
                 and getattr(n.func, "id", getattr(n.func, "attr", "")) in ("__import__", "import_module") and n.args \
                 and isinstance(n.args[0], ast.Constant) and n.args[0].value == "os"
         return (isinstance(node, ast.Attribute) and node.attr in ("environ", "environb") and os_mod(node.value)) \
-            or (isinstance(node, ast.Name) and node.id in bare) \
+            or (isinstance(node, ast.Name) and (node.id in bare or holds(node))) \
             or (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
                 and len(node.args) >= 2 and os_mod(node.args[0]) and isinstance(node.args[1], ast.Constant)
                 and node.args[1].value in ("environ", "environb"))
@@ -154,10 +161,23 @@ def python_prints_env(code: str) -> bool:
                 return True
         return False
 
+    def holds(node) -> bool:                             # e = os.environ; ...; print(e), unless e was set again
+        before = [(at, env) for at, env in tainted.get(node.id, []) if at < (node.lineno, node.col_offset)]
+        return bool(before) and max(before)[1]
+
+    helpers = set()                                      # def show(x): print(x)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            params = {a.arg for a in node.args.args}
+            if any(isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", "")) in SHOWS
+                   and any(isinstance(n, ast.Name) and n.id in params for a in c.args for n in ast.walk(a))
+                   for c in ast.walk(node)):
+                helpers.add(node.name)
+
     def shows(node) -> bool:
         func = node.func if isinstance(node, ast.Call) else None
         name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
-        return name in SHOWS
+        return name in SHOWS or name in helpers
 
     def copy(value) -> bool:                             # os.environ, dict(os.environ, A=1), os.environ.copy()
         if environ(value):
@@ -171,15 +191,25 @@ def python_prints_env(code: str) -> bool:
             return isinstance(f, ast.Attribute) and f.attr in ("copy", "items") and environ(f.value)
         return False
 
-    for node in ast.walk(tree):                         # e = os.environ (or a copy): e is the environment too
-        if isinstance(node, ast.Assign) and copy(node.value):
-            bare |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    tainted: dict = {}                                   # e = os.environ (or a copy): e is the environment too
+    for _ in range(2):                                   # twice: f = e after e = os.environ
+        tainted = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                env = copy(node.value)
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        tainted.setdefault(target.id, []).append(((node.lineno, node.col_offset), env))
+        tainted = {k: v for k, v in tainted.items() if any(env for _, env in v)}
+    procs = {t.id for node in ast.walk(tree) if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+             and PROC.search(str(node.value.value)) for t in node.targets if isinstance(t, ast.Name)}
     for node in ast.walk(tree):
         if shows(node) and any(whole(arg) for arg in [*node.args, *(k.value for k in node.keywords)]):
             return True
         if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in ("open", "Path") \
-                and node.args and isinstance(node.args[0], ast.Constant) and PROC.search(str(node.args[0].value)):
-            return True                                  # open('/proc/self/environ')
+                and node.args and (isinstance(node.args[0], ast.Constant) and PROC.search(str(node.args[0].value))
+                                   or isinstance(node.args[0], ast.Name) and node.args[0].id in procs):
+            return True                                  # open('/proc/self/environ'), p = '/proc/1/environ'; open(p)
         if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in (
                 "system", "popen", "run", "call", "check_call", "check_output", "Popen", "getoutput") \
                 and any(isinstance(n, ast.Constant) and PROC.search(str(n.value)) for a in node.args for n in ast.walk(a)):
@@ -198,7 +228,7 @@ def python_prints_env(code: str) -> bool:
 def prints_env(command: str) -> bool:
     found = programs(command)
     for tongue, code in found:
-        if python_prints_env(code) if tongue == "py" else WHOLE.search(code):
+        if python_prints_env(code) if tongue == "py" else WHOLE.search(code) or tongue == "js" and JS_ALIAS.search(code):
             return True
     if not found and any(lang(argv[0]) and flags_only(lang(argv[0]), argv[1:]) for argv in kit.commands(command)):
         return bool(WHOLE.search(kit.code_of(command)))  # code from stdin that was not found: the old text rule
@@ -221,7 +251,8 @@ def leak(part: str) -> str:
         return "a process's environment"   # cat, tr < /proc/1/environ; in python or node code it is read with the code
     flags = [w for w in rest if w.startswith("-")]
     names = [w for w in rest if not w.startswith("-")]
-    if head == "env" and not names:
+    if head == "env" and not [n for n in names if not re.match(r"[A-Za-z_]\w*=", n)
+                              and rest[rest.index(n) - 1] not in ("-u", "--unset", "-C", "--chdir")]:
         return "the whole environment"
     if head == "printenv" and (not names or any(SECRET.search(n) for n in names)):
         return "the environment"
@@ -258,6 +289,10 @@ def selftest() -> int:
                 "python -c 'import os;print(os.environ.items())'", "python -c 'import os;print(dict(os.environ))'",
                 "python3 -c 'import os\nfor k, v in os.environ.items(): print(k, v)'",
                 "python3 - <<'E'\nfrom os import environ\nprint(environ)\nE", "node -pe 'process.env'", "php -r 'print_r($_SERVER);'",
+                "env A=1 B=2", "env c=env; $c", "echo env | xargs nice", "echo printenv | xargs sh -c",
+                "node -e 'const e = process.env; console.log(e)'", "deno eval 'console.log(Deno.env.toObject())'",
+                "python3 - <<'E'\nimport os\ndef show(x):\n    print(x)\nshow(os.environ)\nE",
+                "python3 -c \"p = '/proc/self/environ'\nprint(open(p).read())\"",
                 "python3 -X dev -c 'import os; print(os.environ)'", "python3 - <<'E'\nimport os\ne = {**os.environ}\nprint(e)\nE",
                 "python3 -c \"import os; os.system('cat /proc/self/environ')\"", "printf '%s' \"$(< /proc/self/environ)\"",
                 "python3 -c \"m = __import__('os'); print(m.environ)\"",
@@ -274,6 +309,8 @@ def selftest() -> int:
                 "python3 - <<'E'\nrep = [('print(os.environ)', 'x')]\nprint(len(rep))\nE",
                 "python3 -c \"import os, subprocess\nsubprocess.run(['ls'], env=dict(os.environ, A='1'))\nprint('done')\"",
                 "python3 -c 'import os; print(os.environ[\"HOME\"], os.environ.get(\"USER\"))'", "python3 -c \"import os; print('CI' in os.environ, len(os.environ))\"", "python3 -c \"import os; print(dict(os.environ)['HOME'])\"",
+                "cat .env.development.example", "env A=1 python3 -V", "env (cat README.md)",
+                "python3 - <<'E'\nimport os\ne = dict(os.environ)\ne = {'a': 1}\nprint(e)\nE",
                 "printf '%s\\n' 'import os' 'print(os.environ)' > p.py && python3 -W ignore p.py",
                 "python3 -c \"E = ['cat /proc/self/environ']\nprint(len(E))\"",):
         bad += [f"refused: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is not None)

@@ -346,6 +346,8 @@ _NAMES = ("rm", "rmdir", "unlink", "git", "env", "printenv", "cat", "head", "tai
           "zsh", "dash", "eval", "find", "xargs", "declare", "typeset", "set", "export", "sudo", "python3", "python")
 _ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
 _DEPTH = 12
+_IFS_ASSIGN = re.compile(r"([A-Za-z_]\w*=)((?:[^\s;&|()'\"`$<>]|\$\{IFS\}|\$IFS\b)*(?:\$\{IFS\}|\$IFS\b)"
+                         r"(?:[^\s;&|()'\"`$<>]|\$\{IFS\}|\$IFS\b)*)")    # c=rm${IFS}-rf, unquoted
 OPAQUE = "<code that cannot be read here>"
 
 
@@ -448,8 +450,54 @@ def _unescape(text: str) -> str:
 
 
 def _ansi_c(text: str) -> str:
-    r"""$'\x72m' is rm: decode ANSI-C quoted strings into plain quoted words."""
-    return re.sub(r"\$'((?:[^'\\]|\\.)*)'", lambda m: shlex.quote(_unescape(m.group(1))), text)
+    r"""$'\x72m' is rm: decode ANSI-C quoted strings into plain quoted words. Inside '...' or "..." a $' is plain
+    text (bash -c '$'"'"'\x65nv'"'"'' keeps its quoting, so the inner line decodes it when it is read)."""
+    out, i, quote, start = [], 0, "", True              # start: a command begins here (c=... is an assignment)
+    escaped = -1                                         # `a\ #b`: the # after an escaped space is in a word
+    while i < len(text):
+        ch = text[i]
+        if not quote and start and (m := _IFS_ASSIGN.match(text, i)):
+            out.append(m.group(1) + shlex.quote(re.sub(r"\$\{IFS\}|\$IFS\b", " ", m.group(2))))
+            i = m.end()                                  # c=rm${IFS}-rf holds "rm -rf"; $c runs it
+            start = False
+            continue
+        if not quote and ch == "#":
+            if i == 0 or text[i - 1] in " \t\n;&|()`" and escaped != i:
+                end = text.find("\n", i)
+                end = len(text) if end < 0 else end
+                out.append(text[i:end] + "\n" * (end < len(text)))   # a comment: its quotes open nothing; shlex
+                                                                # eats the newline after it, so give it one more
+                i = end
+                continue
+            out.append("\\#")                           # echo a#b: a # inside a word starts no comment
+            i += 1
+            continue
+        if not quote and ch not in " \t":
+            start = ch in ";&|(\n`"
+        if quote == "'":
+            quote = "" if ch == "'" else quote
+        elif quote == '"':
+            if ch == "\\":
+                out.append(text[i:i + 2])
+                i += 2
+                continue
+            quote = "" if ch == '"' else quote
+        elif ch == "\\":
+            out.append(text[i:i + 2])
+            i += 2
+            escaped = i if text[i - 1:i] in (" ", "\t") else escaped   # `a\ #b`: that # starts no comment
+            continue
+        elif ch == "$" and text[i + 1:i + 2] == "'":
+            m = re.match(r"\$'((?:[^'\\]|\\.)*)'", text[i:])
+            if m:
+                out.append(shlex.quote(_unescape(m.group(1))))
+                i += m.end()
+                continue
+        elif ch in "'\"":
+            quote = ch
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def _tokens(text: str) -> list:
@@ -597,6 +645,9 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
             i += 1
             continue
         op = tok[1]
+        if op == "(" and argv and all(w.rsplit("/", 1)[-1] in _WRAPPER_TAKES or w.startswith("-") or w.isdigit()
+                                      or _ASSIGN.match(w) for w in argv):
+            argv = []                                    # env (cmd): bash refuses it; env alone is not what runs
         if ("<" in op or ">" in op) and "\n" not in op and ";" not in op:
             nxt = toks[i + 1] if i + 1 < len(toks) and isinstance(toks[i + 1], str) else None
             if argv and argv[-1].isdigit() and not op.startswith("<"):
@@ -637,6 +688,17 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     while raw and raw[0] in _KEYWORDS:
         raw = raw[1:]
     raw = [assigned.get(m.group(1), w) if (m := re.fullmatch(r"\$\{?(\w+)\}?", w)) else w for w in raw]
+    names = [w.rsplit("/", 1)[-1] for w in raw]
+    at = next((k for k, w in enumerate(names) if w == "xargs" and all(
+        v in _WRAPPER_TAKES or v.startswith("-") or v.isdigit() or _ASSIGN.match(v) for v in names[:k])), None)
+    if at is not None and stdin is not None and len(_unwrap(raw)) > 0:     # echo ~ | sudo xargs rm -rf
+        given = raw[at + 1:]
+        if any(f in ("-0", "--null") for f in given):      # one word per NUL; echo gives one word, newline dropped
+            words = [w for w in stdin.split("\x00") if w.strip()] if "\x00" in stdin else [stdin.rstrip("\n")]
+        else:
+            words = stdin.split()
+        raw = raw + words                                # echo env | xargs nice: nice env; xargs bash -c: bash -c env
+        stdin = None
     if raw and re.fullmatch(r"\{[^{}]*,[^{}]*\}", raw[0]):
         raw = raw[0][1:-1].split(",") + raw[1:]          # {rm,-rf,x} is rm -rf x
     if raw and raw[0].split():
@@ -716,8 +778,6 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
                 found += [_unwrap(rest[k + 1:end])] if rest[k + 1:end] else []
                 k = end
             k += 1
-    if raw and raw[0].rsplit("/", 1)[-1] == "xargs" and stdin is not None:
-        argv = argv + stdin.split()
     found.append(argv)
     if _FEEDS is not None and feed is not None:
         _FEEDS.append((argv, feed))
@@ -866,12 +926,25 @@ def selftest() -> int:
                   "time -p rm -rf ~", "printf '%b' '\\x72\\x6d -rf ~' | sh", "r${x}m -rf ~", "rbash -c 'rm -rf ~'",
                   "busybox rm -rf ~", "flock /tmp/l rm -rf ~",
                   "flock -c 'rm -rf ~' /tmp/x", "flock /tmp/x -c 'rm -rf ~'", "flock -o /tmp/x -c 'rm -rf ~'",
-                  "fish -c 'rm -rf ~'", "tcsh -c 'rm -rf ~'", "rm -rf '~", 'rm -rf ~; echo "unclosed', "rm -rf ~\\", "source <(echo 'rm -rf ~')"):
+                  "fish -c 'rm -rf ~'", "tcsh -c 'rm -rf ~'", "rm -rf '~", 'rm -rf ~; echo "unclosed', "rm -rf ~\\", "source <(echo 'rm -rf ~')",
+                  "c=rm${IFS}-rf${IFS}~; $c", "bash -c '$'\"'\"'\\x72\\x6d'\"'\"' -rf ~'", "eval '$'\"'\"'\\x72\\x6d'\"'\"' -rf ~'",
+                  "bash <<< '$'\"'\"'\\x72\\x6d'\"'\"' -rf ~'", "echo rm -rf ~ | xargs nice", "echo rm -rf ~ | xargs timeout 9",
+                  "echo 'rm -rf ~' | xargs -0 bash -c", "rm -rf ~\nenv (ls)", "echo \"(\"; ls; rm -rf ~",
+                  "echo \\( ; rm -rf ~", "case x in (a) rm -rf ~;; esac", "function f ( ) { rm -rf ~; }",
+                  "echo ok # don't\n$'\\x72m' -rf ~", "echo ~ | sudo xargs rm -rf", "x=1; c=rm${IFS}-rf${IFS}~; $c"):
         bad += [f"commands({given!r}) missed rm -rf ~: {commands(given)}"] * (rm not in commands(given))
     for given, want in (("python3 - <<'E'\nprint(env)\nE\nls", [["python3", "-"], ["ls"]]),
                         ("grep -E 'a;b|c' x", [["grep", "-E", "a;b|c", "x"]]), ("env", [["env"]]),
                         ("env FOO=1 python3 -V", [["python3", "-V"]]), ("rm -rf x 2>/dev/null", [["rm", "-rf", "x"]]),
-                        ("curl x | bash", [["curl", "x"], [OPAQUE]]), ("echo '$(env)'", [["echo", "$(env)"]])):
+                        ("curl x | bash", [["curl", "x"], [OPAQUE]]), ("echo '$(env)'", [["echo", "$(env)"]]),
+                        ("env (rm -rf x)", [["rm", "-rf", "x"]]), ("nice -n 5 (ls)", [["ls"]]), ("c=rm${IFS}-rf; $c x", [["rm", "-rf", "x"]]),
+                        ("env A=${IFS}rm x", [["rm", "x"]]), ("echo a#b; rm x", [["echo", "a#b"], ["rm", "x"]]),
+                        ("ls # rm -rf ~", [["ls"]]), ("ls # c\nrm y", [["ls"], ["rm", "y"]]), ("echo a#b; rm y", [["echo", "a#b"], ["rm", "y"]]),
+                        ("echo a\\ #b; rm y", [["echo", "a #b"], ["rm", "y"]]), ("# don't\nls", [["ls"]]), ("echo 'a; c=rm${IFS}-rf'", [["echo", "a; c=rm -rf"]]),
+                        ("echo \"it's\"; rm${IFS}-rf${IFS}x; echo 'y'", [["echo", "it's"], ["rm", "-rf", "x"], ["echo", "y"]]),
+                        ("echo \\'; rm$IFS-rf x; echo '", [["echo", "'"], ["rm", "-rf", "x"], ["echo", ""]]),
+                        ("grep \"\\$'\" f", [["grep", "\\$'", "f"]]), ("echo a${IFS}b", [["echo", "a", "b"]]),
+                        ("f () { ls; }", [["f"], ["ls"]]), ("if (true); then ls; fi", [["true"], ["ls"]])):
         bad += [f"commands({given!r}) gave {commands(given)}"] * (commands(given) != want)
     bad += [f"fed gave {fed(chr(10).join(['python3 - <<E', 'print(1)', 'E']))}"] * (
         fed("python3 - <<E\nprint(1)\nE") != [(["python3", "-"], "print(1)")])
