@@ -8,11 +8,12 @@ KIND = "live dial (launch setting)"
 DIAL = "intensity"
 BET = ("Low effort thinks less at each step and the job still passes, so it costs less than high. It will not "
        "take more turns on a job this small.")
-MEANS = ("On one easy job with haiku, low effort passed as often as high and cost a third less, mostly through "
-         "fewer turns. On the harder job in the depth model the same setting left work undone: the saving is "
-         "real only where the job is within reach of the lower setting.")
-EDGE = ("of the gap between high and low (1.46), thinking tokens were 0.34, other output 0.21, cache reads 0.62 "
-        "and cache writes 0.30: two fewer turns did more than the thinking itself (2026-12-10)")
+MEANS = ("On one easy job with haiku, low effort passed as often as high and cost 28% less, through fewer round "
+         "trips to the model as much as through less thinking. On the harder job in the depth model the same "
+         "setting left work undone: the saving is real only where the job is within reach of the lower setting.")
+EDGE = ("of the gap between high and low (1.15), output was 0.47 (0.33 of it thinking), cache reads 0.43 and cache "
+        "writes 0.25: 4.7 requests against 3.3. Medium against low is not called (0.118); high against medium is "
+        "(under 0.001). 10 runs an arm: the 5 of the first run, which a rerun had replaced, were put back 2026-12-11")
 
 # `effortLevel` takes low to xhigh. Set to "max" it ran like the default (2026-12-10: 640 thinking tokens, between
 # medium and high), so max goes in through CLAUDE_CODE_EFFORT_LEVEL, which the docs say takes every level.

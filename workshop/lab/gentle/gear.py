@@ -18,7 +18,14 @@ DIAL = "intensity"
 BET = ("The gearbox does not work in a headless session: after the hook rewrites the settings file, the level "
        "its later calls are told stays what it was at the start, and the thinking a request after the rewrite "
        "is the same in the session geared down as in the session left high.")
-MEANS = "NOT MEASURED YET"
+MEANS = ("The gearbox does not turn in a headless session. In 12 sessions whose hook rewrote the project's "
+         "effortLevel at the second tool call, every later hook was still told the level the session started "
+         "with, and the thinking after the rewrite was not told apart from a session left alone. Effort is read "
+         "at launch; to change pace mid-task, end the session and start the next one at the new level.")
+EDGE = ("the level told to the hooks never changed in 24 of 24 sessions. Thinking a request after the rewrite: high "
+        "then low 765 against high throughout 1,042 (0.44); low then high 484 against low throughout 534 (0.85). "
+        "Whole-session thinking tokens: 3,890 against 3,639, and 1,378 against 1,238. Not tested: an interactive "
+        "session, the /effort command, or a settings file given with --settings")
 
 TASK, REPO, AT = "docstring_task", True, 2
 COUNTS = ("thought_after", "signature characters of thinking a request, after the second tool call")

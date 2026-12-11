@@ -9,13 +9,20 @@ What is counted: unseen checks missed, of 32. The cost of each arm is in its row
 
 Second bet, written 2026-12-11 before the arms that leave one piece of the lean stack out were run: no single
 piece carries the depth. With any one of lean's four pieces left out, at least 8 of 10 runs are still fully
-right; what helps, if anything does, is a workspace that has settings at all, not one guard."""
+right; what helps, if anything does, is a workspace that has settings at all, not one guard.
+
+The first ask named the docstrings; in a pilot of one run an arm all 8 arms then missed nothing, and the ask
+was changed to the one used (docstring_task.py). The first bet was written before that pilot."""
 KIND = "live dial (effort, and GithubMaster stacks)"
 DIAL = "intensity"
 BET = ("Higher effort goes deeper: low effort misses at least twice as many unseen checks as xhigh, and xhigh "
        "misses fewer than 3. No stack changes the depth: frugal, lean and quality each miss within one check of "
        "the bare workspace, because none of their pieces reads a docstring. No arm gets every run fully right.")
-MEANS = "Thinking harder is paid for whether or not the job has more to find; it shows only on a job that does."
+MEANS = ("On haiku, how deep the work goes moves with effort and with the workspace. Low effort got the job fully "
+         "right 4 times in 15, plain 17 in 30, high 15 in 15. A GithubMaster stack on a plain-effort workspace "
+         "got 53 of 60 (frugal 27 of 30), for a seventh more cost where high effort costs two fifths more. No "
+         "one piece of the lean stack carries it. On sonnet every effort level got it right: the dial shows only "
+         "where the job is at the edge of the model's reach.")
 
 TASK, REPO, COUNTS = "docstring_task", True, ("missed", "unseen checks missed of 32, a job")
 ARMS = {**{f"bare, {level} effort": {"settings": {"effortLevel": level}} for level in ("xhigh", "high", "medium", "low")},
@@ -23,9 +30,13 @@ ARMS = {**{f"bare, {level} effort": {"settings": {"effortLevel": level}} for lev
         **{f"lean stack, without {piece}": {"stack": "lean", "without": [piece]}
            for piece in ("deny.base", "rtk.base", "plugins.lean", "herdr.verbs")}}
 EDGE = ("every miss in every arm was the same two checks, on the one function no seen test touches (from_cents "
-        "with a negative amount): depth here is whether the session read past the failing test. By the exact "
-        "test on runs not fully right (2026-12-11): low against medium 0.033 one way, bare against frugal 0.107, "
-        "low against frugal 0.002; the arms with 5 runs are too few to rank among themselves")
+        "with a negative amount): depth here is whether the session read past the failing test. Runs not fully "
+        "right, by the exact test both ways (2026-12-11): bare 13 of 30 against frugal 3 of 30, 0.008; against "
+        "quality 1 of 15, 0.024; against lean 3 of 15, not called (0.23); against high effort 0 of 15, 0.004; low "
+        "11 of 15 against high, under 0.001; low against medium 5 of 15, not called (0.067). The three stacks "
+        "together, 7 of 60 against bare, 0.003. Lean with one piece left out, 14 of 41 over the four arms: not "
+        "told apart from lean (0.50) or from bare (0.59). The arms were not all run on one day. On sonnet "
+        "(`--model sonnet`, 5 runs an arm) low, medium, plain and high effort each missed nothing")
 URGENT, GENTLE = "bare, high effort", "bare, low effort"
 
 # The paces `gentleGHM.py pace` offers: its arm here, its arm in the effort model (the easy job), and how to set it.

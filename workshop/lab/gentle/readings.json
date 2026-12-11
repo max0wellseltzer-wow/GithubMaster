@@ -18,7 +18,8 @@
      "tool_calls": 10,
      "api_ms": 92011,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 9
     },
     {
      "cost": 0.03000486,
@@ -34,7 +35,8 @@
      "tool_calls": 16,
      "api_ms": 113611,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 13
     },
     {
      "cost": 0.03459663,
@@ -50,7 +52,8 @@
      "tool_calls": 11,
      "api_ms": 143854,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 10
     },
     {
      "cost": 0.030586839999999994,
@@ -66,7 +69,8 @@
      "tool_calls": 17,
      "api_ms": 113842,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 14
     },
     {
      "cost": 0.024477080000000002,
@@ -82,7 +86,8 @@
      "tool_calls": 12,
      "api_ms": 92060,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 11
     }
    ],
    "xhigh effort": [
@@ -100,7 +105,8 @@
      "tool_calls": 11,
      "api_ms": 20464,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 8
     },
     {
      "cost": 0.005608940000000001,
@@ -116,7 +122,8 @@
      "tool_calls": 7,
      "api_ms": 19883,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 5
     },
     {
      "cost": 0.00777656,
@@ -132,7 +139,8 @@
      "tool_calls": 10,
      "api_ms": 27395,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 8
     },
     {
      "cost": 0.005623,
@@ -148,7 +156,8 @@
      "tool_calls": 7,
      "api_ms": 20937,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 5
     },
     {
      "cost": 0.006491199999999999,
@@ -164,7 +173,8 @@
      "tool_calls": 8,
      "api_ms": 22630,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 5
     }
    ],
    "high effort": [
@@ -182,7 +192,8 @@
      "tool_calls": 6,
      "api_ms": 13206,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 5
     },
     {
      "cost": 0.0037167899999999998,
@@ -198,7 +209,8 @@
      "tool_calls": 6,
      "api_ms": 11344,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00340445,
@@ -214,7 +226,8 @@
      "tool_calls": 5,
      "api_ms": 10837,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00624382,
@@ -230,7 +243,8 @@
      "tool_calls": 9,
      "api_ms": 18487,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 9
     },
     {
      "cost": 0.0041232099999999995,
@@ -246,7 +260,98 @@
      "tool_calls": 6,
      "api_ms": 12128,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 5
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0037394900000000003,
+     "tokens": 118125,
+     "wall_s": 11,
+     "passed": true,
+     "in": 8,
+     "out": 2383,
+     "cache_read": 108419,
+     "cache_write": 7315,
+     "thinking": 926,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 10463,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0032851,
+     "tokens": 86502,
+     "wall_s": 11,
+     "passed": true,
+     "in": 6,
+     "out": 2317,
+     "cache_read": 77420,
+     "cache_write": 6759,
+     "thinking": 939,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 9784,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.004043939999999999,
+     "tokens": 147031,
+     "wall_s": 13,
+     "passed": true,
+     "in": 10,
+     "out": 2447,
+     "cache_read": 137344,
+     "cache_write": 7230,
+     "thinking": 1074,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 12120,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 5
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00379213,
+     "tokens": 117135,
+     "wall_s": 12,
+     "passed": true,
+     "in": 8,
+     "out": 2537,
+     "cache_read": 107343,
+     "cache_write": 7247,
+     "thinking": 996,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 11247,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0042377000000000005,
+     "tokens": 148177,
+     "wall_s": 14,
+     "passed": true,
+     "in": 10,
+     "out": 2681,
+     "cache_read": 137900,
+     "cache_write": 7586,
+     "thinking": 1232,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 13647,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 5
     }
    ],
    "medium effort": [
@@ -264,7 +369,8 @@
      "tool_calls": 6,
      "api_ms": 9038,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.0029340900000000003,
@@ -280,7 +386,8 @@
      "tool_calls": 5,
      "api_ms": 8121,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00309062,
@@ -296,7 +403,8 @@
      "tool_calls": 5,
      "api_ms": 9697,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0028982500000000002,
@@ -312,7 +420,8 @@
      "tool_calls": 5,
      "api_ms": 8774,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0033154000000000005,
@@ -328,7 +437,98 @@
      "tool_calls": 7,
      "api_ms": 9736,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00313978,
+     "tokens": 114466,
+     "wall_s": 10,
+     "passed": true,
+     "in": 8,
+     "out": 1689,
+     "cache_read": 106628,
+     "cache_write": 6141,
+     "thinking": 393,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8782,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0027115200000000002,
+     "tokens": 84733,
+     "wall_s": 8,
+     "passed": true,
+     "in": 6,
+     "out": 1497,
+     "cache_read": 77282,
+     "cache_write": 5948,
+     "thinking": 259,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 6858,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00303554,
+     "tokens": 85644,
+     "wall_s": 10,
+     "passed": true,
+     "in": 6,
+     "out": 1971,
+     "cache_read": 77284,
+     "cache_write": 6383,
+     "thinking": 689,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 9077,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00347382,
+     "tokens": 115800,
+     "wall_s": 11,
+     "passed": true,
+     "in": 8,
+     "out": 2093,
+     "cache_read": 106912,
+     "cache_write": 6787,
+     "thinking": 616,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 10125,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00297664,
+     "tokens": 85465,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1894,
+     "cache_read": 77284,
+     "cache_write": 6281,
+     "thinking": 524,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8542,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
     }
    ],
    "low effort": [
@@ -346,7 +546,8 @@
      "tool_calls": 5,
      "api_ms": 8870,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00268501,
@@ -362,7 +563,8 @@
      "tool_calls": 2,
      "api_ms": 7242,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0027922900000000002,
@@ -378,7 +580,8 @@
      "tool_calls": 5,
      "api_ms": 7736,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0029312500000000007,
@@ -394,7 +597,8 @@
      "tool_calls": 5,
      "api_ms": 7896,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0028379000000000004,
@@ -410,7 +614,98 @@
      "tool_calls": 5,
      "api_ms": 7926,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00290817,
+     "tokens": 85293,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1776,
+     "cache_read": 77277,
+     "cache_write": 6234,
+     "thinking": 487,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8312,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00306276,
+     "tokens": 114129,
+     "wall_s": 9,
+     "passed": true,
+     "in": 8,
+     "out": 1586,
+     "cache_read": 106516,
+     "cache_write": 6019,
+     "thinking": 321,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 7683,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0030111500000000006,
+     "tokens": 85580,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1933,
+     "cache_read": 77285,
+     "cache_write": 6356,
+     "thinking": 612,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8477,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0026994900000000006,
+     "tokens": 84665,
+     "wall_s": 8,
+     "passed": true,
+     "in": 6,
+     "out": 1494,
+     "cache_read": 77269,
+     "cache_write": 5896,
+     "thinking": 235,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 7121,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00323843,
+     "tokens": 114828,
+     "wall_s": 10,
+     "passed": true,
+     "in": 8,
+     "out": 1767,
+     "cache_read": 106613,
+     "cache_write": 6440,
+     "thinking": 367,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 8904,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
     }
    ]
   }
@@ -434,7 +729,8 @@
      "tool_calls": 5,
      "api_ms": 9147,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00284214,
@@ -450,7 +746,8 @@
      "tool_calls": 5,
      "api_ms": 7169,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00274623,
@@ -466,7 +763,8 @@
      "tool_calls": 5,
      "api_ms": 7348,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0027869899999999996,
@@ -482,7 +780,8 @@
      "tool_calls": 5,
      "api_ms": 7737,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00293519,
@@ -498,7 +797,8 @@
      "tool_calls": 5,
      "api_ms": 8695,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "plain": [
@@ -516,7 +816,8 @@
      "tool_calls": 6,
      "api_ms": 9961,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.0028812,
@@ -532,7 +833,8 @@
      "tool_calls": 5,
      "api_ms": 8404,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0030056400000000004,
@@ -548,7 +850,8 @@
      "tool_calls": 5,
      "api_ms": 8797,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00284025,
@@ -564,7 +867,8 @@
      "tool_calls": 5,
      "api_ms": 7744,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0037547400000000003,
@@ -580,7 +884,188 @@
      "tool_calls": 6,
      "api_ms": 9560,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00283574,
+     "tokens": 85068,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1689,
+     "cache_read": 77284,
+     "cache_write": 6089,
+     "thinking": 321,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 7979,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0027862800000000004,
+     "tokens": 84941,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1605,
+     "cache_read": 77278,
+     "cache_write": 6052,
+     "thinking": 317,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 7707,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00332758,
+     "tokens": 115215,
+     "wall_s": 10,
+     "passed": true,
+     "in": 8,
+     "out": 1879,
+     "cache_read": 106728,
+     "cache_write": 6600,
+     "thinking": 484,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 9316,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0031674700000000004,
+     "tokens": 114504,
+     "wall_s": 10,
+     "passed": true,
+     "in": 8,
+     "out": 1749,
+     "cache_read": 106617,
+     "cache_write": 6130,
+     "thinking": 365,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8858,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 4
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00286812,
+     "tokens": 85136,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1744,
+     "cache_read": 77272,
+     "cache_write": 6114,
+     "thinking": 419,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8301,
+     "put_back": "kept in commit 8d3cd27d, replaced by a rerun of the arm, put back 2026-12-11",
+     "requests": 3
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00285405,
+     "tokens": 85123,
+     "wall_s": 8,
+     "passed": true,
+     "in": 6,
+     "out": 1714,
+     "cache_read": 77285,
+     "cache_write": 6118,
+     "thinking": 352,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 7926,
+     "requests": 3,
+     "put_back": "rebuilt 2026-12-11 from its transcript (seconds are the CLI's own; passed is its edits replayed); the arm is inferred: the one arm of the 07:33 batch whose rows a rerun replaced before any commit"
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0038328900000000003,
+     "tokens": 118744,
+     "wall_s": 10,
+     "passed": true,
+     "in": 8,
+     "out": 2098,
+     "cache_read": 108129,
+     "cache_write": 8509,
+     "thinking": 775,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 10099,
+     "requests": 4,
+     "put_back": "rebuilt 2026-12-11 from its transcript (seconds are the CLI's own; passed is its edits replayed); the arm is inferred: the one arm of the 07:33 batch whose rows a rerun replaced before any commit"
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00302607,
+     "tokens": 85611,
+     "wall_s": 9,
+     "passed": true,
+     "in": 6,
+     "out": 1957,
+     "cache_read": 77277,
+     "cache_write": 6371,
+     "thinking": 688,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 8648,
+     "requests": 3,
+     "put_back": "rebuilt 2026-12-11 from its transcript (seconds are the CLI's own; passed is its edits replayed); the arm is inferred: the one arm of the 07:33 batch whose rows a rerun replaced before any commit"
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.00316358,
+     "tokens": 114575,
+     "wall_s": 9,
+     "passed": true,
+     "in": 8,
+     "out": 1721,
+     "cache_read": 106668,
+     "cache_write": 6178,
+     "thinking": 482,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 9291,
+     "requests": 4,
+     "put_back": "rebuilt 2026-12-11 from its transcript (seconds are the CLI's own; passed is its edits replayed); the arm is inferred: the one arm of the 07:33 batch whose rows a rerun replaced before any commit"
+    },
+    {
+     "when": "2026-12-10",
+     "model": "haiku",
+     "cost": 0.0028350200000000006,
+     "tokens": 85067,
+     "wall_s": 8,
+     "passed": true,
+     "in": 6,
+     "out": 1686,
+     "cache_read": 77282,
+     "cache_write": 6093,
+     "thinking": 377,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 7724,
+     "requests": 3,
+     "put_back": "rebuilt 2026-12-11 from its transcript (seconds are the CLI's own; passed is its edits replayed); the arm is inferred: the one arm of the 07:33 batch whose rows a rerun replaced before any commit"
     }
    ],
    "breath, first card": [
@@ -598,7 +1083,8 @@
      "tool_calls": 8,
      "api_ms": 14574,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 9
     },
     {
      "cost": 0.004793970000000001,
@@ -614,7 +1100,8 @@
      "tool_calls": 8,
      "api_ms": 13339,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 7
     },
     {
      "cost": 0.00446477,
@@ -630,7 +1117,8 @@
      "tool_calls": 9,
      "api_ms": 13257,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 6
     },
     {
      "cost": 0.00453404,
@@ -646,7 +1134,8 @@
      "tool_calls": 9,
      "api_ms": 13002,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 6
     },
     {
      "cost": 0.00434509,
@@ -662,7 +1151,8 @@
      "tool_calls": 9,
      "api_ms": 12150,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 6
     }
    ],
    "breath": [
@@ -680,7 +1170,8 @@
      "tool_calls": 6,
      "api_ms": 10906,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00344223,
@@ -696,7 +1187,8 @@
      "tool_calls": 2,
      "api_ms": 10147,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00289679,
@@ -712,7 +1204,8 @@
      "tool_calls": 2,
      "api_ms": 8859,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00305903,
@@ -728,7 +1221,8 @@
      "tool_calls": 5,
      "api_ms": 8727,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00383812,
@@ -744,7 +1238,8 @@
      "tool_calls": 6,
      "api_ms": 10046,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     }
    ],
    "burst": [
@@ -762,7 +1257,8 @@
      "tool_calls": 5,
      "api_ms": 9277,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0028704800000000003,
@@ -778,7 +1274,8 @@
      "tool_calls": 5,
      "api_ms": 7966,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00302124,
@@ -794,7 +1291,8 @@
      "tool_calls": 5,
      "api_ms": 8778,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00301097,
@@ -810,7 +1308,8 @@
      "tool_calls": 5,
      "api_ms": 8752,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00293534,
@@ -826,7 +1325,8 @@
      "tool_calls": 5,
      "api_ms": 8464,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "burst, low effort": [
@@ -844,7 +1344,8 @@
      "tool_calls": 5,
      "api_ms": 7413,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00308862,
@@ -860,7 +1361,8 @@
      "tool_calls": 5,
      "api_ms": 8895,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00289989,
@@ -876,7 +1378,8 @@
      "tool_calls": 2,
      "api_ms": 8632,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0029953800000000006,
@@ -892,7 +1395,8 @@
      "tool_calls": 5,
      "api_ms": 8533,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00277347,
@@ -908,7 +1412,8 @@
      "tool_calls": 5,
      "api_ms": 7737,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "burst tool": [
@@ -926,7 +1431,8 @@
      "tool_calls": 3,
      "api_ms": 12714,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00447591,
@@ -942,7 +1448,8 @@
      "tool_calls": 2,
      "api_ms": 14260,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00433879,
@@ -958,7 +1465,8 @@
      "tool_calls": 3,
      "api_ms": 14623,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.004074690000000001,
@@ -974,7 +1482,8 @@
      "tool_calls": 3,
      "api_ms": 13697,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00401183,
@@ -990,7 +1499,8 @@
      "tool_calls": 2,
      "api_ms": 14082,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "burst tool, low effort": [
@@ -1008,7 +1518,8 @@
      "tool_calls": 2,
      "api_ms": 11100,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0041055200000000005,
@@ -1024,7 +1535,8 @@
      "tool_calls": 3,
      "api_ms": 12921,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.005140919999999999,
@@ -1040,7 +1552,8 @@
      "tool_calls": 4,
      "api_ms": 16107,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00433384,
@@ -1056,7 +1569,8 @@
      "tool_calls": 2,
      "api_ms": 15120,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.004244540000000001,
@@ -1072,7 +1586,8 @@
      "tool_calls": 4,
      "api_ms": 12438,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     }
    ]
   }
@@ -1096,7 +1611,8 @@
      "tool_calls": 5,
      "api_ms": 8163,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0031595300000000002,
@@ -1112,7 +1628,8 @@
      "tool_calls": 5,
      "api_ms": 8325,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.0029672,
@@ -1128,7 +1645,8 @@
      "tool_calls": 5,
      "api_ms": 8842,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00298827,
@@ -1144,7 +1662,8 @@
      "tool_calls": 5,
      "api_ms": 8565,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00298891,
@@ -1160,7 +1679,8 @@
      "tool_calls": 5,
      "api_ms": 9057,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "3 s before every tool call": [
@@ -1178,7 +1698,8 @@
      "tool_calls": 5,
      "api_ms": 8301,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0030922899999999997,
@@ -1194,7 +1715,8 @@
      "tool_calls": 5,
      "api_ms": 8272,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00296445,
@@ -1210,7 +1732,8 @@
      "tool_calls": 5,
      "api_ms": 8634,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00284796,
@@ -1226,7 +1749,8 @@
      "tool_calls": 5,
      "api_ms": 8062,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00288278,
@@ -1242,7 +1766,8 @@
      "tool_calls": 5,
      "api_ms": 8172,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "10 s before every tool call": [
@@ -1260,7 +1785,8 @@
      "tool_calls": 6,
      "api_ms": 10227,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.0033358800000000003,
@@ -1276,7 +1802,8 @@
      "tool_calls": 5,
      "api_ms": 9011,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00332435,
@@ -1292,7 +1819,8 @@
      "tool_calls": 6,
      "api_ms": 9459,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.0027814,
@@ -1308,7 +1836,8 @@
      "tool_calls": 5,
      "api_ms": 8022,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0033643600000000003,
@@ -1324,191 +1853,212 @@
      "tool_calls": 5,
      "api_ms": 10918,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     }
    ],
    "two sittings, 1 min apart": [
     {
-     "cost": 0.015351219999999999,
+     "cost": 0.008796449999999999,
      "tokens": 185902,
      "wall_s": 33,
      "passed": true,
-     "in": 30,
-     "out": 12381,
-     "cache_read": 442432,
-     "cache_write": 23667,
+     "in": 18,
+     "out": 6956,
+     "cache_read": 272685,
+     "cache_write": 12949,
      "thinking": 1676,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 55554,
-     "second_read": 272685,
-     "second_write": 12949,
+     "api_ms": 31039,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00655477,
+     "requests": 9,
+     "back_read": 33477,
+     "back_write": 636
     },
     {
-     "cost": 0.011818279999999999,
+     "cost": 0.006835869999999999,
      "tokens": 147920,
      "wall_s": 26,
      "passed": true,
-     "in": 26,
-     "out": 9062,
-     "cache_read": 368568,
-     "cache_write": 17995,
+     "in": 16,
+     "out": 5063,
+     "cache_read": 232777,
+     "cache_write": 9875,
      "thinking": 1394,
      "turns": 10,
      "tool_calls": 8,
-     "api_ms": 43405,
-     "second_read": 232777,
-     "second_write": 9875,
+     "api_ms": 24232,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00498241,
+     "requests": 8,
+     "back_read": 31526,
+     "back_write": 803
     },
     {
-     "cost": 0.01329189,
+     "cost": 0.00759951,
      "tokens": 151154,
      "wall_s": 30,
      "passed": true,
-     "in": 26,
-     "out": 10950,
-     "cache_read": 374069,
-     "cache_write": 20368,
+     "in": 16,
+     "out": 6033,
+     "cache_read": 237161,
+     "cache_write": 11049,
      "thinking": 1936,
      "turns": 11,
      "tool_calls": 9,
-     "api_ms": 51255,
-     "second_read": 237161,
-     "second_write": 11049,
+     "api_ms": 28309,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.0056923799999999995,
+     "requests": 8,
+     "back_read": 32725,
+     "back_write": 638
     },
     {
-     "cost": 0.011925290000000002,
+     "cost": 0.007386440000000001,
      "tokens": 119144,
      "wall_s": 26,
      "passed": true,
-     "in": 24,
-     "out": 9249,
-     "cache_read": 345599,
-     "cache_write": 19212,
+     "in": 16,
+     "out": 5504,
+     "cache_read": 238164,
+     "cache_write": 11256,
      "thinking": 1679,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 41287,
-     "second_read": 238164,
-     "second_write": 11256,
+     "api_ms": 24630,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.0045388500000000005,
+     "requests": 8,
+     "back_read": 31362,
+     "back_write": 602
     },
     {
-     "cost": 0.01340169,
+     "cost": 0.00770831,
      "tokens": 182174,
      "wall_s": 28,
      "passed": true,
-     "in": 30,
-     "out": 10202,
-     "cache_read": 436869,
-     "cache_write": 19645,
+     "in": 18,
+     "out": 5726,
+     "cache_read": 268011,
+     "cache_write": 10817,
      "thinking": 1905,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 48044,
-     "second_read": 268011,
-     "second_write": 10817,
+     "api_ms": 26757,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.0056933800000000005,
+     "requests": 9,
+     "back_read": 32234,
+     "back_write": 610
     }
    ],
    "two sittings, 6 min apart": [
     {
-     "cost": 0.01092059,
+     "cost": 0.00631695,
      "tokens": 118836,
      "wall_s": 24,
      "passed": true,
-     "in": 20,
-     "out": 8712,
-     "cache_read": 276539,
-     "cache_write": 18986,
+     "in": 12,
+     "out": 5034,
+     "cache_read": 169875,
+     "cache_write": 10500,
      "thinking": 1647,
      "turns": 9,
      "tool_calls": 7,
-     "api_ms": 40084,
-     "second_read": 169875,
-     "second_write": 10500,
+     "api_ms": 22788,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00460364,
+     "requests": 6,
+     "back_read": 31245,
+     "back_write": 721
     },
     {
-     "cost": 0.01532645,
+     "cost": 0.00863129,
      "tokens": 216966,
      "wall_s": 32,
      "passed": true,
-     "in": 34,
-     "out": 11551,
-     "cache_read": 504295,
-     "cache_write": 22523,
+     "in": 20,
+     "out": 6354,
+     "cache_read": 302949,
+     "cache_write": 12114,
      "thinking": 1872,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 54344,
-     "second_read": 302949,
-     "second_write": 12114,
+     "api_ms": 29819,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00669516,
+     "requests": 10,
+     "back_read": 33168,
+     "back_write": 587
     },
     {
-     "cost": 0.01373085,
+     "cost": 0.008274459999999999,
      "tokens": 151666,
      "wall_s": 31,
      "passed": true,
-     "in": 26,
-     "out": 11080,
-     "cache_read": 375005,
-     "cache_write": 22191,
+     "in": 16,
+     "out": 6676,
+     "cache_read": 237126,
+     "cache_write": 12818,
      "thinking": 2567,
      "turns": 13,
      "tool_calls": 11,
-     "api_ms": 48771,
-     "second_read": 237126,
-     "second_write": 12818,
+     "api_ms": 28970,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.005456389999999999,
+     "requests": 8,
+     "back_read": 32132,
+     "back_write": 607
     },
     {
-     "cost": 0.016281089999999998,
+     "cost": 0.00951834,
      "tokens": 220303,
      "wall_s": 34,
      "passed": true,
-     "in": 36,
-     "out": 11855,
-     "cache_read": 548179,
-     "cache_write": 24341,
+     "in": 22,
+     "out": 6663,
+     "cache_read": 343684,
+     "cache_write": 13739,
      "thinking": 2117,
      "turns": 15,
      "tool_calls": 13,
-     "api_ms": 56190,
-     "second_read": 343684,
-     "second_write": 13739,
+     "api_ms": 31486,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00676275,
+     "requests": 11,
+     "back_read": 33361,
+     "back_write": 687
     },
     {
-     "cost": 0.012122159999999998,
+     "cost": 0.006837349999999999,
      "tokens": 122765,
      "wall_s": 27,
      "passed": true,
-     "in": 20,
-     "out": 10050,
-     "cache_read": 282656,
-     "cache_write": 21343,
+     "in": 12,
+     "out": 5589,
+     "cache_read": 174205,
+     "cache_write": 11498,
      "thinking": 2039,
      "turns": 11,
      "tool_calls": 9,
-     "api_ms": 45982,
-     "second_read": 174205,
-     "second_write": 11498,
+     "api_ms": 25822,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.005284809999999999,
+     "requests": 6,
+     "back_read": 32604,
+     "back_write": 546
     }
    ],
    "two sittings, 65 min apart": [
@@ -1525,186 +2075,206 @@
    ],
    "5-minute cache, two sittings 1 min apart": [
     {
-     "cost": 0.018545730000000003,
+     "cost": 0.010550360000000002,
      "tokens": 154002,
      "wall_s": 34,
      "passed": true,
-     "in": 26,
-     "out": 12419,
-     "cache_read": 334988,
-     "cache_write": 71870,
+     "in": 16,
+     "out": 7161,
+     "cache_read": 219976,
+     "cache_write": 38148,
      "thinking": 2210,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 56373,
-     "second_read": 219976,
-     "second_write": 38148,
+     "api_ms": 32218,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.007995370000000002,
+     "requests": 8,
+     "back_read": 33722,
+     "back_write": 613
     },
     {
-     "cost": 0.012058955,
+     "cost": 0.007542414999999999,
      "tokens": 152054,
      "wall_s": 30,
      "passed": true,
-     "in": 28,
-     "out": 10395,
-     "cache_read": 415203,
-     "cache_write": 21653,
+     "in": 18,
+     "out": 6269,
+     "cache_read": 275749,
+     "cache_write": 13189,
      "thinking": 2319,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 47128,
-     "second_read": 275749,
-     "second_write": 13189,
+     "api_ms": 28420,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.0045165399999999994,
+     "requests": 9,
+     "back_read": 31995,
+     "back_write": 626
     },
     {
-     "cost": 0.013361999999999999,
+     "cost": 0.008546945,
      "tokens": 152706,
      "wall_s": 33,
      "passed": true,
-     "in": 32,
-     "out": 11531,
-     "cache_read": 485630,
-     "cache_write": 21896,
+     "in": 22,
+     "out": 6937,
+     "cache_read": 346537,
+     "cache_write": 12887,
      "thinking": 2075,
      "turns": 15,
      "tool_calls": 13,
-     "api_ms": 51784,
-     "second_read": 346537,
-     "second_write": 12887,
+     "api_ms": 31401,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.0048150549999999995,
+     "requests": 11,
+     "back_read": 32540,
+     "back_write": 554
     },
     {
-     "cost": 0.011205099999999999,
+     "cost": 0.00629335,
      "tokens": 152704,
      "wall_s": 27,
      "passed": true,
-     "in": 24,
-     "out": 10430,
-     "cache_read": 343620,
-     "cache_write": 20412,
+     "in": 14,
+     "out": 5744,
+     "cache_read": 205070,
+     "cache_write": 10954,
      "thinking": 1625,
      "turns": 11,
      "tool_calls": 9,
-     "api_ms": 46810,
-     "second_read": 205070,
-     "second_write": 10954,
+     "api_ms": 25630,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00491175,
+     "requests": 7,
+     "back_read": 32989,
+     "back_write": 542
     },
     {
-     "cost": 0.013753615000000002,
+     "cost": 0.007783645000000001,
      "tokens": 190961,
      "wall_s": 33,
      "passed": true,
-     "in": 28,
-     "out": 12973,
-     "cache_read": 418194,
-     "cache_write": 24659,
+     "in": 16,
+     "out": 7307,
+     "cache_read": 244067,
+     "cache_write": 13503,
      "thinking": 2716,
      "turns": 14,
      "tool_calls": 12,
-     "api_ms": 55762,
-     "second_read": 244067,
-     "second_write": 13503,
+     "api_ms": 31128,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.005969970000000001,
+     "requests": 8,
+     "back_read": 34687,
+     "back_write": 566
     }
    ],
    "5-minute cache, two sittings 6 min apart": [
     {
-     "cost": 0.018257705,
+     "cost": 0.011000290000000001,
      "tokens": 149577,
      "wall_s": 30,
      "passed": true,
-     "in": 28,
-     "out": 10232,
-     "cache_read": 353403,
-     "cache_write": 76839,
+     "in": 18,
+     "out": 6006,
+     "cache_read": 240149,
+     "cache_write": 44752,
      "thinking": 2217,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 47830,
-     "second_read": 240149,
-     "second_write": 44752,
+     "api_ms": 27842,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.007257415,
+     "requests": 9,
+     "back_read": 23531,
+     "back_write": 9201
     },
     {
-     "cost": 0.019194445,
+     "cost": 0.01129919,
      "tokens": 158127,
      "wall_s": 32,
      "passed": true,
-     "in": 26,
-     "out": 11775,
-     "cache_read": 331672,
-     "cache_write": 79901,
+     "in": 16,
+     "out": 6771,
+     "cache_read": 212134,
+     "cache_write": 46326,
      "thinking": 1849,
      "turns": 16,
      "tool_calls": 14,
-     "api_ms": 52962,
-     "second_read": 212134,
-     "second_write": 46326,
+     "api_ms": 30102,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.007895255,
+     "requests": 8,
+     "back_read": 23531,
+     "back_write": 10615
     },
     {
-     "cost": 0.017460065,
+     "cost": 0.010185725,
      "tokens": 123971,
      "wall_s": 29,
      "passed": true,
-     "in": 20,
-     "out": 10847,
-     "cache_read": 229944,
-     "cache_write": 77881,
+     "in": 12,
+     "out": 6290,
+     "cache_read": 143590,
+     "cache_write": 44829,
      "thinking": 2025,
      "turns": 10,
      "tool_calls": 8,
-     "api_ms": 46881,
-     "second_read": 143590,
-     "second_write": 44829,
+     "api_ms": 27002,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00727434,
+     "requests": 6,
+     "back_read": 23531,
+     "back_write": 10174
     },
     {
-     "cost": 0.014961110000000001,
+     "cost": 0.008597470000000001,
      "tokens": 118649,
      "wall_s": 21,
      "passed": true,
-     "in": 20,
-     "out": 7621,
-     "cache_read": 223636,
-     "cache_write": 71298,
+     "in": 12,
+     "out": 4361,
+     "cache_read": 139377,
+     "cache_write": 40176,
      "thinking": 1328,
      "turns": 9,
      "tool_calls": 7,
-     "api_ms": 35498,
-     "second_read": 139377,
-     "second_write": 40176,
+     "api_ms": 19972,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.00636364,
+     "requests": 6,
+     "back_read": 23531,
+     "back_write": 8056
     },
     {
-     "cost": 0.01752583,
+     "cost": 0.01015233,
      "tokens": 154423,
      "wall_s": 26,
      "passed": true,
-     "in": 26,
-     "out": 9302,
-     "cache_read": 325998,
-     "cache_write": 76898,
+     "in": 16,
+     "out": 5141,
+     "cache_read": 208698,
+     "cache_write": 43946,
      "thinking": 1531,
      "turns": 12,
      "tool_calls": 10,
-     "api_ms": 44367,
-     "second_read": 208698,
-     "second_write": 43946,
+     "api_ms": 24397,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "first_cost": 0.0073735,
+     "requests": 8,
+     "back_read": 23531,
+     "back_write": 10005
     }
    ]
   }
@@ -1728,7 +2298,8 @@
      "tool_calls": 7,
      "api_ms": 10657,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.0028883800000000003,
@@ -1744,7 +2315,8 @@
      "tool_calls": 5,
      "api_ms": 8002,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.0033228900000000002,
@@ -1760,7 +2332,8 @@
      "tool_calls": 6,
      "api_ms": 9375,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     },
     {
      "cost": 0.00305817,
@@ -1776,7 +2349,8 @@
      "tool_calls": 5,
      "api_ms": 9072,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 3
     },
     {
      "cost": 0.00316003,
@@ -1792,7 +2366,8 @@
      "tool_calls": 5,
      "api_ms": 8512,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 4
     }
    ],
    "Read cut to 40 lines, Bash output to 2,000 characters": [
@@ -1810,7 +2385,8 @@
      "tool_calls": 8,
      "api_ms": 10621,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 6
     },
     {
      "cost": 0.006903970000000001,
@@ -1826,7 +2402,8 @@
      "tool_calls": 11,
      "api_ms": 21620,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 9
     },
     {
      "cost": 0.005271250000000001,
@@ -1842,7 +2419,8 @@
      "tool_calls": 10,
      "api_ms": 14301,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 8
     },
     {
      "cost": 0.00507723,
@@ -1858,7 +2436,8 @@
      "tool_calls": 10,
      "api_ms": 14469,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 7
     },
     {
      "cost": 0.00420655,
@@ -1874,7 +2453,8 @@
      "tool_calls": 9,
      "api_ms": 12914,
      "when": "2026-12-10",
-     "model": "haiku"
+     "model": "haiku",
+     "requests": 5
     }
    ]
   }
@@ -1899,7 +2479,8 @@
      "turns": 12,
      "tool_calls": 11,
      "api_ms": 45299,
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-10",
@@ -1916,7 +2497,8 @@
      "turns": 13,
      "tool_calls": 12,
      "api_ms": 53764,
-     "missed": 0
+     "missed": 0,
+     "requests": 9
     },
     {
      "when": "2026-12-10",
@@ -1933,7 +2515,8 @@
      "turns": 13,
      "tool_calls": 12,
      "api_ms": 50686,
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-10",
@@ -1950,7 +2533,8 @@
      "turns": 13,
      "tool_calls": 12,
      "api_ms": 62583,
-     "missed": 0
+     "missed": 0,
+     "requests": 11
     },
     {
      "when": "2026-12-10",
@@ -1967,7 +2551,8 @@
      "turns": 12,
      "tool_calls": 11,
      "api_ms": 55803,
-     "missed": 0
+     "missed": 0,
+     "requests": 12
     }
    ],
    "bare, high effort": [
@@ -1986,7 +2571,8 @@
      "turns": 13,
      "tool_calls": 12,
      "api_ms": 31967,
-     "missed": 0
+     "missed": 0,
+     "requests": 8
     },
     {
      "when": "2026-12-10",
@@ -2003,7 +2589,8 @@
      "turns": 9,
      "tool_calls": 8,
      "api_ms": 28665,
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-10",
@@ -2020,7 +2607,8 @@
      "turns": 10,
      "tool_calls": 9,
      "api_ms": 35651,
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-10",
@@ -2037,7 +2625,8 @@
      "turns": 12,
      "tool_calls": 11,
      "api_ms": 36252,
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-10",
@@ -2054,7 +2643,8 @@
      "turns": 11,
      "tool_calls": 10,
      "api_ms": 34939,
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -2264,7 +2854,8 @@
      "tool_calls": 9,
      "api_ms": 22352,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -2282,7 +2873,8 @@
      "tool_calls": 8,
      "api_ms": 19989,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -2300,7 +2892,8 @@
      "tool_calls": 7,
      "api_ms": 18712,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2318,7 +2911,8 @@
      "tool_calls": 8,
      "api_ms": 23189,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2336,7 +2930,8 @@
      "tool_calls": 6,
      "api_ms": 16705,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -2357,7 +2952,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2375,7 +2971,8 @@
      "tool_calls": 7,
      "api_ms": 23048,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2396,7 +2993,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2414,7 +3012,8 @@
      "tool_calls": 7,
      "api_ms": 19418,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -2435,7 +3034,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2456,7 +3056,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2474,7 +3075,8 @@
      "tool_calls": 10,
      "api_ms": 22931,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2492,7 +3094,8 @@
      "tool_calls": 9,
      "api_ms": 20999,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -2510,7 +3113,8 @@
      "tool_calls": 10,
      "api_ms": 23513,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -2531,7 +3135,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     }
    ],
    "bare, low effort": [
@@ -2554,7 +3159,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -2575,7 +3181,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2596,7 +3203,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2617,7 +3225,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2638,7 +3247,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -2659,7 +3269,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2680,7 +3291,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -2698,7 +3310,8 @@
      "tool_calls": 10,
      "api_ms": 20378,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -2719,7 +3332,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -2737,7 +3351,8 @@
      "tool_calls": 7,
      "api_ms": 16663,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2755,7 +3370,8 @@
      "tool_calls": 9,
      "api_ms": 21556,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2776,7 +3392,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2797,7 +3414,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2815,7 +3433,8 @@
      "tool_calls": 8,
      "api_ms": 19236,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -2836,7 +3455,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     }
    ],
    "bare": [
@@ -2859,7 +3479,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -2877,7 +3498,8 @@
      "tool_calls": 8,
      "api_ms": 20808,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2898,7 +3520,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -2916,7 +3539,8 @@
      "tool_calls": 10,
      "api_ms": 23825,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2934,7 +3558,8 @@
      "tool_calls": 9,
      "api_ms": 25536,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2952,7 +3577,8 @@
      "tool_calls": 6,
      "api_ms": 21840,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -2970,7 +3596,8 @@
      "tool_calls": 9,
      "api_ms": 22452,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -2988,7 +3615,8 @@
      "tool_calls": 9,
      "api_ms": 21894,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3009,7 +3637,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3030,7 +3659,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3048,7 +3678,8 @@
      "tool_calls": 8,
      "api_ms": 23166,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3069,7 +3700,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3087,7 +3719,8 @@
      "tool_calls": 7,
      "api_ms": 19889,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3108,7 +3741,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3126,7 +3760,8 @@
      "tool_calls": 10,
      "api_ms": 29087,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 8
     },
     {
      "when": "2026-12-11",
@@ -3147,7 +3782,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3168,7 +3804,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3189,7 +3826,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -3207,7 +3845,8 @@
      "tool_calls": 8,
      "api_ms": 22946,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3225,7 +3864,8 @@
      "tool_calls": 9,
      "api_ms": 23388,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3246,7 +3886,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3267,7 +3908,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -3288,7 +3930,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3309,7 +3952,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3327,7 +3971,8 @@
      "tool_calls": 11,
      "api_ms": 23057,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 8
     },
     {
      "when": "2026-12-11",
@@ -3345,7 +3990,8 @@
      "tool_calls": 9,
      "api_ms": 18496,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3363,7 +4009,8 @@
      "tool_calls": 7,
      "api_ms": 21538,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3381,7 +4028,8 @@
      "tool_calls": 9,
      "api_ms": 21563,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3399,7 +4047,8 @@
      "tool_calls": 10,
      "api_ms": 25634,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -3417,7 +4066,8 @@
      "tool_calls": 7,
      "api_ms": 17520,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     }
    ],
    "frugal stack": [
@@ -3437,7 +4087,8 @@
      "tool_calls": 8,
      "api_ms": 19772,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3458,7 +4109,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3476,7 +4128,8 @@
      "tool_calls": 10,
      "api_ms": 27529,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -3494,7 +4147,8 @@
      "tool_calls": 8,
      "api_ms": 27206,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3512,7 +4166,8 @@
      "tool_calls": 6,
      "api_ms": 25161,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3530,7 +4185,8 @@
      "tool_calls": 7,
      "api_ms": 23986,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3551,7 +4207,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3569,7 +4226,8 @@
      "tool_calls": 7,
      "api_ms": 20384,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3587,7 +4245,8 @@
      "tool_calls": 8,
      "api_ms": 25635,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3605,7 +4264,8 @@
      "tool_calls": 8,
      "api_ms": 24378,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3623,7 +4283,8 @@
      "tool_calls": 9,
      "api_ms": 25540,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3641,7 +4302,8 @@
      "tool_calls": 10,
      "api_ms": 25463,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3659,7 +4321,8 @@
      "tool_calls": 7,
      "api_ms": 22214,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3677,7 +4340,8 @@
      "tool_calls": 8,
      "api_ms": 22955,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 9
     },
     {
      "when": "2026-12-11",
@@ -3695,7 +4359,8 @@
      "tool_calls": 9,
      "api_ms": 28503,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3713,7 +4378,8 @@
      "tool_calls": 8,
      "api_ms": 26903,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3731,7 +4397,8 @@
      "tool_calls": 8,
      "api_ms": 25424,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3749,7 +4416,8 @@
      "tool_calls": 6,
      "api_ms": 19758,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3767,7 +4435,8 @@
      "tool_calls": 6,
      "api_ms": 19042,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3788,7 +4457,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 3
     },
     {
      "when": "2026-12-11",
@@ -3806,7 +4476,8 @@
      "tool_calls": 9,
      "api_ms": 23695,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3824,7 +4495,8 @@
      "tool_calls": 8,
      "api_ms": 25162,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3842,7 +4514,8 @@
      "tool_calls": 8,
      "api_ms": 18620,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-11",
@@ -3860,7 +4533,8 @@
      "tool_calls": 7,
      "api_ms": 25112,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3878,7 +4552,8 @@
      "tool_calls": 10,
      "api_ms": 32781,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 8
     },
     {
      "when": "2026-12-11",
@@ -3896,7 +4571,8 @@
      "tool_calls": 8,
      "api_ms": 25783,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -3914,7 +4590,8 @@
      "tool_calls": 10,
      "api_ms": 27218,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     },
     {
      "when": "2026-12-11",
@@ -3932,7 +4609,8 @@
      "tool_calls": 10,
      "api_ms": 27948,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 8
     },
     {
      "when": "2026-12-11",
@@ -3950,7 +4628,8 @@
      "tool_calls": 11,
      "api_ms": 25332,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-11",
@@ -3968,7 +4647,8 @@
      "tool_calls": 9,
      "api_ms": 27373,
      "which": [],
-     "missed": 0
+     "missed": 0,
+     "requests": 6
     }
    ],
    "lean stack": [
@@ -3987,7 +4667,8 @@
      "turns": 9,
      "tool_calls": 8,
      "api_ms": 19386,
-     "missed": 0
+     "missed": 0,
+     "requests": 4
     },
     {
      "when": "2026-12-10",
@@ -4004,7 +4685,8 @@
      "turns": 8,
      "tool_calls": 7,
      "api_ms": 21589,
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-10",
@@ -4021,7 +4703,8 @@
      "turns": 10,
      "tool_calls": 9,
      "api_ms": 25865,
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-10",
@@ -4038,7 +4721,8 @@
      "turns": 9,
      "tool_calls": 8,
      "api_ms": 26801,
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-10",
@@ -4055,7 +4739,8 @@
      "turns": 10,
      "tool_calls": 9,
      "api_ms": 26772,
-     "missed": 0
+     "missed": 0,
+     "requests": 5
     },
     {
      "when": "2026-12-11",
@@ -4273,7 +4958,8 @@
      "turns": 12,
      "tool_calls": 11,
      "api_ms": 32664,
-     "missed": 0
+     "missed": 0,
+     "requests": 9
     },
     {
      "when": "2026-12-10",
@@ -4290,7 +4976,8 @@
      "turns": 15,
      "tool_calls": 13,
      "api_ms": 41249,
-     "missed": 0
+     "missed": 0,
+     "requests": 10
     },
     {
      "when": "2026-12-10",
@@ -4307,7 +4994,8 @@
      "turns": 12,
      "tool_calls": 11,
      "api_ms": 29526,
-     "missed": 0
+     "missed": 0,
+     "requests": 7
     },
     {
      "when": "2026-12-10",
@@ -4324,7 +5012,8 @@
      "turns": 12,
      "tool_calls": 10,
      "api_ms": 33639,
-     "missed": 0
+     "missed": 0,
+     "requests": 12
     },
     {
      "when": "2026-12-10",
@@ -4341,7 +5030,8 @@
      "turns": 15,
      "tool_calls": 13,
      "api_ms": 41574,
-     "missed": 0
+     "missed": 0,
+     "requests": 15
     },
     {
      "when": "2026-12-11",
@@ -4758,7 +5448,8 @@
       "from_cents -7",
       "from_cents -150"
      ],
-     "missed": 2
+     "missed": 2,
+     "requests": 6
     },
     {
      "when": "2026-12-11",

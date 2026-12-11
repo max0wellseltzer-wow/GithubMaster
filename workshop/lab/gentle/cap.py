@@ -12,7 +12,7 @@ KIND = "live dial (hook)"
 DIAL = "width"
 BET = ("Capping every read at 40 lines makes more turns, and each turn reads the whole context from the cache "
        "again, so the capped session costs MORE, not less, on a 200-line file.")
-MEANS = ("On a 163-line file, cutting what a look gives back made the session look again: 10.6 turns against 6.6 "
+MEANS = ("On a 163-line file, cutting what a look gives back made the session look again: 7.0 requests against 3.6 "
          "and 60% more cost. Whether a cap pays on a file too big to take whole was not tested.")
 EDGE = ("the whole file costs less than one more request (each request reads the session's context from the cache "
         "again), so on this file any cap that causes one more look must cost more; a cap can pay only when what "

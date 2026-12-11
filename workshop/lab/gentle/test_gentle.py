@@ -472,7 +472,7 @@ def test_the_gear_hook_notes_the_level_and_rewrites_the_settings_once(tmp_path):
 def test_pace_says_how_to_set_it_and_what_it_measured(capsys):
     assert gentleGHM.main(["pace", "quick"]) == 0
     said = capsys.readouterr().out
-    assert '"effortLevel": "low"' in said and "the harder job (haiku," in said and "the easy job (haiku, 5 runs" in said
+    assert '"effortLevel": "low"' in said and "the harder job (haiku," in said and "the easy job (haiku," in said
     assert "pace deep" not in said and gentleGHM.main(["pace"]) == 0 and "pace deepest" in capsys.readouterr().out
     assert gentleGHM.main(["pace", "frantic"]) == 2 and "one of: quick, plain, steady, deep, deepest" in capsys.readouterr().out
     assert gentleGHM.main(["pace", "quick", "--model", "nothing-ran-on-this"]) == 0 and "no reading on" in capsys.readouterr().out
