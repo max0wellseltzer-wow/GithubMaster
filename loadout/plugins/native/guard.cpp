@@ -119,16 +119,6 @@ GHM_HOOK(bigwrite_cap) {
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
 namespace {
-// Python's (?i:word): std::regex has no inline flag, so each letter becomes [xX].
-std::string anycase(const std::string& word) {
-    std::string out;
-    for (char c : word)
-        out += std::isalpha(static_cast<unsigned char>(c))
-                   ? std::string("[") + static_cast<char>(std::tolower(c)) + static_cast<char>(std::toupper(c)) + "]"
-                   : std::string(1, c);
-    return out;
-}
-
 // secrets_write.py KINDS, in the same order. Only whether a kind is present matters, so Python's {n,} is {n} here:
 // same answer, and std::regex (which recurses once per character matched) never walks a 1 MB token and overflows.
 // [A-Z ]* between BEGIN and PRIVATE is capped at 64 for the same reason (real key headers are under 20).
@@ -141,19 +131,52 @@ const std::vector<std::pair<const char*, std::regex>>& secret_kinds() {
         {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10}")},
         {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32}")},
         {"Google API key", std::regex("AIza[0-9A-Za-z_-]{35}")},
-        {"Stripe live key", std::regex("(?:sk|rk)_live_[0-9A-Za-z]{24}")},
-        {"password in a URL", std::regex(
-            std::string(R"(\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'"]+):)") +
-            R"((?!\1@)(?![A-Z0-9_-]+@))" +
-            "(?!(?:" + anycase("pass") + "(?:" + anycase("word") + ")?|" + anycase("secret") + "|" + anycase("changeme") +
-            "|" + anycase("hunter2") + "|[xX]+|\\*+)@)" +
-            "(?![^\\s@]*(?:" + anycase("example") + "|" + anycase("dummy") + "|" + anycase("fake") + "|" + anycase("test") + "))" +
-            R"([^\s:/@'"$<{%]{4,}@)")}};
+        {"Stripe live key", std::regex("(?:sk|rk)_live_[0-9A-Za-z]{24}")}};
     return kinds;
 }
 
-// The URL pattern's open classes still recurse per character, so a long text is searched in 4 KB windows that
-// overlap by 512 bytes (every secret's witness is far shorter) and start after a space where one is near.
+// secrets_write.py's last kind, "password in a URL", read by hand in one pass instead of a regex: as a regex it
+// rescans to the next @ from every :// (1 MB of `http://a:` ran past 30 s on macOS, and hangs Python too), and
+// libc++ refuses its \1 inside a lookahead. Same rules as the Python pattern:
+//   \b[a-z][a-z0-9+.-]{1,15}://USER:PW@  with USER = [^\s:/@'"]+ and PW = [^\s:/@'"$<{%]{4,}, unless PW is USER,
+//   PW is ALL_CAPS ([A-Z0-9_-]+), PW is pass/password/secret/changeme/hunter2 (any case), x+ or *+, or PW holds
+//   example/dummy/fake/test (any case).
+bool url_password(const std::string& t) {
+    auto space = [](char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; };
+    auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    auto lower = [](std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; };
+    for (size_t at = t.find("://"); at != std::string::npos; at = t.find("://", at + 1)) {
+        bool scheme = false;                             // a start 2..16 back: [a-z] after a non-word, then [a-z0-9+.-]
+        for (size_t len = 2; len <= 16 && len <= at && !scheme; ++len) {
+            size_t s = at - len;
+            bool body = true;
+            for (size_t k = s + 1; k < at && body; ++k)
+                body = std::islower(static_cast<unsigned char>(t[k])) || std::isdigit(static_cast<unsigned char>(t[k])) ||
+                       t[k] == '+' || t[k] == '.' || t[k] == '-';
+            if (!body) break;                            // a longer start would hold the same bad char
+            scheme = t[s] >= 'a' && t[s] <= 'z' && (s == 0 || !word(t[s - 1]));
+        }
+        if (!scheme) continue;
+        size_t u = at + 3, colon = u;
+        while (colon < t.size() && !space(t[colon]) && std::string(":/@'\"").find(t[colon]) == std::string::npos) ++colon;
+        if (colon == u || colon >= t.size() || t[colon] != ':') continue;
+        size_t p = colon + 1, end = p;
+        while (end < t.size() && !space(t[end]) && std::string(":/@'\"$<{%").find(t[end]) == std::string::npos) ++end;
+        if (end - p < 4 || end >= t.size() || t[end] != '@') continue;
+        std::string user = t.substr(u, colon - u), pw = t.substr(p, end - p), low = lower(pw);
+        if (pw == user) continue;
+        if (pw.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos) continue;
+        if (low == "pass" || low == "password" || low == "secret" || low == "changeme" || low == "hunter2") continue;
+        if (low.find_first_not_of('x') == std::string::npos || pw.find_first_not_of('*') == std::string::npos) continue;
+        if (low.find("example") != std::string::npos || low.find("dummy") != std::string::npos ||
+            low.find("fake") != std::string::npos || low.find("test") != std::string::npos) continue;
+        return true;
+    }
+    return false;
+}
+
+// std::regex recurses per character, so a long text is searched in 4 KB windows that overlap by at least 256 bytes
+// (every regex kind's witness is under 100) and start after a space where one is near.
 bool found_in(const std::string& text, const std::regex& pattern) {
     const size_t window = 4096, overlap = 512;
     if (text.size() <= window) return std::regex_search(text, pattern);
@@ -170,9 +193,20 @@ bool found_in(const std::string& text, const std::regex& pattern) {
 std::string secret_kind(const std::string& text) {
     std::string bare;
     for (char c : text) if (c != '"' && c != '\'') bare += c;
-    for (auto& [name, pattern] : secret_kinds())
-        if (found_in(text, pattern) || found_in(bare, pattern)) return name;
-    return "";
+    // Every match of a kind holds one of its fixed words, so the regex runs only where one is in the text at all:
+    // plain or junk text of 1 MB costs a few find() scans, not 250 regex windows per kind.
+    static const std::vector<std::vector<std::string>> words = {
+        {"-----BEGIN "}, {"AKIA"}, {"ghp_", "gho_", "github_pat_"}, {"xox"}, {"sk-ant-"}, {"sk-"}, {"AIza"}, {"_live_"}};
+    const auto& kinds = secret_kinds();
+    for (size_t k = 0; k < kinds.size(); ++k) {
+        auto holds = [&](const std::string& s) {
+            for (auto& w : words[k]) if (s.find(w) != std::string::npos) return true;
+            return false;
+        };
+        if ((holds(text) && found_in(text, kinds[k].second)) || (holds(bare) && found_in(bare, kinds[k].second)))
+            return kinds[k].first;
+    }
+    return url_password(text) || url_password(bare) ? "password in a URL" : "";
 }
 }  // namespace
 
