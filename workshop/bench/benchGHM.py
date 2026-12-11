@@ -1568,7 +1568,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
     A question with `build = true` is work, not a question: the session may edit, then the files named in `tests`
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
-    The sheet's `settings` and `session_env` tables are given to every build session in every arm. With `resume`,
+    The sheet's `settings` and `session_env` tables are given to every build session in every arm (with
+    GHM_SAVE=off unless the sheet sets it: the save ladder holds every write in a copy). With `resume`,
     a second fresh session is put to the same copy after the first ends, as after /clear: the first is told to stop
     partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2.
     With `then` (a list of questions, each with `id`, `ask`, `key` and `pick`), each is asked after the work, as a
@@ -1615,6 +1616,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q", "--template="], cwd=copy, check=True)
+                # the repo's hooks folder setting goes with it: a fresh repo has none, and the gate's
+                # `git config --get core.hooksPath` check failed every preflight run from a worktree (2026-12-11)
+                hooks_path = subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"],
+                                            capture_output=True, text=True).stdout.strip()
+                if hooks_path:
+                    subprocess.run(["git", "config", "core.hooksPath", hooks_path], cwd=copy, check=True)
                 # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
                 # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
@@ -1659,7 +1666,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 if broken:
                     return 2
             if q.get("build"):        # work to do: graded after, by tests the session never saw
-                how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
+                # GHM_SAVE=off: the copy's own commit (the hidden files gone) reads to breath.ladder as thousands of
+                # unmerged lines, past its hard line, so every write was held and frugal scored 0/6 on hard2
+                # (2026-12-11). The exam measures a preset, not the save ladder; a sheet may still set it.
+                how = {"settings": sheet.get("settings"), "env": {"GHM_SAVE": "off", **(sheet.get("session_env") or {})},
                        **({"implements": True} if arm else {})}
                 sources = "project,local" if arm else "project"
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)
