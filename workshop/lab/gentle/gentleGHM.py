@@ -1,12 +1,12 @@
-"""gentle: 13 working models of one bet, each run and judged.
+"""gentle: 14 working models of one bet, each run and judged.
 
 The bet (Max, 2026-12-10): thinking more gently, with less urgency, for longer, with the same budget spent more
 gradually, might end up using less. Or more. Each model here turns one dial of speed (stride: how far a step
 leaps; width: how much is taken in at once; spacing: the time between steps; concentration: where effort goes;
 intensity: how hard each step is thought) and counts what the hurried way and the gentle way each used.
 
-    python -B workshop/lab/gentle/gentleGHM.py                 the table: 9 models run now (no tokens, about 20 s),
-                                                               4 live ones shown from their kept readings
+    python -B workshop/lab/gentle/gentleGHM.py                 the table: 9 models run now (no tokens, a few seconds),
+                                                               5 live ones shown from their kept readings
     python -B workshop/lab/gentle/gentleGHM.py <model>         one model: its bet, its numbers, where it turns
     python -B workshop/lab/gentle/gentleGHM.py --write         the table and every page, written to RESULTS.md
     python -B workshop/lab/gentle/gentleGHM.py live <model> [--runs 4] [--model haiku]
@@ -22,7 +22,9 @@ Every model has `BET`, written before its first run and not edited after, and `M
 session should think.
 
 The verdict is LESS, SAME or MORE. With runs it is called by the bench's own exact test (benchGHM.dealt_chance,
-at benchGHM.ODDS_ONE): a difference that chance makes more than 1 time in 20 is SAME, whatever the means say.
+at benchGHM.ODDS_ONE, counted in both directions): a difference that chance makes more than 1 time in 20 is SAME,
+whatever the means say. A live verdict is refused (NOT COMPARABLE) when the two arms ran on different models, or
+are judged on cost while passing a different share of their runs.
 """
 from __future__ import annotations
 
@@ -80,7 +82,7 @@ def recorded(name: str, module) -> dict:
         per_second = mean([row["out"] / (row["api_ms"] / 1000) for row in runs if row.get("api_ms")])
         rows.append((arm, (f"missed {mean([r['missed'] for r in runs]):.1f} ({', '.join(str(r['missed']) for r in runs)}), "
                            if "missed" in runs[0] else "") + f"cost {mean(cost[arm]):.1f}, thinking {mean([r['thinking'] for r in runs]):.0f}, "
-                          f"said {mean([r['out'] for r in runs]):.0f}, read from cache {mean([r['cache_read'] for r in runs]):,.0f}, "
+                          f"said {mean([r['out'] for r in runs]):.0f} (thinking included), read from cache {mean([r['cache_read'] for r in runs]):,.0f}, "
                           f"turns {mean([r['turns'] or 0 for r in runs]):.1f}, tool calls {mean([r['tool_calls'] for r in runs]):.1f}, "
                           f"{mean([r['wall_s'] for r in runs]):.0f} s, {per_second:.0f} tokens said a second, "
                           f"passed {sum(r['passed'] for r in runs)} of {len(runs)}"
@@ -99,25 +101,37 @@ def recorded(name: str, module) -> dict:
         return {"verdict": "NOT MEASURED", "unit": "thousandths of a dollar a job, as the CLI prices the session", "rows": rows,
                 "price": f"no reading yet for {module.GENTLE if urgent else module.URGENT!r}: "
                          f"python -B workshop/lab/gentle/gentleGHM.py live {name}"}
+    seen = lambda key: sorted({row.get(key) or kept[key] for row in urgent + gentle})    # noqa: E731
+    share = lambda runs: sum(row["passed"] for row in runs) / len(runs)                  # noqa: E731
+    refused = ("the two arms ran on different models" if len(seen("model")) > 1 else
+               "the arms passed a different share of their runs, and cost alone does not compare a job done with a job "
+               "not done" if key == "cost" and share(urgent) != share(gentle) else "")
     return {"urgent": mean(judged[module.URGENT]), "gentle": mean(judged[module.GENTLE]),
-            "runs": (judged[module.URGENT], judged[module.GENTLE]), "rows": rows,
-            "unit": f"{counted} ({module.URGENT} against {module.GENTLE}; "
-                    f"{kept['model']}, {len(urgent)} runs an arm, {kept['when']})",
+            **({"verdict": "NOT COMPARABLE: " + refused} if refused else {"runs": (judged[module.URGENT], judged[module.GENTLE])}),
+            "rows": rows,
+            "unit": f"{counted} ({module.URGENT} against {module.GENTLE}; {' and '.join(seen('model'))}, "
+                    f"{len(urgent)} runs against {len(gentle)}, {' and '.join(seen('when'))})",
             "price": ("" if key == "cost" else f"cost {mean(cost[module.GENTLE]):.1f} against {mean(cost[module.URGENT]):.1f}; ") +
                      f"{mean([r['wall_s'] for r in gentle]):.0f} s a task against {mean([r['wall_s'] for r in urgent]):.0f} s; "
                      f"passed {sum(r['passed'] for r in gentle)} of {len(gentle)} against {sum(r['passed'] for r in urgent)} of {len(urgent)}",
-            "edge": "one small repair task on one model: a reading of this task, not a law (article 8: it expires when the model changes)"}
+            "edge": (getattr(module, "EDGE", "") + ". " if hasattr(module, "EDGE") else "") +
+                    "One small repair task on one model: a reading of this task, not a law (article 8: it expires when the model changes)"}
 
 
 def judge(got: dict) -> dict:
-    """`got` with its verdict: LESS, SAME or MORE for the gentle way. With runs, by the bench's exact test."""
+    """`got` with its verdict: LESS, SAME or MORE for the gentle way. With runs, by the bench's exact test, both ways."""
     if "verdict" in got:
         return got
     urgent, gentle = got["urgent"], got["gentle"]
     if got.get("runs"):
-        saving, cost, _ = bench.dealt_chance([(list(got["runs"][1]), list(got["runs"][0]))])
-        got["verdict"] = "LESS" if saving <= bench.ODDS_ONE else "MORE" if cost <= bench.ODDS_ONE else "SAME"
-        got["chance"] = min(saving, cost)
+        hurried, gently = (list(side) for side in got["runs"])
+        # `paired`: run N of each way met the same draw (the same towns, the same lists), so each pair is dealt
+        # within itself. Unpaired, the luck of the draw sat in the noise and hid a real difference (cool, 2026-12-10).
+        strata = [([one], [other]) for other, one in zip(hurried, gently)] if got.get("paired") else [(gently, hurried)]
+        saving, cost, _ = bench.dealt_chance(strata)
+        # Either direction is called, so the chance is doubled: two one-sided calls at 1 in 20 are wrong 1 time in 10.
+        got["chance"] = min(1.0, 2 * min(saving, cost))
+        got["verdict"] = "SAME" if got["chance"] > bench.ODDS_ONE else "LESS" if saving < cost else "MORE"
     else:
         got["verdict"] = ("SAME" if abs(urgent - gentle) <= 0.01 * max(abs(urgent), abs(gentle), 1e-12)
                           else "LESS" if gentle < urgent else "MORE")
@@ -130,18 +144,18 @@ def result(name: str, quick: bool = False) -> tuple:
 
 
 def table(results: dict) -> str:
-    lines = [f"{'#':>2}  {'model':9} {'dial':14} {'hurried':>10} {'gentle':>10} {'change':>7}  {'verdict':13} counted"]
+    lines = [f"{'#':>2}  {'model':9} {'dial':14} {'hurried':>10} {'gentle':>10} {'change':>7}  {'verdict':14} counted"]
     for number, (name, (module, got)) in enumerate(results.items(), 1):
         if "urgent" in got:
-            change = f"{(got['gentle'] - got['urgent']) / (got['urgent'] or 1):+.0%}"
+            change = f"{(got['gentle'] - got['urgent']) / got['urgent']:+.0%}" if got["urgent"] else "from 0"
             lines.append(f"{number:>2}  {name:9} {module.DIAL:14} {short(got['urgent']):>10} {short(got['gentle']):>10} "
-                         f"{change:>7}  {got['verdict']:13} {got['unit']}")
+                         f"{change:>7}  {got['verdict'].partition(':')[0]:14} {got['unit']}")
         else:
-            lines.append(f"{number:>2}  {name:9} {module.DIAL:14} {'':>10} {'':>10} {'':>7}  {got['verdict']:13} {got['unit']}")
+            lines.append(f"{number:>2}  {name:9} {module.DIAL:14} {'':>10} {'':>10} {'':>7}  {got['verdict'].partition(':')[0]:14} {got['unit']}")
     tally = {}
     for _, got in results.values():
-        tally[got["verdict"]] = tally.get(got["verdict"], 0) + 1
-    lines.append("gentle used: " + ", ".join(f"{verdict} in {count}" for verdict, count in sorted(tally.items())) +
+        tally[got["verdict"].partition(":")[0]] = tally.get(got["verdict"].partition(":")[0], 0) + 1
+    lines.append("gentle came out (lower is better: it used less, or lost less for the same spend): " + ", ".join(f"{verdict} in {count}" for verdict, count in sorted(tally.items())) +
                  f" of {len(results)} models")
     return "\n".join(lines)
 
@@ -150,7 +164,8 @@ def page(name: str, module, got: dict) -> str:
     lines = [f"{name}: {module.KIND}, dial: {module.DIAL}", f"  bet (written before the run): {module.BET}"]
     if "urgent" in got:
         lines.append(f"  hurried {short(got['urgent'])}, gentle {short(got['gentle'])}: {got['verdict']}"
-                     + (f" (chance makes this {got['chance']:.3f} of the time)" if "chance" in got else "")
+                     + (f" (chance makes a gap this large {got['chance']:.3f} of the time, either way)".replace(" 0.000 ", " under 0.001 ")
+                        if "chance" in got else "")
                      + f". Counted: {got['unit']}")
     else:
         lines.append(f"  {got['verdict']}. Counted: {got['unit']}")
@@ -192,7 +207,7 @@ def measure(name: str, runs: int, model_name: str, only: list | None = None) -> 
             parts = [bench.exam_ask(folder, dials.get("says", "") + task.ASK, model_name, build=True,
                                     settings=dials.get("settings"), env=dials.get("env"),
                                     implements=getattr(module, "REPO", False))]
-        row = {"cost": sum(part["cost"] for part in parts), "tokens": min(part["tokens"] for part in parts),
+        row = {"when": time.strftime("%Y-%m-%d"), "model": model_name, "cost": sum(part["cost"] for part in parts), "tokens": min(part["tokens"] for part in parts),
                "wall_s": sum(part["seconds"] for part in parts), "passed": task.grade(folder),
                **{key: sum(part["usage"].get(key) or 0 for part in parts) for key in counted}}
         if hasattr(task, "misses"):

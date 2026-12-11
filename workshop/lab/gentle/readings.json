@@ -1581,7 +1581,7 @@
      "api_ms": 8512
     }
    ],
-   "40 lines a read": [
+   "Read cut to 40 lines, Bash output to 2,000 characters": [
     {
      "cost": 0.00405707,
      "tokens": 170824,

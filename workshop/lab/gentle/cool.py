@@ -11,7 +11,8 @@ KIND = "experiment (search)"
 DIAL = "stride"
 BET = ("With 40,000 tries, slow cooling ends on a shorter route than the quench. With 2,000 tries it does not: "
        "slowness needs room. A quench restarted 8 times lands between the two.")
-MEANS = "Do not lock in the first thing that looks better; settle slowly, and only when there is room to."
+MEANS = ("Locking in the first thing that looks better loses to settling slowly when there is room to settle. "
+         "Starting over a few times recovers most of that loss, and needs no budget fixed ahead.")
 
 TOWNS, HOT, COLD = 40, 0.2, 0.001
 
@@ -51,8 +52,14 @@ def model(quick: bool = False) -> dict:
             heat, starts = ways[name]
             lengths.append(best_route(far, tries, heat, rng, starts))
     mean = {key: sum(lengths) / len(lengths) for key, lengths in ends.items()}
+    shorter = lambda other, tries: (f"{sum(slow < quick for slow, quick in zip(ends['slow cooling', tries], ends[other, tries]))} "  # noqa: E731
+                                    f"of {len(ends[other, tries])} sets of towns")
     return {"urgent": mean["quench", 40000], "gentle": mean["slow cooling", 40000],
-            "runs": (ends["quench", 40000], ends["slow cooling", 40000]), "unit": "route length after the same 40,000 tries",
-            "price": "nothing: the tries are the same",
-            "edge": f"with only 2,000 tries: quench {mean['quench', 2000]:.3f}, slow cooling {mean['slow cooling', 2000]:.3f}",
+            "paired": True, "runs": (ends["quench", 40000], ends["slow cooling", 40000]), "unit": "route length after the same 40,000 tries",
+            "price": "the tries are the same, but slow cooling must be told the number of tries before it starts (its "
+                     "cooling is paced by it); a quench can be stopped at any time and keeps what it has",
+            "edge": f"with only 2,000 tries: quench {mean['quench', 2000]:.3f}, slow cooling {mean['slow cooling', 2000]:.3f} "
+                    f"(shorter on {shorter('quench', 2000)}). Against the fairer hurried way, a quench restarted 8 times, "
+                    f"slow cooling at 40,000 tries was shorter on {shorter('quench, 8 restarts', 40000)}: not enough to call "
+                    "(the exact test on those pairs, both directions: 0.098 on 2026-12-11)",
             "rows": [(f"{name}, {tries} tries", f"{mean[name, tries]:.3f}") for name, tries in ends]}

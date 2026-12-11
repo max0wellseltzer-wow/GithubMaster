@@ -13,7 +13,9 @@ DIAL = "spacing"
 BET = ("A slow pace inside the cache window costs exactly the same as a fast one. One step past the window costs "
        "several times more. A batch (half price, answers within a day) is cheaper than no cache and dearer than a "
        "warm cache.")
-MEANS = "Slow steps, never long silences: a pause longer than the cache window is paid for with the whole context."
+MEANS = ("Inside the cache window the pace of the steps is free; a silence longer than the window is paid for "
+         "with the whole context. This is arithmetic on the price list for one shape of session; the live reading "
+         "is in the pause model.")
 
 READ, WRITE_5M, WRITE_1H, BATCH, OUTPUT = 0.1, 1.25, 2.0, 0.5, 5.0
 STEPS, START, GROWS, SAYS = 30, 20_000, 2_000, 500
@@ -43,7 +45,8 @@ def model(quick: bool = False) -> dict:
             ("1-hour cache, a step every 10 s", session(10, 3600, WRITE_1H)),
             ("1-hour cache, a step every 30 min", session(1800, 3600, WRITE_1H)),
             ("1-hour cache, a step every 2 h", session(7200, 3600, WRITE_1H)),
-            ("as a batch, no cache, answers within a day", session(10, None) * BATCH)]
+            ("as a batch, no cache, answers within a day (only if no step needs the answer of the one before)",
+             session(10, None) * BATCH)]
     past = session(360, 300, WRITE_5M)
     return {"urgent": fast, "gentle": past, "unit": "input-price tokens, 30 steps (a step every 10 s against every 6 min)",
             "price": "the cache dies between steps, so every step writes the whole context again",

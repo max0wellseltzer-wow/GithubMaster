@@ -4,7 +4,7 @@ and given the card as it stands now (breath.md).
 
 The first card lost its bet the other way: its "one thing per step" and "short stride" made 9.6 turns of a
 6-turn job, and every turn reads the whole conversation again, so it cost 64% more than hurry (2026-12-10, 5
-runs an arm, chance 0.004). The card now keeps the calm and drops the short steps. The second bet, written
+runs an arm, chance 0.008 counted both ways). The card now keeps the calm and drops the short steps. The second bet, written
 before its run: the card as it stands costs less than the first card, and does not beat plain; no words about
 pace make a job this small cheaper.
 
@@ -25,7 +25,8 @@ DIAL = "stride"
 BET = ("Words about pace move the cost less than the noise between runs does: hurry, plain and breath come out "
        "the SAME on a job this small.")
 MEANS = ("Words about pace do move a session: told to take short steps it takes more of them, and each step is "
-         "paid for with the whole conversation. Calm is free; many small steps are not.")
+         "paid for with the whole conversation. The calm card cost about what saying nothing cost and more "
+         "than being told to hurry; no words about pace made this job cheaper.")
 
 FIRST_CARD = '''Pace: unhurried. Nothing here is urgent and no one is waiting.
 - One thing per step: before a step, name the one question it answers.

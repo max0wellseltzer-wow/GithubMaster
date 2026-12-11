@@ -1,4 +1,4 @@
-"""The one small repair job every live model gives its sessions: a ledger module of about 200 lines with three
+"""The one small repair job every live model gives its sessions: a ledger module of 163 lines with three
 faults in it, a test that fails, and a second test the session never sees. `lay` writes the job into a folder;
 `grade` says whether the session mended it (both tests pass, and the test it could see is as it was)."""
 from __future__ import annotations
@@ -52,6 +52,14 @@ assert to_cents("-3") == -300 and to_cents("0.5") == 50 and to_cents("-12.34") =
 assert split_evenly(7, 7) == [1] * 7 and split_evenly(5, 2) == [3, 2]
 assert balance(["\\t", "x 2"]) == 200
 assert rate_07(1000) == 170
+# Added 2026-12-11, after a skeptic showed three wrong mends the lines above let through: every extra cent given to
+# the first person, amounts read as floats, and a rate function changed along the way. The readings kept before
+# that day were graded without these; replaying the edits of the 138 of those sessions that can be replayed
+# (edits made with the Edit tool, not by a command) passed them all.
+assert split_evenly(101, 3) == [34, 34, 33] and split_evenly(8, 3) == [3, 3, 2]
+assert to_cents("0.29") == 29 and to_cents("-0.29") == -29 and to_cents("1.10") == 110
+import ledger
+assert all(getattr(ledger, f"rate_{number:02d}")(1000) == 10 * (3 + 2 * number) for number in range(28))
 '''
 
 
