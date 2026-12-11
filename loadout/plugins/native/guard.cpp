@@ -3,9 +3,11 @@
 
 #include "hookkit.hpp"
 
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <sstream>
 
 using kit::Json;
 
@@ -25,7 +27,18 @@ GHM_HOOK(mainpush_refuse) {
     bool found_top = false;
     for (const std::string& part : kit::parts(kit::command(ev))) {
         std::vector<std::string> w;
-        if (!kit::shsplit(part, w) || w.empty() || w[0] != "git") continue;
+        // hookkit.py _tokens: an unclosed quote or a trailing backslash is closed, so `git push origin 'main` names main
+        std::string cut = part;
+        while (!cut.empty() && cut.back() == '\\') cut.pop_back();
+        bool split = false;
+        for (const std::string& attempt : {part, cut, part + "\"", part + "'", cut + "\"", cut + "'"})
+            if ((split = kit::shsplit(attempt, w))) break;
+        if (!split) {                                    // _tokens' last resort: text.split()
+            w.clear();
+            std::istringstream words(part);
+            for (std::string word; words >> word;) w.push_back(word);
+        }
+        if (w.empty() || w[0] != "git") continue;
         size_t i = 1;
         std::string where;
         while (i < w.size() && !w[i].empty() && w[i][0] == '-') {
@@ -105,26 +118,111 @@ GHM_HOOK(bigwrite_cap) {
 }
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
-GHM_HOOK(secrets_write) {
+namespace {
+// secrets_write.py KINDS, in the same order. Only whether a kind is present matters, so Python's {n,} is {n} here:
+// same answer, and std::regex (which recurses once per character matched) never walks a 1 MB token and overflows.
+// [A-Z ]* between BEGIN and PRIVATE is capped at 64 for the same reason (real key headers are under 20).
+const std::vector<std::pair<const char*, std::regex>>& secret_kinds() {
     static const std::vector<std::pair<const char*, std::regex>> kinds = {
-        {"private key", std::regex("-----BEGIN [A-Z ]*PRIVATE KEY-----")},
-        {"AWS access key", std::regex("AKIA[0-9A-Z]{16}")},
-        {"GitHub token", std::regex("(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}")},
-        {"Slack token", std::regex("xox[baprs]-[A-Za-z0-9-]{10,}")},
-        {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10,}")},
-        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32,}")}};
+        {"private key", std::regex("-----BEGIN [A-Z ]{0,64}PRIVATE KEY-----")},
+        {"AWS access key", std::regex("AKIA(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}")},
+        {"GitHub token", std::regex("(?:ghp_|gho_)[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}")},
+        {"Slack token", std::regex("xox[baprs]-[A-Za-z0-9-]{10}")},
+        {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10}")},
+        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32}")},
+        {"Google API key", std::regex("AIza[0-9A-Za-z_-]{35}")},
+        {"Stripe live key", std::regex("(?:sk|rk)_live_[0-9A-Za-z]{24}")}};
+    return kinds;
+}
+
+// secrets_write.py's last kind, "password in a URL", read by hand in one pass instead of a regex: as a regex it
+// rescans to the next @ from every :// (1 MB of `http://a:` ran past 30 s on macOS, and hangs Python too), and
+// libc++ refuses its \1 inside a lookahead. Same rules as the Python pattern:
+//   \b[a-z][a-z0-9+.-]{1,15}://USER:PW@  with USER = [^\s:/@'"]+ and PW = [^\s:/@'"$<{%]{4,}, unless PW is USER,
+//   PW is ALL_CAPS ([A-Z0-9_-]+), PW is pass/password/secret/changeme/hunter2 (any case), x+ or *+, or PW holds
+//   example/dummy/fake/test (any case).
+bool url_password(const std::string& t) {
+    auto space = [](char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; };
+    auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    auto lower = [](std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; };
+    for (size_t at = t.find("://"); at != std::string::npos; at = t.find("://", at + 1)) {
+        bool scheme = false;                             // a start 2..16 back: [a-z] after a non-word, then [a-z0-9+.-]
+        for (size_t len = 2; len <= 16 && len <= at && !scheme; ++len) {
+            size_t s = at - len;
+            bool body = true;
+            for (size_t k = s + 1; k < at && body; ++k)
+                body = std::islower(static_cast<unsigned char>(t[k])) || std::isdigit(static_cast<unsigned char>(t[k])) ||
+                       t[k] == '+' || t[k] == '.' || t[k] == '-';
+            if (!body) break;                            // a longer start would hold the same bad char
+            scheme = t[s] >= 'a' && t[s] <= 'z' && (s == 0 || !word(t[s - 1]));
+        }
+        if (!scheme) continue;
+        size_t u = at + 3, colon = u;
+        while (colon < t.size() && !space(t[colon]) && std::string(":/@'\"").find(t[colon]) == std::string::npos) ++colon;
+        if (colon == u || colon >= t.size() || t[colon] != ':') continue;
+        size_t p = colon + 1, end = p;
+        while (end < t.size() && !space(t[end]) && std::string(":/@'\"$<{%").find(t[end]) == std::string::npos) ++end;
+        if (end - p < 4 || end >= t.size() || t[end] != '@') continue;
+        std::string user = t.substr(u, colon - u), pw = t.substr(p, end - p), low = lower(pw);
+        if (pw == user) continue;
+        if (pw.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos) continue;
+        if (low == "pass" || low == "password" || low == "secret" || low == "changeme" || low == "hunter2") continue;
+        if (low.find_first_not_of('x') == std::string::npos || pw.find_first_not_of('*') == std::string::npos) continue;
+        if (low.find("example") != std::string::npos || low.find("dummy") != std::string::npos ||
+            low.find("fake") != std::string::npos || low.find("test") != std::string::npos) continue;
+        return true;
+    }
+    return false;
+}
+
+// std::regex recurses per character, so a long text is searched in 4 KB windows that overlap by at least 256 bytes
+// (every regex kind's witness is under 100) and start after a space where one is near.
+bool found_in(const std::string& text, const std::regex& pattern) {
+    const size_t window = 4096, overlap = 512;
+    if (text.size() <= window) return std::regex_search(text, pattern);
+    for (size_t start = 0; start < text.size();) {
+        if (std::regex_search(text.substr(start, window), pattern)) return true;
+        if (start + window >= text.size()) break;
+        size_t next = start + window - overlap;
+        size_t space = text.find_first_of(" \t\r\n", next);
+        start = space != std::string::npos && space < next + 256 ? space + 1 : next;   // keeps >= 256 bytes of overlap
+    }
+    return false;
+}
+
+std::string secret_kind(const std::string& text) {
+    std::string bare;
+    for (char c : text) if (c != '"' && c != '\'') bare += c;
+    // Every match of a kind holds one of its fixed words, so the regex runs only where one is in the text at all:
+    // plain or junk text of 1 MB costs a few find() scans, not 250 regex windows per kind.
+    static const std::vector<std::vector<std::string>> words = {
+        {"-----BEGIN "}, {"AKIA"}, {"ghp_", "gho_", "github_pat_"}, {"xox"}, {"sk-ant-"}, {"sk-"}, {"AIza"}, {"_live_"}};
+    const auto& kinds = secret_kinds();
+    for (size_t k = 0; k < kinds.size(); ++k) {
+        auto holds = [&](const std::string& s) {
+            for (auto& w : words[k]) if (s.find(w) != std::string::npos) return true;
+            return false;
+        };
+        if ((holds(text) && found_in(text, kinds[k].second)) || (holds(bare) && found_in(bare, kinds[k].second)))
+            return kinds[k].first;
+    }
+    return url_password(text) || url_password(bare) ? "password in a URL" : "";
+}
+}  // namespace
+
+GHM_HOOK(secrets_write) {
     const Json& ask = ev["tool_input"];
     if (!ask.is_obj()) return Json();
     std::vector<std::string> texts;
-    for (const char* k : {"content", "new_string"}) if (ask[k].is_str()) texts.push_back(ask[k].str);
-    for (auto& e : ask["edits"].arr) if (e["new_string"].is_str()) texts.push_back(e["new_string"].str);
-    std::string all;
-    for (size_t i = 0; i < texts.size(); ++i) all += (i ? "\n" : "") + texts[i];
-    for (auto& [name, pattern] : kinds)
-        if (std::regex_search(all, pattern))
-            return kit::deny(std::string("[secrets.write] This edit holds a secret (") + name + "). Put it in an env "
-                             "var or a git-ignored file and write only the variable's name here.");
-    return Json();
+    for (const char* k : {"content", "new_string", "new_source", "command"}) if (ask[k].is_str()) texts.push_back(ask[k].str);
+    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
+    std::string lines, joined;
+    for (size_t i = 0; i < texts.size(); ++i) { lines += (i ? "\n" : "") + texts[i]; joined += texts[i]; }
+    std::string found = secret_kind(lines);
+    if (found.empty()) found = secret_kind(joined);
+    if (found.empty()) return Json();
+    return kit::deny("[secrets.write] This edit or command holds a secret (" + found + "). Put it in an env var or a "
+                     "git-ignored file and write only the variable's name here.");
 }
 
 // ---- kits/limit/dry/dry.switch ----------------------------------------------------------------------------
