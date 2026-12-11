@@ -368,7 +368,7 @@ _OPS = ";&|()<>\n"
 _KEYWORDS = {"{", "}", "!", "then", "do", "else", "elif", "if", "while", "until", "done", "fi", "coproc", "esac"}
 _SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "fish", "tcsh", "csh", "yash", "posh"}
 _SHELL_TAKES = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
-_WRAPPER_TAKES = {"sudo": "ugCDhpr", "doas": "uC", "nice": "n", "timeout": "sk", "xargs": "IiEeLlnPsd",
+_WRAPPER_TAKES = {"sudo": "ugCDhpr", "doas": "uC", "nice": "n", "timeout": "sk", "xargs": "IiEeLlnPsda",
                   "env": "uC", "ionice": "cnp", "stdbuf": "", "setsid": "", "nohup": "", "command": "",
                   "builtin": "", "exec": "a", "chronic": "", "unbuffer": "", "time": "f", "watch": "nd",
                   "busybox": "", "flock": "wE"}

@@ -40,7 +40,42 @@ def install(repo: Path, others: list) -> None:
     }, [f"Edit({FILE})", f"Write({FILE})"])
 
 
+def selftest() -> int:
+    """Refused without graphify.base; with it, the script, the list, the do-not-edit line and both hooks, once however often run."""
+    import json
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    try:
+        install(repo, [])
+        bad.append("installed without graphify.base")
+    except SystemExit as stop:
+        bad += ["the refusal does not name graphify.base"] * ("needs graphify.base" not in str(stop))
+    bad += ["the refusal wrote something"] * any(repo.iterdir())
+    (repo / ".claude" / "hooks").mkdir(parents=True)
+    (repo / ".claude" / "hooks" / "graph_fresh.py").write_text("", encoding="utf-8")
+    other = Path(tempfile.mkdtemp())
+    install(repo, [str(other)])
+    install(repo, [str(other)])
+    bad += ["graph_repos.py was not copied"] * (not (repo / ".claude" / "hooks" / "graph_repos.py").is_file())
+    listed = (repo / FILE).read_text(encoding="utf-8").splitlines()
+    bad += [f"the other repo is not listed once: {listed}"] * (listed.count(other.resolve().as_posix()) != 1)
+    bad += ["config/repos.txt is not in do-not-edit.txt once"] * ((repo / "config" / "do-not-edit.txt").read_text(encoding="utf-8").splitlines().count(FILE) != 1)
+    hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    bad += ["the SessionStart hook is not wired once"] * (sum("graph_repos.py" in h["command"] and "--start" in h["command"]
+                                                              for e in hooks["hooks"].get("SessionStart", []) for h in e["hooks"]) != 1)
+    bad += ["the Write hook is not wired once"] * (sum("graph_repos.py" in h["command"] and "--start" not in h["command"]
+                                                       for e in hooks["hooks"].get("PreToolUse", []) if e.get("matcher") == "Write" for h in e["hooks"]) != 1)
+    bad += ["sessions are not denied Edit and Write on the list"] * any(
+        rule not in hooks.get("permissions", {}).get("deny", []) for rule in (f"Edit({FILE})", f"Write({FILE})"))
+    for item in bad:
+        print("  " + item)
+    print("GRAPHIFY BASE+REPOS FAILED" if bad else "GRAPHIFY BASE+REPOS OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--repo", dest="others", action="append", default=[], help="another repo whose code this one must know about")

@@ -9,6 +9,7 @@ PreToolUse hook on Bash and PowerShell. The hook adds a line of context on a mat
 allows one. No transcripts found: every rarity count is 0, so the signatures are weaker, and the install says so.
 Safe to run again: the signatures are rebuilt from the same files.
 """
+from __future__ import annotations
 
 import shutil
 import sys

@@ -11,6 +11,7 @@ The rule everywhere else (Max, 2026-11-17): a plugin stays on unless it gets in 
 piece, and what it costs in tokens is never by itself a reason to switch it off. This piece is the one
 exception, and only where a stack chose it on purpose: no start and no other piece installs it.
 """
+from __future__ import annotations
 
 import argparse
 import sys

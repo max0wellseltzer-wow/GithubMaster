@@ -260,6 +260,22 @@ def selftest() -> int:
             bad += [f"over-guard {no}"] if looks_like_test(Path(no)) else []
         slow = bounded([sys.executable, "-c", "import time; time.sleep(30)"], 1)
         bad += ["timeout"] if slow is not None else []
+    with tempfile.TemporaryDirectory() as td:               # what a session's one JSON line is read as, and the cost row from it
+        where = Path(td)
+        say = lambda text: claude([sys.executable, "-c", f"print({text!r})"], where)  # noqa: E731
+        got = say('{"is_error": true, "total_cost_usd": 0.5, "num_turns": 3}')
+        bad += [f"a result line was not read: {got}"] if not got or got.get("num_turns") != 3 else []
+        bad += ["a line with no cost was taken"] if say('{"num_turns": 3}') is not None or say("[1]") is not None or say("x") is not None else []
+        (where / "t.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
+        failing = f"{shlex.quote(sys.executable)} t.py"
+        row = fix(where, failing, run=lambda argv, repo: {"total_cost_usd": 0.25, "num_turns": 4, "is_error": True})
+        bad += [f"the cost row was {row}"] if (row["usd"], row["turns"], row.get("is_error")) != (0.25, 4, True) else []
+        row = fix(where, failing, run=lambda argv, repo: {"total_cost_usd": 0})
+        bad += [f"a free, empty session was not zero: {row}"] if (row["usd"], row["turns"], "is_error" in row) != (0.0, 0, False) else []
+        (where / "t.py").write_text("pass\n", encoding="utf-8")
+        done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--test", failing], cwd=where, capture_output=True, text=True)
+        bad += [f"the command line did not say PASS and exit 0: {done.returncode} {done.stdout!r}"] if (
+            done.returncode != 0 or not done.stdout.startswith("PASS  $0.0000  0 turns")) else []
     print("fixtests selftest:", "PASS" if not bad else f"FAIL {bad}")
     return 1 if bad else 0
 

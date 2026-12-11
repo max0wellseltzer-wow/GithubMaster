@@ -979,6 +979,15 @@ def live_secret(repo: Path, tool: str) -> str:
     return answer
 
 
+def same_file(repo: Path, given, typed: str) -> bool:
+    """Whether a Write's file_path names repo/typed: relative or absolute, through a symlinked temp folder too."""
+    if not given:
+        return False
+    path = Path(str(given))
+    path = path if path.is_absolute() else repo / path
+    return os.path.normcase(os.path.realpath(path)) == os.path.normcase(os.path.realpath(repo / typed))
+
+
 def replay(repo: Path, tool: str, typed: str) -> str:
     """Have a real Claude Code session (small model, the workspace's own settings and this PC's policy, no
     others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried.
@@ -1006,7 +1015,7 @@ def replay(repo: Path, tool: str, typed: str) -> str:
                   for message in [json.loads(line).get("message")] if isinstance(message, dict)
                   for block in message.get("content") or [] if isinstance(block, dict)]
         used = [b["id"] for b in blocks if b.get("type") == "tool_use" and b.get("name") == tool      # exactly as typed
-                and (b["input"].get("command") == typed or Path(str(b["input"].get("file_path"))) == repo / typed)]
+                and (b["input"].get("command") == typed or same_file(repo, b["input"].get("file_path"), typed))]
         for block in blocks:
             if block.get("type") == "tool_result" and block.get("tool_use_id") in used[:1]:
                 # A call that came back as an error was not allowed, whatever its words: an unrecognised
@@ -1028,8 +1037,11 @@ def incidents() -> int:
         if where == "project":
             stack(STACKS["project alone"], probe=probe)
         else:                                # what the repo has committed, with no remote to push to
+            source = where                   # a line names Max's PC path (C:/GithubMaster): on another PC, this checkout
+            if not Path(where).is_dir() and Path(where.replace("\\", "/")).name.lower() == G.parent.name.lower():
+                source = str(G.parent)
             with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
-                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", where, tmp + "/repo"], check=True)
+                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", source, tmp + "/repo"], check=True)
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "

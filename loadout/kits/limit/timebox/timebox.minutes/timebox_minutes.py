@@ -12,6 +12,7 @@ stop). Silent in a session with no box.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -66,6 +67,14 @@ def selftest() -> int:
     bad += ["time up not said"] * ("10 minutes are up (3 over)" not in over or "RESULT / FILES / OPEN" not in over)
     bad += ["off not confirmed"] * ("Off" not in ask("timebox: off"))
     bad += ["spoke after off"] * bool(ask("more"))
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "timebox_minutes.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "timebox_minutes.py").is_file())
     return kit.report("TIMEBOX MINUTES", bad)
 
 

@@ -128,6 +128,32 @@ def selftest() -> int:
     cut = text("an okapi and a tapir")
     bad += [f"a line was cut in half: {cut[-40:]!r}"] * (not cut.endswith("a" * 500) or len(cut.encode("utf-8")) > LIMIT)
     bad += ["best() gave a brace for words no brace holds"] * (best(top, "paint the fence")[0] != 0)
+    import subprocess
+    two = kit.sandbox()
+    (two / ".claude" / "braces").mkdir(parents=True)
+    for name in ("zzz", "aaa"):
+        (two / ".claude" / "braces" / f"{name}.brace").write_text("@when apple pear\n@do eat\n", encoding="utf-8")
+    bad += ["equal scores did not go to the first name a-z"] * (best(two, "apple pear")[1] != "aaa")
+    head = len("[guide.brace fit] follow unless the task says otherwise:".encode()) + 1 + len("@do x".encode())
+    tight = "@check " + "b" * (LIMIT - head - 1 - len("@check "))
+    exact = said("fit", f"@do x\n{tight}\n@stop y")
+    bad += [f"a line that fills the limit to the byte was dropped or the next one let in: {len(exact.encode())}"] * (
+        len(exact.encode()) != LIMIT or not exact.endswith("b") or "@stop" in exact)
+    (two / ".claude" / "braces" / "aaa.brace").write_text("@when apple pear\n@do eat\n", encoding="utf-8")
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+    run = lambda *w: subprocess.run([*me, *w], cwd=two, capture_output=True, text=True, timeout=60)  # noqa: E731
+    listed, found, none = run("--list"), run("apple", "pear", "tree"), run("paint", "the", "fence")
+    bad += [f"--list: {listed.returncode} {listed.stdout!r}"] * (listed.returncode != 0 or listed.stdout.splitlines() != ["aaa: apple pear", "zzz: apple pear"])
+    bad += [f"a fitting task: {found.returncode} {found.stdout!r}"] * (found.returncode != 0 or not found.stdout.startswith("# aaa.brace (score 2)\n@when apple pear"))
+    bad += [f"no fitting brace: {none.returncode} {none.stdout!r}"] * (none.returncode != 1 or not none.stdout.startswith("NO BRACE: think it through"))
+    (two / ".claude" / "braces" / "foo-bar.brace").write_text("@when zzz yyy\n@do go\n", encoding="utf-8")
+    bad += [f"a brace's name in a 4-word prompt gave {best(two, 'do foo bars now')[:2]}"] * (best(two, "do foo bars now")[:2] != (NEED, "foo-bar"))
+    bad += ["a brace's name in a 5-word prompt was taken"] * (best(two, "please do foo bar now")[0] != 0)
+    bad += ["a brace name with its words apart was taken"] * (best(two, "bar foo")[0] != 0)
+    long = said("fit", "@do " + "é" * 600 + "\n@check next")
+    bad += [f"a line longer than the limit was not cut whole-character and alone: {len(long.encode())}"] * (
+        len(long.encode()) > LIMIT or "@check" in long or "\ufffd" in long or not long.splitlines()[1].startswith("@do é"))
+    bad += ["a brace with no step line spoke"] * (said("fit", "@when a b\nnothing else") != "")
     return kit.report("guide.brace", bad)
 
 

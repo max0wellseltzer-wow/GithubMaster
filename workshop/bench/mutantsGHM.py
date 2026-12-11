@@ -337,7 +337,7 @@ def report(res: dict) -> None:
           f"timeouts counted caught: {res['timeouts']})   dropped as not compiling: {res['invalid']}"
           + ("   BUDGET: partial" if res["partial"] else ""))
     if not res["survivors"]:
-        print("no survivors")
+        print(f"no survivors among the {res['tried']} of {res['sites']} sites tried" + ("" if res["tried"] + res["invalid"] >= res["sites"] and not res["partial"] else ' (a sample: the rest are untested, not clean)'))
     for s in res["survivors"]:
         print(f"  SURVIVED {s['file']}:{s['line']}  {s['kind']}  {s['orig']!r} -> {s['mutant']!r}")
         print(f"      before: {s['before'].strip()}")

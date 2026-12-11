@@ -18,7 +18,7 @@ def install(repo: Path, paths: list) -> None:
     repo = Path(repo).resolve()
     settings_merge.place(HERE, repo, "append_check.py")
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")
-    settings_merge.check(repo, ["python -S -B .claude/hooks/append_check.py " + " ".join(paths)], "logs.append")
+    settings_merge.piece(HERE.parents[1] / "gate" / "gate.base" / "install.py").install(repo, ["python -S -B .claude/hooks/append_check.py " + " ".join(paths)], by="logs.append")
 
 
 if __name__ == "__main__":

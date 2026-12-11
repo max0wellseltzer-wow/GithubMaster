@@ -60,6 +60,21 @@ def selftest() -> int:
     bad += ["TODO missed"] * ("new TODO lines: 1" not in text or "a.py" not in text)
     bad += ["most touched wrong"] * ("b.py x2" not in text)
     bad += ["empty window not said"] * ("no commits" not in render(Path("/nonexistent-watch"), 7))
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_retro.py', 'hookkit.py', 'watch_churn.py', 'watch_todos.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in [] if "watch_retro.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not [] and bool(wired))
     return kit.report("WATCH RETRO", bad)
 
 

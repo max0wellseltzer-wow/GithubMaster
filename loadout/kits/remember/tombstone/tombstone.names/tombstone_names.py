@@ -72,6 +72,25 @@ def selftest() -> int:
     bad += ["twice"] * (reply(ev("old/gone.py")) is not None)
     bad += ["name match missed"] * (reply(ev("src/gone.py")) is None)
     bad += ["cache wrong"] * (kit.load(top, STATE).get("head") != kit.git(top, "rev-parse", "HEAD").strip())
+    bad += ["a path outside the repo was judged"] * (reply({"cwd": str(top), "tool_input": {"file_path": "/etc/hostname"}}) is not None)
+    bad += ["a call with no path was judged"] * (reply({"cwd": str(top), "tool_input": {}}) is not None)
+    (top / "old").mkdir(exist_ok=True)
+    (top / "old" / "gone.py").write_text("again\n", encoding="utf-8")        # back, and deleted a second time: listed once
+    kit.git(top, "add", "old/gone.py")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "re-add gone")
+    kit.git(top, "rm", "-q", "old/gone.py")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "drop gone again")
+    found = [s for s in stones(top) if s["path"] == "old/gone.py"]
+    bad += [f"a file deleted twice is listed {len(found)} times, newest first"] * (
+        len(found) != 1 or found[0]["subject"] != "drop gone again")
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire tombstone_names.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "tombstone_names.py").is_file()
+            or "tombstone_names.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("TOMBSTONE NAMES", bad)
 
 

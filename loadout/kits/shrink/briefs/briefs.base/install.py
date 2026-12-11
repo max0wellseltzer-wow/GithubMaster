@@ -139,8 +139,23 @@ def selftest() -> int:
         len(settings_of(repo)[1]["hooks"]["SessionStart"]) != 1)
     bad += ["the part over the budget was not left out whole and named"] * ("B" * 400 in small or "big" not in small)
     bad += ["the parts under the budget were dropped with it"] * ("CARD stable" not in small or "PACKET two" not in small)
+    sys.path.insert(0, str(HERE))
+    import briefs  # noqa: E402
+    bad += ["a part's name is not its script, else its first word, else ?"] * (
+        briefs.name("python x/state_packet.py --a") != "state_packet" or briefs.name("echo hi") != "echo" or briefs.name("") != "?")
+    bad += ["the default budget is not 9000"] * (held["budget"] != 9000)
+    bad += ["only the matched part keeps a matcher"] * ([p.get("matcher") for p in held["parts"]] != ["", "compact", ""])
+    bad += ["a part no list names does not sit between stable and changing text"] * (
+        rank({"command": run("zzz")}) != (1, 0) or rank({"command": run("fractal")})[0] != 0 or rank({"command": run("state_packet")})[0] != 2)
+    shown = subprocess.run([sys.executable, "-S", "-B", str(hooks / SCRIPT), "show", str(repo)], capture_output=True, text=True,
+                           env={**__import__("os").environ, "CLAUDE_PROJECT_DIR": str(repo)}).stdout
+    bad += ["show did not list each part with its name and matcher"] * (
+        "--- fractal  matcher=*" not in shown or "--- after  matcher=compact" not in shown or "CARD stable" not in shown)
     back = undo(repo)
     starts = settings_of(repo)[1]["hooks"]["SessionStart"]
+    bad += ["--undo lost a matcher or gave one to a hook without"] * (
+        sorted(g.get("matcher", "") for g in starts) != ["", "", "", "compact"] or sum("matcher" in g for g in starts) != 1)
+    bad += ["--undo with nothing folded did not return 0"] * (undo(repo) != 0)
     bad += ["--undo did not put every folded hook back"] * (back != 4 or len(starts) != 4 or SCRIPT in json.dumps(starts)
                                                              or (repo / ".claude" / "briefs.json").exists())
     for item in bad:

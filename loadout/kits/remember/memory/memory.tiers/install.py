@@ -23,6 +23,7 @@ only; a tier over its budget fails `check` and is still loaded whole, with one l
 card's kill test (blind recall against the same memory loaded in one block), and any cache write saved; no bench row.
 Safe to run again: a --tier line already in the list is not added twice; the hook is not doubled.
 """
+from __future__ import annotations
 
 import json
 import sys

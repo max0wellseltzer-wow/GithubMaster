@@ -13,6 +13,7 @@ the receipt checker of receipt-cage marks a line true when its words all appear 
 experiment 12), and this does not. After a compaction the transcript's lines are checked too: state_packet skips the
 compaction's summary, so the maker gives them again as they were. One line in the context when every line stands.
 """
+from __future__ import annotations
 
 import os
 import difflib

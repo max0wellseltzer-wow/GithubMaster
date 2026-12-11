@@ -47,11 +47,14 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import hashlib
+import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import textwrap
 from pathlib import Path
 
@@ -81,11 +84,13 @@ def how_many(count: int) -> str:
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     """The pieces of a stack in order, each with its arguments. An included stack's pieces come first."""
     path = STACKS / (name + ".txt")
-    if not path.is_file() or name in inside:
+    if not re.fullmatch(r"[\w.+-]+", name) or not path.is_file() or name in inside:
         raise SystemExit(f"REFUSED: there is no stack named {name!r} in {STACKS}. The stacks: {', '.join(stacks_here())}.")
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
+            if words[0] != "stack" and (Path(words[0]).is_absolute() or ".." in Path(words[0].replace("\\", "/")).parts):
+                raise SystemExit(f"REFUSED: {path} names {words[0]!r}, a path outside loadout/. Nothing was installed.")
             out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(where(words[0]), words[1:])]
     return out
 
@@ -262,6 +267,21 @@ def main(argv: list | None = None, ask=None) -> int:
             print("\n".join(guide()))
         return 0
     repo = a.repo.resolve()
+    try:       # two applies at once on one repo would each write the record from what they read: one stack lost
+        import fcntl
+        lock = open(Path(tempfile.gettempdir()) / ("ghm-apply-" + hashlib.sha1(str(repo).encode()).hexdigest()), "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    except ImportError:
+        pass
+    for name in ("settings.json", "settings.local.json"):       # one that does not parse is refused here, not by a traceback mid-install
+        try:
+            held = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")) if (repo / ".claude" / name).is_file() else {}
+        except ValueError as error:
+            raise SystemExit(f"REFUSED: {repo / '.claude' / name} is not valid JSON ({error}); comments and trailing commas are not JSON. Nothing was installed.")
+        if not isinstance(held, dict):
+            raise SystemExit(f"REFUSED: {repo / '.claude' / name} is not a JSON object. Nothing was installed.")
+        if held.get("disableAllHooks") and not a.plan:
+            print(f"WARNING: {name} sets disableAllHooks: no hook installed here will run.")
     recorded, had_extra, had_without = chosen(repo)
     given = {piece_named(words[0]): words[1:] for words in map(shlex.split, a.extra) if words}
     extra = {**had_extra, **{piece: arguments for piece, arguments in given.items() if arguments or piece not in had_extra}}
@@ -300,9 +320,11 @@ def main(argv: list | None = None, ask=None) -> int:
             done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
                                   stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT, env=settings_merge.unsigned())
         except subprocess.TimeoutExpired:
+            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
             raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
                              f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
         if done.returncode:
+            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
             raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
                              "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
@@ -374,6 +396,46 @@ def selftest() -> int:
         except SystemExit as refusal:
             if "rtk.base" not in str(refusal):
                 problems.append("a misspelt piece was refused without the name it is near")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(said):
+        out, bad = Path(tmp) / "out", Path(tmp) / "bad"
+        for name, held in (("settings.json", "// c\n{}"), ("settings.local.json", ""), ("settings.json", "[1]")):
+            (bad / ".claude").mkdir(parents=True, exist_ok=True)
+            (bad / ".claude" / name).write_text(held, encoding="utf-8")
+            try:
+                main([str(bad), "lean"])
+                problems.append(f"a {name} holding {held!r} was installed over")
+            except SystemExit as refusal:
+                if "REFUSED" not in str(refusal) or (bad / "config").exists():
+                    problems.append(f"{name} holding {held!r} was not refused cleanly, or something was written")
+            (bad / ".claude" / name).unlink()
+        (bad / ".claude" / "settings.json").write_text("{}", encoding="utf-8")        # must-pass: valid, even BOM + CRLF
+        (bad / ".claude" / "settings.local.json").write_text('\ufeff{"disableAllHooks": true}\r\n', encoding="utf-8")
+        said.seek(0), said.truncate()
+        main([str(bad), "lean", "--plan"]), main([str(bad), "lean"])
+        if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
+            problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
+        out.mkdir(), (Path(tmp) / "link").mkdir(), (Path(tmp) / "link" / ".claude").symlink_to(out)
+        try:
+            main([str(Path(tmp) / "link"), "lean"])
+            problems.append("an install went through a .claude link out of the repo")
+        except SystemExit:
+            if any(out.iterdir()):
+                problems.append("an install wrote through a .claude link out of the repo")
+        for line in ("/etc", "../../x", "kits/../../x"):
+            (STACKS / "zz-selftest.txt").write_text(line + "\n", encoding="utf-8")
+            try:
+                read_stack("zz-selftest")
+                problems.append(f"a stack line {line!r} outside loadout/ was read")
+            except SystemExit:
+                pass
+            finally:
+                (STACKS / "zz-selftest.txt").unlink()
+        for name in ("../x", "/etc/x"):
+            try:
+                read_stack(name)
+                problems.append(f"a stack named {name!r} was read")
+            except SystemExit:
+                pass
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("APPLY " + ("FAILED" if problems else "OK"))

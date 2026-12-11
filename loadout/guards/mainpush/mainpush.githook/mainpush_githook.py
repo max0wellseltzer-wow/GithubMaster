@@ -49,7 +49,8 @@ def selftest() -> int:
     for text, want in ((f"refs/heads/x {'a' * 40} refs/heads/main {zero}", ["refs/heads/main"]),
                        (f"(delete) {zero} refs/heads/master {'a' * 40}", ["refs/heads/master"]),
                        (f"refs/heads/main {'a' * 40} refs/heads/feat {zero}", []),
-                       (f"refs/heads/x {'a' * 40} refs/heads/mainline {zero}", []), ("", []), ("junk", [])):
+                       (f"refs/heads/x {'a' * 40} refs/heads/mainline {zero}", []), ("", []),
+                       ("junk", []), (f"refs/heads/x {'a' * 40} refs/heads/main", ["refs/heads/main"])):
         bad += [f"read {text!r} as {githook_trunks(text)}"] * (githook_trunks(text) != want)
     with tempfile.TemporaryDirectory() as tmp:               # end to end: a real pre-push hook, a real push
         import importlib.util

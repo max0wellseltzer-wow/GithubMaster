@@ -96,7 +96,8 @@ def note_path(root: Path, session: str) -> Path:
 
 def rule_files(root: Path) -> list[str]:
     """Rule files on disk now (a deleted one still in git's index does not count)."""
-    return [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
+    every = {*files(root, "--cached", "--others"), *files(root, "--others", "--ignored")}     # CLAUDE.local.md is usually gitignored
+    return sorted(p for p in every if is_rule_file(p) and (root / p).is_file())
 
 
 # ------------------------------------------------------------------------------------- protected files
@@ -278,6 +279,10 @@ def selftest() -> int:
         stop = hook({}, "--stop")
         bad += [f"a rule file made mid-session was not reported at Stop: {stop.returncode} {stop.stderr[:200]}"] * (
             stop.returncode != 2 or "AGENTS.md" not in stop.stderr)
+        (repo / ".gitignore").write_text("CLAUDE.local.md\n", encoding="utf-8")
+        hook({}, "--start")
+        (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
+        bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
     finally:
         import shutil
         shutil.rmtree(repo, ignore_errors=True)

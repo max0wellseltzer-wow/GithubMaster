@@ -12,6 +12,7 @@ MATCH or more is given that recipe (under 900 bytes), so the session goes straig
 instead of searching for them. A recipe is a lead, never an order: it says so. One recipe per prompt is kept,
 the newest; at most KEEP in all. Standard library only; nothing is written in the tree.
 """
+from __future__ import annotations
 
 import json
 import re

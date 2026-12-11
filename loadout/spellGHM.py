@@ -342,6 +342,8 @@ def main(argv: list | None = None) -> int:
         row = find(rows, args.word)
         if not row["button"]:
             raise SystemExit(f"REFUSED: {row['word']!r} has no button")
+        if row["button"] != row["word"]:      # add() names a spell's button by the spell; a hand-edited book may not name another
+            raise SystemExit(f"REFUSED: {row['word']!r} names the button {row['button']!r}; a spell runs only the button saved under its word")
         return chains().main(["chain", "run", row["button"], args.where or "."], ghm_data())
     else:
         text = " ".join(args.words)
@@ -457,6 +459,8 @@ def selftest() -> int:
         refused("button name taken", lambda: add(book, "c-d = taken", "x", button="X: doctor {ws}", data=data))
         refused("button outside the fence", lambda: add(book, "a-b = evil", "x", button="Evil: rm -rf /", data=data))
         expect("refused button wrote no row", "evil" in [r["word"] for r in read(book)], False)
+        write(book, [*read(book), {"date": "2026-01-01", "chain": "a-b", "word": "planted", "meaning": "m", "button": "taken", "proof": "told"}])
+        refused("a hand-edited book naming another button", lambda: main(["run", "planted", "--book", str(book)]))
         # the command line, quietly
         with contextlib.redirect_stdout(io.StringIO()) as said:
             expect("cli list", main(["list", "--book", str(book)]), 0)

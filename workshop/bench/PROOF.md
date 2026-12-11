@@ -1,0 +1,110 @@
+# PROOF: what has been tested, how, what it found, and what is still open
+
+Read this before testing anything in GithubMaster: it says what is already proven, so a session buys only the
+proof that is missing. Kept by hand, newest round first. Each line names the command that re-runs it.
+Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
+and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
+
+## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
+
+Asked by Max: "measure, prove, play with and use everything that has not been THOROUGHLY tested", then "poke real
+holes and fix them", "88 more aspects at least", and judge pieces over the LONG term.
+
+### Where things stood before
+`receiptsGHM.py`: of 240 pieces, 145 never run by the bench, 90 "no receipt yet", 3 RECEIPT, 2 COSTS.
+73 pieces were in no stack and no preset. LIVE.md had 21 cases.
+
+### 1. Every never-run piece, proven and played with (all 145)
+How: per piece, its own `--selftest`; `mutantsGHM.py <piece>` (bugs the selftest misses); a real-session case in
+`workshop/bench/livecases/<group>.py` (loaded by `liveGHM.py`); run on haiku.
+- `python -B workshop/bench/liveGHM.py all --model haiku` -> **165 of 165 fired, $0.50** (LIVE.md).
+- Most selftests never ran their own install.py: a no-op install passed. ~60 selftests now install into a sandbox
+  and check the hook is copied and wired; many more boundary asserts. Mutation survivors left are mostly
+  equivalent or sys.path bootstrap lines.
+- Bugs found by running pieces for real (all fixed, each with a selftest line that fails without the fix):
+  | piece | bug |
+  |---|---|
+  | conflict.markers, logs.append, golden.snap, ledger.cite | installer only added a line to config/checks.txt and never wired the gate: the check never ran (in the `safe` stack, not at all). Now installs through gate.base. |
+  | loop.repeat | fingerprint included Bash `description`, which varies per call: a repeated command was never counted, the guard never fired in a real session. |
+  | recipe.bash | `echo x > file` dropped from a replayed recipe (treated as read-only). |
+  | goal.word | a crash inside `--selftest` exited 0. |
+  | layout guard (layout.project / seed) | a `ghm new project` given a preset failed its own stray-file check on the files the preset installs (.claude/agents, bin, preset.*, rules, skills, state). |
+  | benchGHM `--incidents` | a line naming C:/GithubMaster crashed on any other PC; a Write given as a relative path was read as not-tried. |
+  | liveGHM | budget.price's case depended on past session cost; steps now take `env` and pin the threshold. |
+- Pieces that only work in one place (know before stacking): ledger.armer/control/refs work only inside a
+  GithubMaster checkout; json.skeleton helps only on outputs ~8-16 KB (Claude Code persists bigger ones to file
+  first); cache.price cannot be driven headless (slash commands never reach UserPromptSubmit in `claude -p`);
+  watch.state is inert unless settings name slow_background.py; skills.base needs a skill library path.
+- Tools nothing tells a session about (on-demand scripts with no hook or rule line): watch.age/authors/churn/
+  retro/reverts/rhythm/timeline, chaos.env, twice.diff, mutate.flip, guide.why, index.hash, index.chunk.
+
+### 2. The whole surface, used for real
+- `ghm plan/apply/track/doctor/clinic/chain run morning/api plan/uninstall` on a throwaway: all work. Clinic
+  found `save_ladder.py` (breath.ladder, under EVERY stack) at 272 ms per Bash call, 390 ms per prompt.
+- `ghm api` all 8 names answer JSON (`api plan` with no args prints argparse text before its JSON error).
+- `ghm compile`, `console`, `brief`, `run lab --list`, `run flow check` (6 workflows, 0 errors): work.
+  `ghm spell` needs `--meaning`, which `ghm help` does not say.
+- Lab: every stack applied to a fresh `ghm new project` -> 24 of 25 hold (`deck` refuses: no deck program).
+- apps/ui: `node apps/ui/test/buttons.test.js` -> 42 checks OK (drives a real `ghm serve`).
+- apps/desktop: `cargo check` and `cargo test` pass on Linux once the GTK/WebKit dev libraries are installed
+  (`apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev`). It has 0 Rust tests.
+  apps/vscode holds only a README: there is no extension code.
+- Incidents (`benchGHM.py --incidents`) on Linux: 15 of 18 held; the 3 open are PowerShell lines (no pwsh here).
+  INCIDENTS.md is left as Max's Windows run, the only place PowerShell can be judged.
+- `benchGHM.py --hindsight` on this container's 271 transcripts: trim.pointer would have kept out 16.5% of shell
+  and Read bytes; reads.once 0% (short test sessions: no long-term verdict).
+- All 25 bench tools' `--selftest`: OK.
+
+### 3. Long-term measurement (Max: "maybe they saved tokens and quality in the long term")
+reads.once and reads.fence were called COSTS by receiptsGHM. That verdict rests on ONE short sheet (wide-four,
+opus, 3 runs a side, equal quality 3/3 both ways) and a preset that changed since. They were NOT removed. A long
+series is measuring them: long-cloud (10 phases, compaction), sonnet, 5 runs an arm, arms `lean-deep`,
+`lean-deep~reads.once`, `lean-deep~reads.fence`. About 34 min and ~$1 a run. Resume after any restart with:
+`python -B workshop/bench/seriesGHM.py --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --arm lean-deep --arm lean-deep~reads.once --arm lean-deep~reads.fence --runs 5 --since 2026-12-11T03:13 --model sonnet`
+Grade: the same with `--grade`. Rule: a piece is taken out only on long-sheet evidence.
+
+### 4. Holes poked and fixed
+Ten helpers each attacked one area (about 12 aspects each, ~190 attempts on the guards), proved every hole on a
+throwaway before fixing it, and kept the fix small: no new files, no new options except `check_gate.py --guard`.
+Every changed file's selftest passes normally and on the hostile machine (ASCII locale, CRLF, broken signing,
+TMPDIR with a space or a symlink); every new selftest case was seen to FAIL on the old code where it says so.
+| area | holes | fixed | the worst one, now closed | lines +/- |
+|---|---|---|---|---|
+| git | 9 | 8 | `git commit --no-verify`, `-anm`, `-c core.hooksPath=`, `GIT_CONFIG_*`, `commit-tree` all skipped the commit gate: gate.base `--commits` now adds a PreToolUse `check_gate.py --guard`. mainpush.refuse missed `--mir`, `--repo=`, glob refspecs, `-c remote.*.push`, `@`, git.exe, rtk | +158/-15 |
+| limits | 12 | 12 | paidfuse missed newline-`do`, `for ((`, `npm x`, an upper-case API host (trimmed to +10/-5 by Max's call; scripts and python loops stay unseen, as its docs say). bigwrite, loop.repeat, breaker, cut.ask, claims.tests, hookkit `xargs -a` | ~+120 |
+| privacy | 9 | 9 | recall.again cached prompts in a shared temp dir; sessions.sqlite world-readable; scratch outputs not ignored | ~+175 |
+| files | 13 | 12 | config/checks.txt editable from Bash (`sed -i`, `tee`, `>>`); `bash -c 'touch X'` past the layout; NotebookEdit ignored; 9 real key shapes missed by secrets.write; `-diff` files never scanned by secrets.githook; `print(os.environ['ANTHROPIC_API_KEY'])` past envdump | +108/-31 |
+| apply | 6 | 5 | a cloned repo's config/stack.txt could make `ghm apply` run an install.py from inside the repo (code execution); a symlinked `.claude` wrote outside the repo; 4 parallel applies kept 1 stack; broken settings.json gave a traceback | +84/-1 |
+| serve | 3 | 3 | a 200 MB POST read whole into memory; a stalled body held a thread forever; a non-ASCII token killed the handler | +55/-3 |
+| chains | 7 | 7 | the console sent `update the docs please` to a real `ghm update`; a planted chains.txt `--owner` rewrote the owner; `compile --save` replaced a button silently; `run --all` hid vanished workspaces | +35/-6 |
+| ops | 5 | 4 | doctor said ALIVE with a hook running `pythonn` or a hook file that does not parse; 100k `[` crashed every clinician; `ghm update` reset hand-edited hooks with no backup (now zipped); `shell-integration bogus` installed | +37/-1 |
+| bench | 6 | 5 | 8 live cases whose "want" appeared without the piece (always FIRED); mutants said "no survivors" after a 25-site sample; a STALE rent row decided COSTS; zero-cost yield crashed | +22/-13 |
+| platform | 2 | 2 | 64 files with `X | None` annotations crash on Python 3.9 (16 are plugin hooks that would silently not run): `from __future__ import annotations` | +65/-1 |
+| hooks | | | (round still running) | |
+
+Still open, each needs Max (bigger than a small fix):
+- Install is unpinned: `curl|sh` of uv and rtk, `irm|iex`, GHM_SOURCE at HEAD, no checksum (install.sh, install.ps1, `ready --install-tools`).
+- `ghm uninstall` deletes a user's own deny rule when GHM adds the same one (record at apply, or keep identical rules).
+- Exam copies keep the old commits, so `git show HEAD~1:<hidden test>` can read a hidden answer key (plain-.git branch of benchGHM).
+- Every text guard is passed by variables, `$(...)`, `python -c`, and two separate commands; `gh api` can move main without `git push`.
+- `cp -t`, `mv -t`, `curl --output=` still make files outside the layout; quote-blind splitting over-blocks `git commit -m "a; touch X"`.
+- doctor still says ALIVE when settings.local.json has `disableAllHooks: true` (apply now warns).
+- A changing chain button (`update`, `ready --install-tools`) runs from `ghm chain run` without `--yes`.
+
+### 5. Offshoots built WITH GithubMaster (private repos, max0wellseltzer-wow/)
+Each made by `ghm new project`, given a preset (lean-long / lean-deep), and written by headless sonnet sessions
+running under GithubMaster's hooks; gates green.
+| repo | what | how it helps GithubMaster |
+|---|---|---|
+| proofmap | every piece's proof ladder (selftest, mutants, live, bench short, bench LONG, stacked, used) and `next --budget`: the cheapest proof to buy, with its command | answers "what is not tested" at any time |
+| longhaul | what pieces save or cost over weeks of REAL transcripts, by length bucket, with bootstrap intervals and TOO FEW | the long-term judge the bench cannot be |
+| wirelint | pieces that install fine but never run: a check with no gate (W1), dangling hooks (W2), silent tools (W3), selftests that skip install (W4), orphans (W5) | catches the conflict.markers class of bug before a session depends on it |
+Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
+commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
+
+### Open (for the next session)
+- Finish and grade the reads.once / reads.fence long series (section 3).
+- Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
+- breath.ladder: 272 ms per Bash call under every stack; and its hold deadlocks headless sessions.
+- `ghm api plan` usage text before JSON.
+- apps/vscode has no code; apps/desktop has no tests.

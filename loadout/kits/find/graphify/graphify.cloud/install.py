@@ -143,6 +143,45 @@ def selftest() -> int:
         ran = slow / "ran"                                    # no time left: the build is not started at all
         assert build(slow, [py, "-c", f"open({str(ran)!r}, 'w').close(); import time; time.sleep(5)"], 0).startswith("LEFT")
         assert not ran.exists(), "with its time used up, a build was started and killed (a half-made graphify-out/)"
+        # what the line says, what is kept, and what a build reports
+        assert any("tracked .mcp.json is left as it is" in line for line in install(one, py, home)), "a tracked .mcp.json was not said to be left"
+        assert not any(".mcp.json" in line for line in install(many, py, home)), "an untracked .mcp.json was claimed"
+        assert tracked(one, ".mcp.json") is True and tracked(one, "nothing.json") is False
+        conf = home / ".claude.json"
+        data = json.loads(conf.read_text())
+        data["theme"], data["projects"]["/elsewhere"] = "dark", {"mcpServers": {"x": {}}}
+        conf.write_text(json.dumps(data))
+        install(one, py, home)
+        after = json.loads(conf.read_text())
+        assert after["theme"] == "dark" and after["projects"]["/elsewhere"] == {"mcpServers": {"x": {}}}, "the owner's own settings were lost"
+        assert "\n  " in conf.read_text() and not conf.with_suffix(".graphify-tmp").exists(), "the file was not written whole and indented"
+        nest = t / "nest"                                     # a repo with no file of its own, holding repos: one server each
+        (nest / "inner").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(nest)])
+        subprocess.run(["git", "init", "-q", str(nest / "inner")])
+        assert repos_in(nest) == [nest / "inner"], repos_in(nest)
+        assert repos_in(one) == [one], repos_in(one)
+        done = t / "done"                                     # a graph already there is kept; one made is built; none made is FAILED
+        (done / ".git" / "info").mkdir(parents=True)
+        (done / "graphify-out").mkdir()
+        (done / "graphify-out" / "graph.json").write_text("{}")
+        assert build(done, [py, "-c", "1"], 5) == "kept"
+        (done / "graphify-out" / "graph.json").unlink()
+        made = [py, "-c", "import pathlib;pathlib.Path('graphify-out/graph.json').write_text('{}')"]
+        assert build(done, made, 5) == "built"
+        assert (done / ".git" / "info" / "exclude").read_text().count("graphify-out/") == 1, "graphify-out/ was not hidden from git once"
+        (done / "graphify-out" / "graph.json").unlink()
+        build(done, [py, "-c", "1"], 5)
+        assert (done / ".git" / "info" / "exclude").read_text().count("graphify-out/") == 1, "graphify-out/ was hidden twice"
+        assert build(done, [py, "-c", "import sys;sys.exit(3)"], 5) == "FAILED (exit 3)"
+        assert build(done, [py, "-c", "1"], -1).startswith("LEFT"), "a build with no time left was started"
+        bare = t / "bare"                                     # no repo and none inside: refused, and the config not touched
+        bare.mkdir()
+        try:
+            install(bare, py, home)
+            raise AssertionError("a folder with no repo was installed")
+        except SystemExit as stop:
+            assert "REFUSED" in str(stop)
     print("selftest ok")
     return 0
 

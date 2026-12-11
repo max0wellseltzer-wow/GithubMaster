@@ -37,7 +37,7 @@ import hookkit as kit  # noqa: E402
 TEXT_TOOLS = {"echo", "printf", "grep", "rg", "ag", "cat", "less", "more", "head", "tail", "sed", "awk", "git", "find", "ls",
               "wc", "diff", "jq", "tee"}            # they show or search the address; they do not call it
 RUNNERS = {"npx", "bunx", "pnpx"}                     # npx claude -p: the runner starts claude
-RUN2 = {("pnpm", "dlx"), ("pnpm", "exec"), ("yarn", "dlx"), ("yarn", "exec"), ("npm", "exec"), ("bun", "x")}
+RUN2 = {("pnpm", "dlx"), ("pnpm", "exec"), ("yarn", "dlx"), ("yarn", "exec"), ("npm", "exec"), ("npm", "x"), ("bun", "x")}
 CODE_PKG = re.compile(r"@anthropic-ai/claude-code(?:@[\w.\-]+)?")
 SCRIPTS = {"node", "deno", "bun", "ruby", "perl", "php"}   # their code is read as text; python's with ast
 SPAWN = re.compile(r"""\b(?:system|popen|run|call|check_call|check_output|Popen|spawn\w*|exec\w*)\s*\(\s*(?:"""
@@ -54,7 +54,8 @@ NET_CALL = re.compile(r"\bfetch\s*\(|\bhttps?\.(?:request|get)\b|\baxios\b|\bgot
                       r"|\bcurl_\w+\s*\(|file_get_contents\s*\(|URI\.open|open-uri|Faraday|HTTParty|new\s+Anthropic\b")
 TEXT_CALLS = {"write", "writelines", "write_text", "replace", "print", "find", "rfind", "index", "count", "startswith",
               "endswith", "split", "sub", "subn", "search", "match", "format", "join", "append", "add"}
-LOOP = re.compile(r"(?:^|[\s;&|])(?:for|while|until)\s[^\n]*?\bdo\b|\bForEach-Object\b|\bforeach\s*\(|\bxargs\b")
+LOOP = re.compile(r"(?:^|[\s;&|])(?:for|while|until)\s[^\n]*?\bdo\b|(?:^|[\s;&|])(?:for|while|until)\s[^\n]*\n\s*do\b"
+                  r"|(?:^|[\s;&|])for\s*\(\(|\bForEach-Object\b|\bforeach\s*\(|\bxargs\b")
 
 
 def base(name: str) -> str:
@@ -122,7 +123,7 @@ def python_paid(code: str) -> bool:
                 return (f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")) in TEXT_CALLS
         return False
 
-    if imported & NET and any("api.anthropic.com" in (text(n) or "") and not as_text(n) for n in ast.walk(tree)):
+    if imported & NET and any("api.anthropic.com" in (text(n) or "").lower() and not as_text(n) for n in ast.walk(tree)):
         return True
     if "anthropic" in imported and any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                                        and any(isinstance(a, ast.Attribute) and a.attr in ("messages", "completions")
@@ -154,7 +155,7 @@ def program_paid(argv: list, code: str) -> bool:
     name = re.sub(r"[\d.]+$", "", base(argv[0]).lower())
     if name in ("python", "py", "pypy"):
         return python_paid(code)
-    return name in SCRIPTS and ("api.anthropic.com" in code and bool(NET_CALL.search(code)) or bool(SPAWN.search(code)))
+    return name in SCRIPTS and ("api.anthropic.com" in code.lower() and bool(NET_CALL.search(code)) or bool(SPAWN.search(code)))
 
 
 def paid(command: str) -> bool:
@@ -171,7 +172,7 @@ def paid(command: str) -> bool:
             return True                                  # python -c "os.system('claude -p x')"
         if claude_words(run):
             return True
-        if base(run[0]).lower() in NET_TOOLS and any("api.anthropic.com" in a for a in run[1:]):
+        if base(run[0]).lower() in NET_TOOLS and any("api.anthropic.com" in a.lower() for a in run[1:]):
             return True                                  # curl, wget, ssh host curl https://api.anthropic.com
     return any(program_paid(argv, text) for argv, text in kit.fed(command))   # a program fed to python or node
 
@@ -240,6 +241,10 @@ def selftest() -> int:
     bad += ["the count is not said"] * ("number 3" not in str(got))
     bad += ["a loop of paid calls let through"] * (ask('for f in *.md; do claude -p "sum $f"; done') is None)
     bad += ["xargs of paid calls let through"] * (ask("ls *.md | xargs -I{} claude -p 'sum {}'") is None)
+    bad += ["a loop shape of paid calls let through"] * any(ask(c) is None for c in (
+        "for f in *.md\ndo claude -p x; done", "for ((i=0;i<9;i++)); do claude -p x; done"))
+    bad += ["npm x or an upper-case API host let through"] * any(ask(c, two, 3) is None for c in (
+        "npm x -- claude -p x", "curl -s https://API.Anthropic.com/v1/messages"))
     bad += ["api call at the fuse let through"] * (ask("curl -s https://api.anthropic.com/v1/messages -d @q.json", two, 3) is None)
     bad += ["fuse not reset when the person spoke"] * (ask('claude -p "x"', two + [say("go on")], 3) is not None)
     results = [{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "ok"}]}}]

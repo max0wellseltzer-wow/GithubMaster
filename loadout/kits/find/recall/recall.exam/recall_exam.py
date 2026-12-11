@@ -33,16 +33,38 @@ def judge(arm: str, other: str, extra: list[str], here: Path) -> int:
 
 
 def selftest() -> int:
+    import contextlib
+    import io
     tmp, bad = Path(tempfile.mkdtemp()), []
-    bad += ["ran with no bench"] * (judge("a", "b", [], tmp) != 2)
+    with contextlib.redirect_stdout(io.StringIO()):
+        bad += ["ran with no bench"] * (judge("a", "b", [], tmp) != 2)
     (tmp / "workshop" / "bench").mkdir(parents=True)
     stub = tmp / "workshop" / "bench" / "benchGHM.py"
     for words, want in (("TIE 0 of 0", 0), ("WIN 5 to 0", 0), ("no rows for arm a", 1)):
         stub.write_text(f"print({words!r})\n")
-        got = judge("a", "b", [], tmp)
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = judge("a", "b", [], tmp)
         bad += [f"{words!r} gave exit {got}, wanted {want}"] * (got != want)
     stub.write_text("import sys\nprint('TIE' if sys.argv[-2:] == ['--model', 'm'] else 'bad')\n")
-    bad += ["--model not passed on"] * (judge("a", "b", ["--model", "m"], tmp) != 0)
+    with contextlib.redirect_stdout(io.StringIO()):
+        bad += ["--model not passed on"] * (judge("a", "b", ["--model", "m"], tmp) != 0)
+
+    def said(code: str) -> tuple[int, str]:
+        stub.write_text(code)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            got = judge("a", "b", [], tmp)
+        return got, out.getvalue()
+    got, text = said("import sys\nprint(' '.join(sys.argv[1:]))\nprint('TIE', file=sys.stderr)\n")
+    bad += [f"the bench was not called as `--paired a b`: {text!r}"] * ("--paired a b" not in text or "TIE" in text)
+    got, text = said("import sys\nsys.stderr.write('x' * 400 + 'END')\n")
+    bad += [f"with nothing on stdout, stderr's last 300 characters were not printed: {len(text)}"] * (len(text.strip()) != 300 or not text.strip().endswith("END"))
+    bad += ["a bench that printed nothing gave exit 0"] * (got != 1)
+    stub.unlink()
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        judge("a", "b", [], Path(tempfile.mkdtemp()))
+    bad += ["the refusal was not printed"] * ("REFUSED" not in out.getvalue())
     print("\n".join("  " + b for b in bad))
     print("RECALL EXAM FAILED" if bad else "RECALL EXAM OK")
     return 1 if bad else 0

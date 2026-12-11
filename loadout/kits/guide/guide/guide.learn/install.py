@@ -46,11 +46,28 @@ def install(repo: Path) -> Path:
     return target
 
 
+def refuses_without_page() -> str:
+    """What install says when the page is missing: it must stop with a REFUSED line and write nothing."""
+    import tempfile
+    global PAGE
+    real, repo = PAGE, Path(tempfile.mkdtemp())
+    PAGE = HERE / "no-such-page.md"
+    try:
+        install(repo)
+        return "it installed without a page"
+    except SystemExit as stop:
+        return "" if "REFUSED" in str(stop) and not list(repo.rglob("*.md")) else f"wrong stop: {stop}"
+    finally:
+        PAGE = real
+
+
 def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     install(repo)
     target = install(repo)                               # twice: one skill, the same bytes
+    stopped = refuses_without_page()
+    bad += [stopped] * bool(stopped)
     made = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
     bad += [f"it wrote more than its one file: {made}"] * (made != [".claude/skills/learn/SKILL.md"])
     bad += ["the copy is not this piece's page"] * (target.read_bytes() != PAGE.read_bytes())

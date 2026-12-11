@@ -29,6 +29,7 @@ since the change is cheaper made once at a session's end than spread across seve
 nearest: cache.lint (start hooks that change between starts) and cache.keep (a model switch); delta: an edit by
 the session itself. Cost: one Python start per Edit/Write/Bash call, no text unless it asks. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

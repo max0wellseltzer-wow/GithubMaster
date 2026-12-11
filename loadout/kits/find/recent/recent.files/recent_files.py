@@ -64,6 +64,16 @@ def selftest() -> int:
     bad += ["pkg/b.py missing"] * ("pkg/b.py" not in text)
     empty = Path(__import__("tempfile").mkdtemp())
     bad += ["spoke in empty folder"] * (reply({"cwd": str(empty)}) is not None)
+    # the age words at their edges, and six files shown, no more
+    for secs, want in ((59, "just now"), (60, "1min ago"), (3599, "59min ago"), (3600, "1h ago"), (86399, "23h ago"), (86400, "1d ago")):
+        bad += [f"ago({secs}) is {ago(secs)!r}, not {want!r}"] * (ago(secs) != want)
+    many = kit.sandbox()
+    for n in range(9):
+        (many / f"f{n}.txt").write_text("x\n", encoding="utf-8")
+        os.utime(many / f"f{n}.txt", (time.time() - 100 * n,) * 2)
+    shown = reply({"cwd": str(many)})["hookSpecificOutput"]["additionalContext"].splitlines()[1:]
+    bad += [f"{len(shown)} files shown, not 6"] * (len(shown) != 6)
+    bad += ["the newest file was not first"] * (not shown[0].endswith("f0.txt"))
     return kit.report("RECENT FILES", bad)
 
 

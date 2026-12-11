@@ -95,6 +95,21 @@ def selftest() -> int:
     path.write_text("\n".join([says(t0), tool(t0 + 100), says(t0 + 700)]), encoding="utf-8")
     bad += ["nudged right after the session spoke"] * (reply({**ev, "session_id": "t"}, t0 + 760) is not None)
     bad += ["no transcript spoke"] * (reply({"cwd": str(top)}) is not None)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_silence.py', 'hookkit.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in ['PostToolUse'] if "watch_silence.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not ['PostToolUse'] and bool(wired))
     return kit.report("WATCH.SILENCE", bad)
 
 

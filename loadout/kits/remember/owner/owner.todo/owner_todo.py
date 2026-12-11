@@ -145,6 +145,12 @@ def selftest() -> int:
     got = str(start("s2"))
     bad += ["session start did not show the open items"] * ("waiting on the owner" not in got or "merge #109" not in got)
     bad += ["session start shown twice to one session"] * (start("s2") is not None)
+    bad += ["a second session was not shown the items"] * (start("s4") is None)
+    lone, top2 = kit.sandbox() / "one.jsonl", None
+    lone.write_text(entry("assistant", [{"type": "text", "text": "👉 YOU: only line"}]), encoding="utf-8")   # its first byte is read
+    reply({"cwd": str(lone.parent), "transcript_path": str(lone), "hook_event_name": "Stop", "session_id": "s9"})
+    bad += ["the first byte of a short transcript was skipped"] * (
+        [i["text"] for i in kit.load(lone.parent, STATE).get("items", [])] != ["👉 YOU: only line"])
     say = lambda text: reply({**ev, "hook_event_name": "UserPromptSubmit", "prompt": text})  # noqa: E731
     bad += ["'what do I do' not answered"] * ("1. 👉 **YOU:** merge #109" not in str(say("ok so what do I do now?")))
     bad += ["'todo?' not answered"] * ("make 4 repos" not in str(say("todo?")))
@@ -155,6 +161,14 @@ def selftest() -> int:
     bad += ["empty list not said"] * ("nothing is waiting" not in str(say("what's left for me")))
     bad += ["session start spoke with nothing open"] * (start("s3") is not None)
     bad += ["no transcript raised"] * (reply({"cwd": str(top), "hook_event_name": "Stop"}) is not None)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire owner_todo.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "owner_todo.py").is_file()
+            or "owner_todo.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("OWNER.TODO", bad)
 
 

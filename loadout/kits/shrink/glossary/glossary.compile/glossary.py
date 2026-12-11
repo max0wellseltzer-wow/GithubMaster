@@ -43,6 +43,7 @@ so). Nothing leaves the PC; no tokens are spent but the glossary's own (KEEP ter
 Limits: a code the session misreads is a wrong path in a command, which fails loudly, not silently. The glossary is
 from past outputs, so a repo's first sessions have none. A term only one session ever printed is never in it.
 """
+from __future__ import annotations
 
 import json
 import os

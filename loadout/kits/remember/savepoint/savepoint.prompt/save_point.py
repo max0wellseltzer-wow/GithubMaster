@@ -20,6 +20,7 @@ back every file the savepoint had; a file made since is left where it is and nam
 One `git add` into the side index per prompt (git re-hashes only files whose size or time changed); no tokens ever.
 Needs a git repo; outside one it does nothing. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

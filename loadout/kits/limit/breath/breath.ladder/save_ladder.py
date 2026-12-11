@@ -270,14 +270,20 @@ def selftest() -> int:
         (top / f"f{i}.txt").write_text("x\n", encoding="utf-8")
     said = stop()
     bad += ["9 files: no commit nudge at Stop"] * (not said or "commit: 9 files" not in said.get("systemMessage", ""))
+    bad += ["Stop turns not counted (clean Stop plus this one = 2)"] * ("2 turns since" not in str(said))
     said = prompt()
     bad += ["Claude not told at the next prompt"] * (not said or "commit: 9 files" not in str(said))
+    bad += ["a prompt counted as a turn"] * ("2 turns since" not in str(said))
     bad += ["prompt repeated it too soon"] * bool(prompt())
     bad += ["soft line refused a new file"] * bool(write("new.txt"))
-    for i in range(9, 26):
+    for i in range(9, 24):
         (top / f"f{i}.txt").write_text("x\n", encoding="utf-8")
+    bad += ["24 files: held below the hard line"] * bool((stop() or {}).get("decision"))
+    (top / "f24.txt").write_text("x\n", encoding="utf-8")
     said = stop()
-    bad += ["26 files: Stop not held"] * (not said or said.get("decision") != "block")
+    bad += ["25 files: Stop not held"] * (not said or said.get("decision") != "block")
+    bad += ["Stop held twice for one HEAD"] * bool((stop() or {}).get("decision"))
+    (top / "f25.txt").write_text("x\n", encoding="utf-8")
     bad += ["Stop held twice in a row"] * bool((stop(stop_hook_active=True) or {}).get("decision"))
     bad += ["hard line let a new file through"] * (not write("new.txt"))
     bad += ["hard line refused editing a changed file"] * bool(write("f3.txt"))
@@ -347,6 +353,12 @@ def selftest() -> int:
     first = reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"})
     bad += ["no git: not told"] * (not first or "git init" not in first.get("systemMessage", ""))
     bad += ["no git: told twice in a day"] * bool(reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"}))
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        code = status(top)
+    bad += [f"--status said nothing of the rungs (exit {code})"] * (code != 1 or "files" not in said.getvalue())
     for path in (top, remote, plain):
         shutil.rmtree(path, ignore_errors=True)
     return kit.report("SAVE LADDER", bad)

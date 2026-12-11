@@ -23,6 +23,7 @@ that has no outline and no byte map (one minified line, a JSON blob, a .log, any
 with no map: read a part with offset and limit, or Grep it. A binary file (a NUL in its first 4 KB) passes.
 A relative file_path is read from the event's cwd.
 """
+from __future__ import annotations
 
 import ast
 import json

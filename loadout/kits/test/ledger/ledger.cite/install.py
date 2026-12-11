@@ -23,6 +23,7 @@ against bare or not bench numbers at all, and this form cannot tag them; the car
 row" holds only for a row's own fields. Untagged numbers are never refused.
 Measured: not measured on the bench (it changes no session). Safe to run again.
 """
+from __future__ import annotations
 
 import json
 import sys
@@ -46,10 +47,16 @@ def install(repo: Path, usage: list[str] | None = None) -> list[str]:
     dest = repo / ".claude" / "hooks" / "cite_check.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "cite_check.py").read_bytes())
-    return settings_merge.check(repo, [COMMAND + "".join(f' --usage "{u}"' for u in usage or [])], "ledger.cite")
+    line = COMMAND + "".join(f' --usage "{u}"' for u in usage or [])
+    listed = repo / "config" / "checks.txt"
+    new = line not in (listed.read_text(encoding="utf-8") if listed.is_file() else "")
+    # through the gate's own install: a line in the list alone never runs, nothing at session end reads it (live, 2026-12-11)
+    settings_merge.piece(settings_merge.find_piece("gate.base") / "install.py").install(repo, [line], by="ledger.cite")
+    return [line] * new
 
 
 def selftest() -> int:
+    import subprocess
     import tempfile
     import cite_check as cite
     bad, repo = [], Path(tempfile.mkdtemp())
@@ -57,6 +64,8 @@ def selftest() -> int:
     install(repo)
     bad += ["the check line is missing or written twice"] * (
         (repo / "config" / "checks.txt").read_text(encoding="utf-8").count(COMMAND) != 1)
+    bad += ["the gate is not wired: the check line would never run at session end"] * (
+        "check_gate.py" not in (repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
     keyed = {(ROW["t"], ROW["arm"]): [ROW]}
     tags = cite.suggest(LINE, keyed)
     tagged = LINE
@@ -82,6 +91,29 @@ def selftest() -> int:
         read != {**keyed, (ROW["t"], ROW["arm"] + "#2"): [resumed]})
     shared = {**keyed, ("2026-11-24T00:00:00", "other"): [{**ROW, "t": "2026-11-24T00:00:00", "arm": "other"}]}
     bad += ["--suggest tagged a number two rows hold"] * bool(cite.suggest("48,654 tokens", shared))
+    again = install(repo)
+    bad += [f"install again added {again}"] * bool(again)
+    bad += ["the first install did not say it added the one check line"] * (install(Path(tempfile.mkdtemp())) != [COMMAND])
+    bad += ["install did not copy cite_check.py as it is"] * (
+        not (repo / ".claude" / "hooks" / "cite_check.py").is_file() or (repo / ".claude" / "hooks" / "cite_check.py").read_bytes() != (HERE / "cite_check.py").read_bytes())
+    run = lambda *w: subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "cite_check.py"), *w], cwd=repo, capture_output=True, text=True, timeout=60)  # noqa: E731
+    (repo / "workshop" / "bench").mkdir(parents=True)
+    (repo / "workshop" / "bench" / "usage.txt").write_text(json.dumps(ROW) + "\n", encoding="utf-8")   # the default usage file
+    tag = "{row 2026-11-24T07:26:37 race-denytools cost_list_usd}"
+    (repo / "ok.md").write_text(f"first\n0.356 {tag} dollars\n", encoding="utf-8")
+    (repo / "wrong.md").write_text(f"first\nsecond\n0.999 {tag} dollars\n", encoding="utf-8")
+    good, bogus = run("ok.md"), run("wrong.md")
+    bad += [f"a right tag on the default usage file: {good.returncode} {good.stdout!r}"] * (good.returncode != 0 or good.stdout.strip() != "CITE OK (1 files; every tagged number is its row's)")
+    bad += [f"a wrong tag: {bogus.returncode} {bogus.stdout!r}"] * (bogus.returncode != 1 or not bogus.stdout.startswith("wrong.md line 3: 0.999 is not 2026-11-24T07:26:37 race-denytools cost_list_usd, which is 0.35585"))
+    (repo / "page.md").write_text("The run cost 48,654 tokens and 5 turns.\n", encoding="utf-8")
+    sug = run("--suggest", "page.md")
+    bad += [f"--suggest: {sug.stdout!r}"] * (sug.returncode != 0 or sug.stdout.strip() != "line 1: 48,654 {row 2026-11-24T07:26:37 race-denytools cache_write}")
+    (repo / "plain.md").write_text("nothing to tag here, only 7 and 12.\n", encoding="utf-8")
+    bad += ["--suggest on a page with nothing to tag"] * ("no number on that page is one row's alone" not in run("--suggest", "plain.md").stdout)
+    subprocess.run(["git", "init", "-q"], cwd=repo, capture_output=True)
+    subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"], cwd=repo, capture_output=True)
+    tracked = run()
+    bad += [f"with no path the checked files are the tracked .md and .py ones: {tracked.stdout[:120]!r}"] * (tracked.returncode != 1 or "wrong.md line 3" not in tracked.stdout)
     for item in bad:
         print("  " + item)
     print("LEDGER CITE FAILED" if bad else f"LEDGER CITE OK (a real line tagged and passed, {len(wrong)} of {len(wrong)} planted wrong numbers caught)")

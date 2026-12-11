@@ -28,8 +28,9 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 SECRET = re.compile(r"TOKEN|KEY|SECRET|PASS", re.I)          # PASSWORD holds PASS
-DOTENV = re.compile(r"(^|/)\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)$")
-READERS = ("cat", "less", "more", "head", "tail", "bat", "sed", "awk", "grep", "xxd", "od", "strings", "nl", "tac", "sort", "cut")
+DOTENV = re.compile(r"(^|[/:])\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)$", re.I)   # HEAD:.env, .ENV
+READERS = ("cat", "less", "more", "head", "tail", "bat", "sed", "awk", "grep", "xxd", "od", "strings", "nl", "tac", "sort", "cut",
+           "paste", "base64", "rev", "fold", "column", "diff", "cmp")
 ALL_ENV = (r"(?:os\.environ(?!\s*\[|\.get\b|\.setdefault\b|\.pop\b)"                 # python: the dict, .items(), .copy()
            r"|process\.env(?!\s*[.\[])|process\[\s*['\"]env['\"]\s*\](?!\s*[.\[])|Deno\.env\.toObject\(\s*\)"   # node, deno
            r"|(?<=[\s(])ENV(?:\.(?:to_h|to_a|to_s|inspect))?\s*\)?\s*(?=['\";]|$)"              # ruby: ENV alone, printed whole
@@ -37,6 +38,8 @@ ALL_ENV = (r"(?:os\.environ(?!\s*\[|\.get\b|\.setdefault\b|\.pop\b)"            
 WHOLE = re.compile(r"\b(?:print|pprint|pp|p|puts|say|echo|print_r|var_dump|dump|dumps|log|info|debug|write|"
                    r"to_json|stringify|inspect)\b[^\n;]{0,60}?" + ALL_ENV                     # printed, not just used
                    + r"|/proc/(?:self|\d+|\$\$|\$\w+|\*)/environ")                             # any process's environment
+NAMED = re.compile(r"\b(?:print|pprint|puts|say|echo|log|write|dump)\b[^\n]*?(?:environ|getenv|process\.env|ENV)(?:\W[^\n]*?['\"]|\.)"
+                   r"[A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASS)")       # print(os.environ['API_KEY']), console.log(process.env.TOKEN)
 VARIABLE = re.compile(r"\$\{?(\w+)")
 PROC = re.compile(r"/proc/(?:self|\d+|\$\$|\$\w+|\*)/environ")
 LANGS = {"python": "py", "pypy": "py", "py": "py", "node": "js", "nodejs": "js", "deno": "js", "bun": "js", "ruby": "rb", "perl": "pl",
@@ -230,6 +233,8 @@ def prints_env(command: str) -> bool:
     for tongue, code in found:
         if python_prints_env(code) if tongue == "py" else WHOLE.search(code) or tongue == "js" and JS_ALIAS.search(code):
             return True
+    if any(NAMED.search(code) for _, code in found):
+        return True                                      # one variable, but a secret one: echo $API_KEY is refused too
     if not found and any(lang(argv[0]) and flags_only(lang(argv[0]), argv[1:]) for argv in kit.commands(command)):
         return bool(WHOLE.search(kit.code_of(command)))  # code from stdin that was not found: the old text rule
                                                          # (python3 script.py: the code is in the file, unseen)
@@ -259,7 +264,8 @@ def leak(part: str) -> str:
     if head == "set" and not rest or head == "export" and "-p" in flags \
             or head in ("declare", "typeset") and not names and any(set(f[1:]) & {"x", "p"} for f in flags):
         return "the shell's variables"
-    if head in READERS and any(DOTENV.search(n) for n in names):
+    if (head in READERS or head == "git" and names[:1] and names[0] in ("show", "diff", "blame", "cat-file", "grep")) \
+            and any(DOTENV.search(n) for n in names):
         return "a .env file"
     if head in ("echo", "printf") and any(SECRET.search(v) for v in VARIABLE.findall(part)):
         return "a secret variable"
@@ -299,7 +305,11 @@ def selftest() -> int:
                 "python3 -c \"import importlib; print(importlib.import_module('os').environ)\"",
                 "python3 -c \"print(__import__('os').environ)\"", "python3 -c \"import os; print(getattr(os, 'environ'))\"", "bash -c \"python3 -c 'import os; print(os.environ)'\""):
         bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)
-    for cmd in ("env FOO=1 python x.py", "printenv PATH", "set -e", "cat .env.example", "cat environment.md", "echo $HOME",
+    for cmd in ("python3 -c \"import os;print(os.environ['ANTHROPIC_API_KEY'])\"", "node -e 'console.log(process.env.GITHUB_TOKEN)'",
+                "python3 -c \"import os;print(os.getenv('DB_PASSWORD'))\"", "git show HEAD:.env", "git diff .env", "base64 .env", "diff .env /dev/null", "cat .ENV", "paste .env"):
+        bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)     # holes found 2026-12-11
+    for cmd in ("env FOO=1 python x.py", "git diff README.md", "git show HEAD:.env.example", "python3 -c \"import os;print(os.environ.get('HOME'), os.environ['PATH'])\"",
+                "diff a.txt b.txt", "printenv PATH", "set -e", "cat .env.example", "cat environment.md", "echo $HOME",
                 "echo hello", "python -c 'import os;print(os.environ[\"HOME\"])'", "tail -n 5 logs/app.env.log", "export FOO=1", "head README.md", "ls -la",
                 "declare -x FOO=1", "declare -a arr", "ruby -e 'p ENV[\"HOME\"]'", "ls /proc/self",
                 "python -c 'import os;print(os.environ.get(\"HOME\"))'", "php -r 'echo getenv(\"HOME\");'",

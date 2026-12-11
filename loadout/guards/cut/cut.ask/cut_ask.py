@@ -197,12 +197,12 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
                 found.append(f"it deletes the tracked {'test ' if tests == gone else ''}file(s) {', '.join(gone)}")
                 keys.append("rm|" + "|".join(sorted(gone)))
         elif argv[:2] in (["git", "checkout"], ["git", "restore"]) and "--staged" not in argv and "-S" not in argv:
-            names = argv[argv.index("--") + 1:] if "--" in argv else files[2:] if argv[1] == "restore" else []
+            names = argv[argv.index("--") + 1:] if "--" in argv else files[2:] if argv[1] == "restore" else [a for a in files[2:] if a == "." or changed(top, a)]
             lost = [a for a in names if changed(top, a)]
             if lost:
                 found.append(f"it throws away the uncommitted edits in {', '.join(lost)}")
                 keys.append("undo|" + "|".join(sorted(lost)))
-        elif argv[:2] in (["git", "commit"], ["git", "push"]) and ("--no-verify" in argv or (
+        elif argv[:2] in (["git", "commit"], ["git", "push"]) and (any(len(a) > 4 and "--no-verify".startswith(a) for a in argv) or (
                 argv[1] == "commit" and any(re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", a) for a in argv))):
             found.append(f"`git {argv[1]} --no-verify` skips the checks this repo runs before a {argv[1]}")
             keys.append("noverify|" + argv[1])
@@ -235,7 +235,7 @@ def wiped(argv: list) -> str:
         return ""
     verb, rest = argv[1], argv[2:]
     short = [a for a in rest if a.startswith("-") and not a.startswith("--")]
-    if verb == "reset" and "--hard" in rest:
+    if verb == "reset" and any(len(a) > 3 and "--hard".startswith(a) for a in rest):
         return "throws away uncommitted work"
     if verb == "clean" and ("--force" in rest or any("f" in a for a in short)):
         return "deletes untracked files"
@@ -403,6 +403,10 @@ def selftest() -> int:
     bad += ["branch checkout spoke"] * (tool("Bash", command="git checkout -b work") is not None)
     bad += ["--no-verify not refused"] * (decision(tool("Bash", command="git commit -m x --no-verify")) != "deny")
     bad += ["commit -n not asked"] * (decision(tool("Bash", command="git commit -qn -m y")) != "ask")
+    bad += ["abbreviated --no-verify or reset --hard, checkout without -- not caught"] * any(decision(tool("Bash", command=c, sid="ab")) not in ("deny", "ask") for c in (
+        "git commit -m x --no-verif", "git push --no-veri", "git reset --har", "git checkout app.py"))
+    bad += ["plain checkout, reset --soft or push refused"] * any(tool("Bash", command=c, sid="ab2") is not None for c in (
+        "git checkout main", "git reset --soft HEAD~1", "git push origin feature", "git commit -m 'no-verify docs'"))
     bad += ["plain commit spoke"] * (tool("Bash", command="git commit -m 'no -n here'") is not None)
     bad += ["rm of untracked test asked"] * (tool("Bash", command="rm tests/test_new.py") is not None)
     bad += ["plain prompt spoke"] * (say("fix the bug") is not None)

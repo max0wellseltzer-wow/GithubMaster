@@ -111,7 +111,7 @@ def standing(bench, rows: list[dict] | None = None, universe: list[str] | None =
     for piece in universe:
         alone = [r for r in parsed if not r["group"] and not r["whole"] and r["pieces"] == [piece]]
         group = [r for r in parsed if r["group"] and piece in r["pieces"]]
-        verdicts = {r["verdict"] for r in alone}
+        verdicts = {r["verdict"] for r in alone if not r["stale"]}   # a STALE row (two sides not one round) decides nothing
         if "RECEIPT" in verdicts and "COSTS" in verdicts:
             word, why = "no receipt yet", "MIXED: RECEIPT and COSTS on different questions"
         elif "RECEIPT" in verdicts:
@@ -336,6 +336,8 @@ def selftest(bench) -> int:
     result = standing(bench, rows, ["keep.one", "keep.two", "mixed.one", "group.a", "group.b", "tools.lean"])
     check("a piece whose removal costs more is RECEIPT", result["keep.one"]["standing"] == "RECEIPT")
     check("a piece whose removal saves is COSTS", result["keep.two"]["standing"] == "COSTS")
+    win = [dict(r, repo="C:\\x") for r in arm("lean-x~stale.one", "q6", 0, 0.05)]   # other machine than lean-x: STALE
+    check("a STALE COSTS decides nothing", standing(bench, win + arm("lean-x", "q6", 0, 0.10), ["stale.one"])["stale.one"]["standing"] == "no receipt yet")
     check("receipt and cost on different questions read as no receipt yet", result["mixed.one"]["standing"] == "no receipt yet"
           and "MIXED" in result["mixed.one"]["why"])
     check("a piece only inside a group is not isolated: no receipt yet, counted under the group",

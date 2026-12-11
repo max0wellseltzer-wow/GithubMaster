@@ -17,6 +17,7 @@ Measured: not measured.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -84,6 +85,21 @@ def selftest() -> int:
     bad += ["cap broken"] * (len(out.encode()) > CAP + 100)
     bad += ["a fitting item was lost"] * ("x" * 100 not in out)
     bad += ["reacted to another event"] * (reply({**ev, "hook_event_name": "SessionStart"}) is not None)
+    put(top, "edge", "e" * CAP, 5)                      # exactly 1,500 tokens fits, a byte more does not
+    bad += ["an item of exactly the cap was left out"] * ("e" * CAP not in str(reply(ev)))
+    put(top, "edge", "e" * (CAP + 1), 5)
+    bad += ["an item a byte over the cap was shown"] * ("e" * CAP in str(reply(ev)))
+    put(top, "blank", "  ", 9)
+    kit.save(top, f"{DIR}/num.json", {"name": "num", "rank": 9, "text": 5})
+    bad += ["blank or non-text items were shown"] * (reply(ev) is not None)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "cache_tail.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "cache_tail.py").is_file())
     return kit.report("CACHE TAIL", bad)
 
 
