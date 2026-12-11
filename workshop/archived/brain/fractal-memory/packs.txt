@@ -1,5 +1,0 @@
-# fz.py repack reads this. One pack per line:  OUT.fzm  KIND  PATHS (globs, from brain repo root)
-# KIND: notes = lossless layered pack;  cards = one-line skill index
-brain-core.fzm   notes  CLAUDE.md brain/CLAUDE.md brain/CONTEXT.md brain/START-HERE.md brain/_decisions.md brain/savings/*.md
-handoffs.fzm     notes  brain/handoffs/*.md
-skills.fzm       cards  skill-library

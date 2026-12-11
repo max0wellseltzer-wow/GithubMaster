@@ -1,6 +1,0 @@
-Invoke a skill: a packaged set of instructions the user or project set up for a kind of task. Available skills appear in a system-reminder listing. When a listed skill covers the task, call this first: its instructions load into the turn in place of your default approach (some skills run in a subagent and return the result). A skill that runs in the background returns only the agent's name; its result arrives later as a task notification, so don't wait on it or invoke it again. A user asking for one by name (`/<name>`, or "slash command") is a request to invoke it.
-
-- `skill`: exact listed name, no leading slash. Plugin skills use `plugin:skill`. Directory-scoped skills carry a path prefix (`apps/web:deploy`); when scoped and unscoped variants of a name exist, pick the one whose directory contains the files you are working on (most specific wins; unscoped otherwise).
-- `args`: optional arguments.
-
-Only names from the listing (or ones the user typed) are valid. Built-in CLI commands (`/help`, `/clear`, ...) aren't skills. If a `<command-name>` block is already present this turn, the skill is loaded: follow it, don't call again.

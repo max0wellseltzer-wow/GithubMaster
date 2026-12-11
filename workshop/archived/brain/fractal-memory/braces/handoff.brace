@@ -1,7 +1,0 @@
-#BRACE 1
-@from brain/brain/CLAUDE.md (handoff section)
-@when handoff hand off end session stop leaving continue next resume
-@do python brain/brain/handoff.py new "TITLE" > fill: done, open, next step, push state
-@do repack changed notes: fz.py pack ... -o PACK.fzm > fz.py verify PACK.fzm
-@check pushed? verify OK? next session can start from peek alone?
-@stop when the note names one next step

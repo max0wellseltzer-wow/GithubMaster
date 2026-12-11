@@ -1,7 +1,7 @@
 # GithubMaster: start here (short on purpose)
 
 What: pieces (guards, checks, tools) that set up a workspace for Claude sessions, plus a bench that proves they stack.
-Big repo (~13k files). Do NOT read it whole. Find, then open.
+Big repo (~6.4k files). Do NOT read it whole. Find, then open.
 
 ## Map (top level)
 | Folder | Holds |
@@ -20,7 +20,7 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 
 ## Rules
 - USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it from any folder), then run `ghm`. Do not open `loadout/` or `workshop/` to use it.
-- NEVER search or read `workshop/archived/` (7.8k old files). `.ignore` hides it; open only if Max asks.
+- `workshop/archived/` left the checkout 2026-12-11: only 13 files the wayfinder exams read are there. Any old file: `git show 8831c8d1:workshop/archived/<path>`.
 - Read order: this file, then `README.md` (front page only), then the README of the folder you work in.
 - Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece list: `workshop/maps/PIECES.md` (generated, do not hand-edit).
 - Make a new piece: `workshop/build/README.md` first.
