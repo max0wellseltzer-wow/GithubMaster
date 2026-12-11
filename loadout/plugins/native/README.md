@@ -8,7 +8,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 
 | File | What |
 |---|---|
-| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry |
+| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\s` and case folding (tables in `guide.cpp`) |
 | `ghm.cpp` | `main`: `ghm <name> [args] < event.json` runs one hook; `ghm --list` prints the names it holds |
 | `guard.cpp` | ghm-guard's 13 hooks (all of them) |
 | `find.cpp` | ghm-find's hooks but read_outline (it reads .py files with Python's `ast`) |

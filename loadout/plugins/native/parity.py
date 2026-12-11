@@ -52,6 +52,11 @@ def edit(p: str, new: str = "y", **more) -> dict:
             "tool_input": {"file_path": p, "old_string": "x", "new_string": new}, **more}
 
 
+def note(new: str) -> dict:
+    return {"hook_event_name": "PreToolUse", "tool_name": "NotebookEdit",
+            "tool_input": {"notebook_path": "n.ipynb", "new_source": new}}
+
+
 def multi(p: str, *news: str) -> dict:
     return {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit",
             "tool_input": {"file_path": p, "edits": [{"old_string": "a", "new_string": n} for n in news]}}
@@ -73,6 +78,14 @@ COMMANDS = ["git push origin main", "git push", "git push origin feature", "git 
 KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
         "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
         "nothing here", "AKIA1"]
+# secrets.write beyond the first six kinds: three more, URL passwords and their placeholders, text as Python reads it
+KEYS2 = ["AIza" + "B" * 35, "sk_live_" + "c" * 24, "rk_live_" + "d" * 30, "AKIA" + "IOSFODNN7EXAMPLE",
+         "AKIA" + "IOSFODNN7EXAMPLEX", "ghp_" + "a" * 50000, "-----BEGIN " + "A " * 30000 + "PRIVATE KEY-----",
+         *["postgres://admin:" + pw + "@db.example.com/x" for pw in (
+             "hunter2" + "pass", "admin", "PG_PASS-1", "PassWord", "changeme", "Hunter2", "XxXx", "****", "abc",
+             "${PGPASS}", "<pw>", "my" + "FAKEpw", "te\u017ft9" + "9", "s3cr3t\u00e9", "\u00e9\u00e9\u00e9", "a\u2028b" + "cd")],
+         "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git", "\u8fde\u63a5postgres://u:s3cr" + "3tpw@h",
+         "\u201cpostgres://u:s3cr" + "3tpw@h\u201d", "a+b://u:s3cr" + "3tpw@h", "x" * 17 + "://u:s3cr" + "3tpw@h"]
 
 
 # ---- setups -----------------------------------------------------------------------------------------------
@@ -127,7 +140,13 @@ CASES = {
         write("/elsewhere/big.bin", "x" * 1_000_001)], {}),
     "secrets_write": ("guards/secrets/secrets.write/secrets_write.py", [], plain, lambda t: [
         *[write("f.py", "key = '" + k + "'") for k in KEYS], *[edit("f.py", k) for k in KEYS],
-        multi("f.py", "fine", KEYS[2]), multi("f.py", "fine", "also fine"), bash("echo " + KEYS[1])], {}),
+        multi("f.py", "fine", KEYS[2]), multi("f.py", "fine", "also fine"), bash("echo " + KEYS[1]),
+        *[bash("echo " + k) for k in KEYS + KEYS2], *[note(k) for k in KEYS], *[write("f.py", k) for k in KEYS2],
+        bash('echo AKIA"ABCDEF' + "GHIJ\"KLMNOP"), bash("echo AKIA'ABCDEF" + "GHIJ'KLMNOP"), bash("ls -la"),
+        multi("f.py", "AKIAABCDEF", "GHIJ" + "KLMNOP"), multi("f.py", "AKIAABC", "x", "GHIJ" + "KLMNOP"),
+        {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": "echo " + KEYS[1]},
+        {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit",
+         "tool_input": {"edits": [1, "a", None, {"new_string": 3}, {"new_string": KEYS[4]}]}}], {}),
     "dry_switch": ("kits/limit/dry/dry.switch/dry_switch.py", [], dry_on, lambda t: [
         *[bash(c) for c in COMMANDS], write("a.txt"), edit("a.txt")], {}),
     "dry_switch (off)": ("kits/limit/dry/dry.switch/dry_switch.py", [], plain, lambda t: [

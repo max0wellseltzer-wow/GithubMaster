@@ -105,26 +105,114 @@ GHM_HOOK(bigwrite_cap) {
 }
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
+// KINDS of secrets_write.py, each as "does it match at t[i]", read by hand and not with std::regex: that one calls
+// itself once per repeated character (a 40,000 character token ended the program, so the write went through), and
+// it has no \s, \b or (?i:) as Python has them. Text is code points; every repeat is counted only as far as needed.
+namespace {
+using py::Cps;
+const size_t ALL = std::string::npos;
+
+int32_t chr(const Cps& t, size_t i) { return i < t.size() ? t[i] : -1; }
+
+bool of(int32_t c, const char* kinds) {                // a class: A is A-Z, a is a-z, 0 is 0-9, the rest are themselves
+    for (; *kinds; ++kinds) {
+        char k = *kinds;
+        if (k == 'A' ? c >= 'A' && c <= 'Z' : k == 'a' ? c >= 'a' && c <= 'z' : k == '0' ? c >= '0' && c <= '9' : c == k)
+            return true;
+    }
+    return false;
+}
+
+size_t run(const Cps& t, size_t i, const char* kinds, size_t most) {       // how many of t[i:] are of these kinds
+    size_t n = 0;
+    while (n < most && i + n < t.size() && of(t[i + n], kinds)) ++n;
+    return n;
+}
+
+size_t run_not(const Cps& t, size_t i, const char* stops) {                // [^\s...]: no white space, none of stops
+    size_t n = 0;
+    while (i + n < t.size() && !py::space(t[i + n]) && !of(t[i + n], stops)) ++n;
+    return n;
+}
+
+bool lit(const Cps& t, size_t i, const char* s) {
+    for (; *s; ++s, ++i) if (chr(t, i) != *s) return false;
+    return true;
+}
+
+bool url_password(const Cps& t, size_t s) {            // scheme://user:pw@, unless pw is a placeholder
+    if (!of(chr(t, s), "a") || (s && py::word(t[s - 1]))) return false;                  // \b[a-z]
+    size_t r = run(t, s + 1, "a0+.-", 16);
+    if (r < 1 || r > 15 || !lit(t, s + 1 + r, "://")) return false;
+    size_t user = s + r + 4, ulen = run_not(t, user, ":/@'\""), pw = user + ulen + 1;
+    if (!ulen || chr(t, user + ulen) != ':') return false;
+    size_t plen = run_not(t, pw, ":/@'\"$<{%");
+    if (plen < 4 || chr(t, pw + plen) != '@') return false;
+    Cps low;                                           // the password as re.IGNORECASE compares it
+    bool caps = true, xs = true, stars = true;
+    for (size_t k = pw; k < pw + plen; ++k) {
+        low.push_back(py::fold(t[k]));
+        caps = caps && of(t[k], "A0_-");
+        xs = xs && low.back() == 'x';
+        stars = stars && t[k] == '*';
+    }
+    if (caps || xs || stars) return false;             // an ALL_CAPS placeholder, xxxx, ****
+    if (plen == ulen && std::equal(t.begin() + user, t.begin() + user + ulen, t.begin() + pw)) return false;
+    for (const char* w : {"pass", "password", "secret", "changeme", "hunter2"})
+        if (low.size() == std::strlen(w) && lit(low, 0, w)) return false;
+    for (size_t k = 0; k < low.size(); ++k)
+        for (const char* w : {"example", "dummy", "fake", "test"}) if (lit(low, k, w)) return false;
+    return true;
+}
+
+const char* secret_kind(const Cps& text) {
+    using At = bool (*)(const Cps&, size_t);
+    static const std::pair<const char*, At> kinds[] = {
+        {"private key", [](const Cps& t, size_t i) {   // -----BEGIN [A-Z ]*PRIVATE KEY-----
+            if (!lit(t, i, "-----BEGIN ")) return false;
+            size_t n = run(t, i + 11, "A ", ALL);
+            return n >= 11 && lit(t, i + n, "PRIVATE KEY-----"); }},
+        {"AWS access key", [](const Cps& t, size_t i) {            // AWS's own documented example keys pass
+            return lit(t, i, "AKIA") && run(t, i + 4, "A0", 16) == 16 &&
+                   !(run(t, i + 4, "A0", 9) == 9 && lit(t, i + 13, "EXAMPLE")); }},
+        {"GitHub token", [](const Cps& t, size_t i) {
+            return ((lit(t, i, "ghp_") || lit(t, i, "gho_")) && run(t, i + 4, "Aa0", 20) == 20) ||
+                   (lit(t, i, "github_pat_") && run(t, i + 11, "Aa0_", 20) == 20); }},
+        {"Slack token", [](const Cps& t, size_t i) {
+            int32_t c = chr(t, i + 3);                 // xox[baprs]-
+            return lit(t, i, "xox") && (c == 'b' || c == 'a' || c == 'p' || c == 'r' || c == 's') &&
+                   chr(t, i + 4) == '-' && run(t, i + 5, "Aa0-", 10) == 10; }},
+        {"Anthropic key", [](const Cps& t, size_t i) { return lit(t, i, "sk-ant-") && run(t, i + 7, "Aa0_-", 10) == 10; }},
+        {"OpenAI-style key", [](const Cps& t, size_t i) { return lit(t, i, "sk-") && run(t, i + 3, "Aa0", 32) == 32; }},
+        {"Google API key", [](const Cps& t, size_t i) { return lit(t, i, "AIza") && run(t, i + 4, "Aa0_-", 35) == 35; }},
+        {"Stripe live key", [](const Cps& t, size_t i) {
+            return (lit(t, i, "sk_live_") || lit(t, i, "rk_live_")) && run(t, i + 8, "Aa0", 24) == 24; }},
+        {"password in a URL", url_password}};
+    Cps bare;                                          // a key a shell joins from quotes: AKIA"ABC"DEF
+    for (int32_t c : text) if (c != '"' && c != '\'') bare.push_back(c);
+    for (auto& [name, at] : kinds) {
+        for (size_t i = 0; i < text.size(); ++i) if (at(text, i)) return name;
+        if (bare.size() == text.size()) continue;
+        for (size_t i = 0; i < bare.size(); ++i) if (at(bare, i)) return name;
+    }
+    return nullptr;
+}
+}  // namespace
+
 GHM_HOOK(secrets_write) {
-    static const std::vector<std::pair<const char*, std::regex>> kinds = {
-        {"private key", std::regex("-----BEGIN [A-Z ]*PRIVATE KEY-----")},
-        {"AWS access key", std::regex("AKIA[0-9A-Z]{16}")},
-        {"GitHub token", std::regex("(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}")},
-        {"Slack token", std::regex("xox[baprs]-[A-Za-z0-9-]{10,}")},
-        {"Anthropic key", std::regex("sk-ant-[A-Za-z0-9_-]{10,}")},
-        {"OpenAI-style key", std::regex("sk-[A-Za-z0-9]{32,}")}};
     const Json& ask = ev["tool_input"];
     if (!ask.is_obj()) return Json();
     std::vector<std::string> texts;
-    for (const char* k : {"content", "new_string"}) if (ask[k].is_str()) texts.push_back(ask[k].str);
-    for (auto& e : ask["edits"].arr) if (e["new_string"].is_str()) texts.push_back(e["new_string"].str);
-    std::string all;
-    for (size_t i = 0; i < texts.size(); ++i) all += (i ? "\n" : "") + texts[i];
-    for (auto& [name, pattern] : kinds)
-        if (std::regex_search(all, pattern))
-            return kit::deny(std::string("[secrets.write] This edit holds a secret (") + name + "). Put it in an env "
-                             "var or a git-ignored file and write only the variable's name here.");
-    return Json();
+    for (const char* k : {"content", "new_string", "new_source", "command"})
+        if (ask[k].is_str()) texts.push_back(ask[k].str);
+    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) texts.push_back(e["new_string"].str);
+    std::string lines, joined;                         // joined: a key split across MultiEdit edits
+    for (size_t i = 0; i < texts.size(); ++i) { lines += (i ? "\n" : "") + texts[i]; joined += texts[i]; }
+    const char* found = secret_kind(py::decode(lines));
+    if (!found && texts.size() > 1) found = secret_kind(py::decode(joined));
+    if (!found) return Json();
+    return kit::deny(std::string("[secrets.write] This edit or command holds a secret (") + found + "). Put it in an "
+                     "env var or a git-ignored file and write only the variable's name here.");
 }
 
 // ---- kits/limit/dry/dry.switch ----------------------------------------------------------------------------

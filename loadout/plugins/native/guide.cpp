@@ -461,6 +461,13 @@ Json items_of(const fs::path& top, const char* name) {        // kit.load(top, N
 
 }  // namespace
 
+namespace py {                                                  // hookkit.hpp: the same for the other ports
+Cps decode(const std::string& s) { return ::decode(s); }
+bool word(int32_t c) { return ::word(c); }
+bool space(int32_t c) { return ::space(c); }
+int32_t fold(int32_t c) { return ::fold(c); }
+}  // namespace py
+
 // ---- kits/guide/guide/guide.steps ----------------------------------------------------------------------------
 GHM_HOOK(guide_steps) {
     if (!args.empty() && args[0] == "--selftest") return Json();

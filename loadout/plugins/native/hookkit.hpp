@@ -573,6 +573,15 @@ struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move
 
 }  // namespace kit
 
+// Python 3.13's Unicode, for a port that reads text as `re` does. The tables and these four are in guide.cpp.
+namespace py {
+using Cps = std::vector<int32_t>;        // a str: its code points
+Cps decode(const std::string& s);        // bytes.decode("utf-8", errors="replace")
+bool word(int32_t c);                    // \w
+bool space(int32_t c);                   // \s
+int32_t fold(int32_t c);                 // what re.IGNORECASE compares
+}  // namespace py
+
 #define GHM_HOOK(name) \
     static kit::Json name##_reply(const kit::Json& ev, const std::vector<std::string>& args); \
     static kit::Register name##_registered(#name, name##_reply); \
