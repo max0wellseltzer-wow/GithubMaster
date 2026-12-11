@@ -466,7 +466,7 @@ def selftest() -> int:
             (bad / ".claude").mkdir(parents=True, exist_ok=True)
             (bad / ".claude" / name).write_text(held, encoding="utf-8")
             try:
-                main([str(bad), "lean"])
+                main([str(bad), "safe"])
                 problems.append(f"a {name} holding {held!r} was installed over")
             except SystemExit as refusal:
                 if "REFUSED" not in str(refusal) or (bad / "config").exists():
@@ -475,12 +475,12 @@ def selftest() -> int:
         (bad / ".claude" / "settings.json").write_text("{}", encoding="utf-8")        # must-pass: valid, even BOM + CRLF
         (bad / ".claude" / "settings.local.json").write_text('\ufeff{"disableAllHooks": true}\r\n', encoding="utf-8")
         said.seek(0), said.truncate()
-        main([str(bad), "lean", "--plan"]), main([str(bad), "lean"])
+        main([str(bad), "safe", "--plan"]), main([str(bad), "safe"])
         if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
             problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
         out.mkdir(), (Path(tmp) / "link").mkdir(), (Path(tmp) / "link" / ".claude").symlink_to(out)
         try:
-            main([str(Path(tmp) / "link"), "lean"])
+            main([str(Path(tmp) / "link"), "safe"])
             problems.append("an install went through a .claude link out of the repo")
         except SystemExit:
             if any(out.iterdir()):
