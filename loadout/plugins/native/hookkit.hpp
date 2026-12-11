@@ -571,7 +571,26 @@ using Hook = std::function<Json(const Json&, const std::vector<std::string>&)>;
 inline std::map<std::string, Hook>& hooks() { static std::map<std::string, Hook> all; return all; }
 struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move(h); } };
 
+// hookkit.py's commands(): every simple command a shell line runs, each an argv with wrappers dropped and argv[0] a
+// bare name; {OPAQUE} for code that cannot be read. In shell.cpp.
+extern const char* const OPAQUE;
+std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes = false);
+
 }  // namespace kit
+
+// Python 3.13's Unicode, for a port that reads text as `re` and `str` do. The tables and these are in guide.cpp.
+namespace py {
+using Cps = std::vector<int32_t>;        // a str: its code points
+Cps decode(const std::string& s);        // bytes.decode("utf-8", errors="replace")
+bool word(int32_t c);                    // \w
+bool space(int32_t c);                   // \s
+bool digit(int32_t c);                   // \d
+int32_t fold(int32_t c);                 // what re.IGNORECASE compares
+std::string encode(const Cps& cps);      // str.encode("utf-8")
+std::string lower(const std::string& s); // str.lower(), but a last capital sigma becomes the usual small one
+std::string strip(const std::string& s, bool right = true);   // str.strip() / str.lstrip()
+std::vector<std::string> split(const std::string& s);         // str.split()
+}  // namespace py
 
 #define GHM_HOOK(name) \
     static kit::Json name##_reply(const kit::Json& ev, const std::vector<std::string>& args); \
