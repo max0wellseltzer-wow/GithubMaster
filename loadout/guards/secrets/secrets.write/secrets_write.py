@@ -1,9 +1,13 @@
-"""Refuses a Write, Edit or MultiEdit whose new text holds a secret: a private key, a cloud or API token.
+"""Refuses a Write, Edit, MultiEdit, NotebookEdit or Bash command whose new text holds a secret: a private key, a cloud or API token.
 
-    PreToolUse hook (Write|Edit|MultiEdit):  python -S -B .claude/hooks/secrets_write.py
+    PreToolUse hook (Write|Edit|MultiEdit|NotebookEdit|Bash):  python -S -B .claude/hooks/secrets_write.py
     python secrets_write.py --selftest
 
-Kinds named: private key, AWS key, GitHub token, Slack token, Anthropic key, OpenAI-style key. The refusal
+Kinds named: private key, AWS key, GitHub token, Slack token, Anthropic key, OpenAI-style key, Google API key, Stripe live key, a password inside a
+URL (postgres://user:pw@host). Let through: AWS's documented example keys (...EXAMPLE) and URL placeholders
+(user:password@, user:${VAR}@, user:<pw>@, user:PASSWORD@, postgres:postgres@, a password saying example,
+dummy, fake or test). Also caught: a key split
+across MultiEdit edits, and one a shell joins from quotes (AKIA"ABC"DEF). The refusal
 names the kind and never echoes the secret. Only the text being written is read, not the file it lands in.
 """
 
@@ -18,30 +22,41 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-         ("AWS access key", r"AKIA[0-9A-Z]{16}"),
+         ("AWS access key", r"AKIA(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}"),   # AWS's own documented example keys pass
          ("GitHub token", r"(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"),
          ("Slack token", r"xox[baprs]-[A-Za-z0-9-]{10,}"),
          ("Anthropic key", r"sk-ant-[A-Za-z0-9_-]{10,}"),
-         ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}")]
+         ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}"),
+         ("Google API key", r"AIza[0-9A-Za-z_-]{35}"),
+         ("Stripe live key", r"(?:sk|rk)_live_[0-9A-Za-z]{24,}"),
+         ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]+):"      # user:pw@, unless pw is the user,
+                               r"(?!\1@)(?![A-Z0-9_-]+@)"                              # an ALL_CAPS placeholder,
+                               r"(?!(?i:pass(?:word)?|secret|changeme|hunter2|x+|\*+)@)"  # a well-known stand-in,
+                               r"(?![^\s@]*(?i:example|dummy|fake|test))"               # or says it is not real
+                               r"[^\s:/@'\"$<{%]{4,}@")]
 
 
 def texts(ask: dict) -> list:
-    """The new text of a Write, Edit or MultiEdit."""
-    got = [ask.get("content"), ask.get("new_string")]
+    """The new text of a Write, Edit, MultiEdit or NotebookEdit, or a Bash command."""
+    got = [ask.get("content"), ask.get("new_string"), ask.get("new_source"), ask.get("command")]
     got += [e.get("new_string") for e in ask.get("edits") or [] if isinstance(e, dict)]
     return [t for t in got if isinstance(t, str)]
 
 
 def kind(text: str) -> str:
-    return next((name for name, pattern in KINDS if re.search(pattern, text)), "")
+    bare = text.replace('"', "").replace("'", "")
+    return next((name for name, pattern in KINDS if re.search(pattern, text) or re.search(pattern, bare)), "")
 
 
 def reply(ev: dict) -> dict | None:
     ask = ev.get("tool_input")
-    found = kind("\n".join(texts(ask))) if isinstance(ask, dict) else ""
+    found = ""
+    if isinstance(ask, dict):
+        parts = texts(ask)
+        found = kind("\n".join(parts)) or kind("".join(parts))
     if not found:
         return None
-    return kit.deny(f"[secrets.write] This edit holds a secret ({found}). Put it in an env var or a git-ignored "
+    return kit.deny(f"[secrets.write] This edit or command holds a secret ({found}). Put it in an env var or a git-ignored "
                     "file and write only the variable's name here.")
 
 
@@ -49,14 +64,23 @@ def selftest() -> int:
     bad = []
     cases = {"private key": "-----BEGIN RSA " + "PRIVATE KEY-----\nx", "AWS access key": "AKIA" + "ABCDEFGHIJKLMNOP",
              "GitHub token": "ghp_" + "a" * 36, "Slack token": "xoxb-" + "1234567890-abc",
-             "Anthropic key": "sk-ant-" + "api03-abcdefgh", "OpenAI-style key": "sk-" + "A1" * 20}
+             "Anthropic key": "sk-ant-" + "api03-abcdefgh", "OpenAI-style key": "sk-" + "A1" * 20,
+             "Google API key": "AIza" + "B" * 35, "Stripe live key": "sk_live_" + "c" * 24,
+             "password in a URL": "postgres://admin:" + "hunter2pass@db.example.com/x"}
     for want, text in cases.items():
-        for tool in ({"content": text}, {"new_string": text}, {"edits": [{"new_string": text}]}):
+        for tool in ({"content": text}, {"new_string": text}, {"edits": [{"new_string": text}]},
+                     {"new_source": text}, {"command": "echo " + text}):
             said = reply({"tool_input": tool})
             why = (said or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
             bad += [f"missed {want}"] * (want not in why)
             bad += [f"echoed {want}"] * (text in why)
-    for ok in ("API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123"):
+    for tool in ({"edits": [{"new_string": "AKIAABCDEF"}, {"new_string": "GHIJKLMNOP"}]},
+                 {"command": 'echo AKIA"ABCDEFGHIJ"KLMNOP'}):
+        bad += ["missed split"] * (reply({"tool_input": tool}) is None)
+    for ok in ("API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
+               "postgres://user:password@localhost/db", "postgres://u:${PGPASS}@h/db", "redis://:<pw>@h:6379",
+               "https://example.com:8080/x", "postgresql://postgres:postgres@localhost/t",
+               "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):
         bad += [f"flagged {ok}"] * (reply({"tool_input": {"content": ok}}) is not None)
     bad += ["spoke on no input"] * (reply({}) is not None)
     return kit.report("SECRETS.WRITE", bad)
