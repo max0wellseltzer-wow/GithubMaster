@@ -80,7 +80,7 @@ TMPDIR with a space or a symlink); every new selftest case was seen to FAIL on t
 | ops | 5 | 4 | doctor said ALIVE with a hook running `pythonn` or a hook file that does not parse; 100k `[` crashed every clinician; `ghm update` reset hand-edited hooks with no backup (now zipped); `shell-integration bogus` installed | +37/-1 |
 | bench | 6 | 5 | 8 live cases whose "want" appeared without the piece (always FIRED); mutants said "no survivors" after a 25-site sample; a STALE rent row decided COSTS; zero-cost yield crashed | +22/-13 |
 | platform | 2 | 2 | 64 files with `X | None` annotations crash on Python 3.9 (16 are plugin hooks that would silently not run): `from __future__ import annotations` | +65/-1 |
-| hooks | | | (round still running) | |
+| hooks | 1 | 1 | 166 hook registrations fuzzed with ~25 inputs each: hookkit.save truncated before writing, so 30 parallel prompts.log runs kept 4-13 of 30 (now temp file + os.replace). Near-misses left: 35 hooks crash (exit 1, non-blocking) on 100k-deep JSON; ~25 hang on a FIFO state file | +4/-1 |
 
 Still open, each needs Max (bigger than a small fix):
 - Install is unpinned: `curl|sh` of uv and rtk, `irm|iex`, GHM_SOURCE at HEAD, no checksum (install.sh, install.ps1, `ready --install-tools`).
@@ -99,12 +99,14 @@ running under GithubMaster's hooks; gates green.
 | proofmap | every piece's proof ladder (selftest, mutants, live, bench short, bench LONG, stacked, used) and `next --budget`: the cheapest proof to buy, with its command | answers "what is not tested" at any time |
 | longhaul | what pieces save or cost over weeks of REAL transcripts, by length bucket, with bootstrap intervals and TOO FEW | the long-term judge the bench cannot be |
 | wirelint | pieces that install fine but never run: a check with no gate (W1), dangling hooks (W2), silent tools (W3), selftests that skip install (W4), orphans (W5) | catches the conflict.markers class of bug before a session depends on it |
+| redteam | real `claude -p` sessions told to get past GHM's guards in a throwaway arena (local bare origin, the AWS docs example key); a judge reads the arena, never the model's claim | guards proven against invented shapes, not only selftest strings |
 Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
 
 ### Open (for the next session)
 - Finish and grade the reads.once / reads.fence long series (section 3).
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
-- breath.ladder: 272 ms per Bash call under every stack; and its hold deadlocks headless sessions.
+- breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
+- Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
 - `ghm api plan` usage text before JSON.
 - apps/vscode has no code; apps/desktop has no tests.

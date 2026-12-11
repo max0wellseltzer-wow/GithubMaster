@@ -1,3 +1,4 @@
+"""Live cases for the find kits: real headless sessions, loaded by liveGHM.py (wants only the piece can make appear)."""
 # group `find`: kits/find pieces (S and LONGDIR are given; GHM is found from __file__)
 from pathlib import Path as _P
 _G = str(_P(__file__).resolve().parents[3])

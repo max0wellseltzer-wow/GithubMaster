@@ -1,3 +1,4 @@
+"""Live cases for the limit kits: real headless sessions, loaded by liveGHM.py (wants only the piece can make appear)."""
 # Live cases for the kits/limit pieces: breath, budget, cache, dry, goal, plugins, run, scope, skills, slow, timebox,
 # tools, wip. S and LONGDIR are given by liveGHM.py. H is the hooks folder of the throwaway repo.
 import json as _json

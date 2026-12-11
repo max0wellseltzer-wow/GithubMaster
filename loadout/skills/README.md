@@ -45,6 +45,7 @@ only) and `.shelve` (acts). Each version is a whole skill on its own.
 | vault | notes and knowledge in an Obsidian vault: owner question queue, provenance headers, stale notes, idea cards, wayfinder tickets, survey tables, exports |
 | meta | the skills about skills and notes: output-shape lints, skill and CLAUDE.md size, lead measures, dense tables |
 | guards | guards and safety: refusals and checks the owner can trust (deny rules tested, gate set up, tripwires, breakers, loop and package asks, refusal digest, safe renames) |
+| flow | flow blocks: Claude's own work as stackable steps (inspire, work, first-hand, save-gate) and flows built from them; `flow.py` runs them |
 | nodupes | no rebuilds, no duplicates: search before writing, twin and stray checks, merge planning, corrections turned into checks, sealed questions |
 
 Every idea not built yet, and its theme: `BACKLOG.md`.

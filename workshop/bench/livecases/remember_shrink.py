@@ -1,3 +1,4 @@
+"""Live cases for the remember and shrink kits: real headless sessions, loaded by liveGHM.py (wants only the piece can make appear)."""
 # Live cases for the remember_shrink group. `S` and `LONGDIR` are given by liveGHM.py; do not import them.
 K = "kits/"
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
