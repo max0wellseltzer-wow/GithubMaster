@@ -62,6 +62,11 @@ series is measuring them: long-cloud (10 phases, compaction), sonnet, 5 runs an 
 `lean-deep~reads.once`, `lean-deep~reads.fence`. About 34 min and ~$1 a run. Resume after any restart with:
 `python -B workshop/bench/seriesGHM.py --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --arm lean-deep --arm lean-deep~reads.once --arm lean-deep~reads.fence --runs 5 --since 2026-12-11T03:13 --model sonnet`
 Grade: the same with `--grade`. Rule: a piece is taken out only on long-sheet evidence.
+RESULT (2026-12-11, 5 long-cloud runs an arm, sonnet, about 15-20 min and ~2.9M tokens a run): quality TIE, 30/30
+right in every arm. Cost per run: lean-deep $0.950, without reads.once $0.934, without reads.fence $0.880. With the
+piece minus without: reads.once +$0.016 (exact permutation p=0.98), reads.fence +$0.070 (p=0.76). No evidence either
+piece costs (or saves) on a long session: the short sheet's COSTS did not hold. Both stay. Their long-term value
+over weeks of real work is still unmeasured (longhaul on Max's PC).
 
 ### 4. Holes poked and fixed
 Ten helpers each attacked one area (about 12 aspects each, ~190 attempts on the guards), proved every hole on a
