@@ -53,4 +53,25 @@ Known bugs, all confirmed:
 
 ## Exam: frugal vs sure-quality, hard2 (6 changes to one check), haiku, 5 runs each
 
-Pending: filled in when the runs end.
+Rows: `workshop/bench/exams.txt` (2026-12-11, `/home/user/ghm-fix`). Valid runs only: the 03:07 frugal 0/6 was the
+save-ladder hold above, and the first two sure-quality tries never finished.
+
+| Arm | Runs | Right | Tokens per run | Seconds per run | Cost per run |
+|---|---|---|---|---|---|
+| frugal | 5 | 5 of 5 (6/6 each) | 1.69M - 1.91M (mean 1.82M) | 257 - 1050 (mean 630) | $0.05 - $0.06 |
+| sure-quality | 3 | 3 of 3 (6/6 each) | 2.73M - 5.40M (mean 3.76M) | 1768 - 2989 (mean 2376) | $0.09 - $0.17 |
+
+- **Same grade, about 2x the tokens and 4x the time.** On this task sure-quality's extra checks caught nothing frugal missed.
+- **Where the time goes.** sure-quality's Stop pieces send most turns back once or twice: lift.decider (no
+  `Falsifier:` line), review.diff, and claims.tests (from the kept transcripts in `/tmp/exam-transcripts`). Each
+  send-back costs another turn, plus a full selftest run (about 110 s). It no longer loops 8 times: the fixes above hold.
+- **frugal's slow runs (992 s, 1050 s).** The session ran `verifyGHM.py` in the copy, where it cannot pass (the copy
+  has no hidden files). That is time spent, not a wrong answer.
+- Runs 4 and 5 of sure-quality were cut short twice by worker restarts. They are added below when they finish.
+
+## Two more fixes the exam needed
+
+- **A worktree copy lost `core.hooksPath`.** benchGHM re-inits git in a copy made from a worktree, so the copy's own
+  gate failed `git config --get core.hooksPath`. The copy now takes the repo's value.
+- **fractal.bench, second fix.** The exam commits "the preset" after it deletes `.claude/`, so git no longer lists the
+  file as deleted. An answer under a `.claude/<sub>/` folder that is gone whole now counts as taken away too.
