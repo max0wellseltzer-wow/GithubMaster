@@ -1369,3 +1369,4 @@
 2026-12-11T06:17 | /home/user/ghm-fix | haiku | 1/1 right | 0 no key | 0 no answer | 1,887,031 tokens | 277 s | $0.05 | hard2-exam.toml 4ec385f57b26 | arm frugal
 2026-12-11T06:27 | /home/user/ghm-fix | haiku | 1/1 right | 0 no key | 0 no answer | 1,773,908 tokens | 572 s | $0.05 | hard2-exam.toml 4ec385f57b26 | arm frugal
 2026-12-11T13:36 | /home/user/ghm-fix | haiku | 1/1 right | 0 no key | 0 no answer | 3,158,721 tokens | 2370 s | $0.10 | hard2-exam.toml 4ec385f57b26 | arm sure-quality
+2026-12-11T14:29 | /home/user/ghm-fix | haiku | 1/1 right | 0 no key | 0 no answer | 5,399,420 tokens | 2989 s | $0.17 | hard2-exam.toml 4ec385f57b26 | arm sure-quality
