@@ -38,7 +38,14 @@ SHARE = 0.7
 LEAST = 4
 SHOW = 2
 CUT = 900
-HOME = Path(tempfile.gettempdir()) / "ghm-again"
+def _home() -> Path:
+    """Private to the owner: the cache holds first prompts and last answers of transcripts, secrets among them. Not in the
+    shared temp folder (any user reads it there, and may have made the folder first)."""
+    mine = Path.home() / ".claude"
+    return (mine if mine.is_dir() else Path(tempfile.gettempdir())) / "ghm-again"
+
+
+HOME = _home()
 EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
@@ -54,10 +61,10 @@ def outcome(path: Path) -> dict:
                     event = json.loads(line)
                 except ValueError:
                     continue
-                seen["date"] = seen["date"] or str(event.get("timestamp") or "")[:10]
-                if event.get("type") != "assistant":
+                seen["date"] = seen["date"] or str(event.get("timestamp") or "")[:10] if isinstance(event, dict) else seen["date"]
+                if not isinstance(event, dict) or event.get("type") != "assistant" or not isinstance(event.get("message"), dict):
                     continue
-                parts = (event.get("message") or {}).get("content")
+                parts = event["message"].get("content")
                 for part in parts if isinstance(parts, list) else []:
                     if not isinstance(part, dict):
                         continue
@@ -86,8 +93,12 @@ def earlier(folder: Path, skip: str, home: Path = HOME) -> list[dict]:
         stat = path.stat()
         mark = [stat.st_size, stat.st_mtime]
         fresh[path.name] = cache[path.name] if path.name in cache and cache[path.name][0] == mark else [mark, outcome(path)]
-    home.mkdir(parents=True, exist_ok=True)
+    home.mkdir(parents=True, exist_ok=True, mode=0o700)
     cache_path.write_text(json.dumps(fresh), encoding="utf-8")
+    try:
+        cache_path.chmod(0o600)
+    except OSError:
+        pass
     return [dict(seen, session=name[:-6]) for name, (_, seen) in fresh.items() if seen["prompt"] and seen["answer"]]
 
 
@@ -122,6 +133,11 @@ def reply(told: dict, home: Path = HOME) -> str:
     flag = home / "asked" / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
     if flag.exists():
         return ""
+    home.mkdir(parents=True, exist_ok=True)
+    try:
+        home.chmod(0o700)
+    except OSError:
+        pass
     flag.parent.mkdir(parents=True, exist_ok=True)
     flag.write_text("", encoding="utf-8")
     hits = alike(str(told.get("prompt") or ""), earlier(transcript.parent, transcript.stem, home))
@@ -143,6 +159,7 @@ def selftest() -> int:
     session("older", "rotate the signing keys for the staging webhook service and update vault", "Rotated: key k3.", "2026-10-01")
     session("other", "write a poem about autumn leaves falling softly", "Here is a poem.")
     session("long", "summarise every changelog entry since march for the release notes draft", "x" * 5000)
+    (folder / "bad.jsonl").write_text('[1]\n{"type": "assistant", "message": "x"}\n', encoding="utf-8")   # planted lines must not stop recall
     ask = lambda prompt, sid: reply({"hook_event_name": "UserPromptSubmit", "session_id": sid, "prompt": prompt,  # noqa: E731
                                      "transcript_path": str(folder / f"{sid}.jsonl")}, root / "state")
     said = ask("please rotate the signing keys for the staging webhook service, then update vault", "now1")
@@ -157,6 +174,12 @@ def selftest() -> int:
     long = ask("summarise every changelog entry since march for the release notes draft", "now4")
     bad += ["a long answer was not cut"] * ("…(cut)" not in long or len(long) > CUT + 800)
     bad += ["the session's own transcript was counted"] * any(s["session"] == "old" for s in earlier(folder, "old", root / "state"))
+    import os
+    cached = list((root / "state").glob("*.json"))
+    bad += ["the cache of old answers was not written"] * (not cached)
+    bad += ["the cache of old answers (prompts, answers, secrets) is readable by other users"] * (
+        os.name == "posix" and any(p.stat().st_mode & 0o077 for p in [*cached, root / "state"]))
+    bad += ["the cache is kept in the shared temp folder"] * (Path(tempfile.gettempdir()) in HOME.parents and (Path.home() / ".claude").is_dir())
     for item in bad:
         print("  " + item)
     print("RECALL AGAIN FAILED" if bad else "RECALL AGAIN OK")

@@ -17,6 +17,7 @@ Measured: not measured.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -53,6 +54,14 @@ def selftest() -> int:
     bad += ["spoke on a Stop event"] * (reply(ev("/compact", "Stop")) is not None)
     (top / ".claude" / "state" / "price.json").write_text('{"fault": "no price"}', encoding="utf-8")
     bad += ["spoke on a fault"] * (reply(ev("/model")) is not None)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "cache_price.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "cache_price.py").is_file())
     return kit.report("CACHE PRICE", bad)
 
 

@@ -23,6 +23,7 @@ same time, so it is a race. Either answer is true; the dearer one costs about 4 
 An output Claude Code itself saves to a file (seen at 12.8 KB) reaches the model as its 2 KB preview of the winner.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

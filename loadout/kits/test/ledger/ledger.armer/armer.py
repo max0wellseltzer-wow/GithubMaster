@@ -44,6 +44,20 @@ def selftest() -> int:
     bad += ["a breached saver passed"] * (verdict("eager.saver", table)[0] != 1)
     bad += ["a saver with no case passed"] * (verdict("nothing.here", table)[0] != 1)
     bad += ["ran with no bench"] * (main("x", Path(tempfile.mkdtemp())) != 2)
+    tmp = Path(tempfile.mkdtemp())
+    me = [sys.executable, "-B", str(Path(__file__).resolve())]
+    cli = lambda *w: subprocess.run([*me, *w], cwd=tmp, capture_output=True, text=True)  # noqa: E731
+    gone = cli("reads.fence")
+    bad += [f"no bench: {gone.returncode} {gone.stdout!r}"] * (gone.returncode != 2 or gone.stdout.strip() != "REFUSED: no workshop/bench/benchGHM.py above here")
+    (tmp / "workshop" / "bench").mkdir(parents=True)
+    (tmp / "workshop" / "bench" / "benchGHM.py").write_text("import sys\nassert sys.argv[1:] == ['--armer']\nprint(%r)\n" % table)
+    for name, code in (("reads.fence", 0), ("eager.saver", 1), ("nothing.here", 1)):
+        got = cli(name)
+        said = got.stdout.strip()
+        bad += [f"{name}: exit {got.returncode}, said {said!r}"] * (got.returncode != code or not said.startswith(name) or
+                                                                  (name == "nothing.here") != ("no case in the bench" in said))
+    nothing = cli()
+    bad += [f"no piece named: exit {nothing.returncode}"] * (nothing.returncode != 2 or "armer.py <piece>" not in nothing.stdout)
     print("\n".join("  " + b for b in bad))
     print("LEDGER ARMER FAILED" if bad else "LEDGER ARMER OK")
     return 1 if bad else 0

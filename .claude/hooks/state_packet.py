@@ -22,6 +22,7 @@ whole stays under 1,470 bytes: 600 tokens at 2.45 bytes a token, the densest thi
 redo" is the commits made since the session began, worded "closed" and "never": in Max's fresh-reader test those
 words were read right 14 times of 14 where "seal" and "refuse" were read right 12 of 14.
 """
+from __future__ import annotations
 
 import json
 import os

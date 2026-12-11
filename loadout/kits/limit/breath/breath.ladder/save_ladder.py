@@ -22,7 +22,11 @@ Held: past a commit or push hard line, Stop is blocked once per HEAD (never whil
 saves before it ends its turn. Past any hard line, a tool call that writes a file not already changed is refused
 (Write, Edit, NotebookEdit, and Bash redirects as hookkit.writes reads them; cp/mv/scripts are not read); editing a
 file already changed is allowed (finish it, then save). The merge rung resets when the branch is merged or new work
-starts on a fresh branch cut from the default. Nothing is held while a merge, rebase, cherry-pick or revert is under way.
+starts on a fresh branch cut from the default. Nothing is held while a merge, rebase, cherry-pick or revert is under way,
+nor before the first commit (`ghm new project` makes none: nothing to come back to, and the first commit is the
+owner's), nor in a headless run (CLAUDE_CODE_ENTRYPOINT sdk-*; a child of another session inherits that one's) whose
+settings ask or deny `git commit`: nobody can let either save, so a hold would stall it for good (only told).
+A tool call that writes no file runs no git.
 Push rung skipped with no remote; merge rung skipped on the default branch, on a detached HEAD, or with no default found (origin/HEAD,
 origin/main, origin/master, main, master). No git: told once a day that nothing there can be got back.
 The default is fetched at most once an hour (10 s cap; a failed fetch also waits the hour). GHM_SAVE=soft never holds; GHM_SAVE=off is silent. State: save-ladder.json in the git folder (.claude/ without git).
@@ -31,6 +35,7 @@ Cost to a session: 0 bytes under every soft line; ~3 lines when told. Not measur
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -177,6 +182,21 @@ def midway(top: Path) -> str:
     return ""
 
 
+def unsavable(top: Path) -> bool:
+    """A headless run whose settings ask or deny `git commit`: it can never commit (found 2026-12-11: a `ghm new
+    project` build, born past the hard line, could write neither code nor its handoff)."""
+    if not os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
+        return False
+    for path in (top / ".claude/settings.json", top / ".claude/settings.local.json", Path.home() / ".claude/settings.json"):
+        try:
+            rules = json.loads(path.read_text(encoding="utf-8")).get("permissions") or {}
+            if any("git" in r and "commit" in r for r in (rules.get("ask") or []) + (rules.get("deny") or [])):
+                return True
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+    return False
+
+
 def words(rungs: dict, held: bool) -> str:
     head = ("[save.ladder] HELD: past a hard line, new files are refused until this is saved."
             if held else "[save.ladder] SAVE POINT: work is piling up unsaved.")
@@ -187,7 +207,11 @@ def reply(ev: dict) -> dict | None:
     mode = (os.environ.get("GHM_SAVE") or "").lower()
     if mode == "off":
         return None
-    name, top = ev.get("hook_event_name") or "", kit.root(ev)
+    name, ask = ev.get("hook_event_name") or "", ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+    paths = [p for p in kit.writes(ev.get("tool_name"), ask) if not p.startswith("(")] if ev.get("tool_name") in EDITS else []
+    if name == "PreToolUse" and not paths:
+        return None                    # writes no file (most Bash calls): nothing to hold, so no git (18 runs: 128 -> 58 ms)
+    top = kit.root(ev)
     if not is_git(top):
         if name != "Stop":
             return None
@@ -197,7 +221,7 @@ def reply(ev: dict) -> dict | None:
         kit.save(top, STATE, {**marks, "nogit": time.time()})
         return {"systemMessage": f"[save.ladder] {top} has no git: nothing here can be got back. Save points need "
                                  "`git init` and a first commit."}
-    sid, head = str(ev.get("session_id") or "-"), git(top, "rev-parse", "HEAD")
+    sid, head = str(ev.get("session_id") or "-"), git(top, "rev-parse", "--verify", "-q", "HEAD")
     marks = kit.load(top, STATE)
     mark = marks.get(sid) if isinstance(marks.get(sid), dict) else {}
     if mark.get("head") != head:
@@ -207,14 +231,11 @@ def reply(ev: dict) -> dict | None:
     rungs = measure(top, mark["turns"])
     if "merge" in rungs and freshen(top, marks):
         rungs = measure(top, mark["turns"])
-    hard = mode != "soft" and any(r["level"] == 2 for r in rungs.values()) and not midway(top)
+    hard = mode != "soft" and head != "" and any(r["level"] == 2 for r in rungs.values()) and not midway(top) and not unsavable(top)
     answer = None
-    if name in ("PreToolUse",) and hard and ev.get("tool_name") in EDITS:
-        ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+    if name == "PreToolUse" and hard:
         here, changed, new = Path(ev.get("cwd") or top), dirty(top), []
-        for path in kit.writes(ev.get("tool_name"), ask):          # Bash redirects too, not only Write/Edit
-            if path.startswith("("):
-                continue
+        for path in paths:                                         # Bash redirects too, not only Write/Edit
             try:
                 rel = (Path(path) if Path(path).is_absolute() else here / path).resolve().relative_to(top.resolve()).as_posix()
             except (ValueError, OSError):
@@ -253,14 +274,24 @@ def status(top: Path) -> int:
     rungs = measure(top, 0)
     if "merge" in rungs and freshen(top, {}):
         rungs = measure(top, 0)
-    print(words(rungs, any(r["level"] == 2 for r in rungs.values())) if rungs else f"{top}: under every soft line. Saved.")
+    held = any(r["level"] == 2 for r in rungs.values()) and git(top, "rev-parse", "--verify", "-q", "HEAD") != ""
+    print(words(rungs, held) if rungs else f"{top}: under every soft line. Saved.")
     return 1 if rungs else 0
 
 
 def selftest() -> int:
     import shutil
     import tempfile
-    top, bad = kit.sandbox(), []
+    top, bad, born = kit.sandbox(), [], Path(tempfile.mkdtemp(prefix="ladder-unborn-"))
+    kit.git(born, "init", "-q")                                   # `ghm new project`: 30 files, no commit, any entrypoint
+    for i in range(30):
+        (born / f"f{i}.txt").write_text("x\n", encoding="utf-8")
+    unborn = lambda **m: reply({"cwd": str(born), "session_id": "s0", **m})  # noqa: E731
+    bad += ["no commit yet: a new file refused (an unattended build deadlocks)"] * bool(unborn(
+        hook_event_name="PreToolUse", tool_name="Write", tool_input={"file_path": str(born / "handoff.md")}))
+    said = unborn(hook_event_name="Stop")
+    bad += ["no commit yet: Stop held, or not told"] * (not said or "decision" in said or "commit: 30 files" not in str(said))
+    os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"                 # a person's session, even when run from claude -p
     ev = lambda name, **more: reply({"cwd": str(top), "session_id": "s1", "hook_event_name": name, **more})  # noqa: E731
     stop, prompt = (lambda **m: ev("Stop", **m)), (lambda: ev("UserPromptSubmit"))
     write = lambda rel: ev("PreToolUse", tool_name="Write", tool_input={"file_path": str(top / rel)})  # noqa: E731
@@ -270,17 +301,29 @@ def selftest() -> int:
         (top / f"f{i}.txt").write_text("x\n", encoding="utf-8")
     said = stop()
     bad += ["9 files: no commit nudge at Stop"] * (not said or "commit: 9 files" not in said.get("systemMessage", ""))
+    bad += ["Stop turns not counted (clean Stop plus this one = 2)"] * ("2 turns since" not in str(said))
     said = prompt()
     bad += ["Claude not told at the next prompt"] * (not said or "commit: 9 files" not in str(said))
+    bad += ["a prompt counted as a turn"] * ("2 turns since" not in str(said))
     bad += ["prompt repeated it too soon"] * bool(prompt())
     bad += ["soft line refused a new file"] * bool(write("new.txt"))
-    for i in range(9, 26):
+    for i in range(9, 24):
         (top / f"f{i}.txt").write_text("x\n", encoding="utf-8")
+    bad += ["24 files: held below the hard line"] * bool((stop() or {}).get("decision"))
+    (top / "f24.txt").write_text("x\n", encoding="utf-8")
     said = stop()
-    bad += ["26 files: Stop not held"] * (not said or said.get("decision") != "block")
+    bad += ["25 files: Stop not held"] * (not said or said.get("decision") != "block")
+    bad += ["Stop held twice for one HEAD"] * bool((stop() or {}).get("decision"))
+    (top / "f25.txt").write_text("x\n", encoding="utf-8")
     bad += ["Stop held twice in a row"] * bool((stop(stop_hook_active=True) or {}).get("decision"))
     bad += ["hard line let a new file through"] * (not write("new.txt"))
     bad += ["hard line refused editing a changed file"] * bool(write("f3.txt"))
+    (top / ".claude").mkdir()
+    (top / ".claude/settings.json").write_text('{"permissions": {"ask": ["Bash(git commit*)"]}}', encoding="utf-8")
+    bad += ["a person's session that is asked before a commit let a new file through"] * (not write("new.txt"))
+    os.environ["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
+    bad += ["headless run that can never commit refused a new file (deadlock)"] * bool(write("handoff.md"))
+    os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"
     bash = lambda c: ev("PreToolUse", tool_name="Bash", tool_input={"command": c})  # noqa: E731
     bad += ["hard line let a Bash redirect make a new file"] * (not bash("echo hi > made.txt"))
     bad += ["hard line refused a Bash append to a changed file"] * bool(bash("echo hi >> f3.txt"))
@@ -347,7 +390,13 @@ def selftest() -> int:
     first = reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"})
     bad += ["no git: not told"] * (not first or "git init" not in first.get("systemMessage", ""))
     bad += ["no git: told twice in a day"] * bool(reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"}))
-    for path in (top, remote, plain):
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        code = status(top)
+    bad += [f"--status said nothing of the rungs (exit {code})"] * (code != 1 or "files" not in said.getvalue())
+    for path in (top, remote, plain, born):
         shutil.rmtree(path, ignore_errors=True)
     return kit.report("SAVE LADDER", bad)
 

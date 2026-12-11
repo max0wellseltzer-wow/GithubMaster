@@ -32,6 +32,7 @@ Refusals of a cut tool: not measured (no session has run under the rules). One s
 once a month can be cut; delete its rule to bring it back.
 Safe to run again.
 """
+from __future__ import annotations
 
 import json
 import os

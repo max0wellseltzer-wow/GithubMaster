@@ -6,11 +6,15 @@
 Seen: `git push origin main`, `HEAD:main`, `x:refs/heads/master`, `+main`, a bare `git push` or `git push origin`
 on main, and `git -C <dir> push`. A force push (--force*, -f, -fu, +refspec) or --mirror to another branch
 goes to "ask", and so does deleting a remote branch (--delete, -d, :branch). `bash -c '...'` (also sh, zsh, dash) is read through. HEAD as a refspec means the current branch. Commands are split on ; && || | and
-newlines; quoting is read with shlex. Not seen: a push hidden in a script file, an alias or a variable.
+newlines; quoting is read with shlex. Long options may be abbreviated (`--mir`, `--al`, `--dele`), the remote may be
+`--repo`, a glob refspec (`refs/heads/*:refs/heads/*`) counts every local branch it fits, `@` is HEAD, `git.exe`, `rtk git` and
+`send-pack` are read, and so are `git -c remote.<n>.push=...`, `-c push.default=matching` and `git config remote.<n>.push main`.
+Not seen: a push hidden in a script file, an alias or a variable.
 """
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import shlex
@@ -24,29 +28,82 @@ import hookkit as kit  # noqa: E402
 TRUNKS = ("main", "master")
 SHELLS = ("bash", "sh", "zsh", "dash")
 TAKES = ("-C", "-c", "--git-dir", "--work-tree")      # git options that take a value
+# git push's long options: git takes any unambiguous prefix (`--mir` is --mirror, `--al` is --all, `--dele` is --delete)
+LONG = ("all", "atomic", "branches", "delete", "dry-run", "exec", "follow-tags", "force", "force-if-includes",
+        "force-with-lease", "ipv4", "ipv6", "mirror", "no-verify", "porcelain", "progress", "prune", "push-option",
+        "quiet", "receive-pack", "recurse-submodules", "repo", "set-upstream", "signed", "tags", "thin", "verbose", "verify")
+VALUED = ("exec", "push-option", "receive-pack", "repo")   # long options that take the next word; --repo names the remote
+
+
+def longname(flag: str) -> str:
+    """`--mir` -> `--mirror`: the one long option the prefix names; the flag itself when it is exact, unknown or ambiguous."""
+    name = flag[2:].split("=")[0]
+    fits = [o for o in LONG if o.startswith(name)]
+    return "--" + (name if name in LONG or len(fits) != 1 else fits[0]) + ("=" + flag.split("=", 1)[1] if "=" in flag else "")
+
+
+def gitwords(words: list) -> tuple | None:
+    """(the words from `git` on, index of the git subcommand, its -C directory, the -c settings), or None if not git."""
+    while words[:1] == ["rtk"] or words[:2] == ["rtk", "proxy"]:        # rtk runs the command that follows
+        words = words[2 if words[1:2] == ["proxy"] else 1:]
+    if not words or re.sub(r"\.exe$", "", words[0].replace("\\", "/").rsplit("/", 1)[-1], flags=re.I) != "git":
+        return None
+    i, where, config = 1, "", []
+    while i < len(words) and words[i].startswith("-"):
+        where = words[i + 1] if words[i] == "-C" and i + 1 < len(words) else where
+        given = words[i + 1] if words[i] == "-c" and i + 1 < len(words) else words[i][2:] if words[i].startswith("-c") else ""
+        config += [given.lower()] * bool(given)                       # git -c remote.origin.push=HEAD:main push
+        i += 2 if words[i] in TAKES else 1
+    return words, i, where, config
+
+
+def pushconfig(words: list) -> str:
+    """The refspec `git config remote.<name>.push <refspec>` sets (the next bare `git push` sends it), else ''."""
+    got = gitwords(words)
+    rest = got[0][got[1] + 1:] if got and got[0][got[1]:got[1] + 1] == ["config"] else []
+    rest = [w for w in rest if not w.startswith("-")]
+    return rest[1] if len(rest) > 1 and re.fullmatch(r"remote\..*\.push", rest[0], flags=re.I) else ""
 
 
 def pushes(words: list) -> tuple | None:
     """(directory, refspecs after the remote, forced, deleted) when the words are a git push, else None."""
-    if words[:1] != ["git"]:
+    got = gitwords(words)
+    if got is None or got[0][got[1]:got[1] + 1] not in (["push"], ["send-pack"]):
         return None
-    i, where = 1, ""
-    while i < len(words) and words[i].startswith("-"):
-        where = words[i + 1] if words[i] == "-C" and i + 1 < len(words) else where
-        i += 2 if words[i] in TAKES else 1
-    if words[i:i + 1] != ["push"]:
-        return None
-    flags = [w for w in words[i + 1:] if w.startswith("-")]
-    args = [w for w in words[i + 1:] if not w.startswith("-")]
+    words, i, where, config = got
+    flags, args, j = [], [], i + 1
+    while j < len(words):
+        w = words[j]
+        if w.startswith("--") and len(w) > 2:
+            w = longname(w)
+            flags.append(w)
+            if w[2:] in VALUED and j + 1 < len(words):              # --repo origin main: main is a refspec, origin its remote
+                j += 1
+                args += [words[j]] * (w == "--repo")
+        elif w.startswith("-") and len(w) > 1:
+            flags.append(w)
+            j += 1 * (w == "-o" and j + 1 < len(words))              # -o <push option>
+        else:
+            args.append(w)
+        j += 1
+    repo_flag = any(f.startswith("--repo") for f in flags)
+    specs = args if repo_flag else args[1:]
     forced = any(f.startswith(("--force", "--mirror")) or (not f.startswith("--") and "f" in f) for f in flags)
     deleted = "--delete" in flags or any(not f.startswith("--") and "d" in f for f in flags) \
-        or any(a.lstrip("+").startswith(":") for a in args[1:])          # git push origin :feature deletes it
-    every = any(f in ("--all", "--branches", "--mirror") for f in flags)   # every local branch, main among them
-    return where, args[1:] + (["(every branch)"] if every else []), forced or any(a.startswith("+") for a in args[1:]), deleted
+        or any(a.lstrip("+").startswith(":") for a in specs)             # git push origin :feature deletes it
+    every = any(f in ("--all", "--branches", "--mirror") for f in flags) \
+        or any(c == "push.default=matching" for c in config)               # every local branch, main among them
+    cfg = [c.split("=", 1)[1] for c in config if c.startswith("remote.") and ".push=" in c]
+    return where, specs + cfg + (["(every branch)"] if every else []), forced or any(a.startswith("+") for a in specs), deleted
 
 
 def target(spec: str) -> str:
     return re.sub(r"^refs/heads/", "", spec.lstrip("+").split(":")[-1])
+
+
+def pattern(spec: str) -> bool:
+    """A refspec with a * (`refs/heads/*:refs/heads/*`) lands on every local branch its right side fits."""
+    return "*" in target(spec)
 
 
 def ask(text: str) -> dict:
@@ -59,12 +116,15 @@ def reply(ev: dict) -> dict | None:
     for words in kit.commands(kit.command(ev), slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
         got = pushes(words)
         if got is None:
+            if pushconfig(words) and target(pushconfig(words)) in TRUNKS:
+                return kit.deny("[mainpush.refuse] Setting a remote's push refspec to main or master is refused: the next `git push` would land there.")
             continue
         where, specs, forced, deleted = got
         branch = lambda: kit.git(top / where if where else top, "rev-parse", "--abbrev-ref", "HEAD").strip()  # noqa: E731
         local = lambda: kit.git(top / where if where else top, "branch", "--format=%(refname:short)").split()  # noqa: E731
         names = [n for s in specs for n in (local() if s == "(every branch)" else
-                                            [branch() if target(s) == "HEAD" else target(s)])] or [branch()]
+                                            [b for b in local() if fnmatch.fnmatchcase(b, target(s))] if pattern(s) else
+                                            [branch() if target(s) in ("HEAD", "@") else target(s)])] or [branch()]
         if any(n in TRUNKS for n in names):
             return kit.deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.")
         forced_seen |= forced
@@ -89,15 +149,29 @@ def selftest() -> int:
                 "git push origin", "git push -u origin +main", "git status && git push origin HEAD",
                 f'git -C "{top}" push', "git -c a=b push origin master",
                 "bash -c 'git -C repo push origin main'", "git push --all origin", "git push origin --all",
-                "(git push origin main)", "nice git push origin main", "echo 'git push origin main' | sh"):
+                "(git push origin main)", "nice git push origin main", "echo 'git push origin main' | sh",
+                # option prefixes, the remote given as --repo, a glob refspec, @, git.exe, rtk, -c / config refspecs, send-pack
+                "git push --mir origin", "git push --al origin", "git push --bra origin", "git push --repo=origin main",
+                "git push --repo origin main", "git push origin 'refs/heads/*:refs/heads/*'", "git push origin @",
+                "git.exe push origin main", '"C:\\Program Files\\Git\\bin\\git.exe" push origin main', "rtk git push origin main",
+                "git -c remote.origin.push=HEAD:main push origin", "git -c remote.origin.push=feat:refs/heads/main push",
+                "git -c push.default=matching push", "git config remote.origin.push HEAD:main",
+                "git config --local remote.origin.push +HEAD:refs/heads/master", "git send-pack . main",
+                "git -cremote.origin.push=HEAD:main push origin", "git --no-pager push origin main", "git -P -c a=b push origin main"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     kit.git(top, "checkout", "-q", "-b", "feat")
     for cmd in ("git push", "git push origin feat", "git push -u origin HEAD", "git pull origin main", "git log main",
-                "echo git push origin main", "git push origin feat:other", "ls"):
+                "echo git push origin main", "git push origin feat:other", "ls",
+                "git push --repo=origin feat", "git push -o ci.skip origin feat", "git push --push-option ci.skip origin feat",
+                "git push origin 'refs/heads/feat*:refs/heads/feat*'", "git -c remote.origin.push=HEAD:feat push origin",
+                "git -c push.default=current push", "git config remote.origin.push HEAD:feat", "git config user.name main",
+                "git config --get remote.origin.push", "git.exe push origin feat", "rtk git push origin feat",
+                "git push --set-upstream origin feat", "git push --tags origin", "git commit -m 'git push origin main'"):
         bad += [f"refused: {cmd}"] * (asks(cmd))
     for cmd in ("git push --force origin feat", "git push -fu origin feat", "git push --mirror origin",
                 "git push origin +feat:feat", "git push --force-with-lease origin feat",
-                "git push origin :feat", "git push --delete origin feat", "git push -d origin feat",
+                "git push origin :feat", "git push --delete origin feat", "git push -d origin feat", "git push --dele origin feat",
+                "git push --force-w origin feat", "rtk git push -f origin feat",
                 "git push origin +:feat"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     bad += ["pushed on feat to main"] * (not asks("git push origin feat:main"))

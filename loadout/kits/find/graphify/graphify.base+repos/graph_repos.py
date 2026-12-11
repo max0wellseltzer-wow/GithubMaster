@@ -20,13 +20,23 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 LISTED = "config/repos.txt"
-MERGED = Path.home() / ".graphify" / "merged" / (ROOT.name + ".json")
+
+
+def merged_for(root: Path) -> Path:
+    """One file per repo PATH, not per folder name: two checkouts both called `app` (client work, a private one) must not
+    write, or be served, each other's merged graph."""
+    import hashlib
+    return Path.home() / ".graphify" / "merged" / f"{root.name}-{hashlib.sha1(str(root).encode()).hexdigest()[:8]}.json"
+
+
+MERGED = merged_for(ROOT)
 BIG = 50_000_000
 NAMED = re.compile(r"^\s*(?:async\s+)?(?:def|class|function|func|fn)\s+([A-Za-z_]\w*)", re.M)
 
@@ -78,7 +88,54 @@ def elsewhere(event: dict) -> str:
     return "; ".join(f"`{name}` is in {where}" for name, where in sorted(found.items())[:6])
 
 
+def selftest() -> int:
+    """members() with and without graphs, start()'s two lines, and elsewhere()'s hint, on a fake root and a fake merged graph."""
+    import tempfile
+    global ROOT, MERGED
+    bad, tmp = [], Path(tempfile.mkdtemp())
+    ROOT, MERGED = tmp / "me", tmp / "merged.json"
+    (ROOT / "config").mkdir(parents=True)
+    (tmp / "has" / "graphify-out").mkdir(parents=True)
+    (tmp / "has" / "graphify-out" / "graph.json").write_text("{}", encoding="utf-8")
+    (tmp / "none").mkdir()
+    (ROOT / LISTED).write_text(f"# a comment\n\n{tmp / 'has'}\n{tmp / 'none'}\n", encoding="utf-8")
+    graphs, left = members()
+    bad += [f"members: {graphs} {left}"] * (graphs != [tmp / "has" / "graphify-out" / "graph.json"] or left != ["none (it has no graph)"])
+    bad += ["start spoke with no graph of its own"] * ("Not searched across repos: none" not in start() + ".")
+    (ROOT / "graphify-out").mkdir()
+    (ROOT / "graphify-out" / "graph.json").write_text("{}", encoding="utf-8")
+    MERGED.write_text(json.dumps({"nodes": [
+        {"label": "make_widget()", "file_type": "code", "repo": "has", "source_file": "src\\w.py"},
+        {"label": "main", "file_type": "code", "repo": "has", "source_file": "m.py"},
+        {"label": "mine_here", "file_type": "code", "repo": "me", "source_file": "m.py"},
+        {"label": "note_text", "file_type": "doc", "repo": "has", "source_file": "n.md"}]}), encoding="utf-8")
+    os.utime(MERGED, (time.time() + 100,) * 2)             # newer than every graph: start() starts no merge
+    said = start()
+    bad += [f"start did not name the repo in the one graph and the one left out: {said}"] * (
+        "ALSO EXISTS IN OTHER REPOS: has are in one graph" not in said or "Not in it: none (it has no graph)." not in said)
+
+
+    def event(text: str, name: str = "Write", path: str = "new.py") -> dict:
+        return {"tool_name": name, "tool_input": {"file_path": str(tmp / path), "content": text}}
+    got = elsewhere(event("def make_widget(x):\n    pass\n"))
+    bad += [f"a name another repo defines was not named with where: {got!r}"] * (got != "`make_widget` is in has/src/w.py")
+    bad += ["a one-word name was named"] * bool(elsewhere(event("def main():\n    pass\n")))
+    bad += ["a name only this repo defines was named"] * bool(elsewhere(event("def mine_here():\n    pass\n")))
+    bad += ["a doc node was named"] * bool(elsewhere(event("def note_text():\n    pass\n")))
+    bad += ["an Edit was answered"] * bool(elsewhere(event("def make_widget():\n", name="Edit")))
+    (tmp / "old.py").write_text("x", encoding="utf-8")
+    bad += ["a file that already exists was answered"] * bool(elsewhere(event("def make_widget():\n", path="old.py")))
+    bad += ["two repos with the same folder name share one merged graph"] * (merged_for(tmp / "a" / "app") == merged_for(tmp / "b" / "app"))
+    bad += ["the merged graph of one repo is not stable"] * (merged_for(tmp / "a" / "app") != merged_for(tmp / "a" / "app"))
+    for item in bad:
+        print("  " + item)
+    print("GRAPH REPOS FAILED" if bad else "GRAPH REPOS OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
     sys.stdout.reconfigure(encoding="utf-8")
     try:
         if "--start" in sys.argv:

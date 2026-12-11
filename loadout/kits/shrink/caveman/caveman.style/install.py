@@ -80,6 +80,20 @@ def selftest() -> int:
         bad += [f"the style lost the rule: {must}"] * (must not in style)
     for never in ("no walkthroughs", "no unrequested", "Answer only what was asked"):
         bad += [f"the style says what Max's rule forbids: {never}"] * (never.lower() in style.lower())
+    fresh = Path(tempfile.mkdtemp())                       # no settings at all: made; no local file: none made
+    bad += ["install did not return the style file"] * (install(fresh) != fresh.resolve() / ".claude" / "output-styles" / "max.md")
+    bad += ["a fresh repo got no outputStyle or got a local file it never had"] * (
+        json.loads((fresh / ".claude" / "settings.json").read_text(encoding="utf-8")).get("outputStyle") != NAME
+        or (fresh / ".claude" / "settings.local.json").exists())
+    (fresh / ".claude" / "settings.local.json").write_text('{"env": {"B": "2"}}', encoding="utf-8")
+    install(fresh)
+    bad += ["a local file with no style was given one"] * ("outputStyle" in json.loads(
+        (fresh / ".claude" / "settings.local.json").read_text(encoding="utf-8")))
+    try:
+        install(fresh / "absent")
+        bad.append("a missing folder was not refused")
+    except SystemExit as stop:
+        bad += ["the refusal did not say REFUSED"] * ("REFUSED" not in str(stop))
     bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)

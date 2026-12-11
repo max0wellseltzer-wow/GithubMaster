@@ -77,6 +77,16 @@ def selftest() -> int:
     bad += ["a missing transcript was not counted as not measured"] * ("1 of 3 rows not measured" not in done.stdout)
     bad += [f"a cold arm did not exit 1: {done.stderr[-120:]!r}"] * (done.returncode != 1 or "Traceback" in done.stderr)
     bad += ["a row with no time was counted"] * (done.stdout.count("cold: request 1") != 1)
+    bad += ["the round's header [sheet@code:question@machine|model] is missing"] * ("[s.toml@abc:q@" not in done.stdout.splitlines()[0] or "|m]" not in done.stdout.splitlines()[0])
+    bad += ["dollars were shown without --usd-in"] * (subprocess.run([sys.executable, "-S", "-B", str(tool), "usage.txt"], cwd=repo, capture_output=True,
+                                                                         text=True).stdout.count("$") != 0)
+    (repo / "zero.jsonl").write_text(request(1, 0, 0) + "\n", encoding="utf-8")
+    (repo / "usage2.txt").write_text(json.dumps({**rows[0], "arm": "zero", "transcript": str(repo / "zero.jsonl")}) + "\n", encoding="utf-8")
+    zero = subprocess.run([sys.executable, "-S", "-B", str(tool), "usage2.txt"], cwd=repo, capture_output=True, text=True)
+    bad += [f"a request that read and wrote nothing was called cold: {zero.stdout!r}"] * (zero.returncode != 0 or "zero: request 1 read 0, wrote 0; warm" not in zero.stdout
+                                                                                       or "0 arm(s) paid a cold start" not in zero.stdout)
+    absent = subprocess.run([sys.executable, "-S", "-B", str(tool), "nope.txt"], cwd=repo, capture_output=True, text=True)
+    bad += [f"a usage file that is not there: exit {absent.returncode}"] * (absent.returncode != 1 or "REFUSED: no usage file at nope.txt" not in absent.stderr + absent.stdout)
     real = G.parent / "workshop" / "bench" / "usage.txt"
     if real.is_file():                  # in GithubMaster: the known cold row is never passed as warm
         said = subprocess.run([sys.executable, "-S", "-B", str(tool), str(real)], capture_output=True, text=True).stdout

@@ -157,6 +157,9 @@ def keep_words(event: dict) -> None:
     where = saved(str(event.get("session_id") or ""))
     if said:
         where.parent.mkdir(parents=True, exist_ok=True)
+        mark = where.parent / ".gitignore"                   # the owner's words may hold a pasted secret: never committed
+        if not mark.exists():
+            mark.write_text("*\n", encoding="utf-8")
         where.write_text("\n\n---\n\n".join(said), encoding="utf-8", newline="")
     else:
         where.unlink(missing_ok=True)                       # never give back an older compaction's words
@@ -355,6 +358,9 @@ def selftest() -> int:
             problems.append("the words were not given back exactly after a compaction")
         if give_back({**event, "source": "startup"}) or give_back({"session_id": "other"}):
             problems.append("words were given back to a session that was not compacted")
+        ign = subprocess.run(["git", "check-ignore", "scratch/compact/abc-1.txt"], cwd=ROOT, capture_output=True, text=True)
+        if not ign.stdout.strip():
+            problems.append("the saved words of the owner (a pasted key among them) are not ignored by git")
         keep_words({**event, "transcript_path": str(ROOT / "missing.jsonl")})
         if give_back({**event, "source": "compact"}):
             problems.append("an older compaction's words were given back")

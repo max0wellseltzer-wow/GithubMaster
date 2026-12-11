@@ -121,6 +121,35 @@ def selftest() -> int:
     bad += ["untested logic not reported"] * (not {6, 7, 8} <= lines)
     bad += ["flips not counted"] * (tried != 4)
     bad += ["a failing baseline was not refused"] * (not failing[2] or failing[1] != 0)
+    (top / "m2.py").write_text("def h(a, b):\n    return a and b\n\n\ndef k(a, b):\n    return a or b\n", encoding="utf-8")
+    both, count, _ = flip(top / "m2.py", f'"{sys.executable}" -S -B -c pass')
+    bad += [f"and / or flips: {both} of {count}"] * (sorted(both) != [(2, "and", "or"), (6, "or", "and")] or count != 2)
+    import time
+    began = time.time()
+    capped = run_capped(f'"{sys.executable}" -c "import time; time.sleep(30)"', 0.5)
+    bad += [f"a command past its limit was not stopped: {capped} after {time.time() - began:.0f}s"] * (capped is not None or time.time() - began > 15)
+    bad += ["a passing command's exit code was lost"] * (run_capped(f'"{sys.executable}" -c pass', 30) != 0)
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+
+    def cli(*words):
+        return subprocess.run([*me, *words], cwd=top, capture_output=True, text=True, timeout=300)
+    said = cli("m.py", "--", sys.executable, "-S", "-B", "t.py")
+    bad += [f"cli on m.py: {said.returncode} {said.stdout[-200:]!r}"] * (
+        said.returncode != 0 or not said.stdout.startswith("4 flips tried in m.py; 3 survived (untested logic):\n")
+        or any(f"line {n}:" not in said.stdout for n in (6, 7, 8)))
+    bad += ["cli put m.py back wrong"] * ((top / "m.py").read_bytes() != before)
+    (top / "no.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
+    broken = cli("m.py", "--", sys.executable, "-S", "-B", "no.py")
+    bad += [f"cli on a failing baseline: {broken.returncode} {broken.stdout!r}"] * (broken.returncode != 1 or "fails before any change" not in broken.stdout)
+    for words in (("m.py",), ("m.py", "--"), ("nofile.py", "--", "echo", "x")):
+        gave = cli(*words)
+        bad += [f"{words}: not exit 2 with a usage line"] * (gave.returncode != 2 or "usage: mutate_flip.py" not in gave.stdout)
+    home = HERE / "install.py"       # in GithubMaster: install copies the tool and hookkit
+    if home.is_file():
+        import tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("mutate_flip.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
     return kit.report("MUTATE FLIP", bad)
 
 

@@ -16,6 +16,7 @@ exists. Uncommitted: git status of those folders (untracked files included). Not
 touch them; with no upstream branch that count is not known and only the uncommitted part is said.
 State: one small file per session in the system temp folder. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -146,6 +147,10 @@ def selftest() -> int:
         (work / "memory" / f"n{n}.md").write_text("n\n", encoding="utf-8")
     many = said("s5")
     bad += [f"more than {SHOWN} names were listed, or the rest not counted: {many!r}"] * ("and 4 more" not in many or many.count(".md") != SHOWN)
+    exact = line([f"memory/{n}.md" for n in range(SHOWN)], 0)
+    bad += [f"exactly {SHOWN} names said 'more': {exact!r}"] * ("more" in exact)
+    bad += ["commits not pushed: one is singular, two plural"] * (
+        "1 commit touching" not in line([], 1) or "2 commits touching" not in line([], 2))
     full = line([f"memory/{c}.md" for c in "abc"[:SHOWN]], 0)
     bad += [f"exactly {SHOWN} names were not all shown, with no 'more': {full!r}"] * (" more" in full or full.count(".md") != SHOWN)
     git("add", "memory"), git("commit", "-qm", "notes")

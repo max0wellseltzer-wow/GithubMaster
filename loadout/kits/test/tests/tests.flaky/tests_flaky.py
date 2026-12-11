@@ -95,6 +95,34 @@ def selftest() -> int:
                                                    "cwd": str(top), "tool_input": {"command": flaky}}, 9500.0) is not None)
     bad += ["`pytestx` was taken for a test run"] * bool(TEST.search("pytestx -q"))
     bad += ["`python -m pytest` was not taken for a test run"] * (not TEST.search("python3 -B -m pytest -q"))
+    bad += [f"state kept {len(kit.load(top, STATE))} entries, not the ones from the last {EVERY} seconds"] * (len(kit.load(top, STATE)) != 2)
+    was = os.environ.get("GHM_FLAKY_SECONDS")
+    try:
+        for given, want in ((None, 120.0), ("30", 30.0), ("1000", 120.0), ("0.2", 1.0), ("abc", 120.0), ("", 120.0)):
+            os.environ.pop("GHM_FLAKY_SECONDS", None) if given is None else os.environ.__setitem__("GHM_FLAKY_SECONDS", given)
+            bad += [f"GHM_FLAKY_SECONDS={given!r} gave {limit()}, not {want}"] * (limit() != want)
+        os.environ["GHM_FLAKY_SECONDS"] = "1"
+        slow = f'"{py}" -c "import time; time.sleep(30)" --selftest'
+        began = time.time()
+        bad += ["a re-run past the limit was answered"] * (fail(slow, 20000.0) is not None)
+        bad += [f"a re-run past the limit was not stopped ({time.time() - began:.0f}s)"] * (time.time() - began > 15)
+    finally:
+        os.environ.pop("GHM_FLAKY_SECONDS", None) if was is None else os.environ.__setitem__("GHM_FLAKY_SECONDS", was)
+    bad += ["not re-run long after the last one"] * (fail(flaky, 30000.0) is None)
+    bad += ["re-run again at 599 seconds"] * (fail(flaky, 30599.0) is not None)
+    bad += ["not re-run at exactly 600 seconds"] * (fail(flaky, 30600.0) is None)
+    bad += ["an event with no command was answered"] * (fail("", 40000.0) is not None)
+    bad += ["the wrong event was answered"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Bash", "cwd": str(top),
+                                                        "tool_input": {"command": flaky}}, 50000.0) is not None)
+    home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit and wires PostToolUseFailure on Bash
+    if home.is_file():
+        import json, tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("tests_flaky.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
+        conf = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")) if (repo / ".claude" / "settings.json").is_file() else {}
+        wired = conf.get("hooks", {}).get("PostToolUseFailure", [{}])[0]
+        bad += ["install did not wire PostToolUseFailure on Bash"] * (wired.get("matcher") != "Bash" or "tests_flaky.py" not in json.dumps(wired))
     return kit.report("TESTS FLAKY", bad)
 
 

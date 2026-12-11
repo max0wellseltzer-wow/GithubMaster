@@ -12,6 +12,7 @@ so SessionStart (compact, clear) and PreCompact forget the session's reads. The 
 bytes anyway (read with offset 1), so a context that lost them costs one call, never a wrong answer.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

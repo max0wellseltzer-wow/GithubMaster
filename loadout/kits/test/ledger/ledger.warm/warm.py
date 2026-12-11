@@ -9,6 +9,7 @@ cost it in units of the input price (each token written at request 1 priced as w
 1-hour write, 1.15 a 5-minute one), and in dollars when --usd-in (dollars a million input tokens) is given.
 A row whose transcript is not on this machine is counted as not measured, never passed. Exit 1 when an arm is COLD.
 """
+from __future__ import annotations
 
 import sys
 from pathlib import Path

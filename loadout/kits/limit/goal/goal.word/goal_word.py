@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -94,6 +95,26 @@ def selftest() -> int:
                 problems.append(f"{other!r} was not ignored")
         if reply({"prompt": 5}, types, tmp) or reply({}, types, tmp):
             problems.append("a bad event was not ignored")
+        for odd in ("[1]", '{"deep": "text"}', "not json"):          # a damaged types file says nothing and never fails
+            types.write_text(odd, encoding="utf-8")
+            if reply({"prompt": "deep"}, types, tmp):
+                problems.append(f"types file {odd!r} was not ignored")
+        # the hook as Claude Code runs it: a copy beside its types, the event on stdin, the repo from CLAUDE_PROJECT_DIR
+        home, repo, elsewhere = tmp / "hooks", tmp / "repo", tmp / "cwd"
+        for d in (home, repo, elsewhere):
+            d.mkdir()
+        (home / "goal_word.py").write_text(Path(__file__).read_text(encoding="utf-8"), encoding="utf-8")
+        (home / "session_types.json").write_text(json.dumps({"deep": {"for": "One hard task.", "workflow": ["1. One task."]}}), encoding="utf-8")
+        run = lambda text, **env: subprocess.run([sys.executable, "-S", "-B", str(home / "goal_word.py")], input=text, capture_output=True,  # noqa: E731
+                                                  text=True, env={**os.environ, **env})
+        done = run(json.dumps({"prompt": "deep", "cwd": str(elsewhere)}), CLAUDE_PROJECT_DIR=str(repo))
+        if done.returncode != 0 or "SESSION TYPE: deep. One hard task." not in done.stdout or "1. One task." not in done.stdout:
+            problems.append(f"the hook run on its own said {done.stdout!r} (exit {done.returncode})")
+        if not (repo / ".claude" / "session-type.txt").is_file() or (elsewhere / ".claude").exists():
+            problems.append("the choice was not written in CLAUDE_PROJECT_DIR")
+        done = run("not json")
+        if done.returncode != 0 or done.stdout:
+            problems.append(f"a garbled event was not ignored: {done.returncode} {done.stdout!r}")
     problems += _piece_checks()
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -116,6 +137,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:    # a crashing selftest must not exit 0 like a hook that never blocks a prompt
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.exit(selftest())
     try:
         sys.exit(main())
     except Exception:   # never block a prompt

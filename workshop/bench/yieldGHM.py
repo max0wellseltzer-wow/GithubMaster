@@ -81,7 +81,7 @@ def verdict(cells: dict) -> dict:
     base = base_of(cells)
     best = best_of(cells, base)
     out = {"base": base, "best": best}
-    if base and best:
+    if base and best and cells[best]["price"] > 0 and cells[best]["high"] > 0:   # a pick that cost 0 (rows without cost) has no multiplier
         b, p = cells[base], cells[best]
         out.update(times=b["price"] / p["price"], at_least=b["low"] / p["high"])
     return out
@@ -243,6 +243,7 @@ def selftest() -> int:
         ("an arm with too few runs is never picked", v["best"] != ("haiku", "once")),
         ("multiplier is baseline over pick", abs(v["times"] - 10.0) < 1e-9),
         ("at least uses the band against the pick", abs(v["at_least"] - 0.8 / 0.12) < 1e-9),
+        ("a pick that cost 0 does not crash", "times" not in verdict({("s", "bare"): dict(cells[("haiku", "x")]), ("s", "z"): dict(cells[("haiku", "x")], price=0.0, high=0.0)})),
         ("no bare, no multiplier", "times" not in verdict({("haiku", "x"): cells[("haiku", "x")]})),
     ]
     js = ("agent(`a`, { label: 'x', phase: \"Scout\", schema: S, effort: 'low' })\nagent(`b`, { label: 'y', phase: 'Write', model: 'opus' })\n"

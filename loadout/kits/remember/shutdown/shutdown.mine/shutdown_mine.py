@@ -203,6 +203,31 @@ def selftest() -> int:
     (top / "x.txt").write_text("x", encoding="utf-8")
     got = run([row("assistant", "All good.")], sid="s7")
     bad += ["uncommitted not noted"] * (not got or "uncommitted" not in got.get("reason", ""))
+    parts = {"type": "assistant", "message": {"content": ["loose text", {"type": "tool_use", "name": "x"}, {"type": "text", "text": "hi"}]}}
+    bad += ["own_text kept more than the text parts"] * (own_text(parts) != "hi")
+    far, work = kit.sandbox(), kit.sandbox()
+    kit.git(work, "init", "-q", "--bare", str(far / "remote.git"))
+    kit.git(work, "remote", "add", "origin", str(far / "remote.git"))
+    kit.git(work, "push", "-q", "-u", "origin", "HEAD")
+    bad += ["a pushed repo had notes"] * (git_notes(work) != [])
+    (work / "n.txt").write_text("n\n", encoding="utf-8")
+    kit.git(work, "add", "n.txt")
+    kit.git(work, "commit", "-q", "--no-verify", "-m", "ahead")
+    bad += [f"one unpushed commit was not named: {git_notes(work)}"] * (git_notes(work) != ["1 unpushed commit(s)"])
+    long = far / "long.jsonl"
+    first = json.dumps({"type": "user", "message": {"content": "FIRSTASK I will do the first thing"}})
+    pad = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "x" * 1000}]}})
+    long.write_text(first + "\n" + (pad + "\n") * (TAIL // 1000 + 50), encoding="utf-8")
+    kept = transcript_tail(str(long))
+    bad += ["the first user message of a long transcript was dropped"] * (not kept or "FIRSTASK" not in json.dumps(kept[0]))
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire shutdown_mine.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "shutdown_mine.py").is_file()
+            or "shutdown_mine.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("shutdown.mine", bad)
 
 

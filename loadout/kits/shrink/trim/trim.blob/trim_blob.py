@@ -13,6 +13,7 @@ output the blob was. Nothing changes when the tags save under MIN bytes, for an 
 when the command ends with ` # all`. nearest: trim.pointer (a long output cut to head and tail); delta: here the
 cut is inside the lines, and the short lines around a blob are kept whole. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

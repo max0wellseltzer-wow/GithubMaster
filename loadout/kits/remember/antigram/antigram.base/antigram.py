@@ -477,6 +477,19 @@ def selftest() -> int:
                 call(c, real) is not None)
         bad += [f"THRESHOLD is {THRESHOLD}, not 0.38, the rule's pick on half A: rerun --bench and justify it"] * (
             THRESHOLD != 0.38)
+        # the build: a trigram held by exactly two commands is in df (by 2), one held by a single command is not
+        (root / "tr").mkdir(exist_ok=True)
+        (root / "tr" / "c.jsonl").write_text("\n".join(json.dumps(
+            {"message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}})
+            for c in ("qzx aaa", "wvk aaa")), encoding="utf-8")
+        (root / "inc4.txt").write_text("asked | project | Bash | rm -rf zz | lesson Z\n", encoding="utf-8")
+        made = root / "built.json"
+        build(root / "inc4.txt", root / "tr", made)
+        table = json.loads(made.read_text(encoding="utf-8"))["df"]
+        bad += [f"df keeps a trigram held once or loses one held twice: {table.get('aaa')} {table.get('qzx')}"] * (
+            table.get("aaa") != 2 or "qzx" in table)
+        found, _ = read_incidents(root / "inc4.txt")
+        bad += [f"an incident's want is {found[0]['want']!r}, not 'asked'"] * (found[0]["want"] != "asked")
         bad += hook_selftest(root, out, mistake)
         bad += bench_selftest(root / "bench")
     for line in bad:

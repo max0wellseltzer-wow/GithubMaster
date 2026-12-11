@@ -17,6 +17,7 @@ SessionStart (compact, clear) and PreCompact forget. The line says how to get th
 session's own input, which trim.same never compares with. reads.once does it for the Read tool.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

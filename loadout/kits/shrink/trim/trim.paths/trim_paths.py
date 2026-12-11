@@ -15,6 +15,7 @@ A Read, an Edit and a Write still need the whole path: the line on top says to p
 cuts one string, the folder, from every tool that prints paths. Cost every session: no tokens unless it acts, then
 fewer. Standard library only; no state.
 """
+from __future__ import annotations
 
 import json
 import re

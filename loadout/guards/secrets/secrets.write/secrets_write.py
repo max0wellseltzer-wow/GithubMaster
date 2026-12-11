@@ -21,12 +21,12 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-         ("AWS access key", r"AKIA(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}"),   # AWS's own documented example keys pass
-         ("GitHub token", r"(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"),
-         ("Slack token", r"xox[baprs]-[A-Za-z0-9-]{10,}"),
+KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
+         ("AWS access key", r"A(?:KIA|SIA)(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}"),   # AWS's own documented example keys pass
+         ("GitHub token", r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{36}"),
+         ("Slack token", r"xox[baprs]-[A-Za-z0-9-]{10,}|hooks\.slack\.com/services/T\w+/B\w+/\w{20,}"),
          ("Anthropic key", r"sk-ant-[A-Za-z0-9_-]{10,}"),
-         ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}"),
+         ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}|(?<![A-Za-z0-9])sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}"),
          ("Google API key", r"AIza[0-9A-Za-z_-]{35}"),
          ("Stripe live key", r"(?:sk|rk)_live_[0-9A-Za-z]{24,}"),
          ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]+):"      # user:pw@, unless pw is the user,
@@ -77,7 +77,10 @@ def selftest() -> int:
     for tool in ({"edits": [{"new_string": "AKIAABCDEF"}, {"new_string": "GHIJKLMNOP"}]},
                  {"command": 'echo AKIA"ABCDEFGHIJ"KLMNOP'}):
         bad += ["missed split"] * (reply({"tool_input": tool}) is None)
-    for ok in ("API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
+    for hole in ("sk-proj-" + "Ab1_" * 15, "ghs_" + "a" * 36, "ghu_" + "a" * 36, "ASIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----",
+                 "https://hooks.slack.com/services/T01234567/B01234567/" + "a" * 24, "glpat-" + "a" * 20, "npm_" + "a" * 36):
+        bad += [f"missed {hole[:9]}"] * (reply({"tool_input": {"content": hole}}) is None)     # real key shapes the list once missed
+    for ok in ("disk-image-with-a-very-long-name-for-backups", "sk-proj-short", "ghost_" + "a" * 30, "ASIA" + "IOSFODNN7EXAMPLE", "API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
                "postgres://user:password@localhost/db", "postgres://u:${PGPASS}@h/db", "redis://:<pw>@h:6379",
                "https://example.com:8080/x", "postgresql://postgres:postgres@localhost/t",
                "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):

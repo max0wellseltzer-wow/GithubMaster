@@ -99,6 +99,9 @@ def selftest() -> int:
     usage.write_text(json.dumps({**row, "cache_write": 105400}) + "\n", encoding="utf-8")
     done = run("--rows", str(usage))
     bad += [f"a row 100 tokens off its transcript passed: {done.stdout!r}"] * (done.returncode != 1 or "'cache_write': (105500, 105400)" not in done.stdout)
+    probe = settings_merge.piece(tool)
+    bad += ["a request with nothing in it was not read as empty"] * (probe.flat({"tools": None, "system": None, "messages": None}) != []
+                                                                       or probe.flat({"messages": [{"role": "user", "content": None}]}) != [])
     for item in bad:
         print("  " + item)
     print("CACHE PROBE FAILED" if bad else "CACHE PROBE OK (request 1 of a session and of a helper; a row checked against its transcript)")

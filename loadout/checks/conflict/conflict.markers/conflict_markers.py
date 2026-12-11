@@ -61,9 +61,27 @@ def selftest() -> int:
     bad += ["missed the marker"] * (markers(conflict) != [2])
     bad += ["flagged a lone ======="] * bool(markers(f"t\n{MID}\nb\n"))
     bad += ["flagged an indented marker"] * bool(markers("  " + OPEN + " x\n" + MID + "\n" + CLOSE + "\n"))
+    lit = "a\n" + "<<<<<<<" + " HEAD\nx\n" + "=======" + "\ny\n" + ">>>>>>>" + " o\n"      # spelled out: the constants must be seven
+    bad += ["seven-character marker missed"] * (markers(lit) != [2])
+    bad += ["a close before the middle was flagged"] * bool(markers(f"{OPEN}\nx\n{CLOSE}\n"))
+    edge = top / "edge.txt"
+    edge.write_text(conflict + "x" * (8000 - len(conflict)) + "\0", encoding="utf-8")      # a NUL after byte 8000 is still text
+    kit.git(top, "add", "edge.txt")
+    kit.git(top, "rm", "-q", "--cached", "c.txt")
+    bad += ["a NUL past the first 8000 bytes hid a marker"] * (main([str(top)]) != 1)
+    kit.git(top, "rm", "-q", "--cached", "edge.txt")
+    kit.git(top, "add", "c.txt")
     bad += ["tracked conflict passed"] * (main([str(top)]) != 1)
     kit.git(top, "rm", "-q", "--cached", "c.txt")
     bad += ["binary or lone line flagged"] * (main([str(top)]) != 0)
+    if (HERE / "install.py").is_file():     # the installer must leave the gate that runs this check
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("inst", HERE / "install.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.install(top)
+        bad += ["install left no gate"] * (not (top / ".claude" / "hooks" / "check_gate.py").is_file())
+        bad += ["install left no check script"] * (not (top / ".claude" / "hooks" / Path(__file__).name).is_file())
     return kit.report("CONFLICT.MARKERS", bad)
 
 

@@ -80,6 +80,25 @@ def selftest() -> int:
     tool = install(repo)
     install(repo)
     bad += ["the store is not ignored exactly once"] * ((repo / ".gitignore").read_text(encoding="utf-8").count(chunk_store.STORE) != 1)
+    probe = chunk_store.open_store(repo / "probe.sqlite")
+    steady = b"".join(f"line {i}\n".encode() for i in range(chunk_store.MOST * 3 + 1))
+    sizes = [len(c.splitlines()) for c in chunk_store.chunks(steady)]
+    bad += [f"a chunk held more than {chunk_store.MOST} lines: {max(sizes)}"] * (max(sizes) > chunk_store.MOST)
+    bad += ["the chunk key is not 8 bytes"] * (len(chunk_store.key(b"x")) != 8)
+    ident, _, _ = chunk_store.put(probe, steady)
+    bad += ["a text did not come back exactly"] * (chunk_store.get(probe, ident) != steady)
+    try:
+        chunk_store.get(probe, "00" * 8)
+        bad.append("an id never stored was given back")
+    except KeyError as stop:
+        bad += ["the unknown id was not named in the error"] * ("0000" not in str(stop))
+    probe.execute("DELETE FROM chunk WHERE hash = (SELECT hash FROM chunk LIMIT 1)")
+    try:
+        chunk_store.get(probe, ident)
+        bad.append("a text with a chunk gone was given back")
+    except KeyError as stop:
+        bad += ["the missing chunk was not said"] * ("missing" not in str(stop))
+    probe.close()
     texts = [p.read_bytes() for p in sorted(G.rglob("*.py")) + sorted(G.parent.glob("workshop/**/*.md"))]
     texts = [t for t in texts if len(t.splitlines()) >= 200]
     edited, inserted = [], []

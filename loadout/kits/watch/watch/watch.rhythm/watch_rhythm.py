@@ -55,6 +55,21 @@ def selftest() -> int:
     bad += ["busiest day wrong"] * ("busiest day: Mon" not in text)
     bad += ["grid not 7 rows"] * (len([r for r in text.splitlines() if r[2:5] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")]) != 7)
     bad += ["empty not said"] * ("no commits" not in render([[0] * 24] * 7))
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_rhythm.py', 'hookkit.py', 'watch_churn.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in [] if "watch_rhythm.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not [] and bool(wired))
     return kit.report("WATCH RHYTHM", bad)
 
 

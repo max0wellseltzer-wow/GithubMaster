@@ -138,6 +138,46 @@ def selftest() -> int:
     said = reply(ev("SessionStart"))["hookSpecificOutput"]["additionalContext"]
     bad += ["over CAP, or the rest not counted"] * (len(said) > CAP or "more)" not in said.splitlines()[-1])
     bad += ["names wrong"] * (names("[[A b|alias]] [[C#h]] `x.y()` `no space ok`") != ["A b", "C", "x.y"])
+    bad += ["ago is wrong at its edges"] * ([ago(x) for x in (120, 3599, 3600, 7200, 172799, 172800, 259200)]
+                                            != ["2 min", "59 min", "1 h", "2 h", "48 h", "2 d", "3 d"])
+    if os.name != "nt":                                          # a stand-in for graphify: logs each call, finds src/x.py:1
+        import tempfile
+        tmp = Path(tempfile.mkdtemp())
+        fake = tmp / "graphify"
+        fake.write_text(f'#!/bin/sh\necho "$@" >> "{tmp / "log"}"\n[ "$2" = fail ] && exit 1\necho src/x.py:1 extra\n', encoding="utf-8", newline="\n")
+        fake.chmod(0o755)
+        bad += ["a found name has no path:line"] * (where(top, "thing", str(fake)) != "thing src/x.py:1")
+        bad += ["a lookup that failed still gave a place"] * (where(top, "fail", str(fake)) != "fail")
+        bad += ["no tool did not give the bare name"] * (where(top, "thing", None) != "thing")
+        bad += ["a tool that is not there broke the lookup"] * (where(top, "thing", str(tmp / "nope")) != "thing")
+        silent = tmp / "silent"
+        silent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+        silent.chmod(0o755)
+        bad += ["a tool that said nothing gave a place"] * (where(top, "thing", str(silent)) != "thing")
+        (tmp / "log").write_text("", encoding="utf-8")
+        was = shutil.which
+        shutil.which = lambda name: str(fake)
+        try:
+            lk = top / "lk"
+            lk.mkdir()
+            time.sleep(0.05)
+            for n in range(NOTES + 1):
+                (lk / f"w{n}.md").write_text(f"[[name{n}]]", encoding="utf-8")
+            said = reply(ev("SessionStart"))
+        finally:
+            shutil.which = was
+        text = said["hookSpecificOutput"]["additionalContext"] if said else ""
+        calls = len((tmp / "log").read_text(encoding="utf-8").split("\n")) - 1
+        bad += [f"lookups were {calls}, not {LOOKUPS}"] * (calls != LOOKUPS)
+        bad += ["one note over NOTES not counted"] * ("(+1 more)" not in text or "src/x.py:1" not in text)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire obsidian_inbox.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "obsidian_inbox.py").is_file()
+            or "obsidian_inbox.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("OBSIDIAN INBOX", bad)
 
 

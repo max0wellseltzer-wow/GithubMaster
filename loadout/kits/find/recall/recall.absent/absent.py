@@ -16,6 +16,7 @@ nearest: recall.ledger (what this session read and edited, given back after a co
 was not found, and it outlives the session. Cost every session: the block at start, SHOWN lines at most (none when
 nothing was missed); one hook process after every search. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

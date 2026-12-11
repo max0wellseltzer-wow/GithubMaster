@@ -37,6 +37,7 @@ _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file
 if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
     ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 LIMIT = 40          # files given back after a compaction; past this they are counted
+KEPT_DAYS = 30      # a session's ledger is deleted when a new session starts one and it is older than this
 EDITS = 10          # with --edits: files edited since the last compaction, at most this many
 MARK = "#forgot"    # a line the ledger gets at each compaction, /clear or resume
 LEDGERS = ".claude/ledger/"
@@ -69,6 +70,14 @@ def record(root: Path, event: dict) -> int:
         if not target.parent.is_dir():
             kit.exclude(root, LEDGERS)
         target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():                      # a new session: ledgers of sessions untouched for KEPT_DAYS go (one file per session, forever)
+            import time
+            for old in target.parent.glob("*.tsv"):
+                try:
+                    if old.stat().st_mtime < time.time() - KEPT_DAYS * 86400:
+                        old.unlink()
+                except OSError:
+                    pass
         with target.open("a", encoding="utf-8") as out:
             out.writelines(f"{path}\t{what}\n" for path, what in found)
     return len(found)
@@ -133,6 +142,13 @@ def selftest() -> int:
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)
         bad += ["another session's ledger was given back"] * (recall(root, "s2") != "")
+        import time
+        stale = ledger(root, "ancient")
+        stale.write_text("old.py\tread whole\n", encoding="utf-8")
+        os.utime(stale, (time.time() - 90 * 86400,) * 2)
+        record(root, {"tool_name": "Read", "tool_input": {"file_path": "n.py"}, "session_id": "s9"})
+        bad += ["a ledger 90 days old was kept"] * stale.exists()
+        bad += ["a recent session's ledger was deleted"] * (not ledger(root, "s1").exists())
         short = recall_edits(root, "s1")
         bad += [f"--edits gave {short!r}"] * ("a.py" not in short or "b.py" in short or "c.md" in short)
         mark(root, "s1")

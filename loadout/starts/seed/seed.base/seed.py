@@ -745,7 +745,7 @@ def selftest() -> int:
     """Build a repo in a temp folder, try to make a mess in it, and report."""
     import importlib.util
 
-    base = Path(tempfile.mkdtemp(prefix="seed-selftest-"))
+    base = Path(tempfile.mkdtemp(prefix="seed-selftest-")).resolve()   # the tool prints the real path of a folder behind a link
     repo = base / "widget"
     problems = []
     try:
@@ -860,6 +860,46 @@ def selftest() -> int:
         (pair / "tests" / "test_second_one.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
         if check(pair) == 0:
             problems.append("the second package's failing tests did not fail the gate")
+
+        me = [sys.executable, "-B", str(Path(__file__).resolve())]
+
+        def cli(*words):
+            return subprocess.run([*me, *words], cwd=base, capture_output=True, text=True, timeout=300)
+
+        def want(label, got, code, *inside, text="stdout"):
+            said = getattr(got, text)
+            if got.returncode != code or any(w not in said for w in inside):
+                problems.append(f"command line, {label}: exit {got.returncode}, wanted {code} and {inside}: {said[-200:]!r}")
+
+        cl = base / "cli"
+        want("a new repo", cli(str(cl), "--purpose", "a cli check", "--remote", "https://example.invalid/r.git"), 0,
+             "seeded ", "SEEDED " + str(cl), "ALL CHECKS PASS", "first read: README.md, then docs/60-plans/ACTIVE.md")
+        origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=cl, capture_output=True, text=True).stdout.strip()
+        if origin != "https://example.invalid/r.git":
+            problems.append(f"--remote did not set origin: {origin!r}")
+        if subprocess.run(["git", "log", "-1"], cwd=cl, capture_output=True, text=True).stdout.strip():
+            problems.append("the start committed")
+        want("a folder with files", cli(str(cl), "--purpose", "x"), 2, "is not empty", text="stderr")
+        want("no purpose", cli(str(base / "nopurpose")), 2, "--purpose is required", text="stderr")
+        want("a bad package name", cli(str(base / "badname"), "--purpose", "x", "--name", "9bad"), 2, "must match", text="stderr")
+        want("no folder", cli("--purpose", "x"), 2, "a folder is required", text="stderr")
+        want("a version of a folder beside it", cli(str(base / "cli.2"), "--purpose", "x"), 2, "is a version of", text="stderr")
+        want("--update on an unseeded folder", cli(str(base / "empty-one"), "--update"), 2, "has no .claude/", text="stderr")
+        want("--update", cli(str(cl), "--update"), 0, "UPDATED " + str(cl), "ALL CHECKS PASS")
+        guard = cl / ".claude" / "guard.py"
+        guard.write_text(guard.read_text(encoding="utf-8") + "\n# edited\n", encoding="utf-8")
+        want("--update over an edited guard", cli(str(cl), "--update"), 2, "has been edited", text="stderr")
+        want("--update --force", cli(str(cl), "--update", "--force"), 0, "UPDATED ")
+        want("--add", cli(str(cl), "--add", "second-pkg", "--purpose", "the second"), 0, "added ", "ALL CHECKS PASS")
+        if not (cl / "src" / "second_pkg").is_dir():
+            problems.append("--add did not make src/second_pkg")
+        want("--add of a package it has", cli(str(cl), "--add", "second_pkg", "--purpose", "again"), 2, "would be a second", text="stderr")
+        want("--add with no purpose", cli(str(cl), "--add", "third"), 2, "--purpose is required", text="stderr")
+        want("--add with a bad name", cli(str(cl), "--add", "9x", "--purpose", "x"), 2, "must match", text="stderr")
+        want("--add on an unseeded folder", cli(str(base / "empty-one"), "--add", "z", "--purpose", "x"), 2, "is not a seeded repo", text="stderr")
+        doc = cli(str(cl), "--doctor")
+        if doc.returncode not in (0, 1) or "Traceback" in doc.stderr:
+            problems.append(f"--doctor crashed: {doc.returncode} {doc.stderr[-120:]!r}")
 
         print("\nseeded " + str(len(made)) + " files")
         print("refusals checked: " + str(len(must_refuse)) + "   allowances checked: "

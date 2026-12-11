@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -89,6 +90,20 @@ def selftest() -> int:
     reply(ev("PreToolUse", "npm test", "7"), t + 300)
     reply(ev("PostToolUseFailure", "npm test", "7"), t + 450)
     bad += ["a failed slow run not learned"] * (reply(ev("PreToolUse", "npm test", "8"), t + 500) is None)
+    reply(ev("PreToolUse", "make all", "m1"), t + 600)
+    reply(ev("PostToolUse", "make all", "m1"), t + 730.04)
+    bad += ["the time was not kept to a tenth of a second"] * (kit.load(top, STATE).get("took", {}).get("make all") != 130.0)
+    for n in range(60):
+        reply(ev("PreToolUse", "ls", f"u{n}"), t + 800 + n)
+    bad += ["the unfinished starts were not cut to the last 50"] * (len(kit.load(top, STATE).get("started", {})) != 50)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "slow_background.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "slow_background.py").is_file())
     return kit.report("SLOW.BACKGROUND", bad)
 
 

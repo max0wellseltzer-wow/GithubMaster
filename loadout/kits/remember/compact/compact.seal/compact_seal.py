@@ -10,6 +10,7 @@ budget.cap's own once-a-session file (.claude/budget-cap.said, as `compact.seal:
 session is new, so is the count). The context of a request is bill.py's held(): input, cache read and cache write,
 each request once, a helper's (sidechain) not the session's. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

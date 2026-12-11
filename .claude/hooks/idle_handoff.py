@@ -31,6 +31,7 @@ brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.pr
 when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
 State: one small file per session in the system temp folder. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

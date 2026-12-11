@@ -50,7 +50,7 @@ def reply(ev: dict) -> dict | None:
 def script(steps: list) -> str:
     out, where = ["#!/usr/bin/env bash", "set -e"], ""
     for step in steps:
-        if QUIET.match(step["cmd"]):
+        if QUIET.match(step["cmd"]) and ">" not in step["cmd"]:   # `echo x > f` writes: it stays
             continue
         if step["cwd"] and step["cwd"] != where:
             where = step["cwd"]
@@ -71,10 +71,26 @@ def selftest() -> int:
     reply(ev("sleep 9", {"interrupted": True}))
     reply(ev("bad", {"stderr": "Error: x"}))
     reply(ev("make test", {"exit_code": 0}, str(sub)))
+    reply(ev("echo hi > out.txt", {"exit_code": 0}, str(sub)))
     data = kit.load(top, STATE)
-    bad = ["wrong kept"] * ([s["cmd"] for s in data["runs"]["s1"]] != ["make build", "ls", "git status", "make test"])
+    bad = ["wrong kept"] * ([s["cmd"] for s in data["runs"]["s1"]] != ["make build", "ls", "git status", "make test", "echo hi > out.txt"])
     got = script(data["runs"]["s1"]).splitlines()
-    bad += ["script wrong"] * (got[2:] != [f"cd {str(top)!r}", "make build", f"cd {str(sub)!r}", "make test"])
+    bad += ["script wrong"] * (got[2:] != [f"cd {str(top)!r}", "make build", f"cd {str(sub)!r}", "make test", "echo hi > out.txt"])
+    reply({**ev("touch plain", "ok"), "session_id": "r1"})                     # a response that is not a dict still counts
+    reply({**ev("touch none", {}), "tool_response": None, "session_id": "r2"})
+    bad += ["a non-dict response was not kept"] * ([s["cmd"] for s in kit.load(top, STATE)["runs"].get("r1", [])] != ["touch plain"]
+                                                   or [s["cmd"] for s in kit.load(top, STATE)["runs"].get("r2", [])] != ["touch none"])
+    for n in range(SESSIONS + 2):
+        reply({**ev(f"true {n}", {"exit_code": 0}), "session_id": f"n{n}"})
+    bad += [f"the ring holds {len(kit.load(top, STATE)['order'])} sessions, not 20"] * (len(kit.load(top, STATE)["order"]) != 20)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire recipe_bash.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "recipe_bash.py").is_file()
+            or "recipe_bash.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("RECIPE BASH", bad)
 
 

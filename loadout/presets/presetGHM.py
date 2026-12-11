@@ -26,6 +26,7 @@ such as typing a user-only skill). `show` and `apply` check each plugin on this 
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
 """
+from __future__ import annotations
 
 import shutil
 import subprocess

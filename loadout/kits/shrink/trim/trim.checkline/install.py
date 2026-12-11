@@ -117,6 +117,16 @@ def selftest() -> int:
     code, out = run("add", text)
     bad += ["a failed write did not exit 2 or did not leave the note whole"] * (
         code != 2 or "failed" not in out or held() != text)
+    code, out = run("verify", None, repo / "nofile.md")
+    bad += ["a note that cannot be read did not exit 2 saying so"] * (code != 2 or "cannot read" not in out)
+    code, out = run("add", None, repo / "nofile.md")
+    bad += ["add on a note that cannot be read did not exit 2"] * (code != 2 or (repo / "nofile.md").exists())
+    if os.name != "nt":
+        moded = repo / "moded.md"
+        run("add", text, moded)
+        moded.chmod(0o640)
+        run("add", None, moded)
+        bad += [f"add changed the note's mode to {oct(moded.stat().st_mode & 0o777)}"] * ((moded.stat().st_mode & 0o777) != 0o640)
     try:
         install(repo / "absent")
         bad.append("a missing folder was not refused")

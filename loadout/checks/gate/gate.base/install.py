@@ -15,6 +15,7 @@ Every other check piece is installed through add() below, so each one is: a scri
 """
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -52,6 +53,8 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
         if theirs:                 # the one hook the gate cannot carry: git runs one pre-commit, and this would be it
             raise SystemExit(f"REFUSED: {repo} already has a pre-commit hook ({theirs[0]}). --commits would replace it.")
         hook.parent.mkdir(exist_ok=True)
+        settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK + " --guard"}]}]},
+                             [f"{t}(.githooks/{n})" for t in ("Edit", "Write") for n in ("pre-commit", "pre-merge-commit")])
         # The same gate before a merge commit: git runs pre-commit for a commit only, so a merge slipped through
         # (2026-11-24: a merged fix broke two selftests and was pushed). And executable: on Linux and Mac git skips a
         # hook without the x bit, so a 644 hook was a gate that never ran there.
@@ -121,6 +124,61 @@ def selftest() -> int:
             refused = False
         except SystemExit:
             refused = not (repo / ".githooks" / "pre-commit").exists()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # the installed gate: --run, --list, the Stop hook
+        repo = Path(tmp)
+        fresh(repo)
+        (repo / "a.txt").write_text("a", encoding="utf-8")
+        subprocess.run(["git", "add", "a.txt"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "t"], cwd=repo, capture_output=True)
+        install(repo, ["python3 -c \"print('boom');raise SystemExit(1)\""] if os.name != "nt" else ["python -c \"print('boom');raise SystemExit(1)\""])
+        gate = [sys.executable, str(repo / FILE)]
+
+        def go(*args, stdin="{}"):
+            return subprocess.run(gate + list(args), cwd=repo, capture_output=True, text=True, input=stdin)
+
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "gate"], cwd=repo, capture_output=True)
+        run, lst, clean = go("--run"), go("--list"), go()
+        (repo / "b.txt").write_text("b", encoding="utf-8")
+        dirty = go()
+        script = repo / "x.py"
+        script.write_text("print(1)\n", encoding="utf-8")
+        try:
+            add(repo, script, "x.base", needs=("absent_guard.py", "absent.piece"))
+            needed = False
+        except SystemExit as stop:
+            needed = "absent.piece" in str(stop) and not (repo / HOOKS / "x.py").exists()
+        add(repo, script, "x.base")
+        behaves = (run.returncode == 1 and "boom" in run.stdout + run.stderr and lst.returncode == 0
+                   and "FAILED" not in lst.stdout and "raise SystemExit" in lst.stdout and clean.returncode == 0
+                   and dirty.returncode == 2 and "CHECK FAILED" in dirty.stdout + dirty.stderr
+                   and needed and (repo / HOOKS / "x.py").is_file())
+    if not behaves:
+        print("  the installed gate misbehaved:", run.returncode, run.stdout[-150:], lst.returncode, clean.returncode, dirty.returncode, dirty.stdout[-150:], dirty.stderr[-150:], needed)
+    ok = ok and behaves
+    sys.path.insert(0, str(HERE))
+    import check_gate
+    cases = {"git commit -m x --no-verify": 1, "git commit --no-ver -m x": 1, "git commit -n -m x": 1, "git commit -anm x": 1,
+             "git -C . commit --no-verify": 1, "git merge --no-verify t": 1, "env X=1 git commit -n": 1, "bash -c 'git commit -n -m x'": 1,
+             "git.exe commit -n": 1, "git -c core.hooksPath=/dev/null commit -m x": 1, "git -c core.hookspath=/x commit": 1,
+             "git config core.hooksPath /dev/null": 1, "git config --unset core.hooksPath": 1,
+             "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x": 1,
+             "git commit-tree HEAD^{tree} -m x": 1, "git update-ref HEAD abc": 1, "chmod -x .githooks/pre-commit": 1,
+             "echo exit 0 > .githooks/pre-commit": 1, "sed -i s/a/b/ .githooks/pre-commit": 1, "rm .githooks/pre-merge-commit": 1,
+             "git commit -m x": 0, 'git commit -m "mention --no-verify and hooksPath"': 0, 'git commit -am "git commit -n"': 0,
+             "git config user.name x": 0, "git config --get core.hooksPath": 0, "git config core.hooksPath .githooks": 0,
+             "chmod +x run.sh": 0, "git -c user.name=x commit -m y": 0, "git merge -n t": 0, "git log -n 3": 0,
+             "git update-ref refs/tags/v1 abc": 0, "cat .githooks/pre-commit": 0, "git push --no-verify origin x": 0}
+    wrong = [c for c, bad in cases.items() if bool(check_gate.refuses(c)) != bool(bad)]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # --commits wires the refusal and denies edits of the hook
+        fresh(Path(tmp))
+        install(Path(tmp), commits=True)
+        run = lambda tool, c: subprocess.run([sys.executable, str(Path(tmp) / FILE), "--guard"], input=json.dumps({"tool_name": tool, "tool_input": {"command": c}}), capture_output=True, text=True)  # noqa: E731
+        wrong += [f"{t} {c} -> {run(t, c).returncode}" for t, c, rc in (("Bash", "git commit -n -m x", 2), ("Bash", "git commit -m x", 0), ("Edit", "git commit -n", 0)) if run(t, c).returncode != rc]
+        wired = "check_gate.py\\\" --guard" in (Path(tmp) / ".claude" / "settings.json").read_text(encoding="utf-8")
+    if wrong or not wired:
+        print("  the commit guard:", wrong, "wired" if wired else "NOT wired")
+    ok = ok and not wrong and wired
     print("GATE INSTALL " + ("OK" if ok and refused else "FAILED: " + ("a pre-commit hook of another piece was replaced"
                                                                          if ok else "a hook git ran before --commits no longer runs")))
     return 0 if ok and refused else 1
