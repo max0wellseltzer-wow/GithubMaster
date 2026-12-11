@@ -106,7 +106,11 @@ def on(preset: str, without: list[str], target: Path | None = None) -> str:
     text = json.dumps(settings, indent=2) + "\n"
     if target.is_file():
         before = target.read_bytes()
-        if before.decode("utf-8-sig", errors="replace") == text:      # already on with this preset: nothing to keep
+        try:                                                          # already on with this preset: nothing to keep
+            same = json.loads(before.decode("utf-8-sig", errors="replace")) == settings   # line ends aside (CRLF)
+        except ValueError:
+            same = False
+        if same:
             return f"ON already: every session on this PC gets {preset} in its folder at start ({target})"
         keep(target, before)
     target.parent.mkdir(parents=True, exist_ok=True)
