@@ -498,10 +498,16 @@ def paths() -> list:
     return out
 
 
+ARCHIVE = "workshop/archived/"
+
+
 def retired() -> list:
     """A name git has seen renamed or deleted, that nothing in the tree or the code still carries, is written in
     backticks on a page. Backticks say "this exists, use it"; history is told in plain words."""
-    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line for part in line.split("\t")[1].split("/")}
+    # workshop/archived/ left the checkout whole on 2026-12-11 (config/renames.txt): its files were retired already, and
+    # their names stay told in history and notes, so that one move retires no name (it made 204 faults here)
+    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line
+            and not line.split("\t")[1].startswith(ARCHIVE) for part in line.split("\t")[1].split("/")}
     live = set()
     for _, folders, names in os.walk(GM):
         folders[:] = [name for name in folders if name not in (".git", "graphify-out", "worktrees", "__pycache__")]
