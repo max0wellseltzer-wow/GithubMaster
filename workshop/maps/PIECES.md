@@ -38,8 +38,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | foolproof, guarded, judged, max, project, quality |
+| `guards/loop/loop.repeat` | Refuse the third identical tool call in a row after two that got the same answer back: a loop, not a poll. | not benched yet: run the full bench | foolproof, quality |
 | `guards/mainpush/mainpush.githook` | mainpush.githook: refuse a push to main or master as a plain git pre-push hook, for a person, a script or another AI tool. | not benched yet: run the full bench |  |
 | `guards/mainpush/mainpush.refuse` | Install the main-push guard (mainpush_refuse.py): `git push` to main or master is refused. |  | foolproof, safe |
+| `guards/paidfuse/paidfuse.fuse` | Install paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Claude call (`claude -p`, api.anthropic.com) is refused in a loop and past 5 since the person last spoke. | not benched yet: run the full bench | savers |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
 | `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
 | `guards/secrets/secrets.githook` | secrets.githook: refuse a commit whose staged lines hold a private key or a cloud or API token, as a plain git pre-commit hook. | not benched yet: run the full bench |  |
@@ -69,7 +71,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. |  |  |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
-| `kits/find/reads/reads.outline` | A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset or limit pass. |  |  |
+| `kits/find/reads/reads.outline` | A whole read of a big file (over 400 lines) is answered with its outline and line ranges, and one over 200 KB with no outline is refused; reads with an offset or limit pass. |  |  |
 | `kits/find/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. |  |  |
 | `kits/find/recall/recall.absent` | Negative space: what sessions searched for here and did not find, told to the next one at its start. |  | top5 |
 | `kits/find/recall/recall.again` | Asked before: a session whose first prompt an earlier session here already answered is handed that answer. |  |  |
@@ -226,7 +228,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/test/tests/tests.lastfail` | A new session is told which tests failed on the last pytest run in this checkout, and how to rerun them first. |  | plain |
 | `kits/test/tests/tests.near` | When a session reads a Python file, tell it once which tests cover that file (quality 40, Q19). |  |  |
 | `kits/test/tests/tests.prefetch` | When a session starts with failing tests, hand it the failing lines and the repo files those tests import, so it reads those first instead of exploring. |  |  |
-| `kits/test/tests/tests.syntax` | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn. |  | top5 |
+| `kits/test/tests/tests.syntax` | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) or holding a conflict marker is said in the edit's own turn. |  | foolproof, quality, top5 |
 | `kits/test/twice/twice.diff` | Give a repo's sessions a tool that finds nondeterminism: it runs a command twice and shows what differs. |  |  |
 | `kits/watch/watch/watch.age` | Code age on demand: how old the lines of each top-level folder are, youngest and oldest. |  |  |
 | `kits/watch/watch/watch.authors` | Who knows what on demand: the author with most current lines per folder, bus factor 1 flagged. |  |  |

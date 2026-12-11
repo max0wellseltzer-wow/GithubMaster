@@ -294,12 +294,35 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     return dest / names[0]
 
 
+def rewire(repo: Path, line: str, hooks: dict) -> int:
+    """A kit runs its script on one matcher per event. An older install of it on another matcher (the piece's
+    matcher was widened or narrowed since) is taken out first, or the old and new group both run the script on
+    the tools they share: the hook runs twice (secrets.write widened to Bash, 2026-12-10). Returns groups taken out."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    mine = script({"hooks": [{"command": line}]})[1]
+    gone = 0
+    for event, match in hooks.items():
+        have = settings.get("hooks", {}).get(event, [])
+        keep = [g for g in have if runs_where_it_lives(g)                     # GithubMaster's own in-place hooks stay
+                or not (script(g)[1] == mine and g.get("matcher", "") != (match or ""))]
+        gone += len(have) - len(keep)
+        if gone:
+            settings["hooks"][event] = keep
+    if gone:
+        save(target, settings)
+    return gone
+
+
 def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
     """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
     ({event: matcher or ""}) to run the script. Returns the copied script."""
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
     line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    rewire(Path(repo).resolve(), line, hooks)
     merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
                                         "hooks": [{"type": "command", "command": line}]}]
                                  for name, match in hooks.items()})
@@ -808,6 +831,23 @@ def selftest() -> int:
             kept = unsigned({"GIT_CONFIG_COUNT": junk, "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"})
             if (kept.get("GIT_CONFIG_KEY_0"), kept.get("GIT_CONFIG_VALUE_0"), kept.get("GIT_CONFIG_COUNT")) != ("user.name", "x", "3"):
                 problems.append(f"unsigned() wrote over a key passed beside a count of {junk}")
+    with tempfile.TemporaryDirectory() as tmp:            # a widened matcher replaces the old group, never doubles it
+        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/w.py"'
+        other = {"matcher": "Write", "hooks": [{"type": "command", "command": "python -B other.py"}]}
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Write|Edit", "hooks": [{"type": "command", "command": line}]}, other]}}), encoding="utf-8")
+        taken = rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"})
+        merge(Path(tmp), {"PreToolUse": [{"matcher": "Write|Edit|Bash", "hooks": [{"type": "command", "command": line}]}]})
+        left = json.loads((Path(tmp) / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        if taken != 1 or [g.get("matcher") for g in left] != ["Write", "Write|Edit|Bash"]:
+            problems.append(f"rewire left a widened hook twice, or took another hook out: {[g.get('matcher') for g in left]}")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out the group on the very matcher it wires")
+        here = {"matcher": "Write", "hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/w.py"'}]}
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [here]}}), encoding="utf-8")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 
