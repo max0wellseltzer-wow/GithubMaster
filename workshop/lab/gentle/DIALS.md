@@ -13,7 +13,7 @@ effort (`$CLAUDE_EFFORT`) and cannot write it. What a hook can do:
 | Hook lever | What moves | Standing |
 |---|---|---|
 | `PreToolUse` `updatedInput`: rewrite a tool call (cap a Read's `limit`) | what the tool gives back | documented; measured in `cap` |
-| a `PreToolUse` command that waits | seconds, nothing else | measured in `pause`: cost the same |
+| a `PreToolUse` command that waits | seconds; no difference in cost was shown | measured in `pause`: 3.3 against 3.0, chance 0.111 at 5 runs a side |
 | `PreToolUse` `permissionDecision: deny`, or exit 2 | the call is not made; the model spends turns going round it | documented |
 | `additionalContext` (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop; 10,000 characters a time) | adds input tokens; can carry words about pace | documented; pace by words measured in `breath` |
 | `Stop` with `decision: block`, or exit 2 | adds turns | documented |

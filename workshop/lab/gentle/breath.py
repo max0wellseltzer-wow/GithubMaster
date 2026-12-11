@@ -1,6 +1,7 @@
-"""breath: the pace of a real session, set by words alone. The same small repair job is asked four ways: told to
-hurry, told nothing, given the first breath card (seven lines drawn from the other models before any live run),
-and given the card as it stands now (breath.md).
+"""breath: the pace of a real session, set by words, and in two arms by words and a tool. The same small repair
+job is asked eight ways. The first four: told to hurry, told nothing, given the first breath card (seven lines
+drawn from the other models before any live run), and given the card as it stands now (breath.md). The bet
+below was written about the first card; the arm judged on the page is the card as it stands.
 
 The first card lost its bet the other way: its "one thing per step" and "short stride" made 9.6 turns of a
 6-turn job, and every turn reads the whole conversation again, so it cost 64% more than hurry (2026-12-10, 5
@@ -20,7 +21,8 @@ a session takes 3 to 4 turns and costs at least 30% less than plain, with the sa
 What is counted: the cost, as the CLI prices it, of the whole session."""
 from pathlib import Path
 
-KIND = "live protocol (words)"
+KIND = "live protocol (words, and a tool)"
+COMPARES = 3       # the bet names three arms: hurry, plain, breath
 DIAL = "stride"
 BET = ("Words about pace move the cost less than the noise between runs does: hurry, plain and breath come out "
        "the SAME on a job this small.")

@@ -63,10 +63,10 @@ assert all(getattr(ledger, f"rate_{number:02d}")(1000) == 10 * (3 + 2 * number) 
 '''
 
 
-def lay(folder: Path, faulty: dict | None = None, seen: str | None = None) -> None:
-    """Write the job into `folder`: ledger.py (28 small sound functions, with the `faulty` ones set among them
-    by place) and test_ledger.py (`seen`). The defaults are this file's own job."""
-    faulty, parts = FAULTY if faulty is None else faulty, ['"""A small ledger. Amounts are kept in whole cents."""\n']
+def lay(folder: Path, faulty: dict | None = None, seen: str | None = None, header: str | None = None) -> None:
+    """Write the job into `folder`: ledger.py (`header`, then 28 small sound functions, with the `faulty` ones
+    set among them by place) and test_ledger.py (`seen`). The defaults are this file's own job."""
+    faulty, parts = FAULTY if faulty is None else faulty, [header or '"""A small ledger. Amounts are kept in whole cents."""\n']
     for number in range(28):
         if number in faulty:
             parts.append(faulty[number])

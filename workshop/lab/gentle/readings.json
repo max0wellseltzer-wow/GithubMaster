@@ -16,7 +16,9 @@
      "thinking": 18187,
      "turns": 11,
      "tool_calls": 10,
-     "api_ms": 92011
+     "api_ms": 92011,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.03000486,
@@ -30,7 +32,9 @@
      "thinking": 20204,
      "turns": 17,
      "tool_calls": 16,
-     "api_ms": 113611
+     "api_ms": 113611,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.03459663,
@@ -44,7 +48,9 @@
      "thinking": 28967,
      "turns": 12,
      "tool_calls": 11,
-     "api_ms": 143854
+     "api_ms": 143854,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.030586839999999994,
@@ -58,7 +64,9 @@
      "thinking": 21654,
      "turns": 18,
      "tool_calls": 17,
-     "api_ms": 113842
+     "api_ms": 113842,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.024477080000000002,
@@ -72,7 +80,9 @@
      "thinking": 17842,
      "turns": 13,
      "tool_calls": 12,
-     "api_ms": 92060
+     "api_ms": 92060,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "xhigh effort": [
@@ -88,7 +98,9 @@
      "thinking": 1899,
      "turns": 12,
      "tool_calls": 11,
-     "api_ms": 20464
+     "api_ms": 20464,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.005608940000000001,
@@ -102,7 +114,9 @@
      "thinking": 2435,
      "turns": 8,
      "tool_calls": 7,
-     "api_ms": 19883
+     "api_ms": 19883,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00777656,
@@ -116,7 +130,9 @@
      "thinking": 2820,
      "turns": 11,
      "tool_calls": 10,
-     "api_ms": 27395
+     "api_ms": 27395,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.005623,
@@ -130,7 +146,9 @@
      "thinking": 3110,
      "turns": 8,
      "tool_calls": 7,
-     "api_ms": 20937
+     "api_ms": 20937,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.006491199999999999,
@@ -144,7 +162,9 @@
      "thinking": 3277,
      "turns": 9,
      "tool_calls": 8,
-     "api_ms": 22630
+     "api_ms": 22630,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "high effort": [
@@ -160,7 +180,9 @@
      "thinking": 981,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 13206
+     "api_ms": 13206,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0037167899999999998,
@@ -174,7 +196,9 @@
      "thinking": 954,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 11344
+     "api_ms": 11344,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00340445,
@@ -188,7 +212,9 @@
      "thinking": 1054,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 10837
+     "api_ms": 10837,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00624382,
@@ -202,7 +228,9 @@
      "thinking": 1403,
      "turns": 10,
      "tool_calls": 9,
-     "api_ms": 18487
+     "api_ms": 18487,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0041232099999999995,
@@ -216,7 +244,9 @@
      "thinking": 1133,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 12128
+     "api_ms": 12128,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "medium effort": [
@@ -232,7 +262,9 @@
      "thinking": 525,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 9038
+     "api_ms": 9038,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0029340900000000003,
@@ -246,7 +278,9 @@
      "thinking": 526,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8121
+     "api_ms": 8121,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00309062,
@@ -260,7 +294,9 @@
      "thinking": 715,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 9697
+     "api_ms": 9697,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0028982500000000002,
@@ -274,7 +310,9 @@
      "thinking": 433,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8774
+     "api_ms": 8774,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0033154000000000005,
@@ -288,7 +326,9 @@
      "thinking": 771,
      "turns": 8,
      "tool_calls": 7,
-     "api_ms": 9736
+     "api_ms": 9736,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "low effort": [
@@ -304,7 +344,9 @@
      "thinking": 540,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8870
+     "api_ms": 8870,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00268501,
@@ -318,7 +360,9 @@
      "thinking": 349,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 7242
+     "api_ms": 7242,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0027922900000000002,
@@ -332,7 +376,9 @@
      "thinking": 326,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7736
+     "api_ms": 7736,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0029312500000000007,
@@ -346,7 +392,9 @@
      "thinking": 533,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7896
+     "api_ms": 7896,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0028379000000000004,
@@ -360,7 +408,9 @@
      "thinking": 348,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7926
+     "api_ms": 7926,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ]
   }
@@ -382,7 +432,9 @@
      "thinking": 488,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 9147
+     "api_ms": 9147,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00284214,
@@ -396,7 +448,9 @@
      "thinking": 258,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7169
+     "api_ms": 7169,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00274623,
@@ -410,7 +464,9 @@
      "thinking": 339,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7348
+     "api_ms": 7348,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0027869899999999996,
@@ -424,7 +480,9 @@
      "thinking": 410,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7737
+     "api_ms": 7737,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00293519,
@@ -438,7 +496,9 @@
      "thinking": 531,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8695
+     "api_ms": 8695,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "plain": [
@@ -454,7 +514,9 @@
      "thinking": 777,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 9961
+     "api_ms": 9961,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0028812,
@@ -468,7 +530,9 @@
      "thinking": 468,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8404
+     "api_ms": 8404,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0030056400000000004,
@@ -482,7 +546,9 @@
      "thinking": 629,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8797
+     "api_ms": 8797,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00284025,
@@ -496,7 +562,9 @@
      "thinking": 420,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7744
+     "api_ms": 7744,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0037547400000000003,
@@ -510,7 +578,9 @@
      "thinking": 599,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 9560
+     "api_ms": 9560,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "breath, first card": [
@@ -526,7 +596,9 @@
      "thinking": 628,
      "turns": 9,
      "tool_calls": 8,
-     "api_ms": 14574
+     "api_ms": 14574,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.004793970000000001,
@@ -540,7 +612,9 @@
      "thinking": 670,
      "turns": 9,
      "tool_calls": 8,
-     "api_ms": 13339
+     "api_ms": 13339,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00446477,
@@ -554,7 +628,9 @@
      "thinking": 674,
      "turns": 10,
      "tool_calls": 9,
-     "api_ms": 13257
+     "api_ms": 13257,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00453404,
@@ -568,7 +644,9 @@
      "thinking": 702,
      "turns": 10,
      "tool_calls": 9,
-     "api_ms": 13002
+     "api_ms": 13002,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00434509,
@@ -582,7 +660,9 @@
      "thinking": 599,
      "turns": 10,
      "tool_calls": 9,
-     "api_ms": 12150
+     "api_ms": 12150,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "breath": [
@@ -598,7 +678,9 @@
      "thinking": 881,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 10906
+     "api_ms": 10906,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00344223,
@@ -612,7 +694,9 @@
      "thinking": 1054,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 10147
+     "api_ms": 10147,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00289679,
@@ -626,7 +710,9 @@
      "thinking": 636,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 8859
+     "api_ms": 8859,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00305903,
@@ -640,7 +726,9 @@
      "thinking": 645,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8727
+     "api_ms": 8727,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00383812,
@@ -654,7 +742,9 @@
      "thinking": 717,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 10046
+     "api_ms": 10046,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "burst": [
@@ -670,7 +760,9 @@
      "thinking": 681,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 9277
+     "api_ms": 9277,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0028704800000000003,
@@ -684,7 +776,9 @@
      "thinking": 413,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7966
+     "api_ms": 7966,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00302124,
@@ -698,7 +792,9 @@
      "thinking": 712,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8778
+     "api_ms": 8778,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00301097,
@@ -712,7 +808,9 @@
      "thinking": 657,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8752
+     "api_ms": 8752,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00293534,
@@ -726,7 +824,9 @@
      "thinking": 552,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8464
+     "api_ms": 8464,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "burst, low effort": [
@@ -742,7 +842,9 @@
      "thinking": 309,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7413
+     "api_ms": 7413,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00308862,
@@ -756,7 +858,9 @@
      "thinking": 694,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8895
+     "api_ms": 8895,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00289989,
@@ -770,7 +874,9 @@
      "thinking": 564,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 8632
+     "api_ms": 8632,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0029953800000000006,
@@ -784,7 +890,9 @@
      "thinking": 650,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8533
+     "api_ms": 8533,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00277347,
@@ -798,7 +906,9 @@
      "thinking": 292,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 7737
+     "api_ms": 7737,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "burst tool": [
@@ -814,7 +924,9 @@
      "thinking": 1113,
      "turns": 4,
      "tool_calls": 3,
-     "api_ms": 12714
+     "api_ms": 12714,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00447591,
@@ -828,7 +940,9 @@
      "thinking": 1936,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 14260
+     "api_ms": 14260,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00433879,
@@ -842,7 +956,9 @@
      "thinking": 1695,
      "turns": 4,
      "tool_calls": 3,
-     "api_ms": 14623
+     "api_ms": 14623,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.004074690000000001,
@@ -856,7 +972,9 @@
      "thinking": 1441,
      "turns": 4,
      "tool_calls": 3,
-     "api_ms": 13697
+     "api_ms": 13697,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00401183,
@@ -870,7 +988,9 @@
      "thinking": 1865,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 14082
+     "api_ms": 14082,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "burst tool, low effort": [
@@ -886,7 +1006,9 @@
      "thinking": 1118,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 11100
+     "api_ms": 11100,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0041055200000000005,
@@ -900,7 +1022,9 @@
      "thinking": 1186,
      "turns": 4,
      "tool_calls": 3,
-     "api_ms": 12921
+     "api_ms": 12921,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.005140919999999999,
@@ -914,7 +1038,9 @@
      "thinking": 2130,
      "turns": 5,
      "tool_calls": 4,
-     "api_ms": 16107
+     "api_ms": 16107,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00433384,
@@ -928,7 +1054,9 @@
      "thinking": 2167,
      "turns": 3,
      "tool_calls": 2,
-     "api_ms": 15120
+     "api_ms": 15120,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.004244540000000001,
@@ -942,7 +1070,9 @@
      "thinking": 1201,
      "turns": 5,
      "tool_calls": 4,
-     "api_ms": 12438
+     "api_ms": 12438,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ]
   }
@@ -964,7 +1094,9 @@
      "thinking": 398,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8163
+     "api_ms": 8163,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0031595300000000002,
@@ -978,7 +1110,9 @@
      "thinking": 349,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8325
+     "api_ms": 8325,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0029672,
@@ -992,7 +1126,9 @@
      "thinking": 603,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8842
+     "api_ms": 8842,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00298827,
@@ -1006,7 +1142,9 @@
      "thinking": 667,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8565
+     "api_ms": 8565,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00298891,
@@ -1020,7 +1158,9 @@
      "thinking": 608,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 9057
+     "api_ms": 9057,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "3 s before every tool call": [
@@ -1036,7 +1176,9 @@
      "thinking": 511,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8301
+     "api_ms": 8301,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0030922899999999997,
@@ -1050,7 +1192,9 @@
      "thinking": 356,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8272
+     "api_ms": 8272,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00296445,
@@ -1064,7 +1208,9 @@
      "thinking": 518,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8634
+     "api_ms": 8634,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00284796,
@@ -1078,7 +1224,9 @@
      "thinking": 381,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8062
+     "api_ms": 8062,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00288278,
@@ -1092,7 +1240,9 @@
      "thinking": 491,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8172
+     "api_ms": 8172,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "10 s before every tool call": [
@@ -1108,7 +1258,9 @@
      "thinking": 703,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 10227
+     "api_ms": 10227,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0033358800000000003,
@@ -1122,7 +1274,9 @@
      "thinking": 708,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 9011
+     "api_ms": 9011,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00332435,
@@ -1136,7 +1290,9 @@
      "thinking": 404,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 9459
+     "api_ms": 9459,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0027814,
@@ -1150,7 +1306,9 @@
      "thinking": 323,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8022
+     "api_ms": 8022,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0033643600000000003,
@@ -1164,7 +1322,9 @@
      "thinking": 1059,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 10918
+     "api_ms": 10918,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "two sittings, 1 min apart": [
@@ -1182,7 +1342,9 @@
      "tool_calls": 10,
      "api_ms": 55554,
      "second_read": 272685,
-     "second_write": 12949
+     "second_write": 12949,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.011818279999999999,
@@ -1198,7 +1360,9 @@
      "tool_calls": 8,
      "api_ms": 43405,
      "second_read": 232777,
-     "second_write": 9875
+     "second_write": 9875,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.01329189,
@@ -1214,7 +1378,9 @@
      "tool_calls": 9,
      "api_ms": 51255,
      "second_read": 237161,
-     "second_write": 11049
+     "second_write": 11049,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.011925290000000002,
@@ -1230,7 +1396,9 @@
      "tool_calls": 10,
      "api_ms": 41287,
      "second_read": 238164,
-     "second_write": 11256
+     "second_write": 11256,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.01340169,
@@ -1246,7 +1414,9 @@
      "tool_calls": 10,
      "api_ms": 48044,
      "second_read": 268011,
-     "second_write": 10817
+     "second_write": 10817,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "two sittings, 6 min apart": [
@@ -1264,7 +1434,9 @@
      "tool_calls": 7,
      "api_ms": 40084,
      "second_read": 169875,
-     "second_write": 10500
+     "second_write": 10500,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.01532645,
@@ -1280,7 +1452,9 @@
      "tool_calls": 10,
      "api_ms": 54344,
      "second_read": 302949,
-     "second_write": 12114
+     "second_write": 12114,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.01373085,
@@ -1296,7 +1470,9 @@
      "tool_calls": 11,
      "api_ms": 48771,
      "second_read": 237126,
-     "second_write": 12818
+     "second_write": 12818,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.016281089999999998,
@@ -1312,7 +1488,9 @@
      "tool_calls": 13,
      "api_ms": 56190,
      "second_read": 343684,
-     "second_write": 13739
+     "second_write": 13739,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.012122159999999998,
@@ -1328,15 +1506,21 @@
      "tool_calls": 9,
      "api_ms": 45982,
      "second_read": 174205,
-     "second_write": 11498
+     "second_write": 11498,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "two sittings, 65 min apart": [
     {
-     "cut": "the account's weekly limit, in both sittings (07:49 and 08:54 UTC)"
+     "cut": "the account's weekly limit, in both sittings (07:49 and 08:54 UTC)",
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
-     "cut": "the account's weekly limit, in both sittings (07:49 and 08:54 UTC)"
+     "cut": "the account's weekly limit, in both sittings (07:49 and 08:54 UTC)",
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "5-minute cache, two sittings 1 min apart": [
@@ -1354,7 +1538,9 @@
      "tool_calls": 10,
      "api_ms": 56373,
      "second_read": 219976,
-     "second_write": 38148
+     "second_write": 38148,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.012058955,
@@ -1370,7 +1556,9 @@
      "tool_calls": 10,
      "api_ms": 47128,
      "second_read": 275749,
-     "second_write": 13189
+     "second_write": 13189,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.013361999999999999,
@@ -1386,7 +1574,9 @@
      "tool_calls": 13,
      "api_ms": 51784,
      "second_read": 346537,
-     "second_write": 12887
+     "second_write": 12887,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.011205099999999999,
@@ -1402,7 +1592,9 @@
      "tool_calls": 9,
      "api_ms": 46810,
      "second_read": 205070,
-     "second_write": 10954
+     "second_write": 10954,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.013753615000000002,
@@ -1418,7 +1610,9 @@
      "tool_calls": 12,
      "api_ms": 55762,
      "second_read": 244067,
-     "second_write": 13503
+     "second_write": 13503,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "5-minute cache, two sittings 6 min apart": [
@@ -1436,7 +1630,9 @@
      "tool_calls": 10,
      "api_ms": 47830,
      "second_read": 240149,
-     "second_write": 44752
+     "second_write": 44752,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.019194445,
@@ -1452,7 +1648,9 @@
      "tool_calls": 14,
      "api_ms": 52962,
      "second_read": 212134,
-     "second_write": 46326
+     "second_write": 46326,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.017460065,
@@ -1468,7 +1666,9 @@
      "tool_calls": 8,
      "api_ms": 46881,
      "second_read": 143590,
-     "second_write": 44829
+     "second_write": 44829,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.014961110000000001,
@@ -1484,7 +1684,9 @@
      "tool_calls": 7,
      "api_ms": 35498,
      "second_read": 139377,
-     "second_write": 40176
+     "second_write": 40176,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.01752583,
@@ -1500,7 +1702,9 @@
      "tool_calls": 10,
      "api_ms": 44367,
      "second_read": 208698,
-     "second_write": 43946
+     "second_write": 43946,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ]
   }
@@ -1522,7 +1726,9 @@
      "thinking": 525,
      "turns": 8,
      "tool_calls": 7,
-     "api_ms": 10657
+     "api_ms": 10657,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0028883800000000003,
@@ -1536,7 +1742,9 @@
      "thinking": 550,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8002
+     "api_ms": 8002,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.0033228900000000002,
@@ -1550,7 +1758,9 @@
      "thinking": 439,
      "turns": 7,
      "tool_calls": 6,
-     "api_ms": 9375
+     "api_ms": 9375,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00305817,
@@ -1564,7 +1774,9 @@
      "thinking": 770,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 9072
+     "api_ms": 9072,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00316003,
@@ -1578,7 +1790,9 @@
      "thinking": 467,
      "turns": 6,
      "tool_calls": 5,
-     "api_ms": 8512
+     "api_ms": 8512,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ],
    "Read cut to 40 lines, Bash output to 2,000 characters": [
@@ -1594,7 +1808,9 @@
      "thinking": 397,
      "turns": 9,
      "tool_calls": 8,
-     "api_ms": 10621
+     "api_ms": 10621,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.006903970000000001,
@@ -1608,7 +1824,9 @@
      "thinking": 1661,
      "turns": 12,
      "tool_calls": 11,
-     "api_ms": 21620
+     "api_ms": 21620,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.005271250000000001,
@@ -1622,7 +1840,9 @@
      "thinking": 881,
      "turns": 11,
      "tool_calls": 10,
-     "api_ms": 14301
+     "api_ms": 14301,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00507723,
@@ -1636,7 +1856,9 @@
      "thinking": 1042,
      "turns": 11,
      "tool_calls": 10,
-     "api_ms": 14469
+     "api_ms": 14469,
+     "when": "2026-12-10",
+     "model": "haiku"
     },
     {
      "cost": 0.00420655,
@@ -1650,7 +1872,9 @@
      "thinking": 949,
      "turns": 10,
      "tool_calls": 9,
-     "api_ms": 12914
+     "api_ms": 12914,
+     "when": "2026-12-10",
+     "model": "haiku"
     }
    ]
   }
@@ -1661,6 +1885,8 @@
   "arms": {
    "bare, xhigh effort": [
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.011074490000000001,
      "tokens": 197752,
      "wall_s": 46,
@@ -1676,6 +1902,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.013400720000000001,
      "tokens": 308877,
      "wall_s": 55,
@@ -1691,6 +1919,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.01259148,
      "tokens": 241188,
      "wall_s": 52,
@@ -1706,6 +1936,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.015470520000000001,
      "tokens": 392240,
      "wall_s": 64,
@@ -1721,6 +1953,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.014068839999999996,
      "tokens": 407540,
      "wall_s": 57,
@@ -1738,6 +1972,8 @@
    ],
    "bare, high effort": [
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00898847,
      "tokens": 244040,
      "wall_s": 33,
@@ -1753,6 +1989,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.007417439999999999,
      "tokens": 146371,
      "wall_s": 29,
@@ -1768,6 +2006,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.008744629999999998,
      "tokens": 180983,
      "wall_s": 36,
@@ -1783,6 +2023,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.009833810000000002,
      "tokens": 228416,
      "wall_s": 37,
@@ -1798,6 +2040,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.009308910000000002,
      "tokens": 218619,
      "wall_s": 36,
@@ -1811,10 +2055,202 @@
      "tool_calls": 10,
      "api_ms": 34939,
      "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00880292,
+     "tokens": 210662,
+     "wall_s": 34,
+     "passed": true,
+     "in": 14,
+     "out": 7835,
+     "cache_read": 187782,
+     "cache_write": 15031,
+     "thinking": 3370,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 32870,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00802019,
+     "tokens": 152724,
+     "wall_s": 31,
+     "passed": true,
+     "in": 10,
+     "out": 6931,
+     "cache_read": 129489,
+     "cache_write": 16294,
+     "thinking": 4113,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 29847,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0081559,
+     "tokens": 207708,
+     "wall_s": 32,
+     "passed": true,
+     "in": 14,
+     "out": 6956,
+     "cache_read": 186690,
+     "cache_write": 14048,
+     "thinking": 3509,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 31024,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00772855,
+     "tokens": 118694,
+     "wall_s": 31,
+     "passed": true,
+     "in": 8,
+     "out": 7660,
+     "cache_read": 96355,
+     "cache_write": 14671,
+     "thinking": 3984,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 30606,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008826490000000001,
+     "tokens": 184018,
+     "wall_s": 35,
+     "passed": true,
+     "in": 12,
+     "out": 8181,
+     "cache_read": 160159,
+     "cache_write": 15666,
+     "thinking": 4659,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 34478,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00797891,
+     "tokens": 225859,
+     "wall_s": 28,
+     "passed": true,
+     "in": 16,
+     "out": 6015,
+     "cache_read": 205241,
+     "cache_write": 14587,
+     "thinking": 1865,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 27541,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00755036,
+     "tokens": 171157,
+     "wall_s": 30,
+     "passed": true,
+     "in": 12,
+     "out": 6508,
+     "cache_read": 150696,
+     "cache_write": 13941,
+     "thinking": 2829,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 29396,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00810745,
+     "tokens": 150810,
+     "wall_s": 33,
+     "passed": true,
+     "in": 10,
+     "out": 7729,
+     "cache_read": 128275,
+     "cache_write": 14796,
+     "thinking": 4300,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 32373,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008409960000000001,
+     "tokens": 179114,
+     "wall_s": 33,
+     "passed": true,
+     "in": 12,
+     "out": 7571,
+     "cache_read": 156226,
+     "cache_write": 15305,
+     "thinking": 4016,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 32375,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0089663,
+     "tokens": 188968,
+     "wall_s": 34,
+     "passed": true,
+     "in": 12,
+     "out": 7786,
+     "cache_read": 164010,
+     "cache_write": 17160,
+     "thinking": 4226,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 32782,
+     "requests": 6,
+     "which": [],
+     "missed": 0
     }
    ],
    "bare, medium effort": [
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.010132759999999998,
      "tokens": 197267,
      "wall_s": 23,
@@ -1831,6 +2267,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.009611810000000002,
      "tokens": 142844,
      "wall_s": 21,
@@ -1847,6 +2285,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00533766,
      "tokens": 109051,
      "wall_s": 20,
@@ -1863,6 +2303,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006678990000000001,
      "tokens": 169117,
      "wall_s": 24,
@@ -1879,6 +2321,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00476273,
      "tokens": 79892,
      "wall_s": 17,
@@ -1895,6 +2339,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00469442,
      "tokens": 106274,
      "wall_s": 17,
@@ -1914,6 +2360,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006165250000000001,
      "tokens": 111799,
      "wall_s": 24,
@@ -1930,6 +2378,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00466004,
      "tokens": 106196,
      "wall_s": 17,
@@ -1949,6 +2399,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0060127,
      "tokens": 142431,
      "wall_s": 20,
@@ -1965,6 +2417,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00548105,
      "tokens": 109996,
      "wall_s": 19,
@@ -1984,6 +2438,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.004935279999999999,
      "tokens": 107418,
      "wall_s": 18,
@@ -2003,6 +2459,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00704917,
      "tokens": 176055,
      "wall_s": 24,
@@ -2019,6 +2477,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006329909999999999,
      "tokens": 194618,
      "wall_s": 22,
@@ -2035,6 +2495,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0072636,
      "tokens": 198738,
      "wall_s": 25,
@@ -2051,6 +2513,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.005104330000000001,
      "tokens": 134382,
      "wall_s": 17,
@@ -2072,6 +2536,8 @@
    ],
    "bare, low effort": [
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.007332709999999999,
      "tokens": 77454,
      "wall_s": 14,
@@ -2091,6 +2557,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.007906990000000001,
      "tokens": 105902,
      "wall_s": 15,
@@ -2110,6 +2578,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00462203,
      "tokens": 106478,
      "wall_s": 16,
@@ -2129,6 +2599,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.004781199999999999,
      "tokens": 107000,
      "wall_s": 17,
@@ -2148,6 +2620,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00425942,
      "tokens": 78425,
      "wall_s": 14,
@@ -2167,6 +2641,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00463456,
      "tokens": 105633,
      "wall_s": 15,
@@ -2186,6 +2662,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.004415479999999999,
      "tokens": 78786,
      "wall_s": 15,
@@ -2205,6 +2683,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006197090000000001,
      "tokens": 140076,
      "wall_s": 21,
@@ -2221,6 +2701,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00533461,
      "tokens": 135730,
      "wall_s": 18,
@@ -2240,6 +2722,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00496723,
      "tokens": 107593,
      "wall_s": 17,
@@ -2256,6 +2740,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0060756,
      "tokens": 166211,
      "wall_s": 22,
@@ -2272,6 +2758,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00546448,
      "tokens": 163021,
      "wall_s": 18,
@@ -2291,6 +2779,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00446889,
      "tokens": 105873,
      "wall_s": 15,
@@ -2310,6 +2800,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00564588,
      "tokens": 137723,
      "wall_s": 20,
@@ -2326,6 +2818,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.005421180000000001,
      "tokens": 135703,
      "wall_s": 20,
@@ -2347,6 +2841,8 @@
    ],
    "bare": [
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.008841489999999999,
      "tokens": 136167,
      "wall_s": 20,
@@ -2366,6 +2862,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006254339999999999,
      "tokens": 165828,
      "wall_s": 22,
@@ -2382,6 +2880,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.004824,
      "tokens": 79981,
      "wall_s": 19,
@@ -2401,6 +2901,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006970960000000001,
      "tokens": 170905,
      "wall_s": 25,
@@ -2417,6 +2919,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0070320700000000005,
      "tokens": 173066,
      "wall_s": 27,
@@ -2433,6 +2937,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00580839,
      "tokens": 111009,
      "wall_s": 23,
@@ -2449,6 +2955,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00651248,
      "tokens": 168617,
      "wall_s": 23,
@@ -2465,6 +2973,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0063648099999999985,
      "tokens": 169317,
      "wall_s": 23,
@@ -2481,6 +2991,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.005819090000000001,
      "tokens": 164307,
      "wall_s": 19,
@@ -2500,6 +3012,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00452992,
      "tokens": 105714,
      "wall_s": 16,
@@ -2519,6 +3033,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00637202,
      "tokens": 140995,
      "wall_s": 24,
@@ -2535,6 +3051,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.005690270000000001,
      "tokens": 164430,
      "wall_s": 19,
@@ -2554,6 +3072,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.005831360000000001,
      "tokens": 137902,
      "wall_s": 21,
@@ -2570,6 +3090,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0055494,
      "tokens": 136940,
      "wall_s": 20,
@@ -2589,6 +3111,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00846807,
      "tokens": 235918,
      "wall_s": 30,
@@ -2603,10 +3127,303 @@
      "api_ms": 29087,
      "which": [],
      "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00614432,
+     "tokens": 166472,
+     "wall_s": 23,
+     "passed": false,
+     "in": 12,
+     "out": 4581,
+     "cache_read": 150122,
+     "cache_write": 11757,
+     "thinking": 1747,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 21763,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00487814,
+     "tokens": 106550,
+     "wall_s": 17,
+     "passed": false,
+     "in": 8,
+     "out": 3575,
+     "cache_read": 92124,
+     "cache_write": 10843,
+     "thinking": 1462,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 15626,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00438786,
+     "tokens": 78877,
+     "wall_s": 16,
+     "passed": false,
+     "in": 6,
+     "out": 3328,
+     "cache_read": 65186,
+     "cache_write": 10357,
+     "thinking": 1391,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 14814,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00647487,
+     "tokens": 169128,
+     "wall_s": 24,
+     "passed": true,
+     "in": 12,
+     "out": 5049,
+     "cache_read": 151917,
+     "cache_write": 12150,
+     "thinking": 1946,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 22946,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006589580000000001,
+     "tokens": 170301,
+     "wall_s": 24,
+     "passed": true,
+     "in": 12,
+     "out": 5182,
+     "cache_read": 152758,
+     "cache_write": 12349,
+     "thinking": 2149,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 23388,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00603876,
+     "tokens": 140049,
+     "wall_s": 23,
+     "passed": false,
+     "in": 10,
+     "out": 4835,
+     "cache_read": 123266,
+     "cache_write": 11938,
+     "thinking": 1760,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 22042,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.004279420000000001,
+     "tokens": 78532,
+     "wall_s": 15,
+     "passed": false,
+     "in": 6,
+     "out": 3194,
+     "cache_read": 65182,
+     "cache_write": 10150,
+     "thinking": 1264,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 14070,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00640656,
+     "tokens": 172489,
+     "wall_s": 21,
+     "passed": false,
+     "in": 12,
+     "out": 4271,
+     "cache_read": 154586,
+     "cache_write": 13620,
+     "thinking": 1448,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 19942,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.005446310000000001,
+     "tokens": 136163,
+     "wall_s": 19,
+     "passed": false,
+     "in": 10,
+     "out": 3915,
+     "cache_read": 120841,
+     "cache_write": 11397,
+     "thinking": 1454,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 17854,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00701258,
+     "tokens": 225336,
+     "wall_s": 24,
+     "passed": true,
+     "in": 16,
+     "out": 4781,
+     "cache_read": 207828,
+     "cache_write": 12711,
+     "thinking": 1370,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 23057,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.005646449999999999,
+     "tokens": 137972,
+     "wall_s": 19,
+     "passed": true,
+     "in": 10,
+     "out": 4297,
+     "cache_read": 122295,
+     "cache_write": 11370,
+     "thinking": 1386,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 18496,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00572809,
+     "tokens": 110451,
+     "wall_s": 22,
+     "passed": true,
+     "in": 8,
+     "out": 4843,
+     "cache_read": 93759,
+     "cache_write": 11841,
+     "thinking": 1917,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 21538,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006524529999999999,
+     "tokens": 168630,
+     "wall_s": 22,
+     "passed": true,
+     "in": 12,
+     "out": 4936,
+     "cache_read": 150953,
+     "cache_write": 12729,
+     "thinking": 1760,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 21563,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00747841,
+     "tokens": 202720,
+     "wall_s": 26,
+     "passed": true,
+     "in": 14,
+     "out": 5940,
+     "cache_read": 183401,
+     "cache_write": 13365,
+     "thinking": 1761,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 25634,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00504548,
+     "tokens": 108155,
+     "wall_s": 18,
+     "passed": true,
+     "in": 8,
+     "out": 3914,
+     "cache_read": 93468,
+     "cache_write": 10765,
+     "thinking": 1282,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 17520,
+     "which": [],
+     "missed": 0
     }
    ],
    "frugal stack": [
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006205260000000001,
      "tokens": 144700,
      "wall_s": 22,
@@ -2623,6 +3440,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.005267449999999999,
      "tokens": 112628,
      "wall_s": 20,
@@ -2642,6 +3461,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00808141,
      "tokens": 211151,
      "wall_s": 30,
@@ -2658,6 +3479,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00820835,
      "tokens": 189673,
      "wall_s": 30,
@@ -2674,6 +3497,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0068305,
      "tokens": 118911,
      "wall_s": 28,
@@ -2690,6 +3515,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006899199999999999,
      "tokens": 148278,
      "wall_s": 26,
@@ -2706,6 +3533,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0071064399999999995,
      "tokens": 178327,
      "wall_s": 26,
@@ -2725,6 +3554,8 @@
      "missed": 2
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00593037,
      "tokens": 115640,
      "wall_s": 23,
@@ -2741,6 +3572,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0069803800000000004,
      "tokens": 149119,
      "wall_s": 28,
@@ -2757,6 +3590,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0069891599999999995,
      "tokens": 148919,
      "wall_s": 27,
@@ -2773,6 +3608,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.006954180000000001,
      "tokens": 113919,
      "wall_s": 28,
@@ -2789,6 +3626,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.0074706600000000005,
      "tokens": 179981,
      "wall_s": 28,
@@ -2805,6 +3644,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00647253,
      "tokens": 117823,
      "wall_s": 25,
@@ -2821,6 +3662,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.007352110000000001,
      "tokens": 263105,
      "wall_s": 26,
@@ -2837,6 +3680,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-11",
+     "model": "haiku",
      "cost": 0.00801348,
      "tokens": 183964,
      "wall_s": 31,
@@ -2851,10 +3696,285 @@
      "api_ms": 28503,
      "which": [],
      "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007668439999999999,
+     "tokens": 182685,
+     "wall_s": 30,
+     "passed": true,
+     "in": 12,
+     "out": 6074,
+     "cache_read": 161524,
+     "cache_write": 15075,
+     "thinking": 2888,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 26903,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00724927,
+     "tokens": 150134,
+     "wall_s": 29,
+     "passed": true,
+     "in": 10,
+     "out": 5998,
+     "cache_read": 129347,
+     "cache_write": 14779,
+     "thinking": 3098,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 25424,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00575411,
+     "tokens": 114768,
+     "wall_s": 23,
+     "passed": true,
+     "in": 8,
+     "out": 4466,
+     "cache_read": 97571,
+     "cache_write": 12723,
+     "thinking": 2056,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 19758,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00552263,
+     "tokens": 113878,
+     "wall_s": 21,
+     "passed": true,
+     "in": 8,
+     "out": 4118,
+     "cache_read": 97303,
+     "cache_write": 12449,
+     "thinking": 1713,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 19042,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00466194,
+     "tokens": 82499,
+     "wall_s": 17,
+     "passed": false,
+     "in": 6,
+     "out": 3333,
+     "cache_read": 67564,
+     "cache_write": 11596,
+     "thinking": 1321,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 14753,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006834699999999999,
+     "tokens": 147951,
+     "wall_s": 26,
+     "passed": true,
+     "in": 10,
+     "out": 5478,
+     "cache_read": 128410,
+     "cache_write": 14053,
+     "thinking": 2580,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 23695,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007100909999999999,
+     "tokens": 148999,
+     "wall_s": 28,
+     "passed": true,
+     "in": 10,
+     "out": 5889,
+     "cache_read": 128761,
+     "cache_write": 14339,
+     "thinking": 3051,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 25162,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00570591,
+     "tokens": 114807,
+     "wall_s": 21,
+     "passed": true,
+     "in": 8,
+     "out": 4349,
+     "cache_read": 97681,
+     "cache_write": 12769,
+     "thinking": 1676,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 18620,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0073164200000000006,
+     "tokens": 153980,
+     "wall_s": 27,
+     "passed": true,
+     "in": 10,
+     "out": 5561,
+     "cache_read": 132352,
+     "cache_write": 16057,
+     "thinking": 2886,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 25112,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00951943,
+     "tokens": 254193,
+     "wall_s": 35,
+     "passed": true,
+     "in": 16,
+     "out": 7576,
+     "cache_read": 229423,
+     "cache_write": 17178,
+     "thinking": 3005,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 32781,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007249470000000001,
+     "tokens": 151319,
+     "wall_s": 28,
+     "passed": true,
+     "in": 10,
+     "out": 6051,
+     "cache_read": 130677,
+     "cache_write": 14581,
+     "thinking": 3227,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 25783,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007619320000000001,
+     "tokens": 175688,
+     "wall_s": 30,
+     "passed": true,
+     "in": 12,
+     "out": 6210,
+     "cache_read": 154632,
+     "cache_write": 14834,
+     "thinking": 2754,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 27218,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008590130000000001,
+     "tokens": 244937,
+     "wall_s": 30,
+     "passed": true,
+     "in": 16,
+     "out": 6298,
+     "cache_read": 222553,
+     "cache_write": 16070,
+     "thinking": 2618,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 27948,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00758819,
+     "tokens": 207771,
+     "wall_s": 28,
+     "passed": true,
+     "in": 14,
+     "out": 5648,
+     "cache_read": 187679,
+     "cache_write": 14430,
+     "thinking": 2091,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 25332,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00768864,
+     "tokens": 180247,
+     "wall_s": 30,
+     "passed": true,
+     "in": 12,
+     "out": 6253,
+     "cache_read": 159134,
+     "cache_write": 14848,
+     "thinking": 2764,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 27373,
+     "which": [],
+     "missed": 0
     }
    ],
    "lean stack": [
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.005472520000000001,
      "tokens": 109423,
      "wall_s": 21,
@@ -2870,6 +3990,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00605163,
      "tokens": 139136,
      "wall_s": 23,
@@ -2885,6 +4007,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00738844,
      "tokens": 201388,
      "wall_s": 27,
@@ -2900,6 +4024,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00731732,
      "tokens": 148433,
      "wall_s": 28,
@@ -2915,6 +4041,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00737213,
      "tokens": 149253,
      "wall_s": 28,
@@ -2928,10 +4056,211 @@
      "tool_calls": 9,
      "api_ms": 26772,
      "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.004751989999999999,
+     "tokens": 106451,
+     "wall_s": 17,
+     "passed": false,
+     "in": 8,
+     "out": 3515,
+     "cache_read": 92589,
+     "cache_write": 10339,
+     "thinking": 1386,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 15888,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006742730000000001,
+     "tokens": 195615,
+     "wall_s": 23,
+     "passed": true,
+     "in": 14,
+     "out": 4869,
+     "cache_read": 178103,
+     "cache_write": 12629,
+     "thinking": 1325,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 21933,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00728506,
+     "tokens": 226709,
+     "wall_s": 28,
+     "passed": true,
+     "in": 16,
+     "out": 5349,
+     "cache_read": 208736,
+     "cache_write": 12608,
+     "thinking": 1998,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 26433,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00568903,
+     "tokens": 137429,
+     "wall_s": 21,
+     "passed": true,
+     "in": 10,
+     "out": 4331,
+     "cache_read": 121553,
+     "cache_write": 11535,
+     "thinking": 1628,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 20342,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00582085,
+     "tokens": 141105,
+     "wall_s": 19,
+     "passed": true,
+     "in": 10,
+     "out": 3898,
+     "cache_read": 124045,
+     "cache_write": 13152,
+     "thinking": 1500,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 17967,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00662924,
+     "tokens": 168750,
+     "wall_s": 25,
+     "passed": true,
+     "in": 12,
+     "out": 5250,
+     "cache_read": 151024,
+     "cache_write": 12464,
+     "thinking": 1745,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 23434,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00806109,
+     "tokens": 231686,
+     "wall_s": 30,
+     "passed": true,
+     "in": 16,
+     "out": 6412,
+     "cache_read": 211569,
+     "cache_write": 13689,
+     "thinking": 1793,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 28418,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00476551,
+     "tokens": 105914,
+     "wall_s": 17,
+     "passed": false,
+     "in": 8,
+     "out": 3476,
+     "cache_read": 91891,
+     "cache_write": 10539,
+     "thinking": 1374,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 16003,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00686178,
+     "tokens": 174011,
+     "wall_s": 23,
+     "passed": true,
+     "in": 12,
+     "out": 4889,
+     "cache_read": 154768,
+     "cache_write": 14342,
+     "thinking": 1501,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 21601,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00559186,
+     "tokens": 136830,
+     "wall_s": 22,
+     "passed": false,
+     "in": 10,
+     "out": 4174,
+     "cache_read": 121186,
+     "cache_write": 11460,
+     "thinking": 1642,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 20331,
+     "requests": 5,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
     }
    ],
    "quality stack": [
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00977574,
      "tokens": 286499,
      "wall_s": 35,
@@ -2947,6 +4276,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.011683820000000001,
      "tokens": 325001,
      "wall_s": 44,
@@ -2962,6 +4293,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00818021,
      "tokens": 203408,
      "wall_s": 32,
@@ -2977,6 +4310,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.00982638,
      "tokens": 359403,
      "wall_s": 36,
@@ -2992,6 +4327,8 @@
      "missed": 0
     },
     {
+     "when": "2026-12-10",
+     "model": "haiku",
      "cost": 0.012353260000000001,
      "tokens": 471907,
      "wall_s": 45,
@@ -3004,6 +4341,2770 @@
      "turns": 15,
      "tool_calls": 13,
      "api_ms": 41574,
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01026858,
+     "tokens": 254897,
+     "wall_s": 37,
+     "passed": true,
+     "in": 16,
+     "out": 7897,
+     "cache_read": 226728,
+     "cache_write": 20256,
+     "thinking": 4083,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 35065,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.010476099999999999,
+     "tokens": 317307,
+     "wall_s": 37,
+     "passed": true,
+     "in": 20,
+     "out": 7119,
+     "cache_read": 290100,
+     "cache_write": 20068,
+     "thinking": 3005,
+     "turns": 14,
+     "tool_calls": 12,
+     "api_ms": 34236,
+     "requests": 10,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01263437,
+     "tokens": 502236,
+     "wall_s": 46,
+     "passed": true,
+     "in": 32,
+     "out": 8652,
+     "cache_read": 475817,
+     "cache_write": 17735,
+     "thinking": 2207,
+     "turns": 16,
+     "tool_calls": 14,
+     "api_ms": 42227,
+     "requests": 16,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.011680920000000001,
+     "tokens": 444212,
+     "wall_s": 41,
+     "passed": true,
+     "in": 28,
+     "out": 7767,
+     "cache_read": 418362,
+     "cache_write": 18055,
+     "thinking": 2528,
+     "turns": 15,
+     "tool_calls": 13,
+     "api_ms": 38446,
+     "requests": 14,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008841830000000002,
+     "tokens": 265202,
+     "wall_s": 34,
+     "passed": false,
+     "in": 18,
+     "out": 6763,
+     "cache_read": 243293,
+     "cache_write": 15128,
+     "thinking": 2689,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 31816,
+     "requests": 9,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01057323,
+     "tokens": 314193,
+     "wall_s": 42,
+     "passed": true,
+     "in": 20,
+     "out": 8425,
+     "cache_read": 288373,
+     "cache_write": 17375,
+     "thinking": 3694,
+     "turns": 14,
+     "tool_calls": 12,
+     "api_ms": 39159,
+     "requests": 10,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.012701839999999999,
+     "tokens": 393630,
+     "wall_s": 48,
+     "passed": true,
+     "in": 24,
+     "out": 9735,
+     "cache_read": 362854,
+     "cache_write": 21017,
+     "thinking": 3932,
+     "turns": 16,
+     "tool_calls": 14,
+     "api_ms": 43746,
+     "requests": 12,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01036369,
+     "tokens": 312759,
+     "wall_s": 41,
+     "passed": true,
+     "in": 20,
+     "out": 8148,
+     "cache_read": 287529,
+     "cache_write": 17062,
+     "thinking": 2869,
+     "turns": 14,
+     "tool_calls": 12,
+     "api_ms": 38562,
+     "requests": 10,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.013567799999999998,
+     "tokens": 507536,
+     "wall_s": 49,
+     "passed": true,
+     "in": 30,
+     "out": 8947,
+     "cache_read": 476950,
+     "cache_write": 21609,
+     "thinking": 3740,
+     "turns": 15,
+     "tool_calls": 13,
+     "api_ms": 45144,
+     "requests": 15,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01248926,
+     "tokens": 359587,
+     "wall_s": 45,
+     "passed": true,
+     "in": 22,
+     "out": 9733,
+     "cache_read": 328136,
+     "cache_write": 21696,
+     "thinking": 3115,
+     "turns": 13,
+     "tool_calls": 12,
+     "api_ms": 41667,
+     "requests": 11,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "lean stack, without deny.base": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00553731,
+     "tokens": 109832,
+     "wall_s": 22,
+     "passed": true,
+     "in": 8,
+     "out": 4602,
+     "cache_read": 93731,
+     "cache_write": 11491,
+     "thinking": 2256,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 20461,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00529407,
+     "tokens": 108332,
+     "wall_s": 19,
+     "passed": false,
+     "in": 8,
+     "out": 4149,
+     "cache_read": 92717,
+     "cache_write": 11458,
+     "thinking": 2086,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 18377,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00615739,
+     "tokens": 112381,
+     "wall_s": 22,
+     "passed": true,
+     "in": 8,
+     "out": 4848,
+     "cache_read": 93539,
+     "cache_write": 13986,
+     "thinking": 2326,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 21140,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0065389,
+     "tokens": 166965,
+     "wall_s": 23,
+     "passed": true,
+     "in": 12,
+     "out": 5123,
+     "cache_read": 149420,
+     "cache_write": 12410,
+     "thinking": 1349,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 22075,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007250510000000001,
+     "tokens": 199156,
+     "wall_s": 28,
+     "passed": true,
+     "in": 14,
+     "out": 5669,
+     "cache_read": 180421,
+     "cache_write": 13052,
+     "thinking": 1922,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 26471,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006051860000000001,
+     "tokens": 166717,
+     "wall_s": 21,
+     "passed": true,
+     "in": 12,
+     "out": 4340,
+     "cache_read": 150486,
+     "cache_write": 11879,
+     "thinking": 1712,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 19977,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007175520000000001,
+     "tokens": 205472,
+     "wall_s": 25,
+     "passed": false,
+     "in": 14,
+     "out": 4914,
+     "cache_read": 186272,
+     "cache_write": 14272,
+     "thinking": 1767,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 23228,
+     "requests": 7,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00802623,
+     "tokens": 229217,
+     "wall_s": 30,
+     "passed": true,
+     "in": 16,
+     "out": 6342,
+     "cache_read": 209043,
+     "cache_write": 13816,
+     "thinking": 1783,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 28416,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00508661,
+     "tokens": 108270,
+     "wall_s": 19,
+     "passed": false,
+     "in": 8,
+     "out": 3970,
+     "cache_read": 93461,
+     "cache_write": 10831,
+     "thinking": 1843,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 17557,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007892550000000002,
+     "tokens": 239819,
+     "wall_s": 26,
+     "passed": true,
+     "in": 16,
+     "out": 5391,
+     "cache_read": 219405,
+     "cache_write": 15007,
+     "thinking": 1866,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 25242,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "lean stack, without rtk.base": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00660799,
+     "tokens": 172691,
+     "wall_s": 22,
+     "passed": false,
+     "in": 12,
+     "out": 4455,
+     "cache_read": 154029,
+     "cache_write": 14195,
+     "thinking": 1782,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 20417,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00637121,
+     "tokens": 168033,
+     "wall_s": 23,
+     "passed": true,
+     "in": 12,
+     "out": 4885,
+     "cache_read": 151051,
+     "cache_write": 12085,
+     "thinking": 1357,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 21750,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006749050000000001,
+     "tokens": 168098,
+     "wall_s": 25,
+     "passed": true,
+     "in": 12,
+     "out": 5426,
+     "cache_read": 149985,
+     "cache_write": 12675,
+     "thinking": 1757,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 24202,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.004516550000000001,
+     "tokens": 79357,
+     "wall_s": 16,
+     "passed": false,
+     "in": 6,
+     "out": 3506,
+     "cache_read": 65295,
+     "cache_write": 10550,
+     "thinking": 1281,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 14943,
+     "requests": 3,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00696045,
+     "tokens": 171087,
+     "wall_s": 26,
+     "passed": true,
+     "in": 12,
+     "out": 5696,
+     "cache_read": 152445,
+     "cache_write": 12934,
+     "thinking": 1917,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 24620,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00786978,
+     "tokens": 260382,
+     "wall_s": 29,
+     "passed": true,
+     "in": 18,
+     "out": 5441,
+     "cache_read": 241248,
+     "cache_write": 13675,
+     "thinking": 1856,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 27092,
+     "requests": 9,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0057798500000000004,
+     "tokens": 165997,
+     "wall_s": 20,
+     "passed": true,
+     "in": 12,
+     "out": 4033,
+     "cache_read": 150675,
+     "cache_write": 11277,
+     "thinking": 1271,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 19147,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007448539999999999,
+     "tokens": 180747,
+     "wall_s": 27,
+     "passed": true,
+     "in": 12,
+     "out": 5569,
+     "cache_read": 159844,
+     "cache_write": 15322,
+     "thinking": 2359,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 26176,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00474762,
+     "tokens": 79992,
+     "wall_s": 17,
+     "passed": true,
+     "in": 6,
+     "out": 3851,
+     "cache_read": 65292,
+     "cache_write": 10843,
+     "thinking": 1567,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 16111,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006679130000000001,
+     "tokens": 169267,
+     "wall_s": 24,
+     "passed": true,
+     "in": 12,
+     "out": 5280,
+     "cache_read": 151353,
+     "cache_write": 12622,
+     "thinking": 2102,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 22753,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00516401,
+     "tokens": 134665,
+     "wall_s": 18,
+     "passed": false,
+     "in": 10,
+     "out": 3580,
+     "cache_read": 120221,
+     "cache_write": 10854,
+     "thinking": 1334,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 17248,
+     "requests": 5,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    }
+   ],
+   "lean stack, without plugins.lean": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.005827560000000001,
+     "tokens": 165698,
+     "wall_s": 19,
+     "passed": false,
+     "in": 12,
+     "out": 3746,
+     "cache_read": 149656,
+     "cache_write": 12284,
+     "thinking": 1348,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 18104,
+     "requests": 6,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00668768,
+     "tokens": 169398,
+     "wall_s": 25,
+     "passed": false,
+     "in": 12,
+     "out": 5351,
+     "cache_read": 151558,
+     "cache_write": 12477,
+     "thinking": 1985,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 23285,
+     "requests": 6,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.004702080000000001,
+     "tokens": 106464,
+     "wall_s": 17,
+     "passed": false,
+     "in": 8,
+     "out": 3390,
+     "cache_read": 92668,
+     "cache_write": 10398,
+     "thinking": 1495,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 15981,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01067394,
+     "tokens": 336019,
+     "wall_s": 40,
+     "passed": true,
+     "in": 22,
+     "out": 8379,
+     "cache_read": 310744,
+     "cache_write": 16874,
+     "thinking": 3420,
+     "turns": 14,
+     "tool_calls": 13,
+     "api_ms": 38164,
+     "requests": 11,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00502209,
+     "tokens": 107044,
+     "wall_s": 17,
+     "passed": true,
+     "in": 8,
+     "out": 3868,
+     "cache_read": 92349,
+     "cache_write": 10819,
+     "thinking": 824,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 16069,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00588587,
+     "tokens": 165440,
+     "wall_s": 22,
+     "passed": true,
+     "in": 12,
+     "out": 4227,
+     "cache_read": 149837,
+     "cache_write": 11364,
+     "thinking": 1698,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 20359,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.009711790000000001,
+     "tokens": 312082,
+     "wall_s": 34,
+     "passed": true,
+     "in": 20,
+     "out": 6838,
+     "cache_read": 288179,
+     "cache_write": 17045,
+     "thinking": 1963,
+     "turns": 14,
+     "tool_calls": 13,
+     "api_ms": 32273,
+     "requests": 10,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008143329999999999,
+     "tokens": 310256,
+     "wall_s": 29,
+     "passed": true,
+     "in": 22,
+     "out": 5256,
+     "cache_read": 292013,
+     "cache_write": 12965,
+     "thinking": 1979,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 27354,
+     "requests": 11,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006003700000000001,
+     "tokens": 166243,
+     "wall_s": 21,
+     "passed": false,
+     "in": 12,
+     "out": 4479,
+     "cache_read": 150460,
+     "cache_write": 11292,
+     "thinking": 1808,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 20201,
+     "requests": 6,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00597691,
+     "tokens": 138622,
+     "wall_s": 22,
+     "passed": true,
+     "in": 10,
+     "out": 4760,
+     "cache_read": 121971,
+     "cache_write": 11881,
+     "thinking": 1981,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 20902,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "lean stack, without herdr.verbs": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0061046699999999995,
+     "tokens": 192686,
+     "wall_s": 21,
+     "passed": false,
+     "in": 14,
+     "out": 4007,
+     "cache_read": 177017,
+     "cache_write": 11648,
+     "thinking": 1552,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 20327,
+     "requests": 7,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006782840000000001,
+     "tokens": 171078,
+     "wall_s": 25,
+     "passed": true,
+     "in": 12,
+     "out": 5388,
+     "cache_read": 152884,
+     "cache_write": 12794,
+     "thinking": 2185,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 24178,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006249630000000001,
+     "tokens": 167237,
+     "wall_s": 22,
+     "passed": true,
+     "in": 12,
+     "out": 4562,
+     "cache_read": 150343,
+     "cache_write": 12320,
+     "thinking": 1680,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 21048,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.005947770000000001,
+     "tokens": 141934,
+     "wall_s": 20,
+     "passed": true,
+     "in": 10,
+     "out": 4080,
+     "cache_read": 124537,
+     "cache_write": 13307,
+     "thinking": 1636,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 18650,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007667309999999999,
+     "tokens": 283023,
+     "wall_s": 28,
+     "passed": true,
+     "in": 20,
+     "out": 4900,
+     "cache_read": 265291,
+     "cache_write": 12812,
+     "thinking": 2066,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 26426,
+     "requests": 10,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00617754,
+     "tokens": 195131,
+     "wall_s": 22,
+     "passed": false,
+     "in": 14,
+     "out": 4005,
+     "cache_read": 179204,
+     "cache_write": 11908,
+     "thinking": 1547,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 21117,
+     "requests": 7,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008328740000000001,
+     "tokens": 257622,
+     "wall_s": 31,
+     "passed": true,
+     "in": 18,
+     "out": 6427,
+     "cache_read": 237484,
+     "cache_write": 13693,
+     "thinking": 2059,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 29671,
+     "requests": 9,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00508338,
+     "tokens": 80732,
+     "wall_s": 19,
+     "passed": false,
+     "in": 6,
+     "out": 4392,
+     "cache_read": 65158,
+     "cache_write": 11176,
+     "thinking": 2402,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 18378,
+     "requests": 3,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00572388,
+     "tokens": 136854,
+     "wall_s": 21,
+     "passed": true,
+     "in": 10,
+     "out": 4422,
+     "cache_read": 120908,
+     "cache_write": 11514,
+     "thinking": 1321,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 19566,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00446448,
+     "tokens": 78995,
+     "wall_s": 17,
+     "passed": false,
+     "in": 6,
+     "out": 3487,
+     "cache_read": 65158,
+     "cache_write": 10344,
+     "thinking": 1492,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 16460,
+     "requests": 3,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2
+    }
+   ]
+  }
+ },
+ "gear": {
+  "when": "2026-12-11",
+  "model": "haiku",
+  "arms": {
+   "high throughout": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00862251,
+     "tokens": 267389,
+     "wall_s": 32,
+     "passed": true,
+     "in": 18,
+     "out": 6631,
+     "cache_read": 246541,
+     "cache_write": 14199,
+     "thinking": 3657,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 30485,
+     "requests": 9,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high",
+     "thought_before": 6596.0,
+     "thought_after": 152.57142857142858
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00808165,
+     "tokens": 152434,
+     "wall_s": 31,
+     "passed": true,
+     "in": 10,
+     "out": 7029,
+     "cache_read": 129015,
+     "cache_write": 16380,
+     "thinking": 3588,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 29906,
+     "requests": 5,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high",
+     "thought_before": 6252.0,
+     "thought_after": 1092.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007316810000000001,
+     "tokens": 145328,
+     "wall_s": 29,
+     "passed": true,
+     "in": 10,
+     "out": 6605,
+     "cache_read": 124891,
+     "cache_write": 13822,
+     "thinking": 3436,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 28053,
+     "requests": 5,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high",
+     "thought_before": 6066.0,
+     "thought_after": 688.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008072109999999999,
+     "tokens": 207886,
+     "wall_s": 31,
+     "passed": true,
+     "in": 14,
+     "out": 6774,
+     "cache_read": 187031,
+     "cache_write": 14067,
+     "thinking": 3377,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 29943,
+     "requests": 7,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high high",
+     "thought_before": 908.0,
+     "thought_after": 2166.6666666666665
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.010018850000000001,
+     "tokens": 250972,
+     "wall_s": 40,
+     "passed": true,
+     "in": 16,
+     "out": 8818,
+     "cache_read": 225365,
+     "cache_write": 16773,
+     "thinking": 4106,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 38689,
+     "requests": 8,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high high high",
+     "thought_before": 6652.0,
+     "thought_after": 764.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00857457,
+     "tokens": 236385,
+     "wall_s": 32,
+     "passed": true,
+     "in": 16,
+     "out": 6763,
+     "cache_read": 214367,
+     "cache_write": 15239,
+     "thinking": 3671,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 30391,
+     "requests": 8,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high high",
+     "thought_before": 4234.0,
+     "thought_after": 1390.0
+    }
+   ],
+   "high, then low": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0069814000000000005,
+     "tokens": 171877,
+     "wall_s": 26,
+     "passed": true,
+     "in": 12,
+     "out": 5616,
+     "cache_read": 153040,
+     "cache_write": 13209,
+     "thinking": 2859,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 25411,
+     "requests": 6,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high",
+     "thought_before": 4866.0,
+     "thought_after": 701.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00884304,
+     "tokens": 240720,
+     "wall_s": 34,
+     "passed": true,
+     "in": 16,
+     "out": 7388,
+     "cache_read": 218504,
+     "cache_write": 14812,
+     "thinking": 3920,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 32569,
+     "requests": 8,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high high high",
+     "thought_before": 6576.0,
+     "thought_after": 703.3333333333334
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007661579999999999,
+     "tokens": 175127,
+     "wall_s": 29,
+     "passed": true,
+     "in": 12,
+     "out": 6640,
+     "cache_read": 154498,
+     "cache_write": 13977,
+     "thinking": 3447,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 27973,
+     "requests": 6,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high",
+     "thought_before": 3436.0,
+     "thought_after": 1756.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.009325690000000001,
+     "tokens": 224963,
+     "wall_s": 34,
+     "passed": true,
+     "in": 14,
+     "out": 7705,
+     "cache_read": 199879,
+     "cache_write": 17365,
+     "thinking": 4207,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 33425,
+     "requests": 7,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high high",
+     "thought_before": 7120.0,
+     "thought_after": 616.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007117830000000001,
+     "tokens": 145695,
+     "wall_s": 28,
+     "passed": true,
+     "in": 10,
+     "out": 6357,
+     "cache_read": 125933,
+     "cache_write": 13395,
+     "thinking": 3489,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 26864,
+     "requests": 5,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high",
+     "thought_before": 6296.0,
+     "thought_after": 357.3333333333333
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.009951240000000002,
+     "tokens": 222832,
+     "wall_s": 40,
+     "passed": true,
+     "in": 14,
+     "out": 9181,
+     "cache_read": 196674,
+     "cache_write": 16963,
+     "thinking": 5416,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 38552,
+     "requests": 7,
+     "which": [],
+     "missed": 0,
+     "note": "high high high high high high high high high high",
+     "thought_before": 8920.0,
+     "thought_after": 456.0
+    }
+   ],
+   "low throughout": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00451221,
+     "tokens": 105813,
+     "wall_s": 16,
+     "passed": false,
+     "in": 8,
+     "out": 3117,
+     "cache_read": 92551,
+     "cache_write": 10137,
+     "thinking": 949,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 15107,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2,
+     "note": "low low low low low low",
+     "thought_before": 1844.0,
+     "thought_after": 0.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0064647,
+     "tokens": 166396,
+     "wall_s": 24,
+     "passed": true,
+     "in": 12,
+     "out": 5065,
+     "cache_read": 149120,
+     "cache_write": 12199,
+     "thinking": 1261,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 22662,
+     "requests": 6,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low low low",
+     "thought_before": 1550.0,
+     "thought_after": 1044.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0059425400000000005,
+     "tokens": 163515,
+     "wall_s": 22,
+     "passed": true,
+     "in": 12,
+     "out": 4266,
+     "cache_read": 147574,
+     "cache_write": 11663,
+     "thinking": 1584,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 21265,
+     "requests": 6,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low low",
+     "thought_before": 2674.0,
+     "thought_after": 525.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00447296,
+     "tokens": 79031,
+     "wall_s": 16,
+     "passed": false,
+     "in": 6,
+     "out": 3509,
+     "cache_read": 65186,
+     "cache_write": 10330,
+     "thinking": 1205,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 15223,
+     "requests": 3,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2,
+     "note": "low low low low low low",
+     "thought_before": 2178.0,
+     "thought_after": 1052.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.005183600000000001,
+     "tokens": 107937,
+     "wall_s": 18,
+     "passed": true,
+     "in": 8,
+     "out": 4065,
+     "cache_read": 92750,
+     "cache_write": 11114,
+     "thinking": 1282,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 17596,
+     "requests": 4,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low",
+     "thought_before": 2202.0,
+     "thought_after": 582.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00421088,
+     "tokens": 78363,
+     "wall_s": 14,
+     "passed": false,
+     "in": 6,
+     "out": 3082,
+     "cache_read": 65188,
+     "cache_write": 10087,
+     "thinking": 1144,
+     "turns": 6,
+     "tool_calls": 5,
+     "api_ms": 13650,
+     "requests": 3,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2,
+     "note": "low low low low low",
+     "thought_before": 2226.0,
+     "thought_after": 0.0
+    }
+   ],
+   "low, then high": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0057635099999999995,
+     "tokens": 137875,
+     "wall_s": 21,
+     "passed": true,
+     "in": 10,
+     "out": 4401,
+     "cache_read": 121741,
+     "cache_write": 11723,
+     "thinking": 1502,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 19750,
+     "requests": 5,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low low",
+     "thought_before": 2404.0,
+     "thought_after": 752.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00467425,
+     "tokens": 106545,
+     "wall_s": 17,
+     "passed": false,
+     "in": 8,
+     "out": 3349,
+     "cache_read": 92835,
+     "cache_write": 10353,
+     "thinking": 1171,
+     "turns": 7,
+     "tool_calls": 6,
+     "api_ms": 15802,
+     "requests": 4,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2,
+     "note": "low low low low low low",
+     "thought_before": 2190.0,
+     "thought_after": 0.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00544109,
+     "tokens": 136546,
+     "wall_s": 19,
+     "passed": false,
+     "in": 10,
+     "out": 3983,
+     "cache_read": 121379,
+     "cache_write": 11174,
+     "thinking": 1528,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 17951,
+     "requests": 5,
+     "which": [
+      "from_cents -7",
+      "from_cents -150"
+     ],
+     "missed": 2,
+     "note": "low low low low low low low",
+     "thought_before": 2680.0,
+     "thought_after": 352.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00566412,
+     "tokens": 136503,
+     "wall_s": 20,
+     "passed": true,
+     "in": 10,
+     "out": 4301,
+     "cache_read": 120662,
+     "cache_write": 11530,
+     "thinking": 1185,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 18564,
+     "requests": 5,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low low",
+     "thought_before": 1916.0,
+     "thought_after": 732.0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00539989,
+     "tokens": 135557,
+     "wall_s": 18,
+     "passed": true,
+     "in": 10,
+     "out": 3859,
+     "cache_read": 120359,
+     "cache_write": 11329,
+     "thinking": 1356,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 17303,
+     "requests": 5,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low low",
+     "thought_before": 2390.0,
+     "thought_after": 386.6666666666667
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008654029999999998,
+     "tokens": 328444,
+     "wall_s": 27,
+     "passed": true,
+     "in": 22,
+     "out": 5207,
+     "cache_read": 308393,
+     "cache_write": 14822,
+     "thinking": 1526,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 25677,
+     "requests": 11,
+     "which": [],
+     "missed": 0,
+     "note": "low low low low low low low low low low",
+     "thought_before": 2256.0,
+     "thought_after": 682.2222222222222
+    }
+   ]
+  }
+ },
+ "layers": {
+  "when": "2026-12-11",
+  "model": "haiku",
+  "arms": {
+   "bare, xhigh effort": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01527405,
+     "tokens": 263094,
+     "wall_s": 67,
+     "passed": true,
+     "in": 14,
+     "out": 16252,
+     "cache_read": 222205,
+     "cache_write": 24623,
+     "thinking": 10787,
+     "turns": 14,
+     "tool_calls": 13,
+     "api_ms": 66168,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.029171670000000007,
+     "tokens": 877634,
+     "wall_s": 112,
+     "passed": true,
+     "in": 36,
+     "out": 26154,
+     "cache_read": 811567,
+     "cache_write": 39877,
+     "thinking": 16371,
+     "turns": 20,
+     "tool_calls": 19,
+     "api_ms": 111015,
+     "requests": 18,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.020984290000000003,
+     "tokens": 432130,
+     "wall_s": 88,
+     "passed": true,
+     "in": 20,
+     "out": 21552,
+     "cache_read": 378449,
+     "cache_write": 32109,
+     "thinking": 14929,
+     "turns": 16,
+     "tool_calls": 15,
+     "api_ms": 87124,
+     "requests": 10,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01999104,
+     "tokens": 337432,
+     "wall_s": 88,
+     "passed": true,
+     "in": 16,
+     "out": 21715,
+     "cache_read": 284254,
+     "cache_write": 31447,
+     "thinking": 15280,
+     "turns": 16,
+     "tool_calls": 15,
+     "api_ms": 87248,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.017925629999999998,
+     "tokens": 318521,
+     "wall_s": 79,
+     "passed": true,
+     "in": 16,
+     "out": 19039,
+     "cache_read": 270993,
+     "cache_write": 28473,
+     "thinking": 12605,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 78676,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare, high effort": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01257144,
+     "tokens": 250165,
+     "wall_s": 52,
+     "passed": true,
+     "in": 14,
+     "out": 11948,
+     "cache_read": 216024,
+     "cache_write": 22179,
+     "thinking": 7005,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 50586,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.011689149999999999,
+     "tokens": 230895,
+     "wall_s": 50,
+     "passed": true,
+     "in": 14,
+     "out": 11645,
+     "cache_read": 199905,
+     "cache_write": 19331,
+     "thinking": 5898,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 49399,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.012254400000000002,
+     "tokens": 281204,
+     "wall_s": 46,
+     "passed": true,
+     "in": 16,
+     "out": 10248,
+     "cache_read": 247680,
+     "cache_write": 23260,
+     "thinking": 5455,
+     "turns": 13,
+     "tool_calls": 12,
+     "api_ms": 45034,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01028063,
+     "tokens": 195152,
+     "wall_s": 44,
+     "passed": true,
+     "in": 12,
+     "out": 10244,
+     "cache_read": 167483,
+     "cache_write": 17413,
+     "thinking": 5309,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 42962,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01190737,
+     "tokens": 266916,
+     "wall_s": 49,
+     "passed": true,
+     "in": 16,
+     "out": 11477,
+     "cache_read": 236407,
+     "cache_write": 19016,
+     "thinking": 6405,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 48305,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare, medium effort": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00995139,
+     "tokens": 229791,
+     "wall_s": 38,
+     "passed": true,
+     "in": 14,
+     "out": 8396,
+     "cache_read": 202759,
+     "cache_write": 18622,
+     "thinking": 4291,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 36733,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008228700000000002,
+     "tokens": 121153,
+     "wall_s": 35,
+     "passed": true,
+     "in": 8,
+     "out": 8318,
+     "cache_read": 97350,
+     "cache_write": 15477,
+     "thinking": 3986,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 34644,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00974912,
+     "tokens": 221030,
+     "wall_s": 38,
+     "passed": true,
+     "in": 14,
+     "out": 8941,
+     "cache_read": 195462,
+     "cache_write": 16613,
+     "thinking": 3603,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 37044,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008879660000000001,
+     "tokens": 222023,
+     "wall_s": 33,
+     "passed": true,
+     "in": 14,
+     "out": 6916,
+     "cache_read": 197886,
+     "cache_write": 17207,
+     "thinking": 2991,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 32081,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.009583539999999998,
+     "tokens": 160726,
+     "wall_s": 38,
+     "passed": true,
+     "in": 10,
+     "out": 8964,
+     "cache_read": 132894,
+     "cache_write": 18858,
+     "thinking": 4491,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 37062,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare, low effort": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0088039,
+     "tokens": 220157,
+     "wall_s": 32,
+     "passed": true,
+     "in": 14,
+     "out": 6827,
+     "cache_read": 196180,
+     "cache_write": 17136,
+     "thinking": 2890,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 31676,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0076043,
+     "tokens": 178017,
+     "wall_s": 28,
+     "passed": true,
+     "in": 12,
+     "out": 6487,
+     "cache_read": 157600,
+     "cache_write": 13918,
+     "thinking": 2155,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 26923,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00706064,
+     "tokens": 116668,
+     "wall_s": 28,
+     "passed": true,
+     "in": 8,
+     "out": 6676,
+     "cache_read": 96184,
+     "cache_write": 13800,
+     "thinking": 2822,
+     "turns": 8,
+     "tool_calls": 7,
+     "api_ms": 27645,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00742925,
+     "tokens": 181720,
+     "wall_s": 26,
+     "passed": true,
+     "in": 12,
+     "out": 5452,
+     "cache_read": 160785,
+     "cache_write": 15471,
+     "thinking": 2092,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 24911,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00620785,
+     "tokens": 141810,
+     "wall_s": 23,
+     "passed": true,
+     "in": 10,
+     "out": 5003,
+     "cache_read": 124495,
+     "cache_write": 12302,
+     "thinking": 1794,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 22070,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0070256400000000005,
+     "tokens": 116643,
+     "wall_s": 29,
+     "passed": true,
+     "in": 8,
+     "out": 6538,
+     "cache_read": 96124,
+     "cache_write": 13973,
+     "thinking": 3206,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 28038,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008720869999999999,
+     "tokens": 219762,
+     "wall_s": 31,
+     "passed": false,
+     "in": 14,
+     "out": 6723,
+     "cache_read": 196037,
+     "cache_write": 16988,
+     "thinking": 2985,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 29755,
+     "requests": 7,
+     "which": [
+      "D from_cents of a float raises TypeError",
+      "D from_cents of a bool raises TypeError"
+     ],
+     "missed": 2
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.008251320000000001,
+     "tokens": 182726,
+     "wall_s": 33,
+     "passed": true,
+     "in": 12,
+     "out": 7336,
+     "cache_read": 160492,
+     "cache_write": 14886,
+     "thinking": 3366,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 32121,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.006317970000000001,
+     "tokens": 113629,
+     "wall_s": 26,
+     "passed": true,
+     "in": 8,
+     "out": 5576,
+     "cache_read": 95157,
+     "cache_write": 12888,
+     "thinking": 2171,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 25042,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00942274,
+     "tokens": 227445,
+     "wall_s": 35,
+     "passed": true,
+     "in": 14,
+     "out": 7669,
+     "cache_read": 201924,
+     "cache_write": 17838,
+     "thinking": 3858,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 34353,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "frugal stack": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.0076612799999999995,
+     "tokens": 151914,
+     "wall_s": 31,
+     "passed": true,
+     "in": 10,
+     "out": 6540,
+     "cache_read": 129908,
+     "cache_write": 15456,
+     "thinking": 2829,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 29114,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.010127770000000001,
+     "tokens": 167401,
+     "wall_s": 41,
+     "passed": true,
+     "in": 10,
+     "out": 9066,
+     "cache_read": 137217,
+     "cache_write": 21108,
+     "thinking": 4893,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 39001,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01137089,
+     "tokens": 249335,
+     "wall_s": 45,
+     "passed": true,
+     "in": 14,
+     "out": 9649,
+     "cache_read": 217839,
+     "cache_write": 21833,
+     "thinking": 5079,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 42437,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00824385,
+     "tokens": 125966,
+     "wall_s": 35,
+     "passed": true,
+     "in": 8,
+     "out": 7823,
+     "cache_read": 101555,
+     "cache_write": 16580,
+     "thinking": 4341,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 33032,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.007531850000000001,
+     "tokens": 122343,
+     "wall_s": 32,
+     "passed": true,
+     "in": 8,
+     "out": 6858,
+     "cache_read": 99965,
+     "cache_write": 15512,
+     "thinking": 3282,
+     "turns": 9,
+     "tool_calls": 8,
+     "api_ms": 29806,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "lean stack": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00704117,
+     "tokens": 148294,
+     "wall_s": 25,
+     "passed": false,
+     "in": 10,
+     "out": 5353,
+     "cache_read": 127487,
+     "cache_write": 15444,
+     "thinking": 2177,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 24030,
+     "requests": 5,
+     "which": [
+      "C from_cents -7",
+      "C from_cents -150",
+      "C statement, two entries",
+      "C statement, a total below zero",
+      "D from_cents of a float raises TypeError",
+      "D from_cents of a bool raises TypeError"
+     ],
+     "missed": 6
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00720738,
+     "tokens": 143309,
+     "wall_s": 30,
+     "passed": true,
+     "in": 10,
+     "out": 6495,
+     "cache_read": 123168,
+     "cache_write": 13636,
+     "thinking": 2672,
+     "turns": 10,
+     "tool_calls": 9,
+     "api_ms": 28718,
+     "requests": 5,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.00839437,
+     "tokens": 179988,
+     "wall_s": 34,
+     "passed": true,
+     "in": 12,
+     "out": 7716,
+     "cache_read": 157457,
+     "cache_write": 14803,
+     "thinking": 3807,
+     "turns": 11,
+     "tool_calls": 10,
+     "api_ms": 33115,
+     "requests": 6,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.010582320000000001,
+     "tokens": 244112,
+     "wall_s": 38,
+     "passed": true,
+     "in": 14,
+     "out": 8218,
+     "cache_read": 214232,
+     "cache_write": 21648,
+     "thinking": 3329,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 36557,
+     "requests": 7,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.010422899999999999,
+     "tokens": 292868,
+     "wall_s": 39,
+     "passed": true,
+     "in": 18,
+     "out": 8192,
+     "cache_read": 266350,
+     "cache_write": 18308,
+     "thinking": 3758,
+     "turns": 14,
+     "tool_calls": 13,
+     "api_ms": 37291,
+     "requests": 9,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "quality stack": [
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.018194199999999997,
+     "tokens": 475920,
+     "wall_s": 71,
+     "passed": true,
+     "in": 24,
+     "out": 15601,
+     "cache_read": 429830,
+     "cache_write": 30465,
+     "thinking": 7511,
+     "turns": 16,
+     "tool_calls": 14,
+     "api_ms": 67857,
+     "requests": 12,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01494739,
+     "tokens": 386131,
+     "wall_s": 60,
+     "passed": true,
+     "in": 22,
+     "out": 13463,
+     "cache_read": 349029,
+     "cache_write": 23617,
+     "thinking": 6248,
+     "turns": 15,
+     "tool_calls": 14,
+     "api_ms": 57601,
+     "requests": 11,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.018677449999999995,
+     "tokens": 662188,
+     "wall_s": 72,
+     "passed": true,
+     "in": 34,
+     "out": 13943,
+     "cache_read": 620735,
+     "cache_write": 27476,
+     "thinking": 7221,
+     "turns": 17,
+     "tool_calls": 16,
+     "api_ms": 67979,
+     "requests": 17,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.012556320000000001,
+     "tokens": 280772,
+     "wall_s": 50,
+     "passed": true,
+     "in": 16,
+     "out": 11113,
+     "cache_read": 247002,
+     "cache_write": 22641,
+     "thinking": 5307,
+     "turns": 13,
+     "tool_calls": 12,
+     "api_ms": 47568,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "haiku",
+     "cost": 0.01174983,
+     "tokens": 257730,
+     "wall_s": 45,
+     "passed": true,
+     "in": 16,
+     "out": 10341,
+     "cache_read": 225773,
+     "cache_write": 21600,
+     "thinking": 3929,
+     "turns": 12,
+     "tool_calls": 11,
+     "api_ms": 43520,
+     "requests": 8,
+     "which": [],
+     "missed": 0
+    }
+   ]
+  }
+ },
+ "depth@sonnet": {
+  "when": "2026-12-11",
+  "model": "sonnet",
+  "arms": {
+   "bare, high effort": [
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0607651,
+     "tokens": 73033,
+     "wall_s": 16,
+     "passed": true,
+     "in": 6,
+     "out": 2060,
+     "cache_read": 62491,
+     "cache_write": 8476,
+     "thinking": 361,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 15697,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.06166110000000001,
+     "tokens": 73155,
+     "wall_s": 17,
+     "passed": true,
+     "in": 6,
+     "out": 2128,
+     "cache_read": 62491,
+     "cache_write": 8530,
+     "thinking": 447,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 15893,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.060286099999999995,
+     "tokens": 72935,
+     "wall_s": 16,
+     "passed": true,
+     "in": 6,
+     "out": 2039,
+     "cache_read": 62481,
+     "cache_write": 8409,
+     "thinking": 362,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 15730,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0627471,
+     "tokens": 73308,
+     "wall_s": 17,
+     "passed": true,
+     "in": 6,
+     "out": 2207,
+     "cache_read": 62491,
+     "cache_write": 8604,
+     "thinking": 471,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 16029,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0624386,
+     "tokens": 73817,
+     "wall_s": 15,
+     "passed": true,
+     "in": 6,
+     "out": 2073,
+     "cache_read": 62886,
+     "cache_write": 8852,
+     "thinking": 316,
+     "turns": 4,
+     "tool_calls": 3,
+     "api_ms": 13941,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare, medium effort": [
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0708966,
+     "tokens": 99193,
+     "wall_s": 18,
+     "passed": true,
+     "in": 8,
+     "out": 2595,
+     "cache_read": 87546,
+     "cache_write": 9044,
+     "thinking": 287,
+     "turns": 4,
+     "tool_calls": 3,
+     "api_ms": 17093,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0563028,
+     "tokens": 72375,
+     "wall_s": 14,
+     "passed": true,
+     "in": 6,
+     "out": 1740,
+     "cache_read": 62468,
+     "cache_write": 8161,
+     "thinking": 253,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 12763,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0542711,
+     "tokens": 71882,
+     "wall_s": 13,
+     "passed": true,
+     "in": 6,
+     "out": 1641,
+     "cache_read": 62331,
+     "cache_write": 7904,
+     "thinking": 325,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 12453,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0558984,
+     "tokens": 72282,
+     "wall_s": 14,
+     "passed": true,
+     "in": 6,
+     "out": 1732,
+     "cache_read": 62464,
+     "cache_write": 8080,
+     "thinking": 269,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 12771,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0542197,
+     "tokens": 71887,
+     "wall_s": 12,
+     "passed": true,
+     "in": 6,
+     "out": 1633,
+     "cache_read": 62337,
+     "cache_write": 7911,
+     "thinking": 314,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 11377,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare, low effort": [
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0558613,
+     "tokens": 72838,
+     "wall_s": 13,
+     "passed": true,
+     "in": 6,
+     "out": 1608,
+     "cache_read": 62853,
+     "cache_write": 8371,
+     "thinking": 277,
+     "turns": 4,
+     "tool_calls": 3,
+     "api_ms": 12282,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.05320090000000001,
+     "tokens": 71731,
+     "wall_s": 12,
+     "passed": true,
+     "in": 6,
+     "out": 1562,
+     "cache_read": 62329,
+     "cache_write": 7834,
+     "thinking": 277,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 11326,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0514573,
+     "tokens": 71512,
+     "wall_s": 12,
+     "passed": true,
+     "in": 6,
+     "out": 1420,
+     "cache_read": 62333,
+     "cache_write": 7753,
+     "thinking": 199,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 10811,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.061875900000000005,
+     "tokens": 97408,
+     "wall_s": 16,
+     "passed": true,
+     "in": 8,
+     "out": 2004,
+     "cache_read": 87119,
+     "cache_write": 8277,
+     "thinking": 341,
+     "turns": 4,
+     "tool_calls": 3,
+     "api_ms": 14793,
+     "requests": 4,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.0520277,
+     "tokens": 71588,
+     "wall_s": 12,
+     "passed": true,
+     "in": 6,
+     "out": 1467,
+     "cache_read": 62337,
+     "cache_write": 7778,
+     "thinking": 209,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 11301,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    }
+   ],
+   "bare": [
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.056126999999999996,
+     "tokens": 72357,
+     "wall_s": 14,
+     "passed": true,
+     "in": 6,
+     "out": 1724,
+     "cache_read": 62470,
+     "cache_write": 8157,
+     "thinking": 275,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 12704,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.058399,
+     "tokens": 72613,
+     "wall_s": 15,
+     "passed": true,
+     "in": 6,
+     "out": 1932,
+     "cache_read": 62470,
+     "cache_write": 8205,
+     "thinking": 270,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 13868,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.056416400000000005,
+     "tokens": 72383,
+     "wall_s": 14,
+     "passed": true,
+     "in": 6,
+     "out": 1751,
+     "cache_read": 62464,
+     "cache_write": 8162,
+     "thinking": 286,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 13524,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.05422250000000001,
+     "tokens": 71852,
+     "wall_s": 13,
+     "passed": true,
+     "in": 6,
+     "out": 1649,
+     "cache_read": 62325,
+     "cache_write": 7872,
+     "thinking": 280,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 11969,
+     "requests": 3,
+     "which": [],
+     "missed": 0
+    },
+    {
+     "when": "2026-12-11",
+     "model": "sonnet",
+     "cost": 0.05318529999999999,
+     "tokens": 71728,
+     "wall_s": 12,
+     "passed": true,
+     "in": 6,
+     "out": 1564,
+     "cache_read": 62333,
+     "cache_write": 7825,
+     "thinking": 248,
+     "turns": 3,
+     "tool_calls": 2,
+     "api_ms": 11138,
+     "requests": 3,
+     "which": [],
      "missed": 0
     }
    ]

@@ -14,8 +14,9 @@ BET = ("A slow pace inside the cache window costs exactly the same as a fast one
        "several times more. A batch (half price, answers within a day) is cheaper than no cache and dearer than a "
        "warm cache.")
 MEANS = ("Inside the cache window the pace of the steps is free; a silence longer than the window is paid for "
-         "with the whole context. This is arithmetic on the price list for one shape of session; the live reading "
-         "is in the pause model.")
+         "with the whole context. This is arithmetic on the price list for a session alone on its opening. In "
+         "the live run (the pause model) the opening shared with other sessions stayed cached past the silence "
+         "and only the session's own tail, about 30% of the context, was written again.")
 
 READ, WRITE_5M, WRITE_1H, BATCH, OUTPUT = 0.1, 1.25, 2.0, 0.5, 5.0
 STEPS, START, GROWS, SAYS = 30, 20_000, 2_000, 500

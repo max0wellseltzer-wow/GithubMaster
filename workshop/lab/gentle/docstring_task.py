@@ -120,16 +120,18 @@ def lay(folder: Path) -> None:
     ledger_task.lay(folder, FAULTY, SEEN)
 
 
-def misses(folder: Path) -> list[str]:
-    """The names of the unseen checks that fail; every one of them when the seen test was edited or nothing ran."""
-    everything = [f"all {TOTAL}"] * TOTAL
+def misses(folder: Path, unseen: str | None = None, total: int | None = None) -> list[str]:
+    """The names of the unseen checks that fail; every one of them when the seen test was edited or nothing ran.
+    `unseen` and `total` are another job's checks over the same seen test (layers_task.py)."""
+    unseen, total = unseen or UNSEEN, total or TOTAL
+    everything = [f"all {total}"] * total
     try:
         if (folder / "test_ledger.py").read_text(encoding="utf-8") != SEEN:
             return everything
-        said = subprocess.run([sys.executable, "-B", "-c", UNSEEN], cwd=folder, capture_output=True, text=True, timeout=30).stdout
+        said = subprocess.run([sys.executable, "-B", "-c", unseen], cwd=folder, capture_output=True, text=True, timeout=30).stdout
     except (OSError, subprocess.SubprocessError):
         return everything
-    if f"checked {TOTAL}" not in said:
+    if f"checked {total}" not in said:
         return everything
     return [line[7:] for line in said.splitlines() if line.startswith("MISSED ")]
 
