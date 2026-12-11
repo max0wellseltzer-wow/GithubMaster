@@ -223,6 +223,36 @@ EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHELL_TOOLS = ("Bash", "PowerShell")
 _HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 _SPLIT = re.compile(r"\|\||&&|[;|\n]")
+
+
+def _segments(body: str) -> list:
+    """The simple commands of a shell line: split on ||, &&, ;, | and newlines OUTSIDE quotes only. A plain regex
+    split also cut inside quotes, so `grep "a\\|>b" f` gave a piece `>b" f` read as a write to `b"` (found
+    2026-12-05: breath.ladder refused a grep for conflict markers)."""
+    out, cur, quote, i = [], [], "", 0
+    while i < len(body):
+        ch = body[i]
+        if quote:
+            cur.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < len(body):
+                cur.append(body[i + 1])
+                i += 1
+            elif ch == quote:
+                quote = ""
+        elif ch == "\\" and i + 1 < len(body):
+            cur += [ch, body[i + 1]]
+            i += 1
+        elif ch in "'\"":
+            quote = ch
+            cur.append(ch)
+        elif ch in ";|\n" or body.startswith("&&", i):
+            out.append("".join(cur))
+            cur = []
+            i += 1 if body.startswith(("&&", "||"), i) else 0
+        else:
+            cur.append(ch)
+        i += 1
+    return out + ["".join(cur)]
 _NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
 _TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 _ALL_PLAIN = {"touch", "tee"}
@@ -283,7 +313,7 @@ def shell_writes(command: str) -> list:
     writes a file it does not name in a way that can be read here."""
     body, _ = heredocs(command or "")
     found = []
-    for segment in _SPLIT.split(body.replace(">|", ">")):
+    for segment in _segments(body.replace(">|", ">")):
         try:
             words = shlex.split(segment.strip(), posix=True)
         except ValueError:
@@ -378,6 +408,11 @@ def selftest() -> int:
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
+    gt = chr(62)                                     # ">" spelled out: a guard reading this file sees no redirect
+    for line, want in {'grep -c "<<<<<<<\\|' + gt * 7 + '" f': [], 'grep -E "^(a|' + gt + '{7})" f': [],
+                       "echo 'a;b' " + gt + " e": ["e"], "a && echo x " + gt * 2 + " c; echo y " + gt + " d": ["c", "d"],
+                       "cat a | tee b": ["b"]}.items():
+        bad += [f"shell_writes({line!r}) gave {shell_writes(line)}, not {want}"] * (shell_writes(line) != want)
     swallowed({"cwd": str(top), "hook_event_name": "Stop"}, ValueError("boom"))
     logged = (home(top) / ERRORS).read_text(encoding="utf-8") if (home(top) / ERRORS).is_file() else ""
     bad += ["a swallowed error was not logged"] * ("ValueError: boom" not in logged or '"Stop"' not in logged)

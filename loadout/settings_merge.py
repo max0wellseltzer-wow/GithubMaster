@@ -224,6 +224,12 @@ def _pieces(root: Path, fresh: bool = False) -> dict:
     return _PIECES[key]
 
 
+FLOOR = ["kits/limit/breath/breath.ladder",   # save points: told, then held, at commit, push and merge (Max, 2026-12-05)
+         "checks/doctor/doctor.base"]          # self-heals: hook copies older than GithubMaster's are refreshed at start.
+# Under every stack (applyGHM) and every preset (presetGHM), last; `--without <name>` leaves one out. Found 2026-12-05:
+# a cloud folder kept a graph_fresh.py from before its fix and failed graphify at every session start, unseen.
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
