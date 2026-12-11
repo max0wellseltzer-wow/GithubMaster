@@ -36,14 +36,27 @@ def install(repo: Path, event: str, style: str = "gloss") -> Path:
 
 
 def selftest(event: str, name: str) -> int:
-    bad, repo = [], Path(tempfile.mkdtemp())
+    """One variant's test, in a throwaway git repo that is removed after (the variants' install.py call this)."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        return selftest_in(Path(tmp), event, name)
+
+
+def selftest_in(repo: Path, event: str, name: str) -> int:
+    bad = []
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    tree = lambda: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                    if p.is_file() and ".git" not in p.relative_to(repo).parts}
     try:
         install(repo, event, "loud")
         bad.append("an unknown style was accepted")
     except SystemExit:
         pass
+    bad += ["a refused style wrote files"] * bool(tree())
     install(repo, event, "terse")
+    before = tree()
     install(repo, event, "terse")
+    bad += ["a second install changed the workspace"] * (tree() != before)
+    bad += ["cave_line.py was not copied"] * ((repo / ".claude/hooks/cave_line.py").read_bytes() != (HERE / "cave_line.py").read_bytes())
     settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
     groups = settings["hooks"][EVENTS[event]]
     bad += ["installed twice, the hook is there twice"] * (len(groups) != 1)
@@ -74,3 +87,11 @@ def main(event: str, name: str, doc: str) -> int:
     install(a.repo, event, a.style)
     print(f"{name}: {EVENTS[event]} hook, style {a.style}")
     return 0
+
+
+if __name__ == "__main__":
+    # The gate runs every file that holds `def selftest(`: this one, too. Run as a file, it tests every event
+    # (each variant's install.py tests its own), so the gate's line for it is no longer a pass that tested nothing.
+    if sys.argv[1:] != ["--selftest"]:
+        sys.exit("usage: cave_install.py --selftest   (installing is each variant's install.py)")
+    sys.exit(max(selftest(event, f"cave_install {event}") for event in EVENTS))

@@ -729,7 +729,7 @@ def forge_args(ramble: str, notes: str | None = None, go: bool = False, forge=No
                angles: list | None = None) -> dict:
     """githubmaster's args from the forge: heat (where the conviction is), source (where Max said a drawn wish), lessons."""
     forge = forge or _forge()
-    ramble, source = forge.draw(ramble)
+    ramble, source, *_ = forge.draw(ramble)          # draw() also gives the gap and the code that answers it
     lessons = [f"{g['problem']} (sent back in {g['runs']} runs by {', '.join(g['by'])})"
                for g in forge.cycle.lessons(forge.ledger())][:5]
     out = {"ramble": ramble, "heat": [h for h in forge.cycle.heat(ramble) if h["mark"] != "plain"]}
