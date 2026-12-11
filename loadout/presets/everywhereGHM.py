@@ -76,6 +76,21 @@ def ours(group: dict) -> bool:
     return any(TAG in hook.get("command", "") for hook in group.get("hooks", []))
 
 
+def keep(target: Path, before: bytes) -> Path:
+    """A copy of the user's settings as they were, under a name no earlier copy has: created, never overwritten
+    (two `on` in one second once wrote the second copy over the first, so the owner's own file was lost)."""
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    for n in range(1, 1000):
+        backup = target.with_name(f"settings.before-everywhere.{stamp}{'' if n == 1 else f'-{n}'}.json")
+        try:
+            with open(backup, "xb") as out:
+                out.write(before)
+            return backup
+        except FileExistsError:
+            continue
+    raise SystemExit(f"STOPPED: 999 backups of {target} in one second; nothing written")
+
+
 def on(preset: str, without: list[str], target: Path | None = None) -> str:
     sys.path.insert(0, str(HERE.parent))
     import presetGHM
@@ -88,11 +103,14 @@ def on(preset: str, without: list[str], target: Path | None = None) -> str:
     import settings_merge                              # the time limit every GithubMaster hook gets
     hook = {"type": "command", "command": command(preset, without)}
     starts.append({"hooks": [{**hook, "timeout": settings_merge.limit("SessionStart", hook)}]})
+    text = json.dumps(settings, indent=2) + "\n"
     if target.is_file():
-        backup = target.with_name(f"settings.before-everywhere.{time.strftime('%Y%m%d-%H%M%S')}.json")
-        backup.write_bytes(target.read_bytes())
+        before = target.read_bytes()
+        if before.decode("utf-8-sig", errors="replace") == text:      # already on with this preset: nothing to keep
+            return f"ON already: every session on this PC gets {preset} in its folder at start ({target})"
+        keep(target, before)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    target.write_text(text, encoding="utf-8")
     return f"ON: every session on this PC gets {preset} in its folder at start ({target})" + (
         f"; left out: {', '.join(without)}" if without else "")
 
@@ -164,9 +182,42 @@ def skipped(folder: Path) -> list[str]:
     return [piece for kind in SKIP.values() if (folder / kind["marker"]).is_file() for piece in kind["pieces"]]
 
 
+def head(text: str) -> str:
+    """A script's first line that says something: GithubMaster's open with `<name>: what it is for`."""
+    return next((line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#!")), "")
+
+
+def loadout_scripts() -> dict[str, list[Path]]:
+    """Every script a GithubMaster piece can copy into a folder's .claude/hooks/, by file name."""
+    found: dict[str, list[Path]] = {}
+    for path in HERE.parents[1].rglob("*.py"):
+        found.setdefault(path.name, []).append(path)
+    return found
+
+
+def installed(copy: Path, sources: list[Path]) -> bool:
+    """Is the script at `copy` one GithubMaster put there? A name alone says nothing: an owner's own guard.py or
+    install.py shares a name with a loadout script (2026-12-11: the owner's guard.py hook was stripped). It is ours
+    when its text is a loadout script's (line ends aside), or opens with the same first line (an older version of
+    it). A script that is no longer there is judged by its name: there is nothing else left to judge it by."""
+    try:
+        text = copy.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+    except OSError:
+        return True
+    first = head(text)
+    for source in sources:
+        try:
+            theirs = source.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+        except OSError:
+            continue
+        if theirs == text or (first and head(theirs) == first):
+            return True
+    return False
+
+
 def strip_old(folder: Path, old: str) -> str:
     """Take a replaced preset's local wiring out of a folder: each hook group in .claude/settings.local.json that runs
-    a script some GithubMaster piece installs (its file name is one in loadout/) or a GithubMaster tool, and each of
+    a script some GithubMaster piece installed (judged by its text: installed()) or a GithubMaster tool, and each of
     the old preset's settings and limits still at the value it set. The owner's own hooks (in .claude/hooks/ or not),
     values and permissions stay. The file as it was is kept once as settings.local.before-<preset>.json."""
     local = folder / ".claude" / "settings.local.json"
@@ -180,7 +231,7 @@ def strip_old(folder: Path, old: str) -> str:
     backup = local.with_name(f"settings.local.before-{old}.json")
     if not backup.exists():                             # a run that failed after this keeps the owner's first copy
         backup.write_bytes(local.read_bytes())
-    scripts = {path.name for path in HERE.parents[0].parent.rglob("*.py")}
+    scripts = loadout_scripts()
     def ours(group) -> bool:
         if not isinstance(group, dict):
             return False
@@ -188,7 +239,8 @@ def strip_old(folder: Path, old: str) -> str:
             line = str(hook.get("command", "") if isinstance(hook, dict) else "").replace("\\", "/")
             rest = line.split(".claude/hooks/", 1)[1].split() if ".claude/hooks/" in line else []
             named = rest[0].strip('"\'') if rest else ""
-            if named in scripts or "githubmaster" in line.lower() or "GHM.py" in line:
+            if named in scripts and installed(folder / ".claude" / "hooks" / named, scripts[named]) \
+                    or "githubmaster" in line.lower() or "GHM.py" in line:
                 return True
         return False
     taken, hooks = 0, data.get("hooks")
@@ -331,8 +383,20 @@ def selftest() -> int:
         target.parent.mkdir(parents=True)
         target.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "keep me"}]}]},
                                       "theme": "dark"}), encoding="utf-8")
+        original = target.read_bytes()
         on("sure-quality", ["rtk.base"], target)
-        on("sure-quality", ["rtk.base"], target)                 # twice: still one hook
+        said = on("sure-quality", ["rtk.base"], target)          # twice: still one hook
+        copies = sorted(target.parent.glob("settings.before-everywhere.*.json"))
+        bad += [f"on twice, same preset: a second backup ({len(copies)}), or not told ({said})"] * (
+            len(copies) != 1 or not said.startswith("ON already"))
+        on("frugal", [], target)                                  # a change in the same second: a new copy beside
+        on("sure-quality", ["rtk.base"], target)
+        copies = sorted(target.parent.glob("settings.before-everywhere.*.json"), key=lambda p: p.stat().st_mtime_ns)
+        bad += [f"on: a backup overwritten, or the first is not the owner's file ({len(copies)} copies)"] * (
+            len(copies) != 3 or copies[0].read_bytes() != original)
+        for name in ("a", "b"):                                   # a name taken in this second: the next number
+            keep(target, name.encode())
+        bad += ["keep: two copies in one second share a name"] * (len(list(target.parent.glob("settings.before-everywhere.*.json"))) != 5)
         got = json.loads(target.read_text(encoding="utf-8"))
         starts = got["hooks"]["SessionStart"]
         bad += ["on: the user's other hook or key was lost"] * (starts[0]["hooks"][0]["command"] != "keep me" or got.get("theme") != "dark")
@@ -438,12 +502,21 @@ def selftest() -> int:
         mine = json.loads(local_file.read_text(encoding="utf-8"))
         mine.setdefault("hooks", {}).setdefault("Stop", []).append({"hooks": [{"type": "command", "command": "echo owner"}]})
         mine["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/my_own.py"'}]})
+        # the owner's own script under a loadout script's name (loadout has guard.py): kept, judged by its text
+        (repo / ".claude" / "hooks" / "guard.py").write_text("print('the owner wrote this')\n", encoding="utf-8")
+        mine["hooks"].setdefault("PreToolUse", []).append(
+            {"matcher": "Bash", "hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py"'}]})
+        older = repo / ".claude" / "hooks" / "review_diff.py"       # an older version of a GithubMaster script: still ours
+        bad += ["replace: sure-quality wrote no review_diff.py to age"] * (not older.is_file())
+        if older.is_file():
+            older.write_text(older.read_text(encoding="utf-8") + "\n# an older version of this file\n", encoding="utf-8")
         local_file.write_text(json.dumps(mine), encoding="utf-8")
         said = start("frugal", ["rtk.base"], repo, home, none)
         after = local_file.read_text(encoding="utf-8")
         bad += [f"replace: not applied ({said})"] * (" applied to " not in said or "sure-quality replaced" not in said)
         bad += ["replace: preset.txt not frugal"] * (record.read_text(encoding="utf-8").split()[:1] != ["frugal"])
         bad += ["replace: the owner's own hook was taken out"] * ("echo owner" not in after or "my_own.py" not in after)
+        bad += ["replace: the owner's guard.py was taken out for its name"] * ("hooks/guard.py" not in after)
         copy = local_file.with_name("settings.local.before-sure-quality.json")
         first = copy.read_bytes() if copy.is_file() else b""
         record.write_text("sure-quality\n", encoding="utf-8")
@@ -451,6 +524,27 @@ def selftest() -> int:
         bad += ["replace: a second run overwrote the owner's first copy"] * (not first or copy.read_bytes() != first)
         bad += ["replace: a sure-quality-only hook stayed"] * any(name in after for name in ("review_diff", "claims_tests", "decider"))
         bad += ["replace: no copy of the old settings"] * (not local_file.with_name("settings.local.before-sure-quality.json").is_file())
+        # strip_old alone, on wiring no apply recorded: judged by each script's text, not its name
+        bare = tmp / "bare"
+        (bare / ".claude" / "hooks").mkdir(parents=True)
+        loadout = HERE.parents[1]
+        same = (loadout / "checks/review/review.diff/review_diff.py").read_bytes()
+        (bare / ".claude" / "hooks" / "review_diff.py").write_bytes(same.replace(b"\n", b"\r\n"))          # ours, CRLF
+        aged = (loadout / "kits/remember/packet/packet.state/state_packet.py").read_text(encoding="utf-8")
+        (bare / ".claude" / "hooks" / "state_packet.py").write_text(aged + "\n# older\n", encoding="utf-8")  # ours, older
+        (bare / ".claude" / "hooks" / "guard.py").write_text("print('mine')\n", encoding="utf-8")         # the owner's
+        run = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{}"'.format
+        (bare / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {
+            "Stop": [{"hooks": [{"type": "command", "command": run("review_diff.py")}]}],
+            "SessionStart": [{"hooks": [{"type": "command", "command": run("state_packet.py")}]}],
+            "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": run("guard.py")}]},
+                           {"hooks": [{"type": "command", "command": run("install.py")}]}]}}), encoding="utf-8")
+        said = strip_old(bare, "sure-quality")
+        left = (bare / ".claude" / "settings.local.json").read_text(encoding="utf-8")
+        bad += [f"strip_old: not the 3 GithubMaster groups ({said})"] * (not said.startswith("3 hook group(s)"))
+        bad += ["strip_old: the owner's guard.py went for its name"] * ("guard.py" not in left)
+        bad += ["strip_old: a GithubMaster script (same, older, or gone) stayed"] * any(
+            name in left for name in ("review_diff", "state_packet", "install.py"))
         (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
         bad += ["replace: lean-bone moved though frugal does not replace it"] * (
             "not applied over it" not in start("frugal", [], other, home, none))
