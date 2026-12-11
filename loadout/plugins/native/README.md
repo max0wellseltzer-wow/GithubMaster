@@ -8,9 +8,10 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 
 | File | What |
 |---|---|
-| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\s` and case folding (tables in `guide.cpp`) |
+| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()` and `split()` (tables in `guide.cpp`) |
 | `ghm.cpp` | `main`: `ghm <name> [args] < event.json` runs one hook; `ghm --list` prints the names it holds |
-| `guard.cpp` | ghm-guard's 13 hooks (all of them) |
+| `guard.cpp` | ghm-guard's hooks but envdump_refuse (it reads Python code with Python's `ast`) |
+| `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function; mainpush_refuse reads with it |
 | `find.cpp` | ghm-find's hooks but read_outline (it reads .py files with Python's `ast`) |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |
 | `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program |
@@ -35,14 +36,20 @@ Turn it off: `GHM_NATIVE=0` in the environment.
 2. Add a case to `CASES` in `cases_<plugin>.py`: events that reach every branch, with a setup when state or a repo is
    needed. A port with no case fails parity.
 3. Build and prove: `python -B loadout/plugins/native/parity.py`. It must end `PARITY OK`.
+   A change to `hookkit.py`'s `commands()` or what it calls needs the same change in `shell.cpp`, and a command
+   that reaches it in `PUSHES` (parity.py).
 4. Build with warnings on for each compiler you have:
    `g++ -O2 -std=c++17 -Wall -Wextra -o ghm loadout/plugins/native/*.cpp` (also `clang++`, and
    `x86_64-w64-mingw32-g++ ... -static` for Windows).
 
 ## Known differences from Python (none reached by parity's events)
 
-- Text is bytes: a lowercase or `\d` outside ASCII (the error fingerprints of breaker.trip and error_atlas, find's
-  word matching) is not folded as Python does.
+- Text is bytes: a lowercase or `\d` outside ASCII (the error fingerprints of error_atlas, find's word matching) is
+  not folded as Python does.
+- `py::lower` gives a word's last capital sigma the usual small one, not the final one (breaker.trip's fingerprints).
+- `shell.cpp`: `\N{NAME}` in an echo or `$'...'` is left as written; base64 with text after its `=` padding is read
+  as Python 3.13.18 reads it (older Pythons stop at the padding); `$((` nested 900 deep is not read.
+- breaker.trip: a transcript result whose `text` is a list or an object is read as its JSON, not Python's repr.
 - On Windows, file times have whole seconds only (recent_files).
 - A file with bytes that are not UTF-8 is hashed as is; Python first replaces them (loop.cycle).
 - A state file whose JSON has the wrong shape: Python's hook fails silently, the port uses what it can read.

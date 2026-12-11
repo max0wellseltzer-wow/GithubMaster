@@ -75,6 +75,23 @@ COMMANDS = ["git push origin main", "git push", "git push origin feature", "git 
             "cat README.md", "git commit -m x", "rm a", "rm-rf-ish", "./rm", "x.tee", "cat a > b", "ls 2>/dev/null",
             "ls >/dev/null 2>&1", "sed -i s/a/b/ f", "pip install x", "npm install", "git -C sub reset --hard",
             "mkdir -p d", "touch f", "cp a b", "mv a b", "grep -r mkdir .", "echo a | tee f", "python x.py"]
+# pushes as mainpush.refuse reads them with hookkit.commands: through shells, wrappers and pipes, forced, deleting
+PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "nice git push origin main",
+          "echo 'git push origin main' | sh", "sudo -u x git push origin master", "eval 'git push origin HEAD:main'",
+          "bash <<E\ngit push origin main\nE", "cat <<'E'\ngit push origin main\nE", "echo $(git push origin main)",
+          "printf 'git push origin %s\\n' main | bash", "echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d | sh",
+          "git push $'origin' $'ma\\x69n'", "/usr/bin/git push origin main", "X=1 git push origin main",
+          "if true; then git push origin main; fi", "time git push origin feature:main", "git push --all origin",
+          "git push origin --all", "git push --mirror origin", "git push --branches", "git -C sub push --all",
+          "git -c a=b push origin master", "git --git-dir x push origin topic", "git push origin '(every branch)'",
+          "git push --force origin topic", "git push -fu origin topic", "git push origin +topic:topic",
+          "git push --force-with-lease origin topic", "git push origin :topic", "git push --delete origin topic",
+          "git push -d origin topic", "git push origin +:topic", "git push origin :topic && git push -f origin x",
+          "git push -f origin topic; git push origin main", "git push origin topic:other", "git push origin HEAD",
+          "git push -u origin HEAD", "git pull origin main", "git log main", "echo git push origin main",
+          "bash -c 'git push origin feature'", "git push origin refs/heads/topic", "git push origin ++main",
+          "git push origin a:b:main", "git push origin 'ma'\"in\"", "git -C nowhere push", "git push 'origin",
+          "git push origin main # really", "# git push origin main", "git push\torigin\tmain", "git  push  origin  master"]
 KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
         "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
         "nothing here", "AKIA1"]
@@ -91,6 +108,16 @@ KEYS2 = ["AIza" + "B" * 35, "sk_live_" + "c" * 24, "rk_live_" + "d" * 30, "AKIA"
 # ---- setups -----------------------------------------------------------------------------------------------
 def plain(top: Path) -> None:
     (top / "sub").mkdir()
+
+
+def trunk(top: Path) -> None:
+    """On main with a commit, a second branch, and a repo of its own in sub/ on master."""
+    (top / "sub").mkdir()
+    for at, branch in ((top, "main"), (top / "sub", "master")):
+        git(at, "init", "-q")
+        git(at, "checkout", "-q", "-b", branch)
+        git(at, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+    git(top, "branch", "feature")
 
 
 def dry_on(top: Path) -> None:
@@ -130,9 +157,9 @@ def files(top: Path) -> None:
 # name ("<stem>" or "<stem> (variant)"): (script under loadout/, args, setup, events (top -> list), extra env)
 CASES = {
     "mainpush_refuse": ("guards/mainpush/mainpush.refuse/mainpush_refuse.py", [], plain,
-                        lambda t: [bash(c) for c in COMMANDS], {}),
-    "envdump_refuse": ("guards/envdump/envdump.refuse/envdump_refuse.py", [], plain,
-                       lambda t: [bash(c) for c in COMMANDS], {}),
+                        lambda t: [bash(c) for c in COMMANDS + PUSHES], {}),
+    "mainpush_refuse (on main)": ("guards/mainpush/mainpush.refuse/mainpush_refuse.py", [], trunk,
+                                  lambda t: [bash(c) for c in COMMANDS + PUSHES], {}),
     "bigwrite_cap": ("guards/bigwrite/bigwrite.cap/bigwrite_cap.py", [], plain, lambda t: [
         write(str(t / "a.txt"), "small"), write(str(t / "big.bin"), "x" * 1_000_001),
         write(str(t / "scratch/big.txt"), "x" * 1_000_001), write("data/n.bin", "a\0b"), write("n.bin", "a\0b"),
@@ -181,6 +208,32 @@ CASES = {
         {**bash("x"), "tool_name": "Read"}], {}),
     "breaker_trip (after 2)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
         fail(), fail(), bash("pytest -q")], {"GHM_BREAKER_AFTER": "2"}),
+    "breaker_trip (transcript)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
+        lambda: told(t, [typed("fix it"), *ran("123", "make  x")]),
+        bash("make x", transcript_path=str(t / "told.jsonl")), bash("make x", transcript_path=str(t / "told.jsonl")),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s2", agent_id="sub1"),
+        bash("make x", transcript_path=str(t / "missing.jsonl"), session_id="s3"),
+        lambda: told(t, [typed("fix it"), *ran("12", "make x")]),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s4"),
+        lambda: told(t, [*ran("123", "make x")[:5], used("e", "Edit", {}), *ran("123", "make x")[5:]]),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s5"),
+        lambda: told(t, [*ran("123", "make x"), typed("again")]),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s6"),
+        lambda: told(t, [*ran("123", "make x"), {**typed("[SYSTEM NOTIFICATION - NOT USER INPUT] job done"), "isMeta": True,
+                                                 "origin": {"kind": "task-notification"}},
+                         typed("\u00a0<task-notification>done"), typed([{"type": "text", "text": "hi"}])][:-1]),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s7"),
+        lambda: told(t, [*ran("123", "make x"), used("9", "Bash", {"command": "make x"}), result("9", "ok", False)]),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s8"),
+        lambda: told(t, [*ran("1234", "make\u00a0x", "\u00c9CHEC \u0663 0xFF at 12:30"), "not json", "[1]", "{\"type\": \"user\"}"],
+                     ends="\r\n"),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s9"),
+        lambda: told(t, [used("a", "Bash", {"command": "make x"}), result("a", [{"type": "text", "text": "E 1"}, {"type": "image"}]),
+                         used("b", "Bash", {"command": "make x"}), result("b", "E 2\u2028E"),
+                         used("c", "Bash", {"command": "make x"}), result("c", "e 33"), result("c", "other"), result("c", "OTHER")]),
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s10"),
+        {**bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s10"), "hook_event_name": "PostToolUse"},
+        bash("make x", transcript_path=str(t / "told.jsonl"), session_id="s10")], {}),
     "slow_background": ("kits/limit/slow/slow.background/slow_background.py", [], timed, lambda t: [
         bash("pytest -q", tool_use_id="u1"), bash("pytest -q", tool_use_id="u2"),
         bash("cd sub && pytest -x tests", tool_use_id="u3"), bash("pytest", tool_use_id="u4", timeout=300000),
@@ -202,6 +255,29 @@ CASES = {
 
 def fail(error: str = "1 failed in 0.52s", **more) -> dict:
     return {**bash("pytest -q", **more), "hook_event_name": "PostToolUseFailure", "error": error}
+
+
+def typed(text) -> dict:
+    return {"type": "user", "message": {"content": text}}
+
+
+def used(i: str, name: str, ask: dict) -> dict:
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": ask}]}}
+
+
+def result(i: str, text, bad: bool = True) -> dict:
+    return {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "is_error": bad, "content": text}]}}
+
+
+def ran(ids: str, command: str, error: str = "E boom") -> list:
+    """The transcript rows of one command failing once per id, with one error but for its digits."""
+    return [row for i in ids for row in (used(i, "Bash", {"command": command}), result(i, f"{error} {i}"))]
+
+
+def told(top: Path, rows: list, ends: str = "\n") -> None:
+    """Writes the transcript breaker.trip reads when no event has counted a failure: told.jsonl in the repo."""
+    text = "".join((r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)) + ends for r in rows)
+    (top / "told.jsonl").write_bytes(text.encode("utf-8"))
 
 
 def post(tool: str, command: str = "pytest -q", **more) -> dict:

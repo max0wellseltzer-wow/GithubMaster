@@ -20,71 +20,85 @@ bool word_char(char c, const char* extra) {
 }  // namespace
 
 // ---- guards/mainpush/mainpush.refuse ----------------------------------------------------------------------
+namespace {
+bool begins(const std::string& s, const char* with) { return s.rfind(with, 0) == 0; }
+
+std::string unplussed(const std::string& s) {          // s.lstrip("+")
+    size_t at = s.find_first_not_of('+');
+    return at == std::string::npos ? "" : s.substr(at);
+}
+
+Json ask(const std::string& text) {
+    Json h = Json::object();
+    h.set("hookEventName", "PreToolUse");
+    h.set("permissionDecision", "ask");
+    h.set("permissionDecisionReason", text);
+    Json out = Json::object();
+    out.set("hookSpecificOutput", h);
+    return out;
+}
+}  // namespace
+
 GHM_HOOK(mainpush_refuse) {
+#ifdef _WIN32
+    const bool slashes = true;                          // os.name == "nt"
+#else
+    const bool slashes = false;
+#endif
+    const char* const EVERY = "(every branch)";
     fs::path top;
-    bool found_top = false;
-    for (const std::string& part : kit::parts(kit::command(ev))) {
-        std::vector<std::string> w;
-        if (!kit::shsplit(part, w) || w.empty() || w[0] != "git") continue;
+    bool found_top = false, forced_seen = false, deleted_seen = false;
+    for (const std::vector<std::string>& w : kit::commands(kit::command(ev), slashes)) {   // through ( ), eval, bash -c, | bash...
+        if (w.empty() || w[0] != "git") continue;
         size_t i = 1;
         std::string where;
-        while (i < w.size() && !w[i].empty() && w[i][0] == '-') {
+        while (i < w.size() && begins(w[i], "-")) {
             if (w[i] == "-C" && i + 1 < w.size()) where = w[i + 1];
-            bool takes = w[i] == "-C" || w[i] == "-c" || w[i] == "--git-dir" || w[i] == "--work-tree";
-            i += takes ? 2 : 1;
+            i += w[i] == "-C" || w[i] == "-c" || w[i] == "--git-dir" || w[i] == "--work-tree" ? 2 : 1;
         }
         if (i >= w.size() || w[i] != "push") continue;
-        std::vector<std::string> pushed;
-        for (size_t j = i + 1; j < w.size(); ++j) if (w[j].empty() || w[j][0] != '-') pushed.push_back(w[j]);
+        std::vector<std::string> flags, args;
+        for (size_t j = i + 1; j < w.size(); ++j) (begins(w[j], "-") ? flags : args).push_back(w[j]);
+        bool forced = false, deleted = false, every = false;
+        for (const std::string& f : flags) {
+            bool letters = !begins(f, "--");            // -fu, -d: letters of short flags
+            forced = forced || begins(f, "--force") || begins(f, "--mirror") || (letters && f.find('f') != std::string::npos);
+            deleted = deleted || f == "--delete" || (letters && f.find('d') != std::string::npos);
+            every = every || f == "--all" || f == "--branches" || f == "--mirror";
+        }
+        std::vector<std::string> specs(args.begin() + (args.empty() ? 0 : 1), args.end());   // after the remote
+        for (const std::string& a : specs) {
+            forced = forced || begins(a, "+");
+            deleted = deleted || begins(unplussed(a), ":");     // git push origin :feature deletes it
+        }
+        if (every) specs.push_back(EVERY);              // every local branch, main among them
         if (!found_top) { top = kit::root(ev); found_top = true; }
         fs::path dir = where.empty() ? top : top / where;
-        auto branch = [&] { return kit::strip(kit::git(dir, "rev-parse --abbrev-ref HEAD")); };
+        auto branch = [&] { return py::strip(kit::git(dir, "rev-parse --abbrev-ref HEAD")); };
         std::vector<std::string> names;
-        for (size_t j = 1; j < pushed.size(); ++j) {
-            std::string t = pushed[j];
-            t.erase(0, t.find_first_not_of('+'));
+        for (const std::string& spec : specs) {
+            if (spec == EVERY) {
+                for (auto& n : py::split(kit::git(dir, "branch --format=" + kit::arg("%(refname:short)")))) names.push_back(n);
+                continue;
+            }
+            std::string t = unplussed(spec);
             size_t colon = t.rfind(':');
             if (colon != std::string::npos) t = t.substr(colon + 1);
-            if (t.rfind("refs/heads/", 0) == 0) t = t.substr(11);
+            if (begins(t, "refs/heads/")) t = t.substr(11);
             names.push_back(t == "HEAD" ? branch() : t);
         }
         if (names.empty()) names.push_back(branch());
         for (auto& n : names)
             if (n == "main" || n == "master")
                 return kit::deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.");
+        forced_seen = forced_seen || forced;
+        deleted_seen = deleted_seen || deleted;
     }
-    return Json();
-}
-
-// ---- guards/envdump/envdump.refuse ------------------------------------------------------------------------
-GHM_HOOK(envdump_refuse) {
-    static const std::regex secret("TOKEN|KEY|SECRET|PASS", std::regex::icase);
-    static const std::regex dotenv(R"((^|/)\.env(\.(?!example$|sample$|template$)[\w.-]+)?$)");
-    static const std::regex variable(R"(\$\{?(\w+))");
-    for (std::string part : kit::parts(kit::command(ev))) {
-        part = kit::strip(part);
-        std::vector<std::string> w;
-        if (!kit::shsplit(part, w) || w.empty()) continue;
-        const std::string& head = w[0];
-        std::string found;
-        std::vector<std::string> flags, names;
-        for (size_t i = 1; i < w.size(); ++i) (!w[i].empty() && w[i][0] == '-' ? flags : names).push_back(w[i]);
-        auto any_secret = [&] { for (auto& n : names) if (std::regex_search(n, secret)) return true; return false; };
-        bool p_flag = std::find(flags.begin(), flags.end(), "-p") != flags.end();
-        if (head == "env" && names.empty()) found = "the whole environment";
-        else if (head == "printenv" && (names.empty() || any_secret())) found = "the environment";
-        else if ((head == "set" && w.size() == 1) || (head == "export" && p_flag)) found = "the shell's variables";
-        else if ((head == "cat" || head == "less" || head == "more" || head == "head" || head == "tail") &&
-                 std::any_of(names.begin(), names.end(), [&](auto& n) { return std::regex_search(n, dotenv); }))
-            found = "a .env file";
-        else if (head == "echo" || head == "printf") {
-            for (std::sregex_iterator m(part.begin(), part.end(), variable), end; m != end; ++m)
-                if (std::regex_search((*m)[1].str(), secret)) { found = "a secret variable"; break; }
-        }
-        if (!found.empty())
-            return kit::deny("[envdump.refuse] That would print " + found + " into the transcript. Test whether a variable "
-                             "is set without showing it (`[ -n \"$NAME\" ] && echo set`), or name one harmless variable.");
-    }
+    if (deleted_seen)
+        return ask("[mainpush.refuse] This push deletes a branch on the remote (--delete, -d or :branch). Its commits "
+                   "may exist nowhere else. Confirm this is wanted.");
+    if (forced_seen)
+        return ask("[mainpush.refuse] A force push (or --mirror) rewrites history on the remote. Confirm this is wanted.");
     return Json();
 }
 
@@ -476,8 +490,134 @@ GHM_HOOK(loop_cycle) {
 }
 
 // ---- guards/breaker/breaker.trip --------------------------------------------------------------------------
+// Not as Python: a result's `text` that is a list or an object is read as its JSON, not as Python prints it.
+namespace {
+struct Raised {};                                      // an error reply() does not catch: the hook answers nothing
+
+std::string blur(const std::string& error) {                  // sha256 of re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()), 16 hex
+    py::Cps t = py::decode(py::lower(error));
+    auto hex = [](int32_t c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); };
+    std::string out;
+    for (size_t i = 0; i < t.size();) {
+        size_t j = i;
+        if (t[i] == '0' && i + 2 < t.size() && t[i + 1] == 'x' && hex(t[i + 2])) { j = i + 2; while (j < t.size() && hex(t[j])) ++j; }
+        else while (j < t.size() && py::digit(t[j])) ++j;
+        if (j > i) { out += '#'; i = j; }
+        else kit::Reader::utf8(out, unsigned(t[i++]));
+    }
+    return kit::sha256(out).substr(0, 16);
+}
+
+std::string dict_key(const Json& v) {                  // as a dict's key: 1, 1.0 and true are one key, a list is none
+    if (v.kind == Json::Null) return "n";
+    if (v.kind == Json::Str) return "s" + v.str;
+    if (v.kind == Json::Arr || v.kind == Json::Obj) throw Raised();
+    double d = v.kind == Json::Bool ? double(v.b) : v.num();
+    char b[40];
+    std::snprintf(b, sizeof b, "#%.17g", d == 0 ? 0.0 : d);
+    return b;
+}
+
+bool is(const Json& v, const char* text) { return v.is_str() && v.str == text; }
+
+// Failures of this command in a row with one error, in the transcript since the person last spoke: (count, error).
+std::pair<long long, std::string> seen(const std::string& path, const std::string& command) {
+    if (path.find('\0') != std::string::npos) throw Raised();
+    std::string text;
+    {
+        std::ifstream f(fs::path(path), std::ios::binary);
+        if (!f) return {0, ""};
+        f.seekg(0, std::ios::end);
+        std::streamoff size = f.tellg();
+        if (size < 0) return {0, ""};
+        f.seekg(std::max<std::streamoff>(0, size - 3000000));
+        text.assign((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    }
+    std::map<std::string, std::string> ran;
+    long long n = 0;
+    std::string error;
+    auto byte = [&](size_t i) { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0u; };
+    for (size_t at = 0; at < text.size();) {
+        size_t end = at, next = text.size();           // str.splitlines(): every line end Python knows
+        for (; end < text.size(); ++end) {
+            unsigned c = byte(end);
+            size_t len = c == '\r' ? (byte(end + 1) == '\n' ? 2 : 1)
+                       : c == '\n' || c == '\v' || c == '\f' || (c >= 0x1c && c <= 0x1e) ? 1
+                       : c == 0xC2 && byte(end + 1) == 0x85 ? 2
+                       : c == 0xE2 && byte(end + 1) == 0x80 && (byte(end + 2) == 0xA8 || byte(end + 2) == 0xA9) ? 3 : 0;
+            if (len) { next = end + len; break; }
+        }
+        std::string line = text.substr(at, end - at);
+        at = next;
+        Json rec;
+        try {
+            kit::Reader r(line);
+            rec = r.value();
+            r.ws();
+            if (r.i != line.size()) continue;
+        } catch (...) {
+            continue;
+        }
+        const Json& message = rec["message"];
+        bool user = is(rec["type"], "user");
+        if (!message.is_obj() || !(user || is(rec["type"], "assistant"))) continue;
+        const Json& body = message["content"];
+        bool typed = user && !rec["isMeta"].truthy();
+        if (typed) {
+            const Json& origin = rec["origin"];
+            if (origin.truthy() && !origin.is_obj()) throw Raised();
+            typed = !is(origin["kind"], "task-notification");
+        }
+        if (typed && !body.is_str()) {
+            if (body.truthy() && body.kind != Json::Arr && body.kind != Json::Obj) throw Raised();
+            for (const Json& b : body.arr) if (b.is_obj() && is(b["type"], "tool_result")) { typed = false; break; }
+        }
+        if (typed) {
+            std::string said = py::strip(body.is_str() ? body.str : "", false);
+            if (!begins(said, "[SYSTEM NOTIFICATION") && !begins(said, "<task-notification")) {
+                ran.clear(), n = 0, error.clear();     // the person spoke: a fresh start
+                continue;
+            }
+        }
+        if (body.kind != Json::Arr) continue;
+        for (const Json& b : body.arr) {
+            if (!b.is_obj()) continue;
+            if (is(b["type"], "tool_use")) {
+                const Json& name = b["name"];
+                if (is(name, "Edit") || is(name, "Write") || is(name, "MultiEdit") || is(name, "NotebookEdit")) n = 0, error.clear();
+                const Json& input = b["input"];
+                if (input.truthy() && !input.is_obj()) throw Raised();
+                ran[dict_key(b["id"])] = kit::join(py::split(input["command"].text()));
+            } else if (is(b["type"], "tool_result")) {
+                auto found = ran.find(dict_key(b["tool_use_id"]));
+                if (found == ran.end() || found->second != command) continue;
+                const Json& content = b["content"];
+                std::string told = content.text();
+                if (content.kind == Json::Arr) {
+                    std::vector<std::string> said;
+                    for (const Json& c : content.arr) {
+                        if (!c.is_obj()) continue;
+                        const Json& t = c["text"];
+                        said.push_back(!c.has("text") ? "" : t.kind == Json::Null ? "None" : t.kind == Json::Bool ? (t.b ? "True" : "False")
+                                       : t.kind == Json::Arr || t.kind == Json::Obj ? kit::dump(t) : t.str);
+                    }
+                    told = kit::join(said);
+                }
+                if (!b["is_error"].truthy()) {
+                    n = 0, error.clear();
+                } else {
+                    std::string now = blur(told);
+                    n = now == error ? n + 1 : 1;
+                    error = now;
+                }
+            }
+        }
+    }
+    return {n, error};
+}
+}  // namespace
+
 GHM_HOOK(breaker_trip) {
-    static const std::regex digits("0x[0-9a-f]+|[0-9]+");
     const std::string &event = ev["hook_event_name"].str, &tool = ev["tool_name"].str;
     fs::path state = kit::temp_dir() / "ghm-breaker" / kit::session_file(ev);
     std::error_code e;
@@ -485,7 +625,7 @@ GHM_HOOK(breaker_trip) {
         fs::remove(state, e);
         return Json();
     }
-    std::string command = kit::join(kit::words(ev["tool_input"]["command"].text()));
+    std::string command = kit::join(py::split(ev["tool_input"]["command"].text()));
     if ((tool != "Bash" && tool != "PowerShell") || command.empty()) return Json();
     std::string limit = kit::getenv_or("GHM_BREAKER_AFTER", "");
     long after = !limit.empty() && std::all_of(limit.begin(), limit.end(), ::isdigit) && std::atol(limit.c_str())
@@ -495,10 +635,16 @@ GHM_HOOK(breaker_trip) {
     if (!fails.is_obj()) fails = Json::object();
     std::string key = ev["agent_id"].text() + "|" + command;
     Json was = fails[key].is_obj() ? fails[key] : Json::object(), answer;
+    if (event == "PreToolUse" && was.obj.empty() && !ev["agent_id"].truthy() && ev["transcript_path"].truthy()) {
+        auto [n, error] = seen(ev["transcript_path"].text(), command);    // no event has counted anything: read what happened
+        if (n) {
+            was.set("n", n);
+            was.set("error", error);
+            fails.set(key, was);
+        }
+    }
     if (event == "PostToolUseFailure" && !ev["is_interrupt"].truthy()) {
-        std::string error = ev["error"].text();
-        std::transform(error.begin(), error.end(), error.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-        error = kit::sha256(std::regex_replace(error, digits, "#")).substr(0, 16);
+        std::string error = blur(ev["error"].text());
         Json now = Json::object();
         now.set("n", was["error"].str == error && was.has("error") ? (long long)was["n"].num() + 1 : 1LL);
         now.set("error", error);

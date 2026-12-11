@@ -465,7 +465,12 @@ namespace py {                                                  // hookkit.hpp: 
 Cps decode(const std::string& s) { return ::decode(s); }
 bool word(int32_t c) { return ::word(c); }
 bool space(int32_t c) { return ::space(c); }
+bool digit(int32_t c) { return ::digit(c); }
 int32_t fold(int32_t c) { return ::fold(c); }
+std::string encode(const Cps& cps) { return ::encode(cps); }
+std::string lower(const std::string& s) { return ::lower(s); }
+std::string strip(const std::string& s, bool right) { return ::strip(s, right); }
+std::vector<std::string> split(const std::string& s) { return ::split(s); }
 }  // namespace py
 
 // ---- kits/guide/guide/guide.steps ----------------------------------------------------------------------------
