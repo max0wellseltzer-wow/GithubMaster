@@ -1,0 +1,20 @@
+{
+  "name": "soup-champion",
+  "for": "Bred by soupGHM.py (2026-12-12): island-2 won 11 of 40 bootstrap contests on the bench's own rows (additive gene prices, 25th-percentile fitness, quality first). Not benched as a whole yet: experiments/ until its own rows say it pays.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean"
+  ],
+  "env": {},
+  "settings": {
+    "effortLevel": "low"
+  },
+  "workflow": [
+    "PRESET soup-champion",
+    "1. One task per session.",
+    "2. Find before you open: one search, then read by line range.",
+    "3. Batch independent calls in one reply.",
+    "4. Claim only what a line you read or a command you ran shows."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

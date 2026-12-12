@@ -297,7 +297,7 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 |---|---|
 | `graphify.base` | rebuilds the graph when a commit or a changed code file is newer than it; lets deleted and archived code leave it; puts graphify's git hooks back if git stopped running them |
 | `rtk.base` | says RTK is on and what it saved, or that it is off and why; puts its own missing hook back |
-| `skills.base` | names the library skills listed in `config/skills.txt` |
+| `skills.base` | names the library skills listed in the workspace's own `config/skills.txt` |
 | `memory.graph` | ties every live memory note to the files it names: a path-scoped rule per file, loaded only when a session touches it, and the notes as nodes in the code graph (`graphify explain <file>` lists them) |
 | every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 

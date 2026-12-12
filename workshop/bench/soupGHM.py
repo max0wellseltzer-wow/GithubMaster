@@ -1,0 +1,684 @@
+"""soupGHM.py: where GithubMaster stands on 53 numbers, and a primordial soup that breeds stackables against the bench.
+
+    python -B workshop/bench/soupGHM.py metrics              the 53 numbers: 7 quality, 7 token, 39 more; each with its way
+    python -B workshop/bench/soupGHM.py metrics --save       ... and append the snapshot to soup.txt (the scoreboard)
+    python -B workshop/bench/soupGHM.py metrics --live       ... plus the start tokens of a real one-turn haiku session here
+    python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
+    python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--write]
+                                                             breed, cross, mutate; a tournament; the champion preset
+    python -B workshop/bench/soupGHM.py --selftest
+
+Why (Max, 2026-12-12): "githubmaster has added too much too fast". 240 pieces, 203 presets, 26 stacks, 1,561 commits
+in six weeks; 3 pieces hold a RECEIPT. This puts numbers on that, and lets the bench's own rows pick what to keep.
+
+The soup, in four steps. No model runs; it reads usage.txt (9k+ graded rows) and the presets.
+  1. GENES   a preset is a set of genes: its pieces (short names), its env values (`env:K=V`), its settings
+             (`set:K=V`), its workflow lines (`wf:<line>`, number taken off). Every bench arm is a genome: `bare` is empty, `<preset>~<piece>` drops a gene,
+             `<preset>@K=V` swaps one env value.
+  2. PRICE   one ridge fit, within each cell (sheet, model, question, phase), of log cost and of RIGHT on the genes
+             present: each gene's breeding value. A cluster bootstrap over cells (B draws) gives each its spread.
+             Additive only: two genes that help only together are not seen (stated, not hidden).
+  3. BREED   islands of genomes seeded from every preset and stack; tournament selection, uniform crossover,
+             mutation (add, drop, swap a measured gene), repair (a piece's "refuses to go without" is added; one value
+             per env or settings key). Fitness = the 25th percentile over the bootstrap draws of
+             saving + QW * quality - SIZE * genes. A gene no row prices adds only SIZE: the soup cannot keep it.
+             A genome whose mean quality effect falls below QUALITY_FLOOR is out.
+  4. CONTEST every island's champion and the best existing presets meet on every bootstrap draw; wins are counted.
+             `--write` saves the winner as loadout/presets/experiments/soup/soup-champion.json, NOT use/: a preset
+             moves to use/ only with its own bench rows (workshop/build/README.md). Bench it with
+             `benchGHM.py --exam <sheet> --arm soup-champion`.
+
+What it writes: soup.txt (metrics --save) and the champion preset (soup --write). Nothing else.
+Cost every session: none. Runs only when asked; `--live` spends one haiku turn (~$0.01). Standard library only.
+"""
+
+from __future__ import annotations
+
+import ast
+import datetime as dt
+import json
+import math
+import random
+import re
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import receiptsGHM  # noqa: E402  piece standings (RECEIPT / COSTS / no receipt yet / never run)
+import x22GHM  # noqa: E402  usage.txt rows, runs of phases
+import yieldGHM  # noqa: E402  price per RIGHT, the multiplier against bare
+
+SNAPSHOTS = HERE / "soup.txt"
+CHAMPION = REPO / "loadout" / "presets" / "experiments" / "soup" / "soup-champion.json"
+PIECES_MD = REPO / "workshop" / "maps" / "PIECES.md"
+QW = 10.0              # one point of RIGHT share is worth 10% of cost: quality first
+SIZE = 0.01            # a gene must pay 1% of cost to ride: every piece is code someone keeps
+QUALITY_FLOOR = -0.01  # a genome may lose at most one point of RIGHT share (mean over the draws)
+RIDGE = 1.0            # shrinks a gene with few contrasting rows toward zero
+MIN_CONTRAST = 6       # rows in cells where the gene is both present and absent, before the soup may use it
+LCB = 0.25             # fitness is this quantile over the bootstrap draws: it holds when the dice run against it
+DRAWS = 40
+TRUST = 3              # a genome may differ from some benched arm by at most this many genes: an additive price
+                       # holds near the rows it came from, not far from them
+HEADROOM = 0.20        # RIGHT share cannot rise more than this (bare is right ~80% of the time): no stacking past 100%
+STEP = 0.05            # each gene away from the anchor arm is a guess: it costs 5% of fitness
+TARGET_FILES = {"config/skills.txt"}   # files the front docs name in the workspace a piece installs into, not here
+PIECE = re.compile(r"^[a-z0-9][\w.+-]*$")
+
+
+# ---- genes -------------------------------------------------------------------------------------------------------
+
+
+def all_presets() -> dict:
+    """{name: preset dict} for every preset in loadout/presets (use, experiments, archive), via the bench's loader."""
+    return receiptsGHM.load_bench().preset_tool().presets()
+
+
+def genes_of(preset: dict) -> set[str]:
+    out = {str(p).split()[0] for p in preset.get("pieces") or [] if PIECE.match(str(p).split()[0])}
+    out |= {f"env:{k}={v}" for k, v in (preset.get("env") or {}).items()}
+    out |= {f"set:{k}={json.dumps(v, sort_keys=True)}" for k, v in (preset.get("settings") or {}).items()}
+    out |= {f"wf:{line}" for line in map(workflow_line, preset.get("workflow") or []) if line}
+    return out
+
+
+def genome_of(arm: str, presets: dict) -> frozenset | None:
+    """The genes an arm ran with; None for an arm whose preset is gone (its rows are history)."""
+    if arm == "bare":
+        return frozenset()
+    base, *drops = str(arm).split("~")
+    swap = None
+    if "@" in base:
+        base, extra = base.split("@", 1)
+        if "=" in extra:
+            swap = extra.split("=", 1)
+    if base not in presets:
+        return None
+    genes = genes_of(presets[base]) - {d.split("@")[0] for d in drops}
+    if swap:
+        genes = {g for g in genes if not g.startswith(f"env:{swap[0]}=")} | {f"env:{swap[0]}={swap[1]}"}
+    return frozenset(genes)
+
+
+def stacks() -> dict[str, set[str]]:
+    out = {}
+    for path in sorted((REPO / "loadout" / "stacks").glob("*.txt")):
+        lines = [x.split()[0] for x in path.read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]
+        out[path.stem] = {x.rsplit("/", 1)[-1] for x in lines}
+    return out
+
+
+def needs() -> dict[str, set[str]]:
+    """{piece: pieces it refuses to go without}, from PIECES.md's column."""
+    out = {}
+    for line in PIECES_MD.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) > 4 and cells[1].startswith("`") and "/" in cells[1]:
+            dep = {d.strip().strip("`") for d in cells[3].split(",") if d.strip() and "folder" not in d}
+            out[cells[1].strip("`").rsplit("/", 1)[-1]] = dep
+    return out
+
+
+def workflow_line(line: str) -> str:
+    """A workflow instruction as a gene: its number taken off, so one rule counts the same in every preset. The
+    `PRESET <name>` header says only which preset it is, and is no gene."""
+    line = re.sub(r"^\s*\d+[.)]\s*", "", str(line)).strip()
+    return "" if line.startswith("PRESET") else line
+
+
+def gene_key(gene: str) -> str:
+    return gene.split("=", 1)[0] if gene.startswith(("env:", "set:")) else gene
+
+
+# ---- price: the ridge fit within cells ---------------------------------------------------------------------------
+
+
+def units_of(rows: list[dict], presets: dict) -> tuple[list[dict], list[str]]:
+    """Rows grouped by (arm, cell): {genes (indices), cell, n, y (mean log cost), r (RIGHT share)}; the gene names."""
+    void = tuple(receiptsGHM.VOID)
+    groups: dict[tuple, list] = {}
+    for row in rows:
+        cost, verdict = row.get("cost_list_usd"), row.get("verdict")
+        if not cost or cost <= 0 or verdict not in ("RIGHT", "WRONG") or any(v in str(row.get("sheet")) for v in void):
+            continue
+        genome = genome_of(str(row.get("arm") or ""), presets)
+        if genome is None:
+            continue
+        cell = (row.get("sheet"), row.get("model"), row.get("q"), row.get("phase"))
+        groups.setdefault((genome, cell), []).append((math.log(cost), verdict == "RIGHT"))
+    names = sorted({g for genome, _ in groups for g in genome})
+    index = {g: i for i, g in enumerate(names)}
+    cells = {c: i for i, c in enumerate(sorted({c for _, c in groups}, key=str))}
+    units = [{"genes": [index[g] for g in genome], "cell": cells[c], "n": len(v),
+              "y": statistics.fmean(x for x, _ in v), "r": statistics.fmean(1.0 if ok else 0.0 for _, ok in v)}
+             for (genome, c), v in groups.items()]
+    return units, names
+
+
+def fit(units: list[dict], k: int, target: str, weight: list[float], ridge: float = RIDGE) -> list[float]:
+    """Ridge on genes, cell means taken out (fixed effects by projection), solved by conjugate gradients."""
+    ncell = 1 + max(u["cell"] for u in units)
+
+    def project(values: list[float]) -> list[float]:
+        num, den = [0.0] * ncell, [0.0] * ncell
+        for u, v, w in zip(units, values, weight):
+            num[u["cell"]] += w * v
+            den[u["cell"]] += w
+        return [v - (num[u["cell"]] / den[u["cell"]] if den[u["cell"]] else 0.0) for u, v in zip(units, values)]
+
+    def xt(values: list[float]) -> list[float]:
+        out = [0.0] * k
+        for u, v, w in zip(units, values, weight):
+            for g in u["genes"]:
+                out[g] += w * v
+        return out
+
+    def apply(beta: list[float]) -> list[float]:
+        pred = project([sum(beta[g] for g in u["genes"]) for u in units])
+        return [a + ridge * b for a, b in zip(xt(pred), beta)]
+
+    b = xt(project([u[target] for u in units]))
+    x = [0.0] * k
+    r = b[:]
+    p = r[:]
+    rs = sum(v * v for v in r)
+    for _ in range(200):
+        if rs < 1e-12:
+            break
+        ap = apply(p)
+        alpha = rs / (sum(a * c for a, c in zip(p, ap)) or 1e-12)
+        x = [a + alpha * c for a, c in zip(x, p)]
+        r = [a - alpha * c for a, c in zip(r, ap)]
+        new = sum(v * v for v in r)
+        p = [a + (new / rs) * c for a, c in zip(r, p)]
+        rs = new
+    return x
+
+
+def contrast(units: list[dict], k: int) -> list[int]:
+    """Per gene: rows in cells where some arm had it and some arm did not (only those rows can price it)."""
+    by_cell: dict[int, list[dict]] = {}
+    for u in units:
+        by_cell.setdefault(u["cell"], []).append(u)
+    out = [0] * k
+    for members in by_cell.values():
+        sets = [set(u["genes"]) for u in members]
+        for g in set().union(*sets):
+            if any(g not in s for s in sets):
+                out[g] += sum(u["n"] for u in members)
+    return out
+
+
+def price(rows: list[dict], presets: dict, draws: int = DRAWS, seed: int = 7) -> dict:
+    """{names, contrast, cost[b][g], right[b][g]}: draw 0 is the fit on all cells, the rest a cluster bootstrap."""
+    units, names = units_of(rows, presets)
+    k = len(names)
+    rng = random.Random(seed)
+    ncell = 1 + max(u["cell"] for u in units)
+    benched = sorted({frozenset(names[g] for g in u["genes"]) for u in units} - {frozenset()}, key=sorted)
+    arm_id = {b: i for i, b in enumerate(benched)}
+    arm_units = [{**u, "genes": [arm_id[frozenset(names[g] for g in u["genes"])]] if u["genes"] else []} for u in units]
+    rows_of = [0] * len(benched)
+    for u in arm_units:
+        for a in u["genes"]:
+            rows_of[a] += u["n"]
+    cost, right, arm_cost, arm_right = [], [], [], []
+    for b in range(draws + 1):
+        times = [1] * ncell
+        if b:
+            times = [0] * ncell
+            for _ in range(ncell):
+                times[rng.randrange(ncell)] += 1
+        weight = [min(u["n"], 20) * times[u["cell"]] for u in units]
+        cost.append(fit(units, k, "y", weight))
+        right.append(fit(units, k, "r", weight))
+        arm_cost.append(fit(arm_units, len(benched), "y", weight))
+        arm_right.append(fit(arm_units, len(benched), "r", weight))
+    return {"names": names, "contrast": contrast(units, k), "cost": cost, "right": right, "units": len(units),
+            "benched": [frozenset()] + benched, "rows_of": [0] + rows_of,
+            "arm_cost": [[0.0] + a for a in arm_cost], "arm_right": [[0.0] + a for a in arm_right]}
+
+
+# ---- breed -------------------------------------------------------------------------------------------------------
+
+
+class Soup:
+    def __init__(self, priced: dict, needs_map: dict[str, set[str]]):
+        self.p = priced
+        self.index = {g: i for i, g in enumerate(priced["names"])}
+        self.pool = [g for g, n in zip(priced["names"], priced["contrast"]) if n >= MIN_CONTRAST]
+        self.needs = needs_map
+        self.benched = priced.get("benched") or [frozenset()]
+        self.rows_of = priced.get("rows_of") or [0] * len(self.benched)
+        self.memo: dict[frozenset, float] = {}
+        self.near: dict[frozenset, int] = {}
+
+    def anchor(self, genome: frozenset) -> int:
+        """The benched arm a prediction starts from: the nearest, and of those the one with the most rows."""
+        if genome not in self.near:
+            self.near[genome] = min(range(len(self.benched)),
+                                    key=lambda a: (len(genome ^ self.benched[a]), -self.rows_of[a], a))
+        return self.near[genome]
+
+    def distance(self, genome: frozenset) -> int:
+        """Genes between this genome and the nearest arm the bench ran."""
+        return len(genome ^ self.benched[self.anchor(genome)])
+
+    def draws(self, genome: frozenset) -> list[tuple[float, float]]:
+        """Per draw: (saving in log cost, RIGHT share change) against bare. The anchor arm's own measured effect, plus
+        the gene prices of what the genome adds to it, minus those of what it drops. Unpriced genes add nothing."""
+        a = self.anchor(genome)
+        base = self.benched[a]
+        plus = [self.index[g] for g in genome - base if g in self.index]
+        minus = [self.index[g] for g in base - genome if g in self.index]
+        ac, ar = self.p.get("arm_cost"), self.p.get("arm_right")
+        out = []
+        for b, (c, r) in enumerate(zip(self.p["cost"], self.p["right"])):
+            dc = (ac[b][a] if ac else 0.0) + sum(c[i] for i in plus) - sum(c[i] for i in minus)
+            dr = (ar[b][a] if ar else 0.0) + sum(r[i] for i in plus) - sum(r[i] for i in minus)
+            out.append((-dc, max(-1.0, min(HEADROOM, dr))))
+        return out
+
+    def score_draws(self, genome: frozenset) -> list[float]:
+        away = STEP * self.distance(genome)
+        return [s + QW * q - SIZE * len(genome) - away for s, q in self.draws(genome)]
+
+    def fitness(self, genome: frozenset) -> float:
+        if genome in self.memo:
+            return self.memo[genome]
+        d = self.draws(genome)
+        if statistics.fmean(q for _, q in d) < QUALITY_FLOOR or self.distance(genome) > TRUST:
+            value = -9.0
+        else:
+            scores = sorted(self.score_draws(genome))
+            value = scores[int(LCB * (len(scores) - 1))]
+        self.memo[genome] = value
+        return value
+
+    def repair(self, genome: set, rng: random.Random) -> frozenset:
+        for _ in range(3):
+            for g in list(genome):
+                genome |= self.needs.get(g, set())
+        keys: dict[str, list[str]] = {}
+        for g in genome:
+            keys.setdefault(gene_key(g), []).append(g)
+        for same in keys.values():
+            if len(same) > 1:
+                keep = rng.choice(sorted(same))
+                genome -= set(same) - {keep}
+        return frozenset(genome)
+
+    def child(self, a: frozenset, b: frozenset, rng: random.Random) -> frozenset:
+        genome = {g for g in a | b if (g in a and g in b) or rng.random() < 0.5}
+        roll = rng.random()
+        if roll < 0.35 and self.pool:
+            genome.add(rng.choice(self.pool))
+        elif roll < 0.7 and genome:
+            genome.discard(rng.choice(sorted(genome)))
+        elif genome and self.pool:
+            genome.discard(rng.choice(sorted(genome)))
+            genome.add(rng.choice(self.pool))
+        return self.repair(genome, rng)
+
+    def island(self, seeds: list[frozenset], gens: int, size: int, seed: int) -> tuple[frozenset, list[float]]:
+        rng = random.Random(seed)
+        pop = [rng.choice(seeds) for _ in range(size)]
+        best, trail = max(pop, key=self.fitness), []
+        for _ in range(gens):
+            scored = sorted(((self.fitness(g), sorted(g), g) for g in pop), reverse=True)
+            elite = [g for _, _, g in scored[: max(2, size // 10)]]
+
+            def pick() -> frozenset:
+                return max(rng.sample(pop, 3), key=self.fitness)
+            pop = elite + [self.child(pick(), pick(), rng) for _ in range(size - len(elite))]
+            if scored[0][0] > self.fitness(best):
+                best = scored[0][2]
+            trail.append(self.fitness(best))
+        return best, trail
+
+
+def soup(islands: int = 6, gens: int = 60, size: int = 60, write: bool = False, draws: int = DRAWS) -> list[str]:
+    presets = all_presets()
+    rows = x22GHM.usage_file_rows()
+    priced = price(rows, presets, draws)
+    world = Soup(priced, needs())
+    seeds = {name: frozenset(genes_of(p)) for name, p in presets.items()}
+    seeds.update({f"stack:{name}": frozenset(s) for name, s in stacks().items()})
+    seeds["bare"] = frozenset()
+    pool = sorted(set(seeds.values()), key=sorted)
+    out = [f"soup: {len(rows)} rows -> {priced['units']} (arm, cell) units; {len(priced['names'])} genes seen, "
+           f"{len(world.pool)} priced (contrast >= {MIN_CONTRAST} rows); {draws} bootstrap draws",
+           f"seeds: {len(seeds)} genomes (every preset, every stack, bare); {islands} islands x {gens} generations x {size}"]
+    champs = {}
+    for i in range(islands):
+        best, trail = world.island(pool, gens, size, seed=101 + i)
+        champs[f"island-{i + 1}"] = best
+        out.append(f"  island {i + 1}: fitness {trail[0]:+.3f} -> {trail[-1]:+.3f}, {len(best)} genes")
+    ranked = sorted(seeds, key=lambda n: world.fitness(seeds[n]), reverse=True)
+    field = {**champs, **{n: seeds[n] for n in ranked[:6]}}
+    for must in ("frugal", "lean-long", "x-apex", "bare"):
+        field.setdefault(must, seeds[must])
+    wins = {n: 0 for n in field}
+    table = {n: world.score_draws(g) for n, g in field.items()}
+    for b in range(1, draws + 1):
+        wins[max(field, key=lambda n: (table[n][b], n))] += 1
+    out.append("")
+    out.append(f"{'contest':22} {'wins':>5} {'fitness':>8} {'cost x':>7} {'RIGHT pts':>9} {'genes':>5} {'from bench':>10}")
+    order = sorted(field, key=lambda n: (wins[n], world.fitness(field[n])), reverse=True)
+    for n in order:
+        d = world.draws(field[n])
+        save, q = d[0]
+        out.append(f"{n:22} {wins[n]:5} {world.fitness(field[n]):+8.3f} {math.exp(-save):7.2f} {100 * q:+9.1f} "
+                   f"{len(field[n]):5} {world.distance(field[n]):10}")
+    out.append("cost x = cost per run against bare (all-cell fit); RIGHT pts = change in RIGHT share, points (capped at "
+               f"+{100 * HEADROOM:.0f}); from bench = genes from the nearest benched arm (at most {TRUST}, {STEP} fitness each).")
+    winner = order[0]
+    genome = field[winner]
+    out.append("")
+    out.append(f"champion: {winner} ({len(genome)} genes)")
+    i = world.index
+    for g in sorted(genome, key=lambda g: priced["cost"][0][i[g]] if g in i else 0):
+        parents = sorted(n for n, s in seeds.items() if g in s and not n.startswith("stack:"))
+        c = priced["cost"][0][i[g]] if g in i else 0.0
+        r = priced["right"][0][i[g]] if g in i else 0.0
+        out.append(f"  {g[:52]:52} cost {math.exp(c) - 1:+6.1%}  RIGHT {100 * r:+5.1f}  from {len(parents)} presets "
+                   f"({', '.join(parents[:3])}{', ...' if len(parents) > 3 else ''})")
+    if write:
+        CHAMPION.parent.mkdir(parents=True, exist_ok=True)
+        CHAMPION.write_text(json.dumps(champion_preset(genome, presets, winner, wins[winner], draws), indent=2) + "\n",
+                            encoding="utf-8")
+        out.append(f"wrote {CHAMPION.relative_to(REPO).as_posix()}")
+    return out
+
+
+def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, draws: int) -> dict:
+    """The winner as a preset: each piece with the arguments its presets most often give it."""
+    specs: dict[str, dict[str, int]] = {}
+    for p in presets.values():
+        for spec in p.get("pieces") or []:
+            specs.setdefault(str(spec).split()[0], {}).setdefault(str(spec), 0)
+            specs[str(spec).split()[0]][str(spec)] += 1
+    pieces = sorted(max(specs[g], key=lambda s: (specs[g][s], s)) if g in specs else g
+                    for g in genome if not g.startswith(("env:", "set:", "wf:")))
+    env = dict(sorted(g[4:].split("=", 1) for g in genome if g.startswith("env:")))
+    settings = {k: json.loads(v) for k, v in sorted(g[4:].split("=", 1) for g in genome if g.startswith("set:"))}
+    return {"name": "soup-champion",
+            "for": f"Bred by soupGHM.py ({dt.date.today()}): {winner} won {won} of {draws} bootstrap contests on the "
+                   "bench's own rows (additive gene prices, 25th-percentile fitness, quality first). Not benched as a "
+                   "whole yet: experiments/ until its own rows say it pays.",
+            "pieces": pieces, "env": env, "settings": settings,
+            "workflow": ["PRESET soup-champion"] + sorted(g[3:] for g in genome if g.startswith("wf:")),
+            "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"}
+
+
+def genes_table() -> list[str]:
+    presets = all_presets()
+    priced = price(x22GHM.usage_file_rows(), presets, draws=20)
+    rows = []
+    for gi, g in enumerate(priced["names"]):
+        cs = sorted(c[gi] for c in priced["cost"][1:])
+        rs = sorted(r[gi] for r in priced["right"][1:])
+        rows.append((priced["cost"][0][gi], g, priced["contrast"][gi], cs, rs, priced["right"][0][gi]))
+    out = [f"{'gene':54} {'contrast':>8} {'cost':>7} {'90% band':>16} {'RIGHT pts':>9}"]
+    for c, g, n, cs, rs, r in sorted(rows):
+        band = f"{math.exp(cs[1]) - 1:+.0%}..{math.exp(cs[-2]) - 1:+.0%}"
+        out.append(f"{g[:54]:54} {n:8} {math.exp(c) - 1:+7.1%} {band:>16} {100 * r:+9.1f}")
+    return out
+
+
+# ---- metrics -----------------------------------------------------------------------------------------------------
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace").stdout
+
+
+def measure(live: bool = False) -> list[dict]:
+    """The 53 numbers. Each: id, group, name, value, better (up/down), target (core only), how."""
+    tracked = [f for f in git("ls-files").splitlines()]
+    live_files = [f for f in tracked if not f.startswith("workshop/archived/")]
+    py = [REPO / f for f in live_files if f.endswith(".py") and (REPO / f).is_file()]
+    md = [f for f in live_files if f.endswith(".md")]
+    bench = receiptsGHM.load_bench()
+    standing = receiptsGHM.standing(bench)
+    words = [v["standing"] for v in standing.values()]
+    total = len(words) or 1
+    presets = all_presets()
+    stk = stacks()
+    in_any = set().union(*stk.values()) | set().union(*(genes_of(p) for p in presets.values()))
+    piece_dirs = {bench.short(p): REPO / "loadout" / p for p in bench.pieces()}
+    selftested = sum(1 for d in piece_dirs.values() if any("--selftest" in f.read_text("utf-8", "replace")
+                                                         for f in d.glob("*.py")))
+    since = (dt.date.today() - dt.timedelta(days=14)).isoformat()
+    commits14 = len(git("log", "--since", since, "--format=%H").split())
+    alive = set(live_files)
+    added14 = len({x for x in git("log", "--since", since, "--diff-filter=A", "--name-only", "--format=").splitlines() if x in alive})
+    numstat = [x.split("\t") for x in git("log", "--since", since, "--numstat", "--format=").splitlines()
+               if x.count("\t") == 2 and x.split("\t")[2] in alive and not x.endswith((".txt", ".jsonl", ".json"))]
+    plus = sum(int(a) for a, _, _ in numstat if a.isdigit())
+    minus = sum(int(b) for _, b, _ in numstat if b.isdigit())
+    loc, long_fns, broken, todo, doc_lines = 0, 0, 0, 0, 0
+    for path in py:
+        text = path.read_text("utf-8", "replace")
+        loc += text.count("\n")
+        todo += len(re.findall(r"\b(TODO|FIXME|XXX)\b", text))
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            broken += 1
+            continue
+        long_fns += sum(1 for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and (n.end_lineno or n.lineno) - n.lineno > 100)
+    for f in md:
+        doc_lines += (REPO / f).read_text("utf-8", "replace").count("\n") if (REPO / f).is_file() else 0
+    dead, refs = 0, 0
+    for doc in ("CLAUDE.md", "README.md", "CONTRACT.md"):
+        for ref in set(re.findall(r"`([A-Za-z0-9_.\-]+/[A-Za-z0-9_./\-]+)`", (REPO / doc).read_text("utf-8"))):
+            if "<" in ref or ref.startswith(("http", "~", "/")) or "*" in ref or ref in TARGET_FILES:
+                continue
+            refs += 1
+            dead += not any((REPO / root / ref.rstrip("/")).exists() for root in ("", "loadout", "workshop", "workshop/build"))
+    settings = json.loads((REPO / ".claude" / "settings.json").read_text("utf-8"))
+    hooks = {k: sum(len(x.get("hooks", [])) for x in v) for k, v in (settings.get("hooks") or {}).items()}
+    per_call = hooks.get("PreToolUse", 0) + hooks.get("PostToolUse", 0)
+    start_bytes = sum((REPO / f).stat().st_size for f in ("CLAUDE.md",) if (REPO / f).exists())
+    skills = len([p for p in (REPO / ".claude" / "skills").iterdir() if p.is_dir()])
+    agents = len(list((REPO / ".claude" / "agents").glob("*.md")))
+    rows = x22GHM.usage_file_rows()
+    graded = [r for r in rows if r.get("verdict") in ("RIGHT", "WRONG") and r.get("cost_list_usd")]
+    right = [r for r in graded if r["verdict"] == "RIGHT"]
+    tok = lambda r: sum(int(r.get(k) or 0) for k in ("in", "cache_read", "cache_write", "out"))  # noqa: E731
+    cache_read = sum(int(r.get("cache_read") or 0) for r in graded)
+    all_in = sum(int(r.get(k) or 0) for r in graded for k in ("in", "cache_read", "cache_write"))
+    week = (dt.datetime.now() - dt.timedelta(days=7)).isoformat()
+    costs = sorted(r["cost_list_usd"] for r in graded)
+    judged = yieldGHM.priced(rows)
+    times = [v["times"] for v in (yieldGHM.verdict(c) for c in judged.values()) if "times" in v]
+    least = [v["at_least"] for v in (yieldGHM.verdict(c) for c in judged.values()) if "at_least" in v]
+    n_right = len(right) or 1
+    cost_by = lambda m: statistics.median([r["cost_list_usd"] for r in graded if r.get("model") == m] or [0])  # noqa: E731
+    arm_rows = {}
+    for r in rows:
+        arm_rows[r.get("arm")] = arm_rows.get(r.get("arm"), 0) + 1
+    sizes = [len(s) for s in stk.values()]
+    pairs = [(a, b) for a in stk for b in stk if a < b]
+    jac = statistics.fmean(len(stk[a] & stk[b]) / (len(stk[a] | stk[b]) or 1) for a, b in pairs) if pairs else 0.0
+    tools = [f for f in live_files if re.search(r"GHM\.py$", f)]
+    sheets_bare = {r.get("sheet") for r in rows if r.get("arm") == "bare"}
+    sheets = {r.get("sheet") for r in rows}
+    biggest = max(((REPO / f).stat().st_size for f in live_files if (REPO / f).is_file()), default=0)
+    m = []
+
+    def add(mid, group, name, value, better, how, target=None):
+        m.append({"id": mid, "group": group, "name": name, "value": round(value, 4) if isinstance(value, float) else value,
+                  "better": better, "target": target, "how": how})
+
+    # 7 quality (core)
+    add("Q1", "quality", "pieces with a RECEIPT", words.count("RECEIPT") / total, "up", "receiptsGHM standing == RECEIPT / pieces", 0.10)
+    add("Q2", "quality", "pieces never run by the bench", words.count("never run") / total, "down", "standing == never run / pieces", 0.25)
+    add("Q3", "quality", "pieces in no stack and no preset", len(set(standing) - in_any) / total, "down", "orphans / pieces", 0.10)
+    add("Q4", "quality", "pieces with a --selftest", selftested / (len(piece_dirs) or 1), "up", "a .py in the piece names --selftest", 1.0)
+    add("Q5", "quality", "dead paths in the front docs", dead, "down", "backticked repo paths in CLAUDE/README/CONTRACT that do not exist", 0)
+    add("Q6", "quality", "net lines added per day (14d)", (plus - minus) / 14, "down", "git numstat, 14 days, live files, not .txt/.json/.jsonl data", 2000.0)
+    add("Q7", "quality", "Python files that do not parse", broken, "down", "ast.parse over tracked .py (not archived)", 0)
+    # 7 token / usage (core)
+    add("T1", "tokens", "CLAUDE.md bytes (every session reads it)", start_bytes, "down", "size of the root CLAUDE.md", 3000)
+    add("T2", "tokens", "hooks on every tool call", per_call, "down", "PreToolUse + PostToolUse commands in .claude/settings.json", 6)
+    add("T3", "tokens", "SessionStart hooks", hooks.get("SessionStart", 0), "down", "commands that may add start context", 6)
+    add("T4", "tokens", "median multiplier vs bare ($/RIGHT)", statistics.median(times) if times else 0.0, "up", "yieldGHM: best pick vs bare, per sheet", 2.0)
+    add("T5", "tokens", "cache-read share of input", cache_read / (all_in or 1), "up", "cache_read / (in + cache_read + cache_write), graded rows", 0.90)
+    add("T6", "tokens", "tokens per RIGHT answer", sum(tok(r) for r in graded) / n_right, "down", "all tokens of graded rows / RIGHT rows", 300000.0)
+    add("T7", "tokens", "re-reads per row", statistics.fmean(int(r.get("rereads") or 0) for r in graded), "down", "usage.txt rereads, graded rows", 0.2)
+    # 39 more
+    more = [
+        ("S1", "sprawl", "tracked files", len(tracked), "down", "git ls-files"),
+        ("S2", "sprawl", "tracked files outside archived/", len(live_files), "down", "git ls-files minus workshop/archived/"),
+        ("S3", "sprawl", "Python lines (live)", loc, "down", "newlines in tracked .py, not archived"),
+        ("S4", "sprawl", "commits per day (14d)", commits14 / 14, "down", "git log --since"),
+        ("S5", "sprawl", "files added (14d), still live", added14, "down", "git log --diff-filter=A, not archived"),
+        ("S6", "sprawl", "*GHM.py programs", len(tools), "down", "tracked files ending GHM.py, not archived"),
+        ("S7", "sprawl", "installable pieces", total, "down", "benchGHM.pieces()"),
+        ("S8", "sprawl", "presets", len(presets), "down", "every preset json"),
+        ("S9", "sprawl", "stacks", len(stk), "down", "loadout/stacks/*.txt"),
+        ("S10", "sprawl", "Markdown files (live)", len(md), "down", "tracked .md, not archived"),
+        ("S11", "sprawl", "doc lines per code line", doc_lines / (loc or 1), "down", "md newlines / py newlines"),
+        ("S12", "sprawl", "biggest live file (bytes)", biggest, "down", "largest tracked file outside archived/"),
+        ("S13", "sprawl", "archived share of files", 1 - len(live_files) / (len(tracked) or 1), "up", "dead weight moved aside"),
+        ("S14", "sprawl", "add/delete ratio (14d)", plus / (minus or 1), "down", "lines added / lines deleted"),
+        ("Q8", "quality", "pieces whose rent is COSTS", words.count("COSTS"), "down", "receiptsGHM"),
+        ("Q9", "quality", "pieces run but undecided", words.count("no receipt yet") / total, "down", "standing == no receipt yet / pieces"),
+        ("Q10", "quality", "functions over 100 lines", long_fns, "down", "ast, tracked .py, not archived"),
+        ("Q11", "quality", "TODO / FIXME / XXX", todo, "down", "regex over tracked .py"),
+        ("Q12", "quality", "mean stack overlap (Jaccard)", jac, "down", "pairs of stacks: shared / union pieces"),
+        ("Q13", "quality", "median pieces per stack", statistics.median(sizes) if sizes else 0, "down", "loadout/stacks"),
+        ("Q14", "quality", "sheets with a bare baseline", len(sheets_bare) / (len(sheets) or 1), "up", "bench sheets with bare rows / sheets"),
+        ("Q15", "quality", "front-doc path references", refs, "down", "paths the three front docs name"),
+        ("Q16", "quality", "arms with fewer than 10 rows", sum(1 for v in arm_rows.values() if v < 10) / (len(arm_rows) or 1), "down", "underpowered arms / arms"),
+        ("Q17", "quality", "RIGHT share, all graded rows", len(right) / (len(graded) or 1), "up", "usage.txt"),
+        ("Q18", "quality", "multiplier that holds vs the dice", statistics.median(least) if least else 0.0, "up", "yieldGHM 'at least', median over sheets"),
+        ("T8", "tokens", "median $ per row, haiku", cost_by("haiku"), "down", "graded rows"),
+        ("T9", "tokens", "median $ per row, sonnet", cost_by("sonnet"), "down", "graded rows"),
+        ("T10", "tokens", "$ per RIGHT, all rows", sum(costs) / n_right, "down", "list cost / RIGHT rows"),
+        ("T11", "tokens", "turns per RIGHT", sum(int(r.get("turns") or 0) for r in graded) / n_right, "down", "usage.txt"),
+        ("T12", "tokens", "tool calls per RIGHT", sum(int(r.get("tool_calls") or 0) for r in graded) / n_right, "down", "usage.txt"),
+        ("T13", "tokens", "output tokens per row", statistics.fmean(int(r.get("out") or 0) for r in graded), "down", "usage.txt"),
+        ("T14", "tokens", "cache written per row", statistics.fmean(int(r.get("cache_write") or 0) for r in graded), "down", "usage.txt"),
+        ("T15", "tokens", "compactions per 100 rows", 100 * statistics.fmean(int(r.get("compactions") or 0) for r in graded), "down", "usage.txt"),
+        ("T16", "tokens", "hook ms per row", statistics.fmean(int(r.get("hooks_ms") or 0) for r in graded), "down", "usage.txt"),
+        ("T17", "tokens", "cost spread p90/p10", costs[int(.9 * len(costs))] / (costs[int(.1 * len(costs))] or 1), "down", "per row list cost"),
+        ("T18", "tokens", "bench $ spent, all time", sum(costs), "down", "sum of list cost, graded rows"),
+        ("T19", "tokens", "bench rows last 7 days", sum(1 for r in rows if str(r.get("t")) >= week), "up", "usage.txt"),
+        ("T20", "tokens", "skills listed at start", skills, "down", ".claude/skills folders (each adds a listing line)"),
+        ("T21", "tokens", "agents listed at start", agents, "down", ".claude/agents"),
+    ]
+    for mid, group, name, value, better, how in more:
+        add(mid, group, name, value, better, how)
+    if live:
+        got = receiptsGHM.load_bench().start_session(REPO, "haiku", [])
+        add("T22", "tokens", "start tokens, live haiku turn here", got["start_tokens"], "down", "benchGHM.start_session")
+    return m
+
+
+def show(m: list[dict], last: dict | None) -> list[str]:
+    out = [f"{'id':4} {'metric':42} {'value':>12} {'target':>9} {'was':>12}  ok"]
+    for x in m:
+        v, t = x["value"], x["target"]
+        ok = "" if t is None else ("yes" if (v >= t if x["better"] == "up" else v <= t) else "NO")
+        was = (last or {}).get(x["id"])
+        fmt = lambda n: "" if n is None else (f"{n:.3f}" if isinstance(n, float) else str(n))  # noqa: E731
+        out.append(f"{x['id']:4} {x['name'][:42]:42} {fmt(v):>12} {fmt(t):>9} {fmt(was):>12}  {ok}")
+    core = [x for x in m if x["target"] is not None]
+    hit = sum(1 for x in core if (x["value"] >= x["target"] if x["better"] == "up" else x["value"] <= x["target"]))
+    out.append(f"core: {hit} of {len(core)} on target. {len(m)} metrics. Ways: `metrics --how`.")
+    return out
+
+
+def snapshots() -> list[dict]:
+    if not SNAPSHOTS.exists():
+        return []
+    return [json.loads(x) for x in SNAPSHOTS.read_text("utf-8").splitlines() if x.strip()]
+
+
+# ---- selftest ----------------------------------------------------------------------------------------------------
+
+
+def selftest() -> int:
+    bad = []
+
+    def check(label, ok):
+        print(f"{'ok ' if ok else 'BAD'} {label}")
+        if not ok:
+            bad.append(label)
+    presets = {"p": {"pieces": ["a", "b --x"], "env": {"K": "1"}}, "q": {"pieces": ["a"]}}
+    check("genome of a preset", genome_of("p", presets) == {"a", "b", "env:K=1"})
+    check("a leave-one-out arm drops the gene", genome_of("p~b", presets) == {"a", "env:K=1"})
+    check("an env swap replaces the value", genome_of("p@K=2", presets) == {"a", "b", "env:K=2"})
+    check("workflow lines are genes, numbers and header off",
+          genes_of({"workflow": ["PRESET x (exp)", "2. Batch calls.", "End: RESULT."]}) == {"wf:Batch calls.", "wf:End: RESULT."})
+    check("bare is empty, a gone preset is None", genome_of("bare", presets) == frozenset() and genome_of("zz", presets) is None)
+    # a world where gene b halves cost, gene a costs 10% more, and c loses RIGHT answers
+    rows, rng = [], random.Random(1)
+    presets = {"ab": {"pieces": ["a", "b"]}, "a": {"pieces": ["a"]}, "b": {"pieces": ["b"]}, "bc": {"pieces": ["b", "c"]}}
+    for q in range(12):
+        for arm, cost, ok in (("bare", 1.0, 1), ("a", 1.1, 1), ("b", 0.5, 1), ("ab", 0.55, 1), ("bc", 0.45, 0)):
+            for _ in range(4):
+                rows.append({"arm": arm, "sheet": "s", "model": "m", "q": f"q{q}", "phase": None,
+                             "cost_list_usd": cost * math.exp(rng.gauss(0, .05)), "verdict": "RIGHT" if ok else "WRONG"})
+    priced = price(rows, presets, draws=10)
+    i = {g: k for k, g in enumerate(priced["names"])}
+    check("the fit finds b's saving", priced["cost"][0][i["b"]] < -0.4)
+    check("the fit finds a's cost", priced["cost"][0][i["a"]] > 0.03)
+    check("the fit finds c's lost RIGHT", priced["right"][0][i["c"]] < -0.5)
+    world = Soup(priced, {"b": set()})
+    best, _ = world.island([frozenset(), frozenset({"a", "b"}), frozenset({"b", "c"})], 15, 20, seed=3)
+    check("the soup breeds {b} alone", best == frozenset({"b"}))
+    check("an unpriced gene only costs SIZE", world.fitness(frozenset({"b", "zz"})) < world.fitness(frozenset({"b"})))
+    check("a genome far from every benched arm is out", world.fitness(frozenset({"b", "x1", "x2", "x3", "x4"})) == -9.0)
+    check("a gene away from the anchor costs STEP", world.score_draws(frozenset({"b", "zz"}))[0]
+          < world.score_draws(frozenset({"b"}))[0] - STEP)
+    world = Soup(priced, {"b": {"a"}})
+    check("repair adds what a piece refuses to go without", "a" in world.repair({"b"}, random.Random(0)))
+    world.index["env:K=1"], world.index["env:K=2"] = 0, 0
+    check("repair keeps one value per key", len(world.repair({"env:K=1", "env:K=2"}, random.Random(0))) == 1)
+    m = [{"id": "X", "name": "x", "value": 1.0, "target": 2.0, "better": "up"}]
+    check("a metric under its target says NO", show(m, None)[1].endswith("NO"))
+    print("SELFTEST OK" if not bad else f"SELFTEST FAILED: {len(bad)}")
+    return 1 if bad else 0
+
+
+def main(argv: list[str]) -> int:
+    if "--selftest" in argv:
+        return selftest()
+    cmd = argv[0] if argv else "metrics"
+    if cmd == "metrics":
+        m = measure(live="--live" in argv)
+        if "--how" in argv:
+            print("\n".join(f"{x['id']:4} {x['name']:42} {x['better']:4} {x['how']}" for x in m))
+            return 0
+        past = snapshots()
+        print("\n".join(show(m, past[-1]["values"] if past else None)))
+        if "--save" in argv:
+            with SNAPSHOTS.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": dt.datetime.now().isoformat(timespec="seconds"),
+                                    "values": {x["id"]: x["value"] for x in m}}) + "\n")
+            print(f"saved to {SNAPSHOTS.relative_to(REPO).as_posix()}")
+        return 0
+    if cmd == "genes":
+        print("\n".join(genes_table()))
+        return 0
+    if cmd == "soup":
+        opt = lambda flag, default: int(argv[argv.index(flag) + 1]) if flag in argv else default  # noqa: E731
+        print("\n".join(soup(opt("--islands", 6), opt("--gens", 60), opt("--size", 60), "--write" in argv,
+                             opt("--draws", DRAWS))))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
