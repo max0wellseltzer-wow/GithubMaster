@@ -59,7 +59,7 @@ save-ladder hold above, and the first two sure-quality tries never finished.
 | Arm | Runs | Right | Tokens per run | Seconds per run | Cost per run |
 |---|---|---|---|---|---|
 | frugal | 5 | 5 of 5 (6/6 each) | 1.69M - 1.91M (mean 1.82M) | 257 - 1050 (mean 630) | $0.05 - $0.06 |
-| sure-quality | 3 | 3 of 3 (6/6 each) | 2.73M - 5.40M (mean 3.76M) | 1768 - 2989 (mean 2376) | $0.09 - $0.17 |
+| sure-quality | 5 | 5 of 5 (6/6 each) | 2.73M - 5.40M (mean 3.61M) | 1768 - 2989 (mean 2369) | $0.09 - $0.17 |
 
 - **Same grade, about 2x the tokens and 4x the time.** On this task sure-quality's extra checks caught nothing frugal missed.
 - **Where the time goes.** sure-quality's Stop pieces send most turns back once or twice: lift.decider (no
@@ -67,7 +67,7 @@ save-ladder hold above, and the first two sure-quality tries never finished.
   send-back costs another turn, plus a full selftest run (about 110 s). It no longer loops 8 times: the fixes above hold.
 - **frugal's slow runs (992 s, 1050 s).** The session ran `verifyGHM.py` in the copy, where it cannot pass (the copy
   has no hidden files). That is time spent, not a wrong answer.
-- Runs 4 and 5 of sure-quality were cut short twice by worker restarts. They are added below when they finish.
+- Worker restarts cut the sure-quality job three times; runs 4 and 5 were started again on their own.
 
 ## Two more fixes the exam needed
 
