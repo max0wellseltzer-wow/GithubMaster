@@ -1658,6 +1658,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     apply_arm(arm, copy)
+                    own = copy / "loadout/presets/use" / f"{re.split('[~@]', arm)[0]}.json"
+                    if own.parent.is_dir() and not own.is_file():
+                        # A copy of GithubMaster at the sheet's base cannot know a preset made since: its pieces stay,
+                        # the record naming it goes, else the copy's own cloudGHM selftest fails on it (frugal, made
+                        # after the long-cloud base, lost the build check in all 10 of its runs: 2026-12-12)
+                        (copy / ".claude/preset.txt").unlink(missing_ok=True)
                 if (copy / ".git").is_dir():
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
