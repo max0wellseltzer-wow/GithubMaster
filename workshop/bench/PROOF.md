@@ -17,13 +17,6 @@ vs bare 1.8x; cache-read share 94%; 421k tokens per RIGHT; 0.6 re-reads a row. A
 tokens. Hook meter (`benchGHM.py --meter .`, throwaway worktree, no graph yet): SessionStart graph_fresh 20 s,
 graph_map 6.2 s, doctorGHM 2.9 s; start text from fractal 2.0 KB, readyGHM 1.9 KB, graph_map 0.9 KB.
 
-Found in the rows: `frugal`, the everywhere preset since 2026-12-10, is WRONG in 5 of 5 long-cloud runs (sonnet,
-8/10 checks each; 4 of the 5 on today's pieces_sha 5020db1859e0). Every one fails the same check:
-`benchGHM.py --selftests` no longer passes after the session's edits. Bare passes 21 of 26 runs 10/10, lean-deep 6 of 6,
-lean-long 39 of 44. Applying frugal to a clean worktree does NOT break them (374 selftests OK before and after), so the
-sessions' own edits break them. Likely, unproven: frugal leaves out the checkers that send a session back
-(claims.tests and others, its `leaves_out`). The transcripts are gone with their container. Not changed here: Max's call.
-
 The soup: 150 genes priced (within-cell ridge on log cost and RIGHT, 40-draw cluster bootstrap), 6 islands bred from
 229 seeds, predictions anchored on the nearest benched arm (at most 3 genes away). Champion: deny.base + plugins.lean +
 effortLevel low (presets/experiments/soup/soup-champion.json). The contest that counts, headroom-exam on haiku, run

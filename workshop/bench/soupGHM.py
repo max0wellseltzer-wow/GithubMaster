@@ -4,7 +4,7 @@
     python -B workshop/bench/soupGHM.py metrics --save       ... and append the snapshot to soup.txt (the scoreboard)
     python -B workshop/bench/soupGHM.py metrics --live       ... plus the start tokens of a real one-turn haiku session here
     python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
-    python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--write]
+    python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--size 60] [--draws 40] [--write]
                                                              breed, cross, mutate; a tournament; the champion preset
     python -B workshop/bench/soupGHM.py --selftest
 
