@@ -17,7 +17,7 @@ Seen on real data, 2026-11-24: marked at an older commit, then the newer commit 
 1 and 10 commits back (6 and 73 files differ; brain had only 11 first-parent commits, so no 40-back run exists) and
 this repo 1, 10 and 40 back (5, 44, 198). On brain (7,932 files, 149 MB) a first mark took 0.54 s, a check with
 nothing changed 0.16 s (no file read: size and time matched); the record was 899 KB.
-The selftest does the same against `git status` in a clone of this repo: an edit, a delete, a new file, a touched
+The selftest does the same against `git status` in a repo of this repo's kits/find files: an edit, a delete, a new file, a touched
 file and a file rewritten with its own bytes (those two must not be named), then a full mark that must forget the
 gone file; and in a bare repo: run from a subfolder (one record, at the top), two retargeted symlinks named as git
 names them, a named file git does not list refused. Safe to run again.
@@ -86,9 +86,14 @@ SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c"
 
 
 def selftest() -> int:
+    # A repo of this repo's real kits/find files (a few hundred), not a clone of all of it: the whole-repo clone
+    # (14k files) made this selftest take 514 s on Max's Windows PC and the commit gate pass its hour (2026-12-12)
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
-    subprocess.run(["git", *SAFE, "clone", "-q", "--template=", "--depth", "1", "-c", "core.longpaths=true",   # Windows: skill eval files pass 260 chars in a temp dir
-                    G.parent.resolve().as_uri(), str(clone)], check=True, stdin=subprocess.DEVNULL, timeout=600)
+    shutil.copytree(G / "kits" / "find", clone / "loadout" / "kits" / "find",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".claude"))
+    subprocess.run(["git", "-C", str(clone), *SAFE, "init", "-q", "--template="], check=True, stdin=subprocess.DEVNULL)
+    subprocess.run(["git", "-C", str(clone), *SAFE, "add", "."], check=True)
+    subprocess.run(["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@t", *SAFE, "commit", "-qm", "files"], check=True)
     tool = install(clone)
     install(clone)
     bad += ["the record is not ignored exactly once"] * ((clone / ".gitignore").read_text(encoding="utf-8").count(digests.KEPT) != 1)
@@ -126,7 +131,7 @@ def selftest() -> int:
     shutil.rmtree(clone.parent, ignore_errors=True)
     for item in bad:
         print("  " + item)
-    print("INDEX HASH FAILED" if bad else "INDEX HASH OK (git's own answer on a clone of this repo; a touch and a same-bytes rewrite not named)")
+    print("INDEX HASH FAILED" if bad else "INDEX HASH OK (git's own answer on this repo's kits/find files; a touch and a same-bytes rewrite not named)")
     return 1 if bad else 0
 
 
