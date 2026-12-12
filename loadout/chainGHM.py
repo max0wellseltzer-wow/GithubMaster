@@ -92,11 +92,13 @@ PHRASES = (
     ("install missing programs", ("ready", WS, "--install-tools"), "installs the programs the pieces run"),
     ("bring the stack up to date", ("apply", WS), "applies the workspace's own stack again, as its update"),
     ("update everything", ("update",), "GithubMaster itself made current, then every tracked workspace"),
+    ("add the spark layer", ("apply", WS, "spark"), "the spark stack on top of what is there: rule braces, the goal and rulings kept through compaction"),
 )
 STARTERS = {
     "morning": ("Morning check", ("check health", "full checkup", "what did I spend")),
     "fix-missing": ("Fix what is missing", ("install missing programs", "bring the stack up to date")),
     "update-all": ("Update everything", ("update everything",)),
+    "spark": ("Add the spark layer", ("add the spark layer", "check health")),
 }
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, then one ghm command per line. {ws} is the\n" \
@@ -734,11 +736,11 @@ def selftest() -> int:
             if "check health" not in str(error):
                 problems.append(f"compile did not name the nearest phrase: {error}")
         shown = described(data)
-        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or shown["chains"][3]["changes"]:
+        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or not shown["chains"][3]["changes"] or shown["chains"][4]["changes"]:
             problems.append("ghm api chains lost the starters or which buttons change things")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = console(data, ws, ["buttons", "4", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
+            code = console(data, ws, ["buttons", "5", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
                                       "coroner", f'ws "{ws}"', "exit", "2"], fake)
         said = out.getvalue()
         if (code != 1 or "=== My check: FINDINGS" not in said or "week 1" not in said or said.count("REFUSED") != 3 or "check health" not in said
@@ -780,7 +782,7 @@ def selftest() -> int:
             main(["compile", "Once: check health", "--save"], data)
         if not refused(lambda: main(["compile", "Once: full checkup", "--save"], data)) or own(data)["once"][1] != [["doctor", WS]]:
             problems.append("compile --save replaced a button of yours without a word")
-        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][3]["starts"] != [ws.resolve().as_posix()]:
+        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][4]["starts"] != [ws.resolve().as_posix()]:
             problems.append(f"a trigger switched on twice is not one line: {triggers(data)}")
         if not refused(lambda: set_trigger(data, "fix-missing", ws, True)) or not refused(lambda: set_trigger(data, "nobody", ws, True)):
             problems.append("a button that changes things, or one that does not exist, became a trigger")
