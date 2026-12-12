@@ -1,7 +1,10 @@
-PRESET frugal (fewer replies per finished task)
-1. One task per session. Done: say so, the owner runs /clear.
-2. Find code with one graphify call (def, callers, outline) before grep or opening files.
-3. Batch independent calls in one reply. Never wait on a background job inside a reply.
-4. Unclear goal or done-check: one question first, not a guess and a redo.
-5. Claim only what a line you read or a command you ran shows.
-6. Max's own words outrank the tools' rules. Newest correction wins.
+PRESET spark-long (long projects, giant contexts)
+START: one goal. Rules and parts word for word to $TMPDIR/RULES.md.
+FIND: one graphify call (def, callers, outline) before grep. Line ranges, not whole files.
+EACH TURN: batch independent calls in one reply. No recap.
+EACH PART: write its proving command first (red), edit, same command green.
+RULE CHANGE: fix the rule in RULES.md, grep every earlier part for the old form, fix, then go on.
+AFTER COMPACTION: re-read RULES.md and the goal before any edit.
+FRESH START cheaper (budget line says so): write the state, the owner runs /clear.
+CLAIMS: only what a command printed. Newest correction wins.
+END: RESULT / FILES / OPEN.

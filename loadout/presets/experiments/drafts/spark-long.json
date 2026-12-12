@@ -47,5 +47,5 @@
     "END: RESULT / FILES / OPEN."
   ],
   "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported).",
-  "measured": "not measured"
+  "measured": "Not yet on a bench sheet of its own: long-cloud (sonnet, 5 runs, against frugal) is running since 2026-12-12. Made the everywhere default by Max's word (2026-12-12: \"make it fully done\", \"why else would I ask you again?\") ahead of that row. Its parts: frugal (level with bare, long-cloud 2026-12-12) plus code-run keepers; no piece in it sends a session back. Revert: everywhereGHM.py on frugal."
 }
