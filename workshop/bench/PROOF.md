@@ -67,6 +67,23 @@ right in every arm. Cost per run: lean-deep $0.950, without reads.once $0.934, w
 piece minus without: reads.once +$0.016 (exact permutation p=0.98), reads.fence +$0.070 (p=0.76). No evidence either
 piece costs (or saves) on a long session: the short sheet's COSTS did not hold. Both stay. Their long-term value
 over weeks of real work is still unmeasured (longhaul on Max's PC).
+STACK TOURNAMENT (2026-12-12, 5 long-cloud runs a stack, sonnet, `--since 2026-12-11T05:30`): right answers bare
+30/30, lean-long 30/30, sure-quality 29/30 (one late-where miss), frugal 25/30 on the sheet but really 30/30. All 5
+of frugal's misses were a fault in the sheet: frugal installs obsidian.inbox, whose hook copy in `.claude/hooks`
+also has `def where(`, so the late-where key found two files and gave NO KEY. Every frugal answer named
+`loadout/presets/presetGHM.py`, which is right. The key now skips `.claude/` (this changes the sheet's sha).
+Cost per run, exact permutation p against bare:
+| stack | cost | p | time | tokens |
+|---|---|---|---|---|
+| bare | $0.846 | - | 746 s | 2.36M |
+| frugal | $0.834 | 0.79 | 842 s | 2.28M |
+| lean-long | $0.948 | 0.06 | 811 s | 2.88M |
+| sure-quality | $1.058 | 0.10 | 3140 s | 3.57M |
+On this sheet no stack beat bare on quality or cost. frugal is level with bare. lean-long costs about 12% more and
+sure-quality about 25% more (both p < 0.11, not proven). sure-quality's gate runs the checks at every stop, which
+makes it 4x slower. This is one sheet and only 5 runs each, and the sheet measures recall and building inside one
+long session. It does not measure savings across sessions (memory, handoffs), which is what lean-long and frugal are
+for, so no stack is retired. Next: rerun frugal on the fixed sheet, and run longhaul on Max's PC for cross-session data.
 
 ### 4. Holes poked and fixed
 Ten helpers each attacked one area (about 12 aspects each, ~190 attempts on the guards), proved every hole on a
@@ -113,7 +130,7 @@ Found while building them: in a fresh project, breath.ladder refuses new files u
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
 
 ### Open (for the next session)
-- Finish and grade the reads.once / reads.fence long series (section 3).
+- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
