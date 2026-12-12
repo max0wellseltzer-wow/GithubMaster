@@ -6,3 +6,4 @@ graphify-out/graph.json merge=graphify
 workshop/bench/usage.txt merge=union
 workshop/bench/exams.txt merge=union
 shared/skill-maestro/ledger.jsonl merge=union
+workshop/vaults/sessions/ANSWERS.tsv merge=union

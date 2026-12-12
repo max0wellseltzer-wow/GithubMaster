@@ -3,13 +3,28 @@
 Run from the GithubMaster folder:  python -B workshop/vaults/sessions/collect.py
 --ids  prints the session ids already carded (the weekly sweep skips them).
 --selftest  checks the parser on a made-up card.
+
+Max's answers: ANSWERS.tsv (rows added by asks.py) is joined the way PR-STATE.tsv is. An answered [max] bullet
+leaves "Waits on Max" for its own group; no card is edited.
 """
+import hashlib
 import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CARDS = HERE / "cards"
+SESSION_URL = "https://claude.ai/code/"
+
+# Words that say the act needs things only the asking session's machine holds. HELD counts by itself; HELD_IF counts
+# only when SESSION-META.tsv says that session has unpushed work; MAX_PC (his own computer) and FREED undo both.
+HELD = re.compile(r"\bstash|uncommitted|not committed|untracked|\bnot pushed|(?<!nothing )(?<!no )unpushed|commit it\b|"
+                  r"cloud machine|/home/user/|in (?:its|the|that|this) container|session is blocked|"
+                  r"so the session can|force-push", re.I)
+HELD_IF = re.compile(r"\bcommit\b|\bpush\b|\bproceed\b|\bapprove\b|permission prompt", re.I)
+MAX_PC = re.compile(r"\bPC\b|\bC:[\\/]|powershell", re.I)
+FREED = re.compile(r"a new (?:one|session) (?:must|can|should)|that session is finished|any session", re.I)
+# An answer (or a bullet) holding one of these cannot be taken back: the acting session re-confirms (article 12).
+NO_UNDO = re.compile(r"\b(?:discard|delet|remov|drop|wipe|eras|purg|overwrit|forc)\w*", re.I)
 
 
 def parse(text):
@@ -44,9 +59,9 @@ def is_none(bullet):
     return bullet.lower().strip(" .") in ("none seen", "none", "unclear")
 
 
-def pr_states():
+def pr_states(here=HERE):
     """PR-STATE.tsv -> {("GithubMaster"|"brain", number): state}."""
-    f = HERE / "PR-STATE.tsv"
+    f = here / "PR-STATE.tsv"
     out = {}
     if f.exists():
         for line in f.read_text(encoding="utf-8").splitlines():
@@ -72,16 +87,57 @@ def cell(text):
     return str(text).replace("|", "/").replace("\n", " ")
 
 
-def at_risk(cards):
-    """SESSION-META.tsv rows with unpushed_work=true -> AT-RISK.md text (None if no meta file)."""
-    f = HERE / "SESSION-META.tsv"
+def session_meta(here=HERE):
+    """SESSION-META.tsv -> {session id: its 9 columns} (None if no meta file)."""
+    f = here / "SESSION-META.tsv"
     if not f.exists():
+        return None
+    rows = (line.split("\t") for line in f.read_text(encoding="utf-8").splitlines() if not line.startswith("#"))
+    return {p[0]: p for p in rows if len(p) >= 9}
+
+
+def answers(here=HERE):
+    """ANSWERS.tsv -> {bullet key: {answer, by, at, via}}. Two rows for one key: the later `at` wins (a merge may
+    reorder rows, so the order in the file is not trusted)."""
+    f = here / "ANSWERS.tsv"
+    out = {}
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            p = line.split("\t")
+            if len(p) >= 5 and not line.startswith("#") and (p[0] not in out or p[3] >= out[p[0]]["at"]):
+                out[p[0]] = {"answer": p[1], "by": p[2], "at": p[3], "via": p[4]}
+    return out
+
+
+def ask_key(file, text):
+    """The name an answer is filed under: card file name (no .md) + 8 hex of the bullet's words."""
+    return f"{file.removesuffix('.md')}:{hashlib.sha1(' '.join(text.split()).encode('utf-8')).hexdigest()[:8]}"
+
+
+def origin_only(text, unpushed=False):
+    """The words in a bullet that say only the asking session can act on it ("" when any session can)."""
+    if MAX_PC.search(text) or FREED.search(text):
+        return ""
+    m = HELD.search(text) or (unpushed and HELD_IF.search(text))
+    return m.group(0).strip().lower() if m else ""
+
+
+def lost_answers(cards, said):
+    """Keys in ANSWERS.tsv that match no bullet in any section of any card (a bullet moved to Done still matches)."""
+    known = {ask_key(c["file"], re.sub(r"^\[(?:max|claude)\]\s*", "", b, flags=re.I))
+             for c in cards for bullets in c["sections"].values() for b in bullets}
+    return sorted(set(said or {}) - known)
+
+
+def at_risk(cards, here=HERE):
+    """SESSION-META.tsv rows with unpushed_work=true -> AT-RISK.md text (None if no meta file)."""
+    meta = session_meta(here)
+    if meta is None:
         return None
     by_id = {c["id"]: c for c in cards}
     rows = []
-    for line in f.read_text(encoding="utf-8").splitlines():
-        p = line.split("\t")
-        if line.startswith("#") or len(p) < 9 or p[3] != "true":
+    for p in meta.values():
+        if p[3] != "true":
             continue
         c = by_id.get(p[0], {"title": "?", "file": "", "dates": ""})
         link = f"[card](cards/{c['file']})" if c.get("file") else ""
@@ -97,25 +153,20 @@ def at_risk(cards):
     return "\n".join(head + [r for _, r in rows]) + "\n"
 
 
-def load():
+def load(here=HERE):
     out = []
-    for f in sorted(CARDS.glob("*.md"), reverse=True):
+    for f in sorted((here / "cards").glob("*.md"), reverse=True):
         c = parse(f.read_text(encoding="utf-8", errors="replace"))
         c["file"] = f.name
         out.append(c)
     return out
 
 
-def build(cards, states=None):
-    states = states or {}
-    idx = ["# Session cards: index (generated by collect.py, do not hand-edit)", "",
-           f"{len(cards)} cards, newest first. One card = one past Claude session.", "",
-           "| Started | Status | Repo | Title | Card |", "|---|---|---|---|---|"]
-    for c in cards:
-        start = c["dates"].split(" to ")[0]
-        idx.append(f"| {start} | {cell(c['status'])} | {cell(c['repo'])} | {cell(c['title'])} | [card](cards/{c['file']}) |")
-
-    groups = {"max": [], "claude": [], "other": [], "done?": []}
+def undone(cards, states=None, said=None, meta=None):
+    """Every 'Left undone' bullet -> {card, text, tag, group, key, held, answer}, cards in the order given.
+    group: max / claude / other / done? and, for a [max] bullet Max answered: answered / says done / dropped."""
+    states, said, meta = states or {}, said or {}, meta or {}
+    out = []
     for c in cards:
         for b in c["sections"].get("left undone", []):
             if is_none(b):
@@ -129,14 +180,53 @@ def build(cards, states=None):
                 tag = " [now: " + ", ".join(f"{'brain' if r[0] == 'brain' else ''}#{r[1]} {states[r]}" for r in refs) + "]"
                 if len(refs) == len(named) and all(states[r] in ("merged", "closed") for r in refs):
                     key = "done?"
-            groups[key].append(f"- {text}{tag} ([{c['title']}](cards/{c['file']}), {c['dates'].split(' to ')[0]})")
+            row = {"card": c, "text": text, "key": ask_key(c["file"], text), "held": "", "answer": None}
+            if key == "max":
+                row["held"] = origin_only(text, meta.get(c["id"], [""] * 4)[3] == "true")
+                row["answer"] = a = said.get(row["key"])
+                word = a["answer"].strip().lower() if a else "later"
+                if word != "later":                                  # "later" moves nothing
+                    note = f"Max answered `{a['answer']}` on {a['at'][:10]} in session {a['via'].partition(':')[2] or a['via']}"
+                    if word in ("done", "drop"):
+                        key = "says done" if word == "done" else "dropped"
+                    elif row["held"]:                                # stays: a fresh session cannot do it
+                        note += f"; only the asking session can act: {SESSION_URL}{c['id']}"
+                    else:
+                        key = "answered"
+                        if NO_UNDO.search(word) or NO_UNDO.search(text):
+                            note += ": re-confirm with Max before the act"
+                    tag += f" [{note}]"
+            out.append({**row, "tag": tag, "group": key})
+    return out
+
+
+def build(cards, states=None, said=None, meta=None):
+    idx = ["# Session cards: index (generated by collect.py, do not hand-edit)", "",
+           f"{len(cards)} cards, newest first. One card = one past Claude session.", "",
+           "| Started | Status | Repo | Title | Card |", "|---|---|---|---|---|"]
+    for c in cards:
+        start = c["dates"].split(" to ")[0]
+        idx.append(f"| {start} | {cell(c['status'])} | {cell(c['repo'])} | {cell(c['title'])} | [card](cards/{c['file']}) |")
+
+    groups = {k: [] for k in ("answered", "max", "claude", "other", "done?", "says done", "dropped")}
+    rows = undone(cards, states, said, meta)
+    for r in rows:
+        c = r["card"]
+        groups[r["group"]].append(f"- {r['text']}{r['tag']} ([{c['title']}](cards/{c['file']}), {c['dates'].split(' to ')[0]})")
+    lost = lost_answers(cards, said)                                 # the card changed under the answer: shown, not dropped
     und = ["# Undone work from past sessions (generated by collect.py, do not hand-edit)", "",
            "Every 'Left undone' bullet from every card, newest session first.",
            "Done one? Edit its card: move the bullet to Done. Then rerun collect.py.",
            "[now: #N state] = that PR's state in PR-STATE.tsv. Items whose every PR is merged/closed sit in the last group.", ""]
-    for key, head in (("max", "Waits on Max"), ("claude", "A session could do it"), ("other", "Not sorted"),
-                      ("done?", "Probably done: every PR it names is merged or closed (check, then move to Done)")):
-        und += [f"## {head} ({len(groups[key])})", ""] + (groups[key] or ["- none"]) + [""]
+    for key, head in (("answered", "Max answered: a session can do it now"),
+                      ("max", "Waits on Max"), ("claude", "A session could do it"), ("other", "Not sorted"),
+                      ("done?", "Probably done: every PR it names is merged or closed (check, then move to Done)"),
+                      ("says done", "Max says done"), ("dropped", "Dropped by Max")):
+        if groups[key] or key in ("max", "claude", "other", "done?"):         # an answer group shows only when it holds one
+            und += [f"## {head} ({len(groups[key])})", ""] + (groups[key] or ["- none"]) + [""]
+    if lost:
+        und += [f"## Answers that match no bullet now ({len(lost)}): the card changed; if it still waits, ask again", ""]
+        und += [f"- {k}: `{said[k]['answer']}` on {said[k]['at'][:10]}" for k in lost] + [""]
     return "\n".join(idx) + "\n", "\n".join(und)
 
 
@@ -159,6 +249,28 @@ def selftest():
     assert parse("## Left undone\n- [max] a\n  b\n")["sections"]["left undone"] == ["[max] a b"]
     assert cell("a|b") == "a/b"
     assert at_risk([]) is None or at_risk([]).startswith("# Sessions")
+    # Max's answers (ANSWERS.tsv rows) move [max] bullets to new groups; the card text is never touched
+    c["sections"]["left undone"] = ["[max] say yes to A", "[max] B waits", "[max] C old", "[max] remove D?",
+                                    "[max] Reply `discard` so the stash is dropped", "[max] E"]
+    row = {"by": "Max", "at": "2026-12-10T08:00:00Z", "via": "typed:s9"}
+    said = {ask_key("t.md", "say yes to A"): {**row, "answer": "yes"}, ask_key("t.md", "B waits"): {**row, "answer": "later"},
+            ask_key("t.md", "C old"): {**row, "answer": "drop"}, ask_key("t.md", "remove D?"): {**row, "answer": "remove it"},
+            ask_key("t.md", "Reply `discard` so the stash is dropped"): {**row, "answer": "discard"},
+            ask_key("t.md", "E"): {**row, "answer": "done"}, "gone.md:00000000": {**row, "answer": "yes"}}
+    _, und = build([c], {}, said)
+    assert "Max answered: a session can do it now (2)" in und and "Waits on Max (2)" in und, und     # later stays
+    assert "Dropped by Max (1)" in und and "Max says done (1)" in und, und
+    assert "- say yes to A [Max answered `yes` on 2026-12-10 in session s9] (" in und, und
+    assert "- remove D? [Max answered `remove it` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und
+    held = [ln for ln in und.split("## Waits on Max")[1].split("## ")[0].splitlines() if "stash" in ln]
+    assert held and "only the asking session can act: https://claude.ai/code/session_x" in held[0], und   # never 'a session can do it'
+    assert "match no bullet now (1)" in und and "gone.md:00000000" in und, und                # an orphan is shown, not dropped
+    assert build([c], {}) == build([c], {}, {}) and "Max answered" not in build([c], {})[1]   # no answers: nothing new
+    c["sections"]["done"] = [c["sections"]["left undone"].pop(0)]                             # the work got done
+    assert lost_answers([c], said) == ["gone.md:00000000"] and "a session can do it now (1)" in build([c], {}, said)[1]
+    assert origin_only("they stay uncommitted") and not origin_only("Nothing unpushed.") and not origin_only("merge #5")
+    assert origin_only("say push", True) and not origin_only("say push") and not origin_only("commit on your PC", True)
+    assert not origin_only("tell the session; that session is finished; a new one must continue the stash")
     print("collect selftest ok")
 
 
@@ -169,7 +281,7 @@ def main(argv):
     if "--ids" in argv:
         print("\n".join(c["id"] for c in cards if c["id"]))
         return
-    idx, und = build(cards, pr_states())
+    idx, und = build(cards, pr_states(), answers(), session_meta())
     (HERE / "INDEX.md").write_text(idx, encoding="utf-8")
     (HERE / "UNDONE.md").write_text(und, encoding="utf-8")
     risk = at_risk(cards)
