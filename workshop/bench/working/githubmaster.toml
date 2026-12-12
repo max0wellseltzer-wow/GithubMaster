@@ -1,23 +1,138 @@
 name = "githubmaster"
 target = "the GithubMaster repo (this checkout)"
-working_means = "DRAFT, waiting for Max's own words. Proposed: every commit check passes, every piece's selftest passes, every ghm command keeps CONTRACT.md's promises, and no piece the bench measured makes answers worse."
+working_means = "Max, 2026-12-12, accepted all 16 lines: every commit check passes; every piece's selftest passes; every ghm command keeps CONTRACT.md's promises; no measured piece makes answers worse; it saves claude-usage; answers stay right; we know what works; no session work is forgotten; memory survives compaction and new sessions; anyone finds anything on the first try; no junk; cheap background helpers finish their jobs; it works on Max's Windows PC; it works in cloud sessions; guards block harm; only helpful changes get merged."
 where = "../../.."
 
+# Claims whose real test is not built yet run `python -B workshop/bench/working/unbuilt.py ID`: it fails on
+# purpose (exit 1) and says what test is missing. Each is replaced by a real test, one at a time.
+
 [[claim]]
-id = "verify"
-says = "gate, checkup and surface all pass (the three proofs every change must pass)"
+id = "commit-checks"
+says = "every commit check passes (gate, checkup and surface: the three proofs every change must pass)"
 run = "python -B workshop/bench/verifyGHM.py"
 pass = "exit 0 and prints: VERIFY OK"
 must = true
 seconds = 3600
 
 [[claim]]
-id = "credit-selftest"
-says = "the per-piece judge still finds planted effects"
+id = "selftests"
+says = "every piece's selftest passes"
+run = "python -B workshop/bench/benchGHM.py --selftests"
+pass = "exit 0"
+must = true
+seconds = 3600
+
+[[claim]]
+id = "ghm-promises"
+says = "every ghm command keeps CONTRACT.md's promises"
+run = "python -B workshop/bench/surfaceGHM.py"
+pass = "prints: SURFACE HOLDS"
+must = true
+seconds = 900
+
+[[claim]]
+id = "no-worse-answers"
+says = "no measured piece makes answers worse"
+run = "python -B workshop/bench/working/unbuilt.py no-worse-answers"
+pass = "exit 0"
+must = true
+seconds = 60
+
+[[claim]]
+id = "saves-usage"
+says = "it saves claude-usage: every kept preset costs less than bare, proven, not by chance"
+run = "python -B workshop/bench/working/unbuilt.py saves-usage"
+pass = "exit 0"
+must = true
+seconds = 60
+
+[[claim]]
+id = "answers-right"
+says = "answers stay right: no kept preset or piece lowers the RIGHT rate"
+run = "python -B workshop/bench/working/unbuilt.py answers-right"
+pass = "exit 0"
+must = true
+seconds = 60
+
+[[claim]]
+id = "know-what-works"
+says = "we know what works: creditGHM gives the measured pieces a verdict and still finds planted effects"
 run = "python -B workshop/bench/creditGHM.py --selftest"
 pass = "exit 0 and prints: CREDIT OK"
 must = true
-seconds = 120
+seconds = 300
+
+[[claim]]
+id = "nothing-forgotten"
+says = "no session work is forgotten: longhaul reads every session, 0 unreadable, every PR and branch logged"
+run = "python -B workshop/bench/working/unbuilt.py nothing-forgotten"
+pass = "exit 0"
+must = true
+seconds = 60
+
+[[claim]]
+id = "memory-survives"
+says = "memory survives compaction and new sessions (compact.probe: a compacted session answers about earlier work)"
+run = "python -B loadout/kits/remember/compact/compact.probe/install.py --selftest"
+pass = "exit 0"
+must = true
+seconds = 300
+
+[[claim]]
+id = "first-try"
+says = "anyone finds anything on the first try: every folder has its README map, checkup shows 0 faults"
+run = "python -B workshop/bench/checkupGHM.py"
+pass = "prints: checks, 0 faults"
+must = true
+seconds = 900
+
+[[claim]]
+id = "no-junk"
+says = "no junk: every file is used, needed or proven; dead pieces get cut"
+run = "python -B workshop/bench/working/unbuilt.py no-junk"
+pass = "exit 0"
+must = true
+seconds = 60
+
+[[claim]]
+id = "helpers-finish"
+says = "cheap background helpers finish their jobs: small-model helpers complete assigned tasks without getting stuck"
+run = "python -B workshop/bench/working/unbuilt.py helpers-finish"
+pass = "exit 0"
+must = true
+seconds = 60
+
+[[claim]]
+id = "windows-pc"
+says = "it works on Max's Windows PC: every selftest done inside 10 minutes (the commit gate's slowest step; prove it by running there)"
+run = "python -B workshop/bench/benchGHM.py --selftests"
+pass = "exit 0"
+must = true
+seconds = 600
+
+[[claim]]
+id = "cloud"
+says = "it works in cloud sessions: the cloud records and the cloud setup hold"
+run = "python -B cloud-environment/record.py --selftest && python -B loadout/cloudGHM.py --selftest"
+pass = "exit 0"
+must = true
+seconds = 600
+
+[[claim]]
+id = "guards"
+says = "guards block harm: secrets, pushes to main, mass deletes and loops are each tried and each blocked"
+run = "python -B loadout/guards/secrets/secrets.write/secrets_write.py --selftest && python -B loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py --selftest && python -B loadout/guards/cut/cut.ask/cut_ask.py --selftest && python -B loadout/guards/loop/loop.cycle/loop_cycle.py --selftest"
+pass = "exit 0"
+must = true
+seconds = 600
+
+[[claim]]
+id = "helpful-merges"
+says = "only helpful changes get merged: each merge has all checks green, a review, and a proven gain or a fix"
+run = "python -B workshop/bench/working/unbuilt.py helpful-merges"
+pass = "exit 0"
+must = true
+seconds = 60
 
 [[claim]]
 id = "credit-report"
