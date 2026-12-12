@@ -630,6 +630,14 @@ BIG_TAIL = ("def tail_big(a):\n    def nested_big(b):\n        q = b\n        q 
             "    r = a\n    r = r + 1\n" + "    r = r + 2\n" * 6 + "    return nested_big(r)\n")
 
 
+
+
+# Candidates sampled per kind in the selftest. 16 (the CLI's default) ran ~870 child processes: 397 s on Max's
+# Windows PC, where each process start is slow (2026-12-12). 8 and 4 keep every check; 5 lost the random selftest's
+# candidate, so 8 keeps a margin. The sampling is seeded: the same sheet every run.
+PER, PER_HARD = 8, 4
+
+
 def selftest() -> bool:
     """Against a made-up repo: 40 questions of at least 8 kinds; the same seed writes the same bytes, another seed other
     bytes; def and constant answers match an independent reading of the files; a random selftest is dropped; a key
@@ -640,9 +648,9 @@ def selftest() -> bool:
         repo.mkdir()
         make_repo(repo)
         one, again, other = Path(tmp, "one.toml"), Path(tmp, "again.toml"), Path(tmp, "other.toml")
-        stats = generate(repo, one, 27, 40, 16, ())
-        generate(repo, again, 27, 40, 16, ())
-        generate(repo, other, 28, 40, 16, ())
+        stats = generate(repo, one, 27, 40, PER, ())
+        generate(repo, again, 27, 40, PER, ())
+        generate(repo, other, 28, 40, PER, ())
         checks.append(("same seed, same bytes", one.read_bytes() == again.read_bytes()))
         checks.append(("another seed, other bytes", one.read_bytes() != other.read_bytes()))
         sheet = tomllib.loads(one.read_text(encoding="utf-8"))["q"]
@@ -677,7 +685,7 @@ def selftest() -> bool:
         checks.append(("a key holding a double quote is refused",
                        _refused(lambda: key_of('print("x")'))))
         hard = Path(tmp, "hard.toml")
-        generate(repo, hard, 42, 30, 16, (), HARD_KINDS)
+        generate(repo, hard, 42, 30, PER_HARD, (), HARD_KINDS)
         asked = tomllib.loads(hard.read_text(encoding="utf-8"))["q"]
         checks.append((f"all {len(HARD_KINDS)} hard kinds asked", {q["id"].rsplit("-", 1)[0] for q in asked} == set(HARD_KINDS)))
         tail = DEEP + 50 + 4         # the line of `def tail_big`: the docstring's DEEP + 51 lines, then 2 blank ones
