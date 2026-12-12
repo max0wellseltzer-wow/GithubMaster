@@ -12,6 +12,9 @@ Rules the code holds, so a session cannot skip them:
 - `lint` refuses a definition with a placeholder (ASK, DRAFT, TODO), no `must` claim, or a claim without a command
   and a pass rule. A claim nobody can fail proves nothing.
 - Pass rules: `exit N`, `prints: TEXT`, `not prints: TEXT`, joined by ` and `. A claim past its `seconds` fails.
+- Limits, said plainly: `confirm` cannot tell who typed it. The skill makes the session ask the owner first and
+  `run` prints whose words locked it, so a stamp the owner never gave is visible on every run. The lock covers the
+  definition, not the scripts its claims call: those are held by their own selftests and the commit gate.
 - Every run appends one receipt line to `<file>.receipts.jsonl`: when, the definition's hash, each claim's result.
 
 The definition (TOML):
@@ -80,6 +83,9 @@ def lint(path: Path) -> list:
         if cid in seen:
             out.append(f"claim {cid}: id used twice")
         seen.add(cid)
+        for key in ("says", "run"):
+            if any(p in str(c.get(key, "")).upper() for p in PLACEHOLDERS if p != "<"):
+                out.append(f"claim {cid}: {key} still holds a placeholder")
         if not str(c.get("run", "")).strip():
             out.append(f"claim {cid}: no command (`run`)")
         if not str(c.get("says", "")).strip():
@@ -94,13 +100,15 @@ def lint(path: Path) -> list:
 def rules(text: str) -> list:
     """`exit 0 and prints: OK` -> [("exit", 0), ("prints", "OK")]."""
     out = []
-    for part in [p.strip() for p in str(text).split(" and ") if p.strip()]:
+    import re
+    for part in [p.strip() for p in re.split(r" and (?=exit |prints:|not prints:)", str(text)) if p.strip()]:
         if part.startswith("exit "):
             out.append(("exit", int(part[5:])))
-        elif part.startswith("not prints:"):
-            out.append(("not", part[len("not prints:"):].strip()))
-        elif part.startswith("prints:"):
-            out.append(("prints", part[len("prints:"):].strip()))
+        elif part.startswith(("not prints:", "prints:")):
+            kind, _, want = part.partition(":")
+            if not want.strip():
+                raise ValueError(f"{part!r} names no text: an empty `prints:` passes everything")
+            out.append(("not" if kind == "not prints" else "prints", want.strip()))
         else:
             raise ValueError(f"pass rule not understood: {part!r} (use `exit N`, `prints: X`, `not prints: X`)")
     if not out:
@@ -124,11 +132,20 @@ def confirm(path: Path, by: str, words: str) -> int:
 
 def check(claim: dict, where: Path) -> dict:
     began = time.time()
+    import os
+    import signal
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(claim["run"], shell=True, cwd=where, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", **group)
     try:
-        done = subprocess.run(claim["run"], shell=True, cwd=where, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", stdin=subprocess.DEVNULL, timeout=claim.get("seconds", 600))
-        rc, said = done.returncode, (done.stdout or "") + (done.stderr or "")
-    except subprocess.TimeoutExpired:
+        said, _ = proc.communicate(timeout=claim.get("seconds", 600))
+        rc, said = proc.returncode, said or ""
+    except subprocess.TimeoutExpired:      # the shell AND what it started: a killed shell alone leaves its child
+        if os.name == "nt":                # holding the pipe, and communicate() would wait on it forever
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
         return {"id": claim.get("id"), "ok": False, "why": f"still running after {claim.get('seconds', 600)} s",
                 "seconds": round(time.time() - began)}
     why = []
@@ -263,6 +280,12 @@ seconds = 1
             problems.append("a definition with no must claim passed lint")
         if not any("not understood" in p for p in lint_text(f, good.replace("exit 0 and prints", "maybe"))):
             problems.append("a bad pass rule passed lint")
+        if not any("empty" in p for p in lint_text(f, good.replace("prints: hello", "prints:"))):
+            problems.append("an empty prints: passed lint")
+        if rules("exit 0 and prints: salt and pepper") != [("exit", 0), ("prints", "salt and pepper")]:
+            problems.append("a prints: text holding ' and ' was split")
+        if not any("placeholder" in p for p in lint_text(f, good.replace("hello.py", "ASK: a command"))):
+            problems.append("ASK inside a claim passed lint")
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "WORKING SELFTEST " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 
