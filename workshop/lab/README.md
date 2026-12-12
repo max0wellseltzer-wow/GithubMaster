@@ -97,3 +97,11 @@ Each line is a real session: it spends tokens.
 - `trials/contest.txt`: each stack gets the same task on the same repo, done by a real session (`task:`). Then a
   hidden test is run on what the session left. The test is in `hidden/`, outside every copy, so no session could
   read it. The report shows each stack's cost next to its pass or fail. This spends tokens: one session per stack.
+
+## gentle: 16 models of one bet
+
+`gentle/` holds 16 small working models of one bet: that thinking more gently and slowly, with the same budget
+spent more gradually, might use less. Nine run offline in seconds; seven turn real dials on real sessions (effort,
+a pause hook, a read cap, words, effort and stacks on two harder jobs, and a hook that rewrites the settings) and
+spend tokens only when asked. `python -B workshop/lab/gentle/gentleGHM.py` prints the table; `gentle/README.md`
+says how to play with it and what each bet came to; `trials/gentle.txt` keeps it true.
