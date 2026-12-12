@@ -2,7 +2,8 @@
 .claude/hooks/check_gate.py. Standard library only.
 
     Stop hook     runs the list when there is work to check (uncommitted changes, or commits not yet
-                  pushed). A failure sends the session back with the last lines of the check's output
+                  pushed) and the tree is not the one the list last passed on, byte for byte (a stop after
+                  only answering a question cost a ~94 s list again: sure-quality 4x slower, 2026-12-12). A failure sends the session back with the last lines of the check's output
                   (exit 2), up to LIMIT times in one turn. If a check still fails after that, the
                   response is shut down there and Max is shown why (`continue: false`). Every message
                   says how many times the session has been sent back and what happens at the limit.
@@ -22,6 +23,7 @@ because a session that can delete a failing check will.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -109,9 +111,26 @@ def sent_back(event: dict) -> int:
     return before + 1
 
 
+def tree() -> str:
+    """The work as it stands: HEAD, the diff from it, every untracked file's bytes, and the list itself."""
+    digest = hashlib.sha256("\0".join([git("rev-parse", "HEAD"), git("diff", "HEAD", "--binary"), *commands()]).encode())
+    for name in sorted(git("ls-files", "--others", "--exclude-standard", "-z").split("\0")):
+        try:
+            digest.update(name.encode() + b"\0" + (ROOT / name).read_bytes() if name else b"")
+        except OSError:
+            digest.update(name.encode())
+    return digest.hexdigest()
+
+
 def stop(event: dict) -> int:
     if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
         return 0
+    passed, now = (git_folder() or Path(os.devnull)) / "gate-passed.txt", tree()
+    try:
+        if passed.read_text(encoding="utf-8") == now:
+            return 0
+    except OSError:
+        pass
     for command in commands():
         ok, tail = run(command)
         if ok:
@@ -133,6 +152,10 @@ def stop(event: dict) -> int:
               f"that is {OWNER}'s, ask them and say so in your final message; do not work around it.\n{tail}",
               file=sys.stderr)
         return 2
+    try:
+        passed.write_text(now, encoding="utf-8")
+    except OSError:
+        pass
     return 0
 
 
