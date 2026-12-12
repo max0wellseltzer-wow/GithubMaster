@@ -50,7 +50,13 @@ def ttl() -> float:
 
 TTL = ttl()   # seconds the heard parts are kept; 0 runs the hooks every time
 ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cut at CAP is the least of it
-FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}}   # agent types that look things up get the card index only
+# Agent types that look things up get the card index only; apex agents carry their own rules in their body, so the
+# preset's again is paid twice. Agents that never work in the repo get nothing: claude-code-guide reads Claude Code's
+# docs on the web, statusline-setup edits ~/.claude settings. Every subagent pays CAP (about 1,000 tokens), and the
+# one quality signal for the hook (cost per right, 0.42 with vs 0.54 without, workshop/research lace-1) is from the
+# repo work those agents do not do.
+FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}, "apex-reader": {"cards"}, "apex-worker": {"cards"},
+            "claude-code-guide": set(), "statusline-setup": set()}
 MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
              "This worktree's code graph is being built")   # lines for the session that started, not a subagent
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
@@ -186,7 +192,7 @@ def told(event: dict) -> str:
     wanted = FOR_TYPE.get(str(event.get("agent_type") or ""))
     seen, kept = set(), []
     for kind, text, command in sorted(cached(settings_file, settings, event), key=lambda part: ORDER.index(part[0])):
-        if text in seen or (wanted and kind not in wanted):
+        if text in seen or (wanted is not None and kind not in wanted):
             continue                              # the same block printed by two hooks is told once
         seen.add(text)
         kept.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
@@ -250,6 +256,10 @@ def selftest() -> int:
         lean = told({"agent_type": "lean-reader"})
         if "card index" not in lean or "PRESET" in lean or "OTHER FIRST" in lean:
             problems.append("a reader was given more than the card index")
+        if told({"agent_type": "claude-code-guide"}) != "":
+            problems.append("an agent that never works in the repo was told about it")
+        if told({"agent_type": "apex-reader"}) != lean:
+            problems.append("an apex reader was not given the card index only")
         TTL = 60
         (hooks / "ran.txt").unlink()
         told({}), told({})
