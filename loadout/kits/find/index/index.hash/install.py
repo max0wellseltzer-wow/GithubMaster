@@ -91,7 +91,9 @@ def selftest() -> int:
     bad, clone = [], Path(tempfile.mkdtemp()) / "repo"
     shutil.copytree(G / "kits" / "find", clone / "loadout" / "kits" / "find",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".claude"))
-    subprocess.run(["git", "-C", str(clone), *SAFE, "init", "-q", "--template="], check=True, stdin=subprocess.DEVNULL)
+    long = ["-c", "core.longpaths=true"]       # Windows: skill eval files pass 260 chars in a temp dir
+    subprocess.run(["git", "-C", str(clone), *SAFE, *long, "init", "-q", "--template="], check=True, stdin=subprocess.DEVNULL)
+    subprocess.run(["git", "-C", str(clone), *SAFE, "config", "core.longpaths", "true"], check=True)
     subprocess.run(["git", "-C", str(clone), *SAFE, "add", "."], check=True)
     subprocess.run(["git", "-C", str(clone), "-c", "user.name=t", "-c", "user.email=t@t", *SAFE, "commit", "-qm", "files"], check=True)
     tool = install(clone)

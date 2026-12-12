@@ -630,8 +630,6 @@ BIG_TAIL = ("def tail_big(a):\n    def nested_big(b):\n        q = b\n        q 
             "    r = a\n    r = r + 1\n" + "    r = r + 2\n" * 6 + "    return nested_big(r)\n")
 
 
-
-
 # Candidates sampled per kind in the selftest. 16 (the CLI's default) ran ~870 child processes: 397 s on Max's
 # Windows PC, where each process start is slow (2026-12-12). 8 and 4 keep every check; 5 lost the random selftest's
 # candidate, so 8 keeps a margin. The sampling is seeded: the same sheet every run.

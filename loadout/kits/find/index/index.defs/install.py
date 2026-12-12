@@ -66,7 +66,7 @@ def selftest() -> int:
     for tokens in (300, 2000):
         text = defs_map.build(G.parent, tokens, entries)
         bad += [f"the map at {tokens} tokens ran to {len(text.encode())} bytes"] * (len(text.encode()) > tokens * defs_map.BYTES_A_TOKEN)
-    bad += [f"the 300-token map does not hold {top[:1]}"] * (not top or top[0] not in defs_map.build(G.parent, 300, entries))
+    bad += [f"the 300-token map does not hold {top[:1]}"] * (not top or top[0] not in defs_map.build(G.parent, 300))   # build() ranking for itself, as the CLI does
     (repo / ".git").mkdir()
     (repo / ".claude" / "hooks").mkdir(parents=True)
     (repo / ".claude" / "hooks" / "dupes_guard.py").write_bytes((G / "guards" / "dupes" / "dupes.graph" / "dupes_guard.py").read_bytes())
