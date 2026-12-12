@@ -5,6 +5,30 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-12 (session_012R3CndYwzsx4RpLp65gFBp, branch claude/cool-carson-9abvhc): the scoreboard and the soup
+
+Asked by Max: "githubmaster has added too much too fast": 7 quality and 7 token metrics, 39 more, where we stand, then
+primordial-soup breeding and contests of stackables. Tool: `soupGHM.py` (`metrics`, `genes`, `soup`); baseline in soup.txt.
+
+Where it stands (core 4 of 14 on target): RECEIPT 1.3% of 240 pieces; never run 60%; in no stack or preset 29%;
+selftests 100%; front-doc dead paths 0 (one README line made clear); net +22.5k live code/doc lines a day over 14 days
+(81 commits a day); CLAUDE.md 3,049 bytes; 11 hooks on every tool call, 13 at SessionStart; median $/RIGHT multiplier
+vs bare 1.8x; cache-read share 94%; 421k tokens per RIGHT; 0.6 re-reads a row. A live haiku turn here starts at 14,132
+tokens. Hook meter (`benchGHM.py --meter .`, throwaway worktree, no graph yet): SessionStart graph_fresh 20 s,
+graph_map 6.2 s, doctorGHM 2.9 s; start text from fractal 2.0 KB, readyGHM 1.9 KB, graph_map 0.9 KB.
+
+Found in the rows: `frugal`, the everywhere preset since 2026-12-10, is WRONG in 4 of 4 long-cloud runs (8/10 checks
+each; bare and lean-deep 10/10). The soup rules it out on quality. Not changed here: Max's call.
+
+The soup: 150 genes priced (within-cell ridge on log cost and RIGHT, 40-draw cluster bootstrap), 6 islands bred from
+229 seeds, predictions anchored on the nearest benched arm (at most 3 genes away). Champion: deny.base + plugins.lean +
+effortLevel low (presets/experiments/soup/soup-champion.json). The contest that counts, headroom-exam on haiku, run
+today (a restart cut it at 4 and 3 runs): soup-champion 3/4 RIGHT, median $0.110 a run, $0.162 a RIGHT; bare 3/3,
+$0.204, $0.216; on file x-apex 8/8, $0.084, $0.087 and lean-long 16/18, $0.145, $0.167. So: cheaper than bare per run,
+level with lean-long, NOT better than x-apex: the additive model under-prices x-apex as a whole (its workflow is not a
+gene). Open: one more round each (`benchGHM.py --exam . --questions <headroom-exam.toml> --model haiku --arm
+soup-champion --arm bare`); workflow lines as genes; x-apex in the contest field by default.
+
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
 Asked by Max: "measure, prove, play with and use everything that has not been THOROUGHLY tested", then "poke real
