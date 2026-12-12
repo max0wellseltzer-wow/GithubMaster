@@ -119,18 +119,26 @@ pub fn clip(text: &str, max: usize) -> String {
 /// Reads `ghm api status`, or the one workspace `ghm api status <repo>`.
 pub fn read_status(config_dir: &std::path::Path, repo: Option<&str>) -> Result<Vec<WorkspaceView>, String> {
     let args: Vec<String> = repo.map(|r| vec![r.to_string()]).unwrap_or_default();
-    let value = call_ghm_api(config_dir, "status", &args)?;
-    Ok(value
+    Ok(parse_workspaces(&call_ghm_api(config_dir, "status", &args)?))
+}
+
+/// The `workspaces` list of `ghm api status`. Items without a path are skipped.
+fn parse_workspaces(value: &Value) -> Vec<WorkspaceView> {
+    value
         .get("workspaces")
         .and_then(Value::as_array)
         .map(|items| items.iter().filter_map(WorkspaceView::from_json).collect())
-        .unwrap_or_default())
+        .unwrap_or_default()
 }
 
 /// Reads `ghm api usage <repo>` as (session id, tokens) pairs.
 fn session_tokens(config_dir: &std::path::Path, path: &str) -> Result<Vec<(String, u64)>, String> {
-    let value = call_ghm_api(config_dir, "usage", &[path.to_string()])?;
-    Ok(value
+    Ok(parse_sessions(&call_ghm_api(config_dir, "usage", &[path.to_string()])?))
+}
+
+/// The `sessions` list of `ghm api usage` as (session id, tokens). Items without an id or a number are skipped.
+fn parse_sessions(value: &Value) -> Vec<(String, u64)> {
+    value
         .get("sessions")
         .and_then(Value::as_array)
         .map(|items| {
@@ -143,7 +151,7 @@ fn session_tokens(config_dir: &std::path::Path, path: &str) -> Result<Vec<(Strin
                 })
                 .collect()
         })
-        .unwrap_or_default())
+        .unwrap_or_default()
 }
 
 /// Starts the monitor thread and returns the sender that reaches it.
@@ -404,5 +412,90 @@ impl Monitor {
             };
             notify(&app, "Nightly bench", &body);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_full_workspace_item_reads_as_given() {
+        let ws = WorkspaceView::from_json(&json!({
+            "path": "/w/a", "name": "a", "alive": true, "faults": ["hook missing", "stack drift"]
+        }))
+        .unwrap();
+        assert_eq!((ws.path.as_str(), ws.name.as_str(), ws.alive), ("/w/a", "a", true));
+        assert_eq!(ws.faults, ["hook missing", "stack drift"]);
+        assert!(!ws.healthy);
+        assert_eq!(ws.fault_count(), 2);
+    }
+
+    #[test]
+    fn healthy_means_alive_with_no_faults() {
+        let ws = WorkspaceView::from_json(&json!({"path": "/w/b", "alive": true, "faults": []})).unwrap();
+        assert!(ws.healthy);
+        assert_eq!(ws.fault_count(), 0);
+        assert_eq!(ws.name, "/w/b", "a missing name falls back to the path");
+    }
+
+    #[test]
+    fn missing_alive_counts_as_dead_and_as_one_fault() {
+        let ws = WorkspaceView::from_json(&json!({"path": "/w/c"})).unwrap();
+        assert!(!ws.alive && !ws.healthy);
+        assert!(ws.faults.is_empty());
+        assert_eq!(ws.fault_count(), 1);
+    }
+
+    #[test]
+    fn odd_items_are_skipped_or_cleaned() {
+        assert!(WorkspaceView::from_json(&json!({"name": "no path"})).is_none());
+        assert!(WorkspaceView::from_json(&json!({"path": 42})).is_none());
+        let ws = WorkspaceView::from_json(&json!({"path": "/w/d", "alive": "yes", "faults": ["x", 3, null]})).unwrap();
+        assert!(!ws.alive, "alive must be a real boolean");
+        assert_eq!(ws.faults, ["x"]);
+    }
+
+    #[test]
+    fn status_json_gives_the_workspace_list() {
+        let list = parse_workspaces(&json!({"workspaces": [
+            {"path": "/w/a", "alive": true}, {"oops": 1}, {"path": "/w/b", "alive": false}
+        ]}));
+        let paths: Vec<&str> = list.iter().map(|w| w.path.as_str()).collect();
+        assert_eq!(paths, ["/w/a", "/w/b"]);
+        assert!(parse_workspaces(&json!({})).is_empty());
+        assert!(parse_workspaces(&json!({"workspaces": "none"})).is_empty());
+    }
+
+    #[test]
+    fn usage_json_gives_session_tokens() {
+        let got = parse_sessions(&json!({"sessions": [
+            {"session": "s1", "tokens": 2500000},
+            {"session": "s2", "tokens": 1.5e6},
+            {"session": "s3"},
+            {"tokens": 9},
+            {"session": "s4", "tokens": "many"},
+            {"session": "s5", "tokens": -4}
+        ]}));
+        assert_eq!(
+            got,
+            [("s1".to_string(), 2_500_000), ("s2".to_string(), 1_500_000), ("s5".to_string(), 0)]
+        );
+        assert!(parse_sessions(&json!({"error": "x"})).is_empty());
+    }
+
+    #[test]
+    fn clip_flattens_and_cuts() {
+        assert_eq!(clip("  a\n\tb   c ", 100), "a b c");
+        assert_eq!(clip("abcdef", 3), "abc...");
+        assert_eq!(clip("abc", 3), "abc");
+        assert_eq!(clip("", 5), "");
+    }
+
+    #[test]
+    fn clip_cuts_on_characters_not_bytes() {
+        // A byte slice here would panic inside a multi-byte character.
+        assert_eq!(clip("\u{e9}\u{e9}\u{e9}\u{1f600}x", 4), "\u{e9}\u{e9}\u{e9}\u{1f600}...");
     }
 }

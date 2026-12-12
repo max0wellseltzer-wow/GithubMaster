@@ -196,3 +196,113 @@ pub fn run_ghm_action(config_dir: &Path, args: &[String]) -> Result<RunResult, S
         output: text,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::tests::scratch;
+    use crate::settings::{save_app_settings, AppSettings};
+
+    #[test]
+    fn python_is_tried_in_the_documented_order() {
+        let names: Vec<&str> = python_candidates().iter().map(|(p, _)| *p).collect();
+        if cfg!(windows) {
+            assert_eq!(names, ["python", "py"]);
+            assert_eq!(python_candidates()[1].1, ["-3"]);
+        } else {
+            assert_eq!(names, ["python3", "python"]);
+        }
+    }
+
+    #[test]
+    fn a_missing_script_gives_no_plan() {
+        let dir = scratch("cli-noscript");
+        assert!(plan_from_script(&dir.join("ghmGHM.py"), "test").is_none());
+    }
+
+    #[test]
+    fn a_missing_override_is_named_in_the_error_and_not_used() {
+        let dir = scratch("cli-badoverride");
+        let settings = AppSettings {
+            ghm_override: "/no/such/ghm-program --flag".to_string(),
+            ..AppSettings::default()
+        };
+        save_app_settings(&dir, &settings).unwrap();
+        match resolve_ghm_plan(&dir) {
+            Ok(plan) => assert_ne!(plan.source, "override saved in Settings"),
+            Err(e) => assert!(e.contains("override \"/no/such/ghm-program --flag\" (program not found)"), "{e}"),
+        }
+    }
+
+    /// A stand-in `ghm` saved as the Settings override. It answers like the CLI: `api ok` echoes its arguments as
+    /// JSON, `api err` prints the CLI's error JSON, `api junk` prints text, `api crash` writes to stderr, and
+    /// `doctor` prints its repo argument and a warning and exits 3.
+    #[cfg(unix)]
+    fn stub_config(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch(name);
+        let stub = dir.join("fake-ghm");
+        std::fs::write(
+            &stub,
+            r#"#!/bin/sh
+if [ "$1" = "--pre" ]; then shift; fi
+case "$1:$2" in
+  api:ok) printf '{"args":['; sep=''; for a in "$@"; do printf '%s"%s"' "$sep" "$a"; sep=','; done; printf ']}\n' ;;
+  api:err) echo '{"error":"workspace not found"}'; exit 1 ;;
+  api:junk) echo 'not json' ;;
+  api:crash) echo 'Traceback: boom' >&2; exit 2 ;;
+  doctor:*) echo "repo=[$2]"; echo 'warn: one fault' >&2; exit 3 ;;
+esac
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let settings = AppSettings {
+            ghm_override: format!("  {} --pre  ", stub.display()),
+            ..AppSettings::default()
+        };
+        save_app_settings(&dir, &settings).unwrap();
+        (dir, stub)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_override_is_split_into_program_and_prefix() {
+        let (dir, stub) = stub_config("cli-plan");
+        let plan = resolve_ghm_plan(&dir).unwrap();
+        assert_eq!(plan.program, stub.display().to_string());
+        assert_eq!(plan.prefix, ["--pre"]);
+        assert_eq!(plan.source, "override saved in Settings");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn api_calls_pass_api_name_and_args_and_return_json() {
+        let (dir, _) = stub_config("cli-api-ok");
+        let args = vec!["/repo with space".to_string(), "--json".to_string()];
+        let value = call_ghm_api(&dir, "ok", &args).unwrap();
+        assert_eq!(value["args"], serde_json::json!(["api", "ok", "/repo with space", "--json"]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn api_errors_come_back_as_the_cli_message() {
+        let (dir, _) = stub_config("cli-api-err");
+        assert_eq!(call_ghm_api(&dir, "err", &[]).unwrap_err(), "workspace not found");
+        let junk = call_ghm_api(&dir, "junk", &[]).unwrap_err();
+        assert!(junk.starts_with("ghm api junk did not print JSON"), "{junk}");
+        assert_eq!(call_ghm_api(&dir, "crash", &[]).unwrap_err(), "Traceback: boom");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn actions_keep_args_whole_and_return_code_and_both_streams() {
+        let (dir, _) = stub_config("cli-action");
+        let args = vec!["doctor".to_string(), "/a path/with spaces; echo injected".to_string()];
+        let r = run_ghm_action(&dir, &args).unwrap();
+        assert_eq!(r.code, 3);
+        assert!(r.output.contains("repo=[/a path/with spaces; echo injected]"), "{}", r.output);
+        assert!(!r.output.contains("\ninjected"));
+        assert!(r.output.contains("warn: one fault"));
+    }
+}
