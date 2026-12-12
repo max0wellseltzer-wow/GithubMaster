@@ -25,7 +25,7 @@ The plan (the contract later flow pieces read):
     check: <the command, or the thing anyone can see, that proves it done>
     effort: high | low
 
-State: <git folder>/ghm-flow/split.json (never tracked); flow/ is listed in .git/info/exclude. Standard library
+State: <git folder>/ghm-flow/split.json (never tracked); /flow/ (the top folder only) is in .git/info/exclude. Standard library
 only; no model is called. Cost: one hook run per prompt and per tool call; it speaks only when a split opens
 (~700 bytes) or a write is refused. Measured: not measured.
 """
@@ -64,9 +64,11 @@ Write {plan} and nothing else (reading and searching are free; every other write
 {fewest}-{most} blocks. One subject each: a block a single burst can hold whole in mind and feel all the way through.
 Order them so each block's out feeds the next. A check is something that can fail. effort: high for the blocks
 where taste or deep thought decides the result, low for mechanical ones.
-When the plan is written, say the blocks to the owner in one line each, then start B1.
+When the plan is written, say the blocks to the owner in one line each, then {then}
 `noflow` at the start of a message skips this."""
 
+THEN = "start B1."
+THEN_RUN = "work them with the flow skill: one burst per block (`python -B .claude/hooks/flow_run.py next`)."
 
 def words(text: str) -> int:
     return len(text.split())
@@ -77,23 +79,38 @@ def big(text: str) -> bool:
     return n >= BIG_WORDS or (len(ITEM.findall(text)) >= LIST_ITEMS and n >= LIST_WORDS)
 
 
-def faults(text: str) -> list:
-    """What is wrong with a plan, [] when it is well formed."""
-    bad = [] if re.search(r"^#\s+Flow:\s*\S", text, re.M) else ["no `# Flow: <the ask>` line"]
-    heads = list(HEAD.finditer(text))
-    if not FEWEST <= len(heads) <= MOST:
-        bad.append(f"{len(heads)} blocks (`## B<n> <subject>`); {FEWEST}-{MOST} wanted")
+def plan_ask(text: str) -> str:
+    """The plan's `# Flow: <the ask>`, "" when it has none."""
+    found = re.search(r"^#\s+Flow:\s*(.*\S)", text, re.M)
+    return found.group(1) if found else ""
+
+
+def blocks(text: str) -> list:
+    """Every `## B<n> <subject>` of a plan, in order: {n, subject, out, check, effort} (a field it lacks is "").
+    flow.run reads plans through this too, so the plan has one reader."""
+    heads, found = list(HEAD.finditer(text)), []
     for i, head in enumerate(heads):
-        name = f"B{head.group(1)}"
-        if int(head.group(1)) != i + 1:
-            bad.append(f"{name} is block {i + 1}: number them B1, B2, ... in order")
-        if not head.group(2).strip():
-            bad.append(f"{name} has no subject")
         body = text[head.end(): heads[i + 1].start() if i + 1 < len(heads) else len(text)]
         got = {m.group(1).lower(): m.group(2) for m in FIELD.finditer(body)}
-        bad += [f"{name} has no `{f}:`" for f in FIELDS if not got.get(f)]
-        if got.get("effort") and got["effort"].lower() not in ("high", "low"):
-            bad.append(f"{name} effort is `{got['effort']}`, not high or low")
+        found.append({"n": int(head.group(1)), "subject": head.group(2).strip(), **{f: got.get(f, "") for f in FIELDS}})
+    return found
+
+
+def faults(text: str) -> list:
+    """What is wrong with a plan, [] when it is well formed."""
+    bad = [] if plan_ask(text) else ["no `# Flow: <the ask>` line"]
+    found = blocks(text)
+    if not FEWEST <= len(found) <= MOST:
+        bad.append(f"{len(found)} blocks (`## B<n> <subject>`); {FEWEST}-{MOST} wanted")
+    for i, block in enumerate(found):
+        name = f"B{block['n']}"
+        if block["n"] != i + 1:
+            bad.append(f"{name} is block {i + 1}: number them B1, B2, ... in order")
+        if not block["subject"]:
+            bad.append(f"{name} has no subject")
+        bad += [f"{name} has no `{f}:`" for f in FIELDS if not block[f]]
+        if block["effort"] and block["effort"].lower() not in ("high", "low"):
+            bad.append(f"{name} effort is `{block['effort']}`, not high or low")
     return bad
 
 
@@ -127,9 +144,9 @@ def reply(ev: dict) -> dict | None:
             return None
         if not (text.lower().startswith("flow:") or big(text)):
             return None
-        kit.exclude(top, "flow/")
+        kit.exclude(top, "/flow/")       # anchored: a bare flow/ also hides every deeper folder named flow
         kit.save(top, STATE, {"open": time.time(), "ask": " ".join(text.split())[:300]})
-        return kit.context("UserPromptSubmit", ASK.format(plan=PLAN.as_posix(), fewest=FEWEST, most=MOST))
+        return kit.context("UserPromptSubmit", ASK.format(plan=PLAN.as_posix(), fewest=FEWEST, most=MOST, then=THEN_RUN if (HERE / "flow_run.py").is_file() else THEN))
     if name != "PreToolUse":
         return None
     state = kit.load(top, STATE)
@@ -190,7 +207,9 @@ def selftest() -> int:
     kit.save(top, STATE, {})
     said = reply(ev("UserPromptSubmit", prompt=long))
     bad += ["a big prompt did not ask for the plan"] * (not said or "SPLIT FIRST" not in str(said))
+    bad += ["the ask named flow_run.py where it is not installed"] * ("flow_run.py" in str(said))
     bad += ["flow/ not excluded from git"] * (not kit.git(top, "check-ignore", "flow/plan.md").strip())
+    bad += ["a deeper folder named flow was hidden from git"] * bool(kit.git(top, "check-ignore", "kits/flow/x.py").strip())
     bad += ["a read was refused"] * (reply(ev("PreToolUse", tool_name="Read", tool_input={"file_path": "x"})) is not None)
     bad += ["a grep was refused"] * (reply(ev("PreToolUse", tool_name="Bash", tool_input={"command": "grep -rn x ."})) is not None)
     bad += ["writing the plan was refused"] * (reply(write(PLAN)) is not None)
