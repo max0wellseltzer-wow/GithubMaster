@@ -1,0 +1,19 @@
+# What a session learned, kept past its end, to stack on any other stack: an answer already given handed back, the
+# files read and edited named after a compaction, memory notes a cloud session would lose named, handoffs as deltas
+# checked against their sources (on packet.state, which they need), tool outputs nothing used dropped before compaction, approaches turned down kept,
+# a mistake made here told before it is made again, the commands that worked recorded, owed work mined at Stop, one
+# question about open work at Stop, and a helper's card patches checked. Not measured as a stack.
+kits/find/recall/recall.again
+kits/find/recall/recall.ledger
+kits/find/recall/recall.situate --path README.md
+kits/remember/memory/memory.cloud
+kits/remember/packet/packet.state
+kits/remember/packet/packet.delta
+kits/remember/packet/packet.receipts
+kits/remember/compact/compact.drop
+kits/remember/compact/compact.rejected
+kits/remember/antigram/antigram.base
+kits/remember/recipe/recipe.bash
+kits/remember/shutdown/shutdown.mine
+kits/remember/shutdown/shutdown.stub+ask
+kits/find/route/route.card

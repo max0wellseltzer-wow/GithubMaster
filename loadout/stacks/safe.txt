@@ -2,7 +2,13 @@
 # a push to main and secret-printing commands refused; conflict markers and an unbacked "tests pass" sent back;
 # every edit kept in an undo ring; a file deleted on purpose named when it is written again; a big cut, a
 # weakened test or a silenced check refused once, then put to Max, and a wipe (rm -rf of a whole tree,
-# reset --hard, clean -f, find -delete) put to Max at once (cut.ask). No saving measured.
+# reset --hard, clean -f, find -delete) put to Max at once (cut.ask). The checks also run before every commit,
+# by any route (gate.base --commits: a session committed past a failing check twice, 2026-12-12), and a secret in a
+# commit or a push to main is refused for a person or another tool too (the two githooks; the gate runs them after its
+# checks, so they come first). No saving measured.
+guards/mainpush/mainpush.githook
+guards/secrets/secrets.githook
+checks/gate/gate.base --commits
 guards/secrets/secrets.write
 guards/bigwrite/bigwrite.cap
 guards/mainpush/mainpush.refuse

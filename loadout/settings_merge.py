@@ -345,8 +345,10 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     ask = lambda *a: (repo / subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True).stdout.strip()).resolve()  # noqa: E731
     scripts, runs = [Path(n) for n in scripts], Path(scripts[0]).name
     missing = [n.name for n in scripts if not n.is_file()]
-    if missing or not (repo / ".git").exists():
-        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing." if missing else f"REFUSED: {repo} is not a git checkout.")
+    if missing:
+        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing.")
+    if not (repo / ".git").exists():       # told, not stopped: `safe` stacks on any folder (2026-12-12)
+        return f"left alone: {repo} is not a git checkout; there is no {name} to add"
     gitdir, hooks = ask("rev-parse", "--git-common-dir"), ask("rev-parse", "--git-path", "hooks")
     if gitdir not in hooks.parents:
         return f"left alone: git runs hooks from {hooks}, which is not inside {gitdir}; add the line to its {name} yourself: {runs}"

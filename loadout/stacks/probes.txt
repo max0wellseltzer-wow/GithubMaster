@@ -1,0 +1,13 @@
+# Tests that find what ordinary tests miss, to stack on any other stack: hidden dependencies (time zone, locale),
+# golden snapshots, logic no test checks (operators flipped), nondeterminism (a command run twice), the failing
+# tests handed over at start, one "you may be done" when checks pass, an independent
+# review after 20 written lines, duplicate hooks, and the pharmacist's prescriptions. Not measured as a stack.
+kits/test/chaos/chaos.env
+kits/test/golden/golden.snap
+kits/test/mutate/mutate.flip
+kits/test/twice/twice.diff
+kits/test/tests/tests.prefetch
+kits/test/stop/stop.decider
+checks/review/review.diff
+checks/dupes/dupes.hooks
+checks/pharmacist/pharmacist.base

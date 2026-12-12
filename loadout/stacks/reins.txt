@@ -1,0 +1,25 @@
+# Limits a person sets on a session, to stack on any other stack: a price tag before a task, the plan window told,
+# a session's dead weight measured, every lever of ticket 22 with a settings form, the warm cache guarded (asked
+# before its files are edited, priced before it is thrown away, one place for changing text, a warning when a start
+# file is rewritten, headless runs that keep it), a read-only switch, `scope: <path>`, `timebox: <minutes>`, a cap
+# on uncommitted files, lean headless runs (one task, or fix the failing tests), work told then held at three save
+# rungs, the Skill tool denied, unused skills shelved, and a workspace's start buttons. Not measured as a stack.
+kits/limit/budget/budget.price
+kits/limit/budget/budget.window
+kits/limit/budget/budget.dead
+kits/limit/budget/budget.lean
+kits/limit/cache/cache.freeze
+kits/limit/cache/cache.price
+kits/limit/cache/cache.tail
+kits/limit/cache/cache.startfile
+kits/limit/cache/cache.headless
+kits/limit/dry/dry.switch
+kits/limit/scope/scope.path
+kits/limit/timebox/timebox.minutes
+kits/limit/wip/wip.cap
+kits/limit/run/run.lean
+kits/limit/run/run.fixtests
+kits/limit/breath/breath.ladder
+kits/limit/tools/tools.noskill
+kits/limit/skills/skills.shelf
+checks/chain/chain.start

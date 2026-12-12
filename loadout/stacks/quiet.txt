@@ -1,0 +1,6 @@
+# Replies a person reads, kept short, to stack on any other stack: the Max output style (short, plain, exact, full
+# numbered steps when the reader must act), a one-line caveman reminder only on a prompt that asks something, and
+# helpers' reports written as fragments. Ticket 22: each a TIE alone. Not measured as a stack.
+kits/shrink/caveman/caveman.style
+kits/shrink/caveman/caveman.gate
+kits/shrink/caveman/caveman.sub

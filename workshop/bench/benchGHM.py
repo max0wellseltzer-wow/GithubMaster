@@ -398,6 +398,14 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+def carried(repo: Path, lost: set) -> set:
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    folded = repo / ".claude" / "briefs.json"
+    kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
+        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+
+
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -412,7 +420,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if before_entries - entries(repo):
+            if carried(repo, before_entries - entries(repo)):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).

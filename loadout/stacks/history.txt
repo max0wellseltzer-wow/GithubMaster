@@ -1,0 +1,14 @@
+# What the repo's own git history says, on demand, to stack on any other stack: how old each folder is, who knows
+# what (bus factor 1 flagged), the hot files, the weekly retro, what was tried and backed out, when work happens,
+# the commit timeline, the TODOs the last commits added, the checkout's state line, and why a file exists.
+# Every one runs only when asked (or prints one line at start): no hook text per prompt. Not measured as a stack.
+kits/watch/watch/watch.age
+kits/watch/watch/watch.authors
+kits/watch/watch/watch.churn
+kits/watch/watch/watch.retro
+kits/watch/watch/watch.reverts
+kits/watch/watch/watch.rhythm
+kits/watch/watch/watch.timeline
+kits/watch/watch/watch.todos
+kits/watch/watch/watch.state
+kits/guide/guide/guide.why
