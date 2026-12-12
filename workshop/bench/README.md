@@ -10,5 +10,6 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `nextGHM.py` | says which bench run to buy next |
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |
 | `trimGHM.py` | trim loop: what a session carries at start |
-Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
+| `soupGHM.py` | the scoreboard and the soup: 53 numbers (7 quality, 7 token, 39 more; `metrics --save` appends to `soup.txt`), and a breeding contest that prices every gene from usage.txt and breeds stackables; `soup --write` saves the champion to `presets/experiments/soup/` |
+Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`, `soup.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.
