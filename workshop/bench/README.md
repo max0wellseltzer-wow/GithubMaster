@@ -10,5 +10,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `nextGHM.py` | says which bench run to buy next |
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |
 | `trimGHM.py` | trim loop: what a session carries at start |
+| `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts (splits the bench's preset runs per piece; names the next run that settles a tangle) |
+| `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
 Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.

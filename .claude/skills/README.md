@@ -33,6 +33,7 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | steward | a PR of yours is red, conflicted or waiting: `ci_triage.py` sorts every check (never ran, red on base, external, macOS-only, Windows-only) with the next step | this repo |
 | profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
 | already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
+| is-it-working | proving GithubMaster or ANY thing works: the owner's definition of working first (locked), then claims run, `WORKING` / `NOT WORKING`; `working.py`, saved definitions in `workshop/bench/working/` | this repo |
 
 When they come up: `.claude/hooks/skill_cue.py` (UserPromptSubmit, PostToolUse Bash, PreToolUse Edit) adds one line
 pointing at steward, profile-first or already-done the moment each is needed, once per session;

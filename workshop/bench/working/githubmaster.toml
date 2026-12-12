@@ -1,0 +1,28 @@
+name = "githubmaster"
+target = "the GithubMaster repo (this checkout)"
+working_means = "DRAFT, waiting for Max's own words. Proposed: every commit check passes, every piece's selftest passes, every ghm command keeps CONTRACT.md's promises, and no piece the bench measured makes answers worse."
+where = "../../.."
+
+[[claim]]
+id = "verify"
+says = "gate, checkup and surface all pass (the three proofs every change must pass)"
+run = "python -B workshop/bench/verifyGHM.py"
+pass = "exit 0 and prints: VERIFY OK"
+must = true
+seconds = 3600
+
+[[claim]]
+id = "credit-selftest"
+says = "the per-piece judge still finds planted effects"
+run = "python -B workshop/bench/creditGHM.py --selftest"
+pass = "exit 0 and prints: CREDIT OK"
+must = true
+seconds = 120
+
+[[claim]]
+id = "credit-report"
+says = "the bench's per-piece verdicts (read, not judged here)"
+run = "python -B workshop/bench/creditGHM.py"
+pass = "exit 0"
+must = false
+seconds = 300
