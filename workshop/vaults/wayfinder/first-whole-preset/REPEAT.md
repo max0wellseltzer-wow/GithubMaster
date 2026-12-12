@@ -4,7 +4,7 @@ Max (2026-11-23): "I want all things/variables like settings to live in one plac
 improved organization. That one place is githubmaster." And: "We need the instructions on how to activate
 any token saving measure that does not automatically get saved between sessions."
 
-So the one place is the preset file, `loadout/presets/lean-long.json`. It names every saving lever this
+So the one place is the preset file, `loadout/presets/use/lean-long.json`. It names every saving lever this
 map's sessions use, including the ones that otherwise live only in Max's user settings on this PC: the
 pieces, the limits (`env`), the settings (`settings`), why each lever without a bench row is in it by
 judgment (`judged`), and what no file can hold (`outside`). Nothing about it is kept anywhere else.

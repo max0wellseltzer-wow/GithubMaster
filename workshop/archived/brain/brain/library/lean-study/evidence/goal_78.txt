@@ -1,0 +1,65 @@
+goal 78 write-only memory (window 2026-10-18..2026-11-01; top-level files of brain/handoffs, ideas, savings; see docstring for limits)
+handoffs: 24 files; read by Read tool in a later/other session: 11 (46%); only grep/cat mention: 1; never touched again: 12 (50%)
+   files with a Write/Edit call in the window: 19; output tokens spent on them: 53,716 (chars/4 check 16,869), list $1.26
+   of those, never read or mentioned later: 10 files, 32,877 output tokens, $0.75; bytes of all never-touched files 45,823
+ideas: 22 files; read by Read tool in a later/other session: 18 (82%); only grep/cat mention: 1; never touched again: 3 (14%)
+   files with a Write/Edit call in the window: 16; output tokens spent on them: 123,620 (chars/4 check 27,806), list $2.77
+   of those, never read or mentioned later: 3 files, 21,191 output tokens, $0.42; bytes of all never-touched files 21,212
+savings: 6 files; read by Read tool in a later/other session: 5 (83%); only grep/cat mention: 0; never touched again: 1 (17%)
+   files with a Write/Edit call in the window: 4; output tokens spent on them: 8,199 (chars/4 check 1,853), list $0.19
+   of those, never read or mentioned later: 1 files, 1,700 output tokens, $0.03; bytes of all never-touched files 1,441
+TOTAL written and never read/mentioned: 55,768 output tokens, $1.20
+
+per file: reads / mentions / writes | out-tok written | name
+  hand r 2 m 0 w 2 |   1,832 | 2026-10-28_0005_3be599ca.md
+  hand r 1 m 1 w 1 |   1,849 | 2026-10-28_0047_2f93a15a.md
+  hand r 2 m 0 w 1 |   1,357 | 2026-10-28_0119_3be599ca.md
+  hand r 2 m 3 w 3 |   1,802 | 2026-10-28_1239_ae687dae.md
+  hand r 0 m 0 w 1 |   9,180 | 2026-10-29_0350_a693ecbd.md
+  hand r 0 m 0 w 1 |   1,472 | 2026-10-29_1452_29d4322f.md
+  hand r 3 m 2 w 5 |   2,919 | 2026-10-29_2145_8c15aa78.md
+  hand r 1 m 0 w 5 |   4,319 | 2026-10-29_2147_f1a8053c.md
+  hand r 0 m 0 w 1 |     837 | 2026-10-30_1210_8b63673c.md
+  hand r 0 m 0 w 1 |     975 | 2026-10-30_1305_8b63673c.md
+  hand r 0 m 0 w 1 |   1,816 | 2026-10-30_1453_ac5d97f1.md
+  hand r 1 m 1 w 1 |   1,606 | 2026-10-30_1454_17489ff3.md
+  hand r 1 m 0 w 0 |       0 | 2026-10-30_1530_ac5d97f1.md
+  hand r 2 m 1 w 1 |   1,858 | 2026-10-30_1624_1a81a199.md
+  hand r 1 m 0 w 0 |       0 | 2026-10-30_1810_436b9a9d.md
+  hand r 0 m 0 w 4 |   4,192 | 2026-10-31_1151_b8d0643a.md
+  hand r 0 m 0 w 1 |   1,710 | 2026-10-31_1152_0219dacf.md
+  hand r 1 m 0 w 2 |   3,297 | 2026-10-31_1652_0219dacf.md
+  hand r 0 m 0 w 0 |       0 | 2026-10-31_1821_b8ac0e3c.md
+  hand r 0 m 0 w 0 |       0 | 2026-11-01_0052_946c83a1.md
+  hand r 0 m 2 w 0 |       0 | 2026-11-01_0246_946c83a1.md
+  hand r 0 m 0 w 2 |   3,871 | 2026-11-01_0249_0f77bdf2.md
+  hand r 0 m 0 w 3 |   5,588 | 2026-11-01_0256_db02b806.md
+  hand r 0 m 0 w 1 |   3,235 | 2026-11-01_0858_0f77bdf2.md
+  idea r 3 m 4 w 1 |   3,723 | 2026-10-27_consolidating-memory.md
+  idea r 4 m 7 w 1 |     727 | 2026-10-27_how-ideas-reproduce.md
+  idea r 1 m 3 w 0 |       0 | 2026-10-27_next-five-solo-jobs.md
+  idea r 2 m 3 w 2 |   3,486 | 2026-10-27_slop-protocols-for-the-brain.md
+  idea r 4 m 4 w 4 |   4,184 | 2026-10-27_token-economy-from-videos.md
+  idea r 2 m 8 w 0 |       0 | 2026-10-28_nineteen-ways-combined-prompt.md
+  idea r 2 m11 w20 |  34,490 | 2026-10-29_token-cuts.md
+  idea r 0 m 3 w 2 |   3,293 | 2026-10-30_button-inspirations.md
+  idea r 0 m 0 w 4 |   5,359 | 2026-10-31_axis-ledger.md
+  idea r 4 m 3 w 1 |   3,833 | 2026-10-31_final-touch-prompt.md
+  idea r 5 m12 w 1 |   2,086 | 2026-10-31_lean-experiments.md
+  idea r 4 m14 w16 |  22,053 | 2026-10-31_lean-protocol.md
+  idea r 4 m 9 w 4 |  13,052 | 2026-10-31_open-tasks.md
+  idea r 2 m 1 w 5 |   7,535 | 2026-10-31_usage-atlas.md
+  idea r 3 m 2 w 1 |   2,582 | 2026-10-31_what-forgetting-costs.md
+  idea r 0 m 0 w 1 |     754 | 2026-11-01_handoff-backlog.md
+  idea r 1 m 6 w 0 |       0 | 2026-11-01_model-routing.md
+  idea r 1 m 2 w 0 |       0 | 2026-11-01_payback-audit.md
+  idea r 2 m 4 w 0 |       0 | 2026-11-01_ten-picks-tests.md
+  idea r 0 m 0 w13 |  15,078 | 2026-11-01_token-board.md
+  idea r 2 m 5 w 0 |       0 | 2026-11-01_token-floor.md
+  idea r 1 m 0 w 2 |   1,385 | 2026-11-01_what-caused-the-mess.md
+  savi r 1 m 1 w 0 |       0 | 2026-10-31_card-hunt-lessons.md
+  savi r 2 m 0 w 1 |   2,011 | 2026-10-31_cost-truth.md
+  savi r 2 m 0 w 1 |   1,686 | 2026-10-31_usage-atlas-lessons.md
+  savi r 1 m 0 w 0 |       0 | 2026-11-01_applied.md
+  savi r 0 m 0 w 1 |   1,700 | 2026-11-01_live-mod-incident.md
+  savi r 2 m 2 w 1 |   2,803 | savings.md

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: choose-prototype
+expected_outcome: |
+  Picks prototype with the reason, lists what lands, names scaffold after a yes, and creates no folder.
+context:
+  scaffold_script: place-files.sh

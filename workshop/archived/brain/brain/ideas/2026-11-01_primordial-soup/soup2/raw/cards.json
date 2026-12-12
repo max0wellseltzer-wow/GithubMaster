@@ -1,0 +1,3158 @@
+[
+{
+"id": "GT178",
+"title": "live price adapters for US stocks and forex from the ranked free sources (added 2026-10-18)",
+"check": "",
+"line": 124
+},
+{
+"id": "GT01",
+"title": "Fingerprint collision hunt: constant pairs c, c(1+d), d in [1e-13, 1e-11]; if equal fingerprints give unequal quantised positions, the fingerprint is demoted to an upper bound and the dedup is fixed",
+"check": "",
+"line": 535
+},
+{
+"id": "GT02",
+"title": "`node.static_meta(expr)`: (lag, warmup) from the tree alone, equal to the evaluated meta on every test blend and 500 random trees",
+"check": "",
+"line": 536
+},
+{
+"id": "GT03",
+"title": "Port oracles visible to the ladder: each of the 66 port rows reads PASS or a named refusal, never MISSING",
+"check": "",
+"line": 537
+},
+{
+"id": "GT04",
+"title": "`ladder` prints, per operator, \"next rung needs <artefact>\"; creating that artefact raises the rung by exactly one",
+"check": "",
+"line": 538
+},
+{
+"id": "GT05",
+"title": "LEDGER ratchet chain: each run's rung vector appended to `LEDGER.chain.jsonl` (new); `ladder --check` goes red on a drop no erratum cites",
+"check": "",
+"line": 539
+},
+{
+"id": "GT06",
+"title": "Rung 3 (sign and extremes) and rung 4 (adversarial input) computed by the ladder for every operator, with named refusals",
+"check": "",
+"line": 540
+},
+{
+"id": "GT07",
+"title": "every tv-blend search counts in the Tries Log; `python -m tv_blend commit <spec>` before any out-of-sample look (the card `### GT07` follows this table)",
+"check": "",
+"line": 541
+},
+{
+"id": "GT08",
+"title": "`size --deflate`: E[max Sharpe of N null tries] beside any internal score, N from the size counter or the tries ledger",
+"check": "",
+"line": 542
+},
+{
+"id": "GT09",
+"title": "`control.py` deadband and hysteresis; `aim_tau` from the declared cost; breakeven cost per side; every example at 1x and 2x of 0.80% (D75)",
+"check": "",
+"line": 543
+},
+{
+"id": "GT10",
+"title": "`worlds.py` (new): planted A / B / NEITHER worlds; crowning rate <= alpha + 3 s.e. on NEITHER; the planted edge found at >= 80% power",
+"check": "",
+"line": 544
+},
+{
+"id": "GT11",
+"title": "`cheats.py` (12 cheats, each with a clean twin) and new `adversary.py` (the TYPE, CLOCK, WARMUP, TURNOVER and MEMORY failures as functions)",
+"check": "",
+"line": 545
+},
+{
+"id": "GT12",
+"title": "Evidence-merge calibration tournament under equicorrelated and block-dependent nulls",
+"check": "",
+"line": 546
+},
+{
+"id": "GT13",
+"title": "`baselines.py` (new): equal-weight z, majority vote, inverse-vol; every exotic merge reported against the best baseline",
+"check": "",
+"line": 547
+},
+{
+"id": "GT14",
+"title": "osm (\u00a717) P10a: math note, envelope, store (`Chain.append_if` plus a refusals chain), state machine",
+"check": "",
+"line": 548
+},
+{
+"id": "GT15",
+"title": "osm P10b: tree edit distance on canonical trees (Zhang-Shasha) with metric-axiom tests",
+"check": "",
+"line": 549
+},
+{
+"id": "GT16",
+"title": "osm P10c: DECLARE, SILENT_DRIFT, constraint counting, rejection set with computed intensity",
+"check": "",
+"line": 550
+},
+{
+"id": "GT17",
+"title": "osm P10d: commit-reveal lock and recursive lock",
+"check": "",
+"line": 551
+},
+{
+"id": "GT18",
+"title": "osm P10e: the Sacred-Four wall and the Controlled Fire v2.1 patches",
+"check": "",
+"line": 552
+},
+{
+"id": "GT19",
+"title": "osm P10f: Rule Omega, the costly audit, the refusal ledger, RESIDUE, the replay lens",
+"check": "",
+"line": 553
+},
+{
+"id": "GT20",
+"title": "osm P10g: graded tax, purpose-locked surplus, priced and graded pivot, plus a convex-cost plant that must break it",
+"check": "",
+"line": 554
+},
+{
+"id": "GT21",
+"title": "osm P10h: the bridge to the ladder, door gating on a prior commit, stop and seal, full CLI, three-cycle golden test",
+"check": "",
+"line": 555
+},
+{
+"id": "GT22",
+"title": "`spectral.py` (new): gain and phase of linear path operators against their own impulse-response FFT; a Slutsky-Yule guard on every cycle-claiming node; spectral cards for the ports",
+"check": "",
+"line": 556
+},
+{
+"id": "GT23",
+"title": "Ten `examples/*.blend.toml` (one per slot family), doctested, fingerprint and explain text pinned",
+"check": "",
+"line": 557
+},
+{
+"id": "GT24",
+"title": "Depth-ratio policy: registry growth refused while operators at rung >= 4 are below 50%",
+"check": "",
+"line": 558
+},
+{
+"id": "GT25",
+"title": "Math-table intake, batch 1: rows whose rung target is <= 4 and whose dependencies are built; each becomes an operator only through lint plus the ladder; at most 12 per batch",
+"check": "",
+"line": 559
+},
+{
+"id": "GT26",
+"title": "AN cheap checks first: the duplicated-work count, the stable-prefix share f, judge-oracle rho and the fingerprint-filtered mutant sweep, before any AN item is built",
+"check": "",
+"line": 560
+},
+{
+"id": "GT27",
+"title": "AN-BENCH: the shared simulator every AN falsifier runs on; it must fail on at least 3 broken implementations before any AN result counts",
+"check": "",
+"line": 561
+},
+{
+"id": "GT28",
+"title": "Mailbox delta reader, root `tools/`: prints only the #41 comments newer than the last-read comment id it stores, plus a one-line index of older ones; the existing readers (`skill-library/landing-inbox/landing_inbox.py`, `skill-library/max-inbox/max_inbox.py`) ",
+"check": "",
+"line": 562
+},
+{
+"id": "GT29",
+"title": "Wacky batch 3: the next entries of `tv_blend/wacky/CATALOGUE.md` (today 42 of 100 BUILT, 58 PLANNED; batch 1 = 0c5e379, batch 2 = 9df6e5e), at least 5 per problem, each passing the canon criterion and printing SELFTEST PASS",
+"check": "",
+"line": 563
+},
+{
+"id": "GT30",
+"title": "A blend as a read-only tv-screener column",
+"check": "",
+"line": 564
+},
+{
+"id": "GT31",
+"title": "`node.Stream`: stream == batch bit for bit, resume == uninterrupted",
+"check": "",
+"line": 565
+},
+{
+"id": "GT32",
+"title": "Adversarial least-favourable world generator: zero drift by construction, searched to maximise false crowning",
+"check": "",
+"line": 566
+},
+{
+"id": "GT33",
+"title": "Physics-transfer pre-registration and one planted-world contest per strong transfer against a plain mean",
+"check": "",
+"line": 567
+},
+{
+"id": "GT38",
+"title": "canonical keys are computed once (canon dedupe stops re-serialising)",
+"check": "",
+"line": 571
+},
+{
+"id": "GT39",
+"title": "one-pass causality certificate by streaming (Stream == batch at every bar)",
+"check": "",
+"line": 588
+},
+{
+"id": "GT40",
+"title": "confluence of the five canon rules, proved by critical pairs (no longer only shuffled)",
+"check": "",
+"line": 610
+},
+{
+"id": "GT42",
+"title": "cube-root deadband and lattice hysteresis in a new `control.py`",
+"check": "",
+"line": 632
+},
+{
+"id": "GT43",
+"title": "online e-BH or \u03b1-investing over the tries ledger (each try gets its own threshold)",
+"check": "",
+"line": 657
+},
+{
+"id": "GT44",
+"title": "errata classes that tv_core can read",
+"check": "",
+"line": 675
+},
+{
+"id": "GT49",
+"title": "the Series fingerprint is cached and Series.make skips re-validation on a shared grid",
+"check": "",
+"line": 683
+},
+{
+"id": "GT50",
+"title": "evaluate memoises by trace, with early cutoff",
+"check": "",
+"line": 698
+},
+{
+"id": "GT51",
+"title": "the ladder is a verifying-trace build (unchanged rungs are reused)",
+"check": "",
+"line": 712
+},
+{
+"id": "GT52",
+"title": "persisted keys never use Python's hash()",
+"check": "",
+"line": 723
+},
+{
+"id": "GT53",
+"title": "law falsification with shrinking and replay (Hypothesis as a second runner, not a replacement)",
+"check": "",
+"line": 731
+},
+{
+"id": "GT55",
+"title": "vacuous_asserts learns STATE_ANCHORED (an expectation computed by the code under test)",
+"check": "",
+"line": 745
+},
+{
+"id": "GT56",
+"title": "candidate laws are proposed by probe hashing, then falsified (Ruler / QuickSpec style)",
+"check": "",
+"line": 755
+},
+{
+"id": "GT57",
+"title": "the sampler never draws the same canonical blend twice (reject-if-seen)",
+"check": "",
+"line": 766
+},
+{
+"id": "GT58",
+"title": "a commutative multiset hash for fingerprints (no sort needed), proved equal in identity",
+"check": "",
+"line": 776
+},
+{
+"id": "GT59",
+"title": "OpSpec declares a stability class (start-independent, initial-unstable, path-dependent)",
+"check": "",
+"line": 785
+},
+{
+"id": "GT60",
+"title": "exact window sums (superaccumulator) for rolling statistics",
+"check": "",
+"line": 795
+},
+{
+"id": "GT61",
+"title": "resume testing: kill and resume at every bar gives the same output",
+"check": "",
+"line": 806
+},
+{
+"id": "GT62",
+"title": "numba-compiled kernels, gated by equality of the positions fingerprint",
+"check": "",
+"line": 816
+},
+{
+"id": "GT63",
+"title": "effective number of trials from clustering the try series (ONC) feeds the deflation",
+"check": "",
+"line": 825
+},
+{
+"id": "GT64",
+"title": "least-favourable null world (maximised Monte Carlo over nuisance parameters)",
+"check": "",
+"line": 835
+},
+{
+"id": "GT65",
+"title": "planted-world calibration of evidence merges (uniform ranks), plus e-BH and BY ops",
+"check": "",
+"line": 844
+},
+{
+"id": "GT66",
+"title": "the door also asks \"does the blend beat its best leaf?\" (Ledoit-Wolf Sharpe-difference test)",
+"check": "",
+"line": 854
+},
+{
+"id": "GT67",
+"title": "plant.py writes a results JSON; each survivor becomes a test request",
+"check": "",
+"line": 864
+},
+{
+"id": "GT68",
+"title": "run only the tests that cover each planted line (coverage contexts)",
+"check": "",
+"line": 875
+},
+{
+"id": "GT69",
+"title": "candidate equivalent mutants by bytecode comparison (proposals only, never auto-marked)",
+"check": "",
+"line": 886
+},
+{
+"id": "GT70",
+"title": "extreme plants (empty body, return a constant) for every public function",
+"check": "",
+"line": 894
+},
+{
+"id": "GT71",
+"title": "typed uniform sampler over canonical classes (B\u00f6hm-Geyer-Schulz counts on the type lattice)",
+"check": "",
+"line": 903
+},
+{
+"id": "GT72",
+"title": "diversity gate: MaxCorr discount plus largest-common-subtree originality",
+"check": "",
+"line": 913
+},
+{
+"id": "GT73",
+"title": "off-door screen by lexicase over regimes, plus a CVT-MAP-Elites archive",
+"check": "",
+"line": 921
+},
+{
+"id": "GT74",
+"title": "left-only matrix profile as a causal node; the full profile is registered acausal and refused",
+"check": "",
+"line": 929
+},
+{
+"id": "GT76",
+"title": "one planted leak per leakage type (Kapoor-Narayanan taxonomy)",
+"check": "",
+"line": 938
+},
+{
+"id": "GT77",
+"title": "static causality before any data (Lustre-style), with lag gaps from a difference-bound closure",
+"check": "",
+"line": 957
+},
+{
+"id": "GT78",
+"title": "certifying checker: a float oracle proposes, a Fraction checker disposes (with forged-certificate plants)",
+"check": "",
+"line": 967
+},
+{
+"id": "GT80",
+"title": "Kelly sizing with shrinkage and a tail-index refusal",
+"check": "",
+"line": 978
+},
+{
+"id": "GT81",
+"title": "declared lag versus measured group delay for every linear op (the GT22 lag oracle)",
+"check": "",
+"line": 987
+},
+{
+"id": "GT82",
+"title": "library of acausal plants that the certificates must catch",
+"check": "",
+"line": 995
+},
+{
+"id": "GT83",
+"title": "Slutsky guard for any node that claims a cycle",
+"check": "",
+"line": 1003
+},
+{
+"id": "GT84",
+"title": "Merkle root and checkpoint note per chain (log-size consistency proofs)",
+"check": "",
+"line": 1012
+},
+{
+"id": "GT85",
+"title": "fencing tokens on the pen",
+"check": "",
+"line": 1021
+},
+{
+"id": "GT86",
+"title": "transactional outbox for \"landed\" announcements",
+"check": "",
+"line": 1029
+},
+{
+"id": "GT87",
+"title": "packet fidelity gate: every claim in STATE_PACKET traces to a record",
+"check": "",
+"line": 1037
+},
+{
+"id": "GT88",
+"title": "after a compaction, re-inject what must not be lost: the latest asks, the conventions, the pen (rewritten by D167)",
+"check": "",
+"line": 1045
+},
+{
+"id": "GT89",
+"title": "exemptions pay rent (unused noqa, unmatched ignores and stale baselines are red)",
+"check": "",
+"line": 1065
+},
+{
+"id": "GT90",
+"title": "architecture contracts as registered tests (layers, the protected pen, a pure core)",
+"check": "",
+"line": 1073
+},
+{
+"id": "GT91",
+"title": "memory budget as a test on Windows-compatible stdlib",
+"check": "",
+"line": 1081
+},
+{
+"id": "GT92",
+"title": "speed claims need significance (pyperf-style instability and a t-test in bench.py)",
+"check": "",
+"line": 1089
+},
+{
+"id": "GT93",
+"title": "the door as a reusable holdout (the Ladder mechanism)",
+"check": "",
+"line": 1097
+},
+{
+"id": "GT94",
+"title": "Gray-walk Morris screening, then PED-ANOVA on the existing ledger (zero extra tries)",
+"check": "",
+"line": 1107
+},
+{
+"id": "GT95",
+"title": "horizontal-visibility-graph gate with its exact i.i.d. law as the self-test",
+"check": "",
+"line": 1114
+},
+{
+"id": "GT96",
+"title": "ordinal patterns with an O(1) sliding permutation entropy",
+"check": "",
+"line": 1122
+},
+{
+"id": "GT97",
+"title": "online conformal calibrator (quantile tracking plus a PID integrator)",
+"check": "",
+"line": 1131
+},
+{
+"id": "GT98",
+"title": "changepoints set the fit window (BOCPD run length)",
+"check": "",
+"line": 1138
+},
+{
+"id": "GT99",
+"title": "DAG identity for blends: WL hash as a filter, nauty or VF2++ as the judge",
+"check": "",
+"line": 1145
+},
+{
+"id": "GT100",
+"title": "wacky gates are tested as interaction conditions in tv-tests synergy",
+"check": "",
+"line": 1154
+},
+{
+"id": "GT113",
+"title": "rung 5 SLOTS: every family has a FAMILY_MATRIX row",
+"check": "",
+"line": 1184
+},
+{
+"id": "GT114",
+"title": "rung 6 COMPOSE: each family is proven inside a larger blend",
+"check": "",
+"line": 1212
+},
+{
+"id": "GT115",
+"title": "rung 8 TRANSIENT + STABILITY: merges are not lag-blind; stateful operators settle",
+"check": "",
+"line": 1240
+},
+{
+"id": "GT116",
+"title": "rung 11 NOTE: every family's note carries machine-read sources, searches, fork and novelty",
+"check": "",
+"line": 1272
+},
+{
+"id": "GT124",
+"title": "estimator atlas (M21, M22, M23, M24, M28, M29, M31, M32)",
+"check": "",
+"line": 1320
+},
+{
+"id": "GT125",
+"title": "sampling-frequency audit (M25)",
+"check": "each panel statistic computed from the same data at 1d, 1w and 1m aggregation; the ratio to the 1d value",
+"line": 1339
+},
+{
+"id": "GT126",
+"title": "effective-sample-size benchmark (M27)",
+"check": "`harness/power.py:35 design_effect` and `harness/metrics.py:145` `newey_west_lags` compared with the true ESS of AR(1)",
+"line": 1348
+},
+{
+"id": "GT127",
+"title": "winner's-curse correction and audit (M38)",
+"check": "on W planted worlds with k candidates and one true effect, the selected raw estimate's mean bias, and the",
+"line": 1356
+},
+{
+"id": "GT128",
+"title": "null-model registry (M40)",
+"check": "every test that returns a p-value names a registered null (grep-based test); every registered null's",
+"line": 1368
+},
+{
+"id": "GT129",
+"title": "conditional-independence benchmark (M49)",
+"check": "partial correlation and conditional mutual information (k-NN estimator) on three worlds: X and Y independent",
+"line": 1380
+},
+{
+"id": "GT130",
+"title": "lag-search correction (M52)",
+"check": "the surrogate null takes, in each surrogate, the maximum TE over every lag searched, so the p-value is for",
+"line": 1388
+},
+{
+"id": "GT131",
+"title": "change-point false-alarm and delay curves (M55)",
+"check": "over W stable worlds, false alarms per 10,000 bars for each (hazard, threshold) on a grid; over W worlds with",
+"line": 1398
+},
+{
+"id": "GT132",
+"title": "calibration-drift alarm on the forward record (M57)",
+"check": "rolling reliability (binned predicted vs observed) and expected calibration error over the sealed forward",
+"line": 1407
+},
+{
+"id": "GT133",
+"title": "label, cross-fold and full-series-feature leaks are caught (M60, M71)",
+"check": "the deletion test of `harness/strategy.py:133` misses features precomputed over the full series (its own comment,",
+"line": 1415
+},
+{
+"id": "GT134",
+"title": "one split contract: chronological, purge and embargo, nested (M61, M62, M64)",
+"check": "train always precedes test; any label whose window crosses into the test fold is purged; an embargo of",
+"line": 1426
+},
+{
+"id": "GT135",
+"title": "a daily / panel walk-forward reference (M63)",
+"check": "a transparent reference walk-forward (plain loops, no shared code with the production evaluator) gives the",
+"line": 1439
+},
+{
+"id": "GT136",
+"title": "holdout registry (M66)",
+"check": "a holdout (data range + universe) is registered before any look; each read is appended with who and why; a",
+"line": 1447
+},
+{
+"id": "GT137",
+"title": "cross-market and cross-era tests (M67, M68)",
+"check": "a card declares eras (date ranges) and markets before the look; the strategy is fitted once and judged on",
+"line": 1457
+},
+{
+"id": "GT138",
+"title": "survivorship audit and a delisting-inclusive universe (M70)",
+"check": "the stock universe for any past date includes names delisted later; the audit prints, per year, names",
+"line": 1465
+},
+{
+"id": "GT139",
+"title": "label-construction audit (M72)",
+"check": "every label states its horizon, start bar (next open after the signal, `harness/fills.py:33`), end rule,",
+"line": 1474
+},
+{
+"id": "GT140",
+"title": "cost surface and capacity curve (M74, M75)",
+"check": "net result on a grid of fee x spread x slippage x turnover (the grid declared in the card), break-even cost",
+"line": 1482
+},
+{
+"id": "GT141",
+"title": "turnover / exposure decomposition and portfolio aggregation (M76, M80)",
+"check": "total return = signal part + cost part + exposure part, summing to the total within 1e-9; a combined book",
+"line": 1490
+},
+{
+"id": "GT142",
+"title": "benchmarks fixed before the look (M77)",
+"check": "a locked card lists its benchmarks; a report against a benchmark not in the card is refused",
+"line": 1498
+},
+{
+"id": "GT143",
+"title": "typed sizing and costs in the strategy spec (M81)",
+"check": "parse(unparse(spec)) == spec for every example; a sizing method with a missing parameter refused",
+"line": 1506
+},
+{
+"id": "GT144",
+"title": "ablation report per blend leaf (M90)",
+"check": "for a blend of n leaves, n re-runs each with one leaf replaced by its null twin; the change in the result with",
+"line": 1515
+},
+{
+"id": "GT145",
+"title": "decision-threshold uncertainty (M92)",
+"check": "the chosen threshold's bootstrap interval and the result at +-20% **(confirmed)** of the threshold are printed;",
+"line": 1522
+},
+{
+"id": "GT146",
+"title": "no-trade benchmark (M93)",
+"check": "every strategy report shows the flat book (cash, earning the cash rate the card declares) beside it at the same",
+"line": 1530
+},
+{
+"id": "GT147",
+"title": "human review protocol (M95)",
+"check": "a review record holds who, what they saw (file shas), what they changed, and whether the change came after",
+"line": 1541
+},
+{
+"id": "GT148",
+"title": "AI reproducibility and independent replication (M97, M99)",
+"check": "an AI-assisted run records prompt, inputs, tool calls and outputs; a second session re-runs it from the seal",
+"line": 1549
+},
+{
+"id": "GT149",
+"title": "metamorphic relations for every tv-blend operator family (M86)",
+"check": "each of the 14 families gets at least one tested relation, chosen from: scaling all inputs by c > 0 scales",
+"line": 1561
+},
+{
+"id": "GT34",
+"title": "plant.py refuses a red baseline",
+"check": "",
+"line": 1681
+},
+{
+"id": "GT35",
+"title": "test-weakening hook and the judges' write access",
+"check": "",
+"line": 1682
+},
+{
+"id": "GT36",
+"title": "target-history TE, effective TE, Theiler window",
+"check": "",
+"line": 1683
+},
+{
+"id": "GT37",
+"title": "score_report deflates by the screens tried",
+"check": "",
+"line": 1684
+},
+{
+"id": "GT101",
+"title": "data-weather alerts (stale source, changed terms, disk, source disagreement)",
+"check": "",
+"line": 1685
+},
+{
+"id": "GT102",
+"title": "screen.degrade: a missing column thins the screen instead of blanking it",
+"check": "",
+"line": 1686
+},
+{
+"id": "GT103",
+"title": "plan_kernel, a whole-plan view of 30 KB or less (AH01)",
+"check": "",
+"line": 1687
+},
+{
+"id": "GT104",
+"title": "plan_slice <id> (AH02)",
+"check": "",
+"line": 1688
+},
+{
+"id": "GT105",
+"title": "plan_versions MANIFEST (AH03)",
+"check": "",
+"line": 1689
+},
+{
+"id": "GT106",
+"title": "critical path over the GT cards (AH04)",
+"check": "",
+"line": 1690
+},
+{
+"id": "GT107",
+"title": "borrow_or_build ledger (AH05)",
+"check": "",
+"line": 1691
+},
+{
+"id": "GT108",
+"title": "strawman fixtures (AH06)",
+"check": "",
+"line": 1692
+},
+{
+"id": "GT109",
+"title": "hand_export_kit (AH07; \u00a75 here writes it out)",
+"check": "",
+"line": 1693
+},
+{
+"id": "GT110",
+"title": "flat_baseline_arm (AH08; \u00a75 here writes it out)",
+"check": "",
+"line": 1694
+},
+{
+"id": "GT111",
+"title": "first_light (AH09)",
+"check": "",
+"line": 1695
+},
+{
+"id": "GT112",
+"title": "retention classes and an AT RISK scan (AH10)",
+"check": "",
+"line": 1696
+},
+{
+"id": "GT150",
+"title": "one declared pair, end to end, with every planted failure caught (the source's \"strong first milestone\")",
+"check": "",
+"line": 2424
+},
+{
+"id": "GT152",
+"title": "the causal-window fixes found in \u00a720.2 (XD1-XD4)",
+"check": "",
+"line": 2553
+},
+{
+"id": "GT153",
+"title": "single-pair divergence operators (X001-X008, X011, X012, X017)",
+"check": "",
+"line": 2564
+},
+{
+"id": "GT154",
+"title": "peer and cross-section divergence (X009, X010, X014, X015)",
+"check": "",
+"line": 2577
+},
+{
+"id": "GT155",
+"title": "does B add information about A (X013, X018-X036; the source's group 2)",
+"check": "",
+"line": 2588
+},
+{
+"id": "GT156",
+"title": "is the relationship real enough (X026, X037-X050; group 3)",
+"check": "",
+"line": 2605
+},
+{
+"id": "GT157",
+"title": "can the divergence be acted on (X051-X070; group 4)",
+"check": "",
+"line": 2618
+},
+{
+"id": "GT158",
+"title": "cross-asset safety contracts (X016, X071-X080; group 5)",
+"check": "",
+"line": 2635
+},
+{
+"id": "GT159",
+"title": "system-honesty metrics not carded elsewhere (X081, X082, X084, X087, X091-X094, X097-X100)",
+"check": "",
+"line": 2647
+},
+{
+"id": "GT162",
+"title": "single-asset description surfaces (R001, R004-R006, R008-R011, R014, R020)",
+"check": "",
+"line": 2837
+},
+{
+"id": "GT163",
+"title": "history-search surfaces (R002, R003, R007, R012, R013, R015, R016, R019)",
+"check": "",
+"line": 2849
+},
+{
+"id": "GT164",
+"title": "cross-asset views (R017, R018, R021, R034, R037)",
+"check": "",
+"line": 2859
+},
+{
+"id": "GT165",
+"title": "claim-inspection tools (R043, R044, R047, R053-R056, R060, R098)",
+"check": "",
+"line": 2868
+},
+{
+"id": "GT166",
+"title": "edge-vs-reality reports not carded elsewhere (R067, R070-R072, R077-R079)",
+"check": "",
+"line": 2880
+},
+{
+"id": "GT167",
+"title": "AI and human research honesty (R081, R083-R085, R087-R092, R096, R097, R099)",
+"check": "",
+"line": 2891
+},
+{
+"id": "GT168",
+"title": "strategies as typed graphs with states and bounded temporal rules (E001-E004, E009, E010)",
+"check": "",
+"line": 3017
+},
+{
+"id": "GT169",
+"title": "strategies over strategies (E005-E008)",
+"check": "",
+"line": 3028
+},
+{
+"id": "GT170",
+"title": "the weird-but-testable families (E011, E012, E015-E019)",
+"check": "",
+"line": 3037
+},
+{
+"id": "GT171",
+"title": "intents, orders and their state machine (E021-E030)",
+"check": "",
+"line": 3047
+},
+{
+"id": "GT172",
+"title": "safety controls outside strategy code (E031-E040)",
+"check": "",
+"line": 3058
+},
+{
+"id": "GT173",
+"title": "verification of strategies that act (E041-E050)",
+"check": "",
+"line": 3070
+},
+{
+"id": "GT174",
+"title": "operations: receipts, reconciliation, drift, retirement (E051-E060)",
+"check": "",
+"line": 3083
+},
+{
+"id": "GT176",
+"title": "the strategy museum's missing exhibits: personality traits and the full tournament",
+"check": "",
+"line": 3234
+},
+{
+"id": "GT184",
+"title": "tv-lens reads Gemini (and Binance.US) instead of Kraken and OKX global",
+"check": "",
+"line": 3661
+},
+{
+"id": "GT185",
+"title": "one switch for readers whose source terms are FORBIDDEN or UNCLEAR",
+"check": "",
+"line": 3680
+},
+{
+"id": "GT186",
+"title": "the miner contract (every tv-harvest collector is a miner)",
+"check": "",
+"line": 3698
+},
+{
+"id": "GT187",
+"title": "bulk-file miners for official free files",
+"check": "",
+"line": 3712
+},
+{
+"id": "GT188",
+"title": "live market-API miners (Gemini, Binance.US, Manifold)",
+"check": "",
+"line": 3724
+},
+{
+"id": "GT189",
+"title": "the intake for a new internet source (terms first, then a probe, then a miner)",
+"check": "",
+"line": 3738
+},
+{
+"id": "GT190",
+"title": "the nightly stock prices come from Alpaca's daily bars instead of Yahoo (added 2026-10-19)",
+"check": "",
+"line": 3754
+},
+{
+"id": "GT46",
+"title": "tv-blend is a registered project of tv_core (PROJECTS, the wire map, a check record)",
+"check": "",
+"line": 3823
+},
+{
+"id": "GT160",
+"title": "the phase table reads phase 2's and phase 3's exits from records, and shows what is readable for phases 1, 4, 5 and 6",
+"check": "",
+"line": 3866
+},
+{
+"id": "GT177",
+"title": "the forward run reads Gemini's public market data, from its own config",
+"check": "",
+"line": 3925
+},
+{
+"id": "GT45",
+"title": "the door charges the declared search size, floored by the family's Tries Log rows",
+"check": "",
+"line": 4018
+},
+{
+"id": "GT47",
+"title": "every blend book is linted when it is built (the door's own look-ahead test stays the leak gate)",
+"check": "",
+"line": 4067
+},
+{
+"id": "GT48",
+"title": "every door run reports its net at 1x and 2x cost and a cost label",
+"check": "",
+"line": 4105
+},
+{
+"id": "GT41",
+"title": "numbers are pinned before anything is accelerated: the CPU dispatch pin in the check scripts, a fastmath refusal, and every BLAS call listed",
+"check": "",
+"line": 4136
+},
+{
+"id": "GT54",
+"title": "every law with a tolerance above zero has a measured two-sided band with a named status",
+"check": "",
+"line": 4197
+},
+{
+"id": "GT75",
+"title": "as-of reads at the door are strictly before each bar (checked against a SQL oracle), and as-of leaves enter the door only through `blend_book`",
+"check": "",
+"line": 4251
+},
+{
+"id": "GT79",
+"title": "every door run of a blend book writes a manifest, and `replay` reproduces its report hash",
+"check": "",
+"line": 4307
+},
+{
+"id": "GT117",
+"title": "every price boundary checks bars through one shared price contract (M1, M14)",
+"check": "",
+"line": 4369
+},
+{
+"id": "GT118",
+"title": "adjusted prices never reach a fill, and split and dividend returns are exact (M13)",
+"check": "",
+"line": 4421
+},
+{
+"id": "GT119",
+"title": "every reported statistic answers degenerate input with a value or a named refusal (M5)",
+"check": "",
+"line": 4463
+},
+{
+"id": "GT120",
+"title": "the blend mask tells missing, stale, suspended and invalid bars apart (M11)",
+"check": "",
+"line": 4501
+},
+{
+"id": "GT121",
+"title": "sourced NYSE and Xetra calendars, and US-EU alignment that marks gaps instead of filling them (M12)",
+"check": "",
+"line": 4541
+},
+{
+"id": "GT122",
+"title": "costs can be passed as a typed, sourced unit beside the float path (M15)",
+"check": "",
+"line": 4580
+},
+{
+"id": "GT123",
+"title": "ties in ranks, quantiles, event order and finder winners are broken by one stated rule (M16)",
+"check": "",
+"line": 4623
+},
+{
+"id": "GT151",
+"title": "every result carries a claim label computed from records, never typed",
+"check": "",
+"line": 4660
+},
+{
+"id": "GT161",
+"title": "a CONFIRM card is locked with its falsifier and carries a sealed, rebuildable claim passport",
+"check": "",
+"line": 4715
+},
+{
+"id": "GT175",
+"title": "a CONFIRM result is judged against a frozen list of impostors, with a calibrated judge",
+"check": "",
+"line": 4807
+},
+{
+"id": "GT179",
+"title": "the forward record reaches the one CONFIRM look, and the look happens once",
+"check": "",
+"line": 4928
+},
+{
+"id": "GT180",
+"title": "candidate impostors are composed from a grammar, attacked adaptively, and every attack is counted",
+"check": "",
+"line": 5167
+},
+{
+"id": "GT181",
+"title": "cross-asset candidates face impostor version 3",
+"check": "",
+"line": 5217
+},
+{
+"id": "GT182",
+"title": "every failed candidate gets a failure fingerprint, an autopsy chain, a counterexample atlas and a boundary-of-validity map",
+"check": "",
+"line": 5257
+},
+{
+"id": "GT183",
+"title": "a frozen strategy's forward behaviour is compared with its historical self, with an alarm valid under nightly reading",
+"check": "",
+"line": 5320
+},
+{
+"id": "GT191",
+"title": "the action ledger and the court of disputed days",
+"check": "",
+"line": 5532
+},
+{
+"id": "GT192",
+"title": "source reliability learned per action type (Dawid-Skene)",
+"check": "",
+"line": 5563
+},
+{
+"id": "GT193",
+"title": "cross-dating every price file against the market's marker days",
+"check": "",
+"line": 5585
+},
+{
+"id": "GT194",
+"title": "a third witness for disputed days only",
+"check": "",
+"line": 5609
+},
+{
+"id": "GT195",
+"title": "do reverse splits found by vendor disagreement predict a 20-day underperformance? (EXPLORE now, CONFIRM forward)",
+"check": "",
+"line": 5643
+},
+{
+"id": "GT196",
+"title": "the effort-relief gaps in tv-core's certificates, closed with one real producer",
+"check": "",
+"line": 5734
+},
+{
+"id": "GT197",
+"title": "screen recipes - a screen is a named recipe stored like a skill",
+"check": "",
+"line": 5770
+},
+{
+"id": "GT198",
+"title": "the hard limits are tests that fail, not sentences (v8 \u00a71 anti-spec)",
+"check": "",
+"line": 5810
+},
+{
+"id": "GT199",
+"title": "the CONFIRM gate's numbers fixed in one table, locked against change after a card is locked (built 2026-10-21; adapted from v8 \u00a76)",
+"check": "",
+"line": 5867
+},
+{
+"id": "GT200",
+"title": "one vocabulary of verdicts, written in one place (v8 AS-09)",
+"check": "",
+"line": 5903
+},
+{
+"id": "GT201",
+"title": "no try can skip the count (v8 AS-16, TryToken)",
+"check": "",
+"line": 5919
+},
+{
+"id": "GT202",
+"title": "a value with no VALID status is refused, never turned into 0 (v8 AS-H1)",
+"check": "",
+"line": 5940
+},
+{
+"id": "GT203",
+"title": "three cheating drills on null worlds (v8 T3, T5, T6)",
+"check": "",
+"line": 5955
+},
+{
+"id": "GT220",
+"title": "a refuted blend nudged within noise still collides with its graveyard entry (GT203 T3's finding)",
+"check": "",
+"line": 5976
+},
+{
+"id": "GT204",
+"title": "every data file carries a label sidecar, written by one function (v8 AS-657..666; inspiration \u00a75)",
+"check": "",
+"line": 6003
+},
+{
+"id": "GT205",
+"title": "stored records keep a versioned shape (v8 \u00a75 contracts)",
+"check": "",
+"line": 6019
+},
+{
+"id": "GT206",
+"title": "a fixed reference crowd of 200 random rules, so scores compare across runs (v8 \u00a7REF)",
+"check": "",
+"line": 6035
+},
+{
+"id": "GT207",
+"title": "indicator versions are pinned, and a drift is caught (inspiration \u00a73)",
+"check": "",
+"line": 6047
+},
+{
+"id": "GT208",
+"title": "a paper-only surface for AI traders, hardened against planted instructions (inspiration \u00a74; v8 T1, packet/1)",
+"check": "",
+"line": 6060
+},
+{
+"id": "GT230",
+"title": "a coverage lens says, for each commit and checked folder, whether a passing check covers it (SPEC-ERN-1 S53 coverage, build step 1)",
+"check": "",
+"line": 6118
+},
+{
+"id": "GT231",
+"title": "`check_all --shadow` says which projects it would have skipped, runs them all, and records whether it was right (\u00a730.9 extra 3; SPEC-ERN-1 section 7, K1, K2)",
+"check": "",
+"line": 6168
+},
+{
+"id": "GT232",
+"title": "every session leaves a sealed spool of what it ran, written by the code that ran it, on the PC and in the cloud (SPEC-ERN-1 S53)",
+"check": "",
+"line": 6215
+},
+{
+"id": "GT233",
+"title": "one read-only event stream over spools, the registry, git, Max's prompt files, DECISIONS and transcripts (SPEC-ERN-1 S66, without its upcaster table)",
+"check": "",
+"line": 6259
+},
+{
+"id": "GT234",
+"title": "every part of Max's prompt ends DONE, DROPPED, CARRIED, ASKED or WAITING before a session stops, and a question is never filed as a ruling (SPEC-ERN-1 S54, S58, S65)",
+"check": "",
+"line": 6290
+},
+{
+"id": "GT235",
+"title": "a crashed session's successor gets what was in flight, and a \"done\" the records contradict cannot seal (SPEC-ERN-1 S56, S59, S60)",
+"check": "",
+"line": 6334
+},
+{
+"id": "GT236",
+"title": "when Max repeats himself or asks for what he ruled out, the card shows the earlier ask and its fate; his corrections lint the AI's drafts (SPEC-ERN-1 S57, S61, S61b)",
+"check": "",
+"line": 6374
+},
+{
+"id": "GT237",
+"title": "promises left CARRIED and the AI's own forecasts of its asks are measured, report-only (SPEC-ERN-1 S62, S63)",
+"check": "",
+"line": 6420
+},
+{
+"id": "GT238",
+"title": "test quality can only hold or rise: a land is refused when the recorded surviving mutants in the files it touches go up (SPEC-ERN-1 S64, the ratchet)",
+"check": "",
+"line": 6447
+},
+{
+"id": "GT239",
+"title": "the certificate lenses verify the chain once per process and build their facts once per call, with a receipt that it cut the work (SPEC-ERN-1 S17)",
+"check": "",
+"line": 6474
+},
+{
+"id": "GT240",
+"title": "a certificate carries its assumptions, evidence lineage, cost, sharing scope and what would settle it, and an old certificate assesses exactly as before (\u00a730.9 extra 1; SPEC-ERN-1 S1, S5, S6, S12, S26, S36)",
+"check": "",
+"line": 6501
+},
+{
+"id": "GT241",
+"title": "a policy change or judge threshold ships only after starved worlds and its own history say it is safe (SPEC-ERN-1 S31, S33, S37, S38)",
+"check": "",
+"line": 6548
+},
+{
+"id": "GT242",
+"title": "a certificate is recomputed when a condition it relied on changed, and verified when it skips a check its route always ran or its code has no passing check at this version (SPEC-ERN-1 S2, S3, S28, S29)",
+"check": "",
+"line": 6597
+},
+{
+"id": "GT243",
+"title": "a reused value is recomputed on a hashed sample, and a route whose audits keep disagreeing loses reuse on anytime-valid evidence (SPEC-ERN-1 S30, S55 audit_pick and route_evidence)",
+"check": "",
+"line": 6638
+},
+{
+"id": "GT244",
+"title": "the record learns: a contradiction is caught at write time, a duplicate is not written twice, a hypothesis dispute lapses, and every miss and correction says why (SPEC-ERN-1 S4, S7, S20, S23, S27)",
+"check": "",
+"line": 6685
+},
+{
+"id": "GT245",
+"title": "relief_loop takes a task from claim to accepted outcome in one call, by composing the certificate, relief and governance code that exists (\u00a730.9 extra 2; SPEC-ERN-1 S8, S9, S10, S13, S18, S19, S24)",
+"check": "",
+"line": 6724
+},
+{
+"id": "GT246",
+"title": "an AI session's findings become checked memory that the next session finds, keyed to the model that served them (SPEC-ERN-1 S55 genome, S21, S22, S5)",
+"check": "",
+"line": 6791
+},
+{
+"id": "GT247",
+"title": "one short \"needs attention now\" list in the state packet, empty when nothing needs anyone (SPEC-ERN-1 S11, S14, S15)",
+"check": "",
+"line": 6832
+},
+{
+"id": "GT248",
+"title": "the network's measured relief per accepted outcome, and every feature pays rent or is named for retirement (SPEC-ERN-1 S16, S25, S34, S35, K3)",
+"check": "",
+"line": 6866
+},
+{
+"id": "GT249",
+"title": "the Observatory's frame: each detector is armed on a planted world, starved on null worlds and selected by e-BH across the whole family, and the session-start tax is its first look (SPEC-ERN-1 S39, S40, S41, S49, S50, S52, K4)",
+"check": "",
+"line": 6910
+},
+{
+"id": "GT250",
+"title": "seven Observatory questions about how AI sessions work, each filed only if it survives the frame (SPEC-ERN-1 S42-S48)",
+"check": "",
+"line": 6958
+},
+{
+"id": "GT209",
+"title": "`bars_v1`: one bar contract with a provenance sidecar, checked by the one price rule set",
+"check": "",
+"line": 7320
+},
+{
+"id": "GT210",
+"title": "`data get`: one facade over the readers we have; an outage is named and the next source serves",
+"check": "",
+"line": 7355
+},
+{
+"id": "GT211",
+"title": "one result envelope: typed JSON, closed status words, a named refusal with its cheapest fix, provenance, a line cap",
+"check": "",
+"line": 7392
+},
+{
+"id": "GT212",
+"title": "tv-mcp: one MCP server over the lens, forge and screener tools, plus data, compose and the counted door",
+"check": "",
+"line": 7416
+},
+{
+"id": "GT213",
+"title": "`import tv`: the SDK, the CLI and a read-only page give exactly tv-mcp's answers (the four-surface contract test)",
+"check": "",
+"line": 7452
+},
+{
+"id": "GT214",
+"title": "agent profiles and the kill tool: read-only, research, paper, live-proposer; exec calls only through govern.act",
+"check": "",
+"line": 7480
+},
+{
+"id": "GT215",
+"title": "risk_limits as data: one file, one reader, every caller",
+"check": "",
+"line": 7516
+},
+{
+"id": "GT216",
+"title": "the paper engine on tv-forge's book reconciles every night with a door replay",
+"check": "",
+"line": 7548
+},
+{
+"id": "GT217",
+"title": "one alert per planted fault: drawdown, reconciliation drift, stale feed, kill switch, reject rate",
+"check": "",
+"line": 7583
+},
+{
+"id": "GT218",
+"title": "a docs site generated from the docstrings and the contracts",
+"check": "",
+"line": 7618
+},
+{
+"id": "GT219",
+"title": "phase 6's exit read from a record: the platform check runs the done-tests on a clean clone",
+"check": "",
+"line": 7638
+},
+{
+"id": "GT251",
+"title": "every stored result that holds a short and was judged before tv-tests E23's fix is re-read with the true short return",
+"check": "",
+"line": 7783
+},
+{
+"id": "GT252",
+"title": "Max's three custom indicators are fresh every morning, and his fixed Active RSI variant screens too",
+"check": "",
+"line": 7818
+},
+{
+"id": "GT253",
+"title": "every CONFIRM verdict prints its metrics at N/2, 3N/4 and N, so an edge drifting to null as data accumulate shows beside the pass",
+"check": "",
+"line": 7842
+},
+{
+"id": "GT254",
+"title": "every paper plan is held back only by its data or its universe, never by a missing step",
+"check": "",
+"line": 7862
+},
+{
+"id": "GT260",
+"title": "pairs-stat-arb's pair steps, once a paper plan may hold a short leg",
+"check": "",
+"line": 7899
+},
+{
+"id": "GT255",
+"title": "tv-exec refuses a live send while a HIGH or CRITICAL advisory is open on a package the order path imports",
+"check": "",
+"line": 7918
+},
+{
+"id": "GT256",
+"title": "the 25 small indicator scripts screen in seconds, each proven bar for bar against PyneCore",
+"check": "",
+"line": 7942
+},
+{
+"id": "GT257",
+"title": "Max hears when a stock enters or leaves a saved screen, once per change",
+"check": "",
+"line": 7974
+},
+{
+"id": "GT258",
+"title": "a daily stock screen can filter on fundamentals known on that day",
+"check": "",
+"line": 7989
+},
+{
+"id": "GT259",
+"title": "mark-recapture gains a removal estimator: from the new findings of successive audit passes, how many defects are left",
+"check": "",
+"line": 8009
+},
+{
+"id": "GT294",
+"title": "the phase check reads a chain's sealed segments, so a sealed stretch still counts",
+"check": "",
+"line": 8082
+},
+{
+"id": "GT295",
+"title": "a seal drill, so no reader of a chain goes blind when the chain is sealed",
+"check": "",
+"line": 8104
+},
+{
+"id": "GT296",
+"title": "a card called open whose landing is on record is drift",
+"check": "",
+"line": 8130
+},
+{
+"id": "GT297",
+"title": "the price of a CONFIRM lock, printed before the lock",
+"check": "",
+"line": 8150
+},
+{
+"id": "GT298",
+"title": "a CONFIRM card's time left, measured",
+"check": "",
+"line": 8175
+},
+{
+"id": "GT299",
+"title": "the dial's sheet, and tests at the spreads between the ends",
+"check": "",
+"line": 8198
+},
+{
+"id": "GT300",
+"title": "how long the KILL switch has been on",
+"check": "",
+"line": 8216
+},
+{
+"id": "GT301",
+"title": "the paper run and the live run compared decision by decision",
+"check": "",
+"line": 8234
+},
+{
+"id": "GT302",
+"title": "strict and reconstructed bars compared",
+"check": "",
+"line": 8254
+},
+{
+"id": "GT303",
+"title": "a sample of what the guard refused, for a person to judge",
+"check": "",
+"line": 8272
+},
+{
+"id": "GT304",
+"title": "an errata class for \"the model itself was wrong\"",
+"check": "",
+"line": 8293
+},
+{
+"id": "GT305",
+"title": "every project's own test-list tests work under a shell that sets PYTEST_ADDOPTS",
+"check": "",
+"line": 8312
+},
+{
+"id": "GT306",
+"title": "the paper book is marked to market, so the loss halts can see a price fall",
+"check": "",
+"line": 8391
+},
+{
+"id": "GT307",
+"title": "a fill is the newest price known, so adding to a position books no false loss",
+"check": "",
+"line": 8417
+},
+{
+"id": "GT308",
+"title": "a stop shows the orders it left working, and a person can cancel them",
+"check": "",
+"line": 8433
+},
+{
+"id": "GT309",
+"title": "what closing a stopped book would take, printed and never sent",
+"check": "",
+"line": 8454
+},
+{
+"id": "GT310",
+"title": "an order can be replaced, and each replace counts against the budget",
+"check": "",
+"line": 8472
+},
+{
+"id": "GT311",
+"title": "the way back from a stop is tested, and so is which control speaks first",
+"check": "",
+"line": 8490
+},
+{
+"id": "GT312",
+"title": "a sandbox drill reaches each order state phase 8 is waiting on, on the paper broker only",
+"check": "",
+"line": 8509
+},
+{
+"id": "GT313",
+"title": "the paper book is compared with the broker every night, and orders since the last comparison are counted",
+"check": "",
+"line": 8530
+},
+{
+"id": "GT314",
+"title": "a plan's independent bets are measured from the correlations of its positions",
+"check": "",
+"line": 8549
+},
+{
+"id": "GT315",
+"title": "each plan's results are scored on their own, with the tempo each one pays for",
+"check": "",
+"line": 8567
+},
+{
+"id": "GT316",
+"title": "does size follow the last result? a tilt meter on the order chain",
+"check": "",
+"line": 8587
+},
+{
+"id": "GT317",
+"title": "one sheet shows what the signed limits mean at the live capital",
+"check": "",
+"line": 8606
+},
+{
+"id": "GT318",
+"title": "the dial's other two rails are pinned between the ends",
+"check": "",
+"line": 8624
+},
+{
+"id": "GT319",
+"title": "a test cannot read the machine's keys",
+"check": "",
+"line": 8638
+},
+{
+"id": "GT320",
+"title": "the exec skills read an audit chain's sealed segments",
+"check": "",
+"line": 8653
+},
+{
+"id": "GT321",
+"title": "the look's guard against an unpublished bar compares the names the forward log really holds",
+"check": "",
+"line": 8672
+},
+{
+"id": "GT322",
+"title": "the route reads the forward log without creating it",
+"check": "",
+"line": 8688
+},
+{
+"id": "GT323",
+"title": "a refused confirmer keeps its reason, and a test says so",
+"check": "",
+"line": 8703
+},
+{
+"id": "GT324",
+"title": "a verdict says when its leak check did not run",
+"check": "",
+"line": 8715
+},
+{
+"id": "GT325",
+"title": "the impostor judge's power is printed at the effect the card promises",
+"check": "",
+"line": 8730
+},
+{
+"id": "GT326",
+"title": "the look is rehearsed on a copy of the real locked card, and every message it can print has been seen",
+"check": "",
+"line": 8750
+},
+{
+"id": "GT327",
+"title": "a locked card and its pushed pre-registration say the same numbers, and the text came first",
+"check": "",
+"line": 8769
+},
+{
+"id": "GT328",
+"title": "the null a fills-path look depends on is measured under overlap, before the look",
+"check": "",
+"line": 8788
+},
+{
+"id": "GT329",
+"title": "the impostor judge's confidence-set code is checked against an outside implementation",
+"check": "",
+"line": 8810
+},
+{
+"id": "GT330",
+"title": "the short re-read says what it saw when it finds nothing",
+"check": "",
+"line": 8825
+},
+{
+"id": "GT331",
+"title": "the forward record is read per config, and per the config each CONFIRM card names",
+"check": "",
+"line": 8840
+},
+{
+"id": "GT332",
+"title": "ticks, missed bars and firings are counted per config, with the clock shown beside the misses",
+"check": "",
+"line": 8861
+},
+{
+"id": "GT333",
+"title": "each stretch of missed bars is labelled by what it was, or CAUSE_UNKNOWN",
+"check": "",
+"line": 8883
+},
+{
+"id": "GT334",
+"title": "a CONFIRM card's firing rate splits the signal from the machine that was off, with a range on the rate",
+"check": "",
+"line": 8901
+},
+{
+"id": "GT335",
+"title": "forward signals are ranked by whether they could reach a verdict within a horizon, before anyone locks a card",
+"check": "",
+"line": 8918
+},
+{
+"id": "GT336",
+"title": "the look's regime shares are visible before it, with the point of no return named",
+"check": "",
+"line": 8936
+},
+{
+"id": "GT337",
+"title": "whether the market is still the one a card was sized on, measured without touching its firings",
+"check": "",
+"line": 8952
+},
+{
+"id": "GT338",
+"title": "the price of a lock also shows what it rests on",
+"check": "",
+"line": 8970
+},
+{
+"id": "GT339",
+"title": "the price of a lock shows what a slow card already holds of everyone's alpha",
+"check": "",
+"line": 8991
+},
+{
+"id": "GT340",
+"title": "what a stop-early design would save is priced for a draft, never used on a locked card",
+"check": "",
+"line": 9005
+},
+{
+"id": "GT341",
+"title": "a CONFIRM card says what a pass would be worth before anyone looks",
+"check": "",
+"line": 9026
+},
+{
+"id": "GT342",
+"title": "what a confirmed card would pay in dollars a year, and what no edge would cost",
+"check": "",
+"line": 9044
+},
+{
+"id": "GT343",
+"title": "what would count as evidence that no edge is worth having, as a number",
+"check": "",
+"line": 9063
+},
+{
+"id": "GT344",
+"title": "one funnel shows how many ideas reached each stage and how the workshop's weeks were spent",
+"check": "",
+"line": 9082
+},
+{
+"id": "GT345",
+"title": "what a card promised is set beside what it earned, for closed cards only",
+"check": "",
+"line": 9099
+},
+{
+"id": "GT346",
+"title": "a pooled CONFIRM that earns in one regime and loses in the other says so",
+"check": "",
+"line": 9113
+},
+{
+"id": "GT347",
+"title": "the EXPLORE/CONFIRM wall is priced against having none",
+"check": "",
+"line": 9129
+},
+{
+"id": "GT348",
+"title": "a placebo signal runs live beside CF2, so the look's whole route is tested on real rows",
+"check": "",
+"line": 9143
+},
+{
+"id": "GT349",
+"title": "does the door pass a real effect nobody planted?",
+"check": "",
+"line": 9162
+},
+{
+"id": "GT350",
+"title": "a locked card records which gate table it was locked under",
+"check": "",
+"line": 9183
+},
+{
+"id": "GT351",
+"title": "a card's cash rate is bound to a dated row",
+"check": "",
+"line": 9197
+},
+{
+"id": "GT352",
+"title": "a cost's source is graded, not just required",
+"check": "",
+"line": 9211
+},
+{
+"id": "GT353",
+"title": "a pass gets the depth test that separates an edge from luck",
+"check": "",
+"line": 9226
+},
+{
+"id": "GT354",
+"title": "a plan's time-average growth at its own size",
+"check": "",
+"line": 9242
+},
+{
+"id": "GT355",
+"title": "what the look would lose with a dead disk is listed, with what is already off the PC",
+"check": "",
+"line": 9257
+},
+{
+"id": "GT356",
+"title": "the try count that \"deflation uses\" is wired to a verdict, and the gap it hides is printed",
+"check": "",
+"line": 9277
+},
+{
+"id": "GT357",
+"title": "the Tries Log is checked for whether the winner's-curse correction could use it",
+"check": "",
+"line": 9298
+},
+{
+"id": "GT358",
+"title": "the try count measures the door, and an audit estimates what missed it",
+"check": "",
+"line": 9311
+},
+{
+"id": "GT359",
+"title": "a blend re-run in a new process is the same try",
+"check": "",
+"line": 9327
+},
+{
+"id": "GT360",
+"title": "each blend law that lowers the try count is checked for having been proven",
+"check": "",
+"line": 9344
+},
+{
+"id": "GT361",
+"title": "a peer gap is checked for being about the asset and not the peer group chosen",
+"check": "",
+"line": 9360
+},
+{
+"id": "GT362",
+"title": "blend weights print how thin their window is",
+"check": "",
+"line": 9373
+},
+{
+"id": "GT363",
+"title": "what a graveyard of k genomes costs an honest candidate is measured",
+"check": "",
+"line": 9388
+},
+{
+"id": "GT364",
+"title": "anyone can ask whether a behaviour was already refuted, whichever project it came from",
+"check": "",
+"line": 9403
+},
+{
+"id": "GT365",
+"title": "does a loss halt earn anything? replayed with and without, on ordered and shuffled returns",
+"check": "",
+"line": 9418
+},
+{
+"id": "GT366",
+"title": "three approved cross-asset ideas get a base-rate check before a battery",
+"check": "",
+"line": 9433
+},
+{
+"id": "GT367",
+"title": "the surprise scan's chance line holds its rate on no-edge worlds",
+"check": "",
+"line": 9449
+},
+{
+"id": "GT368",
+"title": "the vendor split scan behind \u00a729 is rebuilt as a command",
+"check": "",
+"line": 9463
+},
+{
+"id": "GT369",
+"title": "the claim that the edge sits in sub-dollar stocks is measured, by declared price bands",
+"check": "",
+"line": 9480
+},
+{
+"id": "GT370",
+"title": "how many split-sized jumps a floored strategy would ever meet is counted",
+"check": "",
+"line": 9495
+},
+{
+"id": "GT371",
+"title": "tick grids and session hours are measured from the bars, so a series shows where its rules changed",
+"check": "",
+"line": 9509
+},
+{
+"id": "GT372",
+"title": "the split court counts makers, not sources",
+"check": "",
+"line": 9524
+},
+{
+"id": "GT373",
+"title": "harvest names a row stored before its source says it was public",
+"check": "",
+"line": 9538
+},
+{
+"id": "GT374",
+"title": "harvest names the destinations that keep failing",
+"check": "",
+"line": 9550
+},
+{
+"id": "GT375",
+"title": "one network error at night no longer costs a forward-pick day",
+"check": "",
+"line": 9564
+},
+{
+"id": "GT376",
+"title": "traffic per host is measured, since nothing about it is hidden",
+"check": "",
+"line": 9577
+},
+{
+"id": "GT377",
+"title": "the five-screen pre-registration has a status command and a record of its looks",
+"check": "",
+"line": 9593
+},
+{
+"id": "GT378",
+"title": "a registered screen's looks are counted, and its numbers can be hidden until the day",
+"check": "",
+"line": 9613
+},
+{
+"id": "GT379",
+"title": "the stock-scan nulls are size-tested on stocks that list, delist and halt on their own calendars",
+"check": "",
+"line": 9631
+},
+{
+"id": "GT380",
+"title": "each store says what its event time means, and a new collector that does not is named",
+"check": "",
+"line": 9646
+},
+{
+"id": "GT381",
+"title": "a passing check that counted no tests says so",
+"check": "",
+"line": 9662
+},
+{
+"id": "GT382",
+"title": "one board shows every project's latest check, and which steps have ever failed",
+"check": "",
+"line": 9677
+},
+{
+"id": "GT383",
+"title": "a failed check row names what failed",
+"check": "",
+"line": 9697
+},
+{
+"id": "GT384",
+"title": "tv-blend's check records itself",
+"check": "",
+"line": 9710
+},
+{
+"id": "GT385",
+"title": "each phase row says how old its record is and what has changed since",
+"check": "",
+"line": 9722
+},
+{
+"id": "GT386",
+"title": "tv-tests' own newest check is red, and it is read and cleared",
+"check": "",
+"line": 9740
+},
+{
+"id": "GT387",
+"title": "peer_verify says when pytest's count line is missing",
+"check": "",
+"line": 9751
+},
+{
+"id": "GT388",
+"title": "read_verified takes a string path",
+"check": "",
+"line": 9762
+},
+{
+"id": "GT389",
+"title": "tests.json and the collected tests are compared by name in both directions",
+"check": "",
+"line": 9773
+},
+{
+"id": "GT390",
+"title": "the errata lint names unknown and missing classes in every project",
+"check": "",
+"line": 9785
+},
+{
+"id": "GT391",
+"title": "the lists of projects that disagree are compared, and the status tool sees every project",
+"check": "",
+"line": 9797
+},
+{
+"id": "GT392",
+"title": "a rotated signing key names who vouched for it",
+"check": "",
+"line": 9811
+},
+{
+"id": "GT393",
+"title": "a plant proves tv-core's chain tests can fail",
+"check": "",
+"line": 9826
+},
+{
+"id": "GT394",
+"title": "append-only files are checked against their own git history",
+"check": "",
+"line": 9838
+},
+{
+"id": "GT395",
+"title": "the trust a producer earns after clean certificates prints what the count can prove",
+"check": "",
+"line": 9853
+},
+{
+"id": "GT396",
+"title": "the hourly tick reads only the rows it needs, one line at a time",
+"check": "",
+"line": 9866
+},
+{
+"id": "GT397",
+"title": "how close each chain is to its size limit, and which have no sealer",
+"check": "",
+"line": 9879
+},
+{
+"id": "GT398",
+"title": "a section missing from the plan's Contents is named",
+"check": "",
+"line": 9896
+},
+{
+"id": "GT399",
+"title": "a dated promise whose date has passed is named",
+"check": "",
+"line": 9909
+},
+{
+"id": "GT400",
+"title": "open claims and phase claims are read from every file a session is pointed at",
+"check": "",
+"line": 9923
+},
+{
+"id": "GT401",
+"title": "the files a new session reads first are checked for pointers that no longer work",
+"check": "",
+"line": 9939
+},
+{
+"id": "GT402",
+"title": "`plans_in_use mined` stops crediting ids by spelling",
+"check": "",
+"line": 9952
+},
+{
+"id": "GT403",
+"title": "\"is this really absent?\" is one command",
+"check": "",
+"line": 9965
+},
+{
+"id": "GT404",
+"title": "the plan tools print any character the plan holds, however their output is read",
+"check": "",
+"line": 9980
+},
+{
+"id": "GT405",
+"title": "`plan_slice` says whether a card is open, and answers status and line lookups",
+"check": "",
+"line": 9993
+},
+{
+"id": "GT406",
+"title": "`card_audit` prints one card, the backlog, and the heads it cannot read",
+"check": "",
+"line": 10007
+},
+{
+"id": "GT407",
+"title": "how long the ready queue would take at the pace measured",
+"check": "",
+"line": 10021
+},
+{
+"id": "GT408",
+"title": "a built card's named tests still exist",
+"check": "",
+"line": 10034
+},
+{
+"id": "GT409",
+"title": "how heavy the plan is by section, built against open, with each open card's age",
+"check": "",
+"line": 10048
+},
+{
+"id": "GT410",
+"title": "the plan's file and line citations are checked against where the symbol is now",
+"check": "",
+"line": 10062
+},
+{
+"id": "GT411",
+"title": "`plan_proof` reads more of the ways Max's words are quoted, and names the second-hand ones",
+"check": "",
+"line": 10075
+},
+{
+"id": "GT412",
+"title": "one command runs every plan proof, and a night's run notices a red plan",
+"check": "",
+"line": 10088
+},
+{
+"id": "GT413",
+"title": "`plan_closure` says when it checked no code at all",
+"check": "",
+"line": 10103
+},
+{
+"id": "GT414",
+"title": "a new wait added to the plan is shown when it cites nothing that binds it",
+"check": "",
+"line": 10114
+},
+{
+"id": "GT415",
+"title": "a branch claim shows when it stops counting, and the waves name the cards held elsewhere",
+"check": "",
+"line": 10128
+},
+{
+"id": "GT416",
+"title": "`claimed_numbers --next` gives the next numbers, not two hundred lines",
+"check": "",
+"line": 10141
+},
+{
+"id": "GT417",
+"title": "stored plants that can no longer apply are found without running a test",
+"check": "",
+"line": 10152
+},
+{
+"id": "GT418",
+"title": "a plant that crashes the tests is not counted as a kill",
+"check": "",
+"line": 10166
+},
+{
+"id": "GT419",
+"title": "`plans/check.sh` finds its own tools",
+"check": "",
+"line": 10181
+},
+{
+"id": "GT420",
+"title": "a set of edits is applied all at once or not at all",
+"check": "",
+"line": 10193
+},
+{
+"id": "GT421",
+"title": "a commit is made by name, and the tool says whether it happened",
+"check": "",
+"line": 10207
+},
+{
+"id": "GT422",
+"title": "one transcript reader, and an audit of the others",
+"check": "",
+"line": 10219
+},
+{
+"id": "GT423",
+"title": "a real session-scan tool",
+"check": "",
+"line": 10232
+},
+{
+"id": "GT424",
+"title": "the cloud test-sync tool has a test for the fix a throwaway proved",
+"check": "",
+"line": 10244
+},
+{
+"id": "GT425",
+"title": "everything the machine runs that lives in no repo is listed",
+"check": "",
+"line": 10255
+},
+{
+"id": "GT426",
+"title": "the commands of built cards are counted against the runs that used them",
+"check": "",
+"line": 10270
+},
+{
+"id": "GT427",
+"title": "what runs when no session is open is listed with its last result",
+"check": "",
+"line": 10285
+},
+{
+"id": "GT428",
+"title": "a table of nights shows which ran, where each stopped and which optional step failed",
+"check": "",
+"line": 10302
+},
+{
+"id": "GT429",
+"title": "an error rate for any long document, with its range",
+"check": "",
+"line": 10318
+},
+{
+"id": "GT430",
+"title": "what Max repeated and no plan text carries is counted by plain word count",
+"check": "",
+"line": 10333
+},
+{
+"id": "GT431",
+"title": "the purpose log has a reader, and asking stays Max's choice",
+"check": "",
+"line": 10349
+},
+{
+"id": "GT432",
+"title": "a review packet is built for a different AI model, and the record names who reviewed",
+"check": "",
+"line": 10364
+},
+{
+"id": "GT433",
+"title": "the refusal sample also counts refusals by reason, by class, and which later passed",
+"check": "",
+"line": 10380
+},
+{
+"id": "GT434",
+"title": "the attention list says when empty means not connected",
+"check": "",
+"line": 10397
+},
+{
+"id": "GT435",
+"title": "a \"no\" in the brain's settled list shows its reopen condition",
+"check": "",
+"line": 10409
+},
+{
+"id": "GT436",
+"title": "a mailbox post that holds a p-value says how many tries were on record",
+"check": "",
+"line": 10423
+},
+{
+"id": "GT437",
+"title": "GT234 keeps a ruling that is also a question whole, and names trigger words inside context spans",
+"check": "",
+"line": 10437
+},
+{
+"id": "GT438",
+"title": "seven lens skills stop answering wrongly or never finishing",
+"check": "",
+"line": 10452
+},
+{
+"id": "GT439",
+"title": "three statistical skills say how often their answer would come from chance, or what they could not compare",
+"check": "",
+"line": 10473
+},
+{
+"id": "GT440",
+"title": "one command runs every lens over one file, one at a time, with a status for each",
+"check": "",
+"line": 10488
+},
+{
+"id": "GT441",
+"title": "Maestro measures its own picks: how many independent runs a batch was, and which words drive a pick",
+"check": "",
+"line": 10502
+},
+{
+"id": "GT442",
+"title": "a lens's judged verdict reaches Maestro when it offers that lens",
+"check": "",
+"line": 10518
+},
+{
+"id": "GT443",
+"title": "whether errors rise right after a compaction, and which ones, is measured",
+"check": "",
+"line": 10532
+},
+{
+"id": "GT444",
+"title": "a restored ruling is not called \"already present\"",
+"check": "",
+"line": 10545
+},
+{
+"id": "GT445",
+"title": "a recession label from first-release data is scored against NBER dates, with its event count and vintage gap shown",
+"check": "",
+"line": 10634
+},
+{
+"id": "GT446",
+"title": "does the hourly buy share of volume lead the big moves, tested on the taker-buy column the Binance files already hold",
+"check": "",
+"line": 10667
+},
+{
+"id": "GT447",
+"title": "does an indicator's edge fade after its publication date, tested only when enough dates are sourced",
+"check": "",
+"line": 10700
+},
+{
+"id": "GT448",
+"title": "funding-hour moves are tested against controls from the same hour, away from the daily open",
+"check": "",
+"line": 10728
+},
+{
+"id": "GT449",
+"title": "the weekend marks of exchange-listed stock perpetuals are recorded so the Monday test can count its weekends",
+"check": "",
+"line": 10741
+},
+{
+"id": "GT450",
+"title": "a screen's history prints the stats panel, each number beside the market and random picks",
+"check": "",
+"line": 10759
+},
+{
+"id": "GT451",
+"title": "`ask` answers for crypto from its own latest table, and `--universe all` asks both and charges one try",
+"check": "",
+"line": 10775
+},
+{
+"id": "GT452",
+"title": "a screen's Today list shows each match's margins and names the near-misses",
+"check": "",
+"line": 10791
+},
+{
+"id": "GT453",
+"title": "a latest-table value overwritten with the right day cannot hide a screen hit",
+"check": "",
+"line": 10807
+},
+{
+"id": "GT454",
+"title": "paper fills are judged against the cost the locked card promised, not a typed number",
+"check": "",
+"line": 10822
+},
+{
+"id": "GT455",
+"title": "a promoted card prints a one-page protocol a person can follow from a chart",
+"check": "",
+"line": 10837
+},
+{
+"id": "GT456",
+"title": "a person's trades are compared with the plan's signals and every deviation is named with its cost",
+"check": "",
+"line": 10852
+},
+{
+"id": "GT457",
+"title": "e_product refuses children that share a leaf and names e_average as the valid merge",
+"check": "",
+"line": 10869
+},
+{
+"id": "GT458",
+"title": "tries are counted per asset across all families",
+"check": "",
+"line": 10882
+},
+{
+"id": "GT459",
+"title": "an operator that equals another operator is named a twin",
+"check": "",
+"line": 10896
+},
+{
+"id": "GT460",
+"title": "a blend that fingerprints differently on two machines names the first node where they part",
+"check": "",
+"line": 10909
+},
+{
+"id": "GT461",
+"title": "vacuous_asserts also refuses an assert that ends in `or` a truthy constant",
+"check": "",
+"line": 10921
+},
+{
+"id": "GT462",
+"title": "the pushed copy of the records is restored into a temp folder and its chains are checked",
+"check": "",
+"line": 10937
+},
+{
+"id": "GT463",
+"title": "the root's own tests run under one named check",
+"check": "",
+"line": 10951
+},
+{
+"id": "GT464",
+"title": "a check run from the wrong folder is refused by name and records nothing",
+"check": "",
+"line": 10965
+},
+{
+"id": "GT465",
+"title": "check_all runs the environment guard first and names a damaged package before any project step",
+"check": "",
+"line": 10978
+},
+{
+"id": "GT466",
+"title": "the pins in every project are compared with what is installed, and ranges are named",
+"check": "",
+"line": 10991
+},
+{
+"id": "GT467",
+"title": "a stale copy of a shared tool is named",
+"check": "",
+"line": 11004
+},
+{
+"id": "GT468",
+"title": "a stored receipt can be replayed, and the replay says whether it reproduces",
+"check": "",
+"line": 11018
+},
+{
+"id": "GT469",
+"title": "an import between projects that the wire map does not show is listed",
+"check": "",
+"line": 11032
+},
+{
+"id": "GT470",
+"title": "a project's tests are run in a seeded shuffle to find a test that needs another to run first",
+"check": "",
+"line": 11046
+},
+{
+"id": "GT471",
+"title": "a tool call the guard has no row for is counted and named",
+"check": "",
+"line": 11058
+},
+{
+"id": "GT472",
+"title": "the Windows port audit's open findings in tv-forge and tv-lens are cleared, and a test keeps them cleared",
+"check": "",
+"line": 11070
+},
+{
+"id": "GT473",
+"title": "how often the numbers-auditor misses a planted wrong number is measured",
+"check": "",
+"line": 11083
+},
+{
+"id": "GT474",
+"title": "money ventures get a start date, a verdict and an overdue list from one state file",
+"check": "",
+"line": 11096
+},
+{
+"id": "GT475",
+"title": "does the order book's imbalance lead the next second's price move on the recorded Bitstamp tape, net of the spread and the fee",
+"check": "",
+"line": 11197
+},
+{
+"id": "GT476",
+"title": "for each top blend, the cheapest change that destroys its result is found and named",
+"check": "",
+"line": 11233
+},
+{
+"id": "GT477",
+"title": "a pipeline's false-promotion rate is measured by replaying the pipeline itself on noise worlds",
+"check": "",
+"line": 11257
+},
+{
+"id": "GT478",
+"title": "planted timing bugs are generated from a file's syntax tree, so a test that never feels a one-bar shift is named",
+"check": "",
+"line": 11282
+},
+{
+"id": "GT479",
+"title": "a catalogue lists every filter a where-line can name, with its unit, its definition and the test that proves it",
+"check": "",
+"line": 11309
+},
+{
+"id": "GT480",
+"title": "the PC's clock is compared with two outside clocks before the nightly run, and the result is on the record",
+"check": "",
+"line": 11330
+},
+{
+"id": "GT481",
+"title": "the two mutant loops find their target from where they sit, not from a fixed drive path",
+"check": "",
+"line": 11352
+},
+{
+"id": "GT482",
+"title": "each paper-book record names the exact order-deciding code, and a change between two records is named",
+"check": "",
+"line": 11371
+},
+{
+"id": "GT284",
+"title": "every reverse and ladder tool is graded on fake markets with a known answer before it speaks (RV047, RV048, RV050)",
+"check": "",
+"line": 11610
+},
+{
+"id": "GT285",
+"title": "one versioned list of big-move outcomes, each dated where it could first be known, cleaned of bad data, with dead stocks kept (RV001, RV002, RV003)",
+"check": "",
+"line": 11637
+},
+{
+"id": "GT286",
+"title": "every factor \u00d7 outcome \u00d7 horizon cell is counted before it is looked at, sized by a power plan, and corrected in one ledger (RV053, RV054, RV055)",
+"check": "",
+"line": 11672
+},
+{
+"id": "GT287",
+"title": "a fresh slice of history is locked away before any backwards scan, and every clue is judged only there or on new data (RV057)",
+"check": "",
+"line": 11703
+},
+{
+"id": "GT288",
+"title": "the outcome-first precursor scan compares bars before big moves with matched ordinary bars, near-misses, the window after the move and a boring twin market (RV004, RV005, RV006, RV009, RV049)",
+"check": "",
+"line": 11735
+},
+{
+"id": "GT289",
+"title": "every precursor gets an honest \"chance of a move when it fires\", a false-alarm count, a hazard curve and the quiet-before test against volatility models (RV007, RV008, RV011, RV012)",
+"check": "",
+"line": 11778
+},
+{
+"id": "GT290",
+"title": "cross-asset and event-mechanism reverse designs: assets that did not move, look-alike stand-ins, forced-flow moves and calendar flows (RV013, RV017, RV019, RV021)",
+"check": "",
+"line": 11819
+},
+{
+"id": "GT291",
+"title": "shape surfaces: path families run forwards and backwards, a learned shape map, the time-arrow audit and the \"which machine made this\" set (RV010, RV016, RV022, RV046)",
+"check": "",
+"line": 11858
+},
+{
+"id": "GT292",
+"title": "outcome-first inverse searches, priced honestly: the \"what would I have had to ask?\" screen fitter and the skill a payoff would need (RV018, RV033)",
+"check": "",
+"line": 11896
+},
+{
+"id": "GT293",
+"title": "rung 1: one honest atlas of rank links between every factor and every outcome, with bucket shapes, a curved-link gate and a replication run (RV015, RV023, RV025, RV028)",
+"check": "",
+"line": 11927
+},
+{
+"id": "GT261",
+"title": "\"what each factor adds\" and \"does it hold everywhere\" are GT155 and GT156 widened from cross-asset pairs to any declared factor (RV026, RV027, RV032, RV051)",
+"check": "",
+"line": 11970
+},
+{
+"id": "GT262",
+"title": "rung 2: how much each factor or group adds to a simple model out of sample, with honest probes, credible sets and pair interactions (RV014, RV024, RV029, RV030, RV031)",
+"check": "",
+"line": 12011
+},
+{
+"id": "GT263",
+"title": "the ML rails: a separate pinned venv, a memory-checked run manifest, a test-fold touch log, the graveyard re-open charge and the ML leak plants (RV037, RV056, RV058, RV060)",
+"check": "",
+"line": 12052
+},
+{
+"id": "GT264",
+"title": "rung 3 gate: base rate, logistic, boosted trees and a small net run on identical folds, and the net is kept only if it beats the simpler rungs after every try is counted (RV034, RV035, RV036, RV039)",
+"check": "",
+"line": 12096
+},
+{
+"id": "GT265",
+"title": "neural challengers that must beat plain versions at their own jobs: per-factor curves, the case-control window net and the unusualness meter (RV040, RV044, RV045)",
+"check": "",
+"line": 12144
+},
+{
+"id": "GT266",
+"title": "an explanation court: SHAP, integrated gradients, grouped shuffle, null-twin drop-one and exact Shapley must agree by group, across seeds, on held-out rows, before any \"the model relied on\" line (RV041, RV042, RV043)",
+"check": "",
+"line": 12178
+},
+{
+"id": "GT267",
+"title": "Placebo-field certificate: every lab result reports \"beaten by X% of matched random strategies\", with K_eff (SG25, SG35, SG21)",
+"check": "",
+"line": 12253
+},
+{
+"id": "GT268",
+"title": "Power gate, injection bounds and cost fences before any backtest (SG27, SG26, SG38, SG37)",
+"check": "",
+"line": 12272
+},
+{
+"id": "GT269",
+"title": "Hashed pre-registration card, forward ledger and retirement rule (SG30, SG15, SG31, SG40)",
+"check": "",
+"line": 12290
+},
+{
+"id": "GT270",
+"title": "Stress harness: metamorphic, mirror, spec grid, phase scan, reverse walk-forward, feed swap (SG28, SG29, SG32, SG43, SG42, SG36)",
+"check": "",
+"line": 12311
+},
+{
+"id": "GT271",
+"title": "Volatility and tail forecast contests: the part of the market with documented, partial forecast skill (SG02, SG10, SG18, SG12)",
+"check": "in simulated worlds (true Markov-switching, true GARCH, Poisson+GARCH, Hawkes n = 0.7, Clayton against Gaussian), the MCS and tests keep the true model and recover it.",
+"line": 12329
+},
+{
+"id": "GT272",
+"title": "Clock and calendar tag splits: funding settlement, expiry, scheduled flows (SG05, SG08)",
+"check": "power is written before any price is loaded. If the detectable effect is above about 0.3 pp of |r| (SG08), or above any plausible tilt (SG05), close the test as untestable without running it.",
+"line": 12344
+},
+{
+"id": "GT273",
+"title": "Estimation tools: partial pooling, one signed slope per horizon, holding period predicted first (SG01, SG14, SG04)",
+"check": "the mock world with one shared value shows tau \u2248 0, and the planted heterogeneity world recovers tau. A planted AR(1) coefficient is recovered. A zero-IC signal returns \"h* undefined\".",
+"line": 12358
+},
+{
+"id": "GT274",
+"title": "Descriptive lenses: round levels, calendar cycles, disaster attribution, survivorship gap (SG16, SG20, SG22, SG23)",
+"check": "the random-walk negative control shows no round-level effect, phase-randomised surrogates give hits at the nominal rate, and buy-and-hold ranks near the median of the long-only family.",
+"line": 12372
+},
+{
+"id": "GT275",
+"title": "Audit the gates themselves: planted-defect kill matrix, clone invariance, negative-control tags, confounding budget, independent routes (SH61, SH42, SH58, SH59, SH55)",
+"check": "on planted-edge simulations the negative-control tags flag spurious edges and leave real planted edges alone. The confounding budget is tested with the confounder left out of the factor list.",
+"line": 12393
+},
+{
+"id": "GT276",
+"title": "Forward promotion that measures its own false-accept rate (SH49, SH50, SH46, SH65)",
+"check": "placebo false-accept is reported with planted-edge power; power below 50% prints \"underpowered\".",
+"line": 12410
+},
+{
+"id": "GT277",
+"title": "Parameter and smoother fragility: plateau choice, island persistence, the delay-noise frontier, a parked hysteresis band (SH38, SH54, SH36, SH01)",
+"check": "a planted edge with a wide plateau keeps more walk-forward Sharpe at the plateau centre than at a planted spike; on pure-noise surrogates the island statistic lands inside its band.",
+"line": 12425
+},
+{
+"id": "GT278",
+"title": "Calibration, fusion and basket construction for signals that already passed (SH60, SH23, SH16, SH22)",
+"check": "on a planted-signal world the calibrated fusion keeps its slope near 1 on the next fold; on a no-signal world the dose-response gate passes at its nominal rate.",
+"line": 12440
+},
+{
+"id": "GT279",
+"title": "Volatility, extremes and correlation, second batch (SH12, SH15, SH04, SH08, SH20)",
+"check": "in simulated worlds (pure GARCH, planted burstiness effect, exchangeable returns) each test keeps the true model, and the record rule is calibrated on exchangeable data.",
+"line": 12455
+},
+{
+"id": "GT280",
+"title": "Feed integrity at data seams (SH57, SH04)",
+"check": "a permutation null over event labels gives the baseline recall difference.",
+"line": 12472
+},
+{
+"id": "GT281",
+"title": "Research-loop triage: saturation, duplicate audit, test queue, executability (SH43, SH45, SH52, SH68)",
+"check": "the duplicate audit and the novelty tool are compared on pass 2's 69 ideas, and their disagreement share is reported.",
+"line": 12484
+},
+{
+"id": "GT282",
+"title": "Every precursor feature passes a look-ahead and tautology probe before use (SL54, with the lag audit from SL55)",
+"check": "the probe runs on every feature in the lens catalogue (SP038) and the reverse-screener features, and writes one verdict row per feature with a run_id.",
+"line": 12515
+},
+{
+"id": "GT283",
+"title": "Exotic gates are reduced to their plain twins and labelled DECORATIVE unless they beat them (SL59)",
+"check": "the commit time of each reduction file precedes its first score row.",
+"line": 12528
+},
+{
+"id": "GT483",
+"title": "what a card's cost number is charged as, at each path, is measured and set beside what its pre-registration says",
+"check": "",
+"line": 12603
+},
+{
+"id": "GT484",
+"title": "what the project has already looked at is counted by market, timeframe, family and cost, and the scripts that never reached the Tries Log are named",
+"check": "",
+"line": 12636
+},
+{
+"id": "GT485",
+"title": "the looks made before the Tries Log existed are counted from the scripts that made them, with what is measured kept apart from what is estimated",
+"check": "",
+"line": 12666
+},
+{
+"id": "GT486",
+"title": "a card that differs from a locked card only in its wording is named as the same test",
+"check": "",
+"line": 12692
+},
+{
+"id": "GT487",
+"title": "a locked card records which version of the judging code it was locked under, and the look says when that code moved",
+"check": "",
+"line": 12714
+},
+{
+"id": "GT488",
+"title": "a Tries Log read of a base that has no log neither creates one nor answers zero",
+"check": "",
+"line": 12734
+},
+{
+"id": "GT489",
+"title": "a daily crypto panel that knows when each coin was listed and delisted, with a power plan that spends no try",
+"check": "",
+"line": 12754
+},
+{
+"id": "GT490",
+"title": "does the trend premium G2 claimed on BTC and ETH show across a survivorship-free crypto universe? Plan first, look once only if decidable",
+"check": "",
+"line": 12789
+},
+{
+"id": "GT491",
+"title": "crypto cross-section, long only: the empty cell with data",
+"check": "",
+"line": 12817
+},
+{
+"id": "GT492",
+"title": "does trend exist outside crypto in the data the project holds? Plan first, look only if decidable",
+"check": "",
+"line": 12843
+},
+{
+"id": "GT493",
+"title": "the same rule on two feeds: does it fire on the same bars? (transfer rate)",
+"check": "",
+"line": 12867
+},
+{
+"id": "GT494",
+"title": "the door's power is predicted at double and half the cost, written down before the run",
+"check": "",
+"line": 12894
+},
+{
+"id": "GT495",
+"title": "a stock-scan condition is judged across a grid of price and dollar-volume floors and named filter-fragile when it lives only in cheap names",
+"check": "",
+"line": 12916
+},
+{
+"id": "GT496",
+"title": "an order left unknown is asked about again, by its client order id, until the broker answers, and sending stays stopped meanwhile",
+"check": "",
+"line": 12939
+},
+{
+"id": "GT497",
+"title": "an order whose process ended between its ORDER and BROKER rows is treated as an unknown send",
+"check": "",
+"line": 12969
+},
+{
+"id": "GT498",
+"title": "a fill that arrives in pieces is booked at each piece's own price, not at the running average",
+"check": "",
+"line": 12990
+},
+{
+"id": "GT499",
+"title": "the go-live checklist runs each night and its last result is on the record",
+"check": "",
+"line": 13013
+},
+{
+"id": "GT500",
+"title": "the spellings of two git never-lines that the guard would not stop are listed, and nothing is blocked",
+"check": "",
+"line": 13034
+},
+{
+"id": "GT501",
+"title": "a stated probability of exactly 0 or 1 is refused at commit, and H4 reports one that is already recorded",
+"check": "",
+"line": 13063
+},
+{
+"id": "GT502",
+"title": "`lens_diff` names a market the venue dropped",
+"check": "",
+"line": 13083
+},
+{
+"id": "GT503",
+"title": "premium campaigns are judged as one family at alpha over k, as D143 says",
+"check": "",
+"line": 13102
+},
+{
+"id": "GT504",
+"title": "the \"one reveal, EVER\" check and the tick's \"already ran\" check each share one lock with the append they guard",
+"check": "",
+"line": 13126
+},
+{
+"id": "GT505",
+"title": "the forward panel prints a streak check and an effective count beside every hit rate",
+"check": "",
+"line": 13146
+},
+{
+"id": "GT506",
+"title": "cards are checked against today's code: cites that moved, names that vanished",
+"check": "",
+"line": 13168
+},
+{
+"id": "GT507",
+"title": "a CONFIRM lock names a screener config that cannot warm its indicator up",
+"check": "",
+"line": 13188
+},
+{
+"id": "GT508",
+"title": "a terms page that changed after its snapshot was saved is named",
+"check": "",
+"line": 13213
+},
+{
+"id": "GT509",
+"title": "the Polymarket archive plan says whether it wants closed markets and notices when the answer is empty",
+"check": "",
+"line": 13242
+},
+{
+"id": "GT510",
+"title": "a mirror pass in which every optional item came back absent says so",
+"check": "",
+"line": 13260
+},
+{
+"id": "GT511",
+"title": "a holdout look keeps counting when the data file gets a new bar",
+"check": "",
+"line": 13280
+},
+{
+"id": "GT512",
+"title": "the forward command's crash record and its audit exit code have a test",
+"check": "",
+"line": 13298
+},
+{
+"id": "GT513",
+"title": "every record kind the forge writes has a description, or is declared free text",
+"check": "",
+"line": 13316
+},
+{
+"id": "GT514",
+"title": "the first real evolution campaign has a recorded verdict (Max, 2026-11-02: plans/MAX_EVO_APPLY_2026-11-02.md)",
+"check": "",
+"line": 13376
+},
+{
+"id": "GT515",
+"title": "the gates GT514 relied on are attacked with noise and planted bugs (Max, 2026-11-02: plans/MAX_EVO_APPLY_2026-11-02.md)",
+"check": "",
+"line": 13383
+},
+{
+"id": "GT516",
+"title": "the harvest log's 1103 lines are compared with its closing total of 80017 items (EVO run 3)",
+"check": "the script's counts are reproduced by `grep -c` on the same file.",
+"line": 13394
+},
+{
+"id": "GT517",
+"title": "the nightly bus is checked for step-days it never recorded and steps whose run windows overlap (EVO run 3)",
+"check": "three listed gaps are confirmed by hand against the scheduler's own log.",
+"line": 13401
+},
+{
+"id": "GT518",
+"title": "tv-screener errata entries are listed that never state when the fault entered (EVO run 3)",
+"check": "the count of entries lacking a date is reproduced by `grep` on the file.",
+"line": 13408
+},
+{
+"id": "GT519",
+"title": "tv-forward/progress.txt is read by line size before meaning (EVO run 3)",
+"check": "byte counts equal `wc` on the file; each commit named is looked up with `git branch --contains`.",
+"line": 13415
+},
+{
+"id": "GT520",
+"title": "the size of the miss in THE_METHOD's twelve-slot example is re-derived (EVO run 3)",
+"check": "the recomputed misses are printed beside the quoted ones.",
+"line": 13422
+},
+{
+"id": "GT521",
+"title": "the Import Loop cycle that predicted 24 and measured 23.97 is rerun (EVO run 3)",
+"check": "the rerun prints 23.97 or the number it actually gives.",
+"line": 13429
+},
+{
+"id": "GT522",
+"title": "the top 40 crosses in UNPURSUED_THREADS_MASTER Part 9 are checked for ties (EVO run 3)",
+"check": "a second pass over the same part gives the same counts.",
+"line": 13436
+},
+{
+"id": "GT523",
+"title": "the sphere-ruler gate counts 24/24, 35/35 and 40/40 are checked for whether they count the same thing (EVO run 3)",
+"check": "each count is traced to the line that defines what it counts.",
+"line": 13443
+},
+{
+"id": "GT524",
+"title": "wager.py and derrick.py are looked for in C:\\SLOPOG (EVO run 3)",
+"check": "the search command and its hits are in the result.",
+"line": 13450
+},
+{
+"id": "GT525",
+"title": "curate.py is located, and a dropped card is run through it (EVO run 3)",
+"check": "the temporary card shows in the registry or is reported absent.",
+"line": 13457
+},
+{
+"id": "GT526",
+"title": "the interaction coefficient's arithmetic is recomputed (M1184)",
+"check": "the fraction and the file counts are printed by the script.",
+"line": 13468
+},
+{
+"id": "GT527",
+"title": "the Jacobi l=2 formula is compared with its quoted values (M1185)",
+"check": "exact fraction printed beside the quoted values.",
+"line": 13475
+},
+{
+"id": "GT528",
+"title": "the neck ODE is checked against the energy it claims to descend (M1211)",
+"check": "numeric derivative and an integration of the ODE are printed.",
+"line": 13482
+},
+{
+"id": "GT529",
+"title": "a0/(cH) = 0.1692 against 3/(8 pi) is recomputed (M1075)",
+"check": "values printed for H0 of 67.4, 70 and 73.",
+"line": 13489
+},
+{
+"id": "GT530",
+"title": "the heavy-quark Koide 3.3 sigma is recomputed (M631)",
+"check": "Q, its error and its distance from 2/3 printed per mass set.",
+"line": 13496
+},
+{
+"id": "GT531",
+"title": "the two window moment formulas are compared (M1231)",
+"check": "term-by-term comparison, partial sum and a numeric integral printed.",
+"line": 13503
+},
+{
+"id": "GT532",
+"title": "the failed adjoint check on Z/9 is explained (M816)",
+"check": "the difference mod 9 over 2000 random pairs.",
+"line": 13510
+},
+{
+"id": "GT533",
+"title": "m0 = 4c/35 against 8c/35 is recomputed (M360)",
+"check": "exact fraction, and `grep` hits in the file.",
+"line": 13517
+},
+{
+"id": "GT534",
+"title": "the c^2/30 against c^2/90 correction is recomputed (M644)",
+"check": "both values printed.",
+"line": 13524
+},
+{
+"id": "GT535",
+"title": "our own test suites are linted for checks that can't fail (M1157)",
+"check": "each hit is opened by hand.",
+"line": 13531
+}
+]

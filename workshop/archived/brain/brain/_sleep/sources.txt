@@ -1,0 +1,42 @@
+# What the sleep pass (brain/sleep.py) reads. The brain may change this file as it grows.
+# One line each: TIER PATTERN [history]. The first line that matches a file sets its tier.
+#   L1 loads every session, L2 is read when needed, L3 is archive (searched, never loaded), skip is not read.
+#   history marks an append-only log or ruling list: its copies are cited, and its old paths are not pointers.
+#   backup COPY = LIVE names a copy that must stay the same as its live file.
+# Paths: ~ is the home folder; a relative path starts at C:\Autotrade; no spaces. Nothing under ~/Private is read,
+# and a pattern whose wildcard could reach it is refused.
+skip brain/_sleep/**
+skip brain/_archive/**
+skip brain/_me/archive/**
+skip brain/Planvibes/**
+skip brain/_doubt/**
+skip brain/_reflex/**
+skip brain/_cold/**
+skip brain/_me/global-CLAUDE.md
+skip brain/_me/DECISIONS.md
+skip brain/_me/root-CLAUDE.md
+skip brain/_me/land-a-change-SKILL.md
+skip brain/_me/RESTART-newest.md
+skip brain/_me/projects/**
+skip brain/_me/autotrade-now.md
+L1 ~/.claude/CLAUDE.md
+L1 CLAUDE.md
+L1 */CLAUDE.md
+L2 DECISIONS.md history
+L2 brain/_lineage.md history
+L2 brain/_decisions.md history
+L2 plans/RESTART_*.md history
+L2 LIVE_DATA_STATUS.md
+L2 plans/RULES_CARD.md
+L2 plans/CONTEXT_TECHNIQUES.md
+L2 living_prompts/*.md
+L3 brain/handoffs/** history
+L2 brain/**/*.md
+L3 ~/.claude/memory-archive-2026-10-24/**/*.md
+L3 claude_components/memory/**/*.md
+L3 ~/.claude/projects/*/memory/**/*.md
+backup brain/_me/global-CLAUDE.md = ~/.claude/CLAUDE.md
+# 2026-11-06: the in-repo backups too; root-CLAUDE.md sat at 0 bytes and DECISIONS.md four rulings behind, unseen
+backup brain/_me/DECISIONS.md = DECISIONS.md
+backup brain/_me/root-CLAUDE.md = CLAUDE.md
+backup brain/_me/land-a-change-SKILL.md = skill-library/land-a-change/SKILL.md

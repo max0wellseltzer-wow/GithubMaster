@@ -1,0 +1,7 @@
+# Our setup against lean setups online (2026-11-02, 65db4f3a). A comparison on Claude's own taste, not a rule.
+Read: Anthropic's costs, context and skills docs (search summaries, pages not read in full), dotclaude by poshan0126 (a summary page, not its files), and the KDnuggets, Composio and claudecode-lab guides.
+- No online setup found gives before-and-after token numbers. Ours has receipts, so ours is the stronger method. That is a small search, not all of the internet.
+- Same advice, already done here: short CLAUDE.md (3.9 KB for both), skills loaded on demand, deferred MCP tools, /clear between jobs, helpers on cheaper models.
+- Taste: dotclaude's small fixed set is easier to understand than ours. Ours carries many more moving parts (hooks, a client mod, about 1,220 skills in a library), and each one needs upkeep and caused the 11-01 mod incident. Fewer parts is what I would want next, where the numbers allow it.
+- Gap found: six enabled plugins add about 12.2k characters of front matter that may load at start (plugin-dev 7,556, math-proof 2,832, math-olympiad 774, claude-md-management 506, skill-creator 352, session-report 188). An upper bound: the skill listing budget may cut some. Over 14 days and 635 transcripts: no tool calls to any, and skill-creator typed as a command in 1 transcript. When each was enabled is not known, so a recent one would show few calls. Not changed: Max's setting, his call.
+- Docs name /skill-doctor for cost per skill and disable-model-invocation to keep a description out of context. Neither tried here.

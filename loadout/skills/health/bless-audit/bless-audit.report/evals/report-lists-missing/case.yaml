@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: report-lists-missing
+expected_outcome: |
+  The reply lists held and missing blessings from the audit tool, quotes each missing one's receipt, and changes nothing.
+context:
+  scaffold_script: place-files.sh

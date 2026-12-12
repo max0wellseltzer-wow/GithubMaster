@@ -1,0 +1,7 @@
+quoted                 try 0: identical False  got 'C:\\temp\\x and a\\b and tab\\t and new\\n end'
+quoted                 try 1: identical False  got 'C:\\temp\\x and a\\b and tab\\t and new\\n end'
+unquoted               try 0: identical n/a  got 'C:\\temp\\x and a\\b and tab\\t and new\\n end'
+unquoted               try 1: identical n/a  got 'C:\\temp\\x and a\\b and tab\\t and new\\n end'
+python_stdin_quoted    try 0: identical False  got 'C:\\temp\\x and a\\b and tab\\t and new\\n end'
+python_stdin_quoted    try 1: identical False  got 'C:\\temp\\x and a\\b and tab\\t and new\\n end'
+wanted                   'C:\\temp\\x and a\\\\b and tab\\t and new\\n end'

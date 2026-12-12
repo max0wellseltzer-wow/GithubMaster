@@ -1,0 +1,9 @@
+#BRACE 1
+@from skill-library/memory-tiers-map
+@when remember save memory note rule protocol plan event store keep record
+@do ASK MAX FIRST before saving any memory, rule, protocol, plan or event as a file
+@do sort the fact: core (every session needs it before first action) | recall (found on demand) | archive (kept, never loaded)
+@do put it in the cheapest tier that still works. core = @L1 line, recall = @L2 node, archive = @SRC pointer only
+@do rule text moves need Max's approval. facts may move
+@check is it already said somewhere? -> point to it, do not copy (fz.py find)
+@stop one line per fact in core

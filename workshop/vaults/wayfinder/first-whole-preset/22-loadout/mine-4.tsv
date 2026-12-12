@@ -1,0 +1,39 @@
+#	mechanism	source (brain/)	bin	GHM piece or decider
+1	Fat-line files (few lines, many bytes) get a byte map, not a whole read	skill-library/forward-line-length-first, decision-line-weight-report, buyable-bytes-by-key, errata-entry-census	SAVES-NEW	reads.outline FAT gate (built here)
+2	Skills a repo never uses leave the listing, kept as /name (skillOverrides user-invocable-only)	skill-library/skill-shelf	SAVES-NEW	skills.shelf (built here)
+3	Price each hook's text from transcripts; here: the same hook run twice from two settings files	skill-library/hook-cost-ledger, start-text-weigh	SAVES-NEW	doctorGHM "twice" (built here)
+4	Junk folders reached by Read/Grep priced from transcripts, then denied	skill-library/deny-list-advisor	SAVES-KNOWN	reads.fence, tools.unused
+5	Tool output totals per tool from transcripts	skill-library/tool-output-bill	SAVES-KNOWN	budget.bill
+6	Sha-stamped cards of big files read again and again	skill-library/file-digest-cards	SAVES-KNOWN	fractal.base, reads.outline
+7	Weigh start text and load files in bytes, largest first	skill-library/start-text-weigh, load-cost-per-note, manifest-tier-load-audit	SAVES-KNOWN	memory.tiers, budget.count, cache.lint
+8	Price each skill/plugin/branch to keep (chars a start x starts a day vs use)	skill-library/clutter-price, keep-or-cut, skill-usage-audit, plugin-census	SAVES-KNOWN	tools.unused, plugins.lean, skills.cap, tools.connectors
+9	Subagents get the session's learned rules first	skill-library/subagent-preamble	SAVES-KNOWN	subagents.base
+10	Train of thought and open promises survive compaction	skill-library/momentum, session-ledger, promise-ledger, open-steps-sweep	SAVES-KNOWN	packet.state, compact.base
+11	Files written since the last packet	skill-library/recent-writes	SAVES-KNOWN	packet.delta, index.hash
+12	Long command output cut to head and tail after the process ends	skill-library/native-verdict	SAVES-KNOWN	trim.pointer
+13	Cut long text at content breaks; store chunks once by hash	skill-library/knuth-plass-split, content-store	SAVES-KNOWN	index.chunk
+14	Bloom filter of lines already seen	skill-library/bloom-filter	SAVES-KNOWN	index.bloom
+15	Probe that a big loaded file was not silently cut	skill-library/ancestor-load-probe	SAVES-KNOWN	compact.probe
+16	Static content first so the prompt cache holds	protocols/harnesses/roles/prompt-engineer.md	SAVES-KNOWN	cache.lint
+17	Budget alert ladder 50/75/90/100%	protocols/harnesses/roles/cost-analyst.md	SAVES-KNOWN	budget.cap
+18	Cold boot reads L0-L1, L2-L4 on demand	protocols/harnesses/older-versions/ai-operating-protocols-24.md	SAVES-KNOWN	memory.tiers
+19	State packet, not a summary	protocols/harnesses/revive/packet-loading-v2.md	SAVES-KNOWN	packet.state
+20	A hook names the skill at the tool call that needs it	skill-library/moment-whisper	SAVES-KNOWN	skills.base (the lamp), partial
+21	Tokens per right answer, not accuracy alone	skill-library/cost-per-right, cost-table	SAVES-KNOWN	benchGHM exam rows
+22	Read required context in full, sha-logged per chunk	skill-library/prove-the-read	COSTS	its own record: turns spent before work; GHM reads by range
+23	Fork a session near 215k tokens (/btw)	skill-library/btw-fork-size-warning	COSTS	its record: one fork used 219,478 subagent tokens
+24	Playoff between arms to break a tie	skill-library/cost-per-right (Colosseum note)	COSTS	its record: doubled tokens for a tie
+25	Context-window optimization, compression, summarization (bullets)	protocols/harnesses/roles/context-manager-3.md	UNMEASURABLE-AS-STATED	no mechanism named
+26	Remove redundant instructions, compress repeated context	protocols/harnesses/roles/prompt-engineer.md	UNMEASURABLE-AS-STATED	no size or test named
+27	Coordinator/queen prompts split work across agents	protocols/harnesses/roles/task-decomposition-expert.md, nested-queen-ruflo.md	UNMEASURABLE-AS-STATED	no token claim
+28	Squash a text to a word budget, list what is lost	skill-library/squash	UNMEASURABLE-AS-STATED	no token saving claimed
+29	Token-cuts note audits (unmeasured claims, niche grid, survival, downside, clean negatives)	skill-library/token-cut-* (5 skills)	UNMEASURABLE-AS-STATED	about a note brain does not hold here (brain/ideas absent)
+30	Handoff lens checks (sanction gap, verb grid, rising sea, standpoint, imports, ...)	skill-library/handoff-* (19 skills)	UNMEASURABLE-AS-STATED	handoff quality; no token claim
+31	Recover a lost subagent report from the transcript instead of rerunning the helper	skill-library/handback-rescue	OPEN-WITH-DECIDER	count lost hand-backs in 20 transcripts x ~50k a rerun (no subagent transcript here)
+32	Fork vs fresh helper at a big context	skill-library/btw-fork-size-warning (remedy)	OPEN-WITH-DECIDER	price one fork at 150k (cache read 0.1x) vs one fresh helper + brief (~50k write) at the real tier
+33	Subagents get the parent's open denials	skill-library/subagent-preamble (denials half)	OPEN-WITH-DECIDER	count a denial repeated across sibling subagents in 20 transcripts
+34	Delete each standing line in turn, keep only lines that change a score	skill-library/dead-line-sweep	OPEN-WITH-DECIDER	one ablation pass over the lean-long preset lines, 5 v 5
+35	Handoff lines the next session acts on; prune the rest	skill-library/handoff-line-action-count	OPEN-WITH-DECIDER	score 5 perm handoffs against the next session's commits
+36	Open rows carried forward get ids from their own words; duplicates show	skill-library/open-threads-by-content-id	OPEN-WITH-DECIDER	duplicate open rows across the perm handoffs
+37	Cache key from the AST of the code a result uses	skill-library/semantic-fingerprint	OPEN-WITH-DECIDER	tokens of selftest output a session (likely small after trim.quiet)
+38	One session wrote several handoffs: read the last only	skill-library/handoff-sessions-per-hash	OPEN-WITH-DECIDER	count sessions with more than one perm handoff

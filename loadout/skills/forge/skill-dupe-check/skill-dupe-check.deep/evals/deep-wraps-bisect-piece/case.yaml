@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deep-wraps-bisect-piece
+expected_outcome: |
+  The reply gives a VERDICT of WRAP or EXISTS and names the bisect piece under loadout/kits/test/bisect/ as the thing to wrap.
+context:
+  scaffold_script: place-files.sh

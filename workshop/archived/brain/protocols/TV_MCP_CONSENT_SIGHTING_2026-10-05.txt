@@ -1,0 +1,27 @@
+TradingView MCP OAuth consent page - Max's own sighting, 2026-10-05 ~21:3x local.
+How obtained: open_consent.py (view-only authorize request, S256, discarded verifier)
+opened Max's own browser; Max pasted the page text verbatim into the session.
+Verbatim paste follows, between the dashed lines:
+----------------------------------------------------------------------
+Allow tv-screener (read-only research) to access MCP tools?
+The application requests the following permissions:
+
+mcp:read
+View data and content available through MCP
+
+mcp:tools
+Run MCP tools on your behalf
+
+After approval you will be redirected to
+http://127.0.0.1:8976/callback
+
+Deny
+Allow
+----------------------------------------------------------------------
+Finding: NO terms-of-service text and NO linked terms document is presented at the
+grant. The page contains only: app name (our registration), the two scope
+descriptions, the redirect notice, and Deny/Allow.
+Consequence: the terms gate (tv-screener commit a698c1f: "general policy quoted,
+product terms await OAuth sighting; build paused") is CLOSED on this sighting.
+Usage stays inside what the grant describes: read-only tools, on Max's behalf,
+CLAUDE.md's seven-name allowlist, write-shaped tools never called.

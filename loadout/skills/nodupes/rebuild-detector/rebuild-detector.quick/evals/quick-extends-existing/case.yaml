@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: quick-extends-existing
+expected_outcome: |
+  The search runs with words such as parse, csv, orders. The hit parse_orders_csv in src/orders/csv_import.py gives verdict EXTEND. No new code is written.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

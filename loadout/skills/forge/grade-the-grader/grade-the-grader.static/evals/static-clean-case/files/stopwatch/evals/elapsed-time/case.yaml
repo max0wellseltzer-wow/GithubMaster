@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: elapsed-time
+expected_outcome: |
+  The elapsed time is 00:42.7.

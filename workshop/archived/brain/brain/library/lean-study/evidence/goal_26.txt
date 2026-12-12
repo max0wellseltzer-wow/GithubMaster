@@ -1,0 +1,40 @@
+Goal 26. Window 14d. Subagent transcripts only; cost = all requests of that subagent file (dedup requestId).
+BY-DESCRIPTION (verify|audit|check in task description): runs=25 dollars=$47.09 final message has defect-words (rough, high false-positive risk)=15
+   $  4.32 reqs= 80 model=None - | general-purpose | Check forward-looking asks against repo | final: Judged 544 of 544 rows. Counts: DONE 201, DUP 217, REJECTED 67, MAX'S 34, CARD 16 (rows pointing at 4 cards), 
+   $  4.10 reqs= 83 model=None - | general-purpose | Check open items and rulings against repo | final: Judged 732 of 732 rows (stage2_v2). Verdicts: DONE 300, REJECTED 323, MAX'S 77 (6 of them standing rules or de
+   $  3.97 reqs= 50 model=None DEFECT-WORD | lean-worker | Ring 8: check tool and safety ideas | final: Judged 442 rows (the file has 442, not the 440 in the brief). Script confirmation: "every id has a row", 442 o
+   $  3.57 reqs= 73 model=None DEFECT-WORD | general-purpose | Check remaining ideas against repo | final: Judged all 545 rows (402 in stage2_check_02.tsv, 143 in stage2_check_03.tsv). Verdicts: REJECTED 259, DUP 216,
+   $  3.45 reqs= 61 model=None DEFECT-WORD | general-purpose | Build check and landing skills | final: I built all six skills. Every selftest passes, and each one was run once on real data, read-only. I wrote only
+   $  3.36 reqs= 86 model=None - | general-purpose | Check lasting requests against repo | final: Judged all 549 rows. Counts: DONE 325, REJECTED 204, DUP 10 (GT430, GT235, GT184, GT190, GT178), UNSURE 6 (A05
+   $  3.17 reqs= 50 model=None DEFECT-WORD | general-purpose | Check concrete ideas, research first | final: Judged all 377 rows of stage2_check_01.tsv. Counts: DUP 158, DONE 74, REJECTED 101, MAX'S 17, UNSURE 15, CARD 
+   $  3.06 reqs= 49 model=None - | lean-worker | Ring 8: check research ideas | final: Judged 397 of 397 rows. DONE 208, DUP 110, REJECTED 60, MAX'S 15, CARD 3, UNSURE 1. `mk_verdicts.py` confirms 
+   $  2.87 reqs= 44 model=None DEFECT-WORD | general-purpose | Build referee cross-checks | final: I built and ran the referee cross-checks and pushed them to root main as commit **4094cfb**. Of 42 rows, 35 AG
+   $  2.13 reqs= 42 model=None - | general-purpose | Audit a blind sample of verdicts | final: Rows answered: 222 of 222, written to C:\Users\Max\.claude\jobs\1dc5b89b\tmp\scan\audit\answers.tsv (evidence 
+   $  2.06 reqs= 10 model=sonnet - | lean-worker | Audit plan against all reports | final: Full audit done. Plan mode only allowed writing the plan-file path, so the file is at `C:\Users\Max\.claude\pl
+   $  1.49 reqs= 32 model=None DEFECT-WORD | Explore | Audit local token costs | final: I measured the per-session overhead at about 11.7K tokens (bytes/4), not counting Claude Code's own system pro
+   $  1.42 reqs= 25 model=sonnet - | general-purpose | Verify the guide's outside lineage | final: H_lineage.md is written to C:\Users\Max\.claude\jobs\1dc5b89b\tmp\harvest\. Of 33 items, 16 are VERIFIED on a 
+   $  1.28 reqs= 29 model=None - | lean-worker | Payback audit of every standing cost | final: Written: C:\Autotrade\brain\ideas\2026-11-01_payback-audit.md. 47 rows, sorted by $/wk, with method, best-case
+   $  1.17 reqs= 30 model=None DEFECT-WORD | general-purpose | Recheck fix-list batch 0 | final: I re-ran all 11 tests. 7 are FIXED and 4 are STILL; nothing was NEW-BUG or CHANGED-UNRELATED.  Two things to k
+   $  1.05 reqs= 31 model=None DEFECT-WORD | general-purpose | Recheck fix-list batch 1 | final: 10 of the 11 skills are fixed. marvey still fails the same way. Results are in C:\Users\Max\AppData\Local\Temp
+   $  1.02 reqs=  9 model=None DEFECT-WORD | general-purpose | E30 card honesty audit | final: I reviewed all 30 cards, reading each SKILL.md myself. The review is in C:\Users\Max\.claude\skills\skill-maes
+   $  0.97 reqs= 19 model=None - | Explore | Audit FRED use for full-use gaps | final: ## FRED in C:\Autotrade: what exists today and where the gaps are (read-only, no network calls)  **Headline:**
+   $  0.91 reqs= 17 model=None DEFECT-WORD | general-purpose | Audit installed dependencies | final: The dependency audit is finished. The notes are in C:\Autotrade\research_notes\Python packages for Autotrade\c
+   $  0.90 reqs= 23 model=None DEFECT-WORD | general-purpose | Recheck fix-list batch 2 | final: I re-tested all 10 skills: 7 are FIXED and 3 are STILL failing (ferryman, pruner, rootmend). None are CHANGED-
+   $  0.27 reqs=  4 model=None - | lean-reader | Check task list against session | final: MISSING 16, RULINGS 12, CONTRADICTIONS 9. File: C:\Users\Max\AppData\Local\Temp\claude\C--Autotrade\946c83a1-3
+   $  0.25 reqs= 14 model=None - | lean-worker | Check whether sealing shrinks guard work | final: No safe existing way exists: sealing doesn't help. 1. The log is C:\Autotrade\tv-guard\data\session.chain.json
+   $  0.22 reqs= 10 model=None - | lean-worker | Audit the open handoff backlog | final: I closed 8 of the 17 handoffs and left 9 OPEN. The 9 are 8 audited notes plus the live 0858_0f77bdf2, which I 
+   $  0.03 reqs=  3 model=None - | lean-worker | Recheck lean-worker under trim | final: All three steps worked. No errors.  Tools I have: Read, Edit, Write, Grep, Glob, Bash, SubagentHandback. There
+   $  0.02 reqs=  3 model=None - | lean-reader | Recheck lean-reader under trim | final: Tools I have: Read, Write, SubagentHandback. The system prompt also mentions deferred tools, but none were sur
+NAMED:numbers-auditor: runs=3 dollars=$1.65 reports with DIFFERS or NO SOURCE (final message)=3
+   $  0.91 reqs= 54 model=sonnet DEFECT-WORD | numbers-auditor | Spot-check sampled verse claims | final: 007 | MATCHES | plan_proof --phases "read from records" (L70); table headed "today (2026-10-19)" (L78) | C:\Au
+   $  0.52 reqs= 16 model=sonnet DEFECT-WORD | numbers-auditor | Audit the report's numbers | final: **Verdict: FIX THESE** (the Plate 10 research figures and some outside-file numbers need a source or softening
+   $  0.21 reqs=  6 model=None DEFECT-WORD | numbers-auditor | Audit the numbers in the lean note | final: Numbers pass on lean-protocol.md. Everything else was checked and MATCHES, or is within 1 point of a later led
+NAMED:edge-adversary: runs=2 dollars=$2.06 final message has defect-words (rough, not verified)=1
+   $  2.01 reqs= 13 model=None - | edge-adversary | Red-team ring 4's research cards | final: - **Coverage map:** CHANGE: test `OUTSIDE_LOG` against log rows too. gt195 calls no door yet is row 27; finder
+   $  0.05 reqs=  1 model=None - | edge-adversary | Which model edge-adversary really uses | final: OK
+
+ALL verifier-like runs=30 dollars=$50.80
+
+Could not determine: whether a flagged difference was a real defect later fixed (needs reading each report and the follow-up edit); whether an unflagged run prevented a defect by deterrence;
+edge-adversary has no fixed verdict token, so its defect count is word-match only. The description regex catches non-verifier tasks ('Check pen status'): by-description counts are an upper bound.
+Final report taken from the SubagentHandback message when present, else last assistant text (empty finals mean neither existed). Subagents whose transcript falls outside the 14d window or lack a meta.json are not counted. The cost of the parent turns that wrote the prompt and read the report is excluded.

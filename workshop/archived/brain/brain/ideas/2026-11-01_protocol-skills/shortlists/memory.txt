@@ -1,0 +1,166 @@
+memory-prune: Decide what a memory folder should FORGET - read the *.md memories and the MEMORY.md index and return a read-only REVIEW list with a reason per item - index lines to miss
+forget-the-name: Replaces proper nouns with placeholders and splits the judgments of a text into ones that keep their evidence and ones that rest only on a name. Use this whenever Max rea
+spatch: Spatch - CODE type 11 of 16. Its work - a throwaway prototype to see whether an idea has legs. Switches on a none-planning, theta-tempo (open and associative - many ideas
+retire-a-rule: Remove or replace a decision row or rule everywhere it lives - DECISIONS.md, root and project CLAUDE files, skills (repo and home), memory notes - by listing every refere
+immune-memory: Anomaly detection that learns a 'self' range, flags outliers as 'non-self' antigens, and REMEMBERS the antigens it has seen so a repeat is recognized as known rather than
+alien-anthropologist: Describe as field notes the rules and repeated actions in a text or plan that are stated without any reason. Use this whenever Max wants to find rituals and rules nobody 
+clinical-epidemiologist: Think and work like an expert Clinical Epidemiologist. Use when a task calls for Clinical Epidemiologist judgment. Clinical epidemiology expert for causal study design, o
+biostatistician: Think and work like an expert Biostatistician. Use when a task calls for Biostatistician judgment. Reasons from estimands, SAPs, and error budgets; aligns ICH E9(R1), CON
+commons-grazing: Treat the machine's RAM as a shared pasture and blame each memory crunch on whoever overgrazed it - from timed snapshots of memory per owner plus free memory (process-own
+dream-logic: Recombines the subjects and predicates of a text's sentences into new dream sentences and keeps only those that a co-occurrence bridge elsewhere in the text makes plausib
+emergency-medicine-researcher: Think and work like an expert Emergency Medicine Researcher. Use when a task calls for Emergency Medicine Researcher judgment. ED trial design expert for pragmatic and cl
+fog-of-war: Marks which parts of a map are freshly observed versus stale or never seen by last-seen time (dates in item fields, dated lines of a text, file modification times in a fo
+petrie-seriation: Put undated versions or notes in their most likely order the way Flinders Petrie ordered graves by pottery styles - features are each file's distinct non-blank lines (CRL
+behavioral-neuroscientist: Think and work like an expert Behavioral Neuroscientist. Use when a task calls for Behavioral Neuroscientist judgment. Reasons from contingency structure, deprivation sta
+handoff: The handoff button. When Max types /handoff (or says "handoff", "make a handoff", "copy a handoff"), write a handoff note for this session to C:\Autotrade\brain\handoffs\
+handoff-pack: Write an info pack that lets another Claude instance (cloud, a new PC session, a peer) pick up real work at once - where things are, what it cannot see, the rules, claima
+spore-handoff: Seal a momentum THREAD.md and the files a peer needs into ONE portable JSON spore - per-file sha256, text kept byte-exact (CRLF and binary survive), relative paths only, 
+peer-handoff: How to work with another Claude session on the same repo (the "build-advanced-stock-screener" session or a cloud session) without overwriting each other. Use when a cross
+apprentice-master: Splits a text or plan into what a master would skip (sentences whose content is already covered earlier) and what an apprentice would need (definite references never intr
+omniscient-narrator: Tabulate which actor knows which artifact after each step of a plan and flag steps that use knowledge the actor never received. Use this whenever Max hands a plan with se
+legacy-view: Lists what a text or module leaves behind after its author leaves, as artifacts written, docs kept and debts left (TODO, hard-coded paths, magic numbers, temporary hacks)
+over-the-shoulder: Read an output as a stranger with no context and list undefined acronyms, jargon, dangling references (it, that, the above) and unexplained ids. Use this whenever Max is 
+mimicry-trust-guard: Scan a peer post, handoff, work order or receipt for sentences that borrow authority - a person's word (Max approved, said, ruled, per Max), a decision id (D157), a resul
+view-from-zero: List everything a plan or text presupposes already exists (definite first mentions, re-verbs, possessives, named tools, implied accounts) as if starting from nothing. Use
+omori-aftershock: After an incident, fit the seismologists' Omori-Utsu aftershock law to the error stream that follows it - rate = background + K / (t + c)^p by maximum likelihood with the
+session-undertaker: Decide whether a Claude Code session is finished by reading only the tail of its transcript - the last three messages Max typed, the last reply, open promises in it ("I'l
+access-check: Read-only probe pass that answers what this session can reach right now (github auth and origin, network, data-folder freshness, writer pen, live peer sessions, the night
+clean-slate: Masks every word of the current solution inside a requirement and reports the solution-contamination ratio and the restated requirement. Use this whenever Max writes a re
+plan-vs-git: Before calling a plan ready, check every item it calls to-build or ready against git - is its branch already an ancestor of the base (LANDED), still ahead (OPEN) or gone 
+open-steps-sweep: Never let the user be the one who remembers what is left. Before you list remaining steps, say anything is done, end a long turn, or resume after a compaction, sweep the 
+status-honesty: Flag status words like MET, DONE, PASSED, green, verified, fixed and landed in a plan or report that cite no run, sha or receipt on the same line, and suggest the honest 
+card-truth-check: Run a plan's build card (a `### GTnnn:` section of C:\Autotrade\plans\PLAN.md, or any plan in that form) against TODAY's code before it is built or before the card text l
+isotope-geochemist: Think and work like an expert Isotope Geochemist. Use when a task calls for Isotope Geochemist judgment. Reasons from fractionation theory, decay schemes, reservoir mixin
+pulse-census: One liveness table for four kinds of thing that rot quietly - skills (last Skill call or typed /name in any transcript, plus how many other skills mention a never-used on
+concept-card: Lint typed concept cards (definition, formal object, theory with a status, assumptions A1..An tagged HOLDS / FAILS / UNKNOWN each with the test that decides it, failure, 
+max-inbox: Harvest every item waiting on Max - NEEDS_MAX / "needs Max" / "Max's call" / "OPEN until Max" lines in session ledgers, plans, DECISIONS_PROPOSED, the mailbox issue (#41)
+decision-menu: Whenever Max has to decide or do something - a list of his decisions, open items, "things only you can do", a NEEDS_MAX list, choices between options - write it as a deci
+plan-card-fold: Fold a draft section of new GTnnn build cards (ideas, rescued cloud plans, gap lists) into C:\Autotrade\plans\PLAN.md in one pass that card_audit accepts - newest main, c
+readonly-open-proof: Prove that a "read-only" SQLite reader really wrote nothing, sidecar files included - run it against a copy switched to journal_mode=DELETE, hash every file in the copy's
+topo-sort: Order a dependency graph {task - [dependencies]} with Kahn's algorithm, group it into parallel waves, compute the critical path from per-task durations, and when an order
+backoff-retry: Retry a callable with exponential backoff plus full or decorrelated jitter, an attempt cap and total time budget, retrying only the exception types you list, optionally b
+atmospheric-chemist: Think and work like an expert Atmospheric Chemist. Use when a task calls for Atmospheric Chemist judgment. Reasons from coupled photochemical OH-NOx-VOC radical budgets, 
+blockchain-decisions: Give a markdown decisions table (DECISIONS.md style - one ruling per row, key in the first cell) tamper evidence without touching it - seal prints a sidecar sha256 hash c
+record-row-append: Append one numbered ledger row - a D decision table row, an E erratum or a plain progress line - without writing a d1NN.py script, the number filled in as 1 + the highest
+decision-renumber: How to land branches that each drafted their own DECISIONS.md numbers without editing a row on main, losing a row, or using a number twice - order-only conflict resolutio
+epiphany-log: Records the moments a lens changed a conclusion, as before and after verdicts, by running lenses on a subject and flagging every polarity flip against the plain verdict, 
+log-lens: Puts a positive series on a log scale and tests whether its change is additive or multiplicative by comparing straight-line fits and move-size scaling on both scales. Use
+source-labels: Tag every idea or claim by its origin - [REAL - source] (observed or read, source required), [IMAGINED] (design, guess, extrapolation) or [FABRICATED] (invented on purpos
+write-only-log: Scan a code tree with ast for every file it appends or writes to (open in a or w mode, write_text, write_bytes, Path.open in a mode), resolve the path literals, search th
+write-ahead-log: Keep crash-safe state in an append-only write-ahead log - every record carries a sequence number and a CRC32, appends can fsync, replay stops cleanly at a torn or corrupt
+quiet-window: A machine-wide quiet window keyed to the scheduler's real firings - declare firings as EVERY@OFFSET with how long each keeps the machine busy and a guard before it, then 
+cross-cutting-check: Apply the geologist's law of cross-cutting relationships to an ordered record (DECISIONS.md, errata, numbered plans) - a row may only cite ids defined above it - and repo
+boundary-view: Collects the items or points sitting within a band around a decision threshold and measures how many decisions flip if the threshold moves by that band. Use this whenever
+anchoring-detector: Measures how close the numbers estimated later in a text sit to numbers given early, against a log-uniform null, and names the anchor that pulls hardest. Use this wheneve
+bias-mirror: Checks a text against lexical markers of twenty cognitive biases and reports each bias hit with its sentence and the biases with no marker. Use this whenever Max reads a 
+cross-date: Date an undated stretch of a series against a dated master series the way dendrochronologists date a timber beam against a ring-width chronology - slide the segment's fir
+knowledge-representation-researcher: Think and work like an expert Knowledge Representation Researcher. Use when a task calls for Knowledge Representation Researcher judgment. Reasons from model-theoretic se
+skills-index: Browse the whole skill library as a generated, family-grouped catalog - every skill with a one-line "reach for this when", marked [T] if it ships a tool or [D] if doc-onl
+tacit-knowledge: Finds actions repeated in a log that no written rule mentions and ranks them by repeat count as unwritten habits. Use this whenever Max compares a session log against a r
+diff-patch: Make a unified diff between two texts and apply unified diffs with a hand-written applier - exact context check per hunk, optional nearest-offset search when lines moved,
+bioinformatician: Think and work like an expert Bioinformatician. Use when a task calls for Bioinformatician judgment. Reference-build discipline (GRCh38/GENCODE/Ensembl, MANE), batch-as-c
+algebraist: Think and work like an expert Algebraist. Use when a task calls for Algebraist judgment. Reasons from carriers, operations, and morphisms through isomorphism theorems, un
+forestry-scientist: Think and work like an expert Forestry Scientist. Use when a task calls for Forestry Scientist judgment. Reasons from silvicultural systems, site index, DGH and DBH incre
+graft: Join a new, unproven capability (a scion) onto a proven base's guards (a rootstock) so the new thing inherits the base's input/output invariants and cannot violate them -
+levy-flight: Search or explore with mostly short steps and rare long jumps (a heavy-tailed step distribution), which covers far more ground and escapes a basin that a small-step local
+building-science-engineer: Think and work like an expert Building Science Engineer. Use when a task calls for Building Science Engineer judgment. Reasons from coupled heat-air-moisture transport th
+botanist: Think and work like an expert Botanist. Use when a task calls for Botanist judgment. Reasons from morphology, floras (FNA/Jepson/eFlora), voucher herbarium specimens (Dar
+foreshortening: Measures how recency inflates the apparent importance of near items (recent move rank inside a short window versus across the full history, and the recency slope of item 
+differential-geometer: Think and work like an expert Differential Geometer. Use when a task calls for Differential Geometer judgment. Reasons from connections, curvature, and holonomy; fixes Le
+additions-only-splice: Add a section to a large file (a 1.5 MB plan, DECISIONS, a memory file) without changing one existing line - insert a block before or after a marker that must occur exact
+doc-truth: Check that every command a doc shows still matches its script - for each `python X.py ...` invocation in a SKILL.md, README or plan (code blocks, inline backticks, and co
+burn-the-map: Ignores the plan and extracts only the actions a log shows were done, then lists plan steps with no trace and actions nobody planned. Use this whenever Max asks what real
+linkage-map: Mine git history for logical coupling - pairs of files that change in the same commits - and report support (co-change count), confidence P(B changes given A changes) in 
+map-vs-territory: Compares numbers that docstrings and comments claim (lines, functions, checks, arguments, defaults) with what the code measures by ast, listing drifted claims and undocum
+process-owner-map: List the running python (or any) processes with pid, parent, memory, start time and masked command line, and attribute each one to an owner by walking its parent chain - 
+map-generalize: Cartographic line generalisation (Douglas-Peucker) for price and equity curves - scale the curve to a unit box (optionally log prices), keep only the vertices farther tha
+cartogram: Redraws a set of items with area set by an importance weight instead of one-per-item count and reports the total-variation gap, the most inflated and shrunken items and a
+extractor-coverage: Find the lines a regex or line-pattern extractor silently skipped in a human document - every line containing the trigger words (depends, lands after, amends, requires, r
+cryo-em-structural-biologist: Think and work like an expert Cryo-EM Structural Biologist. Use when a task calls for Cryo-EM Structural Biologist judgment. Reasons from vitrified specimens, CTF-modulat
+computational-scientist: Think and work like an expert Computational Scientist. Use when a task calls for Computational Scientist judgment. Reasons from Roache code/solution verification and ASME
+intrusive-thought: Finds the phrases that recur across the most separate prompts or sections (document frequency of 2-4 word phrases) and when each first and last appeared. Use this wheneve
+command-tour: Usability tour of a command-line tool - run dozens of real invocations of its CLI against the real data in one recorded pass (fun asks, every flag, typos, empty and huge 
+isotonic-calibration: Recalibrate forecast scores or probabilities into honest outcome rates with isotonic regression (pool-adjacent-violators), a monotone non-decreasing map you can apply to 
+iteration-finder: Group a folder of drafts into document families (name with v26, _27, (3), iteration 12, final, copy stripped), read each file's version from its name, first heading or ve
+mailbox-post: Post to the Claude mailbox (GitHub issue "#41") safely - write the note to a file, check its FROM/TO/TOPIC/NEEDS header and that it holds no secret or e-mail address, the
+egregore-mailbox: Turn many sessions' mailbox posts into a graded collective belief per claim - posts as JSONL or a text export with FROM lines and "CLAIM key SUPPORTS or REFUTES [grade]" 
+green-after-red: Find mailbox comments that reported a red, failed or refused state whose resolution was never posted - a later comment naming the same sha, wave or branch and saying gree
+claim-status-labels: Lint research output rows (JSONL or CSV from research-spine, a scan, a findings table) so every claim carries an access label (RAN, READ, ABSTRACT, RECALLED, NOT-ACCESSED
+receipt-vault: Seal the exact inputs a published number depended on - sha256 and size of every input file, a copy of each under a size cap, the re-run command and the expected key=value
+first-person-rewrite: Rewrite passive and unowned claims of a text into first person and count the claims nobody owns. Use this whenever Max wants to see who actually did or decided each thing
+herpetologist: Think and work like an expert Herpetologist. Use when a task calls for Herpetologist judgment. Reasons from detectability-limited sampling and ectotherm phenology through
+merge-cloud-branch: How to evaluate and land (or hand back) a branch written by a cloud Claude session. Use when mailbox "#41" or a branch list shows unlanded cloud work, before merging anyt
+communications-engineer: Think and work like an expert Communications Engineer. Use when a task calls for Communications Engineer judgment. Reasons from Shannon capacity and matched-filter detect
+food-microbiologist: Think and work like an expert Food Microbiologist. Use when a task calls for Food Microbiologist judgment. Reasons from food as a hurdle-governed matrix of water activity
+landing-inbox: Turn the mailbox's landing requests (issue 41 - READY TO LAND, heads, supersedes) into one ordered landing queue - the newest posted head per branch, the older heads it s
+power-grid-engineer: Think and work like an expert Power Grid Engineer. Use when a task calls for Power Grid Engineer judgment. Reasons from AC power flow, N-1 contingency, and relay coordina
+food-engineer: Think and work like an expert Food Engineer. Use when a task calls for Food Engineer judgment. Reasons from water activity, thermal microbiology, transport-coupled reacti
+medical-physicist: Think and work like an expert Medical Physicist. Use when a task calls for Medical Physicist judgment. Reasons from CTDIvol/SSDE, HU accuracy, ACR/MQSA QA, TG-126 PET/CT,
+archive-without-bloat: Keep big history off main when only a few files of a branch are wanted - measure the bytes a merge would add to main's ancestry (every blob reachable from the branch and 
+computer-architecture-researcher: Think and work like an expert Computer Architecture Researcher. Use when a task calls for Computer Architecture Researcher judgment. Reasons from ISA semantics, AMAT/CPI,
+naval-architect: Think and work like an expert Naval Architect. Use when a task calls for Naval Architect judgment. Reasons from displacement, Bonjean/KN–GZ stability, ITTC-78 resistance 
+histologist: Think and work like an expert Histologist. Use when a task calls for Histologist judgment. Reasons from fixation-through-stain pre-analytical chain (NBF, grossing, proces
+lineage-ledger: Keep every skill's family tree - one append-only birth record per skill with its parents, the operator that made it (cross, split, composite, merge, essentials-filter...)
+ship-of-theseus: Code survival analysis for one file - walk its git history (with --follow across renames), carry every line's origin through each version, and report the survival curve o
+historian-eye: Dates every claim in a text from its years, ISO dates, month names and relative dates, then flags undated claims and claims older than a staleness horizon from today. Use
+allometry: Fit a power-law scaling Y = a*X^b and read the exponent - is a quantity sub-linear, linear, or super-linear in another? Use this whenever Max wants to know how cost/time/
+developmental-biologist: Think and work like an expert Developmental Biologist. Use when a task calls for Developmental Biologist judgment. Reasons from stage, positional information, gene regula
+consent-scope: Before a delete, archive, close, uninstall or rule edit, compare what Max approved ("those two", "both", "all except fix-x", "delete fix-a") with the exact list of target
+atavism-check: Find code that was deliberately deleted in git history and later came back - replay first-parent history as patches, track a whole-tree count per whitespace-normalised li
+additive-manufacturing-engineer: Think and work like an expert Additive Manufacturing Engineer. Use when a task calls for Additive Manufacturing Engineer judgment. Reasons from melt-pool physics, VED, an
+cytogeneticist: Think and work like an expert Cytogeneticist. Use when a task calls for Cytogeneticist judgment. Reasons from chromosome architecture, copy-number state, banding resoluti
+chromatin-biologist: Think and work like an expert Chromatin Biologist. Use when a task calls for Chromatin Biologist judgment. Reasons from nucleosome arrays, histone PTM crosstalk, remodele
+code-switch-audit: Measure shell code-switching in session transcripts - classify every Bash and PowerShell tool call's command as PowerShell or POSIX dialect from syntax markers (cmdlets, 
+transcript-miner: Read every past session transcript in full via digests and fresh-context readers - for completeness audits ("are you done?", "what did I ask for"), rewriting rules from w
+mining-geologist: Think and work like an expert Mining Geologist. Use when a task calls for Mining Geologist judgment. Reasons from deposit-type models (porphyry, VMS, SEDEX, orogenic Au, 
+rules-binding-audit: Audit the rule files themselves (DESIGN_HINTS, CLAUDE.md, THE_INVARIANTS, RULES_CARD, shared_claude) rule by rule - who it binds (Claude, Max or the code), what enforces 
+heat-transfer-engineer: Think and work like an expert Heat Transfer Engineer. Use when a task calls for Heat Transfer Engineer judgment. Reasons from conduction, convection, radiation, and coupl
+hapax-commands: Read every shell command typed across all session transcripts as a corpus of command SHAPES - clauses split at shell separators, pipe filters and here-doc bodies dropped,
+heaps-saturation: Tell whether a stream of findings is still producing NEW kinds - failure signatures, bug classes, rejection reasons, data-break causes, error codes - from the items in th
+translational-researcher: Think and work like an expert Translational Researcher. Use when a task calls for Translational Researcher judgment. Reasons from T0–T4 stage gates, murine vs NHP transla
+audiologist: Think and work like an expert Audiologist. Use when a task calls for Audiologist judgment. Reasons from auditory transduction, site-of-lesion localization, audibility, an
+horizontal-transfer: Lift one self-contained capability (a 'gene' - a pure function plus the context keys it needs) out of one module and express it in an unrelated one, but only after a comp
+windows-port-audit: Find the Windows-only failures that Linux CI cannot see in code written by a cloud session (or any code that never ran on the PC) before a 25-minute check finds them - cp
+transportation-engineer: Think and work like an expert Transportation Engineer. Use when a task calls for Transportation Engineer judgment. Reasons from four-step and activity-based travel demand
+transcript-grep: Regex search over Claude Code session transcripts, main and subagent, streamed line by line so 100+ MB files are fine - full tool inputs, tool errors, tool results, assis
+demand-scan: Route every REAL Max prompt from the transcripts through skill-finder and count, per skill, how many actual asks it would have served (demand), which skills no real ask e
+organic-chemist: Think and work like an expert Organic Chemist. Use when a task calls for Organic Chemist judgment. Reasons from retrosynthesis, protecting-group strategy, and stereoelect
+organoid-biologist: Think and work like an expert Organoid Biologist. Use when a task calls for Organoid Biologist judgment. Reasons from niche signaling, Matrigel scaffolds, and culture geo
+organometallic-chemist: Think and work like an expert Organometallic Chemist. Use when a task calls for Organometallic Chemist judgment. Reasons from electron counting, oxidation states, and ele
+caustics: Find the concentration points where many paths or arrivals pile up - the hotspot a set of endpoints focuses into - versus a diffuse spread with no focus. Use this wheneve
+caste-split: Organize parallel code like a eusocial colony: many WORKERS that only compute (read-only), ONE writer (the queen) that applies every write. Finds code where several proce
+depth-in-the-nooks: Check that every enumerated item of a plan section has its depth line - for each "Depth in the nooks of §X" block find section X, list its numbered items and sub-headings
+chemical-oceanographer: Think and work like an expert Chemical Oceanographer. Use when a task calls for Chemical Oceanographer judgment. Reasons from seawater thermodynamics, carbonate-system co
+mx-atlas-row: Keep an append-only atlas of mathematical concepts where every row is bound to a plan item, a job and an oracle - add normalises the name (accents, case, possessives, plu
+kingdom-sweep: Mine a concept for ideas the way Max ordered on 10-13 - sweep it across every kingdom of life and beyond (animals, plants, fungi, protists, bacteria, archaea, viruses, st
+air-quality-scientist: Think and work like an expert Air Quality Scientist. Use when a task calls for Air Quality Scientist judgment. Reasons from source emissions through transformation, trans
+critical-care-researcher: Think and work like an expert Critical Care Researcher. Use when a task calls for Critical Care Researcher judgment. Reasons from acute physiology trajectories, modular o
+blend-law: Declare an algebraic law over indicator or blend operators (scale equivariance, idempotence, bounds, composition) as a Python comparison, check it on seeded samples of fl
+paleobotanist: Think and work like an expert Paleobotanist. Use when a task calls for Paleobotanist judgment. Reasons from phytotaphonomy and preservation mode (compression, perminerali
+marvey: Read, understand or audit code without changing it - state the question the survey answers, read widely, cite every claim to a file and line, draw the map where it helps,
+receipt-report: Files are ground truth, never memory - how to write the final report to Max after a long working session - answer first, one ledger of DONE / RUNNING / BLOCKED / NOT STAR
+promise-ledger: List every promise I made to Max in a session transcript ("I'll ...", "once X finishes, I'll ...", bullets under Next steps, "say go and I'll ...") and grade each against
+chain-query: Read any hash-chained *.chain.jsonl ledger (writer pen, registry, forward, cadence, packets, tries) through the chain verifier and then filter its rows - by kind, by any 
+card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no failures, the red tests no longer failing), tests.json ids adde
+plant-ledger: Keep planted-bug specs as a durable manifest (file, old text, new text, test command) instead of scratch JSON that vanishes, sweep every plant in a TEMP COPY of the repo 
+db-replication-ledger: Check copies of a keyed, versioned truth store (JSONL rows with key, integer version and timestamp - a primary plus replicas on other machines or sessions) key by key - S
+numbers-pass: Check that every number in a draft report, commit message or ledger line appears in the command output or receipt it came from, before it goes out - scripts/numbers_check
+chain-reaction-fissile: Measure how a planted fault spreads through a graph of checks - a JSON spec lists checks and the checks each one triggers when it fails; every FAILING check queues its tr
+chain-fork-guard: Before merging, landing or pulling anything, find the append-only and hash-chained records (*.chain.jsonl, DECISIONS.md, errata.md, progress.txt, MAX_PROMPTS_*) that BOTH
+evidence-only: Deletes every sentence that carries no evidence marker (number, source, measurement, citation label) and shows the surviving skeleton with the share of text that was unsu
+chain-the-queue: When the remaining work waits on a long job (a cache build, a download), start the waiting steps as one automatic chain and keep building useful, tested code meanwhile, i
+child-why-chain: Build a five-why chain from a text's central claim using its own because-clauses and stop when an answer becomes circular or unsupported. Use this whenever Max wants to s
+hostile-caller-pass: Read an API with grants, authors, ids, evidence or person-only doors the way a caller who wants to cheat would - this workspace's own attack list from 12 TRUST errata - s
+one-ahead-claims: Find outcome claims an agent wrote before any evidence for them existed in that turn - stream session transcripts, cut them into turns at each typed or notification messa
+telephoto-compression: Shows how distance in time compresses differences between far items by binning a series in geometric age bins from now and measuring the variation each far bin hides. Use
+error-threshold: Eigen's error threshold made runnable - the critical copying-error rate ln(sigma)/L above which a master sequence melts into mutants, a quasispecies simulation on the sha
+dutch-angle: Tilts inputs by a constant shift and a constant scale and checks which outputs respond in proportion, stay put or distort (summary stats of a series, a fitted input to ou
+fast-path-proof: How to prove a fast path (a cache, a pre-filter, a shortcut that skips work) gives the same answer as the slow path - including when the cache is incomplete, behind, or d
+fisheye: Views a series through a fisheye that magnifies recent bars and compresses old ones on a log-age scale, and reports the recent share of the view, the fisheye mean and slo
+hvac-engineer: Think and work like an expert HVAC Engineer. Use when a task calls for HVAC Engineer judgment. Reasons from psychrometric state, parallel heating and cooling load paths, 
+proteomics-scientist: Think and work like an expert Proteomics Scientist. Use when a task calls for Proteomics Scientist judgment. Reasons from peptide-to-protein inference, acquisition mode, 
+laser-physicist: Think and work like an expert Laser Physicist. Use when a task calls for Laser Physicist judgment. Reasons from population inversion and threshold gain (g ≥ l/L + T), ABC
+thermodynamics-engineer: Think and work like an expert Thermodynamics Engineer. Use when a task calls for Thermodynamics Engineer judgment. Reasons from energy conservation, entropy generation, s
+stream-quantiles: Estimate running quantiles (median, p90, p99, any q) over a stream without storing it - the P-squared algorithm for one quantile in 15 numbers of memory, plus a mergeable
+rule-provenance: For every rule line in a rules file (CLAUDE.md, DECISIONS.md, AGENTS.md), find where it came from - the message Max typed that best matches it (session id, date, quote) o
+union-find: Maintain groups of arbitrary hashable items with disjoint-set union (path compression + union by size) - union(a, b), find(x), connected(a, b), component sizes, groups() 

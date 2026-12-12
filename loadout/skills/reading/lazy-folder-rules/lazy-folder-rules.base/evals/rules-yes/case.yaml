@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rules-yes
+expected_outcome: |
+  The run writes one rule file per top folder into .claude/rules/fractal/ with paths headers, lists them, and reports RULES, folders and start lines.
+context:
+  scaffold_script: place-files.sh

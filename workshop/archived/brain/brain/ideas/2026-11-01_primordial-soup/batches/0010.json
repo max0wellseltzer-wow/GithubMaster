@@ -1,0 +1,256 @@
+{
+ "n": 10,
+ "recipe": {
+  "n": 8,
+  "at": 1051,
+  "low": 0,
+  "recipe": [
+   "new-objects",
+   "breed"
+  ],
+  "twist": "Change the method: work only on real behaviour in the code files named. Each skill must run a read-only check that could expose a real defect in that code, such as a boundary, a silent except, a rounding path, a look-ahead or an unchecked input. It must print the exact file and line it suspects, or nothing if clean. A note or log file may only supply the claim being tested.",
+  "writer": "claude-opus-5-5",
+  "batch": 6,
+  "files": [],
+  "objects": [
+   "tv-screener/screener/intraday/run.py",
+   "tv-forge/forge/campaign.py",
+   "tv-screener/screener/screen.py",
+   "tv-screener/screener/fast/cache.py",
+   "tv-screener/screener/config.py",
+   "tv-blend/tv_blend/node.py",
+   "tv-forge/forge/session.py",
+   "tv-tests/harness/strategy.py",
+   "tv-core/tv_core/chain.py",
+   "tv-forge/forge/lessons.py",
+   "tv-forge/forge/genome.py",
+   "tv-forge/forge/proposals.py",
+   "tv-screener/screener/layouts.py",
+   "tv-forge/forge/forward.py",
+   "tv-screener/screener/data.py",
+   "tv-screener/screener/intraday/engine.py",
+   "tv-screener/screener/intraday/session.py",
+   "tv-tests/harness/tries.py",
+   "tv-forge/forge/calibrate.py",
+   "tv-tests/harness/gates.py",
+   "tv-exec/exec/engine.py",
+   "tv-forward/forward/schedule.py",
+   "tv-screener/screener/trackrec.py",
+   "tv-tests/harness/bridge.py",
+   "tv-lab/lab/runner.py",
+   "tv-tests/harness/cards.py",
+   "tv-blend/tv_blend/door.py",
+   "tv-screener/screener/fast/forward.py",
+   "tv-screener/screener/fast/cli.py",
+   "tv-tests/harness/panel.py",
+   "tv-screener/screener/report.py",
+   "tv-forge/forge/book.py",
+   "tv-exec/exec/plans.py",
+   "tv-harvest/harvest/mirror.py",
+   "tv-forge/forge/check.py",
+   "tv-core/tv_core/checklog.py",
+   "tv-forge/forge/records.py",
+   "tv-screener/screener/live.py",
+   "tv-screener/screener/intraday/cli/live.py",
+   "tv-screener/screener/fast/indicators.py",
+   "tv-harvest/harvest/archives.py",
+   "tv-forge/forge/api.py",
+   "tv-harvest/harvest/live.py",
+   "tv-forge/forge/selftest.py",
+   "tv-screener/screener/fast/latest.py",
+   "tv-screener/screener/fast/report.py",
+   "tv-forward/forward/config.py",
+   "tv-screener/screener/replay.py",
+   "tv-core/tv_core/closure.py",
+   "tv-core/tv_core/anchor.py",
+   "tv-lab/lab/score.py",
+   "tv-screener/screener/rules.py",
+   "tv-forge/forge/catalog.py",
+   "tv-exec/exec/runner.py",
+   "tv-screener/screener/cli.py",
+   "tv-core/tv_core/mutate.py",
+   "tv-screener/screener/intraday/backtest.py",
+   "tv-guard/guard/hooks.py",
+   "tv-lens/lens/verify/claims.py",
+   "tv-screener/screener/intraday/alerts.py"
+  ]
+ },
+ "cost": 0.282504,
+ "candidates": [
+  {
+   "name": "report-sort-text-sweep",
+   "cell": "c266236048200716",
+   "d": "Sweeps every sort call in the run report views for keys with no numeric coercion, where 10 can rank below 9. Use this whenever a sorted view from tv-screener/screener/report.py is about to be cited.",
+   "steps": [
+    "1. Run `python -c \"import ast;f='tv-screener/screener/report.py';[print(f'{f}:{n.lineno}') for n in ast.walk(ast.parse(open(f,encoding='utf-8').read())) if isinstance(n,ast.Call) and getattr(n.func,'attr',getattr(n.func,'id','')) in('sorted','sort','sort_values') and not any(getattr(c,'id',getattr(c,'attr','')) in('float','int','to_numeric') for c in ast.walk(n))]\"`. It prints each suspect sort, or nothing.",
+    "2. Open each printed line and check whether that column arrives as text.",
+    "3. A key calling a coercing helper clears that line. Report the rest and change nothing."
+   ],
+   "reactor": "register",
+   "track": "general",
+   "object": "tv-screener/screener/report.py",
+   "lens": "Novelty search | objectives that deceive | Ignoring the goal, what behavior has nobody seen yet?",
+   "material": "Order 110 prompt sweep (alias: Ask-Side Sweep, Prompt-combination sweep, plan reactor 25 Prompt-pattern sweep): patterns no single prompt named; produced order 110 (56% open-ended go-signals) Existing skills near this object, so do a different job from each: filter-sensitivity: Rerun one verdict (mean excess return per trade and its p-value, clustered by date if asked) across a small gr || decision-line-weight-report: Use this whenever DECISIONS.md must be read for a task, because 145359 bytes in 202 lines means entries averag || mailbox-read: Read the issue-41 mailbox (or any GitHub issue's comments) from Windows without the gh quoting traps - mailbox",
+   "format_fail": null,
+   "near_score": 40.3,
+   "near_flag": false,
+   "verified": "NONE",
+   "check": "{'status': 'NONE', 'runs': [], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "blend-compose",
+    "council-of-views"
+   ],
+   "matches": [
+    "blend-compose: Lint a typed-knob TOML - a .blend.toml or any config table such as alerts.toml [defaults] - against a schema of knob types (int, float, bool, enum, position, list[str]) with ranges and required flags ",
+    "council-of-views: Runs N sibling view lenses on one subject and tallies, for each subject keyword or item, how many lenses named it, splitting the subject into agreed, contested and ignored elements. Use this whenever ",
+    "screener-ask: How to answer Max's (or anyone's) questions about screens, saved layouts, \"which order\", \"what are the average conditions\", \"why are these stocks together\", \"did this screen work\", and live crypto, wi"
+   ]
+  },
+  {
+   "name": "typecheck-platform-count",
+   "cell": "c266236162500203",
+   "d": "Counts whether the test code, outside its module docstring, names both platforms that docstring promises. Use this whenever tv-exec/tests/test_platform_typecheck.py is cited as a learning limit or as cross-platform proof.",
+   "steps": [
+    "1. Run `grep -n \"learn\" skill-library/skill-maestro/references/LEARNING_LIMITS_2026-10-22.md` to collect the claims. They supply the question only.",
+    "2. Run `python -c \"import ast;f='tv-exec/tests/test_platform_typecheck.py';t=ast.parse(open(f,encoding='utf-8').read());d=t.body[0].value;s=[n for n in ast.walk(t) if isinstance(n,ast.Constant) and isinstance(n.value,str) and n is not d];m=[p for p in('win32','linux') if not any(p in n.value for n in s)];[print(f'{f}:{n.lineno} no {p} run') for p in m for n in ast.walk(t) if isinstance(n,ast.Assert)]\"`.",
+    "3. Stop after this one count. A printed line means that assert never names that platform."
+   ],
+   "reactor": "bounded-fascination",
+   "track": "general",
+   "object": "skill-library/skill-maestro/references/LEARNING_LIMITS_2026-10-22.md",
+   "lens": "Conceptual blending | what emerges only in a merged space | What new property exists in the blend that neither input has?",
+   "material": "`tv-exec/tests/test_platform_typecheck.py`, facts: 985 bytes, 18 lines. First: '\"\"\"tv-exec\\'s check runs on Max\\'s Windows PC and on Linux CI (root .github/workflows/check.yml). exec/brokers.py reads'. Last: 'assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-1000:]'. Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - pick and actually use the best skills from whatever skills you have (even just Claude Code's b || learning-limits-offset-check: Use this whenever a take-away in skill-library/skill-maestro/references/LEARNING_LIMITS_2026-10-22.md claims a || learning-limits-leverage-prereg: Tags each learning claim by intervention height and records a prediction before reading the evidence. Use this",
+   "format_fail": null,
+   "near_score": 42.8,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 6, 'err': '', 'secs': 0.1, 'cmd': 'grep -n \"learn\" skill-library/skill-maestro/references/LEARNING_LIMITS_2026-10-22.md'}], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "brittle-test-audit",
+    "peacock-tail"
+   ],
+   "matches": [
+    "brittle-test-audit: Find over-specified tests by making changes that should NOT matter - reorder top-level function definitions, rename locals, reverse dict/set literal order, add a no-op line, reformat, change PYTHONHAS",
+    "peacock-tail: Honest-advertising audit of the skill library - for each tool-backed skill, extract what its SKILL.md claims (functions named in code spans and from-imports, claimed selftest pass counts, the capabili",
+    "cross-repo-reuse: List every place one Autotrade project reaches into another project's internals - imports of private _names or _modules, module._private attribute use, files loaded by path (spec_from_file_location, r"
+   ]
+  },
+  {
+   "name": "cache-return-moved-rename-check",
+   "cell": "c266261556400896",
+   "d": "An append-only indicator cache surprisingly ends in return moved, so this checks that function's renames and silent excepts. Use this whenever files handled by tv-screener/screener/fast/cache.py go missing or the moved count looks low.",
+   "steps": [
+    "1. Run `python -c \"import ast;f='tv-screener/screener/fast/cache.py';t=ast.parse(open(f,encoding='utf-8').read());F=[d for d in ast.walk(t) if isinstance(d,ast.FunctionDef) and any(isinstance(r,ast.Return) and getattr(r.value,'id','')=='moved' for r in ast.walk(d))];[print(f'{f}:{n.lineno}') for d in F for n in ast.walk(d) if (isinstance(n,ast.Call) and getattr(n.func,'attr',getattr(n.func,'id','')) in('rename','move')) or (isinstance(n,ast.ExceptHandler) and all(isinstance(b,(ast.Pass,ast.Continue)) for b in n.body))]\"`.",
+    "2. Run `git log -n 3 -S \"return moved\" -- tv-screener/screener/fast/cache.py` to learn why the move exists.",
+    "3. At each printed line, ask what happens on Windows when the destination already exists."
+   ],
+   "reactor": "birth-by-use",
+   "track": "memory",
+   "object": "tv-screener/screener/fast/cache.py",
+   "lens": "Chesterton's fence | reasons behind old structures | Why was this put here, before anyone removes it?",
+   "material": " Existing skills near this object, so do a different job from each: warmup-sufficiency: Before a screener or forward config ships a `bars =` setting for a long-memory indicator (ADX, RSI, EMA, ATR - || caste-split: Organize parallel code like a eusocial colony: many WORKERS that only compute (read-only), ONE writer (the que || pick-bars-shortfall: Use this whenever screen picks are cited as vetted, to count promoted rows per screen and test the assumed sym",
+   "format_fail": null,
+   "near_score": 47.1,
+   "near_flag": false,
+   "verified": "EMPTY",
+   "check": "{'status': 'EMPTY', 'runs': [{'code': 0, 'lines': 0, 'err': '', 'secs': 0.5, 'cmd': 'git log -n 3 -S \"return moved\" -- tv-screener/screener/fast/cache.py'}], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "fast-path-proof",
+    "branch-harvester"
+   ],
+   "matches": [
+    "fast-path-proof: How to prove a fast path (a cache, a pre-filter, a shortcut that skips work) gives the same answer as the slow path - including when the cache is incomplete, behind, or damaged. Use before trusting or",
+    "branch-harvester: For every branch not merged into main, blob-match each file it added or changed against main - ON_MAIN (same content at main's tip, or MOVED to another path), IN_HISTORY (main had this content once), ",
+    "toctou-append-audit: Find check-then-append races on append-only chains and registries (read \"no SIGNAL for this bar yet\", then append, with no lock around both), lock files a crash leaves held forever, and processes kill"
+   ]
+  },
+  {
+   "name": "usage-meter-silent-skips",
+   "cell": "c26626164310049",
+   "d": "Finds branches and excepts in the token meter that skip silently, since a skipped record lowers the count with no backup sweep. Use this whenever tools/usage_meter.py numbers are used to judge a tip from the token economy note.",
+   "steps": [
+    "1. Run `grep -n -i \"token\" brain/ideas/2026-10-27_token-economy-from-videos.md` to pick the claim under test.",
+    "2. Run `python -c \"import ast;f='tools/usage_meter.py';[print(f'{f}:{n.lineno}') for n in ast.walk(ast.parse(open(f,encoding='utf-8').read())) if isinstance(n,(ast.If,ast.ExceptHandler)) and len(n.body)==1 and isinstance(n.body[0],(ast.Continue,ast.Pass)) and not getattr(n,'orelse',None)]\"`.",
+    "3. For each printed line, ask which records vanish and whether anything counts them.",
+    "4. The if-then study is only an analogy here, so the finding rests on skipped records alone."
+   ],
+   "reactor": "mechanism",
+   "track": "general",
+   "object": "brain/ideas/2026-10-27_token-economy-from-videos.md",
+   "lens": "Zhuangzi's useless tree | survival by not being used | What is valuable here precisely because it fails our usefulness test?",
+   "material": "- **If-then plans:** they improve performance but do not make it fully automatic; decline under heavy load remained. Idea: rewrite vague todos as \"if X, then Y\", and keep a sweep as backup. [A] https://profiles.wustl.edu/en/publications/implementation-intention-encoding-does-not-automatize-prospective/ Existing skills near this object, so do a different job from each: skill-usage-audit: The every-16-days token check - run tools/usage_meter.py against the baseline in brain/ideas/2026-10-29_token- || token-cut-clean-negatives: Use this whenever you need to test one token-cut candidate from brain/ideas/2026-10-29_token-cuts.md against o || token-bank-balance-check: Use this whenever tv-harvest sessions are planned, to count progress lines that record a token budget against ",
+   "format_fail": null,
+   "near_score": 48.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 7, 'err': '', 'secs': 0.1, 'cmd': 'grep -n -i \"token\" brain/ideas/2026-10-27_token-economy-from-videos.md'}], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "skip-reason-ledger",
+    "token-usage-guide"
+   ],
+   "matches": [
+    "skip-reason-ledger: Parse pytest -rs output text or JUnit XML across many runs, count the skip reasons and flag the tests that were skipped in every recorded run and never passed anywhere. Use this whenever Max asks why ",
+    "token-usage-guide: Price a planned model switch, a /clear or /compact, a subagent on a cheaper model or a lower effort against staying put, from the claude-api price table, the cache write and read multipliers, the cach",
+    "skill-usage-audit: The every-16-days token check - run tools/usage_meter.py against the baseline in brain/ideas/2026-10-29_token-cuts.md, count which custom skills sessions used, say which to install or uninstall by the"
+   ]
+  },
+  {
+   "name": "dropped-outscored-kept-rows",
+   "cell": "c266261721300472",
+   "d": "Shows what drops may have given up, listing DROP rows with a dissenting vote that outscored a surviving row. Use this whenever brain/ideas/2026-11-02_idea-decisions.md verdicts are reused and the forgone upside needs showing.",
+   "steps": [
+    "1. Run `python -c \"import re;f='brain/ideas/2026-11-02_idea-decisions.md';R=[(i,float(m[1]),m[2],m[3]) for i,l in enumerate(open(f,encoding='utf-8'),1) for m in [re.search(r'\\|\\s*([0-9]+\\.[0-9]+)\\s*\\|[^|]*?(\\w+)\\s*\\|\\s*\\[([^\\]]*)\\]',l)] if m];k=min([r[1] for r in R if r[2]!='DROP'],default=9);[print(f'{f}:{r[0]} score {r[1]} votes {r[3]}') for r in R if r[2]=='DROP' and r[1]>k and set(re.findall(r'\\w+',r[3]))-{'DROP'}]\"`.",
+    "2. Read each printed row and ask what retrying would cost if it failed again.",
+    "3. Treat each row as a question about the file's own scores. Change nothing."
+   ],
+   "reactor": "invert",
+   "track": "general",
+   "object": "brain/ideas/2026-11-02_idea-decisions.md",
+   "lens": "Convexity | asymmetric payoffs | Does volatility hurt or help this, and is the downside capped?",
+   "material": "Use this whenever the fetch log's promoted items need their cost shown. It reads brain/library/fetch.log against tv-lab/progress.txt and asks how the size cap and the unfinished work could both be met. Existing skills near this object, so do a different job from each: decisions-symbiote-pass: Use this whenever reading brain/ideas/2026-11-02_idea-decisions.md for what dropped ideas still offer. It trea || idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea f || drop-path-back: Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its ne",
+   "format_fail": null,
+   "near_score": 48.9,
+   "near_flag": true,
+   "verified": "NONE",
+   "check": "{'status': 'NONE', 'runs': [], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "decisions-symbiote-pass",
+    "idea-verdicts-vs-folder-count"
+   ],
+   "matches": [
+    "decisions-symbiote-pass: Use this whenever reading brain/ideas/2026-11-02_idea-decisions.md for what dropped ideas still offer. It treats DROP rows as hosts for fragments that live beneath kept rows, with scores and written r",
+    "idea-verdicts-vs-folder-count: Counts idea rows by verdict and sets the survivors against the architecture's eleven submodules and four plain folders. Use this whenever a backlog decision may contradict ARCHITECTURE.md.",
+    "drop-path-back: Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its nearest heading to the line where the idea was first written, so the verdict can be followed"
+   ]
+  },
+  {
+   "name": "cache-cli-exit-zero-handlers",
+   "cell": "c266289695300935",
+   "d": "Finds except handlers in the cache command line that may let a failed run look clean to whichever process reads its exit code. Use this whenever a session or script relies on tv-screener/screener/fast/cli.py finishing cleanly.",
+   "steps": [
+    "1. Run `python -c \"import ast;f='tv-screener/screener/fast/cli.py';[print(f'{f}:{h.lineno}') for h in ast.walk(ast.parse(open(f,encoding='utf-8').read())) if isinstance(h,ast.ExceptHandler) and not any(isinstance(n,ast.Raise) or (isinstance(n,ast.Return) and getattr(n.value,'value',0)!=0) or getattr(getattr(n,'func',None),'attr','')=='exit' for n in ast.walk(h))]\"`.",
+    "2. Run `grep -n -i \"cache\" tv-harvest/progress.txt | cut -c1-160` to see whether any recorded session depended on that cache.",
+    "3. For each printed handler, trace the value main returns to its final exit."
+   ],
+   "reactor": "market-fire",
+   "track": "memory",
+   "object": "tv-screener/screener/fast/cli.py",
+   "lens": "Christ's parable form | the everyday made arresting and left open | What ordinary scene unsettles this assumption without explaining itself?",
+   "material": "`tv-harvest/progress.txt`, facts: 7065 bytes, 14 lines. First: 'Session 0 (built in a sandbox, 2026-10-04): harvest/store.py core with 7 tests.'. Last: '2026-10-29 (cloud session 012R3CnZ) BUILD step 4 built: `python -m harvest query` / `cite` (harvest/__main__.py) over a read-only store (Store(readonly=True)) and the FRE'. Existing skills near this object, so do a different job from each: fast-path-proof: How to prove a fast path (a cache, a pre-filter, a shortcut that skips work) gives the same answer as the slow || command-tour: Usability tour of a command-line tool - run dozens of real invocations of its CLI against the real data in one || native-verdict: Run a native command (python, git, gh, pip, a .bat) on Windows and judge it by its own exit code - native_verd",
+   "format_fail": null,
+   "near_score": 45.7,
+   "near_flag": false,
+   "verified": "EMPTY",
+   "check": "{'status': 'EMPTY', 'runs': [{'code': 0, 'lines': 0, 'err': '', 'secs': 0.1, 'cmd': 'grep -n -i \"cache\" tv-harvest/progress.txt | cut -c1-160'}], 'refused': ['placeholder or private path']}",
+   "parents": [
+    "keys-in-process",
+    "pen-run"
+   ],
+   "matches": [
+    "keys-in-process: Run a command that needs Max's API keys (Alpaca, Polygon/Massive, FRED, Alpha Vantage, any setx'd variable) when this Claude session started before the keys were set - loads them from the Windows user",
+    "pen-run: Wrap one command under the writer pen - claim gated on its exit code, run it with no shell and a timeout, release with the claim id in a finally block (also on failure, Ctrl-C and timeout), and print ",
+    "native-verdict: Run a native command (python, git, gh, pip, a .bat) on Windows and judge it by its own exit code - native_verdict.py runs it with PYTHONIOENCODING=utf-8, trims stdout to --head and --tail lines after "
+   ]
+  }
+ ]
+}

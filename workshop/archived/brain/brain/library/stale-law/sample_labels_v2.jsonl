@@ -1,0 +1,20 @@
+{"n": 1, "verdict": "FINDING", "reach": "rule-file", "reason": "Rule 2 says \"No scripted pulls from Kraken (D74(c))... `kraken_spot` ... stays `enabled = false`\", but D183 switched Kraken pulls on and retired the ban."}
+{"n": 2, "verdict": "FINDING", "reach": "rule-file", "reason": "Kraken row says \"never contacted (D74: its terms ban scripted access)\" and \"refused in code\", which D183 reversed."}
+{"n": 3, "verdict": "FINDING", "reach": "harness", "reason": "Rule 3 \"Never automate TradingView (D1)... Only the official read-only MCP tools\" is stated as binding, but D187 replaced D1 (only TradingView's terms bind)."}
+{"n": 4, "verdict": "FINDING", "reach": "skill", "reason": "\"Fixed constraints no prompt can loosen: ... no TradingView automation (D1)\" asserts the replaced rule as fixed."}
+{"n": 5, "verdict": "FINDING", "reach": "rule-file", "reason": "\"D172: ... sessions never switch their features off\" is stated as a standing ruling; D196 lets Claude switch MCP features off or on at will (MT5/MetaEditor still under D172)."}
+{"n": 6, "verdict": "FINDING", "reach": "skill", "reason": "\"tv-forward-1h (its live Kraken pull breaks D74(c)) is never re-enabled\" relies on the lifted ban; D183/D184 turned Kraken pulls and the hourly task back on."}
+{"n": 7, "verdict": "NOISE", "reach": "harness", "reason": "Line is \"other public source is allowed once its terms are read and recorded (D71...)\"; D154 only adds Binance Vision as a permitted source and leaves that sentence true."}
+{"n": 8, "verdict": "NOISE", "reach": "plan", "reason": "Clause AS-05 sits in THE_ONE_PLAN_v8_DETAILED, an old plan kept as reference (PLANS_IN_USE points to PLANactive); a dated spec table, not a rule statement a session acts on."}
+{"n": 9, "verdict": "NOISE", "reach": "harness", "reason": "Line is the old D87 row in the decisions ledger mirror, a historical record; the \"could not be reached\" reason is history, not an instruction."}
+{"n": 10, "verdict": "FINDING", "reach": "skill", "reason": "\"No scripted Kraken access (D74)\" in the Terms checklist is asserted as current; D183 retired it."}
+{"n": 11, "verdict": "FINDING", "reach": "harness", "reason": "Same rule 2 as the D183 case: \"No scripted pulls from Kraken (D74(c))... stays `enabled = false`\" contradicts D183."}
+{"n": 12, "verdict": "NOISE", "reach": "skill", "reason": "\"they may hold clues\" is an example quote in a premise-testing skill, unrelated to branch deletion rules."}
+{"n": 13, "verdict": "NOISE", "reach": "harness", "reason": "File opens with \"SUPERSEDED 2026-10-19... The text below is history\"; the D72 mention is a historical note about the pen."}
+{"n": 14, "verdict": "NOISE", "reach": "plan", "reason": "\"Use a public data source before its terms are read (D71)\" is untouched by D154, which only permits Binance Vision bulk files."}
+{"n": 15, "verdict": "FINDING", "reach": "harness", "reason": "Section \"Rules that still bind (unchanged)\" lists \"No TradingView automation (D1). No scripted Kraken pulls (D74)\", both lifted by D187 and D183; dated feed but worded as current."}
+{"n": 16, "verdict": "NOISE", "reach": "skill", "reason": "Line cites D186 for per-position share being a suggestion; D189 changed only the budget amount, so the cited part stands."}
+{"n": 17, "verdict": "NOISE", "reach": "harness", "reason": "\"D74: Max does not violate a platform's terms; Kraken's Section 8 bans scripted access and is the standing example\" is a terms-reading illustration and the principle still holds (D187); mildly dated, not a rule on what to pull."}
+{"n": 18, "verdict": "NOISE", "reach": "brain-note", "reason": "Transcript idea text: \"extends D105 ('a person who is not its author')\" refers to the SHADOW rule, not the book pricing that D131 amended."}
+{"n": 19, "verdict": "NOISE", "reach": "skill", "reason": "Same example quote \"they may hold clues\" as row 12, matched against D77 instead of D22; incidental."}
+{"n": 20, "verdict": "FINDING", "reach": "skill", "reason": "\"two bans stay: no scripted Kraken pulls (D74(c)) and no ETF-holdings scripts (D159)\" says the Kraken ban stays; D183 lifted it."}

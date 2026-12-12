@@ -1,0 +1,111 @@
+"""Stop and SessionStart hook: files that hooks write under .claude/ (logs, memories, state) are kept out of
+`git status` with the clone's own ignore file, so they stop showing as untracked work.
+
+    Stop and SessionStart hook:  python -S -B .claude/hooks/sweep_hookfiles.py
+    python sweep_hookfiles.py --selftest
+
+A hook that learns writes a file in the repo: error-atlas.jsonl, absent.jsonl, memory-reads.json. Untracked, it
+shows in every `git status`, a session takes it for unfinished work, and a "commit everything" check sends the
+session back for it (twice on 2026-11-30). This hook adds each such file to `.git/info/exclude`: git's ignore list
+for this clone only, never committed, so no shared file changes and another clone decides for itself. Only files
+directly in `.claude/` that git does not track, ending .json, .jsonl or .log, and named in KNOWN, matching
+`*-state.json`, or listed in GHM_HOOKFILES (comma-separated names) are taken. A tracked file is never touched: a
+team that commits its error atlas keeps committing it. Said once per file:
+"[sweep.hookfiles] kept out of git status (local ignore, .git/info/exclude): ... Commit one on purpose with
+`git add -f`." Standard library only.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
+KNOWN = {"error-atlas.jsonl", "absent.jsonl", "memory-reads.json", "count-fit.json", "cache-lint.last.json",
+         "prompts.log", "hookkit-errors.jsonl"}
+MARK = "# sweep.hookfiles: written by hooks"
+
+
+def hookfile(name: str) -> bool:
+    extra = {n.strip() for n in (os.environ.get("GHM_HOOKFILES") or "").split(",") if n.strip()}
+    return name.endswith((".json", ".jsonl", ".log")) and (
+        name in KNOWN or name in extra or fnmatch.fnmatch(name, "*-state.json"))
+
+
+def reply(ev: dict) -> dict | None:
+    name = str(ev.get("hook_event_name") or "")
+    if name not in ("Stop", "SessionStart"):
+        return None
+    top = kit.root(ev)
+    folder = kit.git(top, "rev-parse", "--absolute-git-dir").strip()
+    if not folder:
+        return None
+    found = []
+    for line in kit.git(top, "status", "--porcelain", "-uall", "--", ".claude").splitlines():
+        path = line[3:].strip().strip('"')
+        if line.startswith("?? ") and path.count("/") == 1 and path.startswith(".claude/") and hookfile(path[8:]):
+            found.append(path)
+    exclude = Path(folder) / "info" / "exclude"
+    held = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
+    new = [f"/{p}" for p in found if f"/{p}" not in held]
+    if new:
+        head = [] if MARK in held else ([""] if held and held[-1].strip() else []) + [MARK]
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("\n".join(held + head + new) + "\n", encoding="utf-8")
+        held += head + new
+    if name == "Stop":                 # Stop takes no context: the next SessionStart says what was kept out
+        return None
+    mine = [p[1:] for p in held[held.index(MARK) + 1:] if p.startswith("/.claude/")] if MARK in held else []
+    told = kit.load(top, "sweep-hookfiles.json").get("told", [])
+    fresh = [p for p in mine if p not in told]
+    if not fresh:
+        return None
+    kit.save(top, "sweep-hookfiles.json", {"told": told + fresh})
+    return kit.context("SessionStart", "[sweep.hookfiles] kept out of git status (local ignore, .git/info/exclude): "
+                       + ", ".join(fresh) + ". Commit one on purpose with `git add -f`.")
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    (top / ".claude").mkdir()
+    for name in ("error-atlas.jsonl", "goal-state.json", "notes.json", "prompts.log", "extra.log"):
+        (top / ".claude" / name).write_text("{}\n", encoding="utf-8")
+    (top / ".claude" / "settings.json").write_text("{}\n", encoding="utf-8")
+    (top / ".claude" / "absent.jsonl").write_text("{}\n", encoding="utf-8")
+    kit.git(top, "add", ".claude/settings.json", ".claude/absent.jsonl")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "tracked")
+    (top / ".claude" / "absent.jsonl").write_text("{}\n{}\n", encoding="utf-8")       # tracked and changed
+    (top / ".claude" / "sub").mkdir()
+    (top / ".claude" / "sub" / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
+    (top / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
+    ev = lambda name: {"hook_event_name": name, "cwd": str(top)}                       # noqa: E731
+    bad = ["Stop said something (it cannot give context)"] * (reply(ev("Stop")) is not None)
+    status = kit.git(top, "status", "--porcelain", "-uall")
+    for gone in (".claude/error-atlas.jsonl", ".claude/goal-state.json", ".claude/prompts.log"):
+        bad += [f"{gone} still shows in git status"] * (gone in status)
+    for kept in (".claude/notes.json", ".claude/extra.log", ".claude/sub/error-atlas.jsonl", "error-atlas.jsonl"):
+        bad += [f"{kept} was hidden, though no hook is known to write it there"] * (kept not in status)
+    bad += ["a tracked file's change was hidden"] * (".claude/absent.jsonl" not in status)
+    said = reply(ev("SessionStart"))
+    bad += ["the next start did not say what was kept out"] * ("error-atlas.jsonl" not in str(said)
+                                                                or "git add -f" not in str(said))
+    bad += ["the same files were told twice"] * (reply(ev("SessionStart")) is not None)
+    os.environ["GHM_HOOKFILES"] = "extra.log"
+    said = reply(ev("SessionStart"))
+    os.environ.pop("GHM_HOOKFILES")
+    bad += ["a name in GHM_HOOKFILES was not kept out"] * ("extra.log" not in str(said))
+    exclude = (top / ".git" / "info" / "exclude").read_text(encoding="utf-8")
+    lines = [x for x in exclude.splitlines() if x.strip()]
+    bad += ["the exclude file holds a line twice"] * (len(lines) != len(set(lines)))
+    bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
+    bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
+    return kit.report("SWEEP HOOKFILES", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

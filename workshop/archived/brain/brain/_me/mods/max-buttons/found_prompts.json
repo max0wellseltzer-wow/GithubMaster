@@ -1,0 +1,2835 @@
+{
+"groups": [
+{
+"emoji": "📜",
+"name": "Living prompts"
+},
+{
+"emoji": "🧪",
+"name": "SLOP protocols"
+},
+{
+"emoji": "📋",
+"name": "SLOP plans"
+},
+{
+"emoji": "🏺",
+"name": "SLOPOG"
+},
+{
+"emoji": "🌐",
+"name": "Others' formats"
+},
+{
+"emoji": "🗂",
+"name": "Autotrade prompts"
+}
+],
+"prompts": [
+{
+"file": "C:/Autotrade/living_prompts/LP-001_will-the-volume-order-hold.md",
+"label": "LP 001 will the volume order hold",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-002_prompt-1-pass-latest-source-live-and-saved-screens.md",
+"label": "LP 002 prompt 1 pass latest source live and saved screens",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-003_prompt-2-pass-three-ways-on-liquid-stocks.md",
+"label": "LP 003 prompt 2 pass three ways on liquid stocks",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-004_the-living-brain.md",
+"label": "LP 004 the living brain",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-005_the-handoff-organ-and-savers-that-cost-nothing.md",
+"label": "LP 005 the handoff organ and savers that cost nothing",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-003/answer_funds.txt",
+"label": "answer funds  · LP-003",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-003/answer_liquid_stocks.txt",
+"label": "answer liquid stocks  · LP-003",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-003/answer_stocks.txt",
+"label": "answer stocks  · LP-003",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-003/why_D.txt",
+"label": "why D  · LP-003",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/LP-003/why_D_after_fix.txt",
+"label": "why D after fix  · LP-003",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/claude-code-prompt-apex-v1.md",
+"label": "claude code prompt apex v1  · prompts_zip",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/claude-code-prompt-forge-v1.md",
+"label": "claude code prompt forge v1  · prompts_zip",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/claude-code-prompt-keystone-v1.md",
+"label": "claude code prompt keystone v1  · prompts_zip",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/claude-code-prompt-kiln-v1.md",
+"label": "claude code prompt kiln v1  · prompts_zip",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/claude-code-prompt-king-v1.md",
+"label": "claude code prompt king v1  · prompts_zip",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/1_written_this_session/claude-code-prompt-fabric-v1.md",
+"label": "claude code prompt fabric v1  · 1_written_this_session",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/1_written_this_session/claude-code-prompt-foundry-v1.md",
+"label": "claude code prompt foundry v1  · 1_written_this_session",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/1_written_this_session/claude-code-prompt-frontier-v1.md",
+"label": "claude code prompt frontier v1  · 1_written_this_session",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/1_written_this_session/claude-code-prompt-gapfill-v1.md",
+"label": "claude code prompt gapfill v1  · 1_written_this_session",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/1_written_this_session/claude-code-prompt-hybrid-v1.md",
+"label": "claude code prompt hybrid v1  · 1_written_this_session",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/1_written_this_session/claude-code-prompt-screener-leader-v1.md",
+"label": "claude code prompt screener leader v1  · 1_written_this_session",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-001.md",
+"label": "claude code activation packet algo lab 001  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-002.md",
+"label": "claude code activation packet algo lab 002  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-003.md",
+"label": "claude code activation packet algo lab 003  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-004.md",
+"label": "claude code activation packet algo lab 004  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-005.md",
+"label": "claude code activation packet algo lab 005  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-activation-packet-algo-lab-006.md",
+"label": "claude code activation packet algo lab 006  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-ANTI-SPEC-v1.md",
+"label": "claude code ANTI SPEC v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-discovery-prompts-v1.md",
+"label": "claude code discovery prompts v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v1.md",
+"label": "claude code MASTER kickoff v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v2.md",
+"label": "claude code MASTER kickoff v2  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v3.md",
+"label": "claude code MASTER kickoff v3  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v4.md",
+"label": "claude code MASTER kickoff v4  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v5.md",
+"label": "claude code MASTER kickoff v5  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v6.md",
+"label": "claude code MASTER kickoff v6  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v7.md",
+"label": "claude code MASTER kickoff v7  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v8.md",
+"label": "claude code MASTER kickoff v8  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md",
+"label": "claude code MASTER kickoff v9  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-adjacent-modules-v1.md",
+"label": "claude code prompt adjacent modules v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-agent-terminal-v1.md",
+"label": "claude code prompt agent terminal v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-agent-terminal-v2.md",
+"label": "claude code prompt agent terminal v2  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-alpha-stack-v1.md",
+"label": "claude code prompt alpha stack v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-column-labels-v1.md",
+"label": "claude code prompt column labels v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-discovery-campaigns-v1.md",
+"label": "claude code prompt discovery campaigns v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-evolution-engine-v1.md",
+"label": "claude code prompt evolution engine v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-evolution-engine-v2.md",
+"label": "claude code prompt evolution engine v2  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-evolution-engine-v3.md",
+"label": "claude code prompt evolution engine v3  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-evolution-engine-v4.md",
+"label": "claude code prompt evolution engine v4  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-expansion-modules-2-v1.md",
+"label": "claude code prompt expansion modules 2 v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-expansion-modules-3-v1.md",
+"label": "claude code prompt expansion modules 3 v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-expansion-modules-v1.md",
+"label": "claude code prompt expansion modules v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-failure-informed-v1.md",
+"label": "claude code prompt failure informed v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-fox-hunts-itself-v1.md",
+"label": "claude code prompt fox hunts itself v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-indicator-discovery-v1.md",
+"label": "claude code prompt indicator discovery v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-macro-engine-v1.md",
+"label": "claude code prompt macro engine v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-macro-engine-v2.md",
+"label": "claude code prompt macro engine v2  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-macro-tests-31-38.md",
+"label": "claude code prompt macro tests 31 38  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-prompt-operations-v1.md",
+"label": "claude code prompt operations v1  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-stream-01-three-cycles.md",
+"label": "claude code stream 01 three cycles  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/Autotrade/living_prompts/prompts_zip/2_earlier_prompts/claude-code-supplement-01-gaps-and-context.md",
+"label": "claude code supplement 01 gaps and context  · 2_earlier_prompts",
+"group": "📜"
+},
+{
+"file": "C:/SLOPprotocols/AI_OPERATING_PROTOCOLS_3(#).txt",
+"label": "AI OPERATING PROTOCOLS 3(#)",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/BRANCH_LEDGER.md",
+"label": "BRANCH LEDGER",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CORPUS_STATE_FEED.txt",
+"label": "CORPUS STATE FEED",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CP_RUN.md",
+"label": "CP RUN",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_AI_TEST_KIT.md",
+"label": "CROSS AI TEST KIT",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_POLLINATION_COMPENDIUM.md",
+"label": "CROSS POLLINATION COMPENDIUM",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_POLLINATION_NETWORK.md",
+"label": "CROSS POLLINATION NETWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_POLLINATION_SETTINGS (1).md",
+"label": "CROSS POLLINATION SETTINGS (1)",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_POLLINATION_SETTINGS (2).md",
+"label": "CROSS POLLINATION SETTINGS (2)",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_POLLINATION_SETTINGS (3).md",
+"label": "CROSS POLLINATION SETTINGS (3)",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/CROSS_POLLINATION_SETTINGS.md",
+"label": "CROSS POLLINATION SETTINGS",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/GOVERNANCE_CROSS (1).md",
+"label": "GOVERNANCE CROSS (1)",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_LAYERS.md",
+"label": "PROTOCOL LAYERS",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_RENT_LEDGER.md",
+"label": "PROTOCOL RENT LEDGER",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_SELF_STUDY.md",
+"label": "PROTOCOL SELF STUDY",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_SOURCE_10_orders_94-98_edit_here.txt",
+"label": "PROTOCOL SOURCE 10 orders 94 98 edit here",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_SOURCE_4_orders_66-74_edit_here.txt",
+"label": "PROTOCOL SOURCE 4 orders 66 74 edit here",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_SOURCE_5_orders_75-81_edit_here.txt",
+"label": "PROTOCOL SOURCE 5 orders 75 81 edit here",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/PROTOCOL_SOURCE_6_orders_82-88_edit_here.txt",
+"label": "PROTOCOL SOURCE 6 orders 82 88 edit here",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/RUNNING_PROTOCOLS.txt",
+"label": "RUNNING PROTOCOLS",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/statepacket2.md",
+"label": "statepacket2",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/STATE_PACKET.md",
+"label": "STATE PACKET",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/0_RUNBOOK.md",
+"label": "0 RUNBOOK  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/1_GRADER_PROMPT.txt",
+"label": "1 GRADER PROMPT  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/BLIND_CALIBRATION_KIT (1).md",
+"label": "BLIND CALIBRATION KIT (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/BLIND_CALIBRATION_KIT_v2 (1).md",
+"label": "BLIND CALIBRATION KIT v2 (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/CALIBRATION_KIT_COMPLETE.md",
+"label": "CALIBRATION KIT COMPLETE  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/CLAUDE.md",
+"label": "CLAUDE  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/CROSS_POLLINATION_PLANS.md",
+"label": "CROSS POLLINATION PLANS  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/CROSS_POLLINATION_PLANS_2 (1).md",
+"label": "CROSS POLLINATION PLANS 2 (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/DISCOVERY_STEERING_RULES.md",
+"label": "DISCOVERY STEERING RULES  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/ENFORCEABILITY_MAP.md",
+"label": "ENFORCEABILITY MAP  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/F21_NETWORK_ROUTING_RESULT (1).md",
+"label": "F21 NETWORK ROUTING RESULT (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/MATH_DISCOVERY_HARNESS (1).md",
+"label": "MATH DISCOVERY HARNESS (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/MATH_DISCOVERY_HARNESS (2)FINALFORRUNNING.md",
+"label": "MATH DISCOVERY HARNESS (2)FINALFORRUNNING  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_104-107_edit_here (1).txt",
+"label": "PROTOCOL SOURCE 104 107 edit here (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_108-109_edit_here (1).txt",
+"label": "PROTOCOL SOURCE 108 109 edit here (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_110_edit_here.txt",
+"label": "PROTOCOL SOURCE 110 edit here  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_decoding_auditor_edit_here (1).txt",
+"label": "PROTOCOL SOURCE decoding auditor edit here (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_decoding_auditor_v2_edit_here.txt",
+"label": "PROTOCOL SOURCE decoding auditor v2 edit here  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_filing_interleaved_edit_here (1).txt",
+"label": "PROTOCOL SOURCE filing interleaved edit here (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/PROTOCOL_SOURCE_response_budget_edit_here.txt",
+"label": "PROTOCOL SOURCE response budget edit here  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/TRUST_SURFACE_CALIBRATION (1).md",
+"label": "TRUST SURFACE CALIBRATION (1)  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Claudeprojects/VERIFICATION_README.md",
+"label": "VERIFICATION README  · Claudeprojects",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Moneymakers/MARKET_FIRE_v0_1.md",
+"label": "MARKET FIRE v0 1  · Moneymakers",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolFavorites/CORPUS_TRIAGE_SPARK_v0_1.txt",
+"label": "CORPUS TRIAGE SPARK v0 1  · ProtocolFavorites",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolFavorites/HARNESS_COMPENDIUM (1).md",
+"label": "HARNESS COMPENDIUM (1)  · ProtocolFavorites",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolFavorites/LOADOUT_CARD_v0_1.txt",
+"label": "LOADOUT CARD v0 1  · ProtocolFavorites",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolFavorites/MATH_DISCOVERY_HARNESS.md",
+"label": "MATH DISCOVERY HARNESS  · ProtocolFavorites",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolFavorites/MATH_DISCOVERY_SPARK_v0_1 (1).txt",
+"label": "MATH DISCOVERY SPARK v0 1 (1)  · ProtocolFavorites",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolFavorites/REFEREE_PROMPT_GRADE_C.txt",
+"label": "REFEREE PROMPT GRADE C  · ProtocolFavorites",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols1/CORPUS_TRIAGE_HARNESS.md",
+"label": "CORPUS TRIAGE HARNESS  · Protocols1",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols1/KERNEL_PROTOCOL_v0.1.txt",
+"label": "KERNEL PROTOCOL v0.1  · Protocols1",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols1/LOADOUT_CARD_v0_1.txt",
+"label": "LOADOUT CARD v0 1  · Protocols1",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols1/MATH_DISCOVERY_HARNESS.md",
+"label": "MATH DISCOVERY HARNESS  · Protocols1",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols1/SPARK_PROTOCOL_v0.1.txt",
+"label": "SPARK PROTOCOL v0.1  · Protocols1",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols2/GOAL_DRIFT_DETECTOR (1).md",
+"label": "GOAL DRIFT DETECTOR (1)  · Protocols2",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols2/THE_KIT_README (1).md",
+"label": "THE KIT README (1)  · Protocols2",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocols2/THREE_PROTOCOLS_RUN (1).md",
+"label": "THREE PROTOCOLS RUN (1)  · Protocols2",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/ACTIVATION_PROMPT_Current_Stack.md",
+"label": "ACTIVATION PROMPT Current Stack  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/ACTIVATION_PROMPT_Multi_Protocol_Stack.md",
+"label": "ACTIVATION PROMPT Multi Protocol Stack  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/ACTIVATION_PROMPT_Stack_v2_Hardened.md",
+"label": "ACTIVATION PROMPT Stack v2 Hardened  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/AI_ACTIVATION_PACKET.md",
+"label": "AI ACTIVATION PACKET  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/CAGEWRIGHT_AI_v0.1.txt",
+"label": "CAGEWRIGHT AI v0.1  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/COMPLETE_EXPLORATION_RECORD.md",
+"label": "COMPLETE EXPLORATION RECORD  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/COMPLETE_SYSTEMS_STATUS_AND_RESIDUE.md",
+"label": "COMPLETE SYSTEMS STATUS AND RESIDUE  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/CONTROLLED_FIRE_Physics_Mathematics_Generative_Mode_v2.1.md",
+"label": "CONTROLLED FIRE Physics Mathematics Generative Mode v2.1  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/CONTROLLED_FIRE_Physics_Mathematics_Generative_Mode_v2.md",
+"label": "CONTROLLED FIRE Physics Mathematics Generative Mode v2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/Controlled_Fire_Prompts_for_Other_AIs.txt",
+"label": "Controlled Fire Prompts for Other AIs  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/COUNTERWEIGHT_PROTOCOL_PORTABLE.md",
+"label": "COUNTERWEIGHT PROTOCOL PORTABLE  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/crucible_protocol.md",
+"label": "crucible protocol  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/CURRENT_STATE_CARD.md",
+"label": "CURRENT STATE CARD  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/DO_NOT_REOPEN_LIST.md",
+"label": "DO NOT REOPEN LIST  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/FULL_OSCILLATORY_HISTORY_AND_CURRENT_STACK.md",
+"label": "FULL OSCILLATORY HISTORY AND CURRENT STACK  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/GAPS_SEALED_AND_EXPLAINED.md",
+"label": "GAPS SEALED AND EXPLAINED  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/HOW_TO_CREATE_STATE_PACKETS.md",
+"label": "HOW TO CREATE STATE PACKETS  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/HOW_TO_CREATE_STATE_PACKETS_v2 2.md",
+"label": "HOW TO CREATE STATE PACKETS v2 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/LIVING_FRONTIER_AND_REENTRY_CONDITIONS.md",
+"label": "LIVING FRONTIER AND REENTRY CONDITIONS  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MASTER_DOCUMENTATION_INDEX 2.md",
+"label": "MASTER DOCUMENTATION INDEX 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MASTER_DOCUMENTATION_INDEX.md",
+"label": "MASTER DOCUMENTATION INDEX  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MODULAR_HARNESS_01_GENERATIVE_PROMOTION_REFLECTIVE_TAX.md",
+"label": "MODULAR HARNESS 01 GENERATIVE PROMOTION REFLECTIVE TAX  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MODULAR_HARNESS_02_PIVOT_AND_INTENSITY_REFLECTIVE_TAX.md",
+"label": "MODULAR HARNESS 02 PIVOT AND INTENSITY REFLECTIVE TAX  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MODULAR_HARNESS_03_PATTERNED_CROSS_REFERENCE.md",
+"label": "MODULAR HARNESS 03 PATTERNED CROSS REFERENCE  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MODULAR_HARNESS_04_BOUNDED_FASCINATION_INTENSIFICATION.md",
+"label": "MODULAR HARNESS 04 BOUNDED FASCINATION INTENSIFICATION  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MULTI_PROTOCOL_STACK_v1.md",
+"label": "MULTI PROTOCOL STACK v1  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/MULTI_PROTOCOL_STACK_v2_HARDENED.md",
+"label": "MULTI PROTOCOL STACK v2 HARDENED  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/PACKET_LOADING_PROMPT.md",
+"label": "PACKET LOADING PROMPT  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/PACKET_LOADING_PROMPT_v2 2.md",
+"label": "PACKET LOADING PROMPT v2 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/PACKET_SYSTEM_UPDATES_AND_LIVE_RISKS 2.md",
+"label": "PACKET SYSTEM UPDATES AND LIVE RISKS 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/PACKET_SYSTEM_UPDATES_AND_LIVE_RISKS 3.md",
+"label": "PACKET SYSTEM UPDATES AND LIVE RISKS 3  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/POST_RECORD_HISTORY_ADDENDUM.md",
+"label": "POST RECORD HISTORY ADDENDUM  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/RECURRENCE_ENGINE_FULL_DOCUMENTATION 2.md",
+"label": "RECURRENCE ENGINE FULL DOCUMENTATION 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/RECURRENCE_ENGINE_FULL_DOCUMENTATION.md",
+"label": "RECURRENCE ENGINE FULL DOCUMENTATION  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/STARTER_PACK_FOR_OTHER_AIS 2.md",
+"label": "STARTER PACK FOR OTHER AIS 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/STARTER_PACK_FOR_OTHER_AIS.md",
+"label": "STARTER PACK FOR OTHER AIS  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/STATE_PACKET_001_CURRENT.md",
+"label": "STATE PACKET 001 CURRENT  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/STATE_PACKET_002_POST_PACKET_SYSTEM.md",
+"label": "STATE PACKET 002 POST PACKET SYSTEM  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/STATE_PACKET_RECURRENCE_ENGINE 2.md",
+"label": "STATE PACKET RECURRENCE ENGINE 2  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/STATE_PACKET_RECURRENCE_ENGINE.md",
+"label": "STATE PACKET RECURRENCE ENGINE  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/SYSTEM_ITERATIONS_FULL_RECORD.md",
+"label": "SYSTEM ITERATIONS FULL RECORD  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/SYSTEM_UPDATES_ADDENDUM_v2.1.md",
+"label": "SYSTEM UPDATES ADDENDUM v2.1  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/THE_IMPORT_LOOP.md",
+"label": "THE IMPORT LOOP  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/THE_LIVING_PROTOCOL_v1.census.md",
+"label": "THE LIVING PROTOCOL v1.census  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/THE_LIVING_PROTOCOL_v1.md",
+"label": "THE LIVING PROTOCOL v1  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/THREE_INSTRUMENT_CRITICAL_PROTOCOL.md",
+"label": "THREE INSTRUMENT CRITICAL PROTOCOL  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/ProtocolsforclaudeWORK/THREE_INSTRUMENT_SERIES_RESULT.md",
+"label": "THREE INSTRUMENT SERIES RESULT  · ProtocolsforclaudeWORK",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS (2.txt",
+"label": "AI OPERATING PROTOCOLS (2  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS 9.txt",
+"label": "AI OPERATING PROTOCOLS 9  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS12.txt",
+"label": "AI OPERATING PROTOCOLS12  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS14.txt",
+"label": "AI OPERATING PROTOCOLS14  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS15.txt",
+"label": "AI OPERATING PROTOCOLS15  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS16.txt",
+"label": "AI OPERATING PROTOCOLS16  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS17.txt",
+"label": "AI OPERATING PROTOCOLS17  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS18.txt",
+"label": "AI OPERATING PROTOCOLS18  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS19.txt",
+"label": "AI OPERATING PROTOCOLS19  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS20.txt",
+"label": "AI OPERATING PROTOCOLS20  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS21.txt",
+"label": "AI OPERATING PROTOCOLS21  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS22.txt",
+"label": "AI OPERATING PROTOCOLS22  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_11.txt",
+"label": "AI OPERATING PROTOCOLS 11  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_21.txt",
+"label": "AI OPERATING PROTOCOLS 21  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_22.txt",
+"label": "AI OPERATING PROTOCOLS 22  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_23.txt",
+"label": "AI OPERATING PROTOCOLS 23  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_24.txt",
+"label": "AI OPERATING PROTOCOLS 24  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_26.txt",
+"label": "AI OPERATING PROTOCOLS 26  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_3.txt",
+"label": "AI OPERATING PROTOCOLS 3  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_4.txt",
+"label": "AI OPERATING PROTOCOLS 4  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_6.txt",
+"label": "AI OPERATING PROTOCOLS 6  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_9.txt",
+"label": "AI OPERATING PROTOCOLS 9  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_PROTOCOL_FEED10.txt",
+"label": "AI PROTOCOL FEED10  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/AI_PROTOCOL_FEED13.txt",
+"label": "AI PROTOCOL FEED13  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/BUNDLEAI_OPERATING_PROTOCOLS_8.txt",
+"label": "BUNDLEAI OPERATING PROTOCOLS 8  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/protocol_eval_pilot_2026-08-27.md",
+"label": "protocol eval pilot 2026 08 27  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/SLOPprotocols/Protocolsforrunning - Copy/THE_PROTOCOL_CODEX26.md",
+"label": "THE PROTOCOL CODEX26  · Protocolsforrunning - Copy",
+"group": "🧪"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/reports/Self limiting meta harness design.md",
+"label": "Self limiting meta harness design  · reports",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/reports/Severe lab combined prompt.md",
+"label": "Severe lab combined prompt  · reports",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/research_notes/Self limiting meta harness design/external_state_of_the_art.md",
+"label": "external state of the art  · Self limiting meta harness design",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/research_notes/Self limiting meta harness design/research_loop_controls.md",
+"label": "research loop controls  · Self limiting meta harness design",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/research_notes/Self limiting meta harness design/workspace_limiters.md",
+"label": "workspace limiters  · Self limiting meta harness design",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/tv-forge/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__intelligent-gates-l4kpv5/tv-lens/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/claude__plans-2026-10-12/DESKTOP_CLAUDE_PACK_2026-10-12.md",
+"label": "DESKTOP CLAUDE PACK 2026 10 12  · claude__plans-2026-10-12",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/github/wip__cloud-desk__tv-desk/tv-desk/prompts/FORECAST_BUILD.md",
+"label": "FORECAST BUILD  · prompts",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/local/HYBRID_PROTOCOL_2026-10-11.md",
+"label": "HYBRID PROTOCOL 2026 10 11  · local",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/local/from_scratchpads/085faced__FEED_A_LAND.md",
+"label": "085faced FEED A LAND  · from_scratchpads",
+"group": "📋"
+},
+{
+"file": "C:/Autotrade/SLOPplans/local/from_scratchpads/085faced__FEED_C_PROMPTS.md",
+"label": "085faced FEED C PROMPTS  · from_scratchpads",
+"group": "📋"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/3/THE_DISCOVERY_PROMPT.md",
+"label": "THE DISCOVERY PROMPT  · 3",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/3/THE_PROTOCOLS.md",
+"label": "THE PROTOCOLS  · 3",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/4/CORPUS_TRIAGE_HARNESS.md",
+"label": "CORPUS TRIAGE HARNESS  · 4",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/5/HARNESS_RUN_01 (1).md",
+"label": "HARNESS RUN 01 (1)  · 5",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/5/REFEREE_PROMPT_GRADE_C (2).txt",
+"label": "REFEREE PROMPT GRADE C (2)  · 5",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/5/REFEREE_PROMPT_GRADE_C (3).txt",
+"label": "REFEREE PROMPT GRADE C (3)  · 5",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/6/THE_NEXT_PROMPT.md",
+"label": "THE NEXT PROMPT  · 6",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/CROSSPOLLINATION_PROTOCOL_ELEVATED.md",
+"label": "CROSSPOLLINATION PROTOCOL ELEVATED  · WORKfromcrosspolinatinionnetwork",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_BIG_PICTURE.md",
+"label": "PROTOCOL BIG PICTURE  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_0_order_00_constitution_edit_here.txt",
+"label": "PROTOCOL SOURCE 0 order 00 constitution edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_11_orders_99-100_edit_here.txt",
+"label": "PROTOCOL SOURCE 11 orders 99 100 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_2_orders_13-55_edit_here.txt",
+"label": "PROTOCOL SOURCE 2 orders 13 55 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_4_orders_66-74_edit_here.txt",
+"label": "PROTOCOL SOURCE 4 orders 66 74 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_5_orders_75-81_edit_here.txt",
+"label": "PROTOCOL SOURCE 5 orders 75 81 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_6_orders_82-88_edit_here.txt",
+"label": "PROTOCOL SOURCE 6 orders 82 88 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_7_orders_89-89_edit_here.txt",
+"label": "PROTOCOL SOURCE 7 orders 89 89 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_8_orders_90-90_edit_here.txt",
+"label": "PROTOCOL SOURCE 8 orders 90 90 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_SOURCE_9_orders_91-93_edit_here.txt",
+"label": "PROTOCOL SOURCE 9 orders 91 93 edit here  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/PROTOCOL_v1.0_orders_0-100_PASTE_THIS_WHOLE_into_any_AI.txt",
+"label": "PROTOCOL v1.0 orders 0 100 PASTE THIS WHOLE into any AI  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Laptopwork/WORKfromcrosspolinatinionnetwork/all_math_papers_and_documents/RUNNING_PROTOCOLS.txt",
+"label": "RUNNING PROTOCOLS  · all_math_papers_and_documents",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Mathphysicsprotocallsinprogress/ProtocolsforclaudeWORK/CAGEWRIGHT_PROTOCOL_forhumans_v0.1.txt",
+"label": "CAGEWRIGHT PROTOCOL forhumans v0.1  · ProtocolsforclaudeWORK",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Phonelegacy/Grok 3/governing_prompt_after_coefficients.txt",
+"label": "governing prompt after coefficients  · Grok 3",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPOG/filesformerging/Phonelegacy/Grok 3/return_to_governing_prompt.txt",
+"label": "return to governing prompt  · Grok 3",
+"group": "🏺"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/accelerator-physicist/AGENTS.md",
+"label": "AGENTS  · accelerator-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/accelerator-physicist/agents/accelerator-physicist.md",
+"label": "accelerator physicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/accelerator-physicist/skills/accelerator-physicist/SKILL.md",
+"label": "SKILL  · accelerator-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/algorithms-researcher/AGENTS.md",
+"label": "AGENTS  · algorithms-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/algorithms-researcher/agents/algorithms-researcher.md",
+"label": "algorithms researcher  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/algorithms-researcher/skills/algorithms-researcher/SKILL.md",
+"label": "SKILL  · algorithms-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/applied-mathematician/AGENTS.md",
+"label": "AGENTS  · applied-mathematician",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/applied-mathematician/agents/applied-mathematician.md",
+"label": "applied mathematician  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/applied-mathematician/skills/applied-mathematician/SKILL.md",
+"label": "SKILL  · applied-mathematician",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronautical-engineer/AGENTS.md",
+"label": "AGENTS  · astronautical-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronomer/AGENTS.md",
+"label": "AGENTS  · astronomer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronomer/agents/astronomer.md",
+"label": "astronomer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronomer/skills/astronomer/SKILL.md",
+"label": "SKILL  · astronomer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronomical-instrumentation-scientist/AGENTS.md",
+"label": "AGENTS  · astronomical-instrumentation-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronomical-instrumentation-scientist/agents/astronomical-instrumentation-scientist.md",
+"label": "astronomical instrumentation scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astronomical-instrumentation-scientist/skills/astronomical-instrumentation-scientist/SKILL.md",
+"label": "SKILL  · astronomical-instrumentation-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astrophysicist/AGENTS.md",
+"label": "AGENTS  · astrophysicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astrophysicist/agents/astrophysicist.md",
+"label": "astrophysicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/astrophysicist/skills/astrophysicist/SKILL.md",
+"label": "SKILL  · astrophysicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/bayesian-statistician/AGENTS.md",
+"label": "AGENTS  · bayesian-statistician",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/bayesian-statistician/agents/bayesian-statistician.md",
+"label": "bayesian statistician  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/bayesian-statistician/skills/bayesian-statistician/SKILL.md",
+"label": "SKILL  · bayesian-statistician",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/behavioral-ecologist/AGENTS.md",
+"label": "AGENTS  · behavioral-ecologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/behavioral-ecologist/agents/behavioral-ecologist.md",
+"label": "behavioral ecologist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/behavioral-ecologist/skills/behavioral-ecologist/SKILL.md",
+"label": "SKILL  · behavioral-ecologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/building-science-engineer/AGENTS.md",
+"label": "AGENTS  · building-science-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/building-science-engineer/agents/building-science-engineer.md",
+"label": "building science engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/building-science-engineer/skills/building-science-engineer/SKILL.md",
+"label": "SKILL  · building-science-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/cell-biologist/AGENTS.md",
+"label": "AGENTS  · cell-biologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/cell-biologist/agents/cell-biologist.md",
+"label": "cell biologist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/cell-biologist/skills/cell-biologist/SKILL.md",
+"label": "SKILL  · cell-biologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/chemical-engineer/AGENTS.md",
+"label": "AGENTS  · chemical-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/chemical-engineer/agents/chemical-engineer.md",
+"label": "chemical engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/chemical-engineer/skills/chemical-engineer/SKILL.md",
+"label": "SKILL  · chemical-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/chromatin-biologist/AGENTS.md",
+"label": "AGENTS  · chromatin-biologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/chromatin-biologist/agents/chromatin-biologist.md",
+"label": "chromatin biologist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/chromatin-biologist/skills/chromatin-biologist/SKILL.md",
+"label": "SKILL  · chromatin-biologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/climate-risk-analyst/AGENTS.md",
+"label": "AGENTS  · climate-risk-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/climate-risk-analyst/agents/climate-risk-analyst.md",
+"label": "climate risk analyst  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/climate-risk-analyst/skills/climate-risk-analyst/SKILL.md",
+"label": "SKILL  · climate-risk-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/cognitive-scientist/AGENTS.md",
+"label": "AGENTS  · cognitive-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/cognitive-scientist/agents/cognitive-scientist.md",
+"label": "cognitive scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/cognitive-scientist/skills/cognitive-scientist/SKILL.md",
+"label": "SKILL  · cognitive-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/colloid-chemist/AGENTS.md",
+"label": "AGENTS  · colloid-chemist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/colloid-chemist/agents/colloid-chemist.md",
+"label": "colloid chemist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/colloid-chemist/skills/colloid-chemist/SKILL.md",
+"label": "SKILL  · colloid-chemist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computational-scientist/AGENTS.md",
+"label": "AGENTS  · computational-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computational-scientist/agents/computational-scientist.md",
+"label": "computational scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computational-scientist/skills/computational-scientist/SKILL.md",
+"label": "SKILL  · computational-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computer-hardware-engineer/AGENTS.md",
+"label": "AGENTS  · computer-hardware-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computer-hardware-engineer/agents/computer-hardware-engineer.md",
+"label": "computer hardware engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computer-hardware-engineer/skills/computer-hardware-engineer/SKILL.md",
+"label": "SKILL  · computer-hardware-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computer-vision-scientist/AGENTS.md",
+"label": "AGENTS  · computer-vision-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computer-vision-scientist/agents/computer-vision-scientist.md",
+"label": "computer vision scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/computer-vision-scientist/skills/computer-vision-scientist/SKILL.md",
+"label": "SKILL  · computer-vision-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/crystallographer/AGENTS.md",
+"label": "AGENTS  · crystallographer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/crystallographer/agents/crystallographer.md",
+"label": "crystallographer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/crystallographer/skills/crystallographer/SKILL.md",
+"label": "SKILL  · crystallographer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/data-scientist/AGENTS.md",
+"label": "AGENTS  · data-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/data-scientist/agents/data-scientist.md",
+"label": "data scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/data-scientist/skills/data-scientist/SKILL.md",
+"label": "SKILL  · data-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/differential-geometer/AGENTS.md",
+"label": "AGENTS  · differential-geometer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/differential-geometer/agents/differential-geometer.md",
+"label": "differential geometer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/differential-geometer/skills/differential-geometer/SKILL.md",
+"label": "SKILL  · differential-geometer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/digital-pathology-scientist/AGENTS.md",
+"label": "AGENTS  · digital-pathology-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/digital-pathology-scientist/agents/digital-pathology-scientist.md",
+"label": "digital pathology scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/digital-pathology-scientist/skills/digital-pathology-scientist/SKILL.md",
+"label": "SKILL  · digital-pathology-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/dynamical-systems-theorist/AGENTS.md",
+"label": "AGENTS  · dynamical-systems-theorist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/dynamical-systems-theorist/agents/dynamical-systems-theorist.md",
+"label": "dynamical systems theorist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/dynamical-systems-theorist/skills/dynamical-systems-theorist/SKILL.md",
+"label": "SKILL  · dynamical-systems-theorist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/edge-embedded-ai-engineer/AGENTS.md",
+"label": "AGENTS  · edge-embedded-ai-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/edge-embedded-ai-engineer/agents/edge-embedded-ai-engineer.md",
+"label": "edge embedded ai engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/edge-embedded-ai-engineer/skills/edge-embedded-ai-engineer/SKILL.md",
+"label": "SKILL  · edge-embedded-ai-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/environmental-health-scientist/AGENTS.md",
+"label": "AGENTS  · environmental-health-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/environmental-health-scientist/agents/environmental-health-scientist.md",
+"label": "environmental health scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/environmental-health-scientist/skills/environmental-health-scientist/SKILL.md",
+"label": "SKILL  · environmental-health-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/environmental-policy-analyst/AGENTS.md",
+"label": "AGENTS  · environmental-policy-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/environmental-policy-analyst/agents/environmental-policy-analyst.md",
+"label": "environmental policy analyst  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/environmental-policy-analyst/skills/environmental-policy-analyst/SKILL.md",
+"label": "SKILL  · environmental-policy-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/experimental-physicist/AGENTS.md",
+"label": "AGENTS  · experimental-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/experimental-physicist/agents/experimental-physicist.md",
+"label": "experimental physicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/formal-methods-researcher/AGENTS.md",
+"label": "AGENTS  · formal-methods-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/formal-methods-researcher/agents/formal-methods-researcher.md",
+"label": "formal methods researcher  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/formal-methods-researcher/skills/formal-methods-researcher/SKILL.md",
+"label": "SKILL  · formal-methods-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/genomicist/AGENTS.md",
+"label": "AGENTS  · genomicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/genomicist/agents/genomicist.md",
+"label": "genomicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/genomicist/skills/genomicist/SKILL.md",
+"label": "SKILL  · genomicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/health-economist/AGENTS.md",
+"label": "AGENTS  · health-economist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/health-economist/agents/health-economist.md",
+"label": "health economist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/health-economist/skills/health-economist/SKILL.md",
+"label": "SKILL  · health-economist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/immunogeneticist/AGENTS.md",
+"label": "AGENTS  · immunogeneticist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/immunogeneticist/agents/immunogeneticist.md",
+"label": "immunogeneticist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/immunogeneticist/skills/immunogeneticist/SKILL.md",
+"label": "SKILL  · immunogeneticist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/immunotherapy-scientist/AGENTS.md",
+"label": "AGENTS  · immunotherapy-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/immunotherapy-scientist/agents/immunotherapy-scientist.md",
+"label": "immunotherapy scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/immunotherapy-scientist/skills/immunotherapy-scientist/SKILL.md",
+"label": "SKILL  · immunotherapy-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/industrial-engineer/AGENTS.md",
+"label": "AGENTS  · industrial-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/industrial-engineer/agents/industrial-engineer.md",
+"label": "industrial engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/industrial-engineer/skills/industrial-engineer/SKILL.md",
+"label": "SKILL  · industrial-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/information-retrieval-scientist/AGENTS.md",
+"label": "AGENTS  · information-retrieval-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/information-retrieval-scientist/agents/information-retrieval-scientist.md",
+"label": "information retrieval scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/information-retrieval-scientist/skills/information-retrieval-scientist/SKILL.md",
+"label": "SKILL  · information-retrieval-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/machine-learning-engineer/AGENTS.md",
+"label": "AGENTS  · machine-learning-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/machine-learning-engineer/agents/machine-learning-engineer.md",
+"label": "machine learning engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/machine-learning-engineer/skills/machine-learning-engineer/SKILL.md",
+"label": "SKILL  · machine-learning-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/manufacturing-engineer/AGENTS.md",
+"label": "AGENTS  · manufacturing-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/manufacturing-engineer/agents/manufacturing-engineer.md",
+"label": "manufacturing engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/manufacturing-engineer/skills/manufacturing-engineer/SKILL.md",
+"label": "SKILL  · manufacturing-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-analyst/AGENTS.md",
+"label": "AGENTS  · mathematical-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-modeler/AGENTS.md",
+"label": "AGENTS  · mathematical-modeler",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-modeler/agents/mathematical-modeler.md",
+"label": "mathematical modeler  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-modeler/skills/mathematical-modeler/SKILL.md",
+"label": "SKILL  · mathematical-modeler",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-physicist/AGENTS.md",
+"label": "AGENTS  · mathematical-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-physicist/agents/mathematical-physicist.md",
+"label": "mathematical physicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mathematical-physicist/skills/mathematical-physicist/SKILL.md",
+"label": "SKILL  · mathematical-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/medical-geneticist/AGENTS.md",
+"label": "AGENTS  · medical-geneticist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/medical-geneticist/agents/medical-geneticist.md",
+"label": "medical geneticist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/medical-geneticist/skills/medical-geneticist/SKILL.md",
+"label": "SKILL  · medical-geneticist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mlops-engineer/AGENTS.md",
+"label": "AGENTS  · mlops-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mlops-engineer/agents/mlops-engineer.md",
+"label": "mlops engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/mlops-engineer/skills/mlops-engineer/SKILL.md",
+"label": "SKILL  · mlops-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/natural-language-processing-scientist/AGENTS.md",
+"label": "AGENTS  · natural-language-processing-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/natural-language-processing-scientist/agents/natural-language-processing-scientist.md",
+"label": "natural language processing scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/natural-language-processing-scientist/skills/natural-language-processing-scientist/SKILL.md",
+"label": "SKILL  · natural-language-processing-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/neuropharmacologist/AGENTS.md",
+"label": "AGENTS  · neuropharmacologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/neuropharmacologist/agents/neuropharmacologist.md",
+"label": "neuropharmacologist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/neuropharmacologist/skills/neuropharmacologist/SKILL.md",
+"label": "SKILL  · neuropharmacologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/numerical-analyst/AGENTS.md",
+"label": "AGENTS  · numerical-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/numerical-analyst/agents/numerical-analyst.md",
+"label": "numerical analyst  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/numerical-analyst/skills/numerical-analyst/SKILL.md",
+"label": "SKILL  · numerical-analyst",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/observational-astronomer/AGENTS.md",
+"label": "AGENTS  · observational-astronomer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/observational-astronomer/agents/observational-astronomer.md",
+"label": "observational astronomer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/observational-astronomer/skills/observational-astronomer/SKILL.md",
+"label": "SKILL  · observational-astronomer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/operations-researcher/AGENTS.md",
+"label": "AGENTS  · operations-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/operations-researcher/agents/operations-researcher.md",
+"label": "operations researcher  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/operations-researcher/skills/operations-researcher/SKILL.md",
+"label": "SKILL  · operations-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/petroleum-reservoir-engineer/AGENTS.md",
+"label": "AGENTS  · petroleum-reservoir-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/petroleum-reservoir-engineer/agents/petroleum-reservoir-engineer.md",
+"label": "petroleum reservoir engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/petroleum-reservoir-engineer/skills/petroleum-reservoir-engineer/SKILL.md",
+"label": "SKILL  · petroleum-reservoir-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/primatologist/AGENTS.md",
+"label": "AGENTS  · primatologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/primatologist/agents/primatologist.md",
+"label": "primatologist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/primatologist/skills/primatologist/SKILL.md",
+"label": "SKILL  · primatologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/protein-engineer/AGENTS.md",
+"label": "AGENTS  · protein-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/protein-engineer/agents/protein-engineer.md",
+"label": "protein engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/protein-engineer/skills/protein-engineer/SKILL.md",
+"label": "SKILL  · protein-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/pure-mathematician/AGENTS.md",
+"label": "AGENTS  · pure-mathematician",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/pure-mathematician/agents/pure-mathematician.md",
+"label": "pure mathematician  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/quantitative-biologist/AGENTS.md",
+"label": "AGENTS  · quantitative-biologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/quantitative-biologist/agents/quantitative-biologist.md",
+"label": "quantitative biologist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/quantitative-biologist/skills/quantitative-biologist/SKILL.md",
+"label": "SKILL  · quantitative-biologist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/quantum-chemist/AGENTS.md",
+"label": "AGENTS  · quantum-chemist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/quantum-chemist/agents/quantum-chemist.md",
+"label": "quantum chemist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/quantum-chemist/skills/quantum-chemist/SKILL.md",
+"label": "SKILL  · quantum-chemist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/radiation-oncology-physicist/AGENTS.md",
+"label": "AGENTS  · radiation-oncology-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/radiation-oncology-physicist/agents/radiation-oncology-physicist.md",
+"label": "radiation oncology physicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/radiation-oncology-physicist/skills/radiation-oncology-physicist/SKILL.md",
+"label": "SKILL  · radiation-oncology-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/soft-matter-physicist/AGENTS.md",
+"label": "AGENTS  · soft-matter-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/soft-matter-physicist/agents/soft-matter-physicist.md",
+"label": "soft matter physicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/soft-matter-physicist/skills/soft-matter-physicist/SKILL.md",
+"label": "SKILL  · soft-matter-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/surface-chemist/AGENTS.md",
+"label": "AGENTS  · surface-chemist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/surface-chemist/agents/surface-chemist.md",
+"label": "surface chemist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/surface-chemist/skills/surface-chemist/SKILL.md",
+"label": "SKILL  · surface-chemist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/systems-engineer/AGENTS.md",
+"label": "AGENTS  · systems-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/systems-engineer/agents/systems-engineer.md",
+"label": "systems engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/systems-engineer/skills/systems-engineer/SKILL.md",
+"label": "SKILL  · systems-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/telecommunications-engineer/AGENTS.md",
+"label": "AGENTS  · telecommunications-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/telecommunications-engineer/agents/telecommunications-engineer.md",
+"label": "telecommunications engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/telecommunications-engineer/skills/telecommunications-engineer/SKILL.md",
+"label": "SKILL  · telecommunications-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/theoretical-computer-scientist/AGENTS.md",
+"label": "AGENTS  · theoretical-computer-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/theoretical-computer-scientist/agents/theoretical-computer-scientist.md",
+"label": "theoretical computer scientist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/theoretical-computer-scientist/skills/theoretical-computer-scientist/SKILL.md",
+"label": "SKILL  · theoretical-computer-scientist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/theoretical-physicist/AGENTS.md",
+"label": "AGENTS  · theoretical-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/theoretical-physicist/agents/theoretical-physicist.md",
+"label": "theoretical physicist  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/theoretical-physicist/skills/theoretical-physicist/SKILL.md",
+"label": "SKILL  · theoretical-physicist",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/translational-researcher/AGENTS.md",
+"label": "AGENTS  · translational-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/translational-researcher/agents/translational-researcher.md",
+"label": "translational researcher  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/translational-researcher/skills/translational-researcher/SKILL.md",
+"label": "SKILL  · translational-researcher",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/welding-joining-engineer/AGENTS.md",
+"label": "AGENTS  · welding-joining-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/welding-joining-engineer/agents/welding-joining-engineer.md",
+"label": "welding joining engineer  · agents",
+"group": "🌐"
+},
+{
+"file": "C:/SLOPGITREPOS_andOtherpeoplesFormats/scientific-agents-main/scientific-agents-main/scientific-agents/welding-joining-engineer/skills/welding-joining-engineer/SKILL.md",
+"label": "SKILL  · welding-joining-engineer",
+"group": "🌐"
+},
+{
+"file": "C:/Autotrade/CLOUD_CLAUDE_PACK_2026-10-11.md",
+"label": "CLOUD CLAUDE PACK 2026 10 11",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/COMBINED_PROMPT_12_2026-10-07.md",
+"label": "COMBINED PROMPT 12 2026 10 07",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/COMBINED_PROMPT_2026-10-10.md",
+"label": "COMBINED PROMPT 2026 10 10",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/CROSS_POLLINATION_PROMPTS_2026-10-07.md",
+"label": "CROSS POLLINATION PROMPTS 2026 10 07",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/DESKTOP_CLAUDE_PACK_2026-10-22.md",
+"label": "DESKTOP CLAUDE PACK 2026 10 22",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-11.md",
+"label": "MAX PROMPTS 2026 10 11",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-12.md",
+"label": "MAX PROMPTS 2026 10 12",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-13.md",
+"label": "MAX PROMPTS 2026 10 13",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-15.md",
+"label": "MAX PROMPTS 2026 10 15",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-16.md",
+"label": "MAX PROMPTS 2026 10 16",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-17.md",
+"label": "MAX PROMPTS 2026 10 17",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-17_pc-plan-ready.md",
+"label": "MAX PROMPTS 2026 10 17 pc plan ready",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-19_free-live-prices.md",
+"label": "MAX PROMPTS 2026 10 19 free live prices",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-20_max-24.md",
+"label": "MAX PROMPTS 2026 10 20 max 24",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-21_free-data-toolkit.md",
+"label": "MAX PROMPTS 2026 10 21 free data toolkit",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-22_maestro-v15.md",
+"label": "MAX PROMPTS 2026 10 22 maestro v15",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-22_max-5c.md",
+"label": "MAX PROMPTS 2026 10 22 max 5c",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-23.md",
+"label": "MAX PROMPTS 2026 10 23",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/MAX_PROMPTS_2026-10-24.md",
+"label": "MAX PROMPTS 2026 10 24",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/PROMPTS_CHANGELOG.md",
+"label": "PROMPTS CHANGELOG",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/PROMPT_LINEAGE.md",
+"label": "PROMPT LINEAGE",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/YOUR_CONSOLE_COMMANDS_2026-10-07.md",
+"label": "YOUR CONSOLE COMMANDS 2026 10 07",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/brain/ideas/2026-10-27_slop-protocols-for-the-brain.md",
+"label": "2026 10 27 slop protocols for the brain  · ideas",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md",
+"label": "2026 10 28 nineteen ways combined prompt  · ideas",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/brain/library/texts/gutenberg/L061756.txt",
+"label": "L061756  · gutenberg",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/Claude outputs/CLAUDE_SELF_HARNESS_2026-10-06.md",
+"label": "CLAUDE SELF HARNESS 2026 10 06  · Claude outputs",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/claude_components/memory/archive-max-prompts.md",
+"label": "archive max prompts  · memory",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/claude_components/memory/slopog-protocols.md",
+"label": "slopog protocols  · memory",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/claude_components/memory/spark-protocol.md",
+"label": "spark protocol  · memory",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/claude_components/memory/third-session-role.md",
+"label": "third session role  · memory",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/ideas/algo-lab-complete-v15/algo-lab/.claude/skills/protocol/SKILL.md",
+"label": "SKILL  · protocol",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/ideas/algo-lab-complete-v15/algo-lab/feed/project/claude/protocol-15-coverage.md",
+"label": "protocol 15 coverage  · claude",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/ideas/ingested/FEED_ME.md",
+"label": "FEED ME  · ingested",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/Command_to_do_list.txt",
+"label": "Command to do list  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/Labelgroups.txt",
+"label": "Labelgroups  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/Links_anddirectories.txt",
+"label": "Links anddirectories  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/RamDiscussion.md",
+"label": "RamDiscussion  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/saved prompts.txt",
+"label": "saved prompts  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/Skills_and_claudefile_ideas.txt",
+"label": "Skills and claudefile ideas  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/maxwellsPersonalnotes/YOUR_TASKS_v4_2026-10-08.md",
+"label": "YOUR TASKS v4 2026 10 08  · maxwellsPersonalnotes",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/FLEET_PROTOCOLS.md",
+"label": "FLEET PROTOCOLS  · plans",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/PC_PROMPT_INTRADAY_LAND_AND_GO_LIVE_2026-10-14.md",
+"label": "PC PROMPT INTRADAY LAND AND GO LIVE 2026 10 14  · plans",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/PC_PROMPT_LIVE_DATA_2026-10-13.md",
+"label": "PC PROMPT LIVE DATA 2026 10 13  · plans",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/RESTART_2026-10-15_v5.md",
+"label": "RESTART 2026 10 15 v5  · plans",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_D_personalities.md",
+"label": "TV BLEND PLAN v3 ADDENDUM 2026 10 13 D personalities  · plans",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/beyond_the_plan_2026-10-13/INSPIRATION_PASS_algo_lab_prompts_2026-10-15.md",
+"label": "INSPIRATION PASS algo lab prompts 2026 10 15  · beyond_the_plan_2026-10-13",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/data_sources/docs/alpaca/terms-personal-use-and-account.txt",
+"label": "terms personal use and account  · alpaca",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a1c15005ec369db84.md",
+"label": "a1c15005ec369db84  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a31403b47a6940f8f.md",
+"label": "a31403b47a6940f8f  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a36dcf50c8119fd6d.md",
+"label": "a36dcf50c8119fd6d  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a461a76ab964b916c.md",
+"label": "a461a76ab964b916c  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a545382d88d801a40.md",
+"label": "a545382d88d801a40  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a5cc82f1e55fae617.md",
+"label": "a5cc82f1e55fae617  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a634b7020393b4694.md",
+"label": "a634b7020393b4694  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a642a583945075a14.md",
+"label": "a642a583945075a14  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a70e3cf790b7ceb9a.md",
+"label": "a70e3cf790b7ceb9a  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a734dadb4dc5e7bc4.md",
+"label": "a734dadb4dc5e7bc4  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a7857377efc40f95f.md",
+"label": "a7857377efc40f95f  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a826e8aa46f34ff3b.md",
+"label": "a826e8aa46f34ff3b  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a8ab827b78d81a371.md",
+"label": "a8ab827b78d81a371  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/a96e816f33c22e444.md",
+"label": "a96e816f33c22e444  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/aaae6a09f24e451bc.md",
+"label": "aaae6a09f24e451bc  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/aaca058bdc28ee41a.md",
+"label": "aaca058bdc28ee41a  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/abdb40d931a99104e.md",
+"label": "abdb40d931a99104e  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/abeea56f207ca1f7f.md",
+"label": "abeea56f207ca1f7f  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/ac73b7e1ba935bfb2.md",
+"label": "ac73b7e1ba935bfb2  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/aca3ac3df298e0f4a.md",
+"label": "aca3ac3df298e0f4a  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/ad3808d7998e13b36.md",
+"label": "ad3808d7998e13b36  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/ad8386aebd5127b38.md",
+"label": "ad8386aebd5127b38  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/ae3004c76ed2424e6.md",
+"label": "ae3004c76ed2424e6  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/agents_unpushed/ae9a08673bb79d192.md",
+"label": "ae9a08673bb79d192  · agents_unpushed",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/resume/agent_prompts.md",
+"label": "agent prompts  · resume",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/resume/BOOTSTRAP_PROMPT.md",
+"label": "BOOTSTRAP PROMPT  · resume",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/resume/max_prompts_verbatim.md",
+"label": "max prompts verbatim  · resume",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plans/tv_blend_v3_raw/skills/personality-ideas/SKILL.md",
+"label": "SKILL  · personality-ideas",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plugins/skill-maestro/evals/01-pick-skills/prompt.md",
+"label": "prompt  · 01-pick-skills",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plugins/skill-maestro/evals/02-no-fire-arithmetic/prompt.md",
+"label": "prompt  · 02-no-fire-arithmetic",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/plugins/skill-maestro/skills/skill-maestro/references/PROTOCOL.md",
+"label": "PROTOCOL  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/A6_PROMPT_BATCH_FOR_MAX.md",
+"label": "A6 PROMPT BATCH FOR MAX  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/AI_TRADING_FAILURE_MODES.md",
+"label": "AI TRADING FAILURE MODES  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/CRUCIBLE_PROTOCOL.md",
+"label": "CRUCIBLE PROTOCOL  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/EVO_protocol_v0_1.md",
+"label": "EVO protocol v0 1  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/INSPIRATION_LIBRARY_v0_1.md",
+"label": "INSPIRATION LIBRARY v0 1  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/MARKET_FIRE_v0.1.md",
+"label": "MARKET FIRE v0.1  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/TV_MCP_CONSENT_SIGHTING_2026-10-05.txt",
+"label": "TV MCP CONSENT SIGHTING 2026 10 05  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/protocols/TV_MCP_TOOLS_2026-10-05.txt",
+"label": "TV MCP TOOLS 2026 10 05  · protocols",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/2026-10-21_skill-maestro-before-slim/references/PROTOCOL.md",
+"label": "PROTOCOL  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/2026-10-21_skill-maestro-before-slim/references/research_slopprotocols_2026-10-18.md",
+"label": "research slopprotocols 2026 10 18  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/beginner-steps/SKILL.md",
+"label": "SKILL  · beginner-steps",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/01_effort_relief_network_design.md",
+"label": "01 effort relief network design  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/02_out_of_distribution_challenge.md",
+"label": "02 out of distribution challenge  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/03_master_explore_design_test_refine.md",
+"label": "03 master explore design test refine  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/04_network_architecture.md",
+"label": "04 network architecture  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/05_network_knowledge_trust.md",
+"label": "05 network knowledge trust  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/06_network_coordination.md",
+"label": "06 network coordination  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/07_network_experimentation.md",
+"label": "07 network experimentation  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/08_protocol_designer.md",
+"label": "08 protocol designer  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/09_local_first_network.md",
+"label": "09 local first network  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/10_incentive_designer.md",
+"label": "10 incentive designer  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/11_security_red_team.md",
+"label": "11 security red team  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/12_privacy_architect.md",
+"label": "12 privacy architect  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/13_failure_engineer.md",
+"label": "13 failure engineer  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/14_interface_designer.md",
+"label": "14 interface designer  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/15_evaluation_scientist.md",
+"label": "15 evaluation scientist  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/16_governance_accountability.md",
+"label": "16 governance accountability  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/17_simplification_challenge.md",
+"label": "17 simplification challenge  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/18_algorithm_prompt_bank.md",
+"label": "18 algorithm prompt bank  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/19_idea_bank_triage.md",
+"label": "19 idea bank triage  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/20_computer_science_lens.md",
+"label": "20 computer science lens  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/21_beyond_the_system.md",
+"label": "21 beyond the system  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/22_master_role_mission.md",
+"label": "22 master role mission  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/23_write_the_code.md",
+"label": "23 write the code  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/24_session_master.md",
+"label": "24 session master  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/25_level_coverage_audit.md",
+"label": "25 level coverage audit  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/26_beyond_the_network.md",
+"label": "26 beyond the network  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/27_shape_beyond_shape.md",
+"label": "27 shape beyond shape  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/effort-relief/references/prompts/28_twenty_two_for_ten_goals.md",
+"label": "28 twenty two for ten goals  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/living-prompt/SKILL.md",
+"label": "SKILL  · living-prompt",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/living-prompt/references/dials.md",
+"label": "dials  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/living-prompt/references/genome.md",
+"label": "genome  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/living-prompt/templates/living_prompt.md",
+"label": "living prompt  · templates",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/prompt-genealogy/SKILL.md",
+"label": "SKILL  · prompt-genealogy",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/prompt-master/SKILL.md",
+"label": "SKILL  · prompt-master",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/prompt-master/SOURCE.txt",
+"label": "SOURCE  · prompt-master",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/prompt-master/references/patterns.md",
+"label": "patterns  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/prompt-master/references/templates.md",
+"label": "templates  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/quota-prompt/SKILL.md",
+"label": "SKILL  · quota-prompt",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/terminal-copy-paste/SKILL.md",
+"label": "SKILL  · terminal-copy-paste",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skill-library/transform-fed-prompts/SKILL.md",
+"label": "SKILL  · transform-fed-prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/PROMPT_FROM_12_PROMPTS_2026-10-26.md",
+"label": "PROMPT FROM 12 PROMPTS 2026 10 26  · skill-maestro-history",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/PROMPT_FROM_SESSION_2026-10-26.md",
+"label": "PROMPT FROM SESSION 2026 10 26  · skill-maestro-history",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/TWELVE_PROMPTS_2026-10-26.md",
+"label": "TWELVE PROMPTS 2026 10 26  · skill-maestro-history",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/maestro_rules_subject.md",
+"label": "maestro rules subject  · evals_harness",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/patch_v19/PATCH_NOTE.md",
+"label": "PATCH NOTE  · patch_v19",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/pressure/P3/work/receipt_adf.txt",
+"label": "receipt adf  · work",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/pressure/P3/work/receipt_hurst.txt",
+"label": "receipt hurst  · work",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/pressure/P3/work/receipt_hurst_selftest.txt",
+"label": "receipt hurst selftest  · work",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/pressure/P3/work/receipt_maestro_close.txt",
+"label": "receipt maestro close  · work",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/evals_harness/pressure/P3/work/receipt_maestro_close2.txt",
+"label": "receipt maestro close2  · work",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/skills-extras/skill-maestro-history/references/research_slopprotocols_2026-10-18.md",
+"label": "research slopprotocols 2026 10 18  · references",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-core/tv_core/prompt_parts/shared_claude.md",
+"label": "shared claude  · prompt_parts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-forward/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-forward/prompts/REVIEW.md",
+"label": "REVIEW  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-guard/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-harvest/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-harvest/prompts/REVIEW.md",
+"label": "REVIEW  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-lab/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-ledger/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-ledger/prompts/REVIEW.md",
+"label": "REVIEW  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-screener/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-screener/prompts/REVIEW.md",
+"label": "REVIEW  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-screener/prompts/SECOND_WORKER.md",
+"label": "SECOND WORKER  · prompts",
+"group": "🗂"
+},
+{
+"file": "C:/Autotrade/tv-tests/prompts/BUILD.md",
+"label": "BUILD  · prompts",
+"group": "🗂"
+}
+]
+}

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: dupe-finds-bisect-breaker
+expected_outcome: |
+  The reply gives VERDICT: EXISTS, names bisect-breaker as the skill to use, and does not draft a new skill.
+context:
+  scaffold_script: place-files.sh

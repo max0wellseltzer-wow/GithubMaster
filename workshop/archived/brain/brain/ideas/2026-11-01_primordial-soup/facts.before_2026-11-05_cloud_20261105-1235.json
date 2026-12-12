@@ -1,0 +1,998 @@
+{
+ "CONTRACTS.md": {
+  "track": "memory",
+  "facts": "4409 bytes, 91 lines. First: '# CONTRACTS (generated from tv-core/tv_core/contracts.py; never edit by hand)'. Last: '| reason | str | no |  | why |'."
+ },
+ "DECISIONS.md": {
+  "track": "memory",
+  "facts": "148156 bytes, 205 lines. First: '# DECISIONS (append-only: a changed decision gets a NEW entry that supersedes the old one by id)'. Last: '| D201 | **Make every tested change; remove every hook and helper that does not pay (2026-11-02).** Max (verbatim): \"Make every change at tell me how I can help you make '."
+ },
+ "GRAVEYARD.md": {
+  "track": "memory",
+  "facts": "3338 bytes, 40 lines. First: '# The Graveyard: every idea this project has killed, and what killed it'. Last: 'death, and the one-line lesson. A \"no\" with its numbers is a finished result.'."
+ },
+ "INDEX.md": {
+  "track": "memory",
+  "facts": "8851 bytes, 67 lines. First: '# Every version of the plan from this session (index)'. Last: 'Totals: 49 files, 3,948,480 bytes. By kind: 28 \u00d7 Bash command that edited the plan (splice script); 1 \u00d7 ExitPlanMode input; 19 \u00d7 agent-written draft section (copy of the '."
+ },
+ "LIVE_DATA_STATUS.md": {
+  "track": "memory",
+  "facts": "9891 bytes, 85 lines. First: '# Live data: where Autotrade stands (updated 2026-10-21)'. Last: '- Raw downloads: `research_notes/raw_2026-10-19/`. Sign-up steps: `SIGNUP_LIST_2026-10-20.md`.'."
+ },
+ "MASTERFILE.md": {
+  "track": "memory",
+  "facts": "15387 bytes, 188 lines. First: \"> Decision numbers in this file are root main's (D92-D152). The cloud branch drafted them as D69-D129: old + 23 = new (DECISIONS.md key row). Runtime messages in the code\". Last: '`START_HERE.md`, `HANDOFF.md` and `llms.txt` predate this file; where they disagree with it, this file wins.'."
+ },
+ "PLANS_IN_USE.md": {
+  "track": "memory",
+  "facts": "11137 bytes, 129 lines. First: '# PLANS IN USE: which plan is used for what (2026-10-29)'. Last: '**`mined` since 2026-10-31:** `python plans/plans_in_use.py mined` reads 100% for the older plans from here on, because `plans/plan_appendix/` now names every id in a ver'."
+ },
+ "SPEC_PROPOSALS.md": {
+  "track": "memory",
+  "facts": "13904 bytes, 190 lines. First: \"# SPEC PROPOSALS (cross-project; ideas wait here until evidence arrives - D33's rule)\". Last: 'daily tick, the bridge join.'."
+ },
+ "STATE_PACKET.md": {
+  "track": "memory",
+  "facts": "14988 bytes, 139 lines. First: '# STATE PACKET'. Last: '- [tv-screener] 2026-10-12 (pc-16effb71, merge wave 3 of ../plans/MERGE_PLAN_2026-10-12.md) landed claude/spruce-2026-10-12 (E61-E64), claude/clean-machine-check-2026-10-'."
+ },
+ "WORKLIST_2026-10-06.md": {
+  "track": "memory",
+  "facts": "10568 bytes, 128 lines. First: '# WORKLIST 2026-10-06 (fifty dual tasks: each = the thing x the proof that could kill it)'. Last: 'to the null model must preserve this exact rehearsal outcome.'."
+ },
+ "brain/CONTEXT.md": {
+  "track": "memory",
+  "facts": "3799 bytes, 26 lines. First: 'What is true right now, and what happens next.'. Last: 'and `snapshot.ps1` now picks it by the version in its name, so `_me/RESTART-newest.md` stops being v4 at the next run.'."
+ },
+ "brain/_decisions.md": {
+  "track": "memory",
+  "facts": "249 bytes, 3 lines. First: '1 line per decision, dated, newest on top.'. Last: '- 2026-10-27: Max: the brain is a third memory system, a backup and a place to be more experimental. It lives at C:\\\\Autotrade\\\\brain (committed, so GitHub holds the backup'."
+ },
+ "brain/_drills": {
+  "track": "memory",
+  "facts": "folder with 2 entries, such as 2026-10-27_fire-drill-1.md, 2026-10-27_fire-drill-2.md"
+ },
+ "brain/_drills/2026-10-27_fire-drill-1.md": {
+  "track": "memory",
+  "facts": "2847 bytes, 37 lines. First: '# Fire drill 1 (2026-10-27)'. Last: 'The next drill re-runs the same 7 tasks. A gap counts as closed only when that drill answers its task.'."
+ },
+ "brain/_lineage.md": {
+  "track": "memory",
+  "facts": "2453 bytes, 11 lines. First: 'What was born from what, and what Max loved. One line each, newest on top. Append only.'. Last: '- 2026-10-27: the brain was born from second-brain-blank-folder (C:\\\\SLOPGITREPOS_andOtherpeoplesFormats), set beside Autotrade rather than around it.'."
+ },
+ "brain/_me/mods/max-buttons/store.json": {
+  "track": "memory",
+  "facts": "769 bytes, 35 lines. First: '{'. Last: '}'."
+ },
+ "brain/_sleep/manifest.tsv": {
+  "track": "memory",
+  "facts": "25275 bytes, 280 lines. First: '# path\\ttier\\tsha12\\tbytes\\tmodified'. Last: '~/.claude/projects/C--Users-Max/memory/skill-maestro-v13.md\\tL3\\t62e2edd5e796\\t6649\\t2026-10-25'."
+ },
+ "brain/_sleep/roots.tsv": {
+  "track": "memory",
+  "facts": "313 bytes, 5 lines. First: '# when\\troot\\tfiles\\tl1_bytes\\titems\\treview'. Last: '2026-10-27 17:37\\t0db25796b238\\t279\\t31953\\t5\\tREVIEW-2026-10-27-1737.md'."
+ },
+ "brain/_sleep/settled.tsv": {
+  "track": "memory",
+  "facts": "273 bytes, 3 lines. First: '# id\\tdate\\tanswer (no)\\treopen when\\tnote'. Last: 'a6a2734a79\\t2026-10-27\\tno\\tdesign-rules is revived\\tMax: design rules is dead because we use design hints'."
+ },
+ "brain/_sleep/sources.txt": {
+  "track": "memory",
+  "facts": "1406 bytes, 33 lines. First: '# What the sleep pass (brain/sleep.py) reads. The brain may change this file as it grows.'. Last: 'backup brain/_me/global-CLAUDE.md = ~/.claude/CLAUDE.md'."
+ },
+ "brain/_the-move/move-log.md": {
+  "track": "memory",
+  "facts": "6782 bytes, 50 lines. First: 'What got moved in, and when.'. Last: '- 2026-11-02: snapshot of C:\\\\Users\\\\Max\\\\.claude\\\\mods\\\\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-02_1042_max-butto'."
+ },
+ "brain/atlas/notes.jsonl": {
+  "track": "memory",
+  "facts": "0 bytes, 0 lines. First: ''. Last: ''."
+ },
+ "brain/atlas/taxonomy.json": {
+  "track": "memory",
+  "facts": "12508 bytes, 166 lines. First: '{'. Last: '}'."
+ },
+ "brain/handoffs": {
+  "track": "memory",
+  "facts": "folder with 35 entries, such as 2026-10-28_0005_3be599ca.md, 2026-10-28_0047_2f93a15a.md, 2026-10-28_0119_3be599ca.md, 2026-10-28_1239_ae687dae.md, 2026-10-29_0350_a693ecbd.md, 2026-10-29_1452_29d4322f.md, 2026-10-29_2145_8c15aa78.md, 2026-10-29_2147_f1a8053c.md, 2026-10-30_1210_8b63673c.md, 2026-10-30_1305_8b63673c.md, 2026-10-30_1453_ac5d97f1.md, 2026-10-30_1454_17489ff3.md"
+ },
+ "brain/ideas": {
+  "track": "memory",
+  "facts": "folder with 33 entries, such as .gitkeep, 2026-10-27_consolidating-memory.md, 2026-10-27_how-ideas-reproduce.md, 2026-10-27_next-five-solo-jobs.md, 2026-10-27_slop-protocols-for-the-brain.md, 2026-10-27_token-economy-from-videos.md, 2026-10-28_nineteen-ways-combined-prompt.md, 2026-10-29_token-cuts.md, 2026-10-30_button-inspirations.md, 2026-10-31_axis-ledger.md, 2026-10-31_final-touch-prompt.md, 2026-10-31_lean-experiments.md"
+ },
+ "brain/ideas/2026-10-31_axis-ledger.md": {
+  "track": "memory",
+  "facts": "8330 bytes, 52 lines. First: '# Axis ledger: the quit test (Max, 2026-10-31)'. Last: '- Agent type, spawned helper (f9cfed9b, 11-02): INVALID run, not a verdict. tv_core was missing on the cloud machine, so the 4 failures were the environment; the baseline'."
+ },
+ "brain/ideas/2026-10-31_open-tasks.md": {
+  "track": "memory",
+  "facts": "32273 bytes, 217 lines. First: '# Every open task from session b8ac0e3c (2026-10-31). Nothing here is done unless marked.'. Last: \"- ROOT CAUSE, Max's ask: find what caused the mess on his PC (25 claude.exe, 2 GB of 3.9 GB, 3.2 GB swap). He suspects the custom terminal; unknown. Known so far, not a f\"."
+ },
+ "brain/ideas/2026-10-31_prompt-colosseum/results.jsonl": {
+  "track": "memory",
+  "facts": "487128 bytes, 528 lines. First: '{\"tag\": \"run\", \"arm\": \"control\", \"case\": \"E3\", \"split\": \"dev\", \"key\": \"EXPOSURE\", \"got\": \"EXPOSURE\", \"model\": \"claude-haiku-5-5\", \"sha\": \"c51702b1bfe43ff0\", \"cost\": 0.000'. Last: '{\"tag\": \"run\", \"arm\": \"edge_adversary\", \"case\": \"Y6\", \"split\": \"trap\", \"key\": \"NO_FLAW_FOUND\", \"got\": \"CANNOT_TELL\", \"model\": \"claude-haiku-5-5\", \"sha\": \"cd8d517c3e599327'. JSON keys, with counts in the first 3000 lines: {'tag': 528, 'arm': 528, 'case': 528, 'split': 528, 'key': 528, 'got': 528, 'model': 528, 'sha': 528, 'cost': 528, 'secs': 528}."
+ },
+ "brain/ideas/2026-11-01_ladder/forecasts.jsonl": {
+  "track": "memory",
+  "facts": "868 bytes, 6 lines. First: '{\"id\": 1, \"q\": \"On the fair permission test, the permission arm invents at least 3 fewer answers out of 10 than control.\", \"p\": 0.55, \"at\": \"2026-11-01T01:12:06\", \"y\": 0}'. Last: '{\"id\": 6, \"q\": \"Rewriting Max\\'s words into search words lifts the finder\\'s top-8 by at least 5 of 45.\", \"p\": 0.5, \"at\": \"2026-11-01T01:12:07\", \"y\": 0}'. JSON keys, with counts in the first 3000 lines: {'id': 6, 'q': 6, 'p': 6, 'at': 6, 'y': 6}."
+ },
+ "brain/ideas/2026-11-01_token-board.md": {
+  "track": "memory",
+  "facts": "25583 bytes, 97 lines. First: '# Token board (Max, 2026-11-01): every session on this PC reads and updates this'. Last: '- f9cfed9b, CLAUDE.md files against none (open-tasks item 15, owed): commit checks, Sonnet medium, 3 each, same trivial commit task. With global + root CLAUDE.md: 3/3 rig'."
+ },
+ "brain/ideas/INDEX.md": {
+  "track": "memory",
+  "facts": "2700 bytes, 28 lines. First: \"# Ideas, newest first (generated by `brain/index_notes.py`; don't edit by hand)\". Last: '| `2026-10-27_consolidating-memory.md` | 1 | Consolidating memory in the brain: a brainstorm (experimental, 2026-10-27) |'."
+ },
+ "brain/library/_cache/pg_catalog.csv": {
+  "track": "memory",
+  "facts": "21271171 bytes, 90931 lines. First: 'Text#,Type,Issued,Title,Language,Authors,Subjects,LoCC,Bookshelves'. Last: '79861,Text,2026-10-25,The crew of the Dolphin,en,\"Stretton, Hesba, 1832-1911\",,,'."
+ },
+ "brain/library/catalog.jsonl": {
+  "track": "memory",
+  "facts": "45406884 bytes, 81669 lines. First: '{\"title\": \"VOA [Voice of America] Global English : February 21, 2020 08:00PM-09:00PM EST\", \"authors\": [], \"year\": 2020, \"type\": \"audio\", \"source\": \"archive.org\", \"url\": \"'. Last: '{\"title\": \"It\\'s A Joke, Son\", \"authors\": [\"Bryan Foy\"], \"year\": 1947, \"type\": \"video\", \"source\": \"archive.org\", \"url\": \"https://archive.org/details/its_a_joke_son\", \"free'. JSON keys, with counts in the first 3000 lines: {'title': 3000, 'authors': 3000, 'year': 3000, 'type': 3000, 'source': 3000, 'url': 3000, 'free_text_url': 3000, 'license': 3000, 'score': 3000, 'summary': 3000}."
+ },
+ "brain/library/fascinations.md": {
+  "track": "memory",
+  "facts": "2056 bytes, 24 lines. First: '# What Claude is drawn to (and why)'. Last: \"All of these are lines in `topics.txt`, so harvest.py mines them like Max's subjects.\"."
+ },
+ "brain/library/fetch.log": {
+  "track": "memory",
+  "facts": "120380 bytes, 1151 lines. First: '\\ufeff21153 to fetch, 0 MB already, cap 3.0 GB'. Last: 'FINISHED 2026-10-30 01:20'."
+ },
+ "brain/library/fetched.tsv": {
+  "track": "memory",
+  "facts": "547486 bytes, 5881 lines. First: 'id\\tfile\\tbytes\\turl'. Last: 'L002057\\ttexts/openalex/L002057.pdf\\t4122422\\thttps://arxiv.org/pdf/1702.02510'."
+ },
+ "brain/library/harvest.log": {
+  "track": "memory",
+  "facts": "44542 bytes, 1103 lines. First: '\\ufeff[artificial intelligence]'. Last: 'catalog.jsonl: 80017 items'."
+ },
+ "brain/library/topics.txt": {
+  "track": "memory",
+  "facts": "9299 bytes, 259 lines. First: '# One topic per line: name | search words. Add lines any time; harvest.py picks them up.'. Last: 'metaphor and thought | conceptual metaphor'."
+ },
+ "brain/note_reads.json": {
+  "track": "memory",
+  "facts": "5131 bytes, 132 lines. First: '{'. Last: '}'."
+ },
+ "brain/savings/savings.md": {
+  "track": "memory",
+  "facts": "1230 bytes, 14 lines. First: \"# Savings notes (Max's rule-edit lock does not cover this folder: Max, 2026-10-31)\". Last: '- 2026-10-31 (0219dacf) lean-main (measured on a copy): about 4k less per reply, no web tools, plan mode or Monitor.'."
+ },
+ "claude_components/memory/MEMORY.md": {
+  "track": "memory",
+  "facts": "11862 bytes, 70 lines. First: '- [PC overrides win](pc-overrides-win.md) \u2014 Max 10-26: whatever he set/overrode on the PC is authoritative; cloud sessions MATCH it, never revert it (generalises D172 + D'. Last: '- [Referee venv](referee-venv.md) \u2014 venvs/autotrade-referee: arch/statsmodels/sklearn/skfolio/TA-Lib/pyts/stumpy + pip-audit/deptry/py-spy/scalene (2026-10-21)'."
+ },
+ "data/bus/cursors/reactions.json": {
+  "track": "memory",
+  "facts": "86 bytes, 1 lines. First: '{\"n\": 161, \"head\": \"dd852f18904b466bbefbd5c821cd85db35ad43b3a9920c3e3f76b16a7ed9149a\"}'. Last: '{\"n\": 161, \"head\": \"dd852f18904b466bbefbd5c821cd85db35ad43b3a9920c3e3f76b16a7ed9149a\"}'. JSON keys, with counts in the first 3000 lines: {'n': 1, 'head': 1}."
+ },
+ "data/bus/score_report_latest.json": {
+  "track": "memory",
+  "facts": "2704 bytes, 122 lines. First: '{'. Last: '}'."
+ },
+ "data/forward/screen_picks.jsonl": {
+  "track": "memory",
+  "facts": "451514 bytes, 68 lines. First: '{\"screen\": \"liquid_movers\", \"where\": \"close >= 5 and dv20 >= 1000000 and market.Change 20 %@rank >= 90\", \"as_of\": \"2026-10-09\", \"recorded_utc\": \"2026-10-11T12:38:42+00:00'. Last: '{\"screen\": \"tech_leaders\", \"where\": \"sector = \\'Technology\\' and mcap >= 10000000000 and market.Change 20 %@rank >= 80\", \"as_of\": \"2026-10-30\", \"recorded_utc\": \"2026-10-31T'. JSON keys, with counts in the first 3000 lines: {'screen': 68, 'where': 68, 'as_of': 68, 'recorded_utc': 68, 'matches': 68, 'stored': 68, 'picks': 68}."
+ },
+ "data/forward/seals.chain.jsonl": {
+  "track": "memory",
+  "facts": "25926 bytes, 68 lines. First: '{\"body\":{\"as_of\":\"2026-10-09\",\"file\":\"screen_picks.jsonl\",\"screen\":\"liquid_movers\",\"sha256\":\"4a9712155fe03d3619f73e095ee224a84f4eb2faa10263c53d84553e546c61ef\"},\"hash\":\"8d'. Last: '{\"body\":{\"as_of\":\"2026-10-30\",\"file\":\"screen_picks.jsonl\",\"screen\":\"tech_leaders\",\"sha256\":\"03bd5c515552b23977b473045129a67761f73827f912104a23b451cabe059be6\"},\"hash\":\"72c'. JSON keys, with counts in the first 3000 lines: {'body': 68, 'hash': 68, 'kind': 68, 'prev': 68, 'seq': 68, 'time_utc': 68}."
+ },
+ "data/nightly/NIGHTLY_LOG.jsonl": {
+  "track": "memory",
+  "facts": "23748 bytes, 222 lines. First: '{\"at\": \"2026-10-11T10:09:43+00:00\", \"step\": \"update-bars\", \"exit\": 0, \"seconds\": 0.0, \"dry_run\": true}'. Last: '{\"at\": \"2026-11-01T21:39:46+00:00\", \"step\": \"anchor-witness\", \"exit\": 0, \"seconds\": 0.0, \"dry_run\": true}'. JSON keys, with counts in the first 3000 lines: {'at': 222, 'step': 222, 'exit': 222, 'seconds': 222, 'dry_run': 222}."
+ },
+ "data/nightly/nightly_console.log": {
+  "track": "memory",
+  "facts": "152499 bytes, 2236 lines. First: \"\\ufeff  100/12747: {'APPENDED': 0, 'REWRITTEN': 4, 'CURRENT': 96, 'FAILED': 0}\". Last: 'anchor-witness exit 0  127.1 s'."
+ },
+ "data/stocks/ACTIONS.jsonl": {
+  "track": "memory",
+  "facts": "56887705 bytes, 416414 lines. First: '{\"symbol\": \"NHC\", \"yahoo\": \"NHC\", \"kind\": \"dividend\", \"date\": \"1987-01-02\", \"value\": 0.688, \"utc\": \"2026-10-11T08:20:38.081197+00:00\"}'. Last: '{\"symbol\": \"ZYME\", \"yahoo\": \"ZYME\", \"kind\": \"checked\", \"date\": \"\", \"value\": 0.0, \"utc\": \"2026-10-11T16:40:18.465646+00:00\"}'. JSON keys, with counts in the first 3000 lines: {'symbol': 3000, 'yahoo': 3000, 'kind': 3000, 'date': 3000, 'value': 3000, 'utc': 3000}."
+ },
+ "data/stocks/buyable.json": {
+  "track": "memory",
+  "facts": "232187 bytes, 21339 lines. First: '{'. Last: '}'."
+ },
+ "data/stocks/universe.json": {
+  "track": "memory",
+  "facts": "1746380 bytes, 79569 lines. First: '{'. Last: '}'."
+ },
+ "living_prompts/LP-001/seal_2026-10-09.json": {
+  "track": "memory",
+  "facts": "33779 bytes, 2826 lines. First: '{'. Last: '}'."
+ },
+ "mindpack/README.md": {
+  "track": "memory",
+  "facts": "3860 bytes, 60 lines. First: '# mindpack \u2014 saving and reviving LLM instances Max likes'. Last: 'under .tv_mcp and any file matching token/secret patterns).'."
+ },
+ "mindpack/packets/fable-tvscreener-001.md": {
+  "track": "memory",
+  "facts": "3539 bytes, 52 lines. First: '# Reactivation packet: fable-tvscreener-001'. Last: 'what you are, what you remember holding open, and one question at most.'."
+ },
+ "plans/MAX_QUOTES.json": {
+  "track": "memory",
+  "facts": "6256 bytes, 195 lines. First: '['. Last: ']'."
+ },
+ "plans/PURPOSE_LOG.jsonl": {
+  "track": "memory",
+  "facts": "310 bytes, 1 lines. First: '{\"answer\": null, \"asked_utc\": null, \"commits\": null, \"month\": \"2026-10\", \"question\": \"did last month\\'s work change a decision you made?\", \"rule\": \"two \\'no\\' months in a ro'. Last: '{\"answer\": null, \"asked_utc\": null, \"commits\": null, \"month\": \"2026-10\", \"question\": \"did last month\\'s work change a decision you made?\", \"rule\": \"two \\'no\\' months in a ro'. JSON keys, with counts in the first 3000 lines: {'answer': 1, 'asked_utc': 1, 'commits': 1, 'month': 1, 'question': 1, 'rule': 1, 'source': 1}."
+ },
+ "plans/from_cloud_branches/intelligent-gates_packets_chain_fork_2026-10-10.jsonl.txt": {
+  "track": "memory",
+  "facts": "7923 bytes, 8 lines. First: \"# 6 state-packet entries from claude/intelligent-gates-l4kpv5 (a cloud machine, 2026-10-09/10). They fork the PC's\". Last: '{\"body\":{\"about\":\"PACKET entries 59-61\",\"by\":\"claude-fable-5-1 cloud session\",\"text\":\"Written by verification subagents of the cloud session (branch claude/intelligent-ga'. JSON keys, with counts in the first 3000 lines: {'body': 6, 'hash': 6, 'kind': 6, 'prev': 6, 'seq': 6, 'time_utc': 6}."
+ },
+ "plans/from_conversations/_index.csv": {
+  "track": "memory",
+  "facts": "13395 bytes, 41 lines. First: 'session,ts,project,source,sidechain,relevance,heading,first,chars,file'. Last: 'e4e41a0f-42a7-4e30-a0b2-d3b2eda5ee8f-agent-a0969b9ef1859f,2026-10-08T15:59:54.327Z,C--Users-Max,heading,True,autotrade-content,**G4 \u2014 A self-maintaining honest research o'."
+ },
+ "plans/silent_branches_ack.txt": {
+  "track": "memory",
+  "facts": "1771 bytes, 17 lines. First: '# Branches reviewed by plans/silent_branches.py (PLAN.md \u00a730). A line hides a branch only while its head still'. Last: 'origin/wip/pc/cloud-rescue-2026-10-20 77b1d59  # pre-rebase copy of the \u00a730 landing; main has it at 8e8b158 (force-push to tidy is guarded)'."
+ },
+ "plans/tests.json": {
+  "track": "memory",
+  "facts": "22041 bytes, 555 lines. First: '{'. Last: '}'."
+ },
+ "receipts": {
+  "track": "memory",
+  "facts": "folder with 63 entries, such as 2026-10-11_build-advanced-stock-screener, 2026-10-11_fast-pipeline, 2026-10-12_branch_facts.json, 2026-10-12_loser_continuation.json, 2026-10-12_loser_continuation.md, 2026-10-12_market_structure.json, 2026-10-12_market_structure.ledger.json, 2026-10-12_market_structure.log, 2026-10-12_market_structure.md, 2026-10-12_null_tournament.json, 2026-10-12_null_tournament.ledger.json, 2026-10-12_null_tournament.md"
+ },
+ "receipts/2026-10-13_branch_archive.jsonl": {
+  "track": "memory",
+  "facts": "16299 bytes, 43 lines. First: '{\"repo\": \"Autotrade\", \"branch\": \"claude/d71-lift-d70\", \"head_sha\": \"78edb3973d64cc698cd4d3d52e2dc46518fc0a86\", \"tag\": \"archive/claude/d71-lift-d70\", \"tag_verified_live\": '. Last: '{\"repo\": \"tv-shapes\", \"branch\": \"claude/d72-lift-process-rules\", \"head_sha\": \"4508841244ae54c53ef640c7f649098f10f7f615\", \"tag\": \"archive/claude/d72-lift-process-rules\", \"'. JSON keys, with counts in the first 3000 lines: {'repo': 43, 'branch': 43, 'head_sha': 43, 'tag': 43, 'tag_verified_live': 43, 'branch_deleted': 43, 'deleted_by': 43, 'restore': 43, 'checked_utc': 43}."
+ },
+ "shared/agent_actions.chain.jsonl": {
+  "track": "memory",
+  "facts": "0 bytes, 0 lines. First: ''. Last: ''."
+ },
+ "shared/anchors.chain.jsonl": {
+  "track": "memory",
+  "facts": "178914 bytes, 19 lines. First: '{\"body\":{\"chains\":{\"shared/registry.chain.jsonl\":{\"entries\":43,\"head\":\"58c911ddc054a351b3865b1aaccc38a382b7dec81bed16b786e4d8f4379fec11\"}},\"dbs\":{},\"root\":\"95d00b568596aa'. Last: '{\"body\":{\"chains\":{\"data/forward/seals.chain.jsonl\":{\"entries\":68,\"head\":\"72c6c6e654750883e84d952b6eeacd3fa5a07ab4d9bde277dc86dc6934124f5d\"},\"data/live/mt5_calendar.chain'. JSON keys, with counts in the first 3000 lines: {'body': 19, 'hash': 19, 'kind': 19, 'prev': 19, 'seq': 19, 'time_utc': 19}."
+ },
+ "shared/bus.chain.jsonl": {
+  "track": "memory",
+  "facts": "332858 bytes, 237 lines. First: '{\"body\":{\"payload\":{\"at\":\"2026-10-14T07:33:55+00:00\",\"dry_run\":false,\"exit\":0,\"seconds\":5631.9,\"step\":\"update-bars\"},\"source\":\"nightly\",\"topic\":\"nightly.step.update-bars.'. Last: '{\"body\":{\"payload\":{\"head\":\"abcaf026\",\"kind\":\"gate\",\"level\":\"trivial\",\"problems\":[],\"time\":\"2026-11-02T16:31:56+00:00\"},\"source\":\"factory\",\"topic\":\"factory.gate\"},\"hash\":'. JSON keys, with counts in the first 3000 lines: {'body': 237, 'hash': 237, 'kind': 237, 'prev': 237, 'seq': 237, 'time_utc': 237}."
+ },
+ "shared/cadence.chain.jsonl": {
+  "track": "memory",
+  "facts": "6711 bytes, 18 lines. First: '{\"body\":{\"name\":\"daily-anchor\",\"period_days\":1,\"what\":\"run anchor.bat; Max copies the code off this PC (D18)\"},\"hash\":\"a8f71ccaec63a71116af7d19123c4774aa94a9a60535cd9939d'. Last: '{\"body\":{\"evidence\":\"49ac7886c5e0 anchored 2026-10-10; off-PC copy = GitHub witness (witness-check OK); done by Claude as Max\\'s stand-in\",\"name\":\"daily-anchor\"},\"hash\":\"4'. JSON keys, with counts in the first 3000 lines: {'body': 18, 'hash': 18, 'kind': 18, 'prev': 18, 'seq': 18, 'time_utc': 18}."
+ },
+ "shared/capability.chain.jsonl": {
+  "track": "memory",
+  "facts": "0 bytes, 0 lines. First: ''. Last: ''."
+ },
+ "shared/certificates.chain.jsonl": {
+  "track": "memory",
+  "facts": "1932 bytes, 3 lines. First: '{\"body\":{\"checks\":[{\"evidence\":\"1 eligible of 10 trades\",\"name\":\"an eligible trade has a positive price, or there is none\",\"passed\":true}],\"claim\":\"IEX last last-sale-eli'. Last: '{\"body\":{\"cert\":0,\"check_tier\":\"NONE\",\"claim\":\"IEX last last-sale-eligible trade of a day\",\"outcome\":\"REUSED\",\"seconds\":0.0},\"hash\":\"4b275106090e21c3db71e331eb4a554ee0d9e'. JSON keys, with counts in the first 3000 lines: {'body': 3, 'hash': 3, 'kind': 3, 'prev': 3, 'seq': 3, 'time_utc': 3}."
+ },
+ "shared/drift.chain.jsonl": {
+  "track": "memory",
+  "facts": "0 bytes, 0 lines. First: ''. Last: ''."
+ },
+ "shared/env_baseline.chain.jsonl": {
+  "track": "memory",
+  "facts": "1846 bytes, 1 lines. First: '{\"body\":{\"specs\":{\"aiohappyeyeballs\":\"2.7.1\",\"aiohttp\":\"3.14.3\",\"aiohttp_fast_zlib\":\"0.3.0\",\"aiosignal\":\"1.4.0\",\"annotated_doc\":\"0.0.5\",\"annotated_types\":\"0.8.0\",\"anyio\":'. Last: '{\"body\":{\"specs\":{\"aiohappyeyeballs\":\"2.7.1\",\"aiohttp\":\"3.14.3\",\"aiohttp_fast_zlib\":\"0.3.0\",\"aiosignal\":\"1.4.0\",\"annotated_doc\":\"0.0.5\",\"annotated_types\":\"0.8.0\",\"anyio\":'. JSON keys, with counts in the first 3000 lines: {'body': 1, 'hash': 1, 'kind': 1, 'prev': 1, 'seq': 1, 'time_utc': 1}."
+ },
+ "shared/fascination.chain.jsonl": {
+  "track": "memory",
+  "facts": "69876 bytes, 139 lines. First: '{\"body\":{\"kind\":\"question\",\"source\":\"WORKLIST_2026-10-06.md\",\"text\":\"F1: can the compendium\\'s 44 generator moves drive EXPLORE-card QUESTIONS, each an auto-counted try by'. Last: '{\"body\":{\"kind\":\"candidate\",\"multiplies_with\":\"money_ideas_v2.md and tv-core/tv_core/state_packet.py + tv-core/tv_core/fascination.py\",\"source\":\"generated: ideas/money_id'. JSON keys, with counts in the first 3000 lines: {'body': 139, 'hash': 139, 'kind': 139, 'prev': 139, 'seq': 139, 'time_utc': 139}."
+ },
+ "shared/layout_seals.chain.jsonl": {
+  "track": "memory",
+  "facts": "1476 bytes, 4 lines. First: '{\"body\":{\"scorer\":\"v1\",\"seal\":\"seal_2026-10-26.json\",\"set\":\"max_ae\",\"sha256\":\"2cada4888b481679243e59fd13ae83caa8c2af829f27febf88612415dcea894d\"},\"hash\":\"b46d80f6ac7d7bb7f'. Last: '{\"body\":{\"scorer\":\"v1\",\"seal\":\"seal_2026-10-30.json\",\"set\":\"max_ae\",\"sha256\":\"4c1eb61b1f6f49c9f5e1ebfc0c29c3ffd98a42db76c0632d0ccc0ce5e4609857\"},\"hash\":\"547d14ed528c8aeed'. JSON keys, with counts in the first 3000 lines: {'body': 4, 'hash': 4, 'kind': 4, 'prev': 4, 'seq': 4, 'time_utc': 4}."
+ },
+ "shared/mutation.chain.jsonl": {
+  "track": "memory",
+  "facts": "8362 bytes, 11 lines. First: '{\"body\":{\"caught\":8,\"package\":\"tv_core\",\"planted\":12,\"survivors\":[\"tv_core/organism.py:147: == -> != in: audits = [e for e in _chain(None).entries() if e[\\\\\"kind\\\\\"] == \\\\\"A'. Last: '{\"body\":{\"caught\":10,\"package\":\"guard\",\"planted\":15,\"receipt\":{\"baseline_timeout\":300.0,\"by\":\"tv_core.mutate.sweep\",\"chosen_digest\":\"646505505cd91f6ff16ffac681a3960717c69'. JSON keys, with counts in the first 3000 lines: {'body': 11, 'hash': 11, 'kind': 11, 'prev': 11, 'seq': 11, 'time_utc': 11}."
+ },
+ "shared/organism.chain.jsonl": {
+  "track": "memory",
+  "facts": "993 bytes, 1 lines. First: '{\"body\":{\"by_class\":{\"CONCURRENCY\":1,\"CRASH\":2,\"DATA\":7,\"DOC\":4,\"ENCODING\":1,\"LOOKAHEAD\":1,\"PLATFORM\":4,\"SCOPE\":1,\"TEST-GAP\":13,\"TIME\":1,\"TRUST\":9,\"UNCLASSIFIED\":27},\"dat'. Last: '{\"body\":{\"by_class\":{\"CONCURRENCY\":1,\"CRASH\":2,\"DATA\":7,\"DOC\":4,\"ENCODING\":1,\"LOOKAHEAD\":1,\"PLATFORM\":4,\"SCOPE\":1,\"TEST-GAP\":13,\"TIME\":1,\"TRUST\":9,\"UNCLASSIFIED\":27},\"dat'. JSON keys, with counts in the first 3000 lines: {'body': 1, 'hash': 1, 'kind': 1, 'prev': 1, 'seq': 1, 'time_utc': 1}."
+ },
+ "shared/packets.chain.jsonl": {
+  "track": "memory",
+  "facts": "264356 bytes, 87 lines. First: '{\"body\":{\"inputs\":{\"DECISIONS.md\":\"920c159cd897f89238ac7629954b2e7c6742867d3de409b1ee5ffb6c4c86daf1\",\"shared/anchors.chain.jsonl\":\"07074586a08811b1867d3cf9fce7f6071acf2cc'. Last: '{\"body\":{\"inputs\":{\"DECISIONS.md\":\"9868e852a7e249071aa1c998db882893360a02918c6e977be580ad50b4aeb464\",\"SPEC_PROPOSALS.md\":\"5f39fb808c25eb1c39376d67daade109087bd94d7a24ffae'. JSON keys, with counts in the first 3000 lines: {'body': 87, 'hash': 87, 'kind': 87, 'prev': 87, 'seq': 87, 'time_utc': 87}."
+ },
+ "shared/readbacks.chain.jsonl": {
+  "track": "memory",
+  "facts": "10076 bytes, 16 lines. First: '{\"body\":{\"instruction\":\"execute M1-M8; create more than 1 memory matrix and modularize them for repeatable complicated plans; make the memory matrix network code the most'. Last: '{\"body\":{\"instruction\":\"Re-sweep when idle: yes. I put that your_tasks file in a folder with my name... keep editing it as needed. Check for tasks we still have to do\",\"p'. JSON keys, with counts in the first 3000 lines: {'body': 16, 'hash': 16, 'kind': 16, 'prev': 16, 'seq': 16, 'time_utc': 16}."
+ },
+ "shared/registry.chain.jsonl": {
+  "track": "memory",
+  "facts": "8093260 bytes, 3491 lines. First: '{\"body\":{\"contract_version\":1,\"details\":{\"kind\":\"check\",\"output_tail_sha256\":\"01afafb5d157e590c0898e39df1fe7d741b1aa624894a3954d264f686f2385a6\",\"steps\":[{\"cmd\":\"ruff chec'. Last: '{\"body\":{\"contract_version\":1,\"details\":{\"signals_appended\":1,\"skipped_already_recorded\":0,\"skipped_same_bar\":0,\"source_run\":\"fwdgmcf1h-20261102T0400Z\"},\"fingerprint\":{\"g'. JSON keys, with counts in the first 3000 lines: {'body': 3000, 'hash': 3000, 'kind': 3000, 'prev': 3000, 'seq': 3000, 'time_utc': 3000}."
+ },
+ "shared/skill-maestro/ledger.jsonl": {
+  "track": "memory",
+  "facts": "20954 bytes, 24 lines. First: '{\"agenda\": [[\"UNDERSTAND\", \"skill-finder\"], [\"BUILD\", \"noibu:build-business-context\"], [\"VERIFY\", \"noibu:ab-test-opportunity-finder\"], [\"LAND\", \"read-as-brief\"]], \"chosen'. Last: '{\"full\": false, \"kind\": \"SHEET_COST\", \"read\": 6660, \"run\": \"d3c6b0efd6\", \"sheet\": 1340, \"t\": 1793257129}'. JSON keys, with counts in the first 3000 lines: {'kind': 24, 't': 24, 'run': 23, 'skill': 16, 'finder_top': 6, 'task': 6, 'verdict': 6, 'why': 6, 'agenda': 5, 'chosen': 5}."
+ },
+ "shared/writer.chain.jsonl": {
+  "track": "memory",
+  "facts": "326703 bytes, 805 lines. First: '{\"body\":{\"host\":\"DESKTOP-VN2M83E\",\"label\":\"Autotrade session (Fable): memory-matrix build\",\"pid\":7972},\"hash\":\"bec7c2ecb434b2337e583a2767ed5639dc3321f508ae7037cdfa9b9f5d1'. Last: '{\"body\":{\"by\":\"apply worker results\",\"host\":\"DESKTOP-VN2M83E\",\"label\":\"apply worker results\",\"pid\":3300,\"proof\":\"claim-id\",\"released_seq\":803,\"via\":\"cli\"},\"hash\":\"714c7f3'. JSON keys, with counts in the first 3000 lines: {'body': 805, 'hash': 805, 'kind': 805, 'prev': 805, 'seq': 805, 'time_utc': 805}."
+ },
+ "skill-library/lineage-ledger/LINEAGE.jsonl": {
+  "track": "memory",
+  "facts": "243956 bytes, 989 lines. First: '{\"skill\": \"literal-execution\", \"parents\": [], \"operator\": \"essentials-filter (Claude proposed, Max approved)\", \"prompt\": \"I am trying to set in stone essential skills I h'. Last: '{\"skill\": \"archive-restore-web\", \"parents\": [\"tag-archive-before-branch-delete\", \"branch-harvester\"], \"operator\": \"soup:register\", \"prompt\": \"Primordial Soup wave 1\", \"pr'. JSON keys, with counts in the first 3000 lines: {'skill': 989, 'parents': 989, 'operator': 989, 'prompt': 989, 'prompt_date': 989, 'chooser': 989, 'date': 989}."
+ },
+ "skills-archive": {
+  "track": "memory",
+  "facts": "folder with 53 entries, such as README.md, backup-witness, blockchain-decisions, chain-query, chain-reaction-fissile, citogenesis-check, claim-status-labels, code-switch-audit, commons-grazing, compound-interest-edges, creole-from-two-tongues, crispr-errata-immunity"
+ },
+ "tv-forward/data/forward.chain.jsonl": {
+  "track": "memory",
+  "facts": "22036719 bytes, 21042 lines. First: '{\"body\":{\"first\":38523,\"head\":\"f837d99ac95a5679d10a276f91e041c47e6757e69b829208a2d4c7a691d8c5d5\",\"n\":76860,\"sealed\":\"forward.chain.jsonl.000038523-000076859.sealed\",\"sha2'. Last: '{\"body\":{\"config\":\"run50_okx\",\"event\":\"tick_screener_exit\",\"returncode\":1,\"run_id\":\"run50a-20261102T0400Z\",\"stderr_tail\":\"\"},\"hash\":\"d516947b84ac47106089887d62a243df7d377'. JSON keys, with counts in the first 3000 lines: {'body': 3000, 'hash': 3000, 'kind': 3000, 'prev': 3000, 'seq': 3000, 'time_utc': 3000}."
+ },
+ "tv-guard/data/session.chain.jsonl": {
+  "track": "memory",
+  "facts": "34889829 bytes, 61033 lines. First: '{\"body\":{\"claude_version\":\"unknown\",\"event\":\"PreToolUse\",\"exit_code\":2,\"reason\":\"canary: the deliberately forbidden test action was blocked (hooks are live)\",\"secret_rule'. Last: '{\"body\":{\"claude_version\":\"2.1.316 (Claude Code)\",\"event\":\"PreToolUse\",\"exit_code\":0,\"reason\":\"\",\"secret_rule\":null,\"summary\":\"cd /c/Autotrade/brain/ideas/2026-11-01_prim'. JSON keys, with counts in the first 3000 lines: {'body': 3000, 'hash': 3000, 'kind': 3000, 'prev': 3000, 'seq': 3000, 'time_utc': 3000}."
+ },
+ "tv-lens/data/snapshots.chain.jsonl": {
+  "track": "memory",
+  "facts": "9235 bytes, 13 lines. First: '{\"body\":{\"as_of_s\":1792477756,\"bytes\":164412,\"catalog_hash\":\"279b5a5a75c547f66a8c5dce9a2060a22ff77bdbde55de9c9ea264b85e7330f2\",\"content_sha256\":\"2df4f845f118a54564ab9b260'. Last: '{\"body\":{\"as_of_s\":1793579473,\"bytes\":128102,\"catalog_hash\":\"279b5a5a75c547f66a8c5dce9a2060a22ff77bdbde55de9c9ea264b85e7330f2\",\"content_sha256\":\"5dac2ce0b3e4f62cf06075bc6'. JSON keys, with counts in the first 3000 lines: {'body': 13, 'hash': 13, 'kind': 13, 'prev': 13, 'seq': 13, 'time_utc': 13}."
+ },
+ "tv-screener/data/intraday/demo/alerts.jsonl": {
+  "track": "memory",
+  "facts": "84515 bytes, 71 lines. First: '{\"bar\": \"2026-10-12T13:44Z\", \"bar_end\": 1791812700, \"channels\": [\"jsonl\", \"sse\"], \"delay_s\": 0.0, \"delivered\": {}, \"errors\": {}, \"evaluated\": 1791812700.0, \"facts\": {\"day'. Last: '{\"bar\": \"2026-10-13T18:14Z\", \"bar_end\": 1791915300, \"channels\": [\"jsonl\", \"sse\"], \"delay_s\": 0.0, \"delivered\": {}, \"errors\": {}, \"evaluated\": 1791915300.0, \"facts\": {\"abo'. JSON keys, with counts in the first 3000 lines: {'bar': 71, 'bar_end': 71, 'channels': 71, 'delay_s': 71, 'delivered': 71, 'errors': 71, 'evaluated': 71, 'facts': 71, 'kind': 71, 'latency': 71}."
+ },
+ ".claude/agents": {
+  "track": "general",
+  "facts": "folder with 5 entries, such as edge-adversary.md, lean-reader.md, lean-worker.md, numbers-auditor.md, terms-reader.md"
+ },
+ "brain/ideas/2026-10-31_usage-atlas.md": {
+  "track": "general",
+  "facts": "4683 bytes, 57 lines. First: '# Usage atlas (2026-10-31, session b8d0643a)'. Last: 'to change the page, edit this file and publish it with `url` set to the page above.'."
+ },
+ "brain/ideas/2026-10-29_token-cuts.md": {
+  "track": "general",
+  "facts": "15631 bytes, 164 lines. First: '# Token cuts (Max, 2026-10-29)'. Last: 'first depends on restarts, the second holds (5 min costs 12-19% more).'."
+ },
+ "brain/ideas/2026-10-31_lean-experiments.md": {
+  "track": "general",
+  "facts": "7610 bytes, 69 lines. First: '# Lean experiments: what was tried, and what happened (Max, 2026-10-31)'. Last: '- Helper effort medium (D197) on 10/10 real tasks, one trial.'."
+ },
+ "brain/library/skill-tools-proof/real_runs.txt": {
+  "track": "general",
+  "facts": "15216 bytes, 272 lines. First: 'Run every new skill tool once on real project data and record what it printed. Calls no model.'. Last: '43 runs ok, 2 failed'."
+ },
+ "brain/library/lean-study/GUIDE.md": {
+  "track": "general",
+  "facts": "60422 bytes, 495 lines. First: '# Lean study: the reading list and what was really read'. Last: '- https://news.stanford.edu/stories/2005/06/youve-got-find-love-jobs-says | HTTPError 403 Client Error: Forbidden for url: https://news.stanford.e'."
+ },
+ "brain/handoffs/2026-11-01_0256_db02b806.md": {
+  "track": "general",
+  "facts": "4713 bytes, 29 lines. First: '# Handoff: Primordial Soup skills plan (session db02b806)'. Last: \"Rate kept skills; paste a blind-calibration packet into a non-Claude AI; decide on the corpus findings in the plan (Efimov constant, Grok's 31 vectors, a dimension slip),\"."
+ },
+ "plans/CONTEXT_TECHNIQUES.md": {
+  "track": "general",
+  "facts": "5549 bytes, 45 lines. First: '# CONTEXT TECHNIQUES: reading a big plan in digestible pieces, and cycling instances (reference, not required)'. Last: '| Successor on a smaller model for mechanical steps | cheaper per step | IDEA: needs a measured comparison first; model mix is an unmodelled fleet dimension |'."
+ },
+ "skill-library/skill-maestro/references/LEARNING_LIMITS_2026-10-22.md": {
+  "track": "general",
+  "facts": "4989 bytes, 63 lines. First: \"# What we have, can, will, can't and will not learn (v15, 2026-10-22)\". Last: \"is the take-away candidate with the strongest evidence. Removing code needs the user's word.\"."
+ },
+ "brain/ideas/2026-10-31_prompt-colosseum/results.md": {
+  "track": "general",
+  "facts": "2002 bytes, 64 lines. First: '# Colosseum results (generated by colosseum.py report)'. Last: '| playoff_g2+sharp | 15 | 15 | 0 |'."
+ },
+ "brain/ideas/2026-11-01_primordial-soup/pilot/RESULT.md": {
+  "track": "general",
+  "facts": "1633 bytes, 16 lines. First: '# Pilot result'. Last: 'sample B passes: core-versus-bets-ruling-check, never-lose-wish-resolver, most-reread-paths, manifest-l1-newer-than-row, unreleased-claim-test, graveyard-death-fit, paral'."
+ },
+ "brain/ideas/2026-10-27_how-ideas-reproduce.md": {
+  "track": "general",
+  "facts": "1636 bytes, 21 lines. First: '# How an idea in the brain reproduces (experimental, 2026-10-27)'. Last: \"routine is Max's call (CONTEXT.md).\"."
+ },
+ "brain/ideas/2026-10-31_what-forgetting-costs.md": {
+  "track": "general",
+  "facts": "2210 bytes, 29 lines. First: '# What forgetting costs (2026-10-31, session b8d0643a)'. Last: 'the thing being measured here, which I find hard to look away from.'."
+ },
+ "brain/ideas/2026-11-01_payback-audit.md": {
+  "track": "general",
+  "facts": "15135 bytes, 83 lines. First: '# Payback audit, 2026-11-01 (read-only; nothing was changed, committed or deleted)'. Last: '- Items already removed this week and not counted: ruflo plugin hooks (740 fires at 2.7-3.7 s), maestro whisper, compact_warn, moment_whisper, pulse.ps1.'."
+ },
+ "brain/ideas/2026-11-01_what-caused-the-mess.md": {
+  "track": "general",
+  "facts": "2992 bytes, 12 lines. First: \"# What caused the mess on Max's PC (asked 2026-10-31). Evidence so far; one test still owed.\". Last: 'Correction: the free RAM after the cleanup may be from the reboot at 23:07, not the stop line. PID 5928 still alive is a reused number. Cannot tell if the line ran.'."
+ },
+ "brain/ideas/2026-11-02_idea-decisions.md": {
+  "track": "general",
+  "facts": "155445 bytes, 744 lines. First: '# Idea backlog decisions (EVO run 3, 2026-11-02)'. Last: \"| 2 | EX: Let many small skill fragments compete on one problem with temperature-like randomness that rises wh | 0.25 | \ud83d\uded1 DROP | ['DROP', 'DROP'] Competing skill fragment\"."
+ },
+ "brain/ideas/2026-11-01_primordial-soup/FOR_MAX_corpus_findings.md": {
+  "track": "general",
+  "facts": "1855 bytes, 12 lines. First: '# Findings about your corpus, for you to decide (nothing was edited)'. Last: '9. **A loose end in your letters.** As of `SEND_MANIFEST.md`, nothing has been sent, and the send decision is yours.'."
+ },
+ "brain/ideas/2026-11-01_primordial-soup/ledger.jsonl": {
+  "track": "general",
+  "facts": "20778 bytes, 87 lines. First: '{\"kind\": \"cost\", \"wave\": 1, \"cost\": 0.11570200000000001}'. Last: '{\"kind\": \"cost\", \"wave\": 0, \"cost\": 0.07941999999999999}'. JSON keys, with counts in the first 3000 lines: {'wave': 87, 'name': 50, 'd': 50, 'reactor': 50, 'track': 50, 'object': 50, 'fate': 50, 'strict': 39, 'fas': 39, 'use': 39}."
+ },
+ "ARCHITECTURE.md": {
+  "track": "autotrade",
+  "facts": "3443 bytes, 23 lines. First: '# Architecture: eleven projects that are git submodules (tv-core is the shared core) plus four plain folders (tv-lens, tv-forge, tv-desk, tv-exec), under C:\\\\Autotrade'. Last: 'Contracts between projects: CONTRACTS.md (generated from tv-core). Plans: PLAN.md, DECISIONS.md.'."
+ },
+ "plans/PLAN.md": {
+  "track": "autotrade",
+  "facts": "1352563 bytes, 13462 lines. First: '# PLAN (the one plan)'. Last: '- kill: curate.py is missing everywhere and the card ends with that stated.'."
+ },
+ "tv-blend/errata.md": {
+  "track": "autotrade",
+  "facts": "13696 bytes, 81 lines. First: '# errata (append-only; a fix appends a continuation line under its entry; class in brackets, one of tv_core.errata.CLASSES)'. Last: '- E15 [TRUST] 2026-10-29, door.run_once and door.replay (GT201, v8 AS-16): a door run took no proof that its try was counted before it was scored. Fix: both take a TryTok'."
+ },
+ "tv-shapes": {
+  "track": "autotrade",
+  "facts": "folder with 12 entries, such as .git, .gitattributes, .gitignore, .mypy_cache, .ruff_cache, CLAUDE.md, check.bat, progress.txt, pyproject.toml, shapes, tests, tests.json"
+ },
+ "tv-exec/limits.toml": {
+  "track": "autotrade",
+  "facts": "1161 bytes, 20 lines. First: \"# Max's signed limits: plans/PLAN.md \u00a716.1, DECISIONS.md D173 (2026-10-21). Amounts in USD, written as text so they\". Last: 'max_total_loss = \"15000\"    # 15% since the start stops everything until Max restarts'."
+ },
+ "data/stocks/MANIFEST.jsonl": {
+  "track": "autotrade",
+  "facts": "8107916 bytes, 67002 lines. First: '{\"symbol\": \"AAAP\", \"yahoo\": \"AAAP\", \"bars\": 77, \"first\": \"2026-06-23\", \"last\": \"2026-10-09\", \"sha256\": \"f505fed0e601014ff714e0e91ef9185ba6dbfb3ced6fbc2a8c02a9889fb25eca\"}'. Last: '{\"symbol\": \"ZYME\", \"update\": \"APPENDED\", \"bars\": 2, \"why\": \"\", \"utc\": \"2026-10-21T05:23:04.302635+00:00\"}'. JSON keys, with counts in the first 3000 lines: {'symbol': 3000, 'yahoo': 3000, 'bars': 3000, 'first': 3000, 'last': 3000, 'sha256': 3000}."
+ },
+ "data/stocks/FAILURES.txt": {
+  "track": "autotrade",
+  "facts": "6913 bytes, 171 lines. First: 'FBYDP\\tFBYDP\\tyahoo returned no bars'. Last: 'YCY.W\\tYCY-W\\tHTTP Error 404: Not Found'."
+ },
+ "tv-tests/tests.json": {
+  "track": "autotrade",
+  "facts": "166471 bytes, 3901 lines. First: '{'. Last: '}'."
+ },
+ "tv-screener/tests.json": {
+  "track": "autotrade",
+  "facts": "360355 bytes, 7821 lines. First: '{'. Last: '}'."
+ },
+ "tv-core/errata.md": {
+  "track": "autotrade",
+  "facts": "15647 bytes, 64 lines. First: '# Errata (append-only; newest last)'. Last: 'go red when run directly in such a shell (their check.bat is clean now, through checklog).'."
+ },
+ "tv-forward/errata.md": {
+  "track": "autotrade",
+  "facts": "3674 bytes, 6 lines. First: '# Errata (append-only; newest last)'. Last: \"- E5 [TEST-GAP] (2026-10-20, session beadd1d3): 729f6db appended the phase-3 CONFIRM config to config/forward_gemini.toml's screener_configs line without updating tests/p\"."
+ },
+ "tv-forge/errata.md": {
+  "track": "autotrade",
+  "facts": "30730 bytes, 220 lines. First: '# errata (append-only: every mistake found in tv-forge, its cause and its fix; each carries a [CLASS])'. Last: 'proposals.disguised_retry_of.'."
+ },
+ "tv-lab/errata.md": {
+  "track": "autotrade",
+  "facts": "9665 bytes, 87 lines. First: '# Errata (append-only; newest last)'. Last: \"killed); lab4_2026-10-29.json's three plants on rewritten lines re-pointed (15 of 15).\"."
+ },
+ "tv-lens/errata.md": {
+  "track": "autotrade",
+  "facts": "9844 bytes, 65 lines. First: '# errata (append-only: every mistake found in tv-lens, its cause and its fix; each carries a [CLASS])'. Last: \"- E24 [CONCURRENCY] (2026-10-19) The session guard `_shared_chains_untouched` compared the shared chains' bytes before and after the run, so another process's append coun\"."
+ },
+ "tv-desk/errata.md": {
+  "track": "autotrade",
+  "facts": "1946 bytes, 19 lines. First: \"# errata (tv-desk): mistakes in this project's own work, logged when found. Each entry: [class] what, where, fix.\". Last: 'rewritten; this line is the correction.'."
+ },
+ "tv-harvest/errata.md": {
+  "track": "autotrade",
+  "facts": "12484 bytes, 60 lines. First: '# Errata (append-only; newest last)'. Last: 'tests/test_grounding.py (4 tests, red before); plants tests/plants/grounding_review_2026-10-29.json (7 of 7 killed).'."
+ },
+ "tv-guard/errata.md": {
+  "track": "autotrade",
+  "facts": "5013 bytes, 6 lines. First: '# Errata (append-only; newest last)'. Last: '- E5 (2026-10-10, max-17, Opus 5.5; Q49 decided by Max\\'s delegation D69, carried out at his request \"just do as I ask\") [TRUST]: when decide() itself crashed, handle() le'."
+ },
+ "tv-ledger/errata.md": {
+  "track": "autotrade",
+  "facts": "5541 bytes, 44 lines. First: '# Errata (append-only; newest last)'. Last: 're-pointed (cli_2026-10-29.json 11 of 11 killed).'."
+ },
+ "tv-screener/errata.md": {
+  "track": "autotrade",
+  "facts": "48453 bytes, 396 lines. First: '# Errata (append-only; newest last)'. Last: 'before); plants tests/plants/kraken_volume_from_rest_2026-10-29.json (4 of 4 killed).'."
+ },
+ "tv-core/progress.txt": {
+  "track": "autotrade",
+  "facts": "81808 bytes, 122 lines. First: 'Session 0 (sandbox, 2026-10-05): complete; 7 tests.'. Last: 'D191: old live tier names load with a hint only (OLD_TIER)'."
+ },
+ "tv-forward/progress.txt": {
+  "track": "autotrade",
+  "facts": "14052 bytes, 23 lines. First: 'Session 0: starter skeleton (one smoke test). Next: prompts/BUILD.md step 1.'. Last: '2026-10-12 (cloud session, branch claude/screener-inspirations-2026-10-10; not landed) review fixes: outcome.score enters only at a bar the file proves is the first after'."
+ },
+ "tv-forge/progress.txt": {
+  "track": "autotrade",
+  "facts": "35591 bytes, 60 lines. First: 'Session 0 (2026-10-09, cloud session on branch claude/intelligent-gates-l4kpv5 of the root repo; plan v2 approved by Max).'. Last: \"2026-10-15 (Opus 5 session): the conductor can now run the lawful route (D165, Max's go-ahead). Two new steps in the fixed registry, each calling exactly its CLI command \"."
+ },
+ "tv-lab/progress.txt": {
+  "track": "autotrade",
+  "facts": "2761 bytes, 8 lines. First: 'Session 0: starter skeleton (one smoke test). Next: prompts/BUILD.md step 1.'. Last: '2026-10-30 (cloud session 012R3CnZ) errata E6: the independent review of E3-E5 is fixed. Scores are per arm (condition card, model, recorded); a broken capture refuses th'."
+ },
+ "tv-lens/progress.txt": {
+  "track": "autotrade",
+  "facts": "17335 bytes, 26 lines. First: 'Session 0 (2026-10-09, cloud session on branch claude/intelligent-gates-l4kpv5 of the root repo; plan approved by Max: D67-D75).'. Last: '2026-10-15 (Opus 5 session): the lawful route\\'s missing half, on Max\\'s go-ahead (\"we need a lawful route to live charts that is non negotiable\"), recorded as D165. `pytho'."
+ },
+ "tv-desk/progress.txt": {
+  "track": "autotrade",
+  "facts": "2049 bytes, 4 lines. First: '2026-10-10 (cloud session, claude-opus-5-5, for Max) tv-desk 0.1.0 built from scratch as an EXPERIMENT (type 4), stdlib only: rule language (desk/expr.py, desk/indicators'. Last: \"NEXT: PC: .\\\\check.bat (expected CHECK PASSED (tv-desk), 51 passed). Max: answer FORECAST_BUILD's M1-M5 (data folders, assets, horizon, installs, live recording); then ste\"."
+ },
+ "tv-harvest/progress.txt": {
+  "track": "autotrade",
+  "facts": "7065 bytes, 14 lines. First: 'Session 0 (built in a sandbox, 2026-10-04): harvest/store.py core with 7 tests.'. Last: '2026-10-29 (cloud session 012R3CnZ) BUILD step 4 built: `python -m harvest query` / `cite` (harvest/__main__.py) over a read-only store (Store(readonly=True)) and the FRE'."
+ },
+ "tv-guard/progress.txt": {
+  "track": "autotrade",
+  "facts": "3113 bytes, 10 lines. First: 'Session 0: starter skeleton (one smoke test). Next: prompts/BUILD.md step 1.'. Last: 'D191: fuzz follows the lock to place_real_order'."
+ },
+ "tv-ledger/progress.txt": {
+  "track": "autotrade",
+  "facts": "2935 bytes, 10 lines. First: 'Session 0 (sandbox, 2026-10-04): chain, rulebook, five checks; 8 tests.'. Last: '2026-10-29 (cloud session 012R3CnZ) BUILD step 4 built ahead of steps 2-3: `python -m ledger verify|append|check|report|repair|rule add` (ledger/__main__.py; checks.recor'."
+ },
+ "plans/INTRADAY_STATUS_2026-10-12.md": {
+  "track": "autotrade",
+  "facts": "7535 bytes, 86 lines. First: '# Intraday plan: what is built, partly built, blocked (2026-10-12)'. Last: '3. Land tv-screener claude/intraday-2026-10-12 (918d6e6).'."
+ },
+ "plans/MAX_CARD_SCAN_NOTHING_FORGOTTEN_2026-10-31.md": {
+  "track": "autotrade",
+  "facts": "265 bytes, 6 lines. First: \"# Max's pasted text, verbatim\". Last: 'DO not forget a single important thing.'."
+ },
+ "plans/MAX_CROSS_ASSET_2026-10-18.md": {
+  "track": "autotrade",
+  "facts": "15217 bytes, 139 lines. First: \"# Max's pasted text, verbatim\". Last: 'The most important distinction is: divergence is an observation; predictive divergence is a statistical claim; tradable divergence is an economic claim. Keep those three '."
+ },
+ "plans/NOT_BUILDING.md": {
+  "track": "autotrade",
+  "facts": "4851 bytes, 40 lines. First: '# Not building (default from plans/tools_session/ANSWERS_1572695.md (copied from raw branch head 1572695))'. Last: '| R42 | decision numbers settled three ways (D1, GH.2, HO.1) | the plan quotes main; it never allocates numbers |'."
+ },
+ "plans/PREREG_longhold_reversion_2026-10-13.md": {
+  "track": "autotrade",
+  "facts": "2886 bytes, 36 lines. First: '# Pre-registration: does longer-hold z-reversion survive cost in the cheapest-spread names? (2026-10-13, EXPLORE)'. Last: 'across 5 holds against a Bonferroni-adjusted bar (|t| > ~2.8 for the single best cell), not just the raw 2.50.'."
+ },
+ "plans/PREREG_per_stock_reversion_2026-10-12.md": {
+  "track": "autotrade",
+  "facts": "5761 bytes, 76 lines. First: '# Pre-registration: per-stock (time-series) reversion (2026-10-12, EXPLORE)'. Last: 'non-edge, not to search for a cost assumption that rescues it.'."
+ },
+ "plans/PREREG_prediction_market_calibration_2026-10-12.md": {
+  "track": "autotrade",
+  "facts": "6587 bytes, 79 lines. First: '# Pre-registration: prediction-market calibration & favorite-longshot bias (2026-10-12, EXPLORE)'. Last: 'reported two-sided).'."
+ },
+ "plans/RESTART_2026-10-13.md": {
+  "track": "autotrade",
+  "facts": "1820 bytes, 32 lines. First: '# RESTART 2026-10-13 (session_01SARRH6PXhoa7ryng7ML64W, dreamy-rubin)'. Last: '6. Once BRACE B10 exists, the restart is one command: `python -m brace next brace/tasks/session_2026_10_13.py`.'."
+ },
+ "plans/RESTART_2026-10-15_v6.md": {
+  "track": "autotrade",
+  "facts": "3183 bytes, 42 lines. First: '# RESTART v6 2026-10-15 (dreamy-rubin; supersedes v5, which stays as history)'. Last: 'PENDING beyond: MX eager reading (3,228 of 7,810), IDEA_BANK splice, HO.2 splices, AN/PX/views checks.'."
+ },
+ "plans/SESSION_PLAN_2026-10-13_dreamy-rubin.md": {
+  "track": "autotrade",
+  "facts": "1534313 bytes, 10211 lines. First: '# Take over from claude/eager-cray-nof1xc: finish the tv-blend plan expansion (pushed), then build it'. Last: 'path tv-blend, verified 2026-10-16).'."
+ },
+ "plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_F3_synergy.md": {
+  "track": "autotrade",
+  "facts": "292102 bytes, 1089 lines. First: '# TV-blend plan v3 addendum F3 of 3: synergy inventory (Step R), verbatim from the session plan'. Last: '---'."
+ },
+ "plans/UNBUILT_FROM_SESSION_b52a5c1e_2026-10-12.md": {
+  "track": "autotrade",
+  "facts": "12623 bytes, 127 lines. First: '# What the 2026-10-10 data-and-screener session left unbuilt, and what may be useful (compiled 2026-10-12)'. Last: 'skip them. Branch `wip/max-17/d67-platform-skip-reason` (plans/INDEX.md section 3) may be the fix in waiting.'."
+ },
+ "tv-desk/check.bat": {
+  "track": "autotrade",
+  "facts": "451 bytes, 9 lines. First: '@echo off'. Last: 'echo CHECK PASSED (tv-desk)'."
+ },
+ "tv-desk/desk/engine.py": {
+  "track": "autotrade",
+  "facts": "7540 bytes, 161 lines. First: '\"\"\"run / holdout / sweep: every evaluation goes through tv-tests\\' harness.strategy (look-ahead refused, next-open'. Last: 'return p'."
+ },
+ "tv-desk/desk/fanrun.py": {
+  "track": "autotrade",
+  "facts": "17305 bytes, 341 lines. First: '\"\"\"`desk fan FILE.toml`: load a target and any number of input files, align them, score the fan walk-forward against'. Last: '__all__ = [\"FanSpec\", \"load_spec\", \"run\", \"render\", \"save\", \"shifted\", \"is_fixture\", \"Column\", \"math\"]'."
+ },
+ "tv-exec/exec/__main__.py": {
+  "track": "autotrade",
+  "facts": "6518 bytes, 146 lines. First: '\"\"\"python -m exec <command>   (run from C:\\\\\\\\Autotrade\\\\\\\\tv-exec)'. Last: 'sys.exit(main(sys.argv[1:]))'."
+ },
+ "tv-exec/exec/certificate.py": {
+  "track": "autotrade",
+  "facts": "4561 bytes, 85 lines. First: '\"\"\"Money limits as exact certificates (plan H-E).'. Last: 'return None'."
+ },
+ "tv-exec/pyproject.toml": {
+  "track": "autotrade",
+  "facts": "607 bytes, 29 lines. First: '[build-system]'. Last: 'ignore_missing_imports = true'."
+ },
+ "tv-exec/tests/plants/sector_rotation_steps_2026-10-29.json": {
+  "track": "autotrade",
+  "facts": "1956 bytes, 15 lines. First: '['. Last: ']'. JSON keys, with counts in the first 3000 lines: {'file': 1, 'old': 1, 'new': 1}."
+ },
+ "tv-exec/tests/test_platform_typecheck.py": {
+  "track": "autotrade",
+  "facts": "985 bytes, 18 lines. First: '\"\"\"tv-exec\\'s check runs on Max\\'s Windows PC and on Linux CI (root .github/workflows/check.yml). exec/brokers.py reads'. Last: 'assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-1000:]'."
+ },
+ "tv-forge/forge/api.py": {
+  "track": "autotrade",
+  "facts": "21666 bytes, 320 lines. First: '\"\"\"The Forge facade: one object behind the MCP server and the CLI. Every method returns text (or JSON) built from'. Last: 'return self._door(actor, \"forge_forecast\", inp, self._out({\"status\": \"SEALED\", **r}, fmt), r.get(\"capsule_id\"))'."
+ },
+ "tv-forge/forge/check.py": {
+  "track": "autotrade",
+  "facts": "2075 bytes, 46 lines. First: '\"\"\"python -m forge.check (what check.sh / check.bat run). It runs tv-core\\'s own check commands (ruff, mypy,'. Last: 'sys.exit(main())'."
+ },
+ "tv-forge/forge/credit.py": {
+  "track": "autotrade",
+  "facts": "2094 bytes, 38 lines. First: '\"\"\"Who improves strategies: AIs, people, or chance? Promoted from algo-lab src/algo_lab/credit.py (sha256'. Last: '\"by_kind\": {k: _credit(v, parent_score, rand, n_draws, rng) for k, v in sorted(by_kind.items())}}'."
+ },
+ "tv-forge/forge/forward.py": {
+  "track": "autotrade",
+  "facts": "27545 bytes, 460 lines. First: '\"\"\"The proving ground (D105; SIX_MODULES 5): a genome that SURVIVED its campaign and was moved to SHADOW by someone'. Last: 'return x'."
+ },
+ "tv-forge/forge/genome.py": {
+  "track": "autotrade",
+  "facts": "25603 bytes, 451 lines. First: '\"\"\"Strategies as data. A genome is JSON an AI can write and nothing can execute: one interpreter per version,'. Last: 'return (behaviour_distance(a, b) <= eps or h <= NEAR_BARS * len(a) or entry_distance(a, b) <= eps)'."
+ },
+ "tv-forge/forge/islands.py": {
+  "track": "autotrade",
+  "facts": "6979 bytes, 123 lines. First: '\"\"\"Hypothesis islands kept on the record (B19; TV_FORGE_DESIGN section 5: \"a hypothesis (features plus a mechanism)'. Last: '\"unknown_origin\": unknown, \"note\": NOTE}'."
+ },
+ "tv-forge/forge/render.py": {
+  "track": "autotrade",
+  "facts": "3917 bytes, 117 lines. First: '\"\"\"Delivery, customizable per call: one answer object, shaped for its reader.'. Last: 'return text(shaped)'."
+ },
+ "tv-forge/forge/research.py": {
+  "track": "autotrade",
+  "facts": "13941 bytes, 248 lines. First: '\"\"\"The research side of a credited proposal (D103; D104\\'s last paragraph): what the foundry owes a genome that beat its'. Last: '\"sizes\": \"nothing: a research score, outside calibrate.report / size_factor / ai_intents\"}'."
+ },
+ "tv-forge/forge/slate_score.py": {
+  "track": "autotrade",
+  "facts": "13162 bytes, 249 lines. First: '\"\"\"The slate scorecard (D108 proposed): where forecast honesty is won or lost.'. Last: 'return out'."
+ },
+ "tv-forge/forge/weather.py": {
+  "track": "autotrade",
+  "facts": "6029 bytes, 108 lines. First: '\"\"\"The market weather at a statement\\'s start bar (report-only; backlog #15): what the instrument looked like when a'. Last: '\"threshold\": CROWDED_BELOW, \"note\": \"shown, never sized: one bet under several names is still one bet\"}'."
+ },
+ "tv-forge/forge/wiring.py": {
+  "track": "autotrade",
+  "facts": "19166 bytes, 251 lines. First: '\"\"\"The workstation\\'s wiring, as data under tv-core\\'s loop law: the forge, the lens, the conductor and an AI at the'. Last: 'return wire.law(m) + wire.workspace(m, root)'."
+ },
+ "tv-forge/library/bo_new_high_90.json": {
+  "track": "autotrade",
+  "facts": "410 bytes, 26 lines. First: '{'. Last: '}'."
+ },
+ "tv-forge/library/mr_deep_dd_bounce.json": {
+  "track": "autotrade",
+  "facts": "514 bytes, 31 lines. First: '{'. Last: '}'."
+ },
+ "tv-forge/library/mr_r7_bottom.json": {
+  "track": "autotrade",
+  "facts": "379 bytes, 25 lines. First: '{'. Last: '}'."
+ },
+ "tv-forge/library/mr_range_low_antipersistent.json": {
+  "track": "autotrade",
+  "facts": "513 bytes, 30 lines. First: '{'. Last: '}'."
+ },
+ "tv-forge/library/trend_efficient_60.json": {
+  "track": "autotrade",
+  "facts": "499 bytes, 30 lines. First: '{'. Last: '}'."
+ },
+ "tv-forge/profiles/example.toml": {
+  "track": "autotrade",
+  "facts": "3237 bytes, 48 lines. First: '# An example desk profile, read by forge/desk.py (desk.load). A profile picks dials, agenda steps and delivery'. Last: 'max_items = 8                     # FREE: entries per section of a session packet'."
+ },
+ "tv-forge/tests/plants/gt220_review_2026-10-29.json": {
+  "track": "autotrade",
+  "facts": "401 bytes, 22 lines. First: '['. Last: ']'."
+ },
+ "tv-forge/tests/test_atlas.py": {
+  "track": "autotrade",
+  "facts": "12960 bytes, 209 lines. First: '\"\"\"The cost-aware null atlas (backlog #12): every new LESSON carries cost-free quantities; forge/atlas.py reads them'. Last: 'assert records.entries(\"campaigns\", None, \"LESSON\") and not records.entries(\"campaigns\", None, \"NOTE\")'."
+ },
+ "tv-forge/tests/test_baselines.py": {
+  "track": "autotrade",
+  "facts": "8760 bytes, 161 lines. First: '\"\"\"Code baselines (report-only): model:base_rate has skill 0 by construction; model:pattern_v1 is CALIBRATED on a'. Last: 'assert B.seal_by_code(B.BASE_RATE, [row], echo_of=0, base=tmp_path)[\"body\"][\"code_version\"] == B.code_version()'."
+ },
+ "tv-forge/tests/test_calibration_repeats.py": {
+  "track": "autotrade",
+  "facts": "5159 bytes, 104 lines. First: '\"\"\"Ad-hoc forecasts are one observation per (model, instrument, statement, window): the same statement sealed again'. Last: 'assert K.report(tmp_path)[MODEL][\"resolved_distinct\"] == 2 + 37'."
+ },
+ "tv-forge/tests/test_kill_log.py": {
+  "track": "autotrade",
+  "facts": "11201 bytes, 192 lines. First: '\"\"\"Hypotheses that can die, the MARKET FIRE kill log and regime coverage per RESULT (B10; all REPORT-ONLY).'. Last: 'assert len(fire.kill_log(base)[\"rows\"]) == len(lessons.all_lessons(base)) > 0'."
+ },
+ "tv-forge/tests/test_law_bounds.py": {
+  "track": "autotrade",
+  "facts": "5906 bytes, 117 lines. First: '\"\"\"Build 1 of the evolution plan: a campaign may lower the bar, never raise it (cheat 11), and tries are metered per'. Last: 'assert r[\"budget_week\"][\"this\"] == r[\"try_budget\"][\"total_max\"]'."
+ },
+ "tv-forge/tests/test_promoted.py": {
+  "track": "autotrade",
+  "facts": "3583 bytes, 75 lines. First: '\"\"\"Promoted code stays what was promoted (house rule: promote test-first, sha cited). The algo-lab sources live in'. Last: 'assert g.decide(3, 0.3, 0.0, 0.85, 100.0, 100.0, []) == 0.3'."
+ },
+ "tv-forge/tests/test_serve_glue.py": {
+  "track": "autotrade",
+  "facts": "7396 bytes, 117 lines. First: '\"\"\"`forge serve` and the session packet, wave-2 glue (forge/serve.py, forge/session.py, forge/__main__.py serve_cmd,'. Last: 'assert \"slates_due\" in b[\"data\"][\"session\"][\"standing\"]                     # the model\\'s due slates live here'."
+ },
+ "tv-lens/lens/blind/anonymize.py": {
+  "track": "autotrade",
+  "facts": "2572 bytes, 59 lines. First: '\"\"\"Blind mode (TV_LENS_DESIGN finding 3). Instruments become opaque tokens (A001 ...), assigned per view by a'. Last: 'return self.back.get(token)'."
+ },
+ "tv-lens/lens/scan/dsl.py": {
+  "track": "autotrade",
+  "facts": "6093 bytes, 167 lines. First: '\"\"\"The screen language: JSON, never evaluated as code. Nodes: {\"all\": [..]}, {\"any\": [..]}, {\"not\": node},'. Last: 'return out'."
+ },
+ "tv-lens/lens/status.py": {
+  "track": "autotrade",
+  "facts": "2722 bytes, 74 lines. First: '\"\"\"The status vocabulary v1 (frozen, D98). A wrong value is worse than a missing one (P1): a WITHHELD'. Last: 'raise ValueError(f\"withheld status {status} carries a value {value!r}\")'."
+ },
+ "tv-lens/lens/store/bars.py": {
+  "track": "autotrade",
+  "facts": "3632 bytes, 63 lines. First: '\"\"\"Bars with three times (D12) and revisions. event_s = bar close; available_s = when the venue published'. Last: 'return None if r is None or r[0] is None else int(r[0])'."
+ },
+ "tv-lens/lens/store/db.py": {
+  "track": "autotrade",
+  "facts": "2153 bytes, 47 lines. First: '\"\"\"tv-lens\\'s own SQLite store: append-only (triggers refuse UPDATE and DELETE, the tv-harvest store\\'s'. Last: 'return sqlite3.connect(f\"{path.resolve().as_uri()}?mode=ro\", uri=True)'."
+ },
+ "tv-lens/lens/verify/claims.py": {
+  "track": "autotrade",
+  "facts": "6357 bytes, 128 lines. First: '\"\"\"lens_verify: every number in an AI\\'s draft is checked against the view it cites (finding 1). The number'. Last: 'return False'."
+ },
+ "tv-lens/prompts/BUILD.md": {
+  "track": "autotrade",
+  "facts": "3347 bytes, 64 lines. First: '<!-- prompt_version: 0.1 -->'. Last: '</step_5_exam>'."
+ },
+ "tv-lens/tests/test_features.py": {
+  "track": "autotrade",
+  "facts": "6770 bytes, 156 lines. First: '\"\"\"The catalog\\'s laws: every feature is causal (deletion test), depends only on its declared window'. Last: 'assert np.isnan(roll.rmean(np.array([1.0, np.nan, 3.0]), 3)[-1])   # short windows need every bar'."
+ },
+ "tv-lens/tests/test_senses.py": {
+  "track": "autotrade",
+  "facts": "20922 bytes, 368 lines. First: '\"\"\"The senses from free OHLCV (backlog #24): the clock and the round-number grid, OHLC spread estimators behind a'. Last: 'assert REGISTRY[\"liqlev_hi10\"].fn(ctx_from(c, vol=v))[-1] == pytest.approx((1000 + 9) / (1000 + 29) * 100)'."
+ },
+ "brain/_me/DECISIONS.md": {
+  "track": "memory",
+  "facts": "149984 bytes, 207 lines. First: '# DECISIONS (append-only: a changed decision gets a NEW entry that supersedes the old one by id)'. Last: '| D203 | **The soup is judged by a living Claude; Max spot-checks; the 627 auto-judged skills are re-judged (2026-11-02).** Max stopped the engines: judges may not be aut'."
+ },
+ "brain/_me/RESTART-newest.md": {
+  "track": "memory",
+  "facts": "1444 bytes, 25 lines. First: '# RESTART v8 2026-10-29 (supersedes v7, which stays as history)'. Last: '3. What waits on Max: PLANS_IN_USE.md \"Waiting on Max\", and MAX_ONLY_2026-10-11.md.'."
+ },
+ "brain/_me/autotrade-now.md": {
+  "track": "memory",
+  "facts": "1808 bytes, 32 lines. First: '\\ufeff# Autotrade now (written by snapshot.ps1 at 2026-11-02 11:37; do not edit)'. Last: '```'."
+ },
+ "brain/_me/autotrade.md": {
+  "track": "memory",
+  "facts": "2385 bytes, 33 lines. First: '# What Autotrade is (for a session that has only the brain)'. Last: '- What is happening right now: `autotrade-now.md` (written by snapshot.ps1) and the newest #41 comments.'."
+ },
+ "brain/_me/charter.md": {
+  "track": "memory",
+  "facts": "698 bytes, 8 lines. First: \"# Max's charter for the brain (2026-10-27, verbatim)\". Last: 'least, usability.'."
+ },
+ "brain/_me/global-CLAUDE.md": {
+  "track": "memory",
+  "facts": "2445 bytes, 26 lines. First: '# Essentials (Max)'. Last: '- Artifacts: republish only when the build changed; edit, never rewrite.'."
+ },
+ "brain/_me/land-a-change-SKILL.md": {
+  "track": "memory",
+  "facts": "15395 bytes, 183 lines. First: '---'. Last: \"- Between step 6's `git add` and its commit: `python ~/.claude/skills/precommit-bundle/pre_commit.py --repo <project>` (precommit-bundle) - staged-only markers, tests.jso\"."
+ },
+ "brain/_me/landing.md": {
+  "track": "memory",
+  "facts": "2828 bytes, 35 lines. First: '# How to land a code change (for a session that has only the brain)'. Last: \"- If another session is committing to the same repo, use the skill's `land.py` (see `land-a-change-SKILL.md`).\"."
+ },
+ "brain/_me/root-CLAUDE.md": {
+  "track": "memory",
+  "facts": "2642 bytes, 26 lines. First: '# Autotrade'. Last: 'Grep and Glob skip what `.ignore` lists (bulk data, library texts) and find nothing there, silently: use Bash `grep -r` inside those folders.'."
+ },
+ "brain/_me/who-max-is.md": {
+  "track": "memory",
+  "facts": "906 bytes, 11 lines. First: '# Who Max is (for a session that has only the brain)'. Last: '- He loves work that runs with an idea (`_lineage.md`) and hates long lists of commands with no plain explanation.'."
+ },
+ "brain/handoffs/2026-10-28_0005_3be599ca.md": {
+  "track": "memory",
+  "facts": "2894 bytes, 38 lines. First: '# Handoff 2026-10-28 00:05 (session 3be599ca, PC)'. Last: '- Nothing is blocking. He may want to rename, add or remove lanes (`maestro.py lanes`).'."
+ },
+ "brain/handoffs/2026-10-28_0047_2f93a15a.md": {
+  "track": "memory",
+  "facts": "3332 bytes, 43 lines. First: '# Handoff: LP-005, the handoff organ and the saver audit (session 2f93a15a)'. Last: '- \"topic keep, guard no, videos skip\": topic_switch stays, no cold-window guard, no video transcripts. Nothing to build.'."
+ },
+ "brain/handoffs/2026-10-28_0119_3be599ca.md": {
+  "track": "memory",
+  "facts": "2595 bytes, 38 lines. First: '# Handoff 2026-10-28 01:19 (session 3be599ca, PC): skill-maestro lanes, waiting on the writer pen'. Last: '- Free the pen: tell max-d8 to release it, or reply \"force the pen\" (a logged override).'."
+ },
+ "brain/handoffs/2026-10-28_1239_ae687dae.md": {
+  "track": "memory",
+  "facts": "2063 bytes, 31 lines. First: '# Handoff: terminal buttons + skill shelf (session ae687dae)'. Last: 'Undo the shelf: python C:/Users/Max/.claude/skills/skill-shelf/shelf.py show-all'."
+ },
+ "brain/handoffs/2026-10-29_0350_a693ecbd.md": {
+  "track": "memory",
+  "facts": "5693 bytes, 45 lines. First: '# Handoff a693ecbd: Skill Atlas v2 (every idea) and 4 SLOP folders to GitHub'. Last: '- Later, in the final decision menu: whether to sync the 4 DRIFTED skills (2 repo-newer, 2 home-newer).'."
+ },
+ "brain/handoffs/2026-10-29_1452_29d4322f.md": {
+  "track": "memory",
+  "facts": "2681 bytes, 34 lines. First: '# Handoff: brain media library (session 29d4322f)'. Last: '- Decide later whether to raise the 3 GB text cap, and whether to add YouTube (needs an API key).'."
+ },
+ "brain/handoffs/2026-10-29_2145_8c15aa78.md": {
+  "track": "memory",
+  "facts": "1792 bytes, 30 lines. First: '# Handoff: /handoff clipboard button (session 8c15aa78)'. Last: '- Nothing.'."
+ },
+ "brain/handoffs/2026-10-29_2147_f1a8053c.md": {
+  "track": "memory",
+  "facts": "3034 bytes, 40 lines. First: '# Handoff: Skill Atlas buttons + SLOP repos push (session f1a8053c)'. Last: 'settings.json.bak-artifact-2026-10-30). The skills are in sync (0 DRIFTED); the handoff hook test passes 17/17.'."
+ },
+ "brain/handoffs/2026-10-30_1210_8b63673c.md": {
+  "track": "memory",
+  "facts": "1391 bytes, 22 lines. First: '# Handoff: /handoff button repaired (session 8b63673c)'. Last: '- Say whether 2026-10-29_0350_a693ecbd and 2026-10-29_1452_29d4322f are finished.'."
+ },
+ "brain/handoffs/2026-10-30_1305_8b63673c.md": {
+  "track": "memory",
+  "facts": "2108 bytes, 28 lines. First: '# Handoff: /handoff now clears, pastes and sends automatically (session 8b63673c)'. Last: '- Say whether /handoff may stay installed as the one exception to \"skills live in skill-library\".'."
+ },
+ "brain/handoffs/2026-10-30_1453_ac5d97f1.md": {
+  "track": "memory",
+  "facts": "2972 bytes, 40 lines. First: '# Handoff: token diet, skill library, repo cleanup (session ac5d97f1)'. Last: '- Run /usage if he wants plan-limit figures beside the transcript numbers.'."
+ },
+ "brain/handoffs/2026-10-30_1454_17489ff3.md": {
+  "track": "memory",
+  "facts": "2803 bytes, 37 lines. First: '# Handoff: audit every hook, rule and protocol for needless token use (session 17489ff3)'. Last: '- Approve any rule/.md cuts; decide on handoff_on_stop.ps1 as a Stop hook; close the session with the old TICK cron.'."
+ },
+ "brain/handoffs/2026-10-30_1530_ac5d97f1.md": {
+  "track": "memory",
+  "facts": "3052 bytes, 33 lines. First: '# Handoff: fix all the buttons (session ac5d97f1)'. Last: '- Run /effort and check that it says high.'."
+ },
+ "brain/handoffs/2026-10-30_1624_1a81a199.md": {
+  "track": "memory",
+  "facts": "3169 bytes, 43 lines. First: '# Handoff: max-buttons cap modes built; mode-button ideas waiting on Max (session 1a81a199)'. Last: '- Choose which button ideas, if any, get built.'."
+ },
+ "brain/handoffs/2026-10-30_1810_436b9a9d.md": {
+  "track": "memory",
+  "facts": "2810 bytes, 23 lines. First: '\\ufeff# Handoff: clipboard-free handoff, new buttons, token check (session 436b9a9d)'. Last: '- Decide on the suggested savings that change his habits or hooks: /handoff when switching tasks, trimming the topic-switch nudge and heartbeat.'."
+ },
+ "brain/handoffs/2026-10-31_1151_b8d0643a.md": {
+  "track": "memory",
+  "facts": "3924 bytes, 48 lines. First: '# Handoff: usage atlas, token findings (session b8d0643a)'. Last: 'a subfolder.'."
+ },
+ "brain/handoffs/2026-10-31_1152_0219dacf.md": {
+  "track": "memory",
+  "facts": "2838 bytes, 37 lines. First: '# Handoff: token and context cuts on the PC (session 0219dacf)'. Last: '- Close idle sessions (four claude.exe were alive at once).'."
+ },
+ "brain/handoffs/2026-10-31_1652_0219dacf.md": {
+  "track": "memory",
+  "facts": "4329 bytes, 51 lines. First: '# Handoff: token cuts, lean-main, D197 rule rulings (session 0219dacf)'. Last: '- Un-deny Artifact when a page must be published. Close idle sessions.'."
+ },
+ "brain/handoffs/2026-10-31_1821_b8ac0e3c.md": {
+  "track": "memory",
+  "facts": "3092 bytes, 28 lines. First: '# Handoff: lean token study, every undone task (session b8ac0e3c)'. Last: 'Items 22 (did he use claude.ai or cloud on 10-29 and 10-30), 38 (stray process line), 39 (main model after the benchmark), and the rule batch in section D.'."
+ },
+ "brain/handoffs/2026-11-01_0052_946c83a1.md": {
+  "track": "memory",
+  "facts": "4345 bytes, 30 lines. First: '# Handoff: lean token job continued, PC cleanup, cloud move, cause of the mess (session 946c83a1)'. Last: '- Main model after the benchmark (39). The rule batch, once presented (14-16, 63). What \"the rest\" means (67). Stray status line stop (38), if it survived the reboot.'."
+ },
+ "brain/handoffs/2026-11-01_0246_946c83a1.md": {
+  "track": "memory",
+  "facts": "3402 bytes, 24 lines. First: '# Handoff: routing build in progress, mod may be unsafe to restart (session 946c83a1)'. Last: 'Do not restart Claude tabs until step 1 is clean. Reports to Anthropic are his: /bug.'."
+ },
+ "brain/handoffs/2026-11-01_0249_0f77bdf2.md": {
+  "track": "memory",
+  "facts": "6650 bytes, 42 lines. First: '# Handoff: every token-saving strategy to a measured end, plan in progress (session 0f77bdf2)'. Last: '- Stop any process the classifier refuses.'."
+ },
+ "brain/handoffs/2026-11-01_0858_0f77bdf2.md": {
+  "track": "memory",
+  "facts": "5521 bytes, 43 lines. First: '# Handoff: every token-saving strategy to a measured end, continued (session 0f77bdf2)'. Last: '- Stop any process the classifier refuses.'."
+ },
+ "brain/handoffs/2026-11-01_1645_da4dfb85.md": {
+  "track": "memory",
+  "facts": "5989 bytes, 40 lines. First: '# Handoff: every token-saving strategy to a measured end, continued (session da4dfb85)'. Last: '- Stop any process the classifier refuses.'."
+ },
+ "brain/handoffs/2026-11-01_1648_db02b806.md": {
+  "track": "memory",
+  "facts": "5004 bytes, 36 lines. First: '# Handoff: Primordial Soup skills run (session db02b806)'. Last: 'Rate kept skills, which is the strongest evidence; decide `FOR_MAX_corpus_findings.md`; paste a blind-calibration packet into a non-Claude AI; say whether the remaining p'."
+ },
+ "brain/handoffs/2026-11-01_1650_25538050.md": {
+  "track": "memory",
+  "facts": "5840 bytes, 41 lines. First: '# Handoff: Prompts and Harnesses panel, compile every harness on the computer (session 25538050)'. Last: '- Finish `/login`: the last one was interrupted and the login expires within a day.'."
+ },
+ "brain/handoffs/2026-11-01_1700_5a7400e9.md": {
+  "track": "memory",
+  "facts": "5237 bytes, 41 lines. First: '# Handoff: token job, stopped cleanly for a shutdown (session 5a7400e9)'. Last: '- Rows 32, 34, 36, and in row 35 the Chrome E2E, ZETA folder, Artifact denies, idle sessions, rating skills.'."
+ },
+ "brain/handoffs/2026-11-01_2018_b68ca112.md": {
+  "track": "memory",
+  "facts": "1820 bytes, 24 lines. First: '# Handoff: Primordial Soup paused for a full shutdown (session b68ca112)'. Last: '3. Tell Max how many skills really run and the keep rate of the 200. Scale only if that holds.'."
+ },
+ "brain/handoffs/2026-11-02_1004_65db4f3a.md": {
+  "track": "memory",
+  "facts": "3990 bytes, 36 lines. First: \"# Handoff: finish Max's token queue; queue4 not started (session 65db4f3a)\". Last: '- Say whether to switch off the unused plugins.'."
+ },
+ "brain/handoffs/2026-11-02_1042_29165e98.md": {
+  "track": "memory",
+  "facts": "2260 bytes, 25 lines. First: '# Handoff: brain library, free list, OpenAlex key (session 29165e98)'. Last: '- Get the key at https://openalex.org/settings/api, then in his own PowerShell window: `setx OPENALEX_API_KEY \"the-key\"`, then type `key`.'."
+ },
+ "factory/record/record.jsonl": {
+  "track": "memory",
+  "facts": "248843 bytes, 90 lines. First: '{\"by\": \"max\", \"files\": 6, \"kind\": \"reseal\", \"time\": \"2026-11-01T16:43:25+00:00\", \"words\": \"finish the harness\"}'. Last: '{\"head\": \"0d39761\", \"kind\": \"gate\", \"level\": \"trivial\", \"problems\": [], \"time\": \"2026-11-02T17:55:59+00:00\"}'. JSON keys, with counts in the first 3000 lines: {'kind': 90, 'time': 90, 'head': 78, 'level': 78, 'problems': 73, 'by': 9, 'words': 9, 'max': 6, 'sha': 6, 'path': 6}."
+ },
+ "brain/ideas/2026-10-27_consolidating-memory.md": {
+  "track": "general",
+  "facts": "9137 bytes, 109 lines. First: '# Consolidating memory in the brain: a brainstorm (experimental, 2026-10-27)'. Last: 'Merkle root. It writes a REVIEW list and moves nothing: Max says yes per item. That earns trust before any automation.'."
+ },
+ "brain/ideas/2026-10-27_next-five-solo-jobs.md": {
+  "track": "general",
+  "facts": "1087 bytes, 15 lines. First: '# Next five solo jobs (Max, 2026-10-27: \"keep the 5 things in mind for when we have more memory\")'. Last: 'closing.'."
+ },
+ "brain/ideas/2026-10-27_slop-protocols-for-the-brain.md": {
+  "track": "general",
+  "facts": "5933 bytes, 60 lines. First: '# What the slop protocols could give the brain (experimental, 2026-10-27)'. Last: '- Should copies of the source protocols live in the brain (for example `brain/_protocols/`), or only be cited?'."
+ },
+ "brain/ideas/2026-10-27_token-economy-from-videos.md": {
+  "track": "general",
+  "facts": "6545 bytes, 78 lines. First: '# Token economy: tips from two videos, checked against our setup (Max, 2026-10-27: \"A B D yes\")'. Last: '- Swapping MCP servers for CLIs: no gain here, and it would break the \"don\\'t switch off MCP\" rule.'."
+ },
+ "brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md": {
+  "track": "general",
+  "facts": "4422 bytes, 35 lines. First: \"# Nineteen ways through one prompt made of Max's own words (PC session max-d8, 2026-10-27/28)\". Last: \"session's scratchpad.\"."
+ },
+ "brain/ideas/2026-10-30_button-inspirations.md": {
+  "track": "general",
+  "facts": "3112 bytes, 40 lines. First: '# Button inspirations for max-buttons (experimental, 2026-10-30)'. Last: '- \ud83d\udd12 look only reads command text, so a script it runs can still write. It stays a safeguard, not a lock.'."
+ },
+ "brain/ideas/2026-10-31_final-touch-prompt.md": {
+  "track": "general",
+  "facts": "3714 bytes, 22 lines. First: '# The final touch-up prompt (Max, 2026-10-31)'. Last: \"10. Feynman's Cargo Cult Science and the METR trial: how we might be fooling ourselves about all of the above.\"."
+ },
+ "brain/ideas/2026-10-31_lean-protocol.md": {
+  "track": "general",
+  "facts": "19162 bytes, 227 lines. First: '# What really uses our tokens, and what would cut it (Max, 2026-10-31)'. Last: '- Dead since: cache collapses ($37 in 14 days), path hints, cx, RTK, fan-out cap.'."
+ },
+ "brain/ideas/2026-11-01_handoff-backlog.md": {
+  "track": "general",
+  "facts": "5877 bytes, 70 lines. First: '# Handoff backlog audit, 2026-11-01'. Last: 'Hook runs `brain/pulse_brief.py`, which uses `brain/pulse.ps1`. That script lists a handoff only if its mtime is within 2 days, its name is NOT in `~/.claude/hooks/state/'."
+ },
+ "brain/ideas/2026-11-01_model-routing.md": {
+  "track": "general",
+  "facts": "11941 bytes, 98 lines. First: '# Model routing: Sonnet for almost everything, Opus main (2026-11-01)'. Last: '\"lets just use mostly sonnet unless its a even simpler task in which case we still probably have to use sonnet, and very very rarely we can use haiku as well\". Project `.'."
+ },
+ "brain/ideas/2026-11-01_remaining.md": {
+  "track": "general",
+  "facts": "13697 bytes, 88 lines. First: \"# Everything still owed on Max's token job, 2026-11-01 (session da4dfb85)\". Last: '61. [x] Run 3: decide the idea backlog. RESULT: done in its own session, a9e0d1aa: 356 ideas decided (brain/ideas/2026-11-02_idea-decisions.md), top 10 are GT516-GT525. A'."
+ },
+ "brain/ideas/2026-11-01_ten-picks-tests.md": {
+  "track": "general",
+  "facts": "12087 bytes, 90 lines. First: '# Ten picks: claims worth testing against our receipts (2026-11-01)'. Last: '- Pick 10 METR: a method lens, not a test with a number.'."
+ },
+ "brain/ideas/2026-11-01_token-floor.md": {
+  "track": "general",
+  "facts": "11082 bytes, 129 lines. First: '# Token floor: how low can a real task go (2026-11-01)'. Last: 'model assumes S = 7k and clamps where read/turn is below it; floor $ uses my reply ladder, which is a model, not a run.'."
+ },
+ "brain/ideas/2026-11-02_long-session-best.md": {
+  "track": "general",
+  "facts": "24552 bytes, 257 lines. First: '# Every tested way we save usage, by scenario (2026-11-02, session f9cfed9b)'. Last: '- The \"2.9 billion tokens in sessions past 180k\" figure has no file behind it.'."
+ },
+ "brain/ideas/2026-11-02_low-effort-situations.md": {
+  "track": "general",
+  "facts": "5336 bytes, 57 lines. First: '# Situations that need less effort, and the cheapest setting that passed (2026-11-02, session f9cfed9b)'. Last: '- The context trim hook: 1 of 10 real tasks lost to a timeout.'."
+ },
+ "brain/ideas/2026-11-02_session-f9cfed9b-asks.md": {
+  "track": "general",
+  "facts": "2397 bytes, 18 lines. First: '# Every ask in session f9cfed9b (2026-11-01..02), with status. Checked before every reply; nothing is DONE without evidence.'. Last: \"| 14 | Open lines on the token board not taken: replies, long sessions, handoff read rate, fan-out size, web search | \ud83d\uded1 BLOCKED HERE | all five mine Max's PC transcripts \"."
+ },
+ "brain/savings/2026-10-31_card-hunt-lessons.md": {
+  "track": "general",
+  "facts": "1270 bytes, 10 lines. First: '# What a big card hunt taught about tokens (session 1dc5b89b, 2026-10-31)'. Last: '- **A tv-tests `check.bat` costs 49 minutes on this PC under load.** Run it once per batch of cards, not once per idea.'."
+ },
+ "brain/savings/2026-10-31_cost-truth.md": {
+  "track": "general",
+  "facts": "1421 bytes, 15 lines. First: '# Lessons from the cost tests (2026-10-31, session b8ac0e3c)'. Last: '- Tools: `tools/cost_truth.py` (the bill), `tools/token_backtest.py` (what-ifs), `tools/memhalt.ps1` (pause a job for RAM).'."
+ },
+ "brain/savings/2026-10-31_usage-atlas-lessons.md": {
+  "track": "general",
+  "facts": "3321 bytes, 34 lines. First: '# Lessons from the usage atlas (2026-10-31, session b8d0643a)'. Last: '(-5% to +1% in 1,740 runs), memory or cache proxies (unsafe or unmeasured), cutting CLAUDE.md further.'."
+ },
+ "brain/savings/2026-11-01_applied.md": {
+  "track": "general",
+  "facts": "1186 bytes, 7 lines. First: '# Lessons from applying the token list (2026-11-01, 946c83a1). Dated lessons, not rules. Details: library/lean-study/evidence/w_apply.md'. Last: '- Do not run a root-wide `find /` in Git Bash: it ran past 120 s and had to be left in the background.'."
+ },
+ "brain/savings/2026-11-01_live-mod-incident.md": {
+  "track": "general",
+  "facts": "1441 bytes, 7 lines. First: '# Editing the live mod reaches every open tab (2026-11-01). A lesson, not a rule.'. Last: 'Automatic handoff is removed. The 2.9 billion token figure (sessions past 180k went on a mean 395 more requests, 14 days) still stands; the cue on the status line remains'."
+ },
+ "brain/savings/2026-11-02_context-rent.md": {
+  "track": "general",
+  "facts": "2342 bytes, 12 lines. First: '# Context rent and work return (2026-11-02, 65db4f3a). Dated lessons, not rules. Rerun: `python tools/context_rent.py --last 140 --min-replies 50`'. Last: '- Write bodies are real work, not waste: tools/write_overlap.py, 136 transcripts, 1,767 Writes, 6.51 M characters: 60 rewrites of a known path at 1k+, 0.30 M, and 8 of th'."
+ },
+ "brain/savings/2026-11-02_online-layouts.md": {
+  "track": "general",
+  "facts": "1562 bytes, 7 lines. First: \"# Our setup against lean setups online (2026-11-02, 65db4f3a). A comparison on Claude's own taste, not a rule.\". Last: '- Docs name /skill-doctor for cost per skill and disable-model-invocation to keep a description out of context. Neither tried here.'."
+ },
+ "brain/savings/2026-11-02_online-sessions.md": {
+  "track": "general",
+  "facts": "11023 bytes, 72 lines. First: '# Saving usage in an online session: the info dump (2026-11-02)'. Last: '`brain/ideas/2026-11-02_long-session-best.md` (every tested way, by scenario; start here for more). `brain/savings/2026-11-02_context-rent.md`, `2026-11-02_online-layouts'."
+ }
+}

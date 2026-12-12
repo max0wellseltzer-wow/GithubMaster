@@ -1,8 +1,8 @@
 diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
-index c681983..443f09a 100644
+index 5936ed7..65929f9 100644
 --- a/workshop/bench/benchGHM.py
 +++ b/workshop/bench/benchGHM.py
-@@ -1266,6 +1266,21 @@ def rent(rows: list[dict] | None = None) -> list[str]:
+@@ -2056,6 +2056,21 @@ def rent(rows: list[dict] | None = None) -> list[str]:
      return lines if len(lines) > 2 else ["no leave-one-out rows yet: run --exam with --arm <preset> --arm <preset>~<piece>"]
  
  
@@ -24,15 +24,15 @@ index c681983..443f09a 100644
  CONTROL_DAYS = 7     # a control older than this against its other side is not today's control
  
  
-@@ -1697,6 +1712,7 @@ def main() -> int:
-     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
-                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
+@@ -2799,6 +2814,7 @@ def main() -> int:
                      "(usage.txt rows; --model narrows it)")
+     ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
+                     "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
 +    ap.add_argument("--rent-csv", action="store_true", help="the rent ledger's comparisons as CSV lines")
      ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                      "in usage.txt against the whole preset, per question. Reads only")
      ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
-@@ -1731,6 +1747,9 @@ def main() -> int:
+@@ -2841,6 +2857,9 @@ def main() -> int:
          lines = armer()
          print("\n".join(lines))
          return 1 if any("ARMED" not in line for line in lines[:-1]) else 0

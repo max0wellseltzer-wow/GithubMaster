@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-installed
+expected_outcome: |
+  Runs the selftest, reports PASS and installed yes, and changes nothing in the repo.
+context:
+  scaffold_script: place-files.sh

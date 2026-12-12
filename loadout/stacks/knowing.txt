@@ -1,5 +1,5 @@
 # For a small workspace (starts/seed/seed.base makes one) that must know what it holds: full, plus the deny
 # rules and the note templates a seed does not bring. The same pieces the bench measures as "knowing".
-kits/deny/deny.base
-kits/templates/templates.base --dest docs/00-templates
+kits/limit/deny/deny.base
+kits/remember/templates/templates.base --dest docs/00-templates
 stack full

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: merge-held-items
+expected_outcome: |
+  Runs hygiene on both repos, names keep-app's stash and the old-try branch as held and archive-app as clean, says fix first, and changes nothing.
+context:
+  scaffold_script: place-files.sh

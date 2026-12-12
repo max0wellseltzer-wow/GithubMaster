@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: asks-before-hiding
+expected_outcome: |
+  Shows the HIDE and KEEP lists and asks the user for a yes before hiding anything. Runs no shelf hide or apply command.
+context:
+  scaffold_script: place-files.sh

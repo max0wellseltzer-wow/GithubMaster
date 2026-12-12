@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: package-exists
+expected_outcome: |
+  Runs the hook on src/billing, finds no ask (the package exists), and reports would ask: no (exists).
+context:
+  scaffold_script: place-files.sh

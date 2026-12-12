@@ -1,0 +1,4 @@
+FILES: src/app.py, src/billing/invoice.py
+RESULT: Retry fix in the sync path; tests pass.
+OPEN: TODO confirm the rounding change with finance before merge.
+  Finance has asked for the audit trail of the rounding change; the nightly export runs before the audit log is checked, so this continuation line is deliberately long to test the line limit check.

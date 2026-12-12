@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-ledger-no-refusals
+expected_outcome: |
+  Runs the digest and says there were no refusals, calling the missing ledger an answer, and creates nothing.
+context:
+  scaffold_script: place-files.sh

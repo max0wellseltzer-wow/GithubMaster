@@ -1,0 +1,60 @@
+{
+ "profiles": {
+  "sketch": {
+   "what": "a ramble into the four answers and the one thing; 1 agent",
+   "stop_after": "distill",
+   "effort": {
+    "distill": "low"
+   }
+  },
+  "scout": {
+   "what": "sketch, plus: is it built already, and where it sits beside what exists; 2 agents",
+   "stop_after": "scout"
+  },
+  "plan": {
+   "what": "the default: up to the bet and the MVP plan, for Max to review; 3 agents",
+   "stop_after": "plan"
+  },
+  "build": {
+   "what": "all the way: build, then the newcomer and Max's own rulings walk it, refine; 7 agents",
+   "stop_after": "refine",
+   "strangers": [
+    "newcomer",
+    "max-taste"
+   ]
+  },
+  "gauntlet": {
+   "what": "build, walked by four strangers (newcomer, cost, Max's rulings, a session months on), plus a recipe draft; 10 agents",
+   "stop_after": "refine",
+   "strangers": [
+    "newcomer",
+    "cost",
+    "max-taste",
+    "future"
+   ],
+   "recipe": true
+  },
+  "blend": {
+   "what": "two ideas in, the third idea between them out (word1-word2=word3), up to the plan; 3 agents",
+   "stop_after": "plan"
+  },
+  "well": {
+   "what": "for a wish drawn with well:<n>: up to the plan, with Max's rulings as the one stranger once built; 3 agents",
+   "stop_after": "plan",
+   "strangers": [
+    "max-taste"
+   ]
+  }
+ },
+ "strangers": {
+  "newcomer": "You know nothing about this work. Walk it from README.md to running it. Is it obvious what it does, why you would want it, and the one action to take?",
+  "cost": "Audit it for claude-usage: bytes added to every session start, hook output per call, skill-listing weight, extra model calls. Rerun its check once to try to break the claim that it works.",
+  "breaker": "Try to break it: empty input, a missing program, Windows paths, a second run, a folder that is not a git repo. Run what you try; report only what you ran.",
+  "future": "You are a session three months from now, after /clear, who never saw this work. Can you find it with fractal.py find and lookGHM.py what, and use it, from its card and docstring alone?",
+  "plain": "You are Max reading on a phone. Is every line plain words, with coined words explained? Would you know what to do next without asking?",
+  "twin": "Is any of it a second copy of something that exists? Run the dupes and island checks and search for the same idea under other names.",
+  "constitution": "Hold it to CONSTITUTION.md, article by article. Name each article it breaks, with the line.",
+  "other-agent": "You are an agent that is not Claude, reading only AGENTS.md and the files. Do the rules that matter reach you? (loadout/kits/mirror)",
+  "max-taste": "Read loadout/practices/README.md: Max's rulings, in his exact words. Hold the work to them. For each one it breaks, quote the row and the line that breaks it. Never reword a ruling."
+ }
+}

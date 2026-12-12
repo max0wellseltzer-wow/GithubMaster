@@ -1,0 +1,8139 @@
+{
+"at": "2026-11-13T03:26:56",
+"head": "e3ecd6e38c6fbd0200344f0c4bd3ae8ee43d18f1",
+"snapshots": 36,
+"laws": [
+{
+"id": "bred:todo-count:CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' CLAUDE.md",
+"paths": [
+"CLAUDE.md"
+],
+"edits": 22,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:DECISIONS.md",
+"kind": "law",
+"cmd": "tail -c 1 DECISIONS.md | wc -l",
+"paths": [
+"DECISIONS.md"
+],
+"edits": 21,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:DECISIONS.md",
+"kind": "law",
+"cmd": "head -1 DECISIONS.md",
+"paths": [
+"DECISIONS.md"
+],
+"edits": 21,
+"oh": "e3cb3f52f78359b558a6",
+"answer": "OK: # DECISIONS (append-only: a changed decision gets a NEW entry that supersedes the old one ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:DECISIONS.md",
+"kind": "law",
+"cmd": "sort DECISIONS.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"DECISIONS.md"
+],
+"edits": 21,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:DECISIONS.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' DECISIONS.md",
+"paths": [
+"DECISIONS.md"
+],
+"edits": 21,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "decisions-without-verbatim#2",
+"kind": "ratchet",
+"cmd": "grep -c '^| D[0-9]' DECISIONS.md",
+"paths": [
+"DECISIONS.md"
+],
+"edits": 21,
+"floor": 203,
+"oh": "552bfbc8d86e1ae10055",
+"answer": "never below 203 (grew 21 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "replicate-paper-number#1",
+"kind": "law",
+"cmd": "grep -n -i \"replicat\" DECISIONS.md | head -n 10",
+"paths": [
+"DECISIONS.md"
+],
+"edits": 21,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:shared/bus.chain.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 shared/bus.chain.jsonl | wc -l",
+"paths": [
+"shared/bus.chain.jsonl"
+],
+"edits": 15,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:first-line:shared/bus.chain.jsonl",
+"kind": "law",
+"cmd": "head -1 shared/bus.chain.jsonl",
+"paths": [
+"shared/bus.chain.jsonl"
+],
+"edits": 15,
+"oh": "6dde3c9af39e2ae68469",
+"answer": "OK: {\"body\":{\"payload\":{\"at\":\"2026-10-14T07:33:55+00:00\",\"dry_run\":false,\"exit\":0,\"seconds\":56...",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:no-duplicate-lines:shared/bus.chain.jsonl",
+"kind": "law",
+"cmd": "sort shared/bus.chain.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"shared/bus.chain.jsonl"
+],
+"edits": 15,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:non-object-lines:shared/bus.chain.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' shared/bus.chain.jsonl",
+"paths": [
+"shared/bus.chain.jsonl"
+],
+"edits": 15,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "parallel-copy-sizes#3",
+"kind": "law",
+"cmd": "grep -c 'sources.txt' tv-screener/tests.json",
+"paths": [
+"tv-screener/tests.json"
+],
+"edits": 15,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "run-count-joint-check#1",
+"kind": "law",
+"cmd": "head -n 5 tv-screener/tests.json | cut -c1-100",
+"paths": [
+"tv-screener/tests.json"
+],
+"edits": 15,
+"oh": "a74080c3929850ad564c",
+"answer": "OK: { / \"note\": \"Status of every check. Claude Code updates this; never deletes entries. Remov...",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "stated-three-ways-seal-check#2",
+"kind": "law",
+"cmd": "grep -o '\"scorer[^,]*' tv-screener/tests.json | sort | uniq -c | head",
+"paths": [
+"tv-screener/tests.json"
+],
+"edits": 15,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "successor-outside-test-check#1",
+"kind": "law",
+"cmd": "grep -o '^ \\{1,4\\}\"[^\"]*\": ' tv-screener/tests.json | sort | uniq -c | sort -rn | head -n 10",
+"paths": [
+"tv-screener/tests.json"
+],
+"edits": 15,
+"oh": "ae4b67506f27b02f5984",
+"answer": "OK: 1   \"note\": / 1   \"checks\":",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "bred:ends-with-newline:.claude/settings.json",
+"kind": "law",
+"cmd": "tail -c 1 .claude/settings.json | wc -l",
+"paths": [
+".claude/settings.json"
+],
+"edits": 13,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:.claude/settings.json",
+"kind": "law",
+"cmd": "head -1 .claude/settings.json",
+"paths": [
+".claude/settings.json"
+],
+"edits": 13,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "forced-firing-census#1",
+"kind": "law",
+"cmd": "grep -o -E 'PL[0-9]+|AUDIT-[0-9]+' tv-tests/tests.json | sort | uniq -c",
+"paths": [
+"tv-tests/tests.json"
+],
+"edits": 12,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "harvest-ratio-cage#2",
+"kind": "ratchet",
+"cmd": "wc -l tv-tests/tests.json",
+"paths": [
+"tv-tests/tests.json"
+],
+"edits": 12,
+"floor": 4681,
+"oh": "14f456e38defb12e53fb",
+"answer": "never below 4681 (grew 12 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lean-guide-read-vs-failed-tax#2",
+"kind": "law",
+"cmd": "grep -c -i 'lean' tv-tests/tests.json",
+"paths": [
+"tv-tests/tests.json"
+],
+"edits": 12,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "promotion-ledger-offset#1",
+"kind": "law",
+"cmd": "grep -c -i promot tv-tests/tests.json",
+"paths": [
+"tv-tests/tests.json"
+],
+"edits": 12,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "anchor-count-crucible#1",
+"kind": "law",
+"cmd": "head -c 300 shared/anchors.chain.jsonl",
+"paths": [
+"shared/anchors.chain.jsonl"
+],
+"edits": 11,
+"oh": "4b0fb187de72e3a68fe1",
+"answer": "OK: {\"body\":{\"chains\":{\"shared/registry.chain.jsonl\":{\"entries\":43,\"head\":\"58c911ddc054a351b38...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/test_nightly.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/test_nightly.py | wc -l",
+"paths": [
+"experiments/test_nightly.py"
+],
+"edits": 11,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:shared/anchors.chain.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 shared/anchors.chain.jsonl | wc -l",
+"paths": [
+"shared/anchors.chain.jsonl"
+],
+"edits": 11,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/test_nightly.py",
+"kind": "law",
+"cmd": "head -1 experiments/test_nightly.py",
+"paths": [
+"experiments/test_nightly.py"
+],
+"edits": 11,
+"oh": "cb47f5785749225f8ad7",
+"answer": "OK: \"\"\"tools/nightly.py: order, stop-on-failure, lock, log.\"\"\"",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:shared/anchors.chain.jsonl",
+"kind": "law",
+"cmd": "head -1 shared/anchors.chain.jsonl",
+"paths": [
+"shared/anchors.chain.jsonl"
+],
+"edits": 11,
+"oh": "4bb13dabd8fd31e504a1",
+"answer": "OK: {\"body\":{\"chains\":{\"shared/registry.chain.jsonl\":{\"entries\":43,\"head\":\"58c911ddc054a351b38...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:shared/anchors.chain.jsonl",
+"kind": "law",
+"cmd": "sort shared/anchors.chain.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"shared/anchors.chain.jsonl"
+],
+"edits": 11,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:shared/anchors.chain.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' shared/anchors.chain.jsonl",
+"paths": [
+"shared/anchors.chain.jsonl"
+],
+"edits": 11,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/test_nightly.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/test_nightly.py",
+"paths": [
+"experiments/test_nightly.py"
+],
+"edits": 11,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:shared/writer.chain.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 shared/writer.chain.jsonl | wc -l",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/nightly.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/nightly.py | wc -l",
+"paths": [
+"tools/nightly.py"
+],
+"edits": 10,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:shared/writer.chain.jsonl",
+"kind": "law",
+"cmd": "head -1 shared/writer.chain.jsonl",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"oh": "7dab2e82879f1e12945f",
+"answer": "OK: {\"body\":{\"host\":\"DESKTOP-VN2M83E\",\"label\":\"Autotrade session (Fable): memory-matrix build\"...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:shared/writer.chain.jsonl",
+"kind": "law",
+"cmd": "sort shared/writer.chain.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:shared/writer.chain.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' shared/writer.chain.jsonl",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/nightly.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/nightly.py",
+"paths": [
+"tools/nightly.py"
+],
+"edits": 10,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "living-prompts-change-gap#1",
+"kind": "law",
+"cmd": "grep -c \"living_prompts\" shared/writer.chain.jsonl",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "living-prompts-change-gap#3",
+"kind": "ratchet",
+"cmd": "grep -o '\"via\":\"[a-z]*\"' shared/writer.chain.jsonl | sort | uniq -c",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"floor": 750,
+"oh": "b4434ae018d2fe08a8ef",
+"answer": "never below 750 (grew 10 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "unreleased-claim-test#1",
+"kind": "ratchet",
+"cmd": "grep -c '\"released_seq\"' shared/writer.chain.jsonl",
+"paths": [
+"shared/writer.chain.jsonl"
+],
+"edits": 10,
+"floor": 346,
+"oh": "f46f224268cf2281117c",
+"answer": "never below 346 (grew 10 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:data/forward/seals.chain.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 data/forward/seals.chain.jsonl | wc -l",
+"paths": [
+"data/forward/seals.chain.jsonl"
+],
+"edits": 9,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:data/forward/seals.chain.jsonl",
+"kind": "law",
+"cmd": "head -1 data/forward/seals.chain.jsonl",
+"paths": [
+"data/forward/seals.chain.jsonl"
+],
+"edits": 9,
+"oh": "961dac3798408da699b3",
+"answer": "OK: {\"body\":{\"as_of\":\"2026-10-09\",\"file\":\"screen_picks.jsonl\",\"screen\":\"liquid_movers\",\"sha256...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:key-set:data/forward/seals.chain.jsonl",
+"kind": "law",
+"cmd": "grep -o '\"[A-Za-z_]*\":' data/forward/seals.chain.jsonl | sort -u",
+"paths": [
+"data/forward/seals.chain.jsonl"
+],
+"edits": 9,
+"oh": "650148cf33737c12c74d",
+"answer": "OK: \"as_of\": / \"body\": / \"file\": / \"hash\": / \"kind\": / \"prev\": / \"screen\": / \"seq\": / \"time_ut...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:data/forward/seals.chain.jsonl",
+"kind": "law",
+"cmd": "sort data/forward/seals.chain.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"data/forward/seals.chain.jsonl"
+],
+"edits": 9,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:data/forward/seals.chain.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' data/forward/seals.chain.jsonl",
+"paths": [
+"data/forward/seals.chain.jsonl"
+],
+"edits": 9,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "tv-blend-orientation#1",
+"kind": "law",
+"cmd": "grep -c tv-blend brain/_sleep/sources.txt; find tv-blend -maxdepth 1 | sort | head -20",
+"paths": [
+"brain/_sleep/sources.txt",
+"tv-blend"
+],
+"edits": 9,
+"oh": "70024bc8680252607a2a",
+"answer": "OK: 0 / tv-blend / tv-blend/.gitignore / tv-blend/CLAUDE.md / tv-blend/LEDGER.md / tv-blend/RE...",
+"bred": false,
+"live_ok": false
+},
+{
+"id": "bred:ends-with-newline:brain/CLAUDE.md",
+"kind": "law",
+"cmd": "tail -c 1 brain/CLAUDE.md | wc -l",
+"paths": [
+"brain/CLAUDE.md"
+],
+"edits": 8,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-forge/CLAUDE.md",
+"kind": "law",
+"cmd": "tail -c 1 tv-forge/CLAUDE.md | wc -l",
+"paths": [
+"tv-forge/CLAUDE.md"
+],
+"edits": 8,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/CLAUDE.md",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/CLAUDE.md | wc -l",
+"paths": [
+"tv-lens/CLAUDE.md"
+],
+"edits": 8,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/CLAUDE.md",
+"paths": [
+"brain/CLAUDE.md"
+],
+"edits": 8,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-forge/CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-forge/CLAUDE.md",
+"paths": [
+"tv-forge/CLAUDE.md"
+],
+"edits": 8,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-lens/CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-lens/CLAUDE.md",
+"paths": [
+"tv-lens/CLAUDE.md"
+],
+"edits": 8,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "forward-no-outcome-columns#2",
+"kind": "law",
+"cmd": "grep -iE '\"fired\":\"?true' tv-forward/data/forward.chain.jsonl | grep -c '\"bars_ago\":\"\"'",
+"paths": [
+"tv-forward/data/forward.chain.jsonl"
+],
+"edits": 8,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "forward-no-profit-wording#1",
+"kind": "law",
+"cmd": "grep -n -o -i -E \"profit|tradable|edge|works\" tv-forward/data/forward.chain.jsonl | head -50",
+"paths": [
+"tv-forward/data/forward.chain.jsonl"
+],
+"edits": 8,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "screener-label-counterweight#2",
+"kind": "law",
+"cmd": "grep -c -i autotrade tv-screener/errata.md plans/from_conversations/_index.csv",
+"paths": [
+"plans/from_conversations/_index.csv",
+"tv-screener/errata.md"
+],
+"edits": 8,
+"oh": "0c8d5ea21d9463f9f175",
+"answer": "OK: tv-screener/errata.md:0 / plans/from_conversations/_index.csv:40",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "bred:ends-with-newline:LIVE_DATA_STATUS.md",
+"kind": "law",
+"cmd": "tail -c 1 LIVE_DATA_STATUS.md | wc -l",
+"paths": [
+"LIVE_DATA_STATUS.md"
+],
+"edits": 7,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:LIVE_DATA_STATUS.md",
+"kind": "law",
+"cmd": "sort LIVE_DATA_STATUS.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"LIVE_DATA_STATUS.md"
+],
+"edits": 7,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:LIVE_DATA_STATUS.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' LIVE_DATA_STATUS.md",
+"paths": [
+"LIVE_DATA_STATUS.md"
+],
+"edits": 7,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:claude_components/memory/MEMORY.md",
+"kind": "law",
+"cmd": "tail -c 1 claude_components/memory/MEMORY.md | wc -l",
+"paths": [
+"claude_components/memory/MEMORY.md"
+],
+"edits": 6,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/phase_check.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/phase_check.py | wc -l",
+"paths": [
+"plans/phase_check.py"
+],
+"edits": 6,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/tests.json",
+"kind": "law",
+"cmd": "tail -c 1 plans/tests.json | wc -l",
+"paths": [
+"plans/tests.json"
+],
+"edits": 6,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-desk/CLAUDE.md",
+"kind": "law",
+"cmd": "tail -c 1 tv-desk/CLAUDE.md | wc -l",
+"paths": [
+"tv-desk/CLAUDE.md"
+],
+"edits": 6,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/tests.json",
+"kind": "law",
+"cmd": "head -1 plans/tests.json",
+"paths": [
+"plans/tests.json"
+],
+"edits": 6,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:claude_components/memory/MEMORY.md",
+"kind": "law",
+"cmd": "sort claude_components/memory/MEMORY.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"claude_components/memory/MEMORY.md"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:MAX_ONLY_2026-10-11.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' MAX_ONLY_2026-10-11.md",
+"paths": [
+"MAX_ONLY_2026-10-11.md"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:claude_components/memory/MEMORY.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' claude_components/memory/MEMORY.md",
+"paths": [
+"claude_components/memory/MEMORY.md"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/phase_check.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/phase_check.py",
+"paths": [
+"plans/phase_check.py"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-desk/CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-desk/CLAUDE.md",
+"paths": [
+"tv-desk/CLAUDE.md"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "d33-evidence-lookup#2",
+"kind": "law",
+"cmd": "grep -n 'D33' tv-core/progress.txt | cut -c1-160",
+"paths": [
+"tv-core/progress.txt"
+],
+"edits": 6,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-class-tally-and-open-fixes#2",
+"kind": "ratchet",
+"cmd": "grep -c '^- E' tv-blend/errata.md",
+"paths": [
+"tv-blend/errata.md"
+],
+"edits": 6,
+"floor": 15,
+"oh": "f657b739cc38d4a9f4fc",
+"answer": "never below 15 (grew 6 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-class-tally-and-open-fixes#3",
+"kind": "ratchet",
+"cmd": "grep -c 'Fix' tv-blend/errata.md",
+"paths": [
+"tv-blend/errata.md"
+],
+"edits": 6,
+"floor": 13,
+"oh": "3aeda68562886ddf6142",
+"answer": "never below 13 (grew 6 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-owner-lineage-check#2",
+"kind": "law",
+"cmd": "grep -c -i \"owner\" tv-blend/errata.md",
+"paths": [
+"tv-blend/errata.md"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "progress-growth-endpoint-check#2",
+"kind": "ratchet",
+"cmd": "wc -c tv-core/progress.txt",
+"paths": [
+"tv-core/progress.txt"
+],
+"edits": 6,
+"floor": 81808,
+"oh": "7dcf957f60b3b66c4d84",
+"answer": "never below 81808 (grew 6 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "unshelved-rows-count#1",
+"kind": "law",
+"cmd": "grep -c -i \"catalog\" tv-core/progress.txt",
+"paths": [
+"tv-core/progress.txt"
+],
+"edits": 6,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "agent-mention-ledger#1",
+"kind": "law",
+"cmd": "grep -o -h -E 'edge-adversary|lean-reader|lean-worker|numbers-auditor|terms-reader' tv-shapes/CLAUDE.md tv-shapes/progress.txt | sort | uniq -c",
+"paths": [
+"tv-shapes/CLAUDE.md",
+"tv-shapes/progress.txt"
+],
+"edits": 5,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "anchor-count-crucible#4",
+"kind": "law",
+"cmd": "ls -A tv-shapes",
+"paths": [
+"tv-shapes"
+],
+"edits": 5,
+"oh": "9af7bf97952ff4dbe974",
+"answer": "OK: .gitattributes / .gitignore / CLAUDE.md / check.bat / progress.txt / pyproject.toml / shap...",
+"bred": false,
+"live_ok": false
+},
+{
+"id": "bred:ends-with-newline:PLAN.md",
+"kind": "law",
+"cmd": "tail -c 1 PLAN.md | wc -l",
+"paths": [
+"PLAN.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/CONTEXT.md",
+"kind": "law",
+"cmd": "tail -c 1 brain/CONTEXT.md | wc -l",
+"paths": [
+"brain/CONTEXT.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/_lineage.md",
+"kind": "law",
+"cmd": "tail -c 1 brain/_lineage.md | wc -l",
+"paths": [
+"brain/_lineage.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/_me/DECISIONS.md",
+"kind": "law",
+"cmd": "tail -c 1 brain/_me/DECISIONS.md | wc -l",
+"paths": [
+"brain/_me/DECISIONS.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/fast_indicators_verify.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/fast_indicators_verify.py | wc -l",
+"paths": [
+"experiments/fast_indicators_verify.py"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/plans_in_use.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/plans_in_use.py | wc -l",
+"paths": [
+"plans/plans_in_use.py"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/test_phase_check.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/test_phase_check.py | wc -l",
+"paths": [
+"plans/test_phase_check.py"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/.claude-plugin/plugin.json",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/.claude-plugin/plugin.json | wc -l",
+"paths": [
+"plugins/skill-maestro/.claude-plugin/plugin.json"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/README.md",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/README.md | wc -l",
+"paths": [
+"plugins/skill-maestro/README.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/SKILL.md",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/SKILL.md | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/SKILL.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/concert.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/concert.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/concert.py"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/maestro.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/maestro.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/maestro.py"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:shared/layout_seals.chain.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 shared/layout_seals.chain.jsonl | wc -l",
+"paths": [
+"shared/layout_seals.chain.jsonl"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:shared/packets.chain.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 shared/packets.chain.jsonl | wc -l",
+"paths": [
+"shared/packets.chain.jsonl"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/tests.json",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/tests.json | wc -l",
+"paths": [
+"tv-lens/tests.json"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:PLAN.md",
+"kind": "law",
+"cmd": "head -1 PLAN.md",
+"paths": [
+"PLAN.md"
+],
+"edits": 5,
+"oh": "f63484c58db56dc3f3ee",
+"answer": "OK: # PLAN",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/CONTEXT.md",
+"kind": "law",
+"cmd": "head -1 brain/CONTEXT.md",
+"paths": [
+"brain/CONTEXT.md"
+],
+"edits": 5,
+"oh": "a0e78ae940ea190360c6",
+"answer": "OK: What is true right now, and what happens next.",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/_lineage.md",
+"kind": "law",
+"cmd": "head -1 brain/_lineage.md",
+"paths": [
+"brain/_lineage.md"
+],
+"edits": 5,
+"oh": "fcb5e424882c67f4a0ec",
+"answer": "OK: What was born from what, and what Max loved. One line each, newest on top. Append only.",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/_me/DECISIONS.md",
+"kind": "law",
+"cmd": "head -1 brain/_me/DECISIONS.md",
+"paths": [
+"brain/_me/DECISIONS.md"
+],
+"edits": 5,
+"oh": "e3cb3f52f78359b558a6",
+"answer": "OK: # DECISIONS (append-only: a changed decision gets a NEW entry that supersedes the old one ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/plans_in_use.py",
+"kind": "law",
+"cmd": "head -1 plans/plans_in_use.py",
+"paths": [
+"plans/plans_in_use.py"
+],
+"edits": 5,
+"oh": "1a43c2abf279477cafc7",
+"answer": "OK: \"\"\"Plans in use, as code: is every Claude session on the same page, how much of the inspir...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/test_phase_check.py",
+"kind": "law",
+"cmd": "head -1 plans/test_phase_check.py",
+"paths": [
+"plans/test_phase_check.py"
+],
+"edits": 5,
+"oh": "fdf8bdc8d2d3edc4e1a6",
+"answer": "OK: \"\"\"Tests for plans/phase_check.py on throwaway roots (red first: each plant must change th...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/.claude-plugin/plugin.json",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/.claude-plugin/plugin.json",
+"paths": [
+"plugins/skill-maestro/.claude-plugin/plugin.json"
+],
+"edits": 5,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/SKILL.md",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/SKILL.md",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/SKILL.md"
+],
+"edits": 5,
+"oh": "23cd4ecb31ecf6844f96",
+"answer": "OK: ---",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/concert.py",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/concert.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/concert.py"
+],
+"edits": 5,
+"oh": "484dfc91561b75c87562",
+"answer": "OK: \"\"\"concert.py - the Maestro's v15 front-of-house commands (loaded by maestro.py; never run...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/maestro.py",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/maestro.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/maestro.py"
+],
+"edits": 5,
+"oh": "40432a7b202c9daa3834",
+"answer": "OK: \"\"\"SKILL Maestro: pick and use the best skills for a task, with receipts, without cutting ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:shared/layout_seals.chain.jsonl",
+"kind": "law",
+"cmd": "head -1 shared/layout_seals.chain.jsonl",
+"paths": [
+"shared/layout_seals.chain.jsonl"
+],
+"edits": 5,
+"oh": "d71890d5b0b2453c8179",
+"answer": "OK: {\"body\":{\"scorer\":\"v1\",\"seal\":\"seal_2026-10-26.json\",\"set\":\"max_ae\",\"sha256\":\"2cada4888b48...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:shared/packets.chain.jsonl",
+"kind": "law",
+"cmd": "head -1 shared/packets.chain.jsonl",
+"paths": [
+"shared/packets.chain.jsonl"
+],
+"edits": 5,
+"oh": "beed4c1293f97cd0abd9",
+"answer": "OK: {\"body\":{\"inputs\":{\"DECISIONS.md\":\"920c159cd897f89238ac7629954b2e7c6742867d3de409b1ee5ffb6...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-lens/tests.json",
+"kind": "law",
+"cmd": "head -1 tv-lens/tests.json",
+"paths": [
+"tv-lens/tests.json"
+],
+"edits": 5,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:key-set:shared/layout_seals.chain.jsonl",
+"kind": "law",
+"cmd": "grep -o '\"[A-Za-z_]*\":' shared/layout_seals.chain.jsonl | sort -u",
+"paths": [
+"shared/layout_seals.chain.jsonl"
+],
+"edits": 5,
+"oh": "9e0a227e4701f6b0be8e",
+"answer": "OK: \"body\": / \"hash\": / \"kind\": / \"prev\": / \"scorer\": / \"seal\": / \"seq\": / \"set\": / \"time_utc\"...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:brain/CONTEXT.md",
+"kind": "law",
+"cmd": "sort brain/CONTEXT.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"brain/CONTEXT.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:brain/_me/DECISIONS.md",
+"kind": "law",
+"cmd": "sort brain/_me/DECISIONS.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"brain/_me/DECISIONS.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/test_nightly.py",
+"kind": "ratchet",
+"cmd": "sort experiments/test_nightly.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/test_nightly.py"
+],
+"edits": 5,
+"floor": 16,
+"oh": "2cc6c4ed22a961d5ff4e",
+"answer": "never below 16 (grew 5 times, never shrank)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plugins/skill-maestro/README.md",
+"kind": "law",
+"cmd": "sort plugins/skill-maestro/README.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plugins/skill-maestro/README.md"
+],
+"edits": 5,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:shared/layout_seals.chain.jsonl",
+"kind": "law",
+"cmd": "sort shared/layout_seals.chain.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"shared/layout_seals.chain.jsonl"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:shared/packets.chain.jsonl",
+"kind": "law",
+"cmd": "sort shared/packets.chain.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"shared/packets.chain.jsonl"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-lens/tests.json",
+"kind": "law",
+"cmd": "sort tv-lens/tests.json | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-lens/tests.json"
+],
+"edits": 5,
+"oh": "0b84804414d552a8d948",
+"answer": "OK: 3",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:shared/layout_seals.chain.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' shared/layout_seals.chain.jsonl",
+"paths": [
+"shared/layout_seals.chain.jsonl"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:shared/packets.chain.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' shared/packets.chain.jsonl",
+"paths": [
+"shared/packets.chain.jsonl"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:PLAN.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' PLAN.md",
+"paths": [
+"PLAN.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/CONTEXT.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/CONTEXT.md",
+"paths": [
+"brain/CONTEXT.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/_lineage.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/_lineage.md",
+"paths": [
+"brain/_lineage.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/_me/DECISIONS.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/_me/DECISIONS.md",
+"paths": [
+"brain/_me/DECISIONS.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/_me/global-CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/_me/global-CLAUDE.md",
+"paths": [
+"brain/_me/global-CLAUDE.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/_me/root-CLAUDE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/_me/root-CLAUDE.md",
+"paths": [
+"brain/_me/root-CLAUDE.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/fast_indicators_verify.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/fast_indicators_verify.py",
+"paths": [
+"experiments/fast_indicators_verify.py"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/plans_in_use.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/plans_in_use.py",
+"paths": [
+"plans/plans_in_use.py"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/README.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/README.md",
+"paths": [
+"plugins/skill-maestro/README.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/SKILL.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/SKILL.md",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/SKILL.md"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/concert.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/concert.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/concert.py"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/maestro.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/maestro.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/maestro.py"
+],
+"edits": 5,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bus-chain-population-count#3",
+"kind": "ratchet",
+"cmd": "grep -c \"^- \" tv-core/errata.md",
+"paths": [
+"tv-core/errata.md"
+],
+"edits": 5,
+"floor": 29,
+"oh": "be468d4434d2d699c88b",
+"answer": "never below 29 (grew 5 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "bus-source-share-vs-errata#2",
+"kind": "ratchet",
+"cmd": "grep -c '^- ' tv-core/errata.md",
+"paths": [
+"tv-core/errata.md"
+],
+"edits": 5,
+"floor": 29,
+"oh": "be468d4434d2d699c88b",
+"answer": "never below 29 (grew 5 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lineage-date-order#2",
+"kind": "law",
+"cmd": "grep -ci loved brain/_lineage.md",
+"paths": [
+"brain/_lineage.md"
+],
+"edits": 5,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lineage-situation-map#2",
+"kind": "ratchet",
+"cmd": "grep -c '^- 2026' brain/_lineage.md",
+"paths": [
+"brain/_lineage.md"
+],
+"edits": 5,
+"floor": 31,
+"oh": "99f996e35de8ea73d68f",
+"answer": "never below 31 (grew 5 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "ostrom-class-tally-audit#2",
+"kind": "ratchet",
+"cmd": "grep -c '^- E' tv-core/errata.md",
+"paths": [
+"tv-core/errata.md"
+],
+"edits": 5,
+"floor": 27,
+"oh": "b39547b6a71c21ef2bd2",
+"answer": "never below 27 (grew 5 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "readbacks-removal-count#2",
+"kind": "law",
+"cmd": "ls -a tv-shapes",
+"paths": [
+"tv-shapes"
+],
+"edits": 5,
+"oh": "be409a2e8658bb077982",
+"answer": "OK: . / .. / .gitattributes / .gitignore / CLAUDE.md / check.bat / progress.txt / pyproject.to...",
+"bred": false,
+"live_ok": false
+},
+{
+"id": "shapes-commit-day-strip#2",
+"kind": "law",
+"cmd": "ls tv-shapes",
+"paths": [
+"tv-shapes"
+],
+"edits": 5,
+"oh": "1fa749b99ce349ebb30c",
+"answer": "OK: CLAUDE.md / check.bat / progress.txt / pyproject.toml / shapes / tests / tests.json",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "unanchored-fascinations#1",
+"kind": "law",
+"cmd": "awk 'NR==FNR{t=t tolower($0);next} /^[-*0-9]/{w=tolower($2);gsub(/[^a-z]/,\"\",w);if(!index(t,w))print w}' tv-tests/tests.json brain/library/fascinations.md",
+"paths": [
+"brain/library/fascinations.md",
+"tv-tests/tests.json"
+],
+"edits": 5,
+"oh": "e78808a0fb21faa3852e",
+"answer": "OK: selfreference / lambda / proof / kolmogorov / distributional / mechanistic / emergence / s...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "zero-hits-bound#2",
+"kind": "law",
+"cmd": "grep -n -o '20 scored seals' brain/CONTEXT.md",
+"paths": [
+"brain/CONTEXT.md"
+],
+"edits": 5,
+"oh": "dc85c31248c230dfa926",
+"answer": "OK: 19:20 scored seals / 23:20 scored seals",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:ARCHITECTURE.md",
+"kind": "law",
+"cmd": "tail -c 1 ARCHITECTURE.md | wc -l",
+"paths": [
+"ARCHITECTURE.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:MASTERFILE.md",
+"kind": "law",
+"cmd": "tail -c 1 MASTERFILE.md | wc -l",
+"paths": [
+"MASTERFILE.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:WORKSTATION.json",
+"kind": "law",
+"cmd": "tail -c 1 WORKSTATION.json | wc -l",
+"paths": [
+"WORKSTATION.json"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/_me/autotrade-now.md",
+"kind": "law",
+"cmd": "tail -c 1 brain/_me/autotrade-now.md | wc -l",
+"paths": [
+"brain/_me/autotrade-now.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/_the-move/move-log.md",
+"kind": "law",
+"cmd": "tail -c 1 brain/_the-move/move-log.md | wc -l",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/pulse_brief.py",
+"kind": "law",
+"cmd": "tail -c 1 brain/pulse_brief.py | wc -l",
+"paths": [
+"brain/pulse_brief.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/r1_holdout_look.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/r1_holdout_look.py | wc -l",
+"paths": [
+"experiments/r1_holdout_look.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/test_fast_indicators.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/test_fast_indicators.py | wc -l",
+"paths": [
+"experiments/test_fast_indicators.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/INDEX.md",
+"kind": "law",
+"cmd": "tail -c 1 plans/INDEX.md | wc -l",
+"paths": [
+"plans/INDEX.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/PLAN_DOCS.md",
+"kind": "law",
+"cmd": "tail -c 1 plans/PLAN_DOCS.md | wc -l",
+"paths": [
+"plans/PLAN_DOCS.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/RULES_CARD.md",
+"kind": "law",
+"cmd": "tail -c 1 plans/RULES_CARD.md | wc -l",
+"paths": [
+"plans/RULES_CARD.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/card_audit.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/card_audit.py | wc -l",
+"paths": [
+"plans/card_audit.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/SHARING.md",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/SHARING.md | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/SHARING.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/hindsight.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/hindsight.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/hindsight.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/meaning.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/meaning.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/meaning.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:skill-library/lineage-ledger/LINEAGE.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 skill-library/lineage-ledger/LINEAGE.jsonl | wc -l",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/hooks/required_context_pointer.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/hooks/required_context_pointer.py | wc -l",
+"paths": [
+"tools/hooks/required_context_pointer.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/landing_guard.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/landing_guard.py | wc -l",
+"paths": [
+"tools/landing_guard.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/plant.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/plant.py | wc -l",
+"paths": [
+"tools/plant.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-desk/desk/__main__.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-desk/desk/__main__.py | wc -l",
+"paths": [
+"tv-desk/desk/__main__.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-forge/errata.md",
+"kind": "law",
+"cmd": "tail -c 1 tv-forge/errata.md | wc -l",
+"paths": [
+"tv-forge/errata.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/lens.toml",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/lens.toml | wc -l",
+"paths": [
+"tv-lens/lens.toml"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/lens/__main__.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/lens/__main__.py | wc -l",
+"paths": [
+"tv-lens/lens/__main__.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:WORKSTATION.json",
+"kind": "law",
+"cmd": "head -1 WORKSTATION.json",
+"paths": [
+"WORKSTATION.json"
+],
+"edits": 4,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/_the-move/move-log.md",
+"kind": "law",
+"cmd": "head -1 brain/_the-move/move-log.md",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 4,
+"oh": "42973d3b0067c8da6295",
+"answer": "OK: What got moved in, and when.",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/pulse_brief.py",
+"kind": "law",
+"cmd": "head -1 brain/pulse_brief.py",
+"paths": [
+"brain/pulse_brief.py"
+],
+"edits": 4,
+"oh": "cf5cdab6203ed8d3bfec",
+"answer": "OK: \"\"\"The SessionStart hook: same lines as pulse.ps1 -Brief, without starting PowerShell (abo...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/r1_holdout_look.py",
+"kind": "law",
+"cmd": "head -1 experiments/r1_holdout_look.py",
+"paths": [
+"experiments/r1_holdout_look.py"
+],
+"edits": 4,
+"oh": "98af74d2ad2e8e41edfb",
+"answer": "OK: \"\"\"THE ONE LOOK - R1 on its pre-registered (amended) historical holdout. Live root: every ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/test_fast_indicators.py",
+"kind": "law",
+"cmd": "head -1 experiments/test_fast_indicators.py",
+"paths": [
+"experiments/test_fast_indicators.py"
+],
+"edits": 4,
+"oh": "ffb408ac0d512d26207a",
+"answer": "OK: \"\"\"fast_indicators.py's purple_cloud and volume_divergence ports fire on exactly the bars ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/INDEX.md",
+"kind": "law",
+"cmd": "head -1 plans/INDEX.md",
+"paths": [
+"plans/INDEX.md"
+],
+"edits": 4,
+"oh": "5b1dcd53f55a4c923e69",
+"answer": "OK: # Every plan, in one place (gathered 2026-10-10)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/PLAN_DOCS.md",
+"kind": "law",
+"cmd": "head -1 plans/PLAN_DOCS.md",
+"paths": [
+"plans/PLAN_DOCS.md"
+],
+"edits": 4,
+"oh": "ac65babc59cd47c6e42d",
+"answer": "OK: # PLAN DOCS: every plan document in plans/ (generated by `python plans/plan_kernel.py docs...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/card_audit.py",
+"kind": "law",
+"cmd": "head -1 plans/card_audit.py",
+"paths": [
+"plans/card_audit.py"
+],
+"edits": 4,
+"oh": "320e3afde68fe17962dd",
+"answer": "OK: \"\"\"Internal consistency of the plan's cards, beyond what plan_proof checks (references, nu...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/SHARING.md",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/SHARING.md",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/SHARING.md"
+],
+"edits": 4,
+"oh": "91b35d8282eb9be31141",
+"answer": "OK: # Sharing the Skill Maestro",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/hindsight.py",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/hindsight.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/hindsight.py"
+],
+"edits": 4,
+"oh": "0b5f14dca138cb8adec0",
+"answer": "OK: \"\"\"hindsight - the Maestro learns from what actually happened (v15, 2026-10-22).",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:skill-library/lineage-ledger/LINEAGE.jsonl",
+"kind": "law",
+"cmd": "head -1 skill-library/lineage-ledger/LINEAGE.jsonl",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "efba52121e04a40a360a",
+"answer": "OK: {\"skill\": \"literal-execution\", \"parents\": [], \"operator\": \"essentials-filter (Claude propo...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tools/hooks/required_context_pointer.py",
+"kind": "law",
+"cmd": "head -1 tools/hooks/required_context_pointer.py",
+"paths": [
+"tools/hooks/required_context_pointer.py"
+],
+"edits": 4,
+"oh": "c864e7ebb5adc3a96720",
+"answer": "OK: \"\"\"SessionStart hook: tell a fresh instance that the required-context system exists, in ab...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tools/landing_guard.py",
+"kind": "law",
+"cmd": "head -1 tools/landing_guard.py",
+"paths": [
+"tools/landing_guard.py"
+],
+"edits": 4,
+"oh": "f2f66e331268b33c8b1b",
+"answer": "OK: \"\"\"Before the root repo lands: no conflict markers committed, and no submodule pointer to ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tools/plant.py",
+"kind": "law",
+"cmd": "head -1 tools/plant.py",
+"paths": [
+"tools/plant.py"
+],
+"edits": 4,
+"oh": "0931475bd8b454a87eec",
+"answer": "OK: \"\"\"Plant bugs one at a time and see whether the tests notice.",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-desk/desk/__main__.py",
+"kind": "law",
+"cmd": "head -1 tv-desk/desk/__main__.py",
+"paths": [
+"tv-desk/desk/__main__.py"
+],
+"edits": 4,
+"oh": "dab74c8405eedf8679f0",
+"answer": "OK: \"\"\"tv-desk command line.  python -m desk <command> ...   (or desk.bat <command> ... on Win...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-forge/errata.md",
+"kind": "law",
+"cmd": "head -1 tv-forge/errata.md",
+"paths": [
+"tv-forge/errata.md"
+],
+"edits": 4,
+"oh": "7b7890813ba2f0cf42ea",
+"answer": "OK: # errata (append-only: every mistake found in tv-forge, its cause and its fix; each carrie...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-lens/lens.toml",
+"kind": "law",
+"cmd": "head -1 tv-lens/lens.toml",
+"paths": [
+"tv-lens/lens.toml"
+],
+"edits": 4,
+"oh": "126e40ade41233d7de31",
+"answer": "OK: # tv-lens dials (L4). Every dial carries its unit in its name; lens.config refuses unknown...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-lens/lens/__main__.py",
+"kind": "law",
+"cmd": "head -1 tv-lens/lens/__main__.py",
+"paths": [
+"tv-lens/lens/__main__.py"
+],
+"edits": 4,
+"oh": "84aee404122f04309865",
+"answer": "OK: \"\"\"python -m lens <command>. Writer: run-daily, run-hourly, probe. Reader: every tool, ser...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:key-set:skill-library/lineage-ledger/LINEAGE.jsonl",
+"kind": "law",
+"cmd": "grep -o '\"[A-Za-z_]*\":' skill-library/lineage-ledger/LINEAGE.jsonl | sort -u",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "9a132a6fb606a174005b",
+"answer": "OK: \"chooser\": / \"date\": / \"operator\": / \"parents\": / \"prompt\": / \"prompt_date\": / \"skill\":",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:ARCHITECTURE.md",
+"kind": "law",
+"cmd": "sort ARCHITECTURE.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"ARCHITECTURE.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:MASTERFILE.md",
+"kind": "law",
+"cmd": "sort MASTERFILE.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"MASTERFILE.md"
+],
+"edits": 4,
+"oh": "0b84804414d552a8d948",
+"answer": "OK: 3",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:WORKSTATION.json",
+"kind": "law",
+"cmd": "sort WORKSTATION.json | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"WORKSTATION.json"
+],
+"edits": 4,
+"oh": "696129aab69a0bbb93eb",
+"answer": "OK: 127",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:brain/_me/autotrade-now.md",
+"kind": "law",
+"cmd": "sort brain/_me/autotrade-now.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"brain/_me/autotrade-now.md"
+],
+"edits": 4,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/INDEX.md",
+"kind": "law",
+"cmd": "sort plans/INDEX.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/INDEX.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/PLAN_DOCS.md",
+"kind": "law",
+"cmd": "sort plans/PLAN_DOCS.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/PLAN_DOCS.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/RULES_CARD.md",
+"kind": "law",
+"cmd": "sort plans/RULES_CARD.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/RULES_CARD.md"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/test_phase_check.py",
+"kind": "ratchet",
+"cmd": "sort plans/test_phase_check.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/test_phase_check.py"
+],
+"edits": 4,
+"floor": 23,
+"oh": "595f1eccff5c95d30e5c",
+"answer": "never below 23 (grew 4 times, never shrank)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:skill-library/lineage-ledger/LINEAGE.jsonl",
+"kind": "law",
+"cmd": "sort skill-library/lineage-ledger/LINEAGE.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tools/landing_guard.py",
+"kind": "law",
+"cmd": "sort tools/landing_guard.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tools/landing_guard.py"
+],
+"edits": 4,
+"oh": "e6b7c2ce45f5594658ce",
+"answer": "OK: 7",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tools/plant.py",
+"kind": "law",
+"cmd": "sort tools/plant.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tools/plant.py"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-forge/errata.md",
+"kind": "law",
+"cmd": "sort tv-forge/errata.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-forge/errata.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-lens/lens.toml",
+"kind": "law",
+"cmd": "sort tv-lens/lens.toml | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-lens/lens.toml"
+],
+"edits": 4,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:skill-library/lineage-ledger/LINEAGE.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' skill-library/lineage-ledger/LINEAGE.jsonl",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:ARCHITECTURE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' ARCHITECTURE.md",
+"paths": [
+"ARCHITECTURE.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:MASTERFILE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' MASTERFILE.md",
+"paths": [
+"MASTERFILE.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/_me/autotrade-now.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/_me/autotrade-now.md",
+"paths": [
+"brain/_me/autotrade-now.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/_the-move/move-log.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/_the-move/move-log.md",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/pulse_brief.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/pulse_brief.py",
+"paths": [
+"brain/pulse_brief.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/r1_holdout_look.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/r1_holdout_look.py",
+"paths": [
+"experiments/r1_holdout_look.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/test_fast_indicators.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/test_fast_indicators.py",
+"paths": [
+"experiments/test_fast_indicators.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/INDEX.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/INDEX.md",
+"paths": [
+"plans/INDEX.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/PLAN_DOCS.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/PLAN_DOCS.md",
+"paths": [
+"plans/PLAN_DOCS.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/RULES_CARD.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/RULES_CARD.md",
+"paths": [
+"plans/RULES_CARD.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/card_audit.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/card_audit.py",
+"paths": [
+"plans/card_audit.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/SHARING.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/SHARING.md",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/SHARING.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/hindsight.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/hindsight.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/hindsight.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/meaning.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/meaning.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/meaning.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/hooks/required_context_pointer.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/hooks/required_context_pointer.py",
+"paths": [
+"tools/hooks/required_context_pointer.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/landing_guard.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/landing_guard.py",
+"paths": [
+"tools/landing_guard.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/plant.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/plant.py",
+"paths": [
+"tools/plant.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-desk/desk/__main__.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-desk/desk/__main__.py",
+"paths": [
+"tv-desk/desk/__main__.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-forge/errata.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-forge/errata.md",
+"paths": [
+"tv-forge/errata.md"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-lens/lens/__main__.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-lens/lens/__main__.py",
+"paths": [
+"tv-lens/lens/__main__.py"
+],
+"edits": 4,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "cache-cli-exit-zero-handlers#2",
+"kind": "law",
+"cmd": "grep -n -i \"cache\" tv-harvest/progress.txt | cut -c1-160",
+"paths": [
+"tv-harvest/progress.txt"
+],
+"edits": 4,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-two-columns-forge#1",
+"kind": "ratchet",
+"cmd": "grep -c '\\[[A-Z_]*\\]' tv-forge/errata.md",
+"paths": [
+"tv-forge/errata.md"
+],
+"edits": 4,
+"floor": 56,
+"oh": "25c2ce3973198f4c1fac",
+"answer": "never below 56 (grew 4 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lineage-goal-share#2",
+"kind": "ratchet",
+"cmd": "wc -l skill-library/lineage-ledger/LINEAGE.jsonl",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"floor": 1574,
+"oh": "b00d309b11e002cf2a40",
+"answer": "never below 1574 (grew 4 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lineage-roots-only#1",
+"kind": "law",
+"cmd": "grep -c '\"parents\": \\[\\]' skill-library/lineage-ledger/LINEAGE.jsonl",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "fc6bba395a0f49a0252c",
+"answer": "OK: 368",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lineage-roots-only#3",
+"kind": "law",
+"cmd": "grep -o '\"skill\": \"[^\"]*\", \"parents\": \\[\\]' skill-library/lineage-ledger/LINEAGE.jsonl",
+"paths": [
+"skill-library/lineage-ledger/LINEAGE.jsonl"
+],
+"edits": 4,
+"oh": "3bf2ee508f3fd8b25471",
+"answer": "OK: \"skill\": \"literal-execution\", \"parents\": [] / \"skill\": \"token-thrift\", \"parents\": [] / \"sk...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "move-intent-versus-result#3",
+"kind": "ratchet",
+"cmd": "wc -l brain/_the-move/move-log.md",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 4,
+"floor": 54,
+"oh": "748a9be6e40a710a98ee",
+"answer": "never below 54 (grew 4 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "move-log-uncapped-moves#1",
+"kind": "ratchet",
+"cmd": "grep '^- 20' brain/_the-move/move-log.md | grep -vc '_archive'",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 4,
+"floor": 23,
+"oh": "595f1eccff5c95d30e5c",
+"answer": "never below 23 (grew 4 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "move-log-uncapped-moves#2",
+"kind": "ratchet",
+"cmd": "grep -c '^- 20' brain/_the-move/move-log.md",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 4,
+"floor": 53,
+"oh": "4cb189246cd523b49e9e",
+"answer": "never below 53 (grew 4 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "shapes-planted-feedback#5",
+"kind": "law",
+"cmd": "grep -n -i 'progress' tv-shapes/CLAUDE.md",
+"paths": [
+"tv-shapes/CLAUDE.md"
+],
+"edits": 4,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:.claude/agents/numbers-auditor.md",
+"kind": "law",
+"cmd": "tail -c 1 .claude/agents/numbers-auditor.md | wc -l",
+"paths": [
+".claude/agents/numbers-auditor.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:PLANS_IN_USE.md",
+"kind": "law",
+"cmd": "tail -c 1 PLANS_IN_USE.md | wc -l",
+"paths": [
+"PLANS_IN_USE.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:STATE_PACKET.md",
+"kind": "law",
+"cmd": "tail -c 1 STATE_PACKET.md | wc -l",
+"paths": [
+"STATE_PACKET.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:THE_INVARIANTS.md",
+"kind": "law",
+"cmd": "tail -c 1 THE_INVARIANTS.md | wc -l",
+"paths": [
+"THE_INVARIANTS.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:VERSIONS.json",
+"kind": "law",
+"cmd": "tail -c 1 VERSIONS.json | wc -l",
+"paths": [
+"VERSIONS.json"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:VERSIONS.md",
+"kind": "law",
+"cmd": "tail -c 1 VERSIONS.md | wc -l",
+"paths": [
+"VERSIONS.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/_me/mods/max-buttons/store.json",
+"kind": "law",
+"cmd": "tail -c 1 brain/_me/mods/max-buttons/store.json | wc -l",
+"paths": [
+"brain/_me/mods/max-buttons/store.json"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:brain/sleep.py",
+"kind": "law",
+"cmd": "tail -c 1 brain/sleep.py | wc -l",
+"paths": [
+"brain/sleep.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:data/forward/screen_picks.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 data/forward/screen_picks.jsonl | wc -l",
+"paths": [
+"data/forward/screen_picks.jsonl"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:ends-with-newline:data/logs/harvest-alphavantage.log",
+"kind": "law",
+"cmd": "tail -c 1 data/logs/harvest-alphavantage.log | wc -l",
+"paths": [
+"data/logs/harvest-alphavantage.log"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:ends-with-newline:data/logs/harvest-fred.log",
+"kind": "law",
+"cmd": "tail -c 1 data/logs/harvest-fred.log | wc -l",
+"paths": [
+"data/logs/harvest-fred.log"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:ends-with-newline:experiments/active_rsi_np_review.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/active_rsi_np_review.py | wc -l",
+"paths": [
+"experiments/active_rsi_np_review.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/agent_harness.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/agent_harness.py | wc -l",
+"paths": [
+"experiments/agent_harness.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/blind_test_conditional.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/blind_test_conditional.py | wc -l",
+"paths": [
+"experiments/blind_test_conditional.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/build_library.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/build_library.py | wc -l",
+"paths": [
+"experiments/build_library.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/condition_pnl.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/condition_pnl.py | wc -l",
+"paths": [
+"experiments/condition_pnl.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/entity_resolver.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/entity_resolver.py | wc -l",
+"paths": [
+"experiments/entity_resolver.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/filter_trigger.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/filter_trigger.py | wc -l",
+"paths": [
+"experiments/filter_trigger.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/forward_scorer.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/forward_scorer.py | wc -l",
+"paths": [
+"experiments/forward_scorer.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/heavy_gate.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/heavy_gate.py | wc -l",
+"paths": [
+"experiments/heavy_gate.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/market_structure.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/market_structure.py | wc -l",
+"paths": [
+"experiments/market_structure.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/rsi2_control.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/rsi2_control.py | wc -l",
+"paths": [
+"experiments/rsi2_control.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/settlement_truth_store.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/settlement_truth_store.py | wc -l",
+"paths": [
+"experiments/settlement_truth_store.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/stock_scan.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/stock_scan.py | wc -l",
+"paths": [
+"experiments/stock_scan.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/test_nightly_seal.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/test_nightly_seal.py | wc -l",
+"paths": [
+"experiments/test_nightly_seal.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/test_stock_scan.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/test_stock_scan.py | wc -l",
+"paths": [
+"experiments/test_stock_scan.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/trend_book.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/trend_book.py | wc -l",
+"paths": [
+"experiments/trend_book.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/trend_book_6.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/trend_book_6.py | wc -l",
+"paths": [
+"experiments/trend_book_6.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/trend_following.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/trend_following.py | wc -l",
+"paths": [
+"experiments/trend_following.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/trend_robustness.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/trend_robustness.py | wc -l",
+"paths": [
+"experiments/trend_robustness.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:experiments/venue_crosscheck.py",
+"kind": "law",
+"cmd": "tail -c 1 experiments/venue_crosscheck.py | wc -l",
+"paths": [
+"experiments/venue_crosscheck.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:factory/record/record.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 factory/record/record.jsonl | wc -l",
+"paths": [
+"factory/record/record.jsonl"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:ends-with-newline:living_prompts/README.md",
+"kind": "law",
+"cmd": "tail -c 1 living_prompts/README.md | wc -l",
+"paths": [
+"living_prompts/README.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/PLAN_MD_KERNEL.md",
+"kind": "law",
+"cmd": "tail -c 1 plans/PLAN_MD_KERNEL.md | wc -l",
+"paths": [
+"plans/PLAN_MD_KERNEL.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/PLANactive.md",
+"kind": "law",
+"cmd": "tail -c 1 plans/PLANactive.md | wc -l",
+"paths": [
+"plans/PLANactive.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/outside_check.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/outside_check.py | wc -l",
+"paths": [
+"plans/outside_check.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/plan_proof.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/plan_proof.py | wc -l",
+"paths": [
+"plans/plan_proof.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/tests/plants/plan_tools_2026_10_29.json",
+"kind": "law",
+"cmd": "tail -c 1 plans/tests/plants/plan_tools_2026_10_29.json | wc -l",
+"paths": [
+"plans/tests/plants/plan_tools_2026_10_29.json"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plans/tests/test_plans_in_use.py",
+"kind": "law",
+"cmd": "tail -c 1 plans/tests/test_plans_in_use.py | wc -l",
+"paths": [
+"plans/tests/test_plans_in_use.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/community.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/community.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/community.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/listing.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/listing.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/listing.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/modes.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/modes.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/modes.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/personal.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/personal.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/personal.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:plugins/skill-maestro/skills/skill-maestro/phase.py",
+"kind": "law",
+"cmd": "tail -c 1 plugins/skill-maestro/skills/skill-maestro/phase.py | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/phase.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:shared/skill-maestro/ledger.jsonl",
+"kind": "law",
+"cmd": "tail -c 1 shared/skill-maestro/ledger.jsonl | wc -l",
+"paths": [
+"shared/skill-maestro/ledger.jsonl"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/hooks/after_compact.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/hooks/after_compact.py | wc -l",
+"paths": [
+"tools/hooks/after_compact.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/hooks/test_required_context_pointer.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/hooks/test_required_context_pointer.py | wc -l",
+"paths": [
+"tools/hooks/test_required_context_pointer.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tools/score_report.py",
+"kind": "law",
+"cmd": "tail -c 1 tools/score_report.py | wc -l",
+"paths": [
+"tools/score_report.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-desk/README.md",
+"kind": "law",
+"cmd": "tail -c 1 tv-desk/README.md | wc -l",
+"paths": [
+"tv-desk/README.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-desk/desk/engine.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-desk/desk/engine.py | wc -l",
+"paths": [
+"tv-desk/desk/engine.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-forge/forge/proposals.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-forge/forge/proposals.py | wc -l",
+"paths": [
+"tv-forge/forge/proposals.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-forge/tests/conftest.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-forge/tests/conftest.py | wc -l",
+"paths": [
+"tv-forge/tests/conftest.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/lens/api.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/lens/api.py | wc -l",
+"paths": [
+"tv-lens/lens/api.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/lens/runner.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/lens/runner.py | wc -l",
+"paths": [
+"tv-lens/lens/runner.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/lens/sources/public_ccxt.py",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/lens/sources/public_ccxt.py | wc -l",
+"paths": [
+"tv-lens/lens/sources/public_ccxt.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:ends-with-newline:tv-lens/pyproject.toml",
+"kind": "law",
+"cmd": "tail -c 1 tv-lens/pyproject.toml | wc -l",
+"paths": [
+"tv-lens/pyproject.toml"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:.claude/agents/numbers-auditor.md",
+"kind": "law",
+"cmd": "head -1 .claude/agents/numbers-auditor.md",
+"paths": [
+".claude/agents/numbers-auditor.md"
+],
+"edits": 3,
+"oh": "23cd4ecb31ecf6844f96",
+"answer": "OK: ---",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:PLANS_IN_USE.md",
+"kind": "law",
+"cmd": "head -1 PLANS_IN_USE.md",
+"paths": [
+"PLANS_IN_USE.md"
+],
+"edits": 3,
+"oh": "46fb165e5c1369041272",
+"answer": "OK: # PLANS IN USE: which plan is used for what (2026-10-29)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:STATE_PACKET.md",
+"kind": "law",
+"cmd": "head -1 STATE_PACKET.md",
+"paths": [
+"STATE_PACKET.md"
+],
+"edits": 3,
+"oh": "dac141c660ae6d1d7ed9",
+"answer": "OK: # STATE PACKET",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:VERSIONS.json",
+"kind": "law",
+"cmd": "head -1 VERSIONS.json",
+"paths": [
+"VERSIONS.json"
+],
+"edits": 3,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:VERSIONS.md",
+"kind": "law",
+"cmd": "head -1 VERSIONS.md",
+"paths": [
+"VERSIONS.md"
+],
+"edits": 3,
+"oh": "45bb5c1ac68df9fe35a9",
+"answer": "OK: # Versions of Autotrade",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/_me/mods/max-buttons/store.json",
+"kind": "law",
+"cmd": "head -1 brain/_me/mods/max-buttons/store.json",
+"paths": [
+"brain/_me/mods/max-buttons/store.json"
+],
+"edits": 3,
+"oh": "ca2a4e02c04c3bbaef21",
+"answer": "OK: {",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:brain/sleep.py",
+"kind": "law",
+"cmd": "head -1 brain/sleep.py",
+"paths": [
+"brain/sleep.py"
+],
+"edits": 3,
+"oh": "888c304a212143989399",
+"answer": "OK: \"\"\"The brain's sleep: what changed since the last sleep, what is said twice, what points n...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:data/forward/screen_picks.jsonl",
+"kind": "law",
+"cmd": "head -1 data/forward/screen_picks.jsonl",
+"paths": [
+"data/forward/screen_picks.jsonl"
+],
+"edits": 3,
+"oh": "d6a02e4c9cb4d4a3ab22",
+"answer": "OK: {\"screen\": \"liquid_movers\", \"where\": \"close >= 5 and dv20 >= 1000000 and market.Change 20 ...",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:first-line:data/logs/harvest-alphavantage.log",
+"kind": "law",
+"cmd": "head -1 data/logs/harvest-alphavantage.log",
+"paths": [
+"data/logs/harvest-alphavantage.log"
+],
+"edits": 3,
+"oh": "153deef01d4a516801a7",
+"answer": "OK: OK spent 0 requests: 0 new, 0 unchanged, 0 failed; 2012 jobs left for later days",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:first-line:data/logs/harvest-fred.log",
+"kind": "law",
+"cmd": "head -1 data/logs/harvest-fred.log",
+"paths": [
+"data/logs/harvest-fred.log"
+],
+"edits": 3,
+"oh": "5b85ab284cb17fe378f4",
+"answer": "OK: [fred] planning ...",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:first-line:experiments/active_rsi_np_review.py",
+"kind": "law",
+"cmd": "head -1 experiments/active_rsi_np_review.py",
+"paths": [
+"experiments/active_rsi_np_review.py"
+],
+"edits": 3,
+"oh": "bdc9139155aa8cbf7b0c",
+"answer": "OK: \"\"\"C4 (issue #41): an adversarial review of tv-screener/screener/fast/active_rsi_np.py aga...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/agent_harness.py",
+"kind": "law",
+"cmd": "head -1 experiments/agent_harness.py",
+"paths": [
+"experiments/agent_harness.py"
+],
+"edits": 3,
+"oh": "cbde44c50e3da12cbf0a",
+"answer": "OK: \"\"\"EXPERIMENTAL (TYPES_OF_CODE.md): three algorithms that HARNESS an AI agent trying to ma...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/blind_test_conditional.py",
+"kind": "law",
+"cmd": "head -1 experiments/blind_test_conditional.py",
+"paths": [
+"experiments/blind_test_conditional.py"
+],
+"edits": 3,
+"oh": "886b8c5803a011f0b1d9",
+"answer": "OK: \"\"\"CONDITIONAL blind test on the LONGEST available history (EXPLORE) - the honest form of",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/build_library.py",
+"kind": "law",
+"cmd": "head -1 experiments/build_library.py",
+"paths": [
+"experiments/build_library.py"
+],
+"edits": 3,
+"oh": "45ff55cd7af2989ddc30",
+"answer": "OK: \"\"\"EXPERIMENTAL. Claude, cloud session on branch claude/gracious-knuth-koil9k, 2026-10-10....",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/condition_pnl.py",
+"kind": "law",
+"cmd": "head -1 experiments/condition_pnl.py",
+"paths": [
+"experiments/condition_pnl.py"
+],
+"edits": 3,
+"oh": "57528a878ce560e904a9",
+"answer": "OK: \"\"\"EXPERIMENTAL (TYPES_OF_CODE.md type 4; GLUE: tv-screener's indicators x tv-tests' strat...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/entity_resolver.py",
+"kind": "law",
+"cmd": "head -1 experiments/entity_resolver.py",
+"paths": [
+"experiments/entity_resolver.py"
+],
+"edits": 3,
+"oh": "57a3d25817f7ad1cf134",
+"answer": "OK: \"\"\"",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/filter_trigger.py",
+"kind": "law",
+"cmd": "head -1 experiments/filter_trigger.py",
+"paths": [
+"experiments/filter_trigger.py"
+],
+"edits": 3,
+"oh": "fcbf9e127cbadf6d1eaa",
+"answer": "OK: \"\"\"FILTER -> TRIGGER multi-timeframe backtest (EXPLORE) - the shape real strategies use.",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/forward_scorer.py",
+"kind": "law",
+"cmd": "head -1 experiments/forward_scorer.py",
+"paths": [
+"experiments/forward_scorer.py"
+],
+"edits": 3,
+"oh": "cf45f9df9ce240cc12d9",
+"answer": "OK: #!/usr/bin/env python3",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/heavy_gate.py",
+"kind": "law",
+"cmd": "head -1 experiments/heavy_gate.py",
+"paths": [
+"experiments/heavy_gate.py"
+],
+"edits": 3,
+"oh": "7e7ab2961ed936fb7124",
+"answer": "OK: \"\"\"EXPERIMENTAL (see TYPES_OF_CODE.md): may a heavy job (full suite, check_all, mutate) st...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/market_structure.py",
+"kind": "law",
+"cmd": "head -1 experiments/market_structure.py",
+"paths": [
+"experiments/market_structure.py"
+],
+"edits": 3,
+"oh": "a9ff630e7c8aec352dcd",
+"answer": "OK: \ufeff\"\"\"Market structure on the stock universe (EXPLORE, 2026-10-12, tasks 15 / 22 / 23 / 12 o...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/rsi2_control.py",
+"kind": "law",
+"cmd": "head -1 experiments/rsi2_control.py",
+"paths": [
+"experiments/rsi2_control.py"
+],
+"edits": 3,
+"oh": "a19483c7a17d3d54392f",
+"answer": "OK: \"\"\"NEGATIVE-CONTROL TEST: Connors RSI-2 through the honest evaluation engine (EXPLORE).",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/settlement_truth_store.py",
+"kind": "law",
+"cmd": "head -1 experiments/settlement_truth_store.py",
+"paths": [
+"experiments/settlement_truth_store.py"
+],
+"edits": 3,
+"oh": "acd7a886f4c6464542ca",
+"answer": "OK: \"\"\"settlement_truth_store.py  --  Settlement-Truth Store (v1)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/stock_scan.py",
+"kind": "law",
+"cmd": "head -1 experiments/stock_scan.py",
+"paths": [
+"experiments/stock_scan.py"
+],
+"edits": 3,
+"oh": "f7bd37da9c79aa199a2c",
+"answer": "OK: \"\"\"Max's question on thousands of stocks at once:",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/test_nightly_seal.py",
+"kind": "law",
+"cmd": "head -1 experiments/test_nightly_seal.py",
+"paths": [
+"experiments/test_nightly_seal.py"
+],
+"edits": 3,
+"oh": "d86a2ce1f87b06a2b287",
+"answer": "OK: \"\"\"living_prompts/tools/nightly_seal.py: seal once per data date, score once when the outc...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/test_stock_scan.py",
+"kind": "law",
+"cmd": "head -1 experiments/test_stock_scan.py",
+"paths": [
+"experiments/test_stock_scan.py"
+],
+"edits": 3,
+"oh": "1a483ad2e5d1e74b917f",
+"answer": "OK: \"\"\"stock_scan: the filters see no future, the luck tests are not fooled by bunching, stale...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/trend_book.py",
+"kind": "law",
+"cmd": "head -1 experiments/trend_book.py",
+"paths": [
+"experiments/trend_book.py"
+],
+"edits": 3,
+"oh": "c78f0fd2dd96bbd189bf",
+"answer": "OK: \"\"\"DIVERSIFIED, VOL-TARGETED TREND BOOK (EXPLORE) - putting the two evidenced edges togeth...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/trend_book_6.py",
+"kind": "law",
+"cmd": "head -1 experiments/trend_book_6.py",
+"paths": [
+"experiments/trend_book_6.py"
+],
+"edits": 3,
+"oh": "e18d8b292f306849f284",
+"answer": "OK: \"\"\"6-ASSET DAILY TREND BOOK (EXPLORE): does more crypto buy real breadth, or the illusion ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/trend_following.py",
+"kind": "law",
+"cmd": "head -1 experiments/trend_following.py",
+"paths": [
+"experiments/trend_following.py"
+],
+"edits": 3,
+"oh": "34caac499f5f00bbae42",
+"answer": "OK: \"\"\"SCIENTIFIC TEST of the one strategy with real cross-asset evidence: trend-following (EX...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/trend_robustness.py",
+"kind": "law",
+"cmd": "head -1 experiments/trend_robustness.py",
+"paths": [
+"experiments/trend_robustness.py"
+],
+"edits": 3,
+"oh": "e0d994693fbbaea4cf4a",
+"answer": "OK: \"\"\"SIMPLER GROUND: is the single-asset trend premium ROBUST, or did we get lucky at N=40? ...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:experiments/venue_crosscheck.py",
+"kind": "law",
+"cmd": "head -1 experiments/venue_crosscheck.py",
+"paths": [
+"experiments/venue_crosscheck.py"
+],
+"edits": 3,
+"oh": "5293f96feb05a48a45b6",
+"answer": "OK: \"\"\"Task 10: do two venues agree on the same coin's daily close? (Binance BTCUSDT/ETHUSDT v...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:factory/record/record.jsonl",
+"kind": "law",
+"cmd": "head -1 factory/record/record.jsonl",
+"paths": [
+"factory/record/record.jsonl"
+],
+"edits": 3,
+"oh": "65557004e053a25e8a10",
+"answer": "OK: {\"by\": \"max\", \"files\": 6, \"kind\": \"reseal\", \"time\": \"2026-11-01T16:43:25+00:00\", \"words\": ...",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:first-line:living_prompts/README.md",
+"kind": "law",
+"cmd": "head -1 living_prompts/README.md",
+"paths": [
+"living_prompts/README.md"
+],
+"edits": 3,
+"oh": "ca63fdab39d71b8a431b",
+"answer": "OK: # living_prompts",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/PLANactive.md",
+"kind": "law",
+"cmd": "head -1 plans/PLANactive.md",
+"paths": [
+"plans/PLANactive.md"
+],
+"edits": 3,
+"oh": "02ecb4f33e9fbf5ce66c",
+"answer": "OK: # PLAN (the one plan)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/outside_check.py",
+"kind": "law",
+"cmd": "head -1 plans/outside_check.py",
+"paths": [
+"plans/outside_check.py"
+],
+"edits": 3,
+"oh": "b39c619c2ad20997eb12",
+"answer": "OK: \"\"\"The plan leans on nothing outside itself (\u00a725.9). Max, 2026-10-18: \"are plan can only d...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/tests/plants/plan_tools_2026_10_29.json",
+"kind": "law",
+"cmd": "head -1 plans/tests/plants/plan_tools_2026_10_29.json",
+"paths": [
+"plans/tests/plants/plan_tools_2026_10_29.json"
+],
+"edits": 3,
+"oh": "b448473846f2b36bae19",
+"answer": "OK: [",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plans/tests/test_plans_in_use.py",
+"kind": "law",
+"cmd": "head -1 plans/tests/test_plans_in_use.py",
+"paths": [
+"plans/tests/test_plans_in_use.py"
+],
+"edits": 3,
+"oh": "52bff150777441270620",
+"answer": "OK: \"\"\"Red-then-green tests for plans_in_use.py: the same-page check, the mining gauge, the id...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md"
+],
+"edits": 3,
+"oh": "5449efc19d7eb5e527d9",
+"answer": "OK: # skill-maestro changelog (one line per version; the full histories with every measurement...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/listing.py",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/listing.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/listing.py"
+],
+"edits": 3,
+"oh": "cf24b2ae315bccf5d3af",
+"answer": "OK: \"\"\"listing - keep Claude's skill listing lean for good (2026-10-23): every skill name-only...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:plugins/skill-maestro/skills/skill-maestro/phase.py",
+"kind": "law",
+"cmd": "head -1 plugins/skill-maestro/skills/skill-maestro/phase.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/phase.py"
+],
+"edits": 3,
+"oh": "47a2d0183cbc4e14bf9e",
+"answer": "OK: \"\"\"The PHASE reading (2026-10-25): where the running session is heading, read from the ski...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:shared/skill-maestro/ledger.jsonl",
+"kind": "law",
+"cmd": "head -1 shared/skill-maestro/ledger.jsonl",
+"paths": [
+"shared/skill-maestro/ledger.jsonl"
+],
+"edits": 3,
+"oh": "e6b6d663b1b9e2a67169",
+"answer": "OK: {\"agenda\": [[\"UNDERSTAND\", \"skill-finder\"], [\"BUILD\", \"noibu:build-business-context\"], [\"V...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tools/hooks/after_compact.py",
+"kind": "law",
+"cmd": "head -1 tools/hooks/after_compact.py",
+"paths": [
+"tools/hooks/after_compact.py"
+],
+"edits": 3,
+"oh": "51a6b4cc94602f811397",
+"answer": "OK: \"\"\"GT88 (D167): after a compaction, re-inject what must not be lost - the user's latest as...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tools/hooks/test_required_context_pointer.py",
+"kind": "law",
+"cmd": "head -1 tools/hooks/test_required_context_pointer.py",
+"paths": [
+"tools/hooks/test_required_context_pointer.py"
+],
+"edits": 3,
+"oh": "3fa398eaff912b180faf",
+"answer": "OK: \"\"\"The SessionStart pointer names the required-context set in a few hundred characters, an...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tools/score_report.py",
+"kind": "law",
+"cmd": "head -1 tools/score_report.py",
+"paths": [
+"tools/score_report.py"
+],
+"edits": 3,
+"oh": "7d9dcdc480b5bba529d1",
+"answer": "OK: \ufeff\"\"\"The honest scorer for the saved screens' forward record, and a referee that attacks it...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-desk/README.md",
+"kind": "law",
+"cmd": "head -1 tv-desk/README.md",
+"paths": [
+"tv-desk/README.md"
+],
+"edits": 3,
+"oh": "3716e735ce7306823a8a",
+"answer": "OK: # tv-desk",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-desk/desk/engine.py",
+"kind": "law",
+"cmd": "head -1 tv-desk/desk/engine.py",
+"paths": [
+"tv-desk/desk/engine.py"
+],
+"edits": 3,
+"oh": "ccde6e862a30ed417d62",
+"answer": "OK: \"\"\"run / holdout / sweep: every evaluation goes through tv-tests' harness.strategy (look-a...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-forge/tests/conftest.py",
+"kind": "law",
+"cmd": "head -1 tv-forge/tests/conftest.py",
+"paths": [
+"tv-forge/tests/conftest.py"
+],
+"edits": 3,
+"oh": "0d4eebdc712d47392333",
+"answer": "OK: \"\"\"Shared test rules (the tv-screener and tv-harvest pattern): network tests are opt-in",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-lens/lens/api.py",
+"kind": "law",
+"cmd": "head -1 tv-lens/lens/api.py",
+"paths": [
+"tv-lens/lens/api.py"
+],
+"edits": 3,
+"oh": "57bc39dc10ed76077548",
+"answer": "OK: \"\"\"The single facade (CODE_DESIGN 31): the CLI and the MCP server call only this. It resol...",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:first-line:tv-lens/pyproject.toml",
+"kind": "law",
+"cmd": "head -1 tv-lens/pyproject.toml",
+"paths": [
+"tv-lens/pyproject.toml"
+],
+"edits": 3,
+"oh": "e3cc48e016fc2f4f1079",
+"answer": "OK: [build-system]",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:key-set:data/forward/screen_picks.jsonl",
+"kind": "law",
+"cmd": "grep -o '\"[A-Za-z_]*\":' data/forward/screen_picks.jsonl | sort -u",
+"paths": [
+"data/forward/screen_picks.jsonl"
+],
+"edits": 3,
+"oh": "5a879356d0b7770a37ca",
+"answer": "OK: \"as_of\": / \"matches\": / \"picks\": / \"recorded_utc\": / \"screen\": / \"stored\": / \"where\":",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:no-duplicate-lines:.claude/agents/numbers-auditor.md",
+"kind": "law",
+"cmd": "sort .claude/agents/numbers-auditor.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+".claude/agents/numbers-auditor.md"
+],
+"edits": 3,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:PLANS_IN_USE.md",
+"kind": "law",
+"cmd": "sort PLANS_IN_USE.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"PLANS_IN_USE.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:THE_INVARIANTS.md",
+"kind": "law",
+"cmd": "sort THE_INVARIANTS.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"THE_INVARIANTS.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:VERSIONS.md",
+"kind": "law",
+"cmd": "sort VERSIONS.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"VERSIONS.md"
+],
+"edits": 3,
+"oh": "0b84804414d552a8d948",
+"answer": "OK: 3",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:brain/_me/mods/max-buttons/store.json",
+"kind": "law",
+"cmd": "sort brain/_me/mods/max-buttons/store.json | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"brain/_me/mods/max-buttons/store.json"
+],
+"edits": 3,
+"oh": "0b84804414d552a8d948",
+"answer": "OK: 3",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:brain/_the-move/move-log.md",
+"kind": "ratchet",
+"cmd": "sort brain/_the-move/move-log.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"brain/_the-move/move-log.md"
+],
+"edits": 3,
+"floor": 6,
+"oh": "19d915699b4357791801",
+"answer": "never below 6 (grew 3 times, never shrank)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:brain/sleep.py",
+"kind": "law",
+"cmd": "sort brain/sleep.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"brain/sleep.py"
+],
+"edits": 3,
+"oh": "b39547b6a71c21ef2bd2",
+"answer": "OK: 27",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:data/forward/screen_picks.jsonl",
+"kind": "law",
+"cmd": "sort data/forward/screen_picks.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"data/forward/screen_picks.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:no-duplicate-lines:experiments/agent_harness.py",
+"kind": "law",
+"cmd": "sort experiments/agent_harness.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/agent_harness.py"
+],
+"edits": 3,
+"oh": "f3078625f0a558073243",
+"answer": "OK: 4",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/blind_test_conditional.py",
+"kind": "law",
+"cmd": "sort experiments/blind_test_conditional.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/blind_test_conditional.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/build_library.py",
+"kind": "law",
+"cmd": "sort experiments/build_library.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/build_library.py"
+],
+"edits": 3,
+"oh": "96add04f8a8a8495bfbb",
+"answer": "OK: 22",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/filter_trigger.py",
+"kind": "law",
+"cmd": "sort experiments/filter_trigger.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/filter_trigger.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/forward_scorer.py",
+"kind": "law",
+"cmd": "sort experiments/forward_scorer.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/forward_scorer.py"
+],
+"edits": 3,
+"oh": "bb1220fe3291163f113f",
+"answer": "OK: 24",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/heavy_gate.py",
+"kind": "law",
+"cmd": "sort experiments/heavy_gate.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/heavy_gate.py"
+],
+"edits": 3,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/market_structure.py",
+"kind": "law",
+"cmd": "sort experiments/market_structure.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/market_structure.py"
+],
+"edits": 3,
+"oh": "19d915699b4357791801",
+"answer": "OK: 6",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/rsi2_control.py",
+"kind": "law",
+"cmd": "sort experiments/rsi2_control.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/rsi2_control.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/settlement_truth_store.py",
+"kind": "law",
+"cmd": "sort experiments/settlement_truth_store.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/settlement_truth_store.py"
+],
+"edits": 3,
+"oh": "c35ce04a94a0d7803d3e",
+"answer": "OK: 9",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/trend_book.py",
+"kind": "law",
+"cmd": "sort experiments/trend_book.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/trend_book.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/trend_book_6.py",
+"kind": "law",
+"cmd": "sort experiments/trend_book_6.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/trend_book_6.py"
+],
+"edits": 3,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/trend_following.py",
+"kind": "law",
+"cmd": "sort experiments/trend_following.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/trend_following.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/trend_robustness.py",
+"kind": "law",
+"cmd": "sort experiments/trend_robustness.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/trend_robustness.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:experiments/venue_crosscheck.py",
+"kind": "law",
+"cmd": "sort experiments/venue_crosscheck.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"experiments/venue_crosscheck.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:living_prompts/README.md",
+"kind": "law",
+"cmd": "sort living_prompts/README.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"living_prompts/README.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/PLAN_MD_KERNEL.md",
+"kind": "law",
+"cmd": "sort plans/PLAN_MD_KERNEL.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/PLAN_MD_KERNEL.md"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/card_audit.py",
+"kind": "ratchet",
+"cmd": "sort plans/card_audit.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/card_audit.py"
+],
+"edits": 3,
+"floor": 19,
+"oh": "250b5938dbee832a7dca",
+"answer": "never below 19 (grew 3 times, never shrank)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/outside_check.py",
+"kind": "law",
+"cmd": "sort plans/outside_check.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/outside_check.py"
+],
+"edits": 3,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/tests/plants/plan_tools_2026_10_29.json",
+"kind": "law",
+"cmd": "sort plans/tests/plants/plan_tools_2026_10_29.json | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/tests/plants/plan_tools_2026_10_29.json"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plans/tests/test_plans_in_use.py",
+"kind": "ratchet",
+"cmd": "sort plans/tests/test_plans_in_use.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plans/tests/test_plans_in_use.py"
+],
+"edits": 3,
+"floor": 18,
+"oh": "b36eebfe6ba3bee18278",
+"answer": "never below 18 (grew 3 times, never shrank)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md",
+"kind": "law",
+"cmd": "sort plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl",
+"kind": "law",
+"cmd": "sort plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plugins/skill-maestro/skills/skill-maestro/concert.py",
+"kind": "ratchet",
+"cmd": "sort plugins/skill-maestro/skills/skill-maestro/concert.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/concert.py"
+],
+"edits": 3,
+"floor": 20,
+"oh": "53bee2a62b04a5251884",
+"answer": "never below 20 (grew 3 times, never shrank)",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:plugins/skill-maestro/skills/skill-maestro/listing.py",
+"kind": "law",
+"cmd": "sort plugins/skill-maestro/skills/skill-maestro/listing.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/listing.py"
+],
+"edits": 3,
+"oh": "177c05f5978871e2faad",
+"answer": "OK: 5",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:shared/skill-maestro/ledger.jsonl",
+"kind": "law",
+"cmd": "sort shared/skill-maestro/ledger.jsonl | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"shared/skill-maestro/ledger.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tools/hooks/after_compact.py",
+"kind": "law",
+"cmd": "sort tools/hooks/after_compact.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tools/hooks/after_compact.py"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tools/score_report.py",
+"kind": "law",
+"cmd": "sort tools/score_report.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tools/score_report.py"
+],
+"edits": 3,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-desk/README.md",
+"kind": "law",
+"cmd": "sort tv-desk/README.md | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-desk/README.md"
+],
+"edits": 3,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-forge/tests/conftest.py",
+"kind": "law",
+"cmd": "sort tv-forge/tests/conftest.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-forge/tests/conftest.py"
+],
+"edits": 3,
+"oh": "0b84804414d552a8d948",
+"answer": "OK: 3",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-lens/lens/api.py",
+"kind": "law",
+"cmd": "sort tv-lens/lens/api.py | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-lens/lens/api.py"
+],
+"edits": 3,
+"oh": "deea61c6adc121ef5acd",
+"answer": "OK: 26",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:no-duplicate-lines:tv-lens/pyproject.toml",
+"kind": "law",
+"cmd": "sort tv-lens/pyproject.toml | uniq -c | awk '$1!=1' | wc -l",
+"paths": [
+"tv-lens/pyproject.toml"
+],
+"edits": 3,
+"oh": "481e5ba266a151c84195",
+"answer": "OK: 1",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:data/forward/screen_picks.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' data/forward/screen_picks.jsonl",
+"paths": [
+"data/forward/screen_picks.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:non-object-lines:factory/record/record.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' factory/record/record.jsonl",
+"paths": [
+"factory/record/record.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": null
+},
+{
+"id": "bred:non-object-lines:plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:non-object-lines:shared/skill-maestro/ledger.jsonl",
+"kind": "law",
+"cmd": "grep -c -v '^{' shared/skill-maestro/ledger.jsonl",
+"paths": [
+"shared/skill-maestro/ledger.jsonl"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:.claude/agents/numbers-auditor.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' .claude/agents/numbers-auditor.md",
+"paths": [
+".claude/agents/numbers-auditor.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:PLANS_IN_USE.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' PLANS_IN_USE.md",
+"paths": [
+"PLANS_IN_USE.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:STATE_PACKET.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' STATE_PACKET.md",
+"paths": [
+"STATE_PACKET.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:THE_INVARIANTS.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' THE_INVARIANTS.md",
+"paths": [
+"THE_INVARIANTS.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:VERSIONS.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' VERSIONS.md",
+"paths": [
+"VERSIONS.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:brain/sleep.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' brain/sleep.py",
+"paths": [
+"brain/sleep.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/active_rsi_np_review.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/active_rsi_np_review.py",
+"paths": [
+"experiments/active_rsi_np_review.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/agent_harness.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/agent_harness.py",
+"paths": [
+"experiments/agent_harness.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/blind_test_conditional.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/blind_test_conditional.py",
+"paths": [
+"experiments/blind_test_conditional.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/build_library.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/build_library.py",
+"paths": [
+"experiments/build_library.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/condition_pnl.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/condition_pnl.py",
+"paths": [
+"experiments/condition_pnl.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/entity_resolver.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/entity_resolver.py",
+"paths": [
+"experiments/entity_resolver.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/filter_trigger.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/filter_trigger.py",
+"paths": [
+"experiments/filter_trigger.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/forward_scorer.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/forward_scorer.py",
+"paths": [
+"experiments/forward_scorer.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/heavy_gate.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/heavy_gate.py",
+"paths": [
+"experiments/heavy_gate.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/market_structure.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/market_structure.py",
+"paths": [
+"experiments/market_structure.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/rsi2_control.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/rsi2_control.py",
+"paths": [
+"experiments/rsi2_control.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/settlement_truth_store.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/settlement_truth_store.py",
+"paths": [
+"experiments/settlement_truth_store.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/stock_scan.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/stock_scan.py",
+"paths": [
+"experiments/stock_scan.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/test_nightly_seal.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/test_nightly_seal.py",
+"paths": [
+"experiments/test_nightly_seal.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/test_stock_scan.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/test_stock_scan.py",
+"paths": [
+"experiments/test_stock_scan.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/trend_book.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/trend_book.py",
+"paths": [
+"experiments/trend_book.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/trend_book_6.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/trend_book_6.py",
+"paths": [
+"experiments/trend_book_6.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/trend_following.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/trend_following.py",
+"paths": [
+"experiments/trend_following.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/trend_robustness.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/trend_robustness.py",
+"paths": [
+"experiments/trend_robustness.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:experiments/venue_crosscheck.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' experiments/venue_crosscheck.py",
+"paths": [
+"experiments/venue_crosscheck.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:living_prompts/README.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' living_prompts/README.md",
+"paths": [
+"living_prompts/README.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/PLAN_MD_KERNEL.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/PLAN_MD_KERNEL.md",
+"paths": [
+"plans/PLAN_MD_KERNEL.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/PLANactive.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/PLANactive.md",
+"paths": [
+"plans/PLANactive.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/outside_check.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/outside_check.py",
+"paths": [
+"plans/outside_check.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/plan_proof.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/plan_proof.py",
+"paths": [
+"plans/plan_proof.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plans/tests/test_plans_in_use.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plans/tests/test_plans_in_use.py",
+"paths": [
+"plans/tests/test_plans_in_use.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/community.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/community.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/community.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/listing.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/listing.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/listing.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/modes.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/modes.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/modes.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/personal.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/personal.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/personal.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:plugins/skill-maestro/skills/skill-maestro/phase.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' plugins/skill-maestro/skills/skill-maestro/phase.py",
+"paths": [
+"plugins/skill-maestro/skills/skill-maestro/phase.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/hooks/after_compact.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/hooks/after_compact.py",
+"paths": [
+"tools/hooks/after_compact.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/hooks/test_required_context_pointer.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/hooks/test_required_context_pointer.py",
+"paths": [
+"tools/hooks/test_required_context_pointer.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tools/score_report.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tools/score_report.py",
+"paths": [
+"tools/score_report.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-desk/README.md",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-desk/README.md",
+"paths": [
+"tv-desk/README.md"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-desk/desk/engine.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-desk/desk/engine.py",
+"paths": [
+"tv-desk/desk/engine.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-forge/forge/proposals.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-forge/forge/proposals.py",
+"paths": [
+"tv-forge/forge/proposals.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-forge/tests/conftest.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-forge/tests/conftest.py",
+"paths": [
+"tv-forge/tests/conftest.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-lens/lens/api.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-lens/lens/api.py",
+"paths": [
+"tv-lens/lens/api.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-lens/lens/runner.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-lens/lens/runner.py",
+"paths": [
+"tv-lens/lens/runner.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bred:todo-count:tv-lens/lens/sources/public_ccxt.py",
+"kind": "law",
+"cmd": "grep -c -E 'TODO|FIXME' tv-lens/lens/sources/public_ccxt.py",
+"paths": [
+"tv-lens/lens/sources/public_ccxt.py"
+],
+"edits": 3,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": true,
+"live_ok": true
+},
+{
+"id": "bus-proof-gap-rank#2",
+"kind": "ratchet",
+"cmd": "grep -c '\"kind\":\"gate\"' shared/bus.chain.jsonl",
+"paths": [
+"shared/bus.chain.jsonl"
+],
+"edits": 3,
+"floor": 102,
+"oh": "b6ac2173a16c0cc213f7",
+"answer": "never below 102 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "chain-link-crucible#2",
+"kind": "law",
+"cmd": "head -1 tv-forward/progress.txt",
+"paths": [
+"tv-forward/progress.txt"
+],
+"edits": 3,
+"oh": "5feca3b5e0af88f484ed",
+"answer": "OK: Session 0: starter skeleton (one smoke test). Next: prompts/BUILD.md step 1.",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "crucible-errata-colosseum-check#1",
+"kind": "law",
+"cmd": "grep -o '[0-9]* of [0-9]* killed' tv-harvest/errata.md | awk '$1!=$3'",
+"paths": [
+"tv-harvest/errata.md"
+],
+"edits": 3,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "empty-chain-vs-absent-chain#2",
+"kind": "ratchet",
+"cmd": "grep -c -i -E \"chain|drift\" tv-forward/progress.txt",
+"paths": [
+"tv-forward/progress.txt"
+],
+"edits": 3,
+"floor": 13,
+"oh": "3aeda68562886ddf6142",
+"answer": "never below 13 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "empty-chain-vs-absent-chain#3",
+"kind": "law",
+"cmd": "grep -n -i drift tv-forward/progress.txt | head -n 1",
+"paths": [
+"tv-forward/progress.txt"
+],
+"edits": 3,
+"oh": "f8d12bdf5eef71bf01c6",
+"answer": "OK: 4:2026-10-06 BUILD steps 2+4 done (Max: proceed, full imagination, favorites activated): f...",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "errata-path-attention-tally#2",
+"kind": "ratchet",
+"cmd": "grep -c 'red before' tv-harvest/errata.md",
+"paths": [
+"tv-harvest/errata.md"
+],
+"edits": 3,
+"floor": 5,
+"oh": "177c05f5978871e2faad",
+"answer": "never below 5 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-path-attention-tally#3",
+"kind": "ratchet",
+"cmd": "wc -l tv-harvest/errata.md",
+"paths": [
+"tv-harvest/errata.md"
+],
+"edits": 3,
+"floor": 60,
+"oh": "3b56cd6ec03d07500a55",
+"answer": "never below 60 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "goal-wording-share#2",
+"kind": "ratchet",
+"cmd": "wc -l data/forward/screen_picks.jsonl",
+"paths": [
+"data/forward/screen_picks.jsonl"
+],
+"edits": 3,
+"floor": 68,
+"oh": "0ae1d3ac8bbb3993717d",
+"answer": "never below 68 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "guard-attacker-pairing#1",
+"kind": "ratchet",
+"cmd": "grep -o \"D[0-9][0-9]*\" tv-guard/progress.txt | sort -u | wc -l",
+"paths": [
+"tv-guard/progress.txt"
+],
+"edits": 3,
+"floor": 5,
+"oh": "177c05f5978871e2faad",
+"answer": "never below 5 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "ledger-health-two-eyes#2",
+"kind": "ratchet",
+"cmd": "find tv-ledger -type f | wc -l",
+"paths": [
+"tv-ledger"
+],
+"edits": 3,
+"floor": 40,
+"oh": "4a5a79a2c7f30e4000bc",
+"answer": "never below 40 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": false
+},
+{
+"id": "lineage-no-child-count#2",
+"kind": "ratchet",
+"cmd": "grep -c -i -E \"removed|retired|deleted\" tv-core/progress.txt",
+"paths": [
+"tv-core/progress.txt"
+],
+"edits": 3,
+"floor": 10,
+"oh": "3e0b8a909187bbcb70f7",
+"answer": "never below 10 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "quit-test-restatement-count#2",
+"kind": "ratchet",
+"cmd": "grep -c \"^- E\" tv-guard/errata.md",
+"paths": [
+"tv-guard/errata.md"
+],
+"edits": 3,
+"floor": 6,
+"oh": "19d915699b4357791801",
+"answer": "never below 6 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "refusal-rows-survival#2",
+"kind": "ratchet",
+"cmd": "grep -c '^- E' tv-harvest/errata.md",
+"paths": [
+"tv-harvest/errata.md"
+],
+"edits": 3,
+"floor": 17,
+"oh": "ba22719ee69bba20e610",
+"answer": "never below 17 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "relation-carry-check#2",
+"kind": "ratchet",
+"cmd": "grep -c \"^2026-\" tv-forward/progress.txt",
+"paths": [
+"tv-forward/progress.txt"
+],
+"edits": 3,
+"floor": 22,
+"oh": "96add04f8a8a8495bfbb",
+"answer": "never below 22 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "token-claim-measured-ratio#3",
+"kind": "ratchet",
+"cmd": "grep -c '^- E' tv-guard/errata.md",
+"paths": [
+"tv-guard/errata.md"
+],
+"edits": 3,
+"floor": 6,
+"oh": "19d915699b4357791801",
+"answer": "never below 6 (grew 3 times, never shrank)",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "brain/structures/RUNS.md:57",
+"kind": "law",
+"cmd": "grep -o '\"type\": \"[a-z]*\", \"source\": \"[a-z.]*\"' brain/library/catalog.jsonl | sort | uniq",
+"paths": [
+"brain/library/catalog.jsonl"
+],
+"edits": 2,
+"oh": "c4264a292a544aac05c2",
+"answer": "OK: \"type\": \"audio\", \"source\": \"archive.org\" / \"type\": \"book\", \"source\": \"gutenberg\" / \"type\":...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "economics-mechanism-check#1",
+"kind": "law",
+"cmd": "grep -n -i 'cost\\|budget\\|price\\|fee\\|token' tv-lens/progress.txt | cut -c1-160",
+"paths": [
+"tv-lens/progress.txt"
+],
+"edits": 2,
+"oh": "fd7f3ac82d82b5d1e76a",
+"answer": "OK: 6:2026-10-09 P1 built offline (same session): store, 54 cited features (deletion + window-...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-old-decision-ids#1",
+"kind": "law",
+"cmd": "grep -oh 'D[0-9][0-9]*' tv-lab/errata.md | sort -u | awk '{n=substr($0,2)+0; if(n>=69&&n<=129) c++} END{print c+0\" cited ids in the old D69-D129 range\"}'",
+"paths": [
+"tv-lab/errata.md"
+],
+"edits": 2,
+"oh": "5d788d0726296c40206b",
+"answer": "OK: 0 cited ids in the old D69-D129 range",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-rerun-check#1",
+"kind": "law",
+"cmd": "grep -v '^$' tv-lab/errata.md | sort | uniq -cd | sort -rn | head -10",
+"paths": [
+"tv-lab/errata.md"
+],
+"edits": 2,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-single-removal-cage#2",
+"kind": "law",
+"cmd": "grep -o '\"[a-z_]*\":' data/bus/score_report_latest.json | sort -u",
+"paths": [
+"data/bus/score_report_latest.json"
+],
+"edits": 2,
+"oh": "3c4ac3b7d499329e8981",
+"answer": "OK: \"alpha\": / \"days\": / \"deflated_psr\": / \"detectable\": / \"horizon\": / \"mean_excess\": / \"min_...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "harvest-promotion-unpaid-bill#2",
+"kind": "law",
+"cmd": "grep -ci 'catalog' tv-ledger/progress.txt",
+"paths": [
+"tv-ledger/progress.txt"
+],
+"edits": 2,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lawful-route-tradeoffs#2",
+"kind": "law",
+"cmd": "grep -o \"M[0-9]\\+\" tv-lens/progress.txt | sort | uniq -c",
+"paths": [
+"tv-lens/progress.txt"
+],
+"edits": 2,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "ledger-missing-environment#1",
+"kind": "law",
+"cmd": "grep -E '[0-9a-f]{8}, [0-9]{2}-[0-9]{2}' brain/ideas/2026-10-31_axis-ledger.md | grep -viE 'sonnet|opus|haiku|machine' | cut -c1-90",
+"paths": [
+"brain/ideas/2026-10-31_axis-ledger.md"
+],
+"edits": 2,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lineage-pin-check#1",
+"kind": "law",
+"cmd": "grep '^- E' tv-lens/errata.md | grep -vcE '^- E[0-9]+ \\[[A-Z_]+\\]'",
+"paths": [
+"tv-lens/errata.md"
+],
+"edits": 2,
+"oh": "1889cb3d62950886099e",
+"answer": "OK: 2",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "pine-lookahead-on-hunt#1",
+"kind": "law",
+"cmd": "grep -rnE \"request\\.security|lookahead\" tv-screener/indicators tv-screener/experiment_pynecore | head -40",
+"paths": [
+"tv-screener/experiment_pynecore",
+"tv-screener/indicators"
+],
+"edits": 2,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "promotion-versus-owed-test#1",
+"kind": "law",
+"cmd": "grep -o 'D[0-9][0-9]*' tv-guard/progress.txt | tail -3; grep -ci 'owed\\|cannot tell' brain/ideas/2026-11-01_what-caused-the-mess.md",
+"paths": [
+"brain/ideas/2026-11-01_what-caused-the-mess.md",
+"tv-guard/progress.txt"
+],
+"edits": 2,
+"oh": "be243f1e48c99d7122ab",
+"answer": "OK: D67 / D69 / D191 / 3",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "threshold-probe-depth-check#1",
+"kind": "law",
+"cmd": "grep -n -i -o -E '.{0,40}(threshold|depth|probe).{0,40}' tv-lens/progress.txt | head -n 15",
+"paths": [
+"tv-lens/progress.txt"
+],
+"edits": 2,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "anchor-count-crucible#2",
+"kind": "law",
+"cmd": "head -3 tv-shapes/progress.txt",
+"paths": [
+"tv-shapes/progress.txt"
+],
+"edits": 1,
+"oh": "2e9b45aa789df82c97c7",
+"answer": "OK: 2026-10-07 (writer: opus-2 = Opus 5.5 session autotrade-83) tv-shapes started (EXPERIMENT)...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "brain/ideas/2026-11-01_primordial-soup/soup2/live/answer_1.md:23",
+"kind": "law",
+"cmd": "grep -i \"market-fire\" AGENT_WAVES.md | wc -l",
+"paths": [
+"AGENT_WAVES.md"
+],
+"edits": 1,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "brain/ideas/2026-11-01_primordial-soup/soup2/live/answer_1.md:45",
+"kind": "law",
+"cmd": "grep -i \"synonym\" .claude/skills/librarian/find.py | wc -l",
+"paths": [
+".claude/skills/librarian/find.py"
+],
+"edits": 1,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "btw-fork-size-warning#1",
+"kind": "law",
+"cmd": "grep -n -i -E \"btw|215k|219,478|token\" brain/ideas/2026-10-27_how-ideas-reproduce.md",
+"paths": [
+"brain/ideas/2026-10-27_how-ideas-reproduce.md"
+],
+"edits": 1,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "chain-ingredient-credit#2",
+"kind": "law",
+"cmd": "grep -c -i -E 'killed|kept' shared/fascination.chain.jsonl",
+"paths": [
+"shared/fascination.chain.jsonl"
+],
+"edits": 1,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "claim-from-two-seats#1",
+"kind": "law",
+"cmd": "head -n 1 brain/ideas/2026-11-01_token-board.md",
+"paths": [
+"brain/ideas/2026-11-01_token-board.md"
+],
+"edits": 1,
+"oh": "b92d8b7850f35b2000b4",
+"answer": "OK: # Token board (Max, 2026-11-01): every session on this PC reads and updates this",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "errata-offset-ledger#1",
+"kind": "law",
+"cmd": "grep -c -w 'E[0-9][0-9]*' brain/ideas/2026-10-31_open-tasks.md",
+"paths": [
+"brain/ideas/2026-10-31_open-tasks.md"
+],
+"edits": 1,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "fascination-graveyard#1",
+"kind": "law",
+"cmd": "grep -n \"DROP\" shared/fascination.chain.jsonl | cut -c1-600",
+"paths": [
+"shared/fascination.chain.jsonl"
+],
+"edits": 1,
+"oh": "e93ee00dfab4d4708e0f",
+"answer": "OK: 55:{\"body\":{\"evidence\":\"ingested in error from a BINARY file (zip) before the binary-skip ...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "forced-memory-overlap#1",
+"kind": "law",
+"cmd": "grep -c 'IDEA' plans/CONTEXT_TECHNIQUES.md",
+"paths": [
+"plans/CONTEXT_TECHNIQUES.md"
+],
+"edits": 1,
+"oh": "19d915699b4357791801",
+"answer": "OK: 6",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "handoff-pack#2",
+"kind": "law",
+"cmd": "grep -ril \"<topic>\" plans/dreamy-rubin",
+"paths": [
+"plans/dreamy-rubin"
+],
+"edits": 1,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "lean-claim-crucible#1",
+"kind": "law",
+"cmd": "awk '/[0-9]k/{print (/measured/?\"measured\":\"UNMEASURED\"),substr($0,1,50)}' brain/savings/savings.md; grep -o '[0-9]* of [0-9]*' tv-lab/errata.md | sort | uniq -c",
+"paths": [
+"brain/savings/savings.md",
+"tv-lab/errata.md"
+],
+"edits": 1,
+"oh": "432ad80a3a65ef3f7088",
+"answer": "OK: UNMEASURED - 2026-10-31 (0219dacf) Fable 5.1 costs 2.5x Opus / measured - 2026-10-31 (0219...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "ledger-health-two-eyes#1",
+"kind": "law",
+"cmd": "grep -c 'tv-ledger' brain/savings/savings.md",
+"paths": [
+"brain/savings/savings.md"
+],
+"edits": 1,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "mess-witness-removal#1",
+"kind": "law",
+"cmd": "grep -o -i -E 'reboot|PID [0-9]+|owed|stop line|cleanup|cannot tell' brain/ideas/2026-11-01_what-caused-the-mess.md | sort | uniq -c | sort -rn",
+"paths": [
+"brain/ideas/2026-11-01_what-caused-the-mess.md"
+],
+"edits": 1,
+"oh": "22926b6f6b65fd0b6946",
+"answer": "OK: 1 stop line / 1 reboot / 1 pid 5932 / 1 pid 444 / 1 pid 2628 / 1 owed / 1 cleanup / 1 PID ...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "method-birth-parable#1",
+"kind": "law",
+"cmd": "grep -n -i -E 'method|kind|mutat' brain/ideas/2026-10-27_how-ideas-reproduce.md",
+"paths": [
+"brain/ideas/2026-10-27_how-ideas-reproduce.md"
+],
+"edits": 1,
+"oh": "c8a35d0d05f3c479de91",
+"answer": "OK: 17:Where it comes from: Max, 2026-10-13 (\"skills and plans can have sex and reproduce\") an...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "pine-repaint-barstate-grep#1",
+"kind": "law",
+"cmd": "grep -rnEi \"barstate|varip|realtime\" tv-screener/indicators | head -40",
+"paths": [
+"tv-screener/indicators"
+],
+"edits": 1,
+"oh": "66f3f5f05eca987a4bc1",
+"answer": "OK: tv-screener/indicators/adaptivemodernrsi.pine:377:if show_regime and barstate.islast / tv-...",
+"bred": false,
+"live_ok": null
+},
+{
+"id": "progress-mark-reinforcement-count#1",
+"kind": "law",
+"cmd": "grep -o 'D[0-9][0-9]*' tv-forge/progress.txt | sort | uniq -c | sort -n | head -10",
+"paths": [
+"tv-forge/progress.txt"
+],
+"edits": 1,
+"oh": "3c1c177b0672729ce8c5",
+"answer": "OK: 1 D106 / 1 D107 / 1 D109 / 1 D110 / 1 D112 / 1 D113 / 1 D114 / 1 D115 / 1 D116 / 1 D117",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "promoted-survivor-tax#2",
+"kind": "law",
+"cmd": "grep -c -i -E \"mutat|surviv\" tv-desk/progress.txt",
+"paths": [
+"tv-desk/progress.txt"
+],
+"edits": 1,
+"oh": "cd0559b456d2c0457181",
+"answer": "OK: 0",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "reverse-the-idea-rows#1",
+"kind": "law",
+"cmd": "grep -n 'IDEA' plans/CONTEXT_TECHNIQUES.md | cut -c1-120",
+"paths": [
+"plans/CONTEXT_TECHNIQUES.md"
+],
+"edits": 1,
+"oh": "13115b1ad313726d914e",
+"answer": "OK: 8:- IDEA: not adopted, with the reason or the hazard. / 25:| Gist harvest: merge the gists...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "rot-watch-runbook-from-classes#2",
+"kind": "law",
+"cmd": "head -n 30 tools/rot_watch.py",
+"paths": [
+"tools/rot_watch.py"
+],
+"edits": 1,
+"oh": "d1fb1194025d9e03235c",
+"answer": "OK: \"\"\"Is a saved screen's edge still alive? A live rot alarm over the forward record, safe to...",
+"bred": false,
+"live_ok": true
+},
+{
+"id": "shapes-planted-feedback#4",
+"kind": "law",
+"cmd": "grep -n -i 'expect' tv-shapes/tests.json | head -20",
+"paths": [
+"tv-shapes/tests.json"
+],
+"edits": 1,
+"oh": "de934ec2e0ec817236bd",
+"answer": "EMPTY: ",
+"bred": false,
+"live_ok": true
+}
+],
+"native": {
+".claude/agents/lean-reader.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+".claude/agents/lean-worker.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_headings": 3
+},
+".claude/agents/numbers-auditor.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+".claude/settings.json": {
+"no_byte_order_mark": 26,
+"utf8": 26,
+"no_conflict_markers": 26,
+"parses": 26,
+"keeps_its_keys": 10,
+"keeps_its_lines": 10
+},
+".claude/skills/librarian/SKILL.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_headings": 4
+},
+".claude/skills/librarian/find.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+".github/workflows/check.yml": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6
+},
+"AGENTS.md": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"keeps_its_lines": 9,
+"keeps_its_headings": 7
+},
+"AGENT_WAVES.md": {
+"no_byte_order_mark": 20,
+"utf8": 20,
+"no_conflict_markers": 20,
+"keeps_its_lines": 19,
+"keeps_its_headings": 19
+},
+"ARCHITECTURE.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_lines": 4,
+"keeps_its_headings": 4
+},
+"CLAUDE.md": {
+"no_byte_order_mark": 52,
+"utf8": 52,
+"no_conflict_markers": 52,
+"keeps_its_headings": 4
+},
+"CLAUDE_COMPONENTS.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_lines": 4,
+"keeps_its_headings": 4
+},
+"DECISIONS.md": {
+"no_byte_order_mark": 70,
+"utf8": 70,
+"no_conflict_markers": 70,
+"keeps_its_lines": 69,
+"keeps_its_headings": 69
+},
+"FIRST_REAL_RUN.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"HOW_TO_USE_THE_SCREENER.md": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_lines": 5,
+"keeps_its_headings": 5
+},
+"LIVE_DATA_STATUS.md": {
+"no_byte_order_mark": 11,
+"utf8": 11,
+"no_conflict_markers": 11,
+"keeps_its_lines": 10,
+"keeps_its_headings": 5
+},
+"LIVE_PATHS.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"MASTERFILE.md": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6,
+"keeps_its_headings": 6
+},
+"MAX_ONLY_2026-10-11.md": {
+"no_byte_order_mark": 20,
+"utf8": 20,
+"no_conflict_markers": 20,
+"keeps_its_lines": 19,
+"keeps_its_headings": 19
+},
+"MAX_PROMPTS_2026-10-11.md": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_lines": 5,
+"keeps_its_headings": 5
+},
+"MAX_PROMPTS_2026-10-12.md": {
+"no_byte_order_mark": 19,
+"utf8": 19,
+"no_conflict_markers": 19,
+"keeps_its_headings": 18,
+"keeps_its_lines": 17
+},
+"MAX_PROMPTS_2026-10-15.md": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_headings": 5
+},
+"MAX_PROMPTS_2026-10-17_pc-plan-ready.md": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"keeps_its_lines": 15,
+"keeps_its_headings": 15
+},
+"MAX_PROMPTS_2026-10-19_free-live-prices.md": {
+"no_byte_order_mark": 11,
+"utf8": 11,
+"no_conflict_markers": 11,
+"keeps_its_headings": 10,
+"keeps_its_lines": 9
+},
+"MAX_PROMPTS_2026-10-21_free-data-toolkit.md": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"keeps_its_lines": 7,
+"keeps_its_headings": 7
+},
+"MAX_PROMPTS_2026-10-23.md": {
+"no_byte_order_mark": 22,
+"utf8": 22,
+"no_conflict_markers": 22,
+"keeps_its_lines": 21,
+"keeps_its_headings": 21
+},
+"MAX_PROMPTS_2026-10-24.md": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_lines": 5,
+"keeps_its_headings": 5
+},
+"MISSED_WAYS_2026-10-11.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_lines": 4,
+"keeps_its_headings": 4
+},
+"OPEN_TASKS_LEDGER_2026-10-09.md": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"keeps_its_lines": 9,
+"keeps_its_headings": 9
+},
+"PLAN.md": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"keeps_its_lines": 15,
+"keeps_its_headings": 15
+},
+"PLANS_IN_USE.md": {
+"no_byte_order_mark": 22,
+"utf8": 22,
+"no_conflict_markers": 22,
+"keeps_its_lines": 21,
+"keeps_its_headings": 19
+},
+"README.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"SESSIONS_2026-10-11.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"SESSION_LEDGER_2026-10-11_build-advanced-stock-screener.md": {
+"no_byte_order_mark": 13,
+"utf8": 13,
+"no_conflict_markers": 13,
+"keeps_its_lines": 12,
+"keeps_its_headings": 12
+},
+"SESSION_LEDGER_2026-10-11_fast-pipeline.md": {
+"no_byte_order_mark": 11,
+"utf8": 11,
+"no_conflict_markers": 11,
+"keeps_its_lines": 10,
+"keeps_its_headings": 10
+},
+"SESSION_LEDGER_2026-10-12_max-a1.md": {
+"no_byte_order_mark": 12,
+"utf8": 12,
+"no_conflict_markers": 12,
+"keeps_its_lines": 11,
+"keeps_its_headings": 11
+},
+"SIGNUP_LIST_2026-10-20.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"STATE_PACKET.md": {
+"no_byte_order_mark": 12,
+"utf8": 12,
+"no_conflict_markers": 12,
+"keeps_its_lines": 11,
+"keeps_its_headings": 11
+},
+"THE_INVARIANTS.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"VERSIONS.json": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3,
+"keeps_its_keys": 3
+},
+"VERSIONS.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3
+},
+"WORKSTATION.json": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4,
+"keeps_its_keys": 4
+},
+"brain/CLAUDE.md": {
+"no_byte_order_mark": 21,
+"utf8": 21,
+"no_conflict_markers": 21,
+"keeps_its_headings": 20,
+"keeps_its_lines": 3
+},
+"brain/CONTEXT.md": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"keeps_its_headings": 15,
+"keeps_its_lines": 8
+},
+"brain/_lineage.md": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"keeps_its_headings": 7
+},
+"brain/_me/DECISIONS.md": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"keeps_its_lines": 7,
+"keeps_its_headings": 7
+},
+"brain/_me/autotrade-now.md": {
+"utf8": 14,
+"no_conflict_markers": 14,
+"keeps_its_lines": 13,
+"keeps_its_headings": 13
+},
+"brain/_me/autotrade.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/_me/global-CLAUDE.md": {
+"no_byte_order_mark": 23,
+"utf8": 23,
+"no_conflict_markers": 23
+},
+"brain/_me/mods/max-buttons/store.json": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"parses": 7,
+"keeps_its_lines": 6,
+"keeps_its_keys": 6
+},
+"brain/_me/projects/tv-core-CLAUDE.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4
+},
+"brain/_me/root-CLAUDE.md": {
+"no_byte_order_mark": 13,
+"utf8": 13,
+"no_conflict_markers": 13
+},
+"brain/_sleep/manifest.tsv": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"rows_match_header": 4,
+"no_duplicate_rows": 4,
+"never_empty:# path": 4,
+"unique:# path": 4,
+"never_empty:tier": 4,
+"never_empty:sha12": 4,
+"never_empty:bytes": 4,
+"always_a_number:bytes": 4,
+"never_negative:bytes": 4,
+"never_empty:modified": 4,
+"keeps_its_lines": 3,
+"never_doubles": 3,
+"header_stable": 3,
+"vocabulary:tier": 3
+},
+"brain/_sleep/roots.tsv": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"rows_match_header": 4,
+"no_duplicate_rows": 4,
+"never_loses_a_line": 3,
+"append_only": 3,
+"header_stable": 3
+},
+"brain/_sleep/sources.txt": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3
+},
+"brain/_the-move/move-log.md": {
+"no_byte_order_mark": 15,
+"utf8": 15,
+"no_conflict_markers": 15,
+"keeps_its_headings": 14,
+"keeps_its_lines": 5
+},
+"brain/copy_handoff.ps1": {
+"utf8": 9,
+"no_conflict_markers": 9,
+"keeps_its_lines": 6
+},
+"brain/ideas/2026-10-27_token-economy-from-videos.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/ideas/2026-10-29_token-cuts.md": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"keeps_its_lines": 15,
+"keeps_its_headings": 15
+},
+"brain/ideas/2026-10-31_axis-ledger.md": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"keeps_its_lines": 8,
+"keeps_its_headings": 8
+},
+"brain/ideas/2026-10-31_lean-protocol.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/ideas/2026-10-31_open-tasks.md": {
+"no_byte_order_mark": 13,
+"utf8": 13,
+"no_conflict_markers": 13,
+"keeps_its_lines": 12,
+"keeps_its_headings": 12
+},
+"brain/ideas/2026-10-31_usage-atlas.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/ideas/2026-11-01_primordial-soup/facts.json": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4,
+"keeps_its_keys": 4
+},
+"brain/ideas/2026-11-01_primordial-soup/forge2.py": {
+"no_byte_order_mark": 12,
+"utf8": 12,
+"no_conflict_markers": 12,
+"parses": 12,
+"keeps_its_lines": 11
+},
+"brain/ideas/2026-11-01_primordial-soup/ledger.jsonl": {
+"no_byte_order_mark": 15,
+"utf8": 15,
+"no_conflict_markers": 15,
+"every_line_parses": 15,
+"never_empty:wave": 15,
+"keeps_its_lines": 14,
+"never_doubles": 10,
+"never_loses_a_line": 14,
+"append_only": 14,
+"keeps_its_keys": 14
+},
+"brain/ideas/2026-11-01_primordial-soup/living.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"brain/ideas/2026-11-01_primordial-soup/raw_output.jsonl": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"every_line_parses": 10,
+"no_duplicate_rows": 10,
+"never_loses_a_line": 9,
+"append_only": 9,
+"keeps_its_keys": 9,
+"never_empty:cost": 6,
+"always_a_number:cost": 6,
+"never_negative:cost": 6,
+"never_empty:model": 6,
+"never_empty:prompt": 6,
+"never_empty:t": 6,
+"always_a_number:t": 6,
+"never_negative:t": 6,
+"ordered:t": 6,
+"never_empty:text": 6
+},
+"brain/ideas/2026-11-01_primordial-soup/shuffle.json": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_keys": 8
+},
+"brain/ideas/2026-11-01_primordial-soup/shuffle_log.jsonl": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"every_line_parses": 10,
+"no_duplicate_rows": 10,
+"never_loses_a_line": 9,
+"append_only": 9,
+"keeps_its_keys": 9
+},
+"brain/ideas/2026-11-01_remaining.md": {
+"no_byte_order_mark": 20,
+"utf8": 20,
+"no_conflict_markers": 20,
+"keeps_its_lines": 19,
+"keeps_its_headings": 19
+},
+"brain/ideas/2026-11-01_token-board.md": {
+"no_byte_order_mark": 27,
+"utf8": 27,
+"no_conflict_markers": 27,
+"keeps_its_lines": 26,
+"keeps_its_headings": 26
+},
+"brain/ideas/2026-11-02_long-session-best.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/ideas/2026-11-02_slop-mining/README.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/ideas/2026-11-02_slop-mining/ideas.jsonl": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"every_line_parses": 4,
+"no_duplicate_rows": 4,
+"never_empty:id": 4,
+"unique:id": 4,
+"never_empty:idea": 4,
+"unique:idea": 4,
+"never_empty:src": 4,
+"never_empty:from": 3,
+"keeps_its_lines": 3
+},
+"brain/ideas/INDEX.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/library/INDEX.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/library/fetch_texts.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"brain/library/lean-study/evidence/bench_queue.jsonl": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"every_line_parses": 4,
+"no_duplicate_rows": 4,
+"never_empty:config": 4,
+"never_empty:escaped": 4,
+"always_a_number:escaped": 4,
+"never_negative:escaped": 4,
+"ordered:escaped": 4,
+"never_empty:free_mb": 4,
+"always_a_number:free_mb": 4,
+"never_negative:free_mb": 4,
+"never_empty:ok": 4,
+"always_a_number:out": 4,
+"never_negative:out": 4,
+"always_a_number:read": 4,
+"never_negative:read": 4,
+"always_a_number:result_chars": 4,
+"never_negative:result_chars": 4,
+"never_empty:sec": 4,
+"always_a_number:sec": 4,
+"never_negative:sec": 4,
+"never_empty:task": 4,
+"always_a_number:think": 4,
+"never_negative:think": 4,
+"never_empty:trial": 4,
+"always_a_number:trial": 4,
+"never_negative:trial": 4,
+"never_empty:turns": 4,
+"always_a_number:turns": 4,
+"never_negative:turns": 4,
+"never_empty:usd": 4,
+"always_a_number:usd": 4,
+"never_negative:usd": 4,
+"always_a_number:write": 4,
+"never_negative:write": 4,
+"keeps_its_lines": 3,
+"never_loses_a_line": 3,
+"append_only": 3,
+"keeps_its_keys": 3,
+"vocabulary:escaped": 3,
+"vocabulary:ok": 3,
+"vocabulary:task": 3
+},
+"brain/library/lean-study/evidence/bench_real.jsonl": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"every_line_parses": 4,
+"no_duplicate_rows": 4,
+"never_empty:config": 4,
+"never_empty:ok": 4,
+"never_empty:sec": 4,
+"always_a_number:sec": 4,
+"never_negative:sec": 4,
+"never_empty:task": 4,
+"never_empty:trial": 4,
+"always_a_number:trial": 4,
+"never_negative:trial": 4,
+"ordered:trial": 4,
+"never_empty:turns": 4,
+"always_a_number:turns": 4,
+"never_negative:turns": 4,
+"never_empty:usd": 4,
+"always_a_number:usd": 4,
+"never_negative:usd": 4,
+"never_loses_a_line": 3,
+"append_only": 3,
+"keeps_its_keys": 3
+},
+"brain/library/lean-study/evidence/remaining_c.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"brain/library/lean-study/pipeline/bench.py": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_lines": 8
+},
+"brain/pulse.ps1": {
+"utf8": 10,
+"no_conflict_markers": 10,
+"keeps_its_lines": 9
+},
+"brain/pulse_brief.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"brain/sleep.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"brain/snapshot.ps1": {
+"utf8": 10,
+"no_conflict_markers": 10,
+"keeps_its_lines": 7
+},
+"briefs/1C_GT134.txt": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4
+},
+"briefs/_constitution.txt": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6
+},
+"check_all.bat": {
+"utf8": 8,
+"no_conflict_markers": 8
+},
+"check_all.sh": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6
+},
+"claude_components/memory/MEMORY.md": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"keeps_its_headings": 9
+},
+"claude_components/memory/plan-conventions.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"claude_components/memory/screener-fast-pipeline-2026-10-11.md": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6,
+"keeps_its_headings": 6
+},
+"claude_components/memory/skill-maestro.md": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6,
+"keeps_its_headings": 6
+},
+"data/forward/screen_picks.jsonl": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"every_line_parses": 4,
+"no_duplicate_rows": 4,
+"never_empty:as_of": 4,
+"ordered:as_of": 4,
+"never_empty:matches": 4,
+"always_a_number:matches": 4,
+"never_negative:matches": 4,
+"never_empty:picks": 4,
+"never_empty:recorded_utc": 4,
+"ordered:recorded_utc": 4,
+"never_empty:screen": 4,
+"never_empty:stored": 4,
+"always_a_number:stored": 4,
+"never_negative:stored": 4,
+"never_empty:where": 4,
+"never_loses_a_line": 3,
+"append_only": 3,
+"keeps_its_keys": 3
+},
+"data/forward/seals.chain.jsonl": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"every_line_parses": 10,
+"no_duplicate_rows": 10,
+"never_empty:body": 10,
+"never_empty:hash": 10,
+"never_empty:kind": 10,
+"never_empty:prev": 10,
+"never_empty:seq": 10,
+"always_a_number:seq": 10,
+"never_negative:seq": 10,
+"ordered:seq": 10,
+"never_empty:time_utc": 10,
+"ordered:time_utc": 10,
+"never_loses_a_line": 9,
+"append_only": 9,
+"keeps_its_keys": 9,
+"unique:body": 8,
+"unique:hash": 8,
+"unique:prev": 8,
+"unique:seq": 8,
+"keeps_its_lines": 7,
+"never_doubles": 7,
+"vocabulary:kind": 7
+},
+"data/logs/harvest-alphavantage.log": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"never_loses_a_line": 3,
+"append_only": 3
+},
+"data/logs/harvest-fred.log": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"never_loses_a_line": 3,
+"append_only": 3
+},
+"experiments/active_rsi_np_review.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"experiments/agent_harness.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/blind_test_conditional.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/build_library.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/calendar_facts.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/condition_pnl.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"experiments/entity_resolver.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/fast_indicators_verify.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"experiments/filter_trigger.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/forward_scorer.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/forward_tool_pass/score_forward.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/heavy_gate.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/loser_continuation.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/market_structure.py": {
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"experiments/nerve_center.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/r1_holdout_look.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"experiments/rsi2_control.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/settlement_truth_store.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/stock_scan.py": {
+"no_byte_order_mark": 12,
+"utf8": 12,
+"no_conflict_markers": 12,
+"parses": 12,
+"keeps_its_lines": 11
+},
+"experiments/test_binance_verify.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/test_calendar_facts.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/test_doctor.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/test_fast_indicators.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"experiments/test_market_structure.py": {
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/test_nightly.py": {
+"no_byte_order_mark": 32,
+"utf8": 32,
+"no_conflict_markers": 32,
+"parses": 32,
+"keeps_its_lines": 31
+},
+"experiments/test_nightly_seal.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"experiments/test_port_properties.py": {
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/test_stock_scan.py": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_lines": 8
+},
+"experiments/trend_book.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/trend_book_6.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/trend_following.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"experiments/trend_robustness.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"experiments/venue_crosscheck.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"factory/record/record.jsonl": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"every_line_parses": 10,
+"never_empty:kind": 9,
+"never_empty:time": 9,
+"ordered:time": 9,
+"never_loses_a_line": 9,
+"append_only": 9,
+"keeps_its_keys": 9,
+"keeps_its_lines": 5,
+"never_doubles": 4
+},
+"factory/record/sealed.json": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4
+},
+"living_prompts/README.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_headings": 4
+},
+"living_prompts/tools/nightly_seal.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"plans/INDEX.md": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"keeps_its_lines": 9,
+"keeps_its_headings": 9
+},
+"plans/MAX_QUOTES.json": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 3
+},
+"plans/PLAN_DOCS.md": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"keeps_its_lines": 15,
+"keeps_its_headings": 15
+},
+"plans/PLAN_MD_KERNEL.md": {
+"no_byte_order_mark": 19,
+"utf8": 19,
+"no_conflict_markers": 19,
+"keeps_its_lines": 15,
+"keeps_its_headings": 18
+},
+"plans/PLAN_VERSIONS.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"plans/PLANactive.md": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_lines": 5,
+"keeps_its_headings": 5
+},
+"plans/PLATFORM_SPEC_V9_2026-10-16.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"plans/RESEARCH_BRIEF_2026-11-04.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"plans/RULES_CARD.md": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8
+},
+"plans/SESSION_PLAN_2026-10-13_dreamy-rubin.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"plans/card_audit.py": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"parses": 10,
+"keeps_its_lines": 9
+},
+"plans/check.sh": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8
+},
+"plans/data_sources/ORDER_ROUTES_2026-11-04.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_lines": 4,
+"keeps_its_headings": 4
+},
+"plans/dreamy-rubin/INDEX.json": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3,
+"keeps_its_keys": 3
+},
+"plans/dreamy-rubin/INDEX.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"plans/outside_check.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"plans/phase_check.py": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_lines": 8
+},
+"plans/plan_proof.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"plans/plans_in_use.py": {
+"no_byte_order_mark": 12,
+"utf8": 12,
+"no_conflict_markers": 12,
+"parses": 12,
+"keeps_its_lines": 11
+},
+"plans/test_phase_check.py": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"plans/tests.json": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"parses": 16,
+"keeps_its_lines": 15,
+"keeps_its_keys": 15
+},
+"plans/tests/plants/plan_tools_2026_10_29.json": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"plans/tests/test_plans_in_use.py": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"parses": 10,
+"keeps_its_lines": 9
+},
+"plans/xa_cover.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4
+},
+"plugins/skill-maestro/.claude-plugin/plugin.json": {
+"no_byte_order_mark": 30,
+"utf8": 30,
+"no_conflict_markers": 30,
+"parses": 30,
+"keeps_its_keys": 29,
+"keeps_its_lines": 28
+},
+"plugins/skill-maestro/README.md": {
+"no_byte_order_mark": 29,
+"utf8": 29,
+"no_conflict_markers": 29,
+"keeps_its_lines": 28,
+"keeps_its_headings": 16
+},
+"plugins/skill-maestro/skills/skill-maestro/CHANGELOG.md": {
+"no_byte_order_mark": 26,
+"utf8": 26,
+"no_conflict_markers": 26,
+"keeps_its_lines": 25,
+"keeps_its_headings": 25
+},
+"plugins/skill-maestro/skills/skill-maestro/SHARING.md": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"keeps_its_lines": 7,
+"keeps_its_headings": 7
+},
+"plugins/skill-maestro/skills/skill-maestro/SKILL.md": {
+"no_byte_order_mark": 13,
+"utf8": 13,
+"no_conflict_markers": 13,
+"keeps_its_lines": 12,
+"keeps_its_headings": 7
+},
+"plugins/skill-maestro/skills/skill-maestro/cards/cards.jsonl": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"every_line_parses": 10,
+"no_duplicate_rows": 10,
+"never_empty:assumes": 10,
+"unique:assumes": 10,
+"never_empty:cost": 10,
+"never_empty:input": 10,
+"unique:input": 10,
+"never_empty:name": 10,
+"unique:name": 10,
+"never_empty:not_for": 10,
+"unique:not_for": 10,
+"never_empty:output": 10,
+"unique:output": 10,
+"unique:probe": 10,
+"never_empty:questions": 10,
+"never_empty:tool": 10,
+"unique:skill_sha": 9,
+"keeps_its_lines": 9,
+"never_doubles": 9,
+"keeps_its_keys": 9,
+"vocabulary:cost": 9,
+"vocabulary:tool": 9
+},
+"plugins/skill-maestro/skills/skill-maestro/cards/tested.jsonl": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"every_line_parses": 6,
+"no_duplicate_rows": 6,
+"never_empty:asks": 6,
+"unique:asks": 6,
+"never_empty:command": 6,
+"never_empty:does": 6,
+"unique:does": 6,
+"never_empty:name": 6,
+"unique:name": 6,
+"never_empty:not_asks": 6,
+"unique:not_asks": 6,
+"never_empty:overlaps": 6,
+"never_empty:result": 6,
+"unique:result": 6,
+"never_empty:side_effects": 6,
+"never_empty:subject": 6,
+"never_empty:verdict": 6,
+"keeps_its_lines": 5,
+"never_doubles": 5,
+"keeps_its_keys": 5,
+"vocabulary:verdict": 5
+},
+"plugins/skill-maestro/skills/skill-maestro/community.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"plugins/skill-maestro/skills/skill-maestro/concert.py": {
+"no_byte_order_mark": 15,
+"utf8": 15,
+"no_conflict_markers": 15,
+"parses": 15,
+"keeps_its_lines": 14
+},
+"plugins/skill-maestro/skills/skill-maestro/evals/scenarios.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"plugins/skill-maestro/skills/skill-maestro/hindsight.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"plugins/skill-maestro/skills/skill-maestro/index.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"plugins/skill-maestro/skills/skill-maestro/listing.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"plugins/skill-maestro/skills/skill-maestro/maestro.py": {
+"no_byte_order_mark": 18,
+"utf8": 18,
+"no_conflict_markers": 18,
+"parses": 18,
+"keeps_its_lines": 17
+},
+"plugins/skill-maestro/skills/skill-maestro/maestro_dials.md": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6,
+"keeps_its_headings": 6
+},
+"plugins/skill-maestro/skills/skill-maestro/meaning.py": {
+"no_byte_order_mark": 12,
+"utf8": 12,
+"no_conflict_markers": 12,
+"parses": 12,
+"keeps_its_lines": 11
+},
+"plugins/skill-maestro/skills/skill-maestro/modes.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"plugins/skill-maestro/skills/skill-maestro/personal.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"plugins/skill-maestro/skills/skill-maestro/phase.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"plugins/skill-maestro/skills/skill-maestro/references/leitner_checks.json": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4,
+"keeps_its_keys": 3
+},
+"plugins/skill-maestro/skills/skill-maestro/selfcheck/tour.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"reports/PHASE4_LAB_GAP_2026-10-29.md": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"keeps_its_lines": 7,
+"keeps_its_headings": 7
+},
+"shared/anchors.chain.jsonl": {
+"no_byte_order_mark": 13,
+"utf8": 13,
+"no_conflict_markers": 13,
+"every_line_parses": 13,
+"no_duplicate_rows": 13,
+"never_empty:body": 13,
+"never_empty:hash": 13,
+"never_empty:kind": 13,
+"never_empty:prev": 13,
+"never_empty:seq": 13,
+"always_a_number:seq": 13,
+"never_negative:seq": 13,
+"ordered:seq": 13,
+"never_empty:time_utc": 13,
+"ordered:time_utc": 13,
+"never_loses_a_line": 12,
+"append_only": 12,
+"keeps_its_keys": 12
+},
+"shared/bus.chain.jsonl": {
+"no_byte_order_mark": 20,
+"utf8": 20,
+"no_conflict_markers": 20,
+"every_line_parses": 20,
+"no_duplicate_rows": 20,
+"never_empty:body": 19,
+"never_empty:hash": 19,
+"never_empty:kind": 19,
+"never_empty:prev": 19,
+"never_empty:seq": 19,
+"always_a_number:seq": 19,
+"never_negative:seq": 19,
+"ordered:seq": 19,
+"never_empty:time_utc": 19,
+"ordered:time_utc": 19,
+"never_loses_a_line": 19,
+"append_only": 19,
+"keeps_its_keys": 19,
+"unique:hash": 18,
+"unique:prev": 18,
+"unique:seq": 18,
+"unique:time_utc": 18,
+"keeps_its_lines": 17,
+"never_doubles": 17,
+"vocabulary:kind": 17
+},
+"shared/layout_seals.chain.jsonl": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"every_line_parses": 6,
+"no_duplicate_rows": 6,
+"never_loses_a_line": 5,
+"append_only": 5,
+"keeps_its_keys": 5,
+"never_empty:body": 3,
+"never_empty:hash": 3,
+"never_empty:kind": 3,
+"never_empty:prev": 3,
+"never_empty:seq": 3,
+"always_a_number:seq": 3,
+"never_negative:seq": 3,
+"ordered:seq": 3,
+"never_empty:time_utc": 3,
+"ordered:time_utc": 3
+},
+"shared/packets.chain.jsonl": {
+"no_byte_order_mark": 14,
+"utf8": 14,
+"no_conflict_markers": 14,
+"every_line_parses": 14,
+"no_duplicate_rows": 14,
+"never_empty:body": 14,
+"unique:body": 14,
+"never_empty:hash": 14,
+"unique:hash": 14,
+"never_empty:kind": 14,
+"never_empty:prev": 14,
+"unique:prev": 14,
+"never_empty:seq": 14,
+"always_a_number:seq": 14,
+"unique:seq": 14,
+"never_negative:seq": 14,
+"ordered:seq": 14,
+"never_empty:time_utc": 14,
+"unique:time_utc": 14,
+"ordered:time_utc": 14,
+"keeps_its_lines": 13,
+"never_doubles": 13,
+"keeps_its_keys": 13,
+"vocabulary:kind": 3
+},
+"shared/readbacks.chain.jsonl": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"every_line_parses": 4,
+"no_duplicate_rows": 4,
+"never_empty:body": 4,
+"never_empty:hash": 4,
+"never_empty:kind": 4,
+"never_empty:prev": 4,
+"never_empty:seq": 4,
+"always_a_number:seq": 4,
+"never_negative:seq": 4,
+"ordered:seq": 4,
+"never_empty:time_utc": 4,
+"ordered:time_utc": 4,
+"never_loses_a_line": 3,
+"append_only": 3,
+"keeps_its_keys": 3
+},
+"shared/skill-maestro/ledger.jsonl": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"every_line_parses": 4,
+"no_duplicate_rows": 4,
+"never_empty:kind": 4,
+"never_empty:t": 4,
+"always_a_number:t": 4,
+"never_negative:t": 4,
+"never_loses_a_line": 3,
+"append_only": 3,
+"keeps_its_keys": 3
+},
+"shared/writer.chain.jsonl": {
+"no_byte_order_mark": 41,
+"utf8": 41,
+"no_conflict_markers": 41,
+"every_line_parses": 41,
+"no_duplicate_rows": 41,
+"never_empty:body": 41,
+"unique:body": 41,
+"never_empty:hash": 41,
+"unique:hash": 41,
+"never_empty:kind": 41,
+"never_empty:prev": 41,
+"unique:prev": 41,
+"never_empty:seq": 41,
+"always_a_number:seq": 41,
+"unique:seq": 41,
+"never_negative:seq": 41,
+"ordered:seq": 41,
+"never_empty:time_utc": 41,
+"unique:time_utc": 41,
+"ordered:time_utc": 41,
+"keeps_its_lines": 40,
+"never_doubles": 32,
+"never_loses_a_line": 40,
+"append_only": 40,
+"keeps_its_keys": 40,
+"vocabulary:kind": 32
+},
+"skill-library/lineage-ledger/LINEAGE.jsonl": {
+"no_byte_order_mark": 16,
+"utf8": 16,
+"no_conflict_markers": 16,
+"every_line_parses": 16,
+"no_duplicate_rows": 16,
+"never_empty:chooser": 16,
+"never_empty:date": 16,
+"ordered:date": 16,
+"never_empty:operator": 16,
+"never_empty:parents": 16,
+"ordered:prompt_date": 16,
+"never_empty:skill": 16,
+"unique:skill": 16,
+"keeps_its_lines": 15,
+"never_doubles": 15,
+"never_loses_a_line": 15,
+"append_only": 15,
+"keeps_its_keys": 15,
+"vocabulary:chooser": 15
+},
+"skills-extras/pack_tiers.json": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3,
+"keeps_its_keys": 3
+},
+"skills-extras/skill-maestro-history/BRAINSTORMS_CHECKLIST_2026-10-26.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"skills-extras/skill-maestro-history/OPEN_STEPS_2f93a15a_2026-10-28.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"tools/doctor.py": {
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tools/hooks/after_compact.py": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"tools/hooks/required_context_pointer.py": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"parses": 7,
+"keeps_its_lines": 6
+},
+"tools/hooks/test_required_context_pointer.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tools/landing_guard.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tools/launch_wave.py": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"tools/mutants_fast.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tools/nightly.py": {
+"utf8": 30,
+"no_conflict_markers": 30,
+"parses": 30,
+"keeps_its_lines": 29
+},
+"tools/plant.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"tools/precheck.py": {
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tools/schedule_nightly.ps1": {
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_lines": 5
+},
+"tools/score_report.py": {
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tools/status.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tools/test_wave_tools.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tools/tests.json": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_lines": 8,
+"keeps_its_keys": 8
+},
+"tools/wave.py": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"tv-desk/CLAUDE.md": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7
+},
+"tv-desk/README.md": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"keeps_its_lines": 3,
+"keeps_its_headings": 3
+},
+"tv-desk/desk/__main__.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tv-desk/desk/engine.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tv-desk/desk/fan_test.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tv-desk/tests/test_desk.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tv-exec/UNVERIFIED.md": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"keeps_its_headings": 4
+},
+"tv-exec/errata.md": {
+"no_byte_order_mark": 13,
+"utf8": 13,
+"no_conflict_markers": 13,
+"keeps_its_headings": 12,
+"keeps_its_lines": 10
+},
+"tv-exec/exec.toml": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_keys": 4
+},
+"tv-exec/exec/__main__.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tv-exec/exec/brokers.py": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_lines": 8
+},
+"tv-exec/exec/controls.py": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"parses": 7,
+"keeps_its_lines": 6
+},
+"tv-exec/exec/engine.py": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10,
+"parses": 10,
+"keeps_its_lines": 9
+},
+"tv-exec/exec/limits.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tv-exec/exec/orders.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tv-exec/exec/plans.py": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"parses": 6,
+"keeps_its_lines": 5
+},
+"tv-exec/exec/runner.py": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"tv-exec/limits.toml": {
+"no_byte_order_mark": 9,
+"utf8": 9,
+"no_conflict_markers": 9,
+"parses": 9,
+"keeps_its_keys": 5,
+"keeps_its_lines": 7
+},
+"tv-exec/progress.txt": {
+"no_byte_order_mark": 6,
+"utf8": 6,
+"no_conflict_markers": 6,
+"keeps_its_lines": 4
+},
+"tv-exec/tests.json": {
+"no_byte_order_mark": 23,
+"utf8": 23,
+"no_conflict_markers": 23,
+"parses": 23,
+"keeps_its_lines": 22,
+"keeps_its_keys": 22
+},
+"tv-exec/tests/test_exec.py": {
+"no_byte_order_mark": 18,
+"utf8": 18,
+"no_conflict_markers": 18,
+"parses": 18,
+"keeps_its_lines": 17
+},
+"tv-exec/tests/test_runner.py": {
+"no_byte_order_mark": 8,
+"utf8": 8,
+"no_conflict_markers": 8,
+"parses": 8,
+"keeps_its_lines": 7
+},
+"tv-forge/CLAUDE.md": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10
+},
+"tv-forge/errata.md": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"keeps_its_lines": 6,
+"keeps_its_headings": 6
+},
+"tv-forge/forge/proposals.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tv-forge/tests.json": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3,
+"keeps_its_keys": 3
+},
+"tv-forge/tests/conftest.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tv-lens/CLAUDE.md": {
+"no_byte_order_mark": 10,
+"utf8": 10,
+"no_conflict_markers": 10
+},
+"tv-lens/lens.toml": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4,
+"keeps_its_keys": 4
+},
+"tv-lens/lens/__main__.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"tv-lens/lens/api.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tv-lens/lens/runner.py": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3
+},
+"tv-lens/lens/sources/public_ccxt.py": {
+"no_byte_order_mark": 5,
+"utf8": 5,
+"no_conflict_markers": 5,
+"parses": 5,
+"keeps_its_lines": 4
+},
+"tv-lens/pyproject.toml": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3,
+"keeps_its_keys": 3
+},
+"tv-lens/sources.toml": {
+"no_byte_order_mark": 4,
+"utf8": 4,
+"no_conflict_markers": 4,
+"parses": 4,
+"keeps_its_lines": 3,
+"keeps_its_keys": 3
+},
+"tv-lens/tests.json": {
+"no_byte_order_mark": 7,
+"utf8": 7,
+"no_conflict_markers": 7,
+"parses": 7,
+"keeps_its_lines": 6,
+"keeps_its_keys": 6
+}
+},
+"families": {
+"*/CLAUDE.md": {
+"members": 5,
+"laws": {
+"no_byte_order_mark": 5
+}
+},
+"*/README.md": {
+"members": 5,
+"laws": {
+"no_byte_order_mark": 5,
+"keeps_its_headings": 5
+}
+},
+"brain/ideas/*.md": {
+"members": 10,
+"laws": {
+"no_byte_order_mark": 10,
+"keeps_its_lines": 10,
+"keeps_its_headings": 10
+}
+},
+"experiments/*.py": {
+"members": 32,
+"laws": {
+"no_byte_order_mark": 29,
+"parses": 32,
+"keeps_its_lines": 32
+}
+},
+"plans/*.md": {
+"members": 9,
+"laws": {
+"no_byte_order_mark": 9
+}
+},
+"plans/*.py": {
+"members": 7,
+"laws": {
+"no_byte_order_mark": 7,
+"parses": 7
+}
+},
+"*/tests.json": {
+"members": 5,
+"laws": {
+"no_byte_order_mark": 5,
+"parses": 5,
+"keeps_its_lines": 5,
+"keeps_its_keys": 5
+}
+},
+"plugins/skill-maestro/skills/skill-maestro/*.py": {
+"members": 10,
+"laws": {
+"no_byte_order_mark": 10,
+"parses": 10,
+"keeps_its_lines": 10
+}
+},
+"shared/*.chain.jsonl": {
+"members": 6,
+"laws": {
+"no_byte_order_mark": 6,
+"every_line_parses": 6,
+"no_duplicate_rows": 6,
+"never_empty:body": 6,
+"never_empty:hash": 6,
+"never_empty:kind": 6,
+"never_empty:prev": 6,
+"never_empty:seq": 6,
+"always_a_number:seq": 6,
+"never_negative:seq": 6,
+"ordered:seq": 6,
+"never_empty:time_utc": 6,
+"ordered:time_utc": 6,
+"keeps_its_keys": 6
+}
+},
+"tools/*.py": {
+"members": 11,
+"laws": {
+"parses": 11,
+"keeps_its_lines": 11
+}
+},
+"tv-exec/exec/*.py": {
+"members": 8,
+"laws": {
+"no_byte_order_mark": 8,
+"parses": 8,
+"keeps_its_lines": 8
+}
+}
+}
+}

@@ -1,0 +1,13 @@
+{
+ "UserPromptSubmit": [
+  {
+   "hooks": [
+    {
+     "type": "command",
+     "command": "python -S -B C:/Users/Max/.claude/hooks/handoff_watch.py",
+     "timeout": 30
+    }
+   ]
+  }
+ ]
+}

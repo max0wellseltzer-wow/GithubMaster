@@ -202,10 +202,8 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 12, 2, 3 | `budget.bill` | built 2026-11-24. Cards 2 (`ledger.hookcost`) and 3 (`ledger.turns`) are folded into it: one transcript reader, not three. Dollars only from prices given: prices fitted from the bench rows were off by up to 28% on sonnet rows, so card 12's floor ("within 1% of `cost_list_usd`") is not met and is replaced by "token sums equal the transcript's" |
 | 52 | `memory.indra` | built 2026-11-24; 11 planted faults fail, the indra page's example passes; on real data it found one line of `TESTS.md` out of form (put right) |
 | 20 | `cache.lint` | built 2026-11-24; a clock is named, a build-once hook is not. On this repo no start hook changes within a second; RTK's start line is a slow counter, so the lint also compares with its last run. The card's floor ("names the RTK line") is met only by that second comparison |
-
 | 86 | `benchGHM.py --exam <repo> --questions <sheet> --keep` | built 2026-11-24 as a bench command, not a piece: grades live only here. A question's reference is `<id>.reference.patch` beside its sheet (the sheet's text and label do not change). On the wide task: KEEP OK, 11 seconds, no session (untouched: WRONG; with the reference: RIGHT). The reference came from one bare sonnet run (RIGHT, $0.33; its row is in `usage.txt` under the label `wide-exam.toml reference-run`, a set of its own). It caught a real case the same hour: an edit beside `rent()` made the reference stop applying. Not kept yet: references for `wide-resume`, `rent-csv` and the three long-task questions (those need C:/Autotrade.3) |
 | 74 | `packet.handbrief` | built 2026-11-24. It goes on top of `packet.state` (refuses without it) and adds one settings value; `packet.state`'s script writes the six-part layout, 1,470 bytes at most. A first build that swapped the hook was refused by the bench ("drops") and redone. No bench row: its floor and kill test need the resume task, three runs a side |
-
 | 34 | `index.count` | built 2026-11-24. `real` counts by one small call a file (good to about 5 tokens). The card's kill test fired on the estimate: fitted on 40 random files of this repo, each left out in turn, worst miss 30.45%, median 3.08% (haiku). So `estimate` refuses here and only `real` counts. 1.87 to 3.23 bytes a token, median 2.445 |
 | 14 | `budget.cap` | built 2026-11-24; spoke once over its limit and never under in 2 live headless haiku sessions and at 4 of 4 replayed real Stops; the line costs the model nothing (34,724 vs 34,725 tokens). Reads the transcript through bill.py (helpers once, a /compact's call when the running total holds it), not budget.meter's file. Fixed after a checker: no crash without bill.py, nan limits refused, `--limit` alone warns it speaks only after a run ends |
 | 21 | `cache.probe` | built 2026-11-24; read, written and fresh input equal the row's on 3 of 3 real bench rows; six helpers started within 4 s read 0% of their start (381,245 tokens written). Request 1 now from bill.read, one reader shared with ledger.warm |
@@ -220,7 +218,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 89 | `lift.decider` | built 2026-11-24; 193 bytes a prompt; on 7 real transcripts 5 sessions that edited without a falsifier would be sent back once. Fixed: caches and ignored files are no change; backticked, bullet and bold falsifier forms read |
 | 88 | `lift.changed` | built 2026-11-24; brain skill-library copy: one test a changed module, median 0.7 s against 24.8 s for all 21. Fixed: commits not yet pushed and `from pkg import mod` are seen |
 | 50 | `recall.sugram` | built 2026-11-24; experiment 04's gain did not appear on real notes: right passage first 26 vs 24 plain (72 questions), 27 vs 26 (36 free); in context 28 vs 28 and 26 vs 28 |
-| 44 | `recall.focus` | built 2026-11-24; 28/36 vs 31/36 for the whole 79k-token memory (brain handoffs, sonnet judge): kill test met; contexts 1,086 to 1,206 tokens. Fixed: thread-safe, subfolder cwd, BOM and bad input exit 0 |
+| 44 | `recall.focus` | built 2026-11-24; 28/36 vs 31/36 for the whole 79k-token memory (brain handoffs, sonnet judge): 3 below, so the kill test FIRES (it dies at 2 or more below; "kill test met" here before 2026-11-28 was wrong, see ticket 33); contexts 1,086 to 1,206 tokens. Fixed: thread-safe, subfolder cwd, BOM and bad input exit 0 |
 | 46 | `recall.situate` | built 2026-11-24; 16 misses vs 19 bare on 72 blind questions; 5 one-way, not separable; on today's loadout/ 15 bare, 11 situated |
 | 45 | `recall.edges` | not built: experiment 03 found no support for the best passage at both ends |
 | 35 | `index.hash` | built 2026-11-24; its list equals `git diff --name-status` on brain and this repo; 0.16 s a check. Fixed: symlinks as links, the record never lists itself, root-anchored. Python only |
@@ -453,12 +451,12 @@ is copied into this repo; a card names the file.
 
 | Card | Piece | Its selftest shows | Not shown |
 |---|---|---|---|
-| 002 | `kits/memory/memory.changelog` | `asof` right on 20 of 20 dated questions on a generated history and 4 of 4 with times of day; 12 hand-broken files each named by `check`; 180 of 180 lines from three writers | the card's floor as worded (questions about `TESTS.md`: it was not converted); atomic writes; Windows |
+| 002 | `kits/remember/memory/memory.changelog` | `asof` right on 20 of 20 dated questions on a generated history and 4 of 4 with times of day; 12 hand-broken files each named by `check`; 180 of 180 lines from three writers | the card's floor as worded (questions about `TESTS.md`: it was not converted); atomic writes; Windows |
 | 001 | `ledger.run` (not merged 2026-11-25: ledger.record is the ledger) | 200 of 200 runs from two writers on one arm; 15 refusals, each by its own reason; a row never twice | the card's kill test (does a session answer "which run decided X" better from it); Windows |
-| 006 | `kits/budget/budget.bill` | five kinds of token priced to the cent of a bill worked by hand, 11 more rates by hand, the Haiku tier at its boundary; the break rule on both sides of its threshold; helpers' transcripts billed; 5 look-alike model names not priced | the card's floor (within 1% of `cost_list_usd` on 10 kept transcripts): no kept transcript with a bench row was on this machine |
-| 009 | `kits/cache/cache.lint` | a moving counter and a printed session id each named with their line, through a shell too; still, settling, failing, matched and non-command hooks told apart | a timestamp to the minute (not caught at the default wait); whether a hook it passes ever breaks a real cache |
-| 008 | `kits/budget/budget.count` | a text is asked about once, then read from the kept file; with no key the answer is "not counted" and no number | the real counter: no key on this machine. One request with a key that is no key was answered 401, so the address and headers are read; no count has been returned |
-| 007 | `kits/budget/budget.meter` | the warm and cold price of the next turn to the cent of a hand-worked case; never blocks a reply | THE CARD'S FLOOR IS NOT MET (below) |
+| 006 | `kits/limit/budget/budget.bill` | five kinds of token priced to the cent of a bill worked by hand, 11 more rates by hand, the Haiku tier at its boundary; the break rule on both sides of its threshold; helpers' transcripts billed; 5 look-alike model names not priced | the card's floor (within 1% of `cost_list_usd` on 10 kept transcripts): no kept transcript with a bench row was on this machine |
+| 009 | `kits/limit/cache/cache.lint` | a moving counter and a printed session id each named with their line, through a shell too; still, settling, failing, matched and non-command hooks told apart | a timestamp to the minute (not caught at the default wait); whether a hook it passes ever breaks a real cache |
+| 008 | `kits/limit/budget/budget.count` | a text is asked about once, then read from the kept file; with no key the answer is "not counted" and no number | the real counter: no key on this machine. One request with a key that is no key was answered 401, so the address and headers are read; no count has been returned |
+| 007 | `kits/limit/budget/budget.meter` | the warm and cold price of the next turn to the cent of a hand-worked case; never blocks a reply | THE CARD'S FLOOR IS NOT MET (below) |
 | 003 | `benchGHM.py --refs` (in the bench, not a kit: it reuses the exam's copy and grading) | a sound grade with its reference passes; the four faults are each named (no reference, a reference that no longer applies, a grade that cannot fail, a grade the reference fails) | whether a right solution other than the reference passes (a reference shows a grade can pass and can fail, no more) |
 | 010 | `benchGHM.py --rent` marks a verdict STALE (in the bench) | marked when the two sides ran on different machines or more than 7 days apart, and only then; the verdict itself never changes | on the real rows: 0 verdicts marked. Whether bare drifts between rounds (the card's kill test) is not known |
 | 004 | `benchGHM.py --armer` (in the bench: it installs each saver in a throwaway repo) | three made-up savers told apart (acts only on waste, acts on everything, never acts); on the real `trim.pointer`, `reads.once` and `reads.outline`: ARMED, each acted on its planted waste and stayed quiet on 2 or 3 near misses | ITS OWN KILL TEST FIRED (below). Savers with no case yet: every other one |
@@ -491,6 +489,8 @@ Checks run on them here, each by a command, none from memory:
   ARMED here. As worded, the card dies. This session's reading, not Max's: the wording was wrong, not the piece. The
   two answer different questions (does the hook fire on its waste and hold its fire; does firing pay), and a saver
   can do the first and fail the second, which is what these rows show. Keep or cut is Max's.
+- 2026-11-28 (Max's ruling, wave-3 session, Part A): `--armer` is kept. Its kill test is now: "dies if it ever reads
+  ARMED for a hook that a live session shows not firing". The 2026-11-24 wording above stays as it was written.
 - `--paired` on the real rows (`lean-long` against `bare`, `race-all` against `bare`): TIE on every sheet, and it can
   be nothing else: every task of this map is ONE question, and no split of fewer than 6 questions that part two arms
   can be a WIN. So today no row can show that a piece raised or lowered quality. That is the same gap ticket 18
@@ -509,6 +509,40 @@ Wave 1 is built. Still owed on it:
 - a second reader for 003, 004, 005, 007, 008 and 010 (the two readings done so far found 20 and 18 faults);
 - the pair bench for 006 to 009, on the PC;
 - every proof: no piece has a bench row, and the long tasks and many-question sheets a proof needs do not exist yet.
+- the headroom task: a first candidate is built (2026-11-27, `headroom-task/`, its README has the numbers): six changes
+  to `loadout/usageGHM.py`, one a turn, scored by `checks`; `--refs` and `--keep` both pass on it. It is not at 3 in 10:
+  bare haiku was RIGHT in 6 of 10 sittings (45 of 60 checks), bare sonnet in 3 of 3.
+  A harder sheet, `headroom-deep-exam.toml` (2026-11-28, twelve changes, the same folder and README): bare haiku RIGHT in
+  1 of 10 (78 of 120 checks, 4/12 to 12/12), bare sonnet in 5 of 5. Between them, `headroom-mid-exam.toml` (2026-11-28, eight changes): bare
+  haiku RIGHT in 3 of 10 (52 of 80 checks, 3/8 to 8/8). **That is the headroom task for haiku.** Sonnet has no headroom
+  on the six or the twelve (the eight was not run on it): a headroom task for sonnet is still owed, and more changes of
+  this kind will not make one.
+  Another kind was tried (2026-12-04, `headroom-edge-exam.toml`: six short asks that each name a standard, the grade
+  checking what the standard settles): bare sonnet RIGHT in 3 of 3, 6/6 each. Short asks on one file do not make a
+  sonnet headroom task either. Nor does an audit (`headroom-audit-exam.toml`, the same day: five rules, the cases left
+  for the session to find): bare sonnet RIGHT in 4 of 4, 5/5 each, in under 100 s. Five sheets on one file, three kinds,
+  and sonnet is right every time: its headroom task is still owed, and one file will not hold it.
+
+- 2026-11-28 (wave-3 session, Part A; Max's rulings): card 007's floor is now Max's: "the published warm price is never
+  more than 10% above the input side the next request is billed" (the 5% floor above stays as written). `budget_meter.py
+  --check <transcript>` measures it: on this session's transcript (the only one on this machine, one model, fable-5-2)
+  381 pairs priced, 53 broke the 10% floor (13.9%), median ratio 0.92, worst 2.92. The floor is still not met on that
+  transcript; nothing was tuned to it. Card 004 (`--armer`) is kept with Max's kill test: "dies if it ever reads ARMED
+  for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
+  publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
+  reader, with a selftest. Not built: the proof, night and codebook layers.
+- 2026-11-28 (wave 3, ticket 24): card 24 `cache.edit` built (the piece folder `cache.edit` (removed 2026-11-30: master's `cache.startfile` does the same job)): OPEN, its trigger
+  set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
+  SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
+  Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
+  `24-cards-wave-3.md`.
+- 2026-11-28 (wave 4, tickets 33 and 34): 14 cards classed. Built: card 28 `route.card` (`loadout/kits/find/route/route.card/`),
+  card 39 `index.sessions` (`loadout/kits/find/index/index.sessions/`), card 56 `memory.cloud`
+  (`loadout/kits/remember/memory/memory.cloud/`); bench measure `workshop/bench/repeatsGHM.py` for card 63. Selftests of
+  cards 64 and 88 made harder. Cards 81, 82 not built: they need a `sleep` kit family (Max's decision). Tally:
+  SAVES-NEW 0, UNMEASURABLE 6 (9, 10, 56, 81, 82, 88), OPEN 8 (8, 28, 38, 39, 44, 45, 63, 64). No paid run.
+- 2026-11-28 (tickets 26, 27, 35): the long task on fable, bare against `lean-long`, 3 v 3: all right, ranges overlap
+  (a lead). A harder sheet of 112 checks: bare fable 112 of 112. Fable has no headroom on these tasks; haiku misses 4 to 9%.
 
 ### Corrections to what is written above (2026-11-24, after a third second reading: 31 faults, 20 of 53 planted bugs missed)
 
@@ -539,11 +573,11 @@ Kept as corrections, not edited away, so the earlier wording can be seen to have
 
 | Card | Piece | Its selftest or a real run shows | Not shown |
 |---|---|---|---|
-| 018 | `kits/memory/memory.indra` | 20 of 20 planted facts paged by id and none loaded at start; 9 broken forms named; the real `TESTS.md` holds the form, and its always-loaded part is 3,270 of 5,444 bytes | the floor as worded (questions put to a session); whether paging costs more than loading once |
-| 019 | `kits/skills/skills.cap` | the cap at its boundary; on the eight language skills: 7 under 8,192 bytes, `longrun` 6,398 over, none names a tool | what those bytes cost a session |
-| 020 | `kits/skills/skills.harness` | a harness as a path-scoped rule (its own globs) or a skill; three ways round permissions refused. Tried on three real harnesses: clean-code a rule, SPARK a skill, loki-mode refused | that Claude Code loads the rule only on a matching file (its docs say so; no run here) |
-| 017 | `kits/memory/memory.tiers` | two starts print the same bytes, in the list's order; a tier over budget fails the check and is still loaded whole | blind recall against one block; any cache write saved |
-| 012 | `kits/tools/tools.connectors` | `deniedMcpServers` and `disableClaudeAiConnectors` written in the documented shape, merged, not doubled | that a start is smaller with it (a paid run) |
+| 018 | `kits/remember/memory/memory.indra` | 20 of 20 planted facts paged by id and none loaded at start; 9 broken forms named; the real `TESTS.md` holds the form, and its always-loaded part is 3,270 of 5,444 bytes | the floor as worded (questions put to a session); whether paging costs more than loading once |
+| 019 | `kits/limit/skills/skills.cap` | the cap at its boundary; on the eight language skills: 7 under 8,192 bytes, `longrun` 6,398 over, none names a tool | what those bytes cost a session |
+| 020 | `kits/limit/skills/skills.harness` | a harness as a path-scoped rule (its own globs) or a skill; three ways round permissions refused. Tried on three real harnesses: clean-code a rule, SPARK a skill, loki-mode refused | that Claude Code loads the rule only on a matching file (its docs say so; no run here) |
+| 017 | `kits/remember/memory/memory.tiers` | two starts print the same bytes, in the list's order; a tier over budget fails the check and is still loaded whole | blind recall against one block; any cache write saved |
+| 012 | `kits/limit/tools/tools.connectors` | `deniedMcpServers` and `disableClaudeAiConnectors` written in the documented shape, merged, not doubled | that a start is smaller with it (a paid run) |
 | 011 | `benchGHM.py --startgate` (in the bench) | each preset's own start bytes against a budget its json may name. All 41 presets measured: 0 to 4,265 bytes (`deep-read` the most; `race-all` 4,251; `lean-long` 1,338). No preset has a budget yet: that number is Max's or a later round's | the largest part of a start, the tool definitions, which only a real start shows |
 
 Not built: 013 `cache.startfile`, 014 `cache.price`, 015 `cache.tail`, 016 `cache.headless`. What the docs lookup for
@@ -560,3 +594,48 @@ them found (code.claude.com/docs, read 2026-11-24 by a helper; not tried in a se
 - The reference solution was remade once already (the bench changed under it). `--refs` now applies it with one
   line of context, so an edit a few lines away no longer makes it stale; the grade is what catches a wrong placement.
 
+
+
+## The third set: 280 bred cards (waves 11-38, written 2026-11-30)
+
+Max asked to grow the stackables three times "using the /skill breeding techniques in my /skills library /librarian
+as well as in the primordial soup". Fourteen breeding passes, one per family, each wrote two waves. Every card has a
+`bred:` line: its two parents (a piece, a card or a brain skill) and the reproduction operator from the brain's
+`skill-library/cross-breed/SKILL.md` (crossover, mediant, heterosis, pollination, grafting, conjugation,
+reassortment, symbiogenesis, meiosis). A child was kept only if it beats both parents on a named measure; the second
+wave of each pair ends with the culled candidates and the survival rate. Waves 37-38 are far crosses: a piece crossed
+with a skill from an unrelated field (immunology, markets, law, ecology, games). Nothing here is measured.
+
+Known gaps: most passes bred by hand with the operators, because `skill_soup.py` gave garbled child names; some
+cards in waves 13-14 and 33-34 name `[found]` skill parents by a made-up label.
+
+| Wave | File | What it holds | Cards | Survival (second wave of a pair) |
+|---|---|---|---|---|
+| 11 | `cards/wave-11.md` | ledger, claims, proof and receipts: checks on what an answer says it knew | 101-110 | |
+| 12 | `cards/wave-12.md` | ledger, claims, proof and receipts: tracing, rates, gates and copies | 111-120 | 20 of 42 candidates (47%). |
+| 13 | `cards/wave-13.md` | budget and meters, spend made visible | 121-130 | |
+| 14 | `cards/wave-14.md` | budget and meters, spend bounded | 131-140 | 20 of 41 candidates (49%). |
+| 15 | `cards/wave-15.md` | what keeps the cached prefix the same, found by code | 141-150 | |
+| 16 | `cards/wave-16.md` | small start and cache checks by session event | 151-160 | 20 of 38 candidates (53%). |
+| 17 | `cards/wave-17.md` | routing subagents: who gets the job, what it is told, what comes back | 161-170 | |
+| 18 | `cards/wave-18.md` | routing subagents: limits, records and resumes | 171-180 | 20 of 40 candidates (50%). |
+| 19 | `cards/wave-19.md` | index and search structures built by code, part one | 181-190 | |
+| 20 | `cards/wave-20.md` | index and search structures built by code, part two | 191-200 | 20 of 38 candidates (52.6%). |
+| 21 | `cards/wave-21.md` | memory that outlives a session, part 1 | 201-210 | |
+| 22 | `cards/wave-22.md` | memory that outlives a session, part 2 | 211-220 | 20 of 40 candidates (50%). |
+| 23 | `cards/wave-23.md` | trim, tools, reads: what enters the context (part 1) | 221-230 | |
+| 24 | `cards/wave-24.md` | trim, tools, reads: what enters the context (part 2) | 231-240 | 20 of 40 candidates (50%). |
+| 25 | `cards/wave-25.md` | what a handoff names, and whether it holds | 241-250 | |
+| 26 | `cards/wave-26.md` | what a handoff keeps, joins and hides | 251-260 | 20 of 40 candidates (50%). |
+| 27 | `cards/wave-27.md` | work done when nobody waits (Stop, SessionEnd, idle) | 261-270 | |
+| 28 | `cards/wave-28.md` | work done when nobody waits (Stop, SessionEnd, idle) | 271-280 | 20 of 40 candidates (50%). |
+| 29 | `cards/wave-29.md` | lift, tests and quality raised for little usage | 281-290 | |
+| 30 | `cards/wave-30.md` | lift, tests and quality raised for little usage | 291-300 | 20 of 40 candidates (50%). |
+| 31 | `cards/wave-31.md` | guards that refuse risky actions, and tests that prove they do | 301-310 | |
+| 32 | `cards/wave-32.md` | guards for the next layer: refusals as data, bypasses, and loops | 311-320 | 20 of 38 candidates (53%). |
+| 33 | `cards/wave-33.md` | breakers, retries, watchdogs and checkpoints | 321-330 | |
+| 34 | `cards/wave-34.md` | loops, leases, dead letters and reconciling | 331-340 | 20 of 38 candidates (53%). |
+| 35 | `cards/wave-35.md` | short, exact replies Max can follow (checks on length and words) | 341-350 | |
+| 36 | `cards/wave-36.md` | plain talk checks: units, paths, steps, windows, cuts | 351-360 | 20 of 37 candidates (54%). |
+| 37 | `cards/wave-37.md` | far crosses, part one: immunology, markets, auctions, viruses, information theory, ecology, law, linguistics, physics, games | 361-370 | |
+| 38 | `cards/wave-38.md` | far crosses, part two: tumors, ethograms, foraging, trace DNA, self and non-self, insurance, evidence, openings, caustics, blooms | 371-380 | 20 of 36 candidates (56%). |

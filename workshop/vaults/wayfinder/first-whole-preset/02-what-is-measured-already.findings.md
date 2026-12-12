@@ -36,9 +36,9 @@ INCIDENTS.md: 18 rows, all "held". It checks guard behaviour, not usage. No usag
 VAULT.md (upkeep): names hook_time.py and hook_run.py (lines 13, 54-55). It holds no hook-ms values.
 
 ## 3. Saving claims with no measured number
-- loadout/presets/solo-recall.json:3 "The cheapest whole setup".
-- loadout/presets/lead-helpers.json:3 "cheap helpers".
-- loadout/presets/deep-read.json:31 forced haiku for every subagent. No cost figure.
+- loadout/presets/use/solo-recall.json:3 "The cheapest whole setup".
+- loadout/presets/use/lead-helpers.json:3 "cheap helpers".
+- loadout/presets/use/deep-read.json:31 forced haiku for every subagent. No cost figure.
 - 4_what-was-built-from-it.md:20 trim.pointer "gets the same saving" as a rewrite. No number.
 - 4_what-was-built-from-it.md:5-17: each piece is mapped to a source technique. None is measured here.
 - VAULT.md:44-46: "token-saving settings" are named. No number.

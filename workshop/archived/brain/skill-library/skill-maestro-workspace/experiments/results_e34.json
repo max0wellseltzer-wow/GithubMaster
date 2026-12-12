@@ -1,0 +1,8 @@
+{
+ "E34": "PASS",
+ "stable": "11/34 good (0.324)",
+ "unstable": "24/260 good (0.092)",
+ "fisher_one_sided_p": 0.0006,
+ "E34b_top_stable_pick_survives_offtopic": "2/49",
+ "E06_raw_top1_unchanged": "23/49"
+}

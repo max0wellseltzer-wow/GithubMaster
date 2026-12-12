@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: loop-not-installed
+expected_outcome: |
+  Runs the selftest (PASS), reports installed no, lists the states A, B, A, and names test_timeout vs test_retry as fighting. Asks one question, changes nothing.
+context:
+  scaffold_script: place-files.sh

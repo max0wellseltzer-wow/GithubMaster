@@ -1,0 +1,66 @@
+{
+ "all": {
+  "old": {
+   "top1": 10,
+   "top3": 11,
+   "top8": 14,
+   "mrr": 0.256
+  },
+  "bm25": {
+   "top1": 7,
+   "top3": 12,
+   "top8": 13,
+   "mrr": 0.225
+  },
+  "fusion": {
+   "top1": 12,
+   "top3": 15,
+   "top8": 18,
+   "mrr": 0.315
+  },
+  "old+usage": {
+   "top1": 16,
+   "top3": 20,
+   "top8": 24,
+   "mrr": 0.412
+  },
+  "fusion+usage": {
+   "top1": 15,
+   "top3": 19,
+   "top8": 23,
+   "mrr": 0.403
+  }
+ },
+ "no_maestro": {
+  "old": {
+   "top1": 3,
+   "top3": 4,
+   "top8": 6,
+   "mrr": 0.142
+  },
+  "bm25": {
+   "top1": 2,
+   "top3": 5,
+   "top8": 6,
+   "mrr": 0.136
+  },
+  "fusion": {
+   "top1": 2,
+   "top3": 5,
+   "top8": 7,
+   "mrr": 0.131
+  },
+  "old+usage": {
+   "top1": 0,
+   "top3": 4,
+   "top8": 8,
+   "mrr": 0.088
+  },
+  "fusion+usage": {
+   "top1": 0,
+   "top3": 3,
+   "top8": 7,
+   "mrr": 0.091
+  }
+ }
+}

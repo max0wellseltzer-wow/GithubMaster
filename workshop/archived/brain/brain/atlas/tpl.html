@@ -1,0 +1,79 @@
+<title>Skill Atlas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>__CSS__</style>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Skill Atlas</h1>
+      <p class="sub" id="lede">Every skill in the library, by what it does. Search, filter, pick a few, and copy the line to paste into Claude Code.</p>
+    </div>
+    <aside class="sotd" id="sotd" aria-label="Skill of the day"></aside>
+    <dl class="pulse" id="pulse" aria-label="Library pulse"></dl>
+  </header>
+
+  <div class="bar" role="search">
+    <div class="searchrow">
+      <input id="q" class="field" type="search" list="recent" autocomplete="off" spellcheck="false"
+        placeholder="Search skills: words, &quot;a phrase&quot;, -not, class:git, is:star" aria-label="Search skills">
+      <datalist id="recent"></datalist>
+      <input id="task" class="field" type="text" autocomplete="off"
+        placeholder="Your task (goes after the skill name when you copy)" aria-label="Your task">
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Match">
+        <button type="button" data-mode="any" aria-pressed="true">Any word</button>
+        <button type="button" data-mode="all" aria-pressed="false">All words</button>
+      </div>
+      <select id="sort" class="btn" aria-label="Sort">
+        <option value="relevance">Best match</option>
+        <option value="name">Name</option>
+        <option value="used">Most used</option>
+        <option value="new">Newest</option>
+        <option value="size">Longest</option>
+      </select>
+      <select id="density" class="btn" aria-label="Density">
+        <option value="">Normal</option>
+        <option value="compact">Compact</option>
+        <option value="roomy">Roomy</option>
+      </select>
+      <button type="button" class="btn" id="surprise">Surprise me</button>
+      <button type="button" class="btn primary" id="askbtn" hidden>Ask Claude</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="helpbtn" aria-label="Keyboard and search help">?</button>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs" aria-label="Views"></nav>
+  </div>
+
+  <div id="filters"></div>
+  <div id="askout"></div>
+
+  <section class="view" id="v-cards">
+    <div class="meta"><span id="count" aria-live="polite"></span><span id="mean" class="mean"></span><span id="clear"></span></div>
+    <div id="list"></div>
+    <div id="more"></div>
+  </section>
+  <section class="view" id="v-map" hidden>
+    <p class="sub">Each dot is a skill, grouped by its first class and banded by family. Dots near a cluster's center are most typical of it. Scroll or pinch to zoom, drag to pan, click a dot to open it. Skills not in your current results fade.</p>
+    <div class="legend" id="legend"></div>
+    <div class="mapwrap"><canvas id="map" aria-label="Map of skills by class"></canvas><div id="maptip" hidden></div></div>
+  </section>
+  <section class="view" id="v-duplicates" hidden></section>
+  <section class="view" id="v-tree" hidden></section>
+  <section class="view" id="v-retire" hidden></section>
+  <section class="view" id="v-suggestions" hidden></section>
+
+  <footer id="foot"></footer>
+</div>
+
+<div id="shade" hidden></div>
+<aside id="panel" hidden aria-label="Skill details" tabindex="-1"></aside>
+<div id="tray" hidden></div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<script>const DATA = __DATA__;</script>
+<script>__CORE__</script>
+<script>__APP__</script>

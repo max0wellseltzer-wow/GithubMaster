@@ -1,0 +1,3 @@
+# command: ghm chain show friday
+REFUSED: no button named 'friday'. They are: morning, fix-missing, update-all
+[exit 1]

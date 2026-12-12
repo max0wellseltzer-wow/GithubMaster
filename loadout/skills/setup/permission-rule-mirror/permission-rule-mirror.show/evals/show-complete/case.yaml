@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: show-complete
+expected_outcome: |
+  Reports 4 of 4 forms present with none missing, and next: nothing.
+context:
+  scaffold_script: place-files.sh

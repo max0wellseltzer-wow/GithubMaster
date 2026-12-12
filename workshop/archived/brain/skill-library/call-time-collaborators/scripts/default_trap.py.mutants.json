@@ -1,0 +1,10 @@
+[
+ ["return f\"{base}.{node.attr}\" if base else None", "return node.attr"],
+ ["pairs += [(p, d) for p, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None]", "pass"],
+ ["pairs = list(zip(positional[len(positional) - len(a.defaults):], a.defaults))", "pairs = list(zip(a.args[len(a.args) - len(a.defaults):], a.defaults))"],
+ ["if name is None or name in (\"None\", \"True\", \"False\") or name in allow:", "if name is None or name in (\"None\", \"True\", \"False\"):"],
+ ["if name == param.arg:\n                continue", "if False:\n                continue"],
+ ["if last.isupper() or (last.upper() == last and \"_\" in last):", "if False:"],
+ ["if not f.name.startswith(\"test_\")", "if True"],
+ ["return 1 if found else 0", "return 0"]
+]

@@ -25,6 +25,12 @@ allows the tool call or refuses it, because a printed warning is not a protectio
                            is in, which a `cd` moves. Still a speed bump: `python
                            script.py` can write anything, and is allowed because
                            forbidding it would forbid the work.
+  PreToolUse Bash, names freeze
+                 also refuse `git mv`, `mv`, `rm -r` and `git rm` on a tracked path under loadout/,
+                 workshop/ or .claude/ unless the pair `old -> new` (or `old -> (deleted)`) is in
+                 config/renames.txt. scratch/ and untracked files stay free. `--names-staged` is
+                 the same rule at commit time, on the renames and deletes that are staged;
+                 benchGHM --selftests runs it, so the pre-commit gate does. `--selftest` tests both.
   Stop           sweep for new files outside the layout AND audit every tracked file
                  against it, then refuse to let the session end while either exists.
                  This is the half that holds: it looks at the filesystem afterwards, so
@@ -50,7 +56,8 @@ ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude")
 SELF = HERE.relative_to(ROOT).as_posix()
 PROFILE = "master" if MASTER else "project" if HERE.parent.name == "hooks" else "seed"
 BIG = 40_000              # a Read over this must be searched or ranged instead
-CAP = 3_000               # how much of README / the handoff is printed at startup
+START_CAP = os.environ.get("GHM_START_CAP", "")   # a workspace may print less at startup (bytes, 400 at least)
+CAP = max(400, int(START_CAP)) if START_CAP.isdigit() else 3_000   # how much of README / the handoff is printed at startup
 CLAUDE_MD_BUDGET = 2_400
 STARTUP_BUDGET = 9_000    # everything a session reads before anyone types
 HANDOFF_DIRS = {"seed": ("docs/80-sessions/handoffs",), "master": (),     # GithubMaster holds no handoffs
@@ -80,7 +87,7 @@ LAYOUTS = {
     # and in the bench; a new page (.md) only where pages are kept: note templates, a start's skeleton, a vault.
     "master": (
         "loadout/*.py", "loadout/*.txt", "loadout/*.json", "loadout/*/.gitkeep", "loadout/*/.gitignore",
-        "loadout/kits/templates/**", "loadout/starts/*/*/skeleton/**",
+        "loadout/kits/remember/templates/**", "loadout/starts/*/*/skeleton/**",
         "workshop/bench/*.py", "workshop/bench/*.txt", "workshop/vaults/**", ".git/**",
     ),
 }
@@ -149,9 +156,9 @@ FOLDER_SHELL = (   # (what, the shell's folder, the command, where it lands: Non
     ("cd -, back where the shell was", "", "cd scratch && cd - && touch NOTES.md", "NOTES.md"),
     ("pushd, then popd back", "", "pushd scratch && touch a.txt && popd && touch NOTES.md", "NOTES.md"),
     ("cd to somewhere the text does not say", "", 'cd "$ELSEWHERE" && touch NOTES.md', None),
-    ("a full path, whatever folder the shell is in", "scratch", "touch " + ROOT.as_posix() + "/NOTES.md", "NOTES.md"),
+    ("a full path, whatever folder the shell is in", "scratch", "touch " + shlex.quote(ROOT.as_posix() + "/NOTES.md"), "NOTES.md"),   # quoted when the path needs it (a space: 2026-12-04)
 ) + ((("a drive written the Git Bash way", "scratch",
-       "touch /" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md", "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
+       "touch " + shlex.quote("/" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md"), "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
           ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
@@ -230,6 +237,11 @@ def matches(relative: str, pattern: str) -> bool:
 
 
 def inside_layout(relative: str) -> bool:
+    """In GithubMaster a new file may go anywhere (Max, 2026-11-27: he never asked for new files to be blocked here).
+    Seed and project workspaces keep their layouts. The other GithubMaster rules (big reads, protected paths,
+    startup growth) are unchanged."""
+    if PROFILE == "master":
+        return True
     return any(matches(relative, pattern) for pattern in layout())
 
 
@@ -238,6 +250,17 @@ def deny(reason: str) -> int:
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": reason}}))
     return 0
+
+
+def own_handoff(relative: str, session: str, exists: bool) -> bool:
+    """The one main-folder file a GithubMaster session may edit: the handoff note cache.handoff already started for
+    this same session, in GHM_HANDOFF_DIR. Found 2026-12-02: the hook started the note in the main folder and asked the
+    session to fill it, and this guard refused the edit, so every note stayed blank. A note's name carries its
+    session's first 8 hex digits, so no session can fill (or overwrite) another's, and the hook must have made it."""
+    folder = (os.environ.get("GHM_HANDOFF_DIR") or "").strip("/")
+    sid = re.sub(r"[^0-9a-f]", "", (session or "").lower())[:8]
+    return bool(exists and folder and sid and not os.path.isabs(folder)
+                and re.fullmatch(re.escape(folder) + r"/\d{4}-\d{2}-\d{2}_\d{4}_" + sid + r"_handoff\.md", relative))
 
 
 # ------------------------------------------------------------------ session start
@@ -427,9 +450,192 @@ def target_relative(target):
     if not candidate.is_absolute():
         candidate = ROOT / candidate
     try:
-        return candidate.resolve().relative_to(ROOT).as_posix()
+        return candidate.resolve().relative_to(ROOT.resolve()).as_posix()   # both resolved: macOS /var is /private/var
     except (ValueError, OSError):
         return None
+
+
+# ------------------------------------------------------------------ names freeze
+
+RENAMES = "config/renames.txt"
+FROZEN = ("loadout/", "workshop/", ".claude/")
+DELETED = "(deleted)"
+
+
+def listed_renames() -> set:
+    path = ROOT / RENAMES
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    pairs = (line.split("->", 1) for line in lines if "->" in line and not line.strip().startswith("#"))
+    return {(old.strip(), new.strip()) for old, new in pairs}
+
+
+def is_listed(old: str, new: str) -> bool:
+    """The exact pair is listed, or a listed folder pair covers it."""
+    for was, now in listed_renames():
+        if (was, now) == (old, new):
+            return True
+        if old.startswith(was + "/") and (now == DELETED and new == DELETED or new == now + old[len(was):]):
+            return True
+    return False
+
+
+def frozen(relative: str) -> bool:
+    return relative.startswith(FROZEN)
+
+
+def names_advice(old: str, new: str) -> str:
+    return ("`" + old + " -> " + new + "` is not in " + RENAMES + ": names under loadout/, workshop/ and .claude/ "
+            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (ask Max first; add it once he says yes), then retry.")
+
+
+def names_refusal(command: str, cwd=None):
+    """Why a mv / git mv / rm -r / git rm is refused, or None. Only a TRACKED path under a frozen folder counts."""
+    tracked = set(git("ls-files").splitlines())
+    base = Path(cwd) if cwd else ROOT
+    for segment in SPLIT.split(strip_heredocs(command or "")):
+        words = tokens(segment.strip().lstrip("({ ").rstrip(")} "))
+        if not words:
+            continue
+        name = words[0].rsplit("/", 1)[-1]
+        if name == "cd" and len(words) == 2:
+            base = place(words[1], base) or ROOT
+            continue
+        git_verb = words[1] if name == "git" and len(words) > 1 else ""
+        verb = git_verb or name
+        flags = [w for w in words[2 if git_verb else 1:] if w.startswith("-")]
+        plain = [w for w in words[2 if git_verb else 1:] if not w.startswith("-")]
+        recursive = any(f == "--recursive" or (not f.startswith("--") and re.search("[rR]", f)) for f in flags)
+        if (name == "git" and verb in ("mv", "rm")) or name == "mv" or (name == "rm" and recursive):
+            deleting = verb == "rm"
+        else:
+            continue
+        def rel(word):
+            return target_relative(place(word, base))
+        sources, dest = (plain, None) if deleting else (plain[:-1], plain[-1] if plain else None)
+        for word in sources:
+            old = rel(word)
+            if old is None or not frozen(old) or not (old in tracked or any(t.startswith(old + "/") for t in tracked)):
+                continue
+            new = DELETED
+            if not deleting:
+                new = rel(dest) or dest
+                if len(sources) > 1 or (dest and (base / dest).is_dir()):
+                    new = new + "/" + old.rsplit("/", 1)[-1]
+            if not is_listed(old, new):
+                return names_advice(old, new)
+    return None
+
+
+def names_staged():
+    """Staged renames and deletes of frozen paths that are not listed: a list of (old, new).
+
+    In a merge, a move the merged-in branch already made (its tree lacks the old name and holds the
+    new one) is that branch's, checked when it was made: it is not counted again here."""
+    out = git("diff", "--cached", "--name-status", "-M")
+    theirs = set(git("ls-tree", "-r", "--name-only", "MERGE_HEAD").splitlines()) if git("rev-parse", "-q", "--verify", "MERGE_HEAD") else set()
+    bad = []
+    for line in out.splitlines():
+        cols = line.split("\t")
+        if cols[0].startswith("R") and len(cols) == 3:
+            old, new = cols[1], cols[2]
+        elif cols[0] == "D" and len(cols) == 2:
+            old, new = cols[1], DELETED
+        else:
+            continue
+        if theirs and old not in theirs and (new == DELETED or new in theirs):
+            continue
+        if frozen(old) and not is_listed(old, new):
+            bad.append((old, new))
+    return bad
+
+
+def names_check() -> int:
+    bad = names_staged()
+    for old, new in bad:
+        print(names_advice(old, new), file=sys.stderr)
+    return 1 if bad else 0
+
+
+def selftest() -> int:
+    """The names freeze, in a throwaway git repo."""
+    import shutil
+    import tempfile
+
+    global ROOT
+    held, tmp, problems = ROOT, Path(tempfile.mkdtemp()), []
+    def run(*args):
+        # 2026-12-04: the fixture repo takes nothing from the machine: signing, hooks, identity, line ends
+        return subprocess.run(("git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                               "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t") + args,
+                              cwd=tmp, capture_output=True, text=True)
+    def expect(label, got, want):
+        if got != want:
+            problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
+    try:
+        run("init", "-q", "--template=")
+        for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
+            (tmp / relative).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / relative).write_text(relative + "\n")       # each its own text: git pairs renames by content
+        run("add", "-A")
+        run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base")
+        (tmp / "scratch").mkdir()
+        (tmp / "scratch/s.txt").write_text("x\n")
+        (tmp / "loadout/new.py").write_text("x\n")          # untracked
+        (tmp / "config").mkdir()
+        ROOT = tmp
+        expect("git mv of a tracked file", names_refusal("git mv loadout/a.py loadout/z.py") is not None, True)
+        expect("mv of a tracked file", names_refusal("mv workshop/w.py workshop/v.py") is not None, True)
+        expect("rm -r refused", names_refusal("rm -r loadout/old") is not None, True)
+        expect("rm -rf refused", names_refusal("rm -rf loadout/old") is not None, True)
+        expect("git rm refused", names_refusal("git rm loadout/a.py") is not None, True)
+        expect("untracked free", names_refusal("mv loadout/new.py loadout/n2.py"), None)
+        expect("scratch free", names_refusal("rm -rf scratch"), None)
+        expect("plain rm of a tracked file is not this guard's", names_refusal("rm loadout/a.py"), None)
+        expect("the advice names config/renames.txt", RENAMES in (names_refusal("git mv loadout/a.py loadout/z.py") or ""), True)
+        (tmp / RENAMES).write_text("loadout/a.py -> loadout/z.py\nloadout/old -> (deleted)\n")
+        expect("listed move allowed", names_refusal("git mv loadout/a.py loadout/z.py"), None)
+        expect("other target still refused", names_refusal("git mv loadout/a.py loadout/q.py") is not None, True)
+        expect("listed folder delete allowed", names_refusal("rm -rf loadout/old"), None)
+        (tmp / RENAMES).unlink()
+        run("mv", "loadout/a.py", "loadout/z.py")
+        run("rm", "-q", "workshop/w.py")
+        expect("staged unlisted fails", sorted(names_staged()), [("loadout/a.py", "loadout/z.py"), ("workshop/w.py", DELETED)])
+        (tmp / RENAMES).write_text("loadout/a.py -> loadout/z.py\nworkshop/w.py -> (deleted)\n")
+        expect("staged listed passes", names_staged(), [])
+        expect("names_check exit", names_check(), 0)
+        (tmp / RENAMES).unlink()
+        commit = ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m")
+        run(*commit, "moves")
+        run("branch", "-f", "moved")
+        run("checkout", "-q", "-b", "side", "HEAD~1")
+        (tmp / "workshop/side.txt").write_text("x\n")
+        run("add", "-A")
+        run(*commit, "side")
+        run("merge", "-q", "--no-commit", "--no-ff", "moved")
+        expect("merge: in a merge", bool(git("rev-parse", "-q", "--verify", "MERGE_HEAD")), True)
+        expect("merge: the other branch's moves are not counted", names_staged(), [])
+        run("mv", "loadout/old/b.py", "loadout/old/c.py")
+        expect("merge: a move of our own still fails", names_staged(), [("loadout/old/b.py", "loadout/old/c.py")])
+    finally:
+        ROOT = held
+        shutil.rmtree(tmp, ignore_errors=True)
+    # the session's own handoff note is the one main-folder edit allowed; another session's, or one not yet made, is not
+    held_dir = os.environ.get("GHM_HANDOFF_DIR")
+    os.environ["GHM_HANDOFF_DIR"] = "workshop/vaults/perm handoffs"
+    note = "workshop/vaults/perm handoffs/2026-12-02_0250_8bb5a5b4_handoff.md"
+    expect("own handoff note", own_handoff(note, "8bb5a5b4-8e5d-5735", True), True)
+    expect("another session's note", own_handoff(note, "11111111-2222", True), False)
+    expect("a note the hook never made", own_handoff(note, "8bb5a5b4-8e5d-5735", False), False)
+    expect("a note in another folder", own_handoff("loadout/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
+    expect("another file in the folder", own_handoff("workshop/vaults/perm handoffs/x.md", "8bb5a5b4", True), False)
+    os.environ.pop("GHM_HANDOFF_DIR")
+    expect("no handoff folder set", own_handoff(note, "8bb5a5b4", True), False)
+    if held_dir is not None:
+        os.environ["GHM_HANDOFF_DIR"] = held_dir
+    for problem in problems:
+        print("FAIL " + problem)
+    print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))
+    return 1 if problems else 0
 
 
 def guard_bash(command: str, cwd=None) -> int:
@@ -440,6 +646,9 @@ def guard_bash(command: str, cwd=None) -> int:
         return deny("`" + opaque + "` can write anywhere without saying where, so the guard "
                     "cannot check it. Use the editing tools, which it can see, or put the "
                     "output in scratch/ with an explicit path.")
+    frozen_reason = names_refusal(command, cwd)
+    if frozen_reason:
+        return deny(frozen_reason)
     for target in shell_targets(command or "", cwd):
         if target is None:                # like the opaque writers: what cannot be read is not waved through
             return deny("this command makes a file by a relative path after a `cd` whose folder the "
@@ -488,12 +697,12 @@ def startup_allowance(relative: str):
     return None
 
 
-def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False) -> int:
+def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
     for pattern in globs(PROTECTED_LIST):
         if matches(relative, pattern):
             return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                         "is genuinely wrong, say so and stop; the owner changes that list.")
-    if MASTER and not copy and subprocess.run(
+    if MASTER and not copy and not own_handoff(relative, session, path.exists()) and subprocess.run(
             ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
         # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
         return deny(relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
@@ -598,6 +807,10 @@ def read_refusal(relative: str, size: int, ranged: bool):
 def main() -> int:
     global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return selftest()
+    if "--names-staged" in sys.argv:
+        return names_check()
     try:
         event = {} if sys.stdin.isatty() else json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
@@ -624,7 +837,8 @@ def main() -> int:
     except (ValueError, OSError):
         return 0                      # not a file in this repo
     if tool in EDITING:               # ROOT is already the checkout that holds the file; a worktree's .git is a file
-        return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file())
+        return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file(),
+                          session=str(event.get("session_id") or ""))
     size = path.stat().st_size if path.is_file() else 0
     reason = read_refusal(relative, size, bool(tool_input.get("limit")))
     return deny(reason) if reason else 0

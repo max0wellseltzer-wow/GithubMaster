@@ -1,0 +1,13 @@
+# Skills that always stay in Claude's listing (Max, 2026-10-28). One name per line; `#` starts a note.
+# shelf.py also keeps listing_core.txt, skills named in the rule files and hooks, skills used in the last 14 days,
+# and the companions those name.
+autotrade-start
+land-a-change
+skill-maestro
+skill-finder
+writer-pen
+guard-respect
+finish-everything
+open-steps-sweep
+decision-menu
+skill-shelf        # this tool, so Claude can find hidden skills

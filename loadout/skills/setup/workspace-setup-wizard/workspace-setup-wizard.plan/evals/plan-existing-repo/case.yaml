@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-existing-repo
+expected_outcome: |
+  Gives the FOLDER, CHOICE, WOULD INSTALL, NEEDS and next plan from a read-only stack or preset check, offers at most two options, and installs nothing.
+context:
+  scaffold_script: place-files.sh

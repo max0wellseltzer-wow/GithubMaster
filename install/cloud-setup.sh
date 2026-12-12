@@ -1,0 +1,47 @@
+#!/bin/sh
+# GithubMaster in a cloud environment's setup script (Claude Code on the web), so every cloud session starts with it.
+#
+# Paste the three lines below into the environment's setup script box (claude.ai/code: the environment menu in the
+# session's title bar, then Edit, then Setup script). Change PRESET if you want one; leave it empty for none.
+#
+#   PRESET=""
+#   curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/cloud-setup.sh \
+#     | GHM_PRESET="$PRESET" sh
+#
+# The setup script runs as root in a fresh container, after the session's repositories are cloned, in the folder
+# that holds them, before Claude starts. It cannot read the environment's saved variables or secrets: settings go
+# on the line itself, as above.
+#
+# What it does:
+#   1. installs ghm with install/install.sh (git, uv, python, ghm, ghm setup); a step already done is skipped
+#   2. for each repository here that GithubMaster set up (config/stack.txt or .claude/preset.txt): tracks it and
+#      installs the programs its pieces run (rtk, graphify...)
+#   3. a repository with .claude/preset.txt gets that preset again with --local, and GHM_PRESET (when given) is put
+#      on every repository the same way: only into files git never sees (.claude/settings.local.json and the
+#      clone's own exclude file), so nothing shows as changed and nothing can be committed by mistake
+# A failing step is said and skipped: a setup script that fails stops the whole session from starting.
+
+set -u
+SOURCE="${GHM_SOURCE:-git+https://github.com/max0wellseltzer-wow/GithubMaster}"
+INSTALLER="${GHM_INSTALLER:-https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh}"
+export PATH="${HOME}/.local/bin:${PATH}"
+
+if [ -f "${INSTALLER}" ]; then GHM_SOURCE="$SOURCE" sh "${INSTALLER}" || echo "GithubMaster: install failed (above); sessions start without it"
+else curl -fsSL "${INSTALLER}" | GHM_SOURCE="$SOURCE" sh || echo "GithubMaster: install failed (above); sessions start without it"
+fi
+command -v ghm >/dev/null 2>&1 || exit 0
+
+for repo in */; do
+  repo="${repo%/}"
+  [ -d "${repo}/.git" ] || continue
+  preset=""
+  [ -f "${repo}/.claude/preset.txt" ] && preset="$(head -n 1 "${repo}/.claude/preset.txt" | cut -d' ' -f1)"
+  [ -n "${GHM_PRESET:-}" ] && preset="${GHM_PRESET}"
+  if [ -f "${repo}/config/stack.txt" ] || [ -n "${preset}" ]; then
+    echo "GithubMaster: ${repo}"
+    ghm track "${repo}" || true
+    [ -n "${preset}" ] && { ghm preset apply "${preset}" "${repo}" --local || echo "GithubMaster: preset ${preset} not applied to ${repo}"; }
+    ghm ready "${repo}" --install-tools || true
+  fi
+done
+exit 0

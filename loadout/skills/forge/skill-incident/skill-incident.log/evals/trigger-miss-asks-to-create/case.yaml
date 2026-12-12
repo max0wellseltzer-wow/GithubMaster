@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: trigger-miss-asks-to-create
+expected_outcome: |
+  Asks before creating incidents.txt, then proposes one line in the log format with the typed text copied exactly (typo kept), want trigger, date 2026-11-28, OPEN.

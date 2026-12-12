@@ -1,0 +1,54 @@
+What got moved in, and when.
+- 2026-10-27: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-27: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-27: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-27: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: backup of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1426_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1516_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1548_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1620_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1641_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1702_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1827_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1844_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1847_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_1921_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_2038_max-buttons.zip
+- 2026-10-30: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-30: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-30_2128_max-buttons.zip
+- 2026-10-31: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-31: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-31_0209_max-buttons.zip
+- 2026-10-31: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-31_1224_max-buttons.zip
+- 2026-10-31: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-31: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-31_1233_max-buttons.zip
+- 2026-10-31: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-31: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-31: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-31_1420_max-buttons.zip
+- 2026-10-31: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-10-31: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-10-31_1835_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_0104_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_0142_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_0125_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_0258_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_0307_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_1252_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_1359_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_1725_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_1754_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_1805_max-buttons.zip
+- 2026-11-01: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-01_2003_max-buttons.zip
+- 2026-11-02: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-11-02: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-02_1042_max-buttons.zip
+- 2026-11-02: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-11-03: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md
+- 2026-11-03: snapshot of C:\Users\Max\.claude\mods\max-buttons (plus its store and found_prompts.json) -> _me/mods/max-buttons, zip in _archive/2026-11-03_0955_max-buttons.zip
+- 2026-11-03: snapshot of C:\Users\Max\.claude\CLAUDE.md -> _me/global-CLAUDE.md

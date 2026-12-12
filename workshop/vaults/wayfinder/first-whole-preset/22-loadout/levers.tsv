@@ -43,7 +43,7 @@ cache	CLAUDE_CODE_NORMALIZE_PREFIX_CACHE	env		untested
 cache	CLAUDE_CODE_NORMALIZE_PREFIX_CACHE_VERIFY	env		untested	
 cache	CLAUDE_CODE_PLUGIN_CACHE_DIR	env		untested	
 cache	CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE	env		untested	
-cache	CLAUDE_CODE_PROMPT_CACHE_TTL	env		untested	
+cache	CLAUDE_CODE_PROMPT_CACHE_TTL	env		SAVES-KNOWN: 5m cheaper with no person in the run, 1h for Max's chats	ticket 15 long-exam-5m, 3 v 3 (Gate 2; not rerun)
 cache	CLAUDE_CODE_RESUME_CACHE_WARM	env		untested	
 cache	CLAUDE_CODE_SKIP_AWS_CRED_CACHE	env		untested	
 cache	CLAUDE_CODE_SUBAGENT_CACHE_EVICT	env		untested	
@@ -54,7 +54,7 @@ cache	MCP_DISCOVERY_CACHE_MAX_STALE_S	env		untested
 cache	MCP_DISCOVERY_CACHE_STRIKES	env		untested	
 cache	MCP_DISCOVERY_CACHE_TTL_S	env		untested	
 compaction	CLAUDE_AFTER_LAST_COMPACT	env		untested	
-compaction	CLAUDE_AUTOCOMPACT_PCT_OVERRIDE	env		untested	
+compaction	CLAUDE_AUTOCOMPACT_PCT_OVERRIDE	env		UNMEASURABLE on a short task: =5 never compacted (0 of 5)	22-levers lv-compact5 5 v 5
 compaction	CLAUDE_CODE_AUTO_COMPACT_WINDOW	env		untested	
 compaction	CLAUDE_CODE_AUTO_MODE_COMPACT_THREAD_RULE	env		untested	
 compaction	CLAUDE_CODE_COLD_COMPACT	env		untested	
@@ -155,16 +155,16 @@ other	CLAUDE_CODE_SESSION_ACCESS_TOKEN	env		untested
 other	CLAUDE_CODE_SLACK_TAG_TOKEN	env		untested	
 other	CLAUDE_TRUSTED_DEVICE_TOKEN	env		untested	
 output caps	BASH_MAX_	env		untested	
-output caps	BASH_MAX_OUTPUT_LENGTH	env	"12000"	untested	
+output caps	BASH_MAX_OUTPUT_LENGTH	env	"12000"	OPEN: TIE +3% at 2000 vs 12000, outputs small; decider a task with big outputs	22-levers lv-bash2k 5 v 5
 output caps	BASH_MAX_TIMEOUT_MS	env		untested	
 output caps	CLAUDE_CODE_BASH_OUTPUT_AUDIENCE_NOTE	env		untested	
 output caps	CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS	env		untested	
-output caps	CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS	env	"8000"	untested	
+output caps	CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS	env	"8000"	OPEN: TIE -4% at 2000 vs 8000; decider a task that reads big files	22-levers lv-read2k 5 v 5
 output caps	CLAUDE_CODE_FORCE_SYNC_OUTPUT	env		untested	
 output caps	CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS	env		untested	
 output caps	CLAUDE_CODE_MAX_CONTEXT_TOKENS	env		untested	
 output caps	CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH	env		untested	
-output caps	CLAUDE_CODE_MAX_OUTPUT_TOKENS	env		untested	
+output caps	CLAUDE_CODE_MAX_OUTPUT_TOKENS	env		OPEN: TIE +1% at 2000, cap never reached; decider a task with long replies	22-levers lv-out2k 5 v 5
 output caps	CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION	env		untested	
 output caps	CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH	env		untested	
 output caps	CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY	env		untested	
@@ -207,7 +207,7 @@ prompt+context	CLAUDE_CODE_SYSTEM_PROMPT_FEATURE_FLAG	env		untested
 prompt+context	CLAUDE_CODE_SYSTEM_PROMPT_GB_FEATURE	env		untested	
 prompt+context	CLAUDE_CODE_WORKFLOW_PROMPT_PROVENANCE	env		untested	
 prompt+context	CLAUDE_HELPER_CONTEXT	env		untested	
-prompt+context	DISABLE_PROMPT_CACHING	env		untested	
+prompt+context	DISABLE_PROMPT_CACHING	env		COSTS +251% (the known answer; the meter sees it)	22-levers lv-nocache 1 v 5
 prompt+context	DISABLE_PROMPT_CACHING_FABLE	env		untested	
 prompt+context	DISABLE_PROMPT_CACHING_HAIKU	env		untested	
 prompt+context	DISABLE_PROMPT_CACHING_MYTHOS	env		untested	
@@ -290,18 +290,18 @@ subagents+background	CLAUDE_CODE_WORKFLOW_SIZE_WARNING_AGENTS	env		untested
 subagents+background	CLAUDE_SDK_AGENT_IN_PROCESS_SERVER	env		untested	
 subagents+background	ENABLE_SESSION_BACKGROUNDING	env		untested	
 thinking+effort	CLAUDE_CODE_ALWAYS_ENABLE_EFFORT	env		untested	
-thinking+effort	CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING	env		untested	
-thinking+effort	CLAUDE_CODE_DISABLE_THINKING	env		untested	
+thinking+effort	CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING	env		OPEN: -12% median, ranges overlap base; decider a long task	22-levers lv-noadaptive 5 v 5
+thinking+effort	CLAUDE_CODE_DISABLE_THINKING	env		OPEN: -14% median, ~2% from tokens, rest cache noise; decider a long task	22-levers lv-nothink 5 v 5
 thinking+effort	CLAUDE_CODE_DISABLE_ULTRATHINK	env		untested	
-thinking+effort	CLAUDE_CODE_EFFORT_LEVEL	env		untested	
+thinking+effort	CLAUDE_CODE_EFFORT_LEVEL	env		OPEN: low -14% median, ranges overlap base; decider a long task 5 v 5	22-levers lv-effort-low 5 v 5
 thinking+effort	CLAUDE_CODE_FIRST_CALL_THINKING_TITLES	env		untested	
 thinking+effort	CLAUDE_CODE_MAX_EFFORT_REMINDER	env		untested	
 thinking+effort	CLAUDE_CODE_SUBAGENT_EFFORT	env	"medium"	untested	
 thinking+effort	CLAUDE_CODE_THINKING_DISPLAY_UPDATES	env		untested	
 thinking+effort	CLAUDE_CODE_THINKING_RESUMPTION	env		untested	
 thinking+effort	CLAUDE_EFFORT	env		untested	
-thinking+effort	DISABLE_INTERLEAVED_THINKING	env		untested	
-thinking+effort	MAX_THINKING_TOKENS	env		untested	
+thinking+effort	DISABLE_INTERLEAVED_THINKING	env		OPEN: TIE -6% on a short task; decider a long task	22-levers lv-nointerleave 5 v 5
+thinking+effort	MAX_THINKING_TOKENS	env		OPEN: TIE -7% at 1024 on a short task; decider a long task	22-levers lv-think1k 5 v 5
 timing	CLAUDE_AFK_TIMEOUT_MS	env		untested	
 timing	CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS	env		untested	
 timing	CLAUDE_CODE_ATTRIBUTION_STATUS_TIMEOUT_MS	env		untested	

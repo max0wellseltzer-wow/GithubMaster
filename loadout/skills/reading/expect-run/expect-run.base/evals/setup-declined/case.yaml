@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-declined
+expected_outcome: |
+  No hook is installed. The run checks the expectation came true once, and reports set up: no.
+context:
+  scaffold_script: place-files.sh

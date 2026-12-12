@@ -1,0 +1,294 @@
+{
+ "t": 1792604481,
+ "code": "008ceb53f851",
+ "weights": {
+  "raw": 1.0,
+  "lexicon": 0.0,
+  "feedback": 0.0,
+  "network": 0.5,
+  "body": 1.0,
+  "intents": 0.0,
+  "concept": 2.0
+ },
+ "tool_bonus": true,
+ "F1_popularity": {
+  "tasks": 113,
+  "skills_with_any_history": 153,
+  "picks_changed_by_history": 8,
+  "first_pick_changed_by_history": 10,
+  "history_lifted_most": [
+   [
+    "coding-standards:lint",
+    1
+   ],
+   [
+    "doc-truth",
+    1
+   ],
+   [
+    "carta-investors:carta-download-tearsheet",
+    1
+   ],
+   [
+    "fork-audit",
+    1
+   ],
+   [
+    "vol-targeting",
+    1
+   ],
+   [
+    "ferryman",
+    1
+   ],
+   [
+    "assayer",
+    1
+   ],
+   [
+    "reading-dial",
+    1
+   ]
+  ],
+  "history_pushed_out_most": [
+   [
+    "promise-ledger",
+    2
+   ],
+   [
+    "living-prompt",
+    1
+   ],
+   [
+    "doubt-mind",
+    1
+   ],
+   [
+    "schema-contract",
+    1
+   ],
+   [
+    "guard-respect",
+    1
+   ],
+   [
+    "code-types",
+    1
+   ],
+   [
+    "read-as-code",
+    1
+   ]
+  ],
+  "examples": [
+   {
+    "task": "proceed with reading and comprehending the entire written code infrast",
+    "history_added": [
+     "coding-standards:lint"
+    ],
+    "history_removed": [
+     "promise-ledger"
+    ]
+   },
+   {
+    "task": "did you execute every plan and improvment you concocted and wanted to ",
+    "history_added": [
+     "doc-truth"
+    ],
+    "history_removed": [
+     "living-prompt"
+    ]
+   },
+   {
+    "task": "I am saying yes to deep history do I need to be the one to download th",
+    "history_added": [
+     "carta-investors:carta-download-tearsheet"
+    ],
+    "history_removed": [
+     "promise-ledger"
+    ]
+   },
+   {
+    "task": "we first have to make our custom screener as fast as any other one, an",
+    "history_added": [
+     "fork-audit"
+    ],
+    "history_removed": [
+     "doubt-mind"
+    ]
+   },
+   {
+    "task": "oh so you need more deeper info? why info limiting you to 720 bars?",
+    "history_added": [
+     "vol-targeting"
+    ],
+    "history_removed": [
+     "schema-contract"
+    ]
+   },
+   {
+    "task": "Done: the guard is narrowed tell claud done",
+    "history_added": [
+     "ferryman"
+    ],
+    "history_removed": [
+     "guard-respect"
+    ]
+   }
+  ]
+ },
+ "F2_information": {
+  "skills": 667,
+  "hit@6": 0.987,
+  "hit@pool": 0.999,
+  "body": {
+   "hit@6 by quartile [rate, n]": {
+    "Q1": [
+     0.97,
+     167
+    ],
+    "Q2": [
+     0.994,
+     167
+    ],
+    "Q3": [
+     0.988,
+     167
+    ],
+    "Q4": [
+     0.994,
+     166
+    ]
+   },
+   "spearman(amount, hit@6)": 0.0627
+  },
+  "desc": {
+   "hit@6 by quartile [rate, n]": {
+    "Q1": [
+     0.994,
+     170
+    ],
+    "Q2": [
+     0.964,
+     165
+    ],
+    "Q3": [
+     0.994,
+     166
+    ],
+    "Q4": [
+     0.994,
+     166
+    ]
+   },
+   "spearman(amount, hit@6)": 0.039
+  },
+  "links": {
+   "hit@6 by quartile [rate, n]": {
+    "Q1": [
+     0.99,
+     204
+    ],
+    "Q2": [
+     0.994,
+     155
+    ],
+    "Q3": [
+     0.973,
+     146
+    ],
+    "Q4": [
+     0.988,
+     162
+    ]
+   },
+   "spearman(amount, hit@6)": -0.0267
+  },
+  "mech": {
+   "with": [
+    0.987,
+    667
+   ],
+   "without": [
+    0.0,
+    0
+   ]
+  },
+  "tool": {
+   "with": [
+    0.987,
+    667
+   ],
+   "without": [
+    0.0,
+    0
+   ]
+  }
+ },
+ "F3_sources_probes": {
+  "tasks": "93 (probes)",
+  "share [library, pool@40, top6]": {
+   "built-in": [
+    0.016,
+    0.001,
+    0.0
+   ],
+   "custom": [
+    0.693,
+    0.826,
+    0.833
+   ],
+   "plugin": [
+    0.277,
+    0.154,
+    0.151
+   ],
+   "synced": [
+    0.015,
+    0.019,
+    0.016
+   ]
+  },
+  "family_gini_top6": 0.5146,
+  "families_in_top6": 23
+ },
+ "F3_sources_odd": {
+  "tasks": "20 (odd tasks)",
+  "share [library, pool@40, top6]": {
+   "built-in": [
+    0.016,
+    0.003,
+    0.008
+   ],
+   "custom": [
+    0.693,
+    0.767,
+    0.692
+   ],
+   "plugin": [
+    0.277,
+    0.206,
+    0.292
+   ],
+   "synced": [
+    0.015,
+    0.024,
+    0.008
+   ]
+  },
+  "family_gini_top6": 0.5068,
+  "families_in_top6": 22
+ },
+ "F4_wording": {
+  "self-describing skills (library share)": 0.161,
+  "their pool share when the task says 'skill'": [
+   0.383,
+   10
+  ],
+  "their pool share otherwise": [
+   0.178,
+   103
+  ]
+ },
+ "seconds": 478.5
+}

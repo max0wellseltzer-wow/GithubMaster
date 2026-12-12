@@ -1,0 +1,358 @@
+{
+ "seed": 20261105,
+ "pool": 5277,
+ "ingredients": [
+  {
+   "kind": "object",
+   "item": "tv-desk/pyproject.toml",
+   "note": "623 bytes, 30 lines. First: '[build-system]'. Last: 'ignore_missing_imports = true'."
+  },
+  {
+   "kind": "object",
+   "item": "experiments/test_doctor.py",
+   "note": "8224 bytes, 163 lines. First: '\"\"\"tools/doctor.py: every verdict, with fake keys only (no real credential is ever used or printed).\"\"\"'. Last: 'assert got[0] =="
+  },
+  {
+   "kind": "reactor",
+   "item": "counterweight",
+   "note": "Counterweight (harnesses/stay-honest/counterweight.md). Find an assumption one object makes silently that the other object can verify or refute, and print the evidence. The other object:"
+  },
+  {
+   "kind": "object",
+   "item": "receipts/20261105T060443Z_tv-exec-check-2026-11-05_ee7b8e6bbf.txt",
+   "note": "836 bytes, 28 lines. First: 'RECEIPT ee7b8e6bbf'. Last: '--- stderr ---'."
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Carbon Cycle Scientist | sources, sinks and the closure of the carbon budget | Does the stated budget close, and how large is the residual relative to the smallest flux? | harnesses/roles-science/carbon-cycle-scientist.md",
+   "note": ""
+  },
+  {
+   "kind": "reactor",
+   "item": "false-pass-causes",
+   "note": "False-pass namer (experiments/false_pass_namer.py). List the passes this object reports. For each, test whether a named cause of false passes could explain it, and print the cause or state that none fits."
+  },
+  {
+   "kind": "reactor",
+   "item": "invent-task-count",
+   "note": "POET task invention (register SD38). Invent five tasks this object could be tested on, and answer each from the object. Print created and solved counts, and name any task the object cannot answer."
+  },
+  {
+   "kind": "object",
+   "item": "plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_E4_math_x6_g4.md",
+   "note": "159093 bytes, 567 lines. First: '# MX generator G4: math x6 addendum (number theory, combinatorics, graphs, optimisation, control, games, signals, numerics, fin"
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Exercise Physiologist | training load, recovery and individual response | How many subjects improved versus worsened per condition, and are the repeat tests spaced by equal recovery time? | harnesses/roles-science/exercise-physiologist.md",
+   "note": ""
+  },
+  {
+   "kind": "deck:reg",
+   "item": "Mechanism cards: computing set (e): write amplification, compaction debt, Bloom filters, tombstones, grace period, CRDT, OR-Set, event sourcing, content addressing, commit graph, Belady MIN, ARC, LIRS: 13 mechanisms",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "plans/beyond_the_plan_2026-10-13/ANSWERS.md",
+   "note": "6174 bytes, 90 lines. First: '# Answers to the questions the plan does not ask (2026-10-13)'. Last: 'answer 8, which stay as written so the history is visible.'"
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Solar Physicist | cyclic activity with sudden flares | Is there a regular cycle in the activity recorded here, and how many outbursts exceed ten times the typical size? | harnesses/roles-science/solar-physicist.md",
+   "note": ""
+  },
+  {
+   "kind": "reactor",
+   "item": "market-fire",
+   "note": "Market Fire (harnesses/trade/market-fire.md), research only. Ask who is on the other side: which party, process or memory is forced to act here, and what its records show. The other object:"
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Eilu v'eilu | live truth in both sides of a dispute | What does the losing view protect, and how do we keep it on record?",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "plans/tv_blend_v3_raw/agents/oh-wow-that-is-tidy-wall-agent-ad64ac313781786a8.md",
+   "note": "15805 bytes, 418 lines. First: 'Wilson score interval | statistics'. Last: '#READ slice_03 1-1911; slice_04 1-1897'."
+  },
+  {
+   "kind": "object",
+   "item": "plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_G_rule_verdicts.md",
+   "note": "8396 bytes, 60 lines. First: '# TV-blend plan v3 addendum G: rule verdicts (42 plan-maintenance rules)'. Last: \"Cautions from eager-cray's adversarial re-check "
+  },
+  {
+   "kind": "object",
+   "item": "brain/handoffs/2026-11-01_1648_db02b806.md",
+   "note": "5004 bytes, 36 lines. First: '# Handoff: Primordial Soup skills run (session db02b806)'. Last: 'Rate kept skills, which is the strongest evidence; decide `FOR_M"
+  },
+  {
+   "kind": "deck:reg",
+   "item": "ruflo-metaharness: scores and evolves harnesses (13 skills)",
+   "note": ""
+  },
+  {
+   "kind": "deck:reg",
+   "item": "Seed Catalog 52: observation + mechanism + named kill, predicted mortality",
+   "note": ""
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Data ML Model (ruflo) #2 | a second copy of tuning logic | Do the two copies of the tuning config produce different selected parameters on the same data? | harnesses/roles/data-ml-model-ruflo-3.md",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "brain/handoffs/archive/2026-10-31_1821_b8ac0e3c.md",
+   "note": "3092 bytes, 28 lines. First: '# Handoff: lean token study, every undone task (session b8ac0e3c)'. Last: 'Items 22 (did he use claude.ai or cloud on 10-29 and 10"
+  },
+  {
+   "kind": "deck:wish",
+   "item": "40-49. [C] All in `C:\\Autotrade\\brain\\ideas\\2026-10-27_consolidating-memory.md`: content-addressed notes; write-ahead log then compaction; CONTEXT as a rebuilt event-sourced view; bounded-context map; Zettelkasten linking; progressive summarization; immune memory for scars; retire after three failed checks; seed-bank revival; PI size control on L1.",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "brain/library/lean-study/evidence/agent_prices.txt",
+   "note": "765 bytes, 13 lines. First: 'type, n, median, p90, total'. Last: 'sessions with 6+: 7 of 22'."
+  },
+  {
+   "kind": "deck:gaps",
+   "item": "G11. Priced 7-day survival of landed code across projects; ship-of-theseus covers one file (item 69).",
+   "note": ""
+  },
+  {
+   "kind": "deck:rulings",
+   "item": "D39 (DECISIONS.md:46): Mutation testing is run on tv-core (45 injected bugs per run, bytecode disabled); surviving bugs become tests unless they only change text. Checks always run with PYTHONDONTWRITEBYTECODE=1",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "plans/tv_blend_v3_raw/agents_unpushed/a5cc82f1e55fae617.md",
+   "note": "8185 bytes, 73 lines. First: '# agent a5cc82f1e55fae617'. Last: '[tool Read] {\"file_path\": \"/root/.claude/projects/-home-user/b1bd80c1-538c-5487-85e9-7e5fdca150"
+  },
+  {
+   "kind": "deck:gaps",
+   "item": "A10. Runbook for `tools/doctor.py` (0 mentions).",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "tools/mutants_fast.py",
+   "note": "4363 bytes, 56 lines. First: '\"\"\"Plant one bug at a time in tv-screener/screener/fast and require a test to go red. Restores every file.\"\"\"'. Last: 'sys.exit(ma"
+  },
+  {
+   "kind": "deck:rulings",
+   "item": "D4 (DECISIONS.md:11): Signals only on closed bars; closed = a later bar exists or the feed delay is known; exchange clock",
+   "note": ""
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Release Manager (ruflo, agents) #3 | deployment order and verification | What is the recorded order of deployment steps, and which step has a post-deploy check? | harnesses/roles/release-manager.md",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "tv-forge/CLAUDE.md",
+   "note": "635 bytes, 9 lines. First: '# tv-forge'. Last: '<!-- shared:end -->'."
+  },
+  {
+   "kind": "deck:cards",
+   "item": "GT20 (plans/PLANactive.md:554): osm P10g: graded tax, purpose-locked surplus, priced and graded pivot, plus a convex-cost plant that must break it",
+   "note": ""
+  },
+  {
+   "kind": "deck:reg",
+   "item": "Block-Polynomial Method: generalize a one-off proof, harvest new cases",
+   "note": ""
+  },
+  {
+   "kind": "deck:cards",
+   "item": "GT464 (plans/PLANactive.md:10965): a check run from the wrong folder is refused by name and records nothing",
+   "note": ""
+  },
+  {
+   "kind": "deck:lenses",
+   "item": "Immunogeneticist | allele naming, linkage and population frequency | Which allele names rely on typing resolution, and are frequencies drawn from a population matching the study population? | harnesses/roles-science/immunogeneticist.md",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "brain/handoffs/archive/2026-10-28_0047_2f93a15a.md",
+   "note": "3332 bytes, 43 lines. First: '# Handoff: LP-005, the handoff organ and the saver audit (session 2f93a15a)'. Last: '- \"topic keep, guard no, videos skip\": topic_"
+  },
+  {
+   "kind": "deck:cards",
+   "item": "GT79 (plans/PLANactive.md:4307): every door run of a blend book writes a manifest, and `replay` reproduces its report hash",
+   "note": ""
+  },
+  {
+   "kind": "deck:rulings",
+   "item": "D80 (DECISIONS.md:86): Brokerage APIs (Schwab / thinkorswim, IBKR) are NOT used as market-data sources for now.",
+   "note": ""
+  },
+  {
+   "kind": "deck:mech",
+   "item": "- **Jay what-where-when:** jays store content, place and time as one event, and update when a cache is emptied. Idea: require what, where and when on each episodic note, and mark it used or spent. [A] https://pmc.ncbi.nlm.nih.gov/articles/PMC1088530",
+   "note": ""
+  },
+  {
+   "kind": "object",
+   "item": "brain/ideas/2026-10-31_usage-atlas/deep_audit.py",
+   "note": "27942 bytes, 588 lines. First: '\"\"\"Deep token audit of Claude Code transcripts. Reads ~/.claude/projects (streaming), writes one JSON of aggregates.'. Last: 'pr"
+  }
+ ],
+ "reactors": [
+  {
+   "key": "regrow-from-rest",
+   "instr": "Planaria regeneration (register RG18). In scratch, delete this object's central part and try to regrow it from the remainder alone. Diff regrown against original and print what could not be rebuilt.",
+   "source": "RG18 https://pmc.ncbi.nlm.nih.gov/articles/PMC5753428/figure/F4"
+  },
+  {
+   "key": "prompt-pattern-sweep",
+   "instr": "Order 110 prompt sweep (register SN28). Across the prompts in this object, find patterns no single prompt names. Count open-ended go-signals versus specific ones, and list patterns that recur at least three times.",
+   "source": "SN28 CPR\\PROTOCOL_SOURCE_110_edit_here.txt"
+  },
+  {
+   "key": "premise-scan",
+   "instr": "premise_scanner.py (premise_scanner.py). Scan the text of this object for hedges, unlabelled equations, and 'therefore' steps whose premise is unstated. Print each with its line and the missing premise.",
+   "source": "SN15 LW\\5\\premise_scanner.py (also zip toolkit/premise_scanner.py)"
+  },
+  {
+   "key": "trigger-collisions",
+   "instr": "Sutra prover (tv-ledger/SUTRA.md). Take the trigger words of every skill in this object. Prove, or show by search, which pairs always fire together and should merge, and which input classes fire none and reveal a missing skill.",
+   "source": "OR9 AT\\tv-ledger\\SUTRA.md, AT\\tv-ledger\\rules\\"
+  },
+  {
+   "key": "mechanism",
+   "instr": "Apply this mechanism to this object, only if it does real work here. Say so if it's just an analogy:",
+   "source": ""
+  },
+  {
+   "key": "symbolic-for-spot",
+   "instr": "Rule nine symbolic pass (register RF14). List the numeric spot-checks in this object. For each, say whether a symbolic proof could replace it, and attempt one.",
+   "source": "RF14 LW\\2\\contraction_framework_new_mathematics.md:2350"
+  },
+  {
+   "key": "cross-family-cards",
+   "instr": "Idea generator (register SD14). From this object write idea cards across at least four method families and three disciplines, each with a refutation. State how many cards short of that the object supports.",
+   "source": "SD14 ALG\\.claude\\agents\\idea-generator.md"
+  },
+  {
+   "key": "find-possible-version",
+   "instr": "Never Hand Back a Block (harnesses/stay-on-goal/never-hand-back-a-block.md). Find each place this object stops at a blocked path. For each, say whether a still-possible version of the work was tried, and name one if not. Report the count of blocks handed back unattempted.",
+   "source": "harnesses/stay-on-goal/never-hand-back-a-block.md"
+  },
+  {
+   "key": "concept-diff-harvest",
+   "instr": "Harvester (register SN25). Diff the concepts of this object against the other, an earlier version or sibling, and list ideas dropped from one that the other holds. Say which deserve recovery. The other object:",
+   "source": "SN25 AOP26:621; MP\\AI_OPERATING_PROTOCOLS_3(#).txt"
+  },
+  {
+   "key": "forced-firing",
+   "instr": "Forced firing (register K40). Inject a case that should trigger each rule or guard in this object and report whether it fires. List guards that have never refused anything.",
+   "source": "K40 LW\\4\\CROSS_POLLINATION_PLANS.md"
+  },
+  {
+   "key": "base-rate-subtraction",
+   "instr": "Evolve loop (tv-tests/harness/evolve.py). Compute the base rate of this object's trigger: how often it fires or wins with no operator at all. Subtract it from the reported result and say whether anything remains. Popularity alone earns nothing.",
+   "source": "TR1 AT\\tv-tests\\harness\\evolve.py"
+  },
+  {
+   "key": "three-prompt-set",
+   "instr": "Self-constructed prompts (register MT18). Write three prompts from this object: one on its strongest result, one refuting it, one deferring something it cannot yet settle. Each must cite a quoted line.",
+   "source": "MT18 SP\\THE_MATHEMATICS_ONE_FILE71.md:2304"
+  },
+  {
+   "key": "rule-confidence",
+   "instr": "List each rule this object states. Give it a confidence from 0.3 to 0.9 based on how many real files or records in the repo confirm it, with the files named. Report rules with no confirmation.",
+   "source": "RF20 rep:public_skills.md section 2"
+  },
+  {
+   "key": "branch-lockdown",
+   "instr": "Branch lockdown (register RM11). Find each alternative this object considered and did not take. For each, write the exact step to re-enter it, or mark it unrecoverable. Report recoverable versus lost counts.",
+   "source": "RM11 AOP26:373; LW\\4\\CROSS_POLLINATION_PLANS.md Cross 6"
+  },
+  {
+   "key": "evidence-expiry",
+   "instr": "List every claim in this object that carries no evidence line. Give each a quarantine expiry date 30 days from today and count how many would expire. Report claims with evidence separately.",
+   "source": "RF19 rep:plugins.md section 3"
+  },
+  {
+   "key": "rot-alarm",
+   "instr": "Rot alarm (tools/rot_watch.py). List the results or rules in this object that were checked once and never again. Design a sequential watch (e-process plus changepoint) valid under nightly peeking, and say what drift would retire each.",
+   "source": "K7 AT\\tools\\rot_watch.py; AT\\nodules\\"
+  },
+  {
+   "key": "catalog-value",
+   "instr": "Library of Babel warning (register MT37). Count entries in this object, how many are indexed, and how many were ever judged. Print the ratio of judged to generated, and say if the catalog or the evaluator is the weak part.",
+   "source": "MT37 https://interestingliterature.com/2021/07/jorge-luis-borges-the-library-of-babel-summary-analysis"
+  },
+  {
+   "key": "order-crossing",
+   "instr": "Order-crossing (register TR14). Cross two rules in this object into one hybrid rule. Attach a decider that could fail it, and state the audit law the hybrid implies. Report if the rules cannot be crossed.",
+   "source": "TR14 CPR\\PROTOCOL_SOURCE_decoding_auditor_v2_edit_here.txt"
+  },
+  {
+   "key": "idea-writeup-review",
+   "instr": "Turn one idea in this object into a one-page write-up. Review it against a fixed checklist: claim, test, result, limit. Print each failed item with the quoted line that fails it.",
+   "source": "SD47 https://sakana.ai/ai-scientist-nature/"
+  },
+  {
+   "key": "one-source-compile",
+   "instr": "One-source compiler build.py (scripts/build.py). Identify the single source this object is built from and every format derived from it. Diff each derived copy against a fresh build from the source and list any that drifted.",
+   "source": "OR14 GIT\\scientific-agents-main\\...\\scripts\\build.py"
+  },
+  {
+   "key": "blend-grammar-sample",
+   "instr": "Blend grammar (tv-blend/tv_blend/grammar.py). Sample new shapes uniformly from this object's grammar and count how many are distinct. Report how many are already present in the library and how many are unbiased new shapes.",
+   "source": "SD10 AT\\tv-blend\\tv_blend\\grammar.py"
+  },
+  {
+   "key": "deflator-check",
+   "instr": "Honest-result deflators (register K47). Count the tries behind this object's result, check that a null twin exists, and plant a known bad input its checker must fail. Report whether the checker failed it.",
+   "source": "K47 SGF\\PROPOSED_DIALS_2026-10-06.md"
+  },
+  {
+   "key": "prompt-fusion-battery",
+   "instr": "grand_kernel_checks.py (register K20). Split this object into its separate prompts or attacks and run them independently against it. Report which attacks fail and whether each failure sits in the object or in the checker itself.",
+   "source": "K20 PL\\Ai physics rules\\Multisystems5\\grand_kernel_checks.py"
+  },
+  {
+   "key": "seed-sheets",
+   "instr": "Seed sheets (register SD20). Find open itches in this object and write each as a seed sheet: the itch, and the empty formal slot a human must fill. Count itches with no definable slot.",
+   "source": "SD20 SGF\\FM\\contraction_idea_seeds.md (also contraction_math_frontier 7.md)"
+  },
+  {
+   "key": "founding-sentence-formalize",
+   "instr": "Founding-sentence formalizer (register SD8). Quote the founding sentence of this object. Give it a named mathematical home with a theorem and a falsifier, and say what result would show the sentence has no such home.",
+   "source": "SD8 LW\\6\\SESSION_BUNDLE_2026-09-04.zip :: inspiration_round3.py"
+  },
+  {
+   "key": "same-theorem-two-substrates",
+   "instr": "CP_RUN same theorem two substrates (register TR8). Find a claim in this object that should also hold on the other. Grade it, name the disanalogy, and give a decider. The other object:",
+   "source": "TR8 LW\\CP_RUN.md (gate: cp_gate.py absent); SP\\CP_RUN.md"
+  },
+  {
+   "key": "governance-crosswalk",
+   "instr": "Governance crosswalk (register SN38). Match the rules of this object against the other concept by concept. Name what each lacks, and keep only matches with a second witness. The other object:",
+   "source": "SN38 SP\\GOVERNANCE_CROSS (1).md; AMP\\GOVERNANCE_CROSS.md"
+  },
+  {
+   "key": "leverage-queue",
+   "instr": "Queue with deciders (register OR17). List the open questions in this object. Rank them by leverage and give each the decider that would close it. Mark questions with no possible decider.",
+   "source": "OR17 AOP26:310"
+  },
+  {
+   "key": "transcript-skill-miner",
+   "instr": "Transcript skill miner (reports/SKILL_CANDIDATES_session_max-10_2026-10-21.md). Mine this object for repeated procedures. Give each a verdict, new skill, function or skip, with its repeat count and a quoted instance.",
+   "source": "SN37 AT\\reports\\SKILL_CANDIDATES_session_max-10_2026-10-21.md"
+  },
+  {
+   "key": "fragment-slippage",
+   "instr": "Cut both objects into fragments and pair them by similarity. Pick the best-fitting pairing and list every slip, a fragment that had to change meaning to fit. Report the slip count. The other object:",
+   "source": "TR34 https://arxiv.org/pdf/1811.04747"
+  }
+ ]
+}

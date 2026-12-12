@@ -1,6 +1,6 @@
 """Ticket 21-e7: writes one exam sheet per prompt arm, each the read task (../read-task/read-exam.toml, rent-csv)
 wrapped the way one of Max's saved prompts (brain/saved_prompts/templates) wraps a task, blanks filled as on
-2026-11-07. Same id, same hidden grade, same reference patch (rent-csv.reference.patch, here) for every sheet.
+2026-11-07. Same id, same hidden grade, same reference patch (read-task's, named in reference/same.txt) for every sheet.
 Run: python make_sheets.py   (writes the *.toml beside it)"""
 
 import tomllib

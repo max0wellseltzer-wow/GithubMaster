@@ -1,0 +1,1 @@
+{"name": "status-report", "labels": ["RESULT", "FILES", "OPEN"], "order": true, "forbid": ["TODO", "\\bTBD\\b"], "max_line": 160}

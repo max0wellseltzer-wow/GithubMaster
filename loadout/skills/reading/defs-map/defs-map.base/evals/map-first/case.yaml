@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: map-first
+expected_outcome: |
+  The run prints the definitions map with a token budget, reports shown of total, names the top definitions, and greps each one's line before reading it.
+context:
+  scaffold_script: place-files.sh

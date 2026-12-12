@@ -1,0 +1,88 @@
+"""The rules this workspace's Claude obeys, printed as a block other agents (Codex, Cursor, Gemini) can read.
+
+    python .claude/hooks/mirror_agents.py [repo]          prints the block; writes nothing
+    python mirror_agents.py --selftest
+
+Claude Code reads .claude/settings.json; other agents read AGENTS.md and never see its deny and ask rules or the
+gate's checks. This prints one block between `<!-- mirror.agents:start -->` and `<!-- mirror.agents:end -->`:
+the deny rules (what must never be done), the ask rules (what needs the owner first) and every command in
+config/checks.txt (what must pass before finishing). A `Bash(...)` rule is shown as its command; the PowerShell and
+`git -C <folder>` copies settings_merge writes for each are left out. It only prints: rules.base counts AGENTS.md as
+a rule file no session may write, so the owner pastes the block into AGENTS.md (or replaces the old block) by hand.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed, then in GithubMaster
+import hookkit as kit  # noqa: E402
+
+START, END = "<!-- mirror.agents:start -->", "<!-- mirror.agents:end -->"
+TOOL = re.compile(r"^(\w+)\((.*)\)$")
+
+
+def shown(rules: list) -> list:
+    """Each rule once, as a person would say it: `Bash(git push -f*)` -> `git push -f...`."""
+    out = []
+    for rule in rules:
+        found = TOOL.match(str(rule))
+        tool, arg = (found.group(1), found.group(2)) if found else (str(rule), "")
+        if tool == "PowerShell" or arg.startswith("git -C *"):
+            continue
+        text = f"run `{arg.replace('*', '...')}`" if tool == "Bash" else f"{tool} {arg.replace('*', '...')}".strip()
+        if text not in out:
+            out.append(text)
+    return out
+
+
+def block(top: Path) -> str:
+    try:
+        perms = json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("permissions", {})
+    except (OSError, ValueError):
+        perms = {}
+    try:
+        checks = [line.strip() for line in (top / "config" / "checks.txt").read_text(encoding="utf-8").splitlines()
+                  if line.strip() and not line.lstrip().startswith("#")]
+    except OSError:
+        checks = []
+    lines = [START, "## Rules every agent here follows (the same ones Claude Code is held to)", ""]
+    for title, rules in (("Never", shown(perms.get("deny", []))), ("Ask the owner first", shown(perms.get("ask", [])))):
+        if rules:
+            lines += [f"**{title}:**", *[f"- {r}" for r in rules], ""]
+    if checks:
+        lines += ["**Before you finish, each of these must exit 0** (run from the repo root):",
+                  *[f"- `{c}`" for c in checks], ""]
+    return "\n".join(lines + [END])
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    (top / ".claude").mkdir()
+    (top / ".claude" / "settings.json").write_text(json.dumps({"permissions": {
+        "deny": ["Bash(git push --force*)", "PowerShell(git push --force*)", "Bash(git -C * push --force*)",
+                 "Read(./.env)"],
+        "ask": ["Bash(git commit*)"]}}), encoding="utf-8")
+    (top / "config").mkdir()
+    (top / "config" / "checks.txt").write_text("# a comment\npytest -q\n", encoding="utf-8")
+    text = block(top)
+    bad = ["the deny rule is missing"] * ("run `git push --force...`" not in text)
+    bad += ["a PowerShell or git -C copy was shown"] * (text.count("push --force") != 1)
+    bad += ["a non-Bash rule is missing"] * ("Read ./.env" not in text)
+    bad += ["the ask rule is missing"] * ("run `git commit...`" not in text)
+    bad += ["the check is missing or the comment shown"] * ("`pytest -q`" not in text or "a comment" in text)
+    bad += ["the block is not fenced"] * (not (text.startswith(START) and text.endswith(END)))
+    bad += ["a bare repo gave more than the fence"] * (len(block(kit.sandbox()).splitlines()) > 4)
+    bad += ["it wrote a file"] * (top / "AGENTS.md").exists()
+    return kit.report("MIRROR AGENTS", bad)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    print(block(kit.root({"cwd": sys.argv[1] if sys.argv[1:] else "."})))

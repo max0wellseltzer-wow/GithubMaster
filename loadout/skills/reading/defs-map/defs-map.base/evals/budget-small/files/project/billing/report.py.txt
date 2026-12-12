@@ -1,0 +1,13 @@
+"""Monthly report built from the invoice lines."""
+
+from decimal import Decimal
+
+from billing.invoice import format_total, parse_invoice
+from billing.tax import tax_for
+
+
+def monthly_report(lines, region):
+    """One line per month: the total and the tax owed."""
+    rows = parse_invoice(lines)
+    amount = sum((a for _, a in rows), Decimal("0"))
+    return f"total={format_total(rows)} tax={tax_for(region, amount)}"

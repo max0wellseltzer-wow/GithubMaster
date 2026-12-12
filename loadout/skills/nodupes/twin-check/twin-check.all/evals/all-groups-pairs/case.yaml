@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: all-groups-pairs
+expected_outcome: |
+  dupes_check.py --all prints the pairs. The reply groups them by kind (version of, same body), names the file to keep for each pair, and reads both sides of the same-body pair.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "needs a git repo: dupes_check.py lists the repo's files with git, and git init/commit in the scratch fixture were denied by permissions in this session, so this case was not run."

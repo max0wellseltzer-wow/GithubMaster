@@ -1,0 +1,5 @@
+# Rule: never eval( on input. This comment quotes the rule; it is not a use.
+
+
+def test_rule_text():
+    assert True

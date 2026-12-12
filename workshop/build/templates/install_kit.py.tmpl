@@ -1,0 +1,26 @@
+"""{{PIECE}}: {{SAYS}}.
+
+TODO (made {{DATE}} by workshop/build/makeGHM.py; the gate refuses this piece until every TODO is gone):
+  - Why: the problem it fixes, with the evidence (a transcript, a bench row, Max's words quoted with the date).
+  - Cost every session: bytes read at start, hook runs per turn ({{EVENTS}}).
+  - Measured: the bench row (sheet, arm, cost against bare), or "not measured".
+The hook itself is {{SCRIPT}} beside this file, built on loadout/kits/hookkit.py; its selftest is the proof.
+
+    python -B install.py <repo>          copies {{SCRIPT}} and hookkit.py to .claude/hooks/, wires the hooks
+"""
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+import settings_merge  # noqa: E402
+
+
+def install(repo: Path) -> None:
+    settings_merge.kit(HERE, repo, "{{SCRIPT}}", {{HOOKS}}, "--hook")
+
+
+if __name__ == "__main__":
+    install(Path(sys.argv[1]))
+    print("{{PIECE}} installed")

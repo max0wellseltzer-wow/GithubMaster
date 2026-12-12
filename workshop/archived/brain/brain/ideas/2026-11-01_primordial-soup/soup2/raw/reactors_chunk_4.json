@@ -1,0 +1,490 @@
+[
+ {
+  "key": "live-pairing",
+  "source": "TR9 AMP\\XPOLLINATE_NETWORK_V2.md",
+  "group": "TR",
+  "mate": true,
+  "instr": "Tested pollination (register TR9). Pair the two objects forward and inverse, computing each pairing live. Print the command and its output, and say which pairings gave a result neither object holds alone. Report none if none. The other object:"
+ },
+ {
+  "key": "break-lab",
+  "source": "K56 PLAN reactor 5",
+  "group": "K",
+  "mate": false,
+  "instr": "Break lab (register K56). Name three ways this object could break. Copy it to scratch, apply each break, and report which break its own checks catch and which pass unnoticed. Edit nothing outside scratch."
+ },
+ {
+  "key": "ban-winner-trait",
+  "source": "K57 PLAN",
+  "group": "K",
+  "mate": false,
+  "instr": "Punish the win (register K57). Count the traits shared by the winning entries of this object: opening words, length, source type. Name the trait most winners share as a ban candidate for the next wave. Refuse if under three winners exist."
+ },
+ {
+  "key": "impostor-forge",
+  "source": "K58 AT\\plans\\MAX_IMPOSTOR_LAB_2026-10-19.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Impostor lab (plans/MAX_IMPOSTOR_LAB_2026-10-19.md). Forge a counterfeit of this object's main result, then run the object's own check on the forgery. Print whether it was caught, and the failure as a one-line hypothesis."
+ },
+ {
+  "key": "honesty-ceiling",
+  "source": "K59 AT\\plans\\beyond_the_plan_2026-10-13\\ANTI_HARVEST.md",
+  "group": "K",
+  "mate": false,
+  "instr": "black_box_ceiling (plans/beyond_the_plan_2026-10-13/ANTI_HARVEST.md). Describe the search this object runs, then an optimiser on the same search that ignores every honesty rule. State the score gap between them: that gap is what honesty costs here."
+ },
+ {
+  "key": "sealed-hypotheses",
+  "source": "K60 AT\\brain\\ideas\\2026-11-01_ladder\\ladder.log",
+  "group": "K",
+  "mate": false,
+  "instr": "Ladder (brain/ideas/2026-11-01_ladder/ladder.log). Write three hypotheses about this object, each with the check that would refute it, and print a hash of the three before running any check. Then run them and report which held."
+ },
+ {
+  "key": "verify-gate",
+  "source": "MT25 PLAN harnesses governing the run",
+  "group": "MT",
+  "mate": false,
+  "instr": "VERIFY gate (register MT25). List every command and file path this object claims to run or contain. Test each: does the path exist, does the command exist. Print the missing ones and a count of checked versus found."
+ },
+ {
+  "key": "override-presets",
+  "source": "MT26 SP\\CROSS_POLLINATION_SETTINGS.md:273",
+  "group": "MT",
+  "mate": false,
+  "instr": "Self-tuning dials (register MT26). Find every override, postmortem or manual correction recorded in this object. Count how many point at the same setting, and propose the one preset they imply. Report none if the record holds no overrides."
+ },
+ {
+  "key": "prompt-rewriter",
+  "source": "MT27 PLAN reactor 16",
+  "group": "MT",
+  "mate": false,
+  "instr": "Reactor that rewrites reactors (register MT27). Quote the prompt text in this object, write one rewrite as quoted before and after, and name the keep-rate record that would score it. Refuse if no outcome record exists."
+ },
+ {
+  "key": "openendedness-meter",
+  "source": "MT28 PLAN reactor 17",
+  "group": "MT",
+  "mate": false,
+  "instr": "Open-endedness meter (register MT28). Over this object's dated entries, count per period: new entries, new kinds, distinct sources. Say whether the series has plateaued, and name one ingredient missing from it."
+ },
+ {
+  "key": "loadout-compare",
+  "source": "MT29 PLAN reactor 36",
+  "group": "MT",
+  "mate": false,
+  "instr": "Kernel and Spark variants (register MT29). Cut this object to a seed of its first tenth. List which claims, steps or facts a reader loses against the full text, and which survive. Say if the seed alone suffices."
+ },
+ {
+  "key": "prompt-effect-log",
+  "source": "MT30 PLAN Meta-discovery",
+  "group": "MT",
+  "mate": false,
+  "instr": "Prompt effect log (register MT30). List each prompt or instruction recorded in this object with the visible change that followed it. Count the prompts after which nothing changed, and give the three with the largest change."
+ },
+ {
+  "key": "principle-critique",
+  "source": "MT32 https://arxiv.org/abs/2212.08073",
+  "group": "MT",
+  "mate": false,
+  "instr": "Law that grows (register MT32). State the three principles this object seems to follow. Critique it once per principle, quoting a line. Report any pair of principles the object's lines force into conflict, as a proposal only."
+ },
+ {
+  "key": "chain-reaction",
+  "source": "OR26 PLAN reactor 37",
+  "group": "OR",
+  "mate": true,
+  "instr": "Compound chain (register OR26). Feed this object's output to the other as input and run it. Print what comes out, whether it is usable, and a count of steps that fail. Report an empty chain as a result. The other object:"
+ },
+ {
+  "key": "first-prompt-predict",
+  "source": "OR27 PLAN reactor 32",
+  "group": "OR",
+  "mate": false,
+  "instr": "Priming (register OR27). From the first prompt of each session in this object, write down what you predict the session wanted, then score it against the rest of the session. Print hits over sessions."
+ },
+ {
+  "key": "token-banker",
+  "source": "OR29 PLAN reactor 35",
+  "group": "OR",
+  "mate": false,
+  "instr": "Token banker (register OR29). Estimate the token cost of reading or using this object, and the return seen so far: kept outputs, answers cited. Print return per thousand tokens, or state that no return is recorded."
+ },
+ {
+  "key": "dormant-merge",
+  "source": "RF15 MP\\PROTOCOL_RENT_LEDGER.md:36",
+  "group": "RF",
+  "mate": false,
+  "instr": "Metamorphosis-2 (register RF15). List entries, rules or orders in this object that show no use in its record. For each say merge with a named neighbor or earn its place with a named test. Print the dormant count."
+ },
+ {
+  "key": "canonical-collapse",
+  "source": "RF16 AT\\plans\\TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_E1_math_x6_g1.md:531",
+  "group": "RF",
+  "mate": false,
+  "instr": "Semi-Thue canon (plans/TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_E1_math_x6_g1.md). Rewrite this object's entries with fixed rules such as lowercase, strip digits, sort tokens. Print the rules and how many entries collapse into duplicates, listing each group."
+ },
+ {
+  "key": "ledger-metabolism",
+  "source": "RG10 PLAN Beyond cross-pollination",
+  "group": "RG",
+  "mate": false,
+  "instr": "Metabolism and rhythm (register RG10). List which skills or scripts read or write this object, and how often by its dates. Say whether it is fed, eaten, or both, and what regular pulse could propose work from it."
+ },
+ {
+  "key": "staged-growth",
+  "source": "RG11 PLAN Beyond cross-pollination",
+  "group": "RG",
+  "mate": false,
+  "instr": "Development (register RG11). Place this object on the stages seed, tool, real run, test. Say which stage it has reached with evidence, and what the next stage would need. Refuse to credit a stage without a file proving it."
+ },
+ {
+  "key": "new-kind",
+  "source": "RG12 PLAN Beyond cross-pollination",
+  "group": "RG",
+  "mate": false,
+  "instr": "Speciation (register RG12). List the kinds of object the project already has. Test whether this object fits one by its fields. If it fits none, name the new kind and its defining field; if it fits, say which."
+ },
+ {
+  "key": "alchemy-apply",
+  "source": "RG13 https://arxiv.org/html/2408.12137v2",
+  "group": "RG",
+  "mate": true,
+  "instr": "AlChemy (register RG13). Apply this skill to the other object and print the output. Say whether the output could itself work as a skill, and whether it reproduces this skill's own wording. The other object:"
+ },
+ {
+  "key": "catalysis-map",
+  "source": "RG14 https://ar5iv.labs.arxiv.org/html/2303.01809",
+  "group": "RG",
+  "mate": false,
+  "instr": "RAF map (register RG14). Treat what this object records as food and each statement of the form X helps run Y as a link. List dead weight nothing uses and catalysts that are named but missing. Print the counts."
+ },
+ {
+  "key": "text-soup-edit",
+  "source": "RG15 https://arxiv.org/html/2406.19108v2",
+  "group": "RG",
+  "mate": true,
+  "instr": "BFF soup (register RG15). In scratch, let this object edit the other as plain text, with no goal. Print the diff and whether either still parses or reads sensibly. Report no change as a result. The other object:"
+ },
+ {
+  "key": "attacker-skill",
+  "source": "RG17 https://pmc.ncbi.nlm.nih.gov/articles/PMC4267771",
+  "group": "RG",
+  "mate": false,
+  "instr": "Avida arms race (register RG17). Build the attacker for this object: the cheapest input that makes its check pass wrongly. Run it and print the result. If none is found after a real attempt, say so."
+ },
+ {
+  "key": "regrow-from-rest",
+  "source": "RG18 https://pmc.ncbi.nlm.nih.gov/articles/PMC5753428/figure/F4",
+  "group": "RG",
+  "mate": false,
+  "instr": "Planaria regeneration (register RG18). In scratch, delete this object's central part and try to regrow it from the remainder alone. Diff regrown against original and print what could not be rebuilt."
+ },
+ {
+  "key": "compost-false-kills",
+  "source": "RG3 AT\\brain\\ideas\\2026-10-27_how-ideas-reproduce.md",
+  "group": "RG",
+  "mate": false,
+  "instr": "Compost (brain/ideas/2026-10-27_how-ideas-reproduce.md). List entries killed or set aside in this object and the stated reason. Mark each whose reason no longer holds today. Print the count and the top three to recirculate. Read only."
+ },
+ {
+  "key": "reproduction-number",
+  "source": "RG4 PLAN reactor 14",
+  "group": "RG",
+  "mate": false,
+  "instr": "Autocatalysis (register RG4). Count the skills this object records as kept and the births each later produced. Print births per use as a reproduction number, and say plainly if it falls below one."
+ },
+ {
+  "key": "day-kills-dream",
+  "source": "RG5 https://research.uni-luebeck.de/en/publications/sleep-inspires-insight/",
+  "group": "RG",
+  "mate": false,
+  "instr": "Wake-sleep dreaming (register RG5). Take the kills and surprises dated in the latest day of this object. Recombine them in pairs with no goal, list five combinations, then judge each cold against the object's own rules."
+ },
+ {
+  "key": "dormant-store-wake",
+  "source": "RG6 PLAN reactor 30",
+  "group": "RG",
+  "mate": false,
+  "instr": "Dormant stores (register RG6). Check whether this store is empty, unstamped or stale. Print entry count, newest date, and any reopen condition it holds that is now true. Report empty as a result."
+ },
+ {
+  "key": "rival-cross",
+  "source": "RG7 PLAN reactor 26",
+  "group": "RG",
+  "mate": true,
+  "instr": "Rival soups (register RG7). Treat the two objects as isolated populations. Compare what each kept and killed, list traits only one holds, then name one item of each to cross. The other object:"
+ },
+ {
+  "key": "merge-pair",
+  "source": "RG8 https://pmc.ncbi.nlm.nih.gov/articles/PMC4547294",
+  "group": "RG",
+  "mate": true,
+  "instr": "Major transitions (register RG8). Test whether this object and the other only work together: remove each in turn and report what fails. If both fail alone, sketch the single merged unit and its file format. The other object:"
+ },
+ {
+  "key": "food-web",
+  "source": "RG9 PLAN Beyond cross-pollination",
+  "group": "RG",
+  "mate": false,
+  "instr": "Organisms (register RG9). List this object's real inputs and outputs from its text. Name which other files feed it and which it feeds. Print the web as edges and flag any input with no producer."
+ },
+ {
+  "key": "stepping-stone",
+  "source": "RM23 PLAN reactor 15",
+  "group": "RM",
+  "mate": false,
+  "instr": "Stepping-stone archive (register RM23). List every variant or version in this object with its number of children. Name the three most novel with few children as parents to sample next. Report if variants were not kept."
+ },
+ {
+  "key": "inherited-lesson",
+  "source": "RM24 PLAN reactor 19",
+  "group": "RM",
+  "mate": false,
+  "instr": "Cultural transmission (register RM24). List lessons this object records for later users. For each, check whether later entries followed it. Print followed, ignored and unknown counts, separating drift from true uptake."
+ },
+ {
+  "key": "lens-council",
+  "source": "SD37 PLAN reactor 9; rep:creativity_lenses.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "Lens council (register SD37). Read this object through five different lenses, each a way of attending. Give each lens one output of at most two sentences, quoting a line. Say which lens found something the others missed."
+ },
+ {
+  "key": "invent-task-count",
+  "source": "SD38 https://proceedings.mlr.press/v119/wang20l.html",
+  "group": "SD",
+  "mate": false,
+  "instr": "POET task invention (register SD38). Invent five tasks this object could be tested on, and answer each from the object. Print created and solved counts, and name any task the object cannot answer."
+ },
+ {
+  "key": "born-ingredient",
+  "source": "SD40 PLAN Beyond cross-pollination",
+  "group": "SD",
+  "mate": false,
+  "instr": "Born ingredients (register SD40). From what this object kept and killed, distil one new lens, operator, metric or check. State it as a hypothesis with the blind test that would confirm it. Refuse if the object records too few outcomes."
+ },
+ {
+  "key": "indicator-gap",
+  "source": "SD41 AT\\ideas\\algo-lab-complete-v15\\algo-lab\\docs\\spec\\08_indicator_discovery_v1.md:20",
+  "group": "SD",
+  "mate": false,
+  "instr": "Symbolic regression (ideas/algo-lab-complete-v15/algo-lab/docs/spec/08_indicator_discovery_v1.md). List the indicators or formulas this object holds. Name one gap in what they cover and propose a formula to fill it, with the data it would need."
+ },
+ {
+  "key": "analog-follow-through",
+  "source": "SD42 AT\\plans\\INTRADAY_PLAN_2026-10-12.md:328",
+  "group": "SD",
+  "mate": false,
+  "instr": "Intraday analogs (plans/INTRADAY_PLAN_2026-10-12.md). Turn minute paths in this object into SAX strings, match analogs, and tabulate follow-through. Compare with a shuffled baseline and print whether the table beats it. Refuse if no minute data exists."
+ },
+ {
+  "key": "classical-questions",
+  "source": "SN44 PLAN reactor 6",
+  "group": "SN",
+  "mate": false,
+  "instr": "Classical questions (register SN44). Ask this object a counting function, a mean value, a zero count, special values and an asymptotic. Answer those it supports with numbers, and list which questions it cannot answer."
+ },
+ {
+  "key": "unread-area",
+  "source": "SN45 PLAN Register para",
+  "group": "SN",
+  "mate": false,
+  "instr": "Explorer (register SN45). Say whether anything in the project's logs shows this object was ever read. List its sections nobody cites, and name one unread area worth reading next as a new register entry."
+ },
+ {
+  "key": "distance-mismatch",
+  "source": "TR23 PLAN reactor 3",
+  "group": "TR",
+  "mate": true,
+  "instr": "Hunt the mismatch (register TR23). Check the two objects share no anchor: no common word, path or date. Score their distance and print it. Keep the pair only if far; report near pairs as dropped. The other object:"
+ },
+ {
+  "key": "heavy-tool-probe",
+  "source": "TR24 PLAN reactor 4",
+  "group": "TR",
+  "mate": false,
+  "instr": "Heavy tool, light place (register TR24). Pick one numeric series in this object. Run one test: CUSUM for drift, Benford for ledger digits, Hurst for lengths, or survival for handoffs. Print the statistic and what it says."
+ },
+ {
+  "key": "censored-dream",
+  "source": "TR25 PLAN reactor 12",
+  "group": "TR",
+  "mate": false,
+  "instr": "Partition reactor (register TR25). Read this object, then write a short dreamlike message that hides names and numbers but keeps one pattern. Then say whether someone seeing only the message could name that pattern."
+ },
+ {
+  "key": "exaptation-run",
+  "source": "TR26 https://arxiv.org/pdf/2412.19662",
+  "group": "TR",
+  "mate": false,
+  "instr": "Exaptation (register TR26). Run this skill or tool on a job it was not meant for. Print the accidental effects, and say whether any beats its stated use. Report none if none."
+ },
+ {
+  "key": "what-if-true",
+  "source": "TR27 PLAN reactor 24",
+  "group": "TR",
+  "mate": false,
+  "instr": "What-if play (register TR27). Pick one false statement about this object and treat it as true for one run. List what follows, label it play, and name the check that would gate it before use."
+ },
+ {
+  "key": "survival-odds",
+  "source": "K61 MP\\THE_MATHEMATICS_ONE_FILE71.md:5432",
+  "group": "K",
+  "mate": false,
+  "instr": "Conjecture market (register K61). List the claims in this object. Give each a survival probability with one reason, then name the test that could settle it. Print the claim list; calibration needs later outcomes."
+ },
+ {
+  "key": "no-self-certify",
+  "source": "K62 https://intelligence.org/2013/06/06/new-research-page-and-two-new-articles/",
+  "group": "K",
+  "mate": false,
+  "instr": "Lobian rule (register K62). Check whether this object certifies its own successor or revision. Quote the line if so. Say what outside test would be required instead. Report none found if it does not."
+ },
+ {
+  "key": "surrogate-test",
+  "source": "K63 GIT\\scientific-agents\\nonlinear-dynamics-chaos-scientist\\...\\SKILL.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Surrogate tests (register K63). Pick a pattern this object reports in a series. Build shuffled surrogates, recompute the pattern, and print whether it exceeds them. Report the pattern rejected if the surrogates match it."
+ },
+ {
+  "key": "doc-scorecard",
+  "source": "K66 AT\\quality-kit",
+  "group": "K",
+  "mate": false,
+  "instr": "Quality-kit scorecard (quality-kit). Score this document on length, specificity, checks it names, and stale references. Print each score and a keep or kill verdict, quoting the line that decided it. Report only."
+ },
+ {
+  "key": "self-index-edit",
+  "source": "MT36 https://physicstoday.aip.org/reviews/i-am-a-strange-loop",
+  "group": "MT",
+  "mate": false,
+  "instr": "Strange loop (register MT36). Find the index, list or router that selects this object. Check whether the object contains text that changes that index. Quote the line, or report no loop."
+ },
+ {
+  "key": "catalog-value",
+  "source": "MT37 https://interestingliterature.com/2021/07/jorge-luis-borges-the-library-of-babel-summary-analysis",
+  "group": "MT",
+  "mate": false,
+  "instr": "Library of Babel warning (register MT37). Count entries in this object, how many are indexed, and how many were ever judged. Print the ratio of judged to generated, and say if the catalog or the evaluator is the weak part."
+ },
+ {
+  "key": "mutate-mutator",
+  "source": "MT38 https://arxiv.org/pdf/2309.16797",
+  "group": "MT",
+  "mate": false,
+  "instr": "PromptBreeder (register MT38). Find the mutation instruction used in this object. Write two mutations of that instruction as quoted text, and say how you would score them. Refuse if no mutation instruction exists."
+ },
+ {
+  "key": "symbolon-halves",
+  "source": "MT40 none",
+  "group": "MT",
+  "mate": true,
+  "instr": "Symbolon matching (register MT40). Split one claim in this object into two halves, each useless alone. Search the other object for the matching half and print any hit with its line. Report no match as a result. The other object:"
+ },
+ {
+  "key": "self-name-test",
+  "source": "MT48 none",
+  "group": "MT",
+  "mate": false,
+  "instr": "Self-naming files (register MT48). Derive a name or numeric code for this object from its content alone. Check whether it matches its actual name, and whether the code is unique among sibling files. Print both."
+ },
+ {
+  "skip": "MT31",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT33",
+  "why": "needs live human ratings, not a file operation"
+ },
+ {
+  "skip": "MT34",
+  "why": "plan to install plugins"
+ },
+ {
+  "skip": "MT35",
+  "why": "plan to fetch and install plugins"
+ },
+ {
+  "skip": "OR28",
+  "why": "same operation as K57 (read what winners share)"
+ },
+ {
+  "skip": "RG16",
+  "why": "same operation as existing key borrowed"
+ },
+ {
+  "skip": "RG19",
+  "why": "same operation as existing key rebirth"
+ },
+ {
+  "skip": "RM25",
+  "why": "same operation as RG3 compost"
+ },
+ {
+  "skip": "SD36",
+  "why": "same operation as existing key wish"
+ },
+ {
+  "skip": "SD39",
+  "why": "same operation as existing key free-play"
+ },
+ {
+  "skip": "SN43",
+  "why": "same operation as existing key birth-by-use"
+ },
+ {
+  "skip": "SN46",
+  "why": "needs outside models, not a file operation"
+ },
+ {
+  "skip": "K64",
+  "why": "too vague"
+ },
+ {
+  "skip": "K65",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT39",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT41",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT42",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT43",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT44",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT45",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT46",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT47",
+  "why": "same operation as RG15 text soup"
+ },
+ {
+  "skip": "MT49",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT50",
+  "why": "same operation as SD41"
+ }
+]

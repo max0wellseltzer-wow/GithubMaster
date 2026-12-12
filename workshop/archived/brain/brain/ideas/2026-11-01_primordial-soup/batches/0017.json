@@ -1,0 +1,495 @@
+{
+ "n": 17,
+ "recipe": {
+  "n": 9,
+  "at": 1057,
+  "low": 0,
+  "recipe": [
+   "twist",
+   "new-objects",
+   "breed"
+  ],
+  "twist": "Change the method: every skill must be able to come back empty, and say what an empty result would mean.",
+  "writer": "living claude (session_012R3CnbBysR87cJLVKjk7Xs)",
+  "batch": 8,
+  "files": [],
+  "objects": [],
+  "why": "Max, 2026-11-05: 'shuffle the engines and build more out of the inspiration you get'. Parents are the seven candidates the 2026-11-05 harvest ran; each child is born from a surprise that run produced.",
+  "judge": "living",
+  "name": "twist-new-objects-breed"
+ },
+ "cost": 0,
+ "writer": "isolated-subagent (lean-worker, session_012R3CnZMT5Brrr8xAd1Z74q)",
+ "candidates": [
+  {
+   "name": "guard-write-sites-and-idea",
+   "cell": "c233964497009717",
+   "d": "Use this whenever the real-brains note is cited for a write guard. It lists where own_writes.py takes outside input or writes, so the party forced to act is read from code and not from the note.",
+   "steps": [
+    "1. Run `grep -nE 'sys\\.argv|open\\(|\\.write\\(' skill-library/own-writes-guard/own_writes.py` from the repository root.",
+    "2. Run `grep -niE 'guard|write' brain/ideas/2026-11-05_real-brains.md | head -20` to see what the note claims.",
+    "3. If step 1 is empty, writes happen under other names, so read the chokepoint by hand before trusting either file."
+   ],
+   "reactor": "market-fire",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-05_real-brains.md",
+   "lens": "Frontend Security Coder | user input reaching a rendered output | Which values from outside the program are written into a page or string without escaping, and where is each escaped? | harnesses/roles/frontend-security-coder-wshobson.md",
+   "material": "`skill-library/own-writes-guard/own_writes.py`, facts: 12901 bytes, 270 lines. First: '\"\"\"own-writes-guard: a test-isolation guard that records only THIS process\\'s writes, at the one write chokepoint,'. Last: 'sys.exit(main(sys.argv[1:]))'. Existing skills near this object, so do a different job from each: idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea f || never-read-ideas: Lists the files in brain/ideas that never appear as a key in brain/note_reads.json, so they can be reread on p || since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or",
+   "format_fail": null,
+   "near_score": 47.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 5, 'err': '', 'secs': 0.0, 'cmd': \"grep -nE 'sys\\\\.argv|open\\\\(|\\\\.write\\\\(' skill-library/own-writes-guard/own_writes.py\"}, {'code': 0, 'lines': 9, 'err': '', 'secs': 0.0, 'cmd': \"grep -niE 'guard|write' brain/ideas/2026-11-05_real-brains.md | head -20\"}], 'refused': []}",
+   "parents": [
+    "mise-en-place",
+    "own-writes-guard"
+   ],
+   "matches": [
+    "mise-en-place: Kitchen discipline for scripts and tests - run a Python script or module under an audit hook (PEP 578) in a child interpreter and list every ingredient it reached for, against the declared inputs and ",
+    "own-writes-guard: Build test-isolation guards that record only THIS test process's writes at the single write chokepoint (wrap the one method every write passes, e.g. tv_core Chain._write_many) instead of diffing share",
+    "forced-party-process-trace: Searches tv-tests/tests.json for process, kill and reboot checks and sets them beside the owed test in the mess note. Use this whenever you ask which process or memory was forced to act and what its r"
+   ]
+  },
+  {
+   "name": "flip-test-mentions-only",
+   "cell": "c233963435629834",
+   "d": "Use this whenever a handoff is asked what it says about the decision-flip test. The obvious side-by-side comparison of the script and the handoff is banned; only the handoff's own mentions are read.",
+   "steps": [
+    "1. Do not compare b25_flip_run.py with the handoff. Run `grep -n 'b25_flip' brain/handoffs/2026-11-13_1050_bd7c30a0.md` from the repository root.",
+    "2. Report the line numbers and text printed, and nothing about what the script does.",
+    "3. If the output is empty, the 143-line handoff never names the flip test, so no claim about it may be sourced there."
+   ],
+   "reactor": "cagewright",
+   "track": "memory",
+   "object": "brain/library/lean-study/pipeline/b25_flip_run.py",
+   "lens": "Neon Auth Specialist | sessions, tokens and sign-in flows | How long do sessions last, where are tokens stored, and which routes skip the sign-in check? | harnesses/roles/neon-auth-specialist.md",
+   "material": "`brain/handoffs/2026-11-13_1050_bd7c30a0.md`, facts: 18489 bytes, 143 lines. First: '# Handoff: Assay: full handoff (laws of files, keep, remedy, commons) (session bd7c30a0)'. Last: '- This note is uncommitted until the commit that adds it; the nightly jobs push main.'. Existing skills near this object, so do a different job from each: summary-flip-cadence: Use this whenever a compacted summary replaces a chain, to rebuild the last row per name from cadence.chain.js || lean-guide-read-vs-failed-tax: Splits the lean-study reading list into read, failed and cited-only items and checks the test file for coverag || lean-study-reread: Reread the lean-study evidence before adding rules that lengthen startup context. Use this whenever a change w",
+   "format_fail": null,
+   "near_score": 42.4,
+   "near_flag": false,
+   "verified": "EMPTY",
+   "check": "{'status': 'EMPTY', 'runs': [{'code': 1, 'lines': 0, 'err': '', 'secs': 0.0, 'cmd': \"grep -n 'b25_flip' brain/handoffs/2026-11-13_1050_bd7c30a0.md\"}], 'refused': []}",
+   "parents": [
+    "branch-followup-scan",
+    "handoff-link-census"
+   ],
+   "matches": [
+    "branch-followup-scan: Before landing a branch, read what its own commit messages admit is unfinished ('E77 to write', 'tests not registered', 'NEEDS_MAX', 'TODO', 'pending', 'DO NOT LAND') and turn each into a checklist it",
+    "handoff-link-census: Use this whenever a handoff is about to be relied on, to count every part it names and test reachability. The mold comparison is only an analogy beyond that count.",
+    "decision-renumber: How to land branches that each drafted their own DECISIONS.md numbers without editing a row on main, losing a row, or using a number twice - order-only conflict resolution, \"(was Dnn on <branch>)\" pre"
+   ]
+  },
+  {
+   "name": "undated-debt-markers",
+   "cell": "c233963900137538",
+   "d": "Use this whenever hr_diagram.py is relied on. It lists debt markers in the file that carry no date, the opposite of testing a dated number against its commit.",
+   "steps": [
+    "1. Run `grep -nE 'TODO|FIXME|XXX|HACK|workaround' skill-library/hr-diagram/hr_diagram.py | grep -vE '[0-9]{4}-[0-9]{2}-[0-9]{2}'` from the repository root.",
+    "2. Each line printed is a known problem with no date; report the first by line number.",
+    "3. If the output is empty, no marker lacks a date, which says nothing about unmarked problems in the 160 lines."
+   ],
+   "reactor": "invert",
+   "track": "general",
+   "object": "skill-library/hr-diagram/hr_diagram.py",
+   "lens": "Technical Debt Manager | debt that is known but unscheduled | How many TODO, workaround or known-issue entries have no owner or date, and which is oldest? | harnesses/roles/technical-debt-manager.md",
+   "material": "Use this whenever a dated number in brain/savings/savings.md is about to be trusted, to test it against the commit it names. Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill library for the task in front of  || hr-diagram: Hertzsprung-Russell diagram for any items - plot them by two properties, fit the main sequence robustly (Theil || skill-move-parity: Before moving, renaming, trimming, folding or hiding anything in the skill library, snapshot what skill-finder",
+   "format_fail": null,
+   "near_score": 47.4,
+   "near_flag": false,
+   "verified": "EMPTY",
+   "check": "{'status': 'EMPTY', 'runs': [{'code': 1, 'lines': 0, 'err': '', 'secs': 0.0, 'cmd': \"grep -nE 'TODO|FIXME|XXX|HACK|workaround' skill-library/hr-diagram/hr_diagram.py | grep -vE '[0-9]{4}-[0-9]{2}-[0-9]{2}'\"}], 'refused': []}",
+   "parents": [
+    "cross-date",
+    "numbers-pass"
+   ],
+   "matches": [
+    "cross-date: Date an undated stretch of a series against a dated master series the way dendrochronologists date a timber beam against a ring-width chronology - slide the segment's first differences (or log returns",
+    "numbers-pass: Check that every number in a draft report, commit message or ledger line appears in the command output or receipt it came from, before it goes out - scripts/numbers_check.py lists each number with no ",
+    "fragment-share-and-undated-checks: Use this whenever the stock actions log needs a count of its record kinds as competing fragments, plus the checked rows that carry no date, so the share of each kind and the undated checks both get re"
+   ]
+  },
+  {
+   "name": "atlas-name-versus-corrections",
+   "cell": "c361303158242365",
+   "d": "Use this whenever the usage atlas promotes a named view, to check each name against what tv-desk errata says it did.",
+   "steps": [
+    "1. List the names with `grep -n '^#' brain/ideas/2026-10-31_usage-atlas.md`.",
+    "2. Read tv-desk/errata.md for entries whose what or where names the same page or number.",
+    "3. For each heading, state what it is called and what its numbers measure. A mismatch is an unpaid tax.",
+    "4. Report counts of matched, mismatched and unchecked names. Edit nothing."
+   ],
+   "reactor": "promotion-tax",
+   "track": "general",
+   "object": "brain/ideas/2026-10-31_usage-atlas.md",
+   "lens": "Radiochemist | trace amounts and carrier effects | Which results come from very small quantities where contamination would dominate, and is a blank recorded? | harnesses/roles-science/radiochemist.md",
+   "material": " Existing skills near this object, so do a different job from each: usage-atlas-conditions-map: Use this whenever the usage atlas page needs review, to check which recorded function names the conditions und || limits-atlas-substitution: Use this whenever brain/ideas/2026-10-31_usage-atlas.md states a cost or cap, to test it against Max's signed  || usage-atlas-review-date: Use this whenever you wonder if the usage atlas needs a review date, and to learn whether spacing gaps apply o",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 7, 'err': '', 'secs': 0.0, 'cmd': \"grep -n '^#' brain/ideas/2026-10-31_usage-atlas.md\"}], 'refused': []}",
+   "parents": [
+    "atlas-name-vs-errata",
+    "usage-atlas-conditions-map"
+   ],
+   "matches": [
+    "atlas-name-vs-errata: Use this whenever the usage atlas promotes a named view, to check each name against what tv-desk errata says it did.",
+    "usage-atlas-conditions-map: Use this whenever the usage atlas page needs review, to check which recorded function names the conditions under which it was performed, including date, session, or count, and to flag those that name ",
+    "usage-atlas-open-question-map: Use this whenever the usage atlas is cited, to map each numeric finding to a standing memory entry and flag findings that unlock nothing."
+   ]
+  },
+  {
+   "name": "real-brains-claims-versus-checks",
+   "cell": "c233963868742690",
+   "d": "Use this whenever a suggestion in the real-brains note is treated as already working. It counts suggestion lines against lines that name a test or check, the opposite of reading silence as absence.",
+   "steps": [
+    "1. Run `grep -ciE 'should|could|suggest' brain/ideas/2026-11-05_real-brains.md; grep -ciE 'test|verif|check' brain/ideas/2026-11-05_real-brains.md` from the repository root.",
+    "2. Read the first number as suggestions and the second as lines naming a check.",
+    "3. A second number of 0 means no suggestion in the 190-line note has any stated way to verify it."
+   ],
+   "reactor": "invert",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-05_real-brains.md",
+   "lens": "Systems Engineer | requirements traced to verification | For each stated requirement, which test verifies it, and how many requirements have none? | harnesses/roles-science/systems-engineer.md",
+   "material": "Explains why the atlas notes file is empty by checking its history and neighbours. Use this whenever brain/atlas/notes.jsonl is read as meaning no notes exist. Existing skills near this object, so do a different job from each: idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea f || never-read-ideas: Lists the files in brain/ideas that never appear as a key in brain/note_reads.json, so they can be reread on p || since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or",
+   "format_fail": null,
+   "near_score": 45.9,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': \"grep -ciE 'should|could|suggest' brain/ideas/2026-11-05_real-brains.md; grep -ciE 'test|verif|check' brain/ideas/2026-11-05_real-brains.md\"}], 'refused': []}",
+   "parents": [
+    "crucible-note-reads-vs-progress",
+    "lineage-claim-versus-tests"
+   ],
+   "matches": [
+    "crucible-note-reads-vs-progress: Runs the crucible on one real line from brain/note_reads.json and one from tv-forge/progress.txt, grading each S0 to S3. Use this whenever a claim about what was read or what the conductor can do need",
+    "lineage-claim-versus-tests: Takes the silent assumption in brain/_lineage.md that the brain sits beside Autotrade, and checks whether tv-tests/tests.json watches that boundary at all. Use this whenever a separation claim needs a",
+    "claim-sample-input-presence: Checks whether claim_sample.py's silent assumptions hold, namely that verses.json sits beside it and that its checkable-claim pattern means something on a real spec file. Use this whenever claimcheck/"
+   ]
+  },
+  {
+   "name": "rerun-footprint-count-2026-11-05-handoff-six-rooms",
+   "cell": "c362008603889327",
+   "d": "Counts what a second run of the idea decisions table or the failed ticker list would write twice. Use this whenever either file is regenerated or appended to.",
+   "steps": [
+    "1. The obvious skill, a tally of DROP verdicts and failure reasons, is banned.",
+    "2. The cage is repeats only. Run `cut -f1 data/stocks/FAILURES.txt | sort | uniq -d | wc -l` for symbols logged twice.",
+    "3. Run `grep -oE '^\\| [0-9]+ \\| [^|]{0,40}' brain/ideas/2026-11-05_handoff-six-rooms.md | cut -d'|' -f3 | sort | uniq -d | wc -l` for repeated idea openings.",
+    "4. A nonzero count means appends are unkeyed. Give the count and one example."
+   ],
+   "reactor": "cagewright",
+   "track": "general",
+   "object": "brain/ideas/2026-11-05_handoff-six-rooms.md",
+   "lens": "Community Ecologist | species counts across sites and sampling effort | How does the number of species change with samples taken, and was effort equalized across sites? | harnesses/roles-science/community-ecologist.md",
+   "material": " Existing skills near this object, so do a different job from each: handoff-standpoint-cases: Use this whenever the handoff brain/handoffs/2026-11-01_0256_db02b806.md has a one-off claim that needs genera || handoff-imports-ledger: Use this whenever brain/handoffs/2026-11-01_0256_db02b806.md hands over numbers or commitments and you need to || handoff-verb-grid: Use this whenever you need to see which action types in brain/handoffs/2026-11-01_0256_db02b806.md have pendin",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': 'cut -f1 data/stocks/FAILURES.txt | sort | uniq -d | wc -l'}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -oE '^\\\\| [0-9]+ \\\\| [^|]{0,40}' brain/ideas/2026-11-05_handoff-six-rooms.md | cut -d'|' -f3 | sort | uniq -d | wc -l\"}], 'refused': []}",
+   "parents": [
+    "rerun-footprint-count",
+    "payback-rerun-guard"
+   ],
+   "matches": [
+    "rerun-footprint-count: Counts what a second run of the idea decisions table or the failed ticker list would write twice. Use this whenever either file is regenerated or appended to.",
+    "payback-rerun-guard: Use this whenever the 2026-11-01 payback audit may be rerun. It lists what the audit already excluded, which items lack a real path, and what a second pass would count twice. The songline idea is only",
+    "decisions-table-recount: Use this whenever brain/ideas/2026-11-02_idea-decisions.md is quoted for its decision counts and you need to know the table still adds up to what decide2.py printed."
+   ]
+  },
+  {
+   "name": "path-back-drop",
+   "cell": "c36089498461490",
+   "d": "Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its nearest heading to the line where the idea was first written, so the verdict can be followed to its source.",
+   "steps": [
+    "1. Run `grep -n 'DROP' brain/ideas/2026-11-02_idea-decisions.md | head -n 5 | cut -c1-160` to list the first five DROP rows with line numbers.",
+    "2. For each line number, find the nearest heading above it with `grep -n '^#' brain/ideas/2026-11-02_idea-decisions.md`.",
+    "3. Trace the reason text of each DROP row back to the wording of its idea in that heading's section, and quote the matching words.",
+    "4. Report the path from verdict to heading to line, and change nothing."
+   ],
+   "reactor": "free-play",
+   "track": "general",
+   "object": "brain/ideas/2026-11-02_idea-decisions.md",
+   "lens": "Aidefence Guardian | manipulation attempts in agent inputs | Which inputs to this agent come from outside the project, and where are they checked before being acted on? | harnesses/roles/aidefence-guardian-ruflo.md",
+   "material": " Existing skills near this object, so do a different job from each: decisions-table-recount: Use this whenever brain/ideas/2026-11-02_idea-decisions.md is quoted for its decision counts and you need to k || decisions-symbiote-pass: Use this whenever reading brain/ideas/2026-11-02_idea-decisions.md for what dropped ideas still offer. It trea || drop-path-back: Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its ne",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 5, 'err': '', 'secs': 0.0, 'cmd': \"grep -n 'DROP' brain/ideas/2026-11-02_idea-decisions.md | head -n 5 | cut -c1-160\"}, {'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -n '^#' brain/ideas/2026-11-02_idea-decisions.md\"}], 'refused': []}",
+   "parents": [
+    "drop-path-back",
+    "decisions-table-recount"
+   ],
+   "matches": [
+    "drop-path-back: Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its nearest heading to the line where the idea was first written, so the verdict can be followed",
+    "decisions-table-recount: Use this whenever brain/ideas/2026-11-02_idea-decisions.md is quoted for its decision counts and you need to know the table still adds up to what decide2.py printed.",
+    "idea-verdict-hole: Counts verdict rows in the idea decisions file and checks for recorded cost, cap or revisit fields. Use this whenever a dropped idea might be cheap to keep and no downside limit was written down."
+   ]
+  },
+  {
+   "name": "hook-start-conditions",
+   "cell": "c233963490161809",
+   "d": "Use this whenever a result from b3_flags.py is quoted, to list the exact start conditions and comparison fields it covers. Use this whenever a claim says hooks decide the same everywhere.",
+   "steps": [
+    "1. Run `grep -nE '\\-S|\\-B|returncode|stdout|stderr|time' brain/library/lean-study/pipeline/b3_flags.py` from the repository root.",
+    "2. List each flag and each compared field the output shows, and treat anything not listed as unmeasured.",
+    "3. If the output is empty, the file states no start flags or compared fields in those words, so no quoted result can be tied to a condition."
+   ],
+   "reactor": "breed",
+   "track": "memory",
+   "object": "brain/library/lean-study/pipeline/b3_flags.py",
+   "lens": "Biosystems Agricultural Process Engineer | storage, harvest age and quality loss over time | At what temperature and humidity was each quality loss measured, and for how many days? | harnesses/roles-science/biosystems-agricultural-process-engineer.md",
+   "material": "Reduces the payback audit to its smallest tape of counted items, rebuilds the summary from that tape, and lists what differs. Use this whenever the audit's totals or removals are quoted elsewhere. + Use this whenever you doubt what a checked row in ACTIONS.jsonl means, since silence from a checked symbol may be read as no dividend. Existing skills near this object, so do a different job from each: lean-guide-cold-return-price: Use this whenever a session returns to brain/library/lean-study/GUIDE.md after an idle gap. It prices a cold f || native-verdict: Run a native command (python, git, gh, pip, a .bat) on Windows and judge it by its own exit code - native_verd || lean-study-reread: Reread the lean-study evidence before adding rules that lengthen startup context. Use this whenever a change w",
+   "format_fail": null,
+   "near_score": 48.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 9, 'err': '', 'secs': 0.1, 'cmd': \"grep -nE '\\\\-S|\\\\-B|returncode|stdout|stderr|time' brain/library/lean-study/pipeline/b3_flags.py\"}], 'refused': []}",
+   "parents": [
+    "hook-cost-ledger",
+    "hook-unwire"
+   ],
+   "matches": [
+    "hook-cost-ledger: Price every hook in context tokens from the real transcripts - hook_ledger.py reads the hook_success, hook_additional_context, hook_system_message, hook_non_blocking_error and hook_cancelled attachmen",
+    "hook-unwire: Take a hook out of a Claude Code settings.json cleanly when Max says remove, unwire or turn off a hook - finds every hook command containing a pattern across all events (one skill is often wired in 2-",
+    "prereg-everywhere: Put a pre-registration gate IN FRONT of every scoring run in any lane (backtest-verdict, test-a-condition, a stock scan, an experiment script) - a wrapper refuses to start the command unless a pre-reg"
+   ]
+  },
+  {
+   "name": "trial-tally-hole",
+   "cell": "c361754020026801",
+   "d": "Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind each result. Use this whenever a lean result is cited as working.",
+   "steps": [
+    "1. List trial claims with `grep -n -i 'trial' brain/ideas/2026-10-31_lean-experiments.md | cut -c1-110`.",
+    "2. For each experiment note model, effort setting, date and baseline, marking absent ones.",
+    "3. Report experiments with one trial and no baseline noise range, and the repeat that would settle each. Report only."
+   ],
+   "reactor": "negative-space",
+   "track": "general",
+   "object": "brain/ideas/2026-10-31_lean-experiments.md",
+   "lens": "ADR Architect (ruflo, ruflo-adr) | superseded decisions still referenced | Which decision records are marked superseded yet still cited as current by a later file? | harnesses/roles/adr-architect.md",
+   "material": " Existing skills near this object, so do a different job from each: lean-experiment-feedback: Use this whenever you need to see which lean experiments in the brain note have no recorded result, and who wo || trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind ea || decision-id-session-reconcile: Reconciles decision ids cited in brain/ideas/2026-10-31_lean-experiments.md against those logged in tv-core/pr",
+   "format_fail": null,
+   "near_score": 48.9,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -n -i 'trial' brain/ideas/2026-10-31_lean-experiments.md | cut -c1-110\"}], 'refused': []}",
+   "parents": [
+    "trial-count-gap",
+    "lean-experiment-feedback"
+   ],
+   "matches": [
+    "trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind each result. Use this whenever a lean result is cited as working.",
+    "lean-experiment-feedback: Use this whenever you need to see which lean experiments in the brain note have no recorded result, and who would change behavior if that result reached them.",
+    "lean-experiments-contradiction-prompt: Builds an audit-first prompt from the counted lean experiments, pairing each with what it improved and what it worsened. Use this whenever the next experiment is about to be picked from memory of the "
+   ]
+  },
+  {
+   "name": "promotion-versus-owed-test-2026-11-05-three-experiments-on-t",
+   "cell": "c361527718302283",
+   "d": "Use this whenever a decision in tv-guard/progress.txt is promoted to a rule, to see what the mess note says that promotion left unpaid.",
+   "steps": [
+    "1. Print recent decisions and the owed count with `grep -o 'D[0-9][0-9]*' tv-guard/progress.txt | tail -3; grep -ci 'owed\\|cannot tell' brain/ideas/2026-11-05_three-experiments-on-the-brain.md`.",
+    "2. Sort every item into one kind only, decision, test owed or correction, and list its date, evidence and owner.",
+    "3. For D191, fuzz following the lock to place_real_order, state which mess-note claim it never tested.",
+    "4. Report unpaid items. Change nothing."
+   ],
+   "reactor": "promotion-tax",
+   "track": "general",
+   "object": "brain/ideas/2026-11-05_three-experiments-on-the-brain.md",
+   "lens": "Orthopedic Biomechanist | load paths through joints | Which component carries the largest load in this system, and has it been stress-tested beyond its normal use? | harnesses/roles-science/orthopedic-biomechanist.md",
+   "material": " Existing skills near this object, so do a different job from each: trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind ea || lean-experiment-feedback: Use this whenever you need to see which lean experiments in the brain note have no recorded result, and who wo || decision-id-session-reconcile: Reconciles decision ids cited in brain/ideas/2026-10-31_lean-experiments.md against those logged in tv-core/pr",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -o 'D[0-9][0-9]*' tv-guard/progress.txt | tail -3; grep -ci 'owed\\\\|cannot tell' brain/ideas/2026-11-05_three-experiments-on-the-brain.md\"}], 'refused': []}",
+   "parents": [
+    "promotion-versus-owed-test",
+    "mess-note-trace-or-discard"
+   ],
+   "matches": [
+    "promotion-versus-owed-test: Use this whenever a decision in tv-guard/progress.txt is promoted to a rule, to see what the mess note says that promotion left unpaid.",
+    "mess-note-trace-or-discard: Use this whenever the note on what caused the mess on Max's PC is cited as cause evidence, to mark each line as traced to a time or PID or dropped, and to name the one owed test.",
+    "promoted-decision-test-cost: Finds decisions that promoted something and checks what tv-screener tests record about it. Use this whenever a promotion in DECISIONS.md is cited as having paid off."
+   ]
+  },
+  {
+   "name": "reasoned-decision-lines",
+   "cell": "c233963348649599",
+   "d": "Use this whenever a ladder hypothesis is cited as having a recorded reason. It lists the lines of sealed_hypotheses.md that cite a D decision together with a reason word, the opposite of counting bare citations.",
+   "steps": [
+    "1. Run `grep -nE 'D[0-9]+' brain/ideas/2026-11-01_ladder/sealed_hypotheses.md | grep -iE 'because|since|so that|reason'` from the repository root.",
+    "2. Each printed line is a decision cited with its reason beside it; quote it with its line number.",
+    "3. If the output is empty, no line of the 20-line file pairs a D decision with a reason, so any reason must be found in another file and not assumed from this one."
+   ],
+   "reactor": "invert",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-01_ladder/sealed_hypotheses.md",
+   "lens": "MLOPS Engineer (scientific-agents-main) | model lineage, data version and reproducibility of a deployment | Can each deployed model be traced to a data version, a code commit and a parameter set, and where is that mapping stored? | harnesses/roles-science/mlops-engineer.md",
+   "material": "Use this whenever someone proposes removing a tv-forge rule; it counts D decisions cited with no reason word on the same line, so the reason is sought first. Existing skills near this object, so do a different job from each: epoch-literal-dater: Decode every Unix-time integer in code, a run script, a chain body or a diff (a cutoff, END, seal, last_bar or || equity-trade-telescope: Reconcile a backtest engine's equity curve and position series with its own trade list, trade by trade - the s || extractor-holdout-score: Score any text extractor (a regex, a parser, an LLM reader) against an answer key - right / wrong / none per s",
+   "format_fail": null,
+   "near_score": 45.0,
+   "near_flag": false,
+   "verified": "EMPTY",
+   "check": "{'status': 'EMPTY', 'runs': [{'code': 1, 'lines': 0, 'err': '', 'secs': 0.0, 'cmd': \"grep -nE 'D[0-9]+' brain/ideas/2026-11-01_ladder/sealed_hypotheses.md | grep -iE 'because|since|so that|reason'\"}], 'refused': []}",
+   "parents": [
+    "depth-in-the-nooks",
+    "citogenesis-check"
+   ],
+   "matches": [
+    "depth-in-the-nooks: Check that every enumerated item of a plan section has its depth line - for each \"Depth in the nooks of \u00a7X\" block find section X, list its numbered items and sub-headings, match each to a depth bullet",
+    "citogenesis-check: Walk a claim citation graph (JSONL or \"claim <- cite, cite\" lines) down to primary evidence - nodes marked primary or cited files that exist, such as receipts and logs - and report for every claim its",
+    "cross-cutting-check: Apply the geologist's law of cross-cutting relationships to an ordered record (DECISIONS.md, errata, numbered plans) - a row may only cite ids defined above it - and report INTRUSIONS (a row cites an "
+   ]
+  },
+  {
+   "name": "promotion-left-unpaid",
+   "cell": "c2339646934318",
+   "d": "Use this whenever an idea from the real-brains note is promoted into practice. It prints the promoted lines, then the gaps the usage research file admits to, to show what remains unpaid.",
+   "steps": [
+    "1. Run `grep -niE 'promot' brain/ideas/2026-11-05_real-brains.md` from the repository root.",
+    "2. Run `grep -niE 'partially|not read|unverified|keys not listed' brain/ideas/2026-10-31_usage-atlas/research_1_anthropic.md`.",
+    "3. Empty step 1 means the note promotes nothing; empty step 2 means the research file lists no gaps, which is not proof there are none."
+   ],
+   "reactor": "promotion-tax",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-05_real-brains.md",
+   "lens": "Hepatologist | liver enzyme trends and staging reliability | How many staging results rely on a non-invasive proxy versus a tissue sample, and what is the recorded error rate of the proxy? | harnesses/roles-science/hepatologist.md",
+   "material": "`brain/ideas/2026-10-31_usage-atlas/research_1_anthropic.md`, facts: 27094 bytes, 158 lines. First: '# Research 1: Anthropic primary sources on Claude Code token use (dated 2026-10-31)'. Last: '- settings-reference only partially read (440k chars); keys not listed above may exist.'. Existing skills near this object, so do a different job from each: idea-content-address: Use this whenever you need a content identity for brain/ideas/2026-10-27_how-ideas-reproduce.md and the idea f || never-read-ideas: Lists the files in brain/ideas that never appear as a key in brain/note_reads.json, so they can be reread on p || since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on disk now, to show what the brain gained or",
+   "format_fail": null,
+   "near_score": 46.9,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -niE 'promot' brain/ideas/2026-11-05_real-brains.md\"}, {'code': 0, 'lines': 4, 'err': '', 'secs': 0.0, 'cmd': \"grep -niE 'partially|not read|unverified|keys not listed' brain/ideas/2026-10-31_usage-atlas/research_1_anthropic.md\"}], 'refused': []}",
+   "parents": [
+    "harvest-promotion-unpaid-bill",
+    "promotion-versus-owed-test"
+   ],
+   "matches": [
+    "harvest-promotion-unpaid-bill: Sets the item count promoted at the end of the harvest log against what the ledger progress notes say was paid for. Use this whenever the catalog size is quoted as an achievement.",
+    "promotion-versus-owed-test: Use this whenever a decision in tv-guard/progress.txt is promoted to a rule, to see what the mess note says that promotion left unpaid.",
+    "promoted-phrase-tax-trace: Reads one handoff slowly to find the phrase that was promoted, then looks in tv-harvest/progress.txt for what it cost. Use this whenever a handoff claim has moved into working practice and nobody has "
+   ]
+  },
+  {
+   "name": "single-trial-helper-record",
+   "cell": "c233964213378888",
+   "d": "Use this whenever the lean experiments note claims a helper task ran. It counts the one trial claims in the note and prints the helper tasks fanout_live.txt actually recorded.",
+   "steps": [
+    "1. Run `grep -c 'one trial' brain/ideas/2026-10-31_lean-experiments.md` from the repository root.",
+    "2. Run `grep -o '\"description\": \"[^\"]*\"' brain/library/lean-study/evidence/fanout_live.txt` to print each recorded helper task.",
+    "3. A count of 0 means the note makes no single trial claim; empty step 2 output means the evidence file records no helper task at all."
+   ],
+   "reactor": "market-fire",
+   "track": "memory",
+   "object": "brain/ideas/2026-10-31_lean-experiments.md",
+   "lens": "Leonardo's saper vedere | looking as interrogation | What is actually there when drawn, and what question does the drawing raise?",
+   "material": "`brain/library/lean-study/evidence/fanout_live.txt`, facts: 1587 bytes, 2 lines. First: '{\"asked\": [\"general-purpose\"], \"task_events\": [{\"subtype\": \"task_started\", \"task_type\": \"local_agent\", \"description\": \"Read brain/CLAUDE.md first line\", \"subagent_type\": '. Last: \"Map first line expected: Map of the brain. Max's charter: `_me/charter.md`. The brain\". Existing skills near this object, so do a different job from each: trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind ea || lean-experiments-contradiction-prompt: Builds an audit-first prompt from the counted lean experiments, pairing each with what it improved and what it || lean-experiment-feedback: Use this whenever you need to see which lean experiments in the brain note have no recorded result, and who wo",
+   "format_fail": null,
+   "near_score": 48.7,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c 'one trial' brain/ideas/2026-10-31_lean-experiments.md\"}, {'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': 'grep -o \\'\"description\": \"[^\"]*\"\\' brain/library/lean-study/evidence/fanout_live.txt'}], 'refused': []}",
+   "parents": [
+    "lean-experiment-feedback",
+    "trial-count-gap"
+   ],
+   "matches": [
+    "lean-experiment-feedback: Use this whenever you need to see which lean experiments in the brain note have no recorded result, and who would change behavior if that result reached them.",
+    "trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind each result. Use this whenever a lean result is cited as working.",
+    "pass-claim-counterweight: Compares what the pilot RESULT.md means by a sample passing with the evidence rules in tv-forward/progress.txt, and names the one removal that beats extra checks. Use this whenever a pass is reported "
+   ]
+  },
+  {
+   "name": "non-code-work-coverage",
+   "cell": "c233964838202206",
+   "d": "Use this whenever the handoff six rooms note is said to cover all work. It counts mentions of brain/my-business and everyday non-code work, since a count of 0 means that room is missing.",
+   "steps": [
+    "1. Run `grep -c 'my-business' brain/ideas/2026-11-05_handoff-six-rooms.md` from the repository root.",
+    "2. Run `grep -ciE 'everyday|non-code|errand|invoice' brain/ideas/2026-11-05_handoff-six-rooms.md`.",
+    "3. Two counts of 0 mean the 99-line note plans nothing for non-code work, so handoffs built from it will omit that work."
+   ],
+   "reactor": "empty-job",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-05_handoff-six-rooms.md",
+   "lens": "Developmental Biologist | stage order and timing of dependent events | Which events in this chain must precede others, and is any entry recorded out of that order? | harnesses/roles-science/developmental-biologist.md",
+   "material": "G20. Everyday non-code work: `brain/my-business` has 0 mentions. Existing skills near this object, so do a different job from each: handoff-standpoint-cases: Use this whenever the handoff brain/handoffs/2026-11-01_0256_db02b806.md has a one-off claim that needs genera || decision-id-session-reconcile: Reconciles decision ids cited in brain/ideas/2026-10-31_lean-experiments.md against those logged in tv-core/pr || handoff-sessions-per-hash: Counts handoffs per session hash, since one session wrote several files hours apart. Use this whenever the new",
+   "format_fail": null,
+   "near_score": 45.7,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 1, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -c 'my-business' brain/ideas/2026-11-05_handoff-six-rooms.md\"}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -ciE 'everyday|non-code|errand|invoice' brain/ideas/2026-11-05_handoff-six-rooms.md\"}], 'refused': []}",
+   "parents": [
+    "settled-mention-since",
+    "handoff-link-census"
+   ],
+   "matches": [
+    "settled-mention-since: Counts how often each settled topic returns in the record after the date it was settled, which settled.tsv never records. Use this whenever a topic in brain/_sleep/settled.tsv comes up again and you m",
+    "handoff-link-census: Use this whenever a handoff is about to be relied on, to count every part it names and test reachability. The mold comparison is only an analogy beyond that count.",
+    "handoff-shared-heading-set: Searches brain/handoffs for the smallest set of headings that every handoff already obeys, plus how many each session wrote. Use this whenever a new handoff template is proposed."
+   ]
+  },
+  {
+   "name": "bench-rows-versus-trashed-reference",
+   "cell": "c2339642906593",
+   "d": "Use this whenever the trashed Google Sheets reference is offered as support for the fair benchmark. It counts benchmark rows that succeeded against benchmark words in that reference.",
+   "steps": [
+    "1. Run `grep -c '\"ok\": true' brain/library/lean-study/evidence/bench_fair_2026-11-02.jsonl` from the repository root.",
+    "2. Run `grep -ciE 'bench|trial|usd' brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/references/sheets.md`.",
+    "3. If the second count is 0, the 304-line reference holds nothing on the benchmark and cannot be cited as evidence for it."
+   ],
+   "reactor": "goal-drift",
+   "track": "memory",
+   "object": "brain/library/lean-study/evidence/bench_fair_2026-11-02.jsonl",
+   "lens": "Functional Genomics Scientist | perturbation designs and off-target effects | How many independent guides or perturbations support each gene call, and how many replicates agree on direction? | harnesses/roles-science/functional-genomics-scientist.md",
+   "material": "`brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/references/sheets.md`, facts: 38818 bytes, 304 lines. First: '# Google Sheets reference'. Last: \"| `Unable to parse range: <tab>!A1` | Usually a tab name that doesn't exist, not bad A1 syntax | Read `sheets.properties` and use the exact tab title. |\". JSON keys, with counts in the first 3000 lines: {'sheetId': 1, 'startRowIndex' Existing skills near this object, so do a different job from each: lean-guide-cold-return-price: Use this whenever a session returns to brain/library/lean-study/GUIDE.md after an idle gap. It prices a cold f || lean-study-reread: Reread the lean-study evidence before adding rules that lengthen startup context. Use this whenever a change w || lean-guide-read-vs-failed-tax: Splits the lean-study reading list into read, failed and cited-only items and checks the test file for coverag",
+   "format_fail": null,
+   "near_score": 44.4,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': 'grep -c \\'\"ok\": true\\' brain/library/lean-study/evidence/bench_fair_2026-11-02.jsonl'}, {'code': 1, 'lines': 1, 'err': '', 'secs': 0.0, 'cmd': \"grep -ciE 'bench|trial|usd' brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/references/sheets.md\"}], 'refused': []}",
+   "parents": [
+    "goal-versus-method-count",
+    "verdict-header-vs-rows"
+   ],
+   "matches": [
+    "goal-versus-method-count: Counts errata lines about the screener goal against lines about method, then compares with the sleep manifest tiers. Use this whenever the work feels busy and it is unclear whether the stated goal mov",
+    "verdict-header-vs-rows: Recounts the verdict column of the G rule-verdict addendum against its own header claim and its 42-rule total. Use this whenever a plan addendum states DELETE and KEEP counts that a person will rely o",
+    "fuse-pairs-barbell-sheet: Finds skill pairs the learning-limits note says only succeed together and drafts one fused unit as a small trial. Use this whenever two skills seem inseparable and you must keep a safe core intact."
+   ]
+  },
+  {
+   "name": "token-cuts-survival-ledger-2026-10-28-nineteen-ways-combined",
+   "cell": "c361102664969908",
+   "d": "Use this whenever you need to find what the token cuts note never records, namely which cuts still hold and how long each has lasted.",
+   "steps": [
+    "1. Run `grep -o -E \"[0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md | sort | uniq -c` to see every date it holds.",
+    "2. If no date falls after 2026-10-29, no cut has a recorded outcome.",
+    "3. In the reply, tabulate each cut with start date, age today and a check-back date, oldest first.",
+    "4. For the longest-lasting cut, ask why replace it. Edit nothing."
+   ],
+   "reactor": "negative-space",
+   "track": "general",
+   "object": "brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md",
+   "lens": "Github PR Manager | pull request size and review state | How many changed lines and reviewers does each open pull request have, and how long since its last update? | harnesses/roles/github-pr-manager.md",
+   "material": " Existing skills near this object, so do a different job from each: living-prompt: Turn a request into a LIVING PROMPT - a file Max can read, edit and restrict before, during and after it runs  || trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind ea || never-read-ideas: Lists the files in brain/ideas that never appear as a key in brain/note_reads.json, so they can be reread on p",
+   "format_fail": null,
+   "near_score": 49.2,
+   "near_flag": true,
+   "verified": "PASS",
+   "check": "{'status': 'PASS', 'runs': [{'code': 0, 'lines': 2, 'err': '', 'secs': 0.0, 'cmd': 'grep -o -E \"[0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md | sort | uniq -c'}], 'refused': []}",
+   "parents": [
+    "token-cuts-survival-ledger",
+    "token-cuts-survivors"
+   ],
+   "matches": [
+    "token-cuts-survival-ledger: Use this whenever you need to find what the token cuts note never records, namely which cuts still hold and how long each has lasted.",
+    "token-cuts-survivors: Strips each percentage claim in the token cuts note of the cases it does not hold in, and keeps what remains. Use this whenever a token saving figure is about to be quoted or acted on.",
+    "token-cuts-niche-grid: Builds a grid of each token cut against measured, tried or untested status and names the empty cells the note never fills. Use this whenever choosing the next token cut to try."
+   ]
+  }
+ ],
+ "twins": 3
+}

@@ -1,0 +1,118 @@
+{
+ "brain/handoffs/2026-11-05_50ece4d9_wave1-launcher.md": {
+  "track": "memory",
+  "facts": "10717 bytes, 149 lines. First: '# Handoff: the Wave 1 launcher works, GitHub is wired, and no agent has yet delivered anything on its own (session 50ece4d9)'. Last: 'mine; a constraint he states once is settled. Not yet written to `harnesses/`.'."
+ },
+ "brain/handoffs/2026-11-05_URGENT_gh_token_clobbered.md": {
+  "track": "memory",
+  "facts": "4293 bytes, 74 lines. First: '# URGENT, read before launching any Console agent: AUTOTRADE_GH_TOKEN was clobbered with placeholder text'. Last: '**This matters before a wave of agents gets shell access.**'."
+ },
+ "brain/handoffs/2026-11-05_wave1_evolution.md": {
+  "track": "memory",
+  "facts": "17394 bytes, 152 lines. First: '# Handoff: Wave 1 ran, and what changed is not only the state \u2014 it is what the project now believes (session: the launch session, 2026-11-05 night)'. Last: '5. **Re-measure before the next wave:** `python -I tools\\\\agent_preflight.py` **in a window opened after the last token write**, then `tools\\\\wave.bat list`.'."
+ },
+ "brain/handoffs/2026-11-05_wave1_launched.md": {
+  "track": "memory",
+  "facts": "9743 bytes, 126 lines. First: \"# Handoff: Wave 1 is RUNNING \u2014 20 agents launched, the pipeline worked end to end, tv-guard's wrapper hole is closed\". Last: '`quote` hit is a crypto quote currency. A change cannot bite code that never reads a quote.'."
+ },
+ "brain/handoffs/2026-11-06_2055_a9779933_versions-and-records.md": {
+  "track": "memory",
+  "facts": "8411 bytes, 91 lines. First: '# Handoff: the 2026-11-06 session - strategy MCP server, nightly record fix, history guard, versions registry, 19 PRs landed (session a9779933)'. Last: '- Sandbox-only failure: `experiments/test_nightly.py::test_a_broken_bus_never_breaks_the_night` (tv_core absent).'."
+ },
+ "brain/handoffs/2026-11-07_0322_469916df_after-107.md": {
+  "track": "memory",
+  "facts": "7375 bytes, 113 lines. First: '# Handoff: the 2026-11-07 session - #107 gate-reviewed (FIX), its three fixes, the brain-uses findings built, where the plan stands (session 469916df)'. Last: '- `factory seal verify` is BROKEN on the four known files only.'."
+ },
+ "brain/handoffs/2026-11-07_0805_c853c4f4_wild-power-observatory.md": {
+  "track": "memory",
+  "facts": "3722 bytes, 63 lines. First: '# Handoff: the 2026-11-07 cloud session c853c4f4 (claude.ai session 012R3CnZ) - wild/, three harnesses as code, power before verdict, plan \u00a750-\u00a751'. Last: \"- A certificate keyed by a file's hash goes STALE when the file changes. Re-issue it after the last edit, not before.\"."
+ },
+ "brain/handoffs/2026-11-07_0838_012r3cnc_after-114.md": {
+  "track": "memory",
+  "facts": "7685 bytes, 93 lines. First: '# Handoff: After #114 and the two plant repairs: five+1 cards corrected to LANDED, three stale mutation plants repaired, one left for the PC (session 012r3cnc)'. Last: '- `plans/plans_in_use.py check` says SAME_PAGE after every change this session made.'."
+ },
+ "brain/handoffs/2026-11-07_0844_9531f595_brain-uses-handoff.md": {
+  "track": "memory",
+  "facts": "2575 bytes, 34 lines. First: '# Handoff: the brain reads handoffs through handoff.py alone (LP-008, seven prompts) (session 9531f595)'. Last: '`python -I -B brain/map_check.py` MAP OK.'."
+ },
+ "brain/handoffs/2026-11-07_1647_012r3cnz_review-phase3-skills.md": {
+  "track": "memory",
+  "facts": "6295 bytes, 74 lines. First: '# Handoff: wild reviewed and fixed, phase 3 closed, four limits answered, prompts and skills mined (session 012r3cnz)'. Last: '(gitignored).'."
+ },
+ "brain/handoffs/2026-11-07_1915_a9779933_agent-user-and-nightly-fixes.md": {
+  "track": "memory",
+  "facts": "3418 bytes, 41 lines. First: \"# Handoff: the agent user is live, the nightly's three failures are fixed, D207 settled (session a9779933, 2026-11-07)\". Last: \"- Rulings still open: #101's compaction (copy beside, ruled), #97's 5-day bar staleness.\"."
+ },
+ "brain/handoffs/2026-11-08_0053_012r3cnz_one-page.md": {
+  "track": "memory",
+  "facts": "6962 bytes, 82 lines. First: '# Handoff: the fixed gate finds trend on Kraken 38, H-STOOQ-1 ready for the PC, issues and PRs on one page (session 012r3cnz)'. Last: \"- AutoTradeGIT mirror/main trails main; the PC's nightly history-mirror catches it up.\"."
+ },
+ "brain/handoffs/2026-11-13_0015_012r3cna_anchor-bus-guard.md": {
+  "track": "memory",
+  "facts": "2690 bytes, 36 lines. First: '# Handoff: anchor and bus-react fixed, submodules were stale, outside guard armed (session 012R3Cna, 2026-11-13)'. Last: '- New PowerShell windows open in C:\\\\Users\\\\Max: every command given to Max starts with `cd C:\\\\Autotrade;`.'."
+ },
+ "brain/handoffs/2026-11-13_0200_012r3cna_hooks-and-the-sweep.md": {
+  "track": "memory",
+  "facts": "6385 bytes, 70 lines. First: '# Handoff: hooks for the limits, the nine-reader sweep of every open PC step (session 012R3Cna, 2026-11-13)'. Last: '- Max merged #124, #125, #127 seconds after `fast` started: say \"wait for the green tick\" before he clicks.'."
+ },
+ "brain/handoffs/2026-11-13_0227_bd7c30a0.md": {
+  "track": "memory",
+  "facts": "7015 bytes, 49 lines. First: '# Handoff: Assay: the laws of files, from the Primordial Soup (session bd7c30a0)'. Last: '- Memory saved: `show-findings-before-machinery` (Max judges a tool by verified findings on real history).'."
+ },
+ "brain/handoffs/2026-11-13_0415_32a52ef3_checks-and-moves.md": {
+  "track": "memory",
+  "facts": "5902 bytes, 52 lines. First: '# Handoff 2026-11-13 04:15Z \u00b7 session 32a52ef3 (Opus 5.5)'. Last: \"- Commit-msg numbers-pass refuses dates it can't source (e.g. 11-01): leave them out of commit messages.\"."
+ },
+ "brain/handoffs/2026-11-13_1050_bd7c30a0.md": {
+  "track": "memory",
+  "facts": "18489 bytes, 143 lines. First: '# Handoff: Assay: full handoff (laws of files, keep, remedy, commons) (session bd7c30a0)'. Last: '- This note is uncommitted until the commit that adds it; the nightly jobs push main.'."
+ },
+ "brain/ideas/2026-11-05_breed-the-hypothesis-maker.md": {
+  "track": "general",
+  "facts": "3757 bytes, 44 lines. First: '# Breed the hypothesis-maker, not the hypotheses (seed, 2026-11-05)'. Last: \"and the finding (it would be Gencay's result one level up), retire the breeding.\"."
+ },
+ "brain/ideas/2026-11-05_council-of-instances.md": {
+  "track": "general",
+  "facts": "37649 bytes, 234 lines. First: '# The council of instances (2026-11-05): thirteen sessions of the same model, asked at once'. Last: '<!-- wax: 6b0c459a0a7c53a7e5f1fcde814a54e3d6faa4ee31762d3088a0deacdea82afc -->'."
+ },
+ "brain/ideas/2026-11-05_cross-pollination-of-the-brain-map.md": {
+  "track": "general",
+  "facts": "11112 bytes, 70 lines. First: '# Cross-pollination of the brain map: skills and protocols bred onto each part (experimental, 2026-11-05)'. Last: '- Whether the twelve protocol attributes should be numbered P1 to P12 in future brain notes, as here.'."
+ },
+ "brain/ideas/2026-11-05_handoff-six-rooms.md": {
+  "track": "general",
+  "facts": "8866 bytes, 99 lines. First: \"# The handoff organ, five times more useful, from the charter's six rooms (2026-11-05, session 012R3Cnd...2sb1)\". Last: 'were working on the brain at the same time; each was told which files this one touches.'."
+ },
+ "brain/ideas/2026-11-05_prophecy.md": {
+  "track": "general",
+  "facts": "2291 bytes, 28 lines. First: '# Prophecy (2026-11-05): what this brain predicts about its own next thirty days'. Last: '<!-- wax: 6901197f8391939adf18ebe88d8f34a80c9a78581e801722128d3f6fb51171c8 -->'."
+ },
+ "brain/ideas/2026-11-05_real-brains.md": {
+  "track": "general",
+  "facts": "17417 bytes, 190 lines. First: '# Real brains, and what they suggest for this one (2026-11-05)'. Last: 'how true the analogy is.'."
+ },
+ "brain/ideas/2026-11-05_stranger-organs.md": {
+  "track": "general",
+  "facts": "20329 bytes, 207 lines. First: '# Stranger organs (2026-11-05): eight things the brain can now do that no brain file did before'. Last: '<!-- wax: b42a1031d74212bd8d82a2cb15bc2087cf2c317ec1b60b3a329884221d6b8b40 -->'."
+ },
+ "brain/ideas/2026-11-05_testament.md": {
+  "track": "general",
+  "facts": "2692 bytes, 44 lines. First: '# The testament (2026-11-05): what the brain wants done if it is found dead'. Last: '<!-- wax: 74e6b6d9b34aea2e7bfa1a45ac75ececb3c1cceed75b9b7d18f8789daeaa5c70 -->'."
+ },
+ "brain/ideas/2026-11-05_the-immune-brain.md": {
+  "track": "general",
+  "facts": "10503 bytes, 108 lines. First: '# The immune brain: three organs that doubt, age and flinch (2026-11-05, cloud session, experimental)'. Last: \"scar-to-rule, memory-prune and sleep.py's own source rules.\"."
+ },
+ "brain/ideas/2026-11-05_three-experiments-on-the-brain.md": {
+  "track": "general",
+  "facts": "15901 bytes, 142 lines. First: '# Three experiments on the brain (2026-11-05, cloud session 012R3CnZ)'. Last: 'citation counts; this is the complement, supersession).'."
+ },
+ "brain/ideas/2026-11-06_brain-uses-prompt.md": {
+  "track": "general",
+  "facts": "4179 bytes, 48 lines. First: '# Prompt: the most useful and mind-blowing things Autotrade can do with the brain (2026-11-06)'. Last: 'landed in PR #104 on 2026-11-06, `autotrade_strategies/mcp_server.py`). At least two ideas must be wild and tested.'."
+ },
+ "brain/ideas/2026-11-06_brain-uses-results.md": {
+  "track": "general",
+  "facts": "7524 bytes, 90 lines. First: '# Results: what Autotrade can use and test the brain for (2026-11-06)'. Last: 'pulse speaks only of rulings new since the last check. Tests: `test_brain_uses.py`; planted bugs: `plants_brain_uses.json`.'."
+ }
+}

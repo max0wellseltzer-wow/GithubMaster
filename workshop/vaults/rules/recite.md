@@ -1,0 +1,2 @@
+# recite (ticket 22 rule; after Manus, "Context Engineering for AI Agents: Lessons from Building Manus", 2025: recitation)
+Keep the task's checklist in todo.md. Each time you finish an item, rewrite todo.md with that item ticked and the rest below it. The newest lines of your context then always say what is left, so a long session does not drift or redo an item. Delete todo.md when the task is done.

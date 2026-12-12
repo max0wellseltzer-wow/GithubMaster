@@ -1,0 +1,75 @@
+---
+name: MEMORY
+purpose: older-versions
+when: An older version
+source: C:/Users/Max/.claude/memory-archive-2026-10-24/C--Autotrade/MEMORY.md
+---
+- [Max facts: budget + plans](max-facts-budget-plans.md) — NC, personal-only, $100 total, $0 tools, 5 h/day, no timeframe rules, plan classes + spread dial (D175-D177)
+- [D173 live signed](d173-live-signed.md) — 10-21: §16 signed, D22 superseded; real orders only via tv-exec within §16 limits; D172 keep MT5/MCP on
+- [Data rule D71](no-kraken-okx-api.md) — D70 REMOVED (D160, 2026-10-15): any public source once terms read; still no scripted Kraken pulls (D74(c)), no ETF-holdings scripts (D159)
+- [Autotrade ground truth](autotrade-ground-truth.md) — READ FIRST: what actually runs/holds data (verified 10-10); only the hourly job runs, 0 cards ever locked
+- [Autotrade system](autotrade-system.md) — 8-project trading-research workspace rules, pen protocol, session ritual, sandbox .bat quirk
+- [SLOPOG protocols](slopog-protocols.md) — math-research standing orders, settings panel format + librarian tool, panel parsing rule
+- [Max's working style](max-working-style.md) — verification culture, mid-turn directive streams, multi-session coordination
+- [SLOPOG read-only rule](slopog-read-only-rule.md) — never edit Mathphysicsprotocallsinprogress texts; copies only
+- [Finders discipline](finders-discipline.md) — build "find the most profitable X" tools as honest sensitivity finders (report selection cost), never bare optimizers; no edge found yet
+- [Autotrade strategy state](autotrade-strategy-state.md) — 2026-10-07 state packet: prediction dead, trend-following drawdown-control is the one real (regime-invariant) edge, breadth illusion, what's built, forward-outcome scoring is next
+- [Autotrade ventures](autotrade-ventures.md) — the 22 money ventures (V01-V22); try all, V01 started, I build artifacts / Max launches
+- [Autotrade wiring](autotrade-wiring.md) — wiring v1 + 10-09 results: scheduler LIVE, W6-W8 landed, R1 REFUTED on pre-registered holdout, TradingView revises recent bars
+- [code-cage skill](code-cage-skill.md) — self-restriction coding skill (CAGEWRIGHT for code), eval results, live guard sed/perl gap, temp-work rescue folder
+- [Effort-relief skill](effort-relief-skill.md) — Max's effort-relief pastes as 23 prompts + design_state; relief lenses; reuse trial result
+- [No repeat questions](no-repeat-questions.md) — D69: Max delegated codebase decisions; decide + act + report, ask only for his facts/money/rules
+- [SPARK protocol](spark-protocol.md) — SPARK v0.1 operating discipline Max had me adopt (sourced numbers, graded claims, cheapest check, numbers-pass, show care)
+- [Design hints v3](design-hints-v3.md) — D180 (10-21): design rules are now HINTS, never enforced; fill gaps only after asking Max; D161 retired the ceremonies
+- [Claude mailbox](claude-mailbox.md) — GitHub issue #41: where every Claude instance (cloud + PC) reads/posts findings; check at session start
+- [Stop means stop spending](stop-means-stop-spending.md) — "don't do X" = stop spending effort/reporting on X, NOT delete X's code
+- [Autotrade focus areas](autotrade-focus-areas.md) — trend signal combos, sports betting, prediction markets, AI-dev codification plan (2026-10-07)
+- [Share work as files](share-work-as-files.md) — write deliverables into C:\Autotrade as dated files; while another session holds the pen write NOTHING there (scratch first, land in your turn)
+- [Working with Max](working-with-max.md) — rapid mid-turn asks, batch decision briefs, concurrent writer sessions: build in clones, reconcile
+- [Run in PowerShell](run-in-powershell.md) — run project code/checks via Windows PowerShell; clear NoDefaultCurrentDirectoryInExePath for check_all.bat
+- [Pen claim gate](pen-claim-gate.md) — HISTORY: pen workflow removed by Max 2026-10-19; coordinate landings by message, rebase before pushing main
+- [Silent branches](silent-branches.md) — cloud pushes without a #41 post never land; run plans/silent_branches.py at session start (10-20: 3 lost plans landed, PLAN §30)
+- [TypeSafe skill](typesafe-skill.md) — installed 10-20 at Max's ask; use it for Autotrade AI-judgment features; API calls need his key
+- [Answers Max likes](answers-max-likes.md) — his praised answer shape (10-16): concrete example, small table onto the plan, short, one next step; no hangup narration
+- [Machine memory limit](machine-memory-limit.md) — 3.9 GB RAM / 4 CPUs: cap builders at 3-4, targeted tests only, serialize full suites
+- [Third session role](third-session-role.md) — Max's charter for a 3rd concurrent session: overflow/fun work, experiments lane, pens
+- [GitHub setup](github-setup.md) — private repo + 9 private submodules; D62 standing OK to push after checks pass; add root files by name (2026-10-08)
+- [Screener features 10-11](screener-features-2026-10-11.md) — plot-vs-plot rules, [track] track record, HTML results page; red team 14/14; Linux CI green
+- [Screener fast pipeline 10-11](screener-fast-pipeline-2026-10-11.md) — cache/latest/ranks/quality/pages/forward record/nightly chain/Alpaca: commands, open items, what the other session owns
+- [Screener layouts tools](screener-layouts-tools.md) — layouts/live/replay/explain/doubt (10-11): what each answers, real-data traps (candles≠trade bars, log2 volume, python -m double import)
+- [Keep working, chain the queue](keep-working-chain-the-queue.md) — Max wants one long run: gated steps auto-start in a chain, build useful code meanwhile, no 'waiting' replies
+- [Archive Max's prompts](archive-max-prompts.md) — every Max prompt verbatim+complete in C:\Autotrade\MAX_PROMPTS_<date>.md each session, unasked; ledger per session
+- [Open queue pointer](open-queue-pointer.md) — 10-16 state: everything mergeable landed; what runs, what is queued (7 skill merges), what waits for Max
+- [Cloud Claude pack](cloud-claude-pack.md) — pack + ten cloud jobs C1-C10, announced on #41 (2026-10-11); check #41 for claims
+- [Autotrade research spine](autotrade-research-spine.md) — 2026-10-13: the spine (settlement-truth store + forward-scorer + entity-resolver + nerve_center) landed; lane verdicts (PM calibrated/no bias, reversion cost-killed, trend replicates on crypto)
+- [Branch deletes](never-delete-branches.md) — D157: archive-tag + sha check, then delete; the MERGE_PLAN 43 done 2026-10-13; questions are not rulings
+- [Session skills 10-13](session-skills-2026-10-13.md) — 24 skills from the fast-pipeline session (race-lander, escape-proof, numbers-pass, tree-status...); close-out = ledger section 11
+- [speed-proof skill](speed-proof-skill.md) — make code faster without changing answers, with proof; bench.py, 3 evals, measured 100% vs 62.5% (2026-10-12)
+- [Take Max literally](take-max-literally.md) — do the exact verb on the exact object ("remove D70" = delete the row); a question stays a question
+- [Reading dial markers](reading-dial-markers.md) — "#code" / "#spec" default / "#brief" / "#human" set how literally Max is read; "on" = sticky, "#off" clears
+- [Stop wasting tokens](stop-wasting-tokens.md) — check the data can answer first; report blockers in a few lines; no test sprawl
+- [No repeat skills](no-repeat-skills.md) — same job at another zoom level = a function in the existing skill, not a new folder; removing/merging is allowed (archive first)
+- [Skills are global](skills-are-global.md) — every skill lives in ~/.claude/skills (Max 10-15); repo copies drift — global is source of truth, sync repo by landing
+- [Nightly capacity](nightly-capacity.md) — since D78 refresh-cache needs ~15 h vs the 8 h task limit; picks frozen since 10-11; Max: let it catch up (~Sat 10-18)
+- [Skill Maestro v13](skill-maestro-v13.md) — 10-21: triage SKIP/QUICK/FULL + brief sheet (~200-600 tokens), PC+cloud lines merged; build spelled-out cards directly
+- [CODE types + Maestro v10](code-types-and-maestro-v10.md) — 10-19: 16 purpose-based coding types (code-types skill); Maestro --concepts/SPARK; E35 prereg FAILED, study file
+- [Plain how-to answers](plain-how-to-answers.md) — simple "how do I" asks get numbered click-by-click beginner steps in the FIRST reply, no jargon/diagnostics
+- [Expansion kit value](autotrade-expansion-value.md) — what's of value in the algo-lab expansion kit (v15) and where it fits (was unindexed; found by memory-prune 10-16)
+- [Design hints, not rules](design-rules-v3.md) — D180 2026-10-21: design rules are now DESIGN HINTS, never enforced; ask Max before using one; no ceremony for new sources
+- [Design rules v2](design-rules-v2.md) — history; now DESIGN_HINTS_v2.md (D180)
+- [Merge plan](merge-planning-next-cycle.md) — plans/MERGE_PLAN_2026-10-12.md; Max said "do what you recommend"; waves 1-5 LANDED (w4 a5d00c5, w5 7005b5b, 10-13), wave 6 BUILT+PARKED (root wip/autotrade-f8/wave6-part1 W1 W2 W4 W5; tv-screener wip/autotrade-f8/w3-blocked-null W3 needs check+tests.json+E77), then wave 7; D158 taken by design rules v3; never land d71/d72 branches
+- [No silent limits in goals](no-silent-limits-in-goals.md) — never shrink Max's goals to fit the 4 GB PC; tag my own numbers (proposed)
+- [Transcript mid-turn messages](transcript-mid-turn-messages.md) — Max's mid-turn messages are queued_command attachments; read them or miss half his words
+- [Search submodules too](search-submodules-too.md) — root git grep skips tv-* repos; search all projects before saying something doesn't exist
+- [SKILL Maestro](skill-maestro.md) — Max's conductor skill for choosing and really using skills (2026-10-18): tool = net, Claude = judge; receipts, ratings, new-skill tracking; growth he asked for
+- [Plan conventions](plan-conventions.md) — READ before touching the plan: map vs spec, phase sorting (Block B+C, waves 6a.. by dependency then class), card format, the four proofs, Max's verbatim texts, small waves
+- [Skill selection balance](skill-selection-balance.md) — Max 2026-10-18: happy medium, ~4-6 picks (1-2 fit + 1-2 creative), each lens aimed narrow; literal-only set got 3/10
+- [Never hand back a block](never-hand-back-a-block.md) — "don't stop" outranks a tool's "wait": do the still-possible work (plan mode = make the plan file an executable runbook); never ask Max to unblock me
+- [Self-sweep before done](self-sweep-before-done.md) — scan Max's own transcript words + my promises myself before any 'what's left' or 'done'; never wait to be told
+- [Proof gates: suggest only](proof-gates-suggest-only.md) — Max 2026-10-19: suggest plan_proof/card_audit/outside_check, never require them or gate a push on them
+- [Max data resources](max-data-resources.md) — 10-19: picks Gemini/Alpaca IEX/ECB+Frankfurter; has TradingView 2nd tier + MCPs, MetaEditor/MT5, any free software
+- [Peer sessions coordinate silently](peer-sessions-coordinate-silently.md) - sessions talk via SendMessage (lanes, landing order, one-push tests.json); never relay the chatter to Max, only results
+- [Night build 2026-10-20](night-build-2026-10-20.md) - Alpaca switch + Witness Court GT190-195, ask S3/S4, plant/laws fixes, GT146; waits on Max: GT195 CONFIRM?, EDGAR email?
+- [Do it all myself](advice-with-easy-steps.md) — Max 10-21: install/configure/drive MT5+MetaEditor myself, never hand him steps I can do; still volunteer tips (beginner steps only when it needs him)
+- [D22 gone: §16 signed D173](d172-mt5-mcp-no-d22.md) — 10-21: D172 freed MCP/MT5/MetaEditor; D173 Max signed §16 (limits $50/$200/$500/$25/$100, N=4, LIVE-TINY $100 once he gives a plan); never disable MT5 servers
+- [Referee venv](referee-venv.md) — venvs/autotrade-referee: arch/statsmodels/sklearn/skfolio/TA-Lib/pyts/stumpy + pip-audit/deptry/py-spy/scalene (2026-10-21)

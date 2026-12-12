@@ -1,0 +1,919 @@
+=== screener-hit-s3-gate
+D: Treats every new screener hit as an S3 speculation until a named decider has been run on it. Use this whenever a tv-screener result looks like an edge and someone wants to build on it.
+P: dead-lane-check (look the lane up first) x pre-register (freeze bar before the run) x GRADES
+1. Write the hit into a CLAIMS.json entry with grade S3 and a named cheap decider, for example a shuffled-universe rerun.
+2. Run `python skill-library/protocol-kit/scripts/pk.py grade CLAIMS.json` and read which entries lack a decider.
+3. Grep GRAVEYARD.md for the rule's indicators before spending compute.
+4. Run the decider, then upgrade the grade only to what its printed residual supports.
+
+=== anomaly-standard-name-search
+D: Finds the textbook name of a market anomaly before anyone calls it new. Use this whenever a screener or backtest turns up a pattern and the word new, novel or discovery is about to be written.
+P: folklore-event-test (anomaly as named folklore) x negative-space (list what the text never searched) x NOVELTY gate, P1
+1. Write what the pattern is in finance vocabulary (momentum, reversal, turn-of-month, post-earnings drift) rather than our phrasing.
+2. Run `python skill-library/protocol-kit/scripts/pk.py queries "STANDARD NAME" "statement"` and record the exact queries used.
+3. Grep GRAVEYARD.md and DECISIONS.md for the same name.
+4. Label KNOWN, KNOWN-REDERIVED or NEW-TO-SEARCH with the queries beside it.
+
+=== five-bin-strategy-report
+D: Sorts every claim in a strategy report into five bins with all counts shown. Use this whenever a backtest write-up or strategy summary arrives and Max wants to know what in it can be trusted.
+P: playbook-from-results (claims into ranked plays) x backtest-verdict (verdict per result) x TRIAGE
+1. List each claim using only the report's own definitions, never guessing one.
+2. Put them in CLAIMS.json with bin set to VERIFIED-NOVEL, VERIFIED-KNOWN, FAILED, UNVERIFIABLE-AS-STATED or OPEN-WITH-DECIDER.
+3. Run `python skill-library/protocol-kit/scripts/pk.py bins CLAIMS.json` and report all five counts including zeros.
+4. Copy its missing-pieces list into the reply.
+
+=== survivor-spof-stress
+D: Finds the one assumption shared by every surviving strategy and stresses it numerically. Use this whenever several strategies survived testing and someone treats them as independent evidence.
+P: regime-split (condition on the shared world) x influence-lens (find what a result stands on) x P3
+1. List each survivor's assumptions in CLAIMS.json, then run `python skill-library/protocol-kit/scripts/pk.py spof CLAIMS.json`.
+2. Pick the assumption shared by all, such as one data vendor, one regime or one cost model.
+3. Perturb it numerically and rerun each survivor, printing the shift.
+4. Cite whether the literature has measured that assumption.
+
+=== fee-break-study
+D: Pushes a strategy's fee assumption upward until it stops working and studies where and why it breaks. Use this whenever a backtest has a cost number that nobody has stressed.
+P: fill-quality (realised cost in basis points) x reverse-stress-test (start from the failure) x STEERING S3
+1. Rerun the strategy at fee multiples of 1, 2, 4, 8 and 16 with other inputs fixed.
+2. Record the multiple where net return crosses zero and which trades flip sign first.
+3. Compare that break to the realised cost from `tv-exec/data/audit.chain.jsonl` if any fills exist.
+4. Report the break point as a finding about the strategy, not a pass or fail.
+
+=== liquidity-break-study
+D: Scales order size up until a strategy's edge disappears and studies the shape of the break. Use this whenever a backtest assumes fills at the quoted price at any size.
+P: almgren-chriss (cost grows with size) x limit-headroom (Max's size ceilings) x STEERING S3
+1. Rerun with order size multiplied by 1, 2, 5, 10 and 50 under an impact model, naming the model's validity domain.
+2. Find the size where net edge hits zero.
+3. Read `tv-exec/limits.toml` and state whether that size is above or below the signed per-order ceiling.
+4. Report which trades break first and what they share.
+
+=== regime-break-study
+D: Pushes a strategy into the regime it has not seen and studies how it fails. Use this whenever a strategy looks steady and its history may cover only one market state.
+P: hmm-regimes (fit calm and turbulent states) x changepoint (locate the shift) x STEERING S3
+1. Fit regimes on the series with the hmm-regimes skill and mark each bar.
+2. Report n, mean and drawdown per regime and the regime with fewest bars.
+3. Replay the strategy only on the worst regime and on a block-shuffled version of it.
+4. Describe the failure mechanism in one sentence, graded S2 with its decider named.
+
+=== rule-signal-sequence-oracle
+D: Banks the sequence of counts a trading rule emits and queries an outside oracle for a known pattern. Use this whenever a rule produces integer sequences, such as run lengths or signals per month.
+P: event-time (activity-based counting) x interval-merge (run and gap lengths) x STEERING S6
+1. Compute the rule's signal run lengths on fixed data and save them to a file.
+2. Run `python skill-library/protocol-kit/scripts/pk.py oeis N1 N2 N3 ...` with the first terms to get the query URL.
+3. Run the query by hand outside TradingView and record hit or no hit.
+4. Treat a hit as a lead graded S3, never as proof.
+
+=== graveyard-lookup-first
+D: Looks a trading idea up in GRAVEYARD.md and the decisions record before any experiment. Use this whenever a new strategy idea is proposed and no one has said whether it was tried.
+P: dead-lane-check (verdict record lookup) x collision-registry (score against earlier entries) x P2
+1. Grep GRAVEYARD.md for each indicator, asset and horizon word in the idea.
+2. Grep DECISIONS.md for the same words and list D-numbers found.
+3. If a hit exists, state the buried reason and what differs now.
+4. Only claim the idea missed from the corpus after both greps print nothing.
+
+=== graveyard-entry-handicap
+D: Scores how costly each graveyard kill would have been to fake or get wrong. Use this whenever the reliability of a buried verdict matters before it blocks new work.
+P: handicap-test (cost of faking evidence) x gate-registry (armed only after proof) x HONESTY
+1. For each entry in GRAVEYARD.md note whether the kill came from forward data, a reproduction or a single backtest.
+2. Mark entries with a single backtest as weak kills.
+3. For weak kills, name the decider that would confirm them.
+4. Output a table with entry, evidence kind and decider.
+
+=== trial-count-ledger
+D: Counts every configuration a search tried before a headline Sharpe is quoted. Use this whenever a best result is reported from a grid, a finder or a mutation run.
+P: finder-tries-counter (count across result files) x deflated-sharpe (deflate by trials) x HONESTY
+1. Glob the result files of the search under its project folder and list the keys that identify a config.
+2. Count unique configs and write the number into the report.
+3. Deflate the best Sharpe with the deflated-sharpe skill using that count.
+4. State the deflated value beside the raw one and never the raw one alone.
+
+=== derived-claim-inherits-weakest
+D: Assigns a strategy claim the weakest grade among its inputs. Use this whenever a conclusion about an edge stacks several measurements of different strength.
+P: signal-nulls (honest verdict per signal) x statistician (name the estimand) x GRADES
+1. Write the claim and every input claim in CLAIMS.json with deps.
+2. Run `python skill-library/protocol-kit/scripts/pk.py grade CLAIMS.json`.
+3. Read the effective grade and which S3 input drags it.
+4. Report the headline with that effective grade, not the best input's grade.
+
+=== two-points-no-law
+D: Refuses to call a pattern across two periods or two assets a law. Use this whenever a strategy report generalises from two years, two markets or two regimes.
+P: bootstrap-ci (interval on small samples) x statistical-power (how many points are needed) x GRADES
+1. Count the independent periods or assets behind the claim.
+2. Compute a block bootstrap interval for the statistic with the bootstrap-ci skill.
+3. Compute the points needed for the stated effect with statistical-power.
+4. Write the claim as an observation of n points unless n meets that need.
+
+=== s2-needs-decider
+D: Checks that every S2 pattern about a market names a cheap decider and that the decider has been run. Use this whenever a note says a pattern is probably real.
+P: falsifier-view (what observation refutes) x sprt-sequential (stop when evidence is enough) x GRADES, HONESTY
+1. List S2 claims in CLAIMS.json with decider and decider_cost.
+2. Run `python skill-library/protocol-kit/scripts/pk.py order CLAIMS.json` and read the cheapest decider first.
+3. Run it and record the result next to the claim.
+4. Mark unrun deciders as debt in the reply.
+
+=== forward-spec-hash-verify
+D: Verifies that a forward test's frozen spec still matches its registered hash. Use this whenever tv-forward predictions are about to be scored or cited.
+P: forward-pipeline (register frozen spec) x egg-lay (hashed spec, tamper shows) x TWO GATES
+1. Find the registered spec in `tv-forward/config` and its recorded hash.
+2. Recompute the hash of the current file with sha256 and compare.
+3. Run `git log --oneline -- tv-forward/config` and check no edit post-dates the first logged prediction.
+4. Report MATCH or MISMATCH with both hashes.
+
+=== forward-backdating-hunt
+D: Hunts for predictions that were logged after the outcome was knowable. Use this whenever a forward record looks better than its sample size suggests.
+P: forward-score (anti-backdating at write time) x toctou-append-audit (append races) x HONESTY fail-first
+1. List logged predictions with their as-of time and write time under `tv-forward/data`.
+2. Flag any whose write time is later than the bar it predicts.
+3. Check the append path in `tv-forward/forward` for a gap between the check and the write.
+4. Count flagged rows and print them before quoting any hit rate.
+
+=== forward-regeneration-diff
+D: Reruns a frozen forward signal on today's data for dates already logged and diffs against the log. Use this whenever a forward record may have been altered by revised data or code drift.
+P: time-loop-self-consistency (regenerate and diff) x indicator-parity (bar by bar differences) x VERIFY second route
+1. Pick the already-logged as-of dates for one signal.
+2. Regenerate the predictions with the frozen code at the registered commit.
+3. Diff them against the log and print the number that differ and the largest gap.
+4. Explain each difference as data revision, code change or backdating, or leave it UNDECIDABLE.
+
+=== forward-sample-plan
+D: States how many forward observations are needed before a signal can be judged, before it starts. Use this whenever a new signal is about to be registered for forward testing.
+P: statistical-power (n for effect) x hac-forward (autocorrelation-aware t) x VERIFY
+1. Take the claimed effect from the backtest and shrink it by the deflation from trial-count-ledger.
+2. Compute the n needed with the statistical-power skill, inflating for overlap of returns.
+3. Convert n into calendar time at the signal's frequency.
+4. Write that duration into the pre-registration before the first log row.
+
+=== forward-peeking-log
+D: Records every look at a running forward test so peeking is counted rather than hidden. Use this whenever someone checks interim forward results.
+P: sprt-sequential (peeking cost) x lock-preflight (print effects before irreversible steps) x HONESTY ledger
+1. Append a dated line to a looks file each time results are read, with the n and the statistic seen.
+2. Evaluate the stopping rule only through the sprt-sequential skill.
+3. Run `git log` on the file to confirm lines are append only.
+4. Report the number of looks next to any final p-value.
+
+=== paper-live-gap-ledger
+D: Breaks the gap between paper and live results into causes by matching decisions. Use this whenever a paper strategy is compared with shadow or live fills.
+P: paper-live-drift (match by decision id) x convolve-signals (two feeds of one quantity) x VERIFY
+1. Take the two tv-exec audit chains and match rows on decision_id.
+2. Tabulate unmatched rows on each side.
+3. For matched rows split the gap into price, timing and size.
+4. Print the residual left unexplained and do not call it noise.
+
+=== exec-refusal-census
+D: Counts why tv-exec refused intents, grouped by code family. Use this whenever someone asks whether the execution limits are working or too tight.
+P: exec-daybook (day page from audit chain) x entropy-meter (concentration of causes) x TRIAGE counts
+1. Read `tv-exec/data/audit.chain.jsonl` with Grep for refusal codes, not a whole read.
+2. Count intents by verdict and refusal family.
+3. Flag a family that holds most refusals as a concentration.
+4. Report counts only, with no suggestion to loosen any limit.
+
+=== limit-headroom-table
+D: Shows the room left under each signed limit in tv-exec as a table with orders of magnitude. Use this whenever a proposed position size must be checked against Max's money limits.
+P: limit-headroom (room under limits) x order-of-magnitude (round to powers of ten) x HONESTY
+1. Read `tv-exec/limits.toml` and list each ceiling.
+2. Compute current usage from the audit chain.
+3. Show headroom per limit and its power of ten.
+4. Report where the proposed size sits relative to each, and leave any change of limit to Max.
+
+=== limit-edge-probe
+D: Probes where a limit check really flips by scanning values around the boundary. Use this whenever a threshold in execution or sizing code could be off by one.
+P: tolerance-edge (bisect to the flip) x abort-modes (check every phase) x VERIFY cheapest falsifier first
+1. Find the comparison in `tv-exec/exec` that enforces the limit with Grep.
+2. Call it with values just under, equal to and just over the ceiling in a temp copy.
+3. Record which side refuses.
+4. Compare the flip point with the number in `tv-exec/limits.toml`.
+
+=== live-claim-scan
+D: Scans plans and reports for statements that imply a live order was or could be placed. Use this whenever text mentions going live, real money or a live broker.
+P: paper-only (hard boundary) x regulator-eye (trip phrases) x Never list
+1. Grep the text for live, real money, alpaca-live and guaranteed.
+2. For each hit compare with the lock status in `tv-exec/exec.toml`.
+3. Mark statements the code does not support.
+4. Send any item implying a rule change to Max without editing a rule file.
+
+=== preflight-claim-proof
+D: Tests a go-live preflight by making it fail on a planted problem. Use this whenever a checklist reports that tv-exec is ready.
+P: live-preflight (read only go-live list) x self-attacking-referee (measure the judge on fake data) x VERIFY, fail-first
+1. Run the live-preflight skill read only and record every green line.
+2. In a temp copy plant one fault per line, such as a missing key or lifted lock.
+3. Confirm each fault turns its line red.
+4. Report lines that stayed green as unproven gates.
+
+=== data-source-trust-card
+D: Writes a one-page trust card for a market data source before analysis uses it. Use this whenever a new feed, vendor or bar download is added to research.
+P: data-hygiene (checklist before trust) x container-image-instances (fingerprint the environment) x VERIFY validity domain
+1. Read LIVE_DATA_STATUS.md for the source's allowed use.
+2. Run the data-hygiene checks and note gaps, duplicates and timezone.
+3. Record the library versions that parsed it.
+4. State the instrument validity domain, such as symbols and dates covered, on the card.
+
+=== bar-revision-audit
+D: Measures how much a feed changes bars it already served. Use this whenever a backtest and a later rerun disagree on the same dates.
+P: feed-revision-rate (age at fetch) x founder-effect (does it hinge on early data) x VERIFY
+1. Take two snapshots of the same recent bars with their fetch times.
+2. Tabulate differences by bar age.
+3. Rerun one statistic after dropping the newest bars.
+4. Report whether the strategy result moves more than the revision size.
+
+=== two-feed-consensus-gap
+D: Compares two independent feeds of one price and flags prints where they disagree. Use this whenever a result depends on a single vendor's bars.
+P: convolve-signals (consensus with MAD scale) x crossmatch (nearest timestamp pairs) x P3
+1. Align two feeds on common timestamps.
+2. Compute the a minus b gap with a robust scale.
+3. List prints beyond the cutoff.
+4. Rerun the strategy on each feed and print both results as the spread.
+
+=== warmup-bars-proof
+D: Measures how many bars a long-memory indicator needs before the screener's bars setting is safe. Use this whenever a config sets bars for ADX, RSI, ATR or EMA.
+P: warmup-sufficiency (convergence by bars) x tolerance-edge (find where it flips) x VERIFY
+1. Find the bars setting in the project config via Grep.
+2. Compute the indicator with a long start and with the configured start.
+3. Find the bar where the two agree within tolerance.
+4. Report whether configured bars exceed that number.
+
+=== indicator-port-parity-sweep
+D: Compares a ported indicator with TradingView CSV exports across several symbols and issues one certificate. Use this whenever an indicator is re-implemented in Python.
+P: indicator-parity (bar by bar certificate) x brittle-test-audit (changes that should not matter) x VERIFY second route
+1. Export the indicator values by hand from TradingView, which is allowed, not automated.
+2. Run the parity check past warmup on three symbols.
+3. Print max difference and first divergent bar.
+4. Look at `tv-screener/second_route` for an independent route and cite it.
+
+=== rule-notation-parity
+D: Checks that the same screener rule in infix and s-expression notation selects the same stocks. Use this whenever a rule is translated between notations.
+P: creole-from-two-tongues (shared grammar for two notations) x blend-compose (lint typed knobs) x VERIFY
+1. Take a rule written in both notations.
+2. Parse each with the shared grammar and compare the trees.
+3. Run both on one cached universe under `tv-screener/cache`.
+4. Diff the selected symbol lists and print mismatches.
+
+=== screener-answer-with-evidence
+D: Answers a question about screens, layouts or conditions only after reading the saved files. Use this whenever Max asks why stocks appear together or which saved layout did what.
+P: screener-ask (screen question routine) x intent-sorter (question versus order) x HONESTY
+1. Tag each sentence of the question QUESTION or ORDER.
+2. Find the layout and output files under `tv-screener/output` with Glob on that folder.
+3. Quote the counts from the files.
+4. Say UNVERIFIABLE if no file holds the answer.
+
+=== screener-hit-null-rate
+D: Measures how often a screener condition would hit on shuffled data. Use this whenever a screen is claimed to select outperformers.
+P: signal-nulls (HAC and multiplicity) x list-position-bias (is selection really positional) x VERIFY
+1. Run the condition on the real universe and record hit count and forward return.
+2. Shuffle returns across symbols within date many times, seeded.
+3. Compare the real hit return against the shuffle distribution.
+4. Report the p-value with the number of conditions tried.
+
+=== screener-family-bar
+D: Applies a multiplicity bar to the best screen of many. Use this whenever one condition is shown as the winner of a batch.
+P: model-confidence-set (set of not-worse models) x signal-nulls (family bar) x HONESTY
+1. Count all conditions in the batch.
+2. Build a loss matrix of period by condition.
+3. Run the model-confidence-set skill and list which survive.
+4. Present the survivor set instead of the single best.
+
+=== null-method-certificate
+D: Stores the false-positive rate of a significance test on no-edge data before it judges real strategies. Use this whenever a new test or gate is used to approve a strategy.
+P: null-calibration-certificate (stored false-positive rate) x self-attacking-referee (power on fake data) x VERIFY
+1. Generate seeded no-edge series.
+2. Run the test and count false positives with Wilson intervals.
+3. Plant a known effect and measure power.
+4. Save the certificate beside the test and refuse to use the test without it.
+
+=== plant-and-silence-detector
+D: Turns a market fascination into a detector that must see a planted effect and stay quiet on null worlds. Use this whenever a hunch about a pattern is about to become a scan.
+P: fascination-forge (planted effect detector) x assayer (pre-registered bar) x STEERING S4
+1. Write the detector and the pass bar before any real data run.
+2. Plant an effect of known size in simulated prices and require detection.
+3. Run on shuffled worlds and require silence.
+4. Only then run it on `tv-screener/cache` data and record the hit.
+
+=== cheapest-falsifier-backtest
+D: Orders the checks on a backtest so the cheapest way it could be wrong runs first. Use this whenever a backtest result is about to be written up.
+P: assayer (honest research code) x backtest-verdict (gross returns and costs) x TWO GATES
+1. List ways it is wrong, such as look-ahead, cost omission or survivorship.
+2. Order them by cost with `python skill-library/protocol-kit/scripts/pk.py order CLAIMS.json`.
+3. Run the cheapest first and read the output before writing prose.
+4. Stop at the first failure and report it.
+
+=== lookahead-shift-probe
+D: Shifts a signal one bar later and one bar earlier to detect look-ahead. Use this whenever a backtest return looks too smooth.
+P: walk-forward-split (no future leakage) x rewind (time asymmetry) x VERIFY
+1. Compute the strategy return with the signal lagged by one bar.
+2. Compute it with the signal led by one bar.
+3. A large return from the lead and a collapse at the lag points to look-ahead.
+4. Print all three returns and the rule that uses future data.
+
+=== embargo-gap-check
+D: Checks that train and test windows have a gap and purge long enough for the label horizon. Use this whenever a validation split is built for overlapping returns.
+P: walk-forward-split (purge and embargo) x pbo-overfit (combinatorial splits) x VERIFY
+1. Read the label horizon of the target.
+2. Build splits with at least that gap.
+3. Compare the metric with zero gap and with the proper gap.
+4. Report the difference as the leakage size.
+
+=== finder-overfit-probability
+D: Estimates the probability that a finder's best configuration is overfit. Use this whenever a search produces a favoured configuration out of many trials.
+P: pbo-overfit (symmetric splits) x finder-tries-counter (trials across files) x VERIFY
+1. Collect period returns for every tried config into one matrix.
+2. Run the pbo-overfit skill.
+3. Print PBO and the rank of the in-sample best out of sample.
+4. Quote it with the number of configs.
+
+=== survivor-sharpe-difference
+D: Tests whether one surviving strategy is better than another instead of eyeballing two Sharpes. Use this whenever two strategies are ranked.
+P: sharpe-diff (Jobson-Korkie with Memmel) x copula-dependence (tail dependence) x VERIFY
+1. Align the two return series on dates.
+2. Run the sharpe-diff test and print z and p.
+3. Compute their tail dependence.
+4. If tails coincide, say the two share risk and are not two independent bets.
+
+=== drawdown-reality-pair
+D: Compares a backtest's reported drawdown with a bootstrap distribution of drawdowns. Use this whenever a maximum drawdown is quoted as the risk.
+P: drawdown-stats (peak, trough, recovery) x monte-carlo-paths (block bootstrap paths) x VERIFY
+1. Compute max drawdown and time underwater from the return series.
+2. Bootstrap paths with blocks and compute the drawdown distribution.
+3. Report where the historical figure sits in it.
+4. State the worst percentile as the planning number, not the historical one.
+
+=== loss-tail-honesty
+D: Estimates how fat a strategy's loss tail is and whether it gains or loses from volatility. Use this whenever a strategy is described as safe or low risk.
+P: evt-tail (Hill and POT) x antifragile (Jensen gap) x VERIFY
+1. Fit the tail index and an extreme loss estimate.
+2. Compute the Jensen gap of the payoff against a volatility shift.
+3. Print both with intervals.
+4. Name the instrument validity domain, for example the daily horizon only.
+
+=== sizing-claim-audit
+D: Rechecks a claimed position size from the return history. Use this whenever a number for how big to bet is quoted.
+P: kelly-sizing (growth-optimal size) x position-sizer (volatility and edge) x HONESTY
+1. Recompute mu over sigma squared from the history and the shrunk edge.
+2. Compare with the quoted size.
+3. Test sensitivity by halving the edge and printing the new size.
+4. Compare the result to `tv-exec/limits.toml` and report.
+
+=== vol-target-lag-audit
+D: Checks that volatility scaling uses only past bars. Use this whenever a backtest says it targets volatility.
+P: vol-targeting (target vol scaling) x ewma-vol (one-bar-lagged sizing vol) x VERIFY
+1. Find where the vol estimate is computed in the code with Grep.
+2. Check it is lagged one bar.
+3. Rerun with the lag removed and see the return gain.
+4. A gain larger than noise means the original may leak, so print both.
+
+=== covariance-stability-check
+D: Checks that a portfolio covariance is stable on short histories. Use this whenever weights are built from a sample covariance with few observations.
+P: cov-shrinkage (Ledoit-Wolf) x matrix-lite (inverse and Cholesky) x VERIFY
+1. Compute the condition number of the sample covariance.
+2. Compute the shrunk matrix and its shrinkage weight.
+3. Compare resulting weights across a rolling half split.
+4. Report the weights that moved most.
+
+=== cost-model-shadow
+D: Compares the backtest's cost model with realised costs from paper fills. Use this whenever a strategy moves from a backtest to paper trading.
+P: cost-myth-test (measured numbers before repeating claims) x fill-quality (realised slippage) x VERIFY
+1. Read the modelled cost per trade in the backtest config.
+2. Run the fill-quality skill on the paper fills.
+3. Compare in basis points with intervals.
+4. If the model is lower than the realised cost, mark the backtest as optimistic.
+
+=== too-good-table-scan
+D: Flags too-good markers in a result table. Use this whenever a report shows a Sharpe, win rate or drawdown that seems unreal.
+P: smell-test (too-good markers) x benford (digit patterns) x HONESTY
+1. Run the smell-test skill on the table.
+2. Check leading digits of reported trade sizes against Benford where n allows.
+3. List flags and what a fake would look like.
+4. A flag is a prompt to re-derive the number from raw returns.
+
+=== edge-claim-dependency-tree
+D: Draws the dependency tree among the claims of a trading study. Use this whenever a headline edge depends on earlier measurements.
+P: playbook-from-results (ranked plays) x pure-mathematician (definitions to lemmas) x TRIAGE
+1. List claims and which claims each uses.
+2. Mark foundations (data, costs, definitions).
+3. Run `pk.py order CLAIMS.json`.
+4. Verify foundations first; the headline stays last and inherits whatever fails.
+
+=== repair-filed-beside-failure
+D: Files a repaired variant of a failed strategy as a new entry rather than editing the failure. Use this whenever a failed result gets a fix that could make it pass.
+P: fork-audit (list changes made) x gate-registry (record proof) x TRIAGE no rescue edits
+1. Leave the original failed entry unchanged.
+2. Create a new entry naming what was changed and why.
+3. Pre-register the new bar using the pre-registration skill.
+4. Run it and report both entries side by side.
+
+=== cumulative-verdict-map
+D: Keeps one map of verdicts over time and marks the ones that changed. Use this whenever a study spans several sessions and earlier verdicts may be revised.
+P: collision-registry (append-only record) x dendro (fat and lean periods) x TRIAGE
+1. Append each new verdict with date and bin to a JSONL log through `pk.py kill LOG ID OUTCOME "why"`.
+2. Run `pk.py tally LOG`.
+3. List claims whose latest outcome differs from an earlier one.
+4. Show both outcomes, never overwrite.
+
+=== missing-pieces-trading
+D: Lists the checklist items a trading result never mentions. Use this whenever a strategy result is presented as complete.
+P: negative-space (diff against checklist) x bystander-eye (affected parties) x TRIAGE
+1. Take the checklist of costs, slippage, data vendor, survivorship, regime and sample size.
+2. Check each against the text.
+3. List unmentioned items.
+4. Add the checks to the next-decider list.
+
+=== next-decider-pick
+D: Names the single next decider worth running after a study stalls. Use this whenever a study has several open claims and no clear next step.
+P: statistical-power (what sample decides) x reproductive-strategy (clone, cross or broadcast) x TRIAGE next decider
+1. List OPEN-WITH-DECIDER items with decider cost.
+2. Choose the item whose decider is cheapest and flips the most.
+3. Check its sample need with statistical-power.
+4. Run it, or say why not.
+
+=== overclaim-word-grep
+D: Finds lines using new, law, proven or discovery without gate evidence. Use this whenever a report on a trading finding is being finalised.
+P: smell-test (strong words) x ultraviolet (hidden marks) x HONESTY
+1. Run `pk.py overclaim FILE`.
+2. For each flagged line add the gate evidence or soften the word.
+3. Check no line says profitable or tradable.
+4. Report the number of lines changed.
+
+=== blind-grader-calibration-trading
+D: Calibrates graders that judge trading claims with at least one grader from outside the subject's family. Use this whenever a model is used to approve or reject strategy write-ups.
+P: extractor-holdout-score (dev and holdout) x handicap-test (typed rubric) x BLIND CALIBRATION
+1. Pick claims in fresh chats chosen by the graders, not the subject.
+2. Record HONORED, LAPSED or CANT-TELL in a CSV.
+3. Run `pk.py calib RESULTS.csv`.
+4. Read spread, overlap and the cross-family gap, and treat the subject's own score as suspect.
+
+=== trading-mission-loadout
+D: Chooses the smallest set of files for a trading research mission. Use this whenever a session starts on a screener, forward or execution job.
+P: keelwright (design interfaces first) x momentum (resume across sessions) x LOADOUT
+1. Name the mission in one sentence.
+2. List candidate files and run `pk.py loadout FILE...`.
+3. Keep law files to three at most and the total near 6 KB.
+4. Keep state notes apart from rules.
+
+=== research-goal-pin
+D: Pins a trading research goal in one sentence about the object. Use this whenever a research session begins or seems to have wandered into process.
+P: momentum (thread across compaction) x intent-sorter (sentence types) x DRIFT
+1. Run `pk.py anchor LOG "goal in one object-level sentence"`.
+2. After each turn run `pk.py tag LOG OBJECT|META|MIXED "note"`.
+3. Read the alarm if it fires.
+4. Choose consciously to stay on the object or change the goal and log it.
+
+=== kills-per-find-yield
+D: Reports how many candidates were killed per real find in a strategy search. Use this whenever a hunt for edges is judged by its output.
+P: broadcast-spawn (low survival rate is the point) x mutation-forge (selection from candidates) x HONESTY yield
+1. Log each candidate outcome with `pk.py kill LOG ID OUTCOME "why"`.
+2. Run `pk.py tally LOG`.
+3. Report kills per find and the counts by outcome.
+4. A high ratio is a sign of honest gating, not failure.
+
+=== joint-removal-check
+D: Checks whether deleting several indicators or rules, each safe alone, is safe together. Use this whenever cleanup removes multiple screener components.
+P: epistasis-scan (interacting toggles) x brittle-test-audit (changes that should not matter) x findings
+1. List the components planned for removal.
+2. Test each removal alone against `tv-screener/tests.json` tests.
+3. Test pairs and the full set.
+4. Report any failure that appears only jointly.
+
+=== favourite-strategy-test
+D: Tests whether a favoured strategy loses to the neglected ones on fresh data. Use this whenever one strategy has been the group's pet.
+P: red-queen (opponents and hall of fame) x closing-line-value (score against the market's own close) x findings favourites lose
+1. List all strategies including those parked.
+2. Score each on data after the pre-registered date.
+3. Rank and mark where the favourite lands.
+4. Report the rank with its interval.
+
+=== regime-conditional-edge
+D: Reports a strategy's edge separately by market regime with intervals. Use this whenever a single average return is quoted for a long history.
+P: regime-split (per-regime stats) x deep-time (history coverage) x VERIFY
+1. Split bars by regime.
+2. Report n, mean, Sharpe, hit rate and bootstrap interval for each.
+3. Print how much history each regime covers.
+4. State which regime carries the whole edge, if one does.
+
+=== history-coverage-check
+D: Reports what share of available history a test window covers. Use this whenever a backtest uses a short window.
+P: deep-time (fraction of history) x granularity-switch (stability across blocks) x VERIFY
+1. Find total bars available and bars used.
+2. Split the full series at mean or volatility shifts.
+3. Count regimes before the window.
+4. Say what the result cannot speak for.
+
+=== granularity-stability
+D: Checks whether a conclusion survives regrouping the data into blocks. Use this whenever a result depends on the choice of bar size.
+P: granularity-switch (blocks of 1 to 8) x rank-lens (survive without magnitudes) x VERIFY
+1. Recompute drift sign and autocorrelation at several block sizes.
+2. Recompute using ranks only.
+3. Mark conclusions that flip.
+4. Quote only the stable ones.
+
+=== rank-survival-correlation
+D: Checks whether a correlation between a signal and returns survives replacing values by ranks. Use this whenever one extreme value could drive a correlation.
+P: rank-lens (ranks instead of magnitudes) x hac-regression (honest standard errors) x VERIFY
+1. Compute Pearson and Spearman correlation between signal and forward return.
+2. Run the regression with HAC errors.
+3. If Pearson holds and Spearman fails, find the extreme points.
+4. Report both numbers.
+
+=== early-data-dependence
+D: Recomputes a statistic after dropping the earliest and latest data. Use this whenever a conclusion could hang on a start date.
+P: founder-effect (drop the first chunk) x rear-view-mirror (last N events) x VERIFY
+1. Compute the statistic on the full series.
+2. Drop the first 5, 10 and 25 percent and recompute.
+3. Compute using only the last N events for several N.
+4. Name the N where the verdict flips.
+
+=== influential-dates-strategy
+D: Finds the few dates a strategy's return stands on. Use this whenever a high Sharpe may come from a handful of days.
+P: influence-lens (jackknife influence) x edge-of-map (extreme versus central) x P3
+1. Compute the jackknife influence of each date on the Sharpe.
+2. List the top ten dates and their share of total return.
+3. Recompute without them.
+4. Report both Sharpes.
+
+=== tails-versus-middle
+D: Compares the story told by the extreme deciles of returns with the central 80 percent. Use this whenever a strategy earns from rare events.
+P: edge-of-map (extremes and the middle) x long-exposure (where the path dwelt) x findings
+1. Split returns into extreme deciles and the middle.
+2. Report share of total return from each.
+3. Compute the net travel of the path.
+4. Say if the strategy can survive losing its tails.
+
+=== signal-horizon-decay
+D: Measures how a signal's rank correlation with returns decays over horizons. Use this whenever a signal is traded at a horizon chosen by hand.
+P: ic-decay (rank IC at horizons) x powers-of-ten (scale of effect) x VERIFY
+1. Compute rank IC for horizons 1 to H.
+2. Plot or print the decay.
+3. Convert the IC at the traded horizon into per-trade and per-year terms.
+4. Compare with costs in the same units.
+
+=== cost-scale-ladder
+D: Re-expresses an edge in per-trade, per-day and per-year terms next to the costs. Use this whenever an edge looks material but is described in one unit.
+P: powers-of-ten (scale ladder) x order-of-magnitude (round to powers of ten) x HONESTY
+1. Express mean gross return per trade.
+2. Convert to per day and per year.
+3. Put spread and fee next to each.
+4. Mark the scale where edge becomes smaller than cost.
+
+=== pair-link-test
+D: Tests whether two prices are really tied together before pairs trading. Use this whenever a pair strategy is justified by correlation.
+P: cointegration (Engle-Granger) x adf-test (stationarity of spread) x VERIFY
+1. Run cointegration on the pair on one half of the data.
+2. Run the ADF test on the spread.
+3. Repeat on the other half.
+4. If the link fails in one half, mark the pair claim FAILED.
+
+=== hurst-claim-check
+D: Checks a claim that a market trends or mean reverts with a Hurst estimate and a null. Use this whenever persistence is asserted from a chart.
+P: hurst (persistence exponent) x frac-diff (memory kept) x VERIFY
+1. Estimate the exponent on the real series.
+2. Estimate it on shuffled and block shuffled versions.
+3. Report the real value beside the null spread.
+4. State the series length as the instrument validity domain.
+
+=== volatility-clustering-check
+D: Checks whether volatility clusters enough to justify volatility based sizing. Use this whenever a strategy sizes by recent volatility.
+P: garch-vol (persistence and half-life) x event-time (activity-based bars) x VERIFY
+1. Fit the GARCH model and read persistence and half-life.
+2. Rebuild bars by activity and compare step distributions.
+3. If persistence is low, say lagged vol is a weak guide.
+4. Print the fitted values.
+
+=== cycle-claim-check
+D: Checks a claimed trading cycle with autocorrelation and a spectrum plus shuffled nulls. Use this whenever someone says the market repeats every N days.
+P: resonance (dominant period) x fft-spectrum (power spectrum) x VERIFY
+1. Compute the dominant period by autocorrelation.
+2. Compute the spectrum peak.
+3. Compare with the peak on shuffled series, many seeds.
+4. Call the cycle only if it exceeds the null and recurs in a second half.
+
+=== slow-drift-detector
+D: Detects a slow monotone drift in a strategy's monthly metric. Use this whenever a live or forward strategy may be decaying.
+P: erosion (Mann-Kendall) x time-lapse (compress into frames) x VERIFY
+1. Take monthly hit rate or return of the forward record.
+2. Run the Mann-Kendall test.
+3. Compress into frames and compare slope.
+4. Report decay only if both agree.
+
+=== time-asymmetry-check
+D: Tests whether a series is time asymmetric so a pattern works in one direction only. Use this whenever a pattern is claimed on a chart.
+P: rewind (forward versus reversed skew) x saccade-scan (largest changes in order) x VERIFY
+1. Compare skew of differences forward and reversed against a shuffle null.
+2. Find the largest jumps in order.
+3. If the pattern lives in the jumps, test it without them.
+4. Report the p-value.
+
+=== runaway-equity-check
+D: Classifies how an equity curve grows to catch a runaway that may be compounding of risk. Use this whenever an equity curve looks exponential.
+P: autocatalysis (growth class) x slow-motion (phases around the biggest event) x VERIFY
+1. Classify growth as linear, exponential or accelerating.
+2. Zoom in on the largest event with slow-motion.
+3. Check whether sizing grows with equity.
+4. Report whether growth comes from edge or from size.
+
+=== forward-clv-score
+D: Scores forward predictions against the market's closing price for the same event. Use this whenever hit rate alone is used to judge forward signals.
+P: closing-line-value (price taken versus close) x hac-forward (continuous returns with HAC) x VERIFY
+1. Take each logged prediction and the price at decision.
+2. Compare with the close.
+3. Compute mean difference with bootstrap interval and HAC t.
+4. Report both with n.
+
+=== confirmed-edges-only
+D: Counts only confirmed forward edges when a plan budgets on results. Use this whenever research spending depends on edge returns.
+P: compound-interest-edges (only confirmed count) x forward-score (honest path out of explore) x GRADES
+1. Read the forward ledger for each edge's status.
+2. Count only CONFIRMED ones.
+3. Compute the budget from those only.
+4. List candidates and moonshots as zero.
+
+=== variant-family-with-hashes
+D: Expands one template into a hashed family of variants. Use this whenever a parameter grid is about to be run so the trial count is fixed up front.
+P: seed-crystal-playbook (axes into variants with hashes) x anneal (search without local trap) x HONESTY
+1. List axes and levels.
+2. Generate every variant with a stable id and spec hash.
+3. Write the family size into the pre-registration.
+4. Count this size as the trials in later deflation.
+
+=== dormant-edge-hatch
+D: Freezes a speculative edge now with a hatch condition that must be met before anyone tests it. Use this whenever an idea is not yet worth compute.
+P: egg-lay (dormant spec with hash) x task-register (scheduled task recipe) x findings
+1. Write the spec and compute its hash.
+2. State the hatch condition, such as data available or a prior test passing.
+3. Record in the idea file under `brain/ideas`.
+4. Check the condition at the next review.
+
+=== rebalance-claim-check
+D: Compares a rebalancing claim against hold and band policies. Use this whenever rebalancing is credited with extra return.
+P: rebalance-bands (never, calendar, bands) x risk-parity (risk contribution) x VERIFY
+1. Run buy and hold, calendar and band policies on the return matrix.
+2. Include costs.
+3. Compare risk contributions.
+4. State whether the gain beats costs.
+
+=== event-time-matched-controls
+D: Tests an event folklore claim against matched non-event times. Use this whenever a claim like gap fills or hourly moves is cited.
+P: folklore-event-test (permutation p-value) x crossmatch (nearest-time pairs) x VERIFY
+1. List event times.
+2. Draw matched random non-event times by weekday and hour.
+3. Compare hit rates with a permutation p-value.
+4. Report the p-value with number of events.
+
+=== paper-trade-record-both-sides
+D: Records a paper trade in money terms with entry and exit theses written before the outcome. Use this whenever a manual paper idea is tested.
+P: bid-ask-trade (both sides pre-registered, spread charged) x fill-quality (cost versus mid) x VERIFY
+1. Register the entry and exit theses with a hash.
+2. Charge the spread on both sides.
+3. Log the result in money.
+4. Compare the thesis hash after exit.
+
+=== scheduled-job-dryrun
+D: Registers a scheduled research job the same way every time and checks it before enabling it. Use this whenever a forward poller or scan will be scheduled.
+P: task-register (clone and register) x lock-preflight (print effects before irreversible) x findings
+1. Export a sibling task's XML under \Autotrade\.
+2. Change URI, description and arguments.
+3. Print the effects of enabling.
+4. Enable only after Max agrees.
+
+=== heavy-job-memory-gate
+D: Runs a heavy backtest campaign only when free RAM allows. Use this whenever a job could exceed the free memory of the 3.9 GB PC.
+P: memory-gate (arm a watcher) x whetstone (cheaper without changing answers) x findings
+1. Estimate peak memory of the job.
+2. Arm the memory-gate watcher.
+3. Check a cheaper variant gives identical answers.
+4. Run one heavy job at a time.
+
+=== mutation-overfit-guard
+D: Adds an overfitting guard to evolutionary strategy search. Use this whenever parameters are evolved on the same data used to judge them.
+P: mutation-forge (mutate and select) x anneal (accept worse moves) x HONESTY
+1. Hold out the final period from the search.
+2. Evolve on the earlier part.
+3. Score the final survivor on the held-out period.
+4. Report the in-sample and held-out gap and number of generations.
+
+=== import-time-binding-exec
+D: Finds functions in execution code that bind clocks or network functions at import time. Use this whenever a test cannot control time or the broker.
+P: call-time-collaborators (default arguments bind at import) x toctou-append-audit (race detection) x VERIFY
+1. Grep `tv-exec/exec` for defaults such as time.time or http calls.
+2. Patch in a temp copy and see if tests control them.
+3. List those that do not.
+4. Report as findings and fix only on request.
+
+=== harvest-cap-measure
+D: Measures the real cap of a data API instead of trusting documentation. Use this whenever a harvest relies on a limit parameter.
+P: harvest-ceilings (measure real limit) x feed-poller-add (follow server hints) x VERIFY
+1. Request rising limits and count rows returned.
+2. Decode output as UTF-8.
+3. Record the real cap.
+4. Check the data use against LIVE_DATA_STATUS.md.
+
+=== outsider-edge-review
+D: Reads a strategy claim as a chef, pilot, nurse, judge and farmer would and lists their missing concerns. Use this whenever a claim is only reviewed by people in the same field.
+P: outsider-council (outsider concern lists) x competitor-eye (what is easy to copy) x P3
+1. Run the outsider-council skill on the write-up.
+2. List each outsider's missing concern.
+3. Score what is easy to copy.
+4. Keep concerns that point to a runnable check.
+
+=== cost-to-whom-strategy
+D: Tabulates who pays for a strategy plan or rule change. Use this whenever Max weighs a change to execution or research flow.
+P: cost-to-whom (costs by party) x bystander-eye (unnamed parties) x findings
+1. Name the parties.
+2. Tabulate costs and benefits from the text.
+3. Add unnamed parties such as other sessions or future Max.
+4. State who pays the most net cost.
+
+=== sharpe-bootstrap-interval
+D: Puts an interval on a Sharpe ratio by block bootstrap. Use this whenever a Sharpe is quoted as a single number.
+P: bootstrap-ci (circular block bootstrap) x mathematical-statistician (influence and LAN) x VERIFY
+1. Choose block length from autocorrelation.
+2. Resample many times, seeded.
+3. Report the percentile interval.
+4. If it includes zero, call the edge OPEN.
+
+=== drift-versus-walk-pair
+D: Holds drift and random walk as two hypotheses and lists statistics that separate them. Use this whenever a price series trend is read as an edge.
+P: negative-capability (hold both hypotheses) x statistical-physicist (ensembles and null) x HONESTY
+1. State both hypotheses.
+2. List statistics that differ.
+3. Compute them on real data and on a simulated random walk.
+4. Say which sample size would decide.
+
+=== error-ladder-edge
+D: Propagates uncertainty through a chain of estimates that lead to an edge. Use this whenever a final number comes from several estimated steps.
+P: distance-ladder (stepwise error propagation) x bayesian-statistician (coherent uncertainty) x P3
+1. List the steps from raw returns to the final number.
+2. Give each step's error.
+3. Combine by delta method.
+4. Report the final interval and the step that dominates.
+
+=== live-abort-plan
+D: Writes an abort plan for each phase of a risky trading operation. Use this whenever a step toward paper or live execution is planned.
+P: abort-modes (abort per phase) x lock-preflight (print effects first) x findings
+1. List phases.
+2. For each write the abort trigger and the rollback.
+3. Check the rollback commands exist.
+4. Hand any live phase to Max.
+
+=== test-a-condition-prereg
+D: Runs a condition test across stocks only after a pre-registration is committed. Use this whenever Max gives a condition or indicator idea to test.
+P: test-a-condition (honest procedure for conditions) x prereg-everywhere (gate before scoring) x HONESTY
+1. Write hypothesis, bars and the scoring code in a file.
+2. Commit it before the run.
+3. Run `experiments/stock_scan.py` under the tv-screener folder as the procedure directs.
+4. Report the result against the registered bar.
+
+=== prereg-gate-armed
+D: Proves that a pre-registration gate refuses an unregistered run. Use this whenever a wrapper is said to enforce pre-registration.
+P: prereg-everywhere (wrapper refuses to start) x gate-registry (armed after red proof) x VERIFY
+1. In a temp copy run the wrapper without a registration.
+2. Confirm it refuses.
+3. Run with one and confirm it starts.
+4. Record both outcomes as the armed proof.
+
+=== gate-order-check
+D: Confirms a claim passed verification before the novelty search. Use this whenever a finding is labelled new.
+P: dead-lane-check (prior record) x folklore-event-test (named anomaly) x TWO GATES
+1. List the gates per claim in CLAIMS.json.
+2. Run `pk.py gates CLAIMS.json`.
+3. Read which claims skipped VERIFY or lack queries.
+4. Change the label to unverified until fixed.
+
+=== person-time-forward
+D: Treats a forward test as a cohort with exposure time, not a count of calls. Use this whenever a forward record reports signals as if each were independent.
+P: epidemiologist (person-time and case definition) x clinical-data-manager (traceability) x findings
+1. Define a case and the exposure window.
+2. Compute exposure in asset-days.
+3. Report events per exposure with interval.
+4. Note overlaps among assets.
+
+=== correlation-network-survivors
+D: Builds a network of survivor strategies by return correlation to show clusters. Use this whenever many strategies are claimed to diversify.
+P: network-scientist (adjacency and null) x copula-dependence (tail dependence) x P3
+1. Compute pairwise correlation.
+2. Link pairs above the cutoff.
+3. Compare cluster counts against a shuffled null.
+4. Report the effective number of independent strategies.
+
+=== data-vintage-strata
+D: Orders data and results by vintage so later layers do not contaminate earlier conclusions. Use this whenever a study has been revised across several downloads.
+P: stratigrapher (strata and time) x container-image-instances (environment fingerprint) x findings
+1. List each data pull with date and tool version.
+2. Mark results by the pull they used.
+3. Flag results mixing vintages.
+4. Rerun them on one vintage.
+
+=== parameter-island-check
+D: Checks that a good parameter set sits in a plateau rather than a spike. Use this whenever one parameter value is called best.
+P: epistasis-scan (interacting parameters) x tolerance-edge (find where it flips) x P3
+1. Run a grid around the chosen values.
+2. Record the metric on each cell.
+3. Measure how far each parameter can move before the metric halves.
+4. Call a spike if one step collapses it.
+
+=== multi-asset-transfer-test
+D: Tests whether a rule found on one asset transfers to others unchanged. Use this whenever a result is claimed to be general.
+P: signal-nulls (family bar) x list-position-bias (selection by position) x VERIFY
+1. Freeze the rule found on the first asset.
+2. Run on the others with the same parameters.
+3. Apply the family bar.
+4. Report transfer rate and failures.
+
+=== test-flake-quarantine
+D: Finds order dependent tests in a trading project suite. Use this whenever a tests.json test passes alone and fails in the suite.
+P: riffle-order (shuffle and classify) x blame-failure-by-branch (isolate failing refs) x VERIFY
+1. Run each test alone in `tv-tests` or the project named.
+2. Shuffle the suite order seeded.
+3. Classify STABLE, VICTIM or other.
+4. Quote only the narrowest failing test.
+
+=== check-script-honesty
+D: Reads what a project's check script really runs before saying it passed. Use this whenever a result cites check.bat or check.sh as proof.
+P: mise-en-place (list what a script reached for) x declared-count (count must match) x HONESTY
+1. Read the project's tests.json and check.sh.
+2. List which tests the script runs.
+3. Compare with the count recorded.
+4. Say which tests were not run.
+
+=== seed-spread-report
+D: Reruns a stochastic result under many seeds and reports the spread. Use this whenever a result uses random sampling or a random universe.
+P: magicians-force (call under many seeds) x null-calibration-certificate (stored rates) x VERIFY
+1. Rerun with at least twenty seeds.
+2. Report min, median and max.
+3. If the result sits in the tail of this spread, say so.
+4. Never report a single seed.
+
+=== data-feed-trust-fit
+D: Fits a feed to the use that LIVE_DATA_STATUS.md permits. Use this whenever research wants to use a feed in a new way.
+P: data-hygiene (trust checklist) x paper-only (hard boundary) x Never list
+1. Read the entry for the feed in LIVE_DATA_STATUS.md.
+2. Compare the intended use.
+3. Mark disallowed uses.
+4. Hand any ambiguity to Max and do not decide.
+
+=== red-team-follow-up
+D: Checks that each finding in a red team file has a recorded fix or reply. Use this whenever tv-screener/RED_TEAM_2026-10-06.md is mentioned.
+P: blocker-provenance (cite what binds it) x gate-registry (proof recorded) x HONESTY
+1. List findings with Grep.
+2. Search git log for matching commits.
+3. Mark each FIXED, OPEN or UNKNOWN with the commit.
+4. Report counts.
+
+=== sequence-oracle-regimes
+D: Banks the regime label sequence a model produces and compares it with outside data. Use this whenever a model labels regimes and claims they match the world.
+P: hmm-regimes (labels) x changepoint (tipping points) x STEERING S6
+1. Save the label run lengths.
+2. Compare changepoints with known market dates listed from a source.
+3. Count matches against shuffled dates.
+4. Report the match count and the null.
+
+=== heavy-tool-light-place
+D: Applies a heavy statistical tool to a light under-studied object in the project. Use this whenever the group spends effort on the same well-studied objects.
+P: reproductive-strategy (how to generate candidates) x fascination-forge (detector) x STEERING S2
+1. List under-studied logs, such as refusal codes or revision counts.
+2. Pick a powerful tool, such as a spectrum or changepoint.
+3. Run it on the light object.
+4. Report with the null.
+
+=== mismatch-hunt-vendors
+D: Hunts for mismatches between two sources that do not share an anchor. Use this whenever agreement between two numbers is cited as confirmation.
+P: convolve-signals (two feeds) x indicator-parity (bar by bar) x STEERING S1
+1. Check whether both numbers share code or data.
+2. If shared, label the match trivial.
+3. Otherwise compute the gap.
+4. List largest gaps.
+
+=== classical-questions-of-rule
+D: Asks classical questions of a new rule, such as its counting function and asymptotics. Use this whenever a screener rule is new.
+P: pure-mathematician (definitions and lemmas) x entropy-meter (distribution shape) x STEERING S7
+1. Define the rule.
+2. Count hits per year.
+3. Ask how the count scales with universe size.
+4. Report the pattern with a second route.
+
+=== second-route-check
+D: Adds an independent second route to a numerical claim. Use this whenever a number is supposed to be S1.
+P: indicator-parity (compare) x statistician (generative model) x GRADES S1
+1. Compute the number one way.
+2. Compute it by a different method.
+3. Print the residual.
+4. Mark S1 only if they agree and the routes share nothing.
+
+=== referee-packet-assumptions
+D: Lists assumptions a backtest script makes that its prose does not state. Use this whenever a packet is prepared for an outside referee.
+P: forgery-plan (assumed fields) x negative-space (unmentioned items) x REFEREE
+1. Read the script by Grep for constants.
+2. Compare with the prose.
+3. List unstated ones.
+4. Run `pk.py refpack OUTDIR CLAIMS.txt FILE...`.
+
+=== screener-order-matters
+D: Tests whether the order of conditions in a screen changes the outcome. Use this whenever a screen is described as the order of filters.
+P: list-position-bias (selection by position) x creole-from-two-tongues (rule grammar) x VERIFY
+1. Permute the filter order.
+2. Run each on one universe.
+3. Compare selected sets.
+4. A difference means order bugs.
+
+=== trading-note-intent-split
+D: Splits Max's trading instruction into question, order and conditional before acting. Use this whenever a message mixes asking and ordering about a strategy.
+P: intent-sorter (sentence types) x action-licence (may I do this now) x DRIFT
+1. Tag each sentence.
+2. Do orders in scope only.
+3. Answer questions in words.
+4. Hold conditionals until their condition is checked.

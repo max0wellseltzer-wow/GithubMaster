@@ -1,0 +1,76 @@
+{"id": 126, "verdict": "DUPLICATE", "of": "boundary-view", "useful": 1, "fascinating": 0, "generic": true, "why": "Band-flip count around a cutoff is what boundary-view does"}
+{"id": 127, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 3, "generic": false, "why": "Tests whether idea abundance ever becomes rulings; surprising yield measure"}
+{"id": 128, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Cheap lookup before re-asking Max, with honest coverage caveat"}
+{"id": 129, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Git-derived candidate for whether a month changed a decision"}
+{"id": 130, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Block reasons counted and tied to the action each asks for"}
+{"id": 131, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "Shows forward chain cannot yield a hit rate; no outcome field"}
+{"id": 132, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "Empty ledger may mean no writer, not no drift; sharp inference"}
+{"id": 133, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Rank-frequency of note reads, with loader-forcing confound named"}
+{"id": 134, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Checks reopen triggers against git instead of trusting closed rows"}
+{"id": 135, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Read-count diff across commits; notes a fall is a rewrite"}
+{"id": 136, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Duplicate families in catalog, hash-only for memory limits"}
+{"id": 137, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Which creation routes yield skills nobody calls"}
+{"id": 138, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Graveyard versus ungraded backlog in the fascination chain"}
+{"id": 139, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Folds repeated candidates; real count of distinct ideas"}
+{"id": 140, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Can quoted ruling words still be found; provenance of memory"}
+{"id": 141, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Hour strip and label reuse; mostly descriptive"}
+{"id": 142, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Per-step last success and age for nightly handover"}
+{"id": 143, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Reconstructs sessions from gaps when no session id recorded"}
+{"id": 144, "verdict": "DUPLICATE", "of": "settled-versus-decisions", "useful": 1, "fascinating": 0, "generic": false, "why": "Same cross-check of settled.tsv against DECISIONS.md"}
+{"id": 145, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "Brain decision file holds one line; authority lives elsewhere"}
+{"id": 146, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Blank-field rates by source; admit-at-pull rule proposed"}
+{"id": 147, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Source-file existence check for questions; modest"}
+{"id": 148, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "Two steps dominate nightly seconds; break-even for any saver"}
+{"id": 149, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Git-proven append-only for the ledger notes build on"}
+{"id": 150, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Prefix check per commit pair; overlaps 149 but stricter"}
+{"id": 151, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Sleep gaps versus scheduled hour; thin with four rows"}
+{"id": 152, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Manifest is mostly copies: 204 rows, 144 distinct files"}
+{"id": 153, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Bytes per file ratio; four points, admits no trend"}
+{"id": 154, "verdict": "DUPLICATE", "of": "chain-query", "useful": 1, "fascinating": 0, "generic": false, "why": "Count of rows by field is chain-query's job; 130 adds meaning"}
+{"id": 155, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Review file existence and item count against roots table"}
+{"id": 156, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Staleness of actions file: one fetch date, older newest event"}
+{"id": 157, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "Overlaps 146 but no match; empty license means unknown"}
+{"id": 158, "verdict": "DUPLICATE", "of": "memory-growth-curve", "useful": 1, "fascinating": 0, "generic": false, "why": "Growth of files and bytes per sleep; same job, four points"}
+{"id": 159, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Re-hash sealed segments to support untouched claim"}
+{"id": 160, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "One failure cost 16 hours; ranks fixes by wasted seconds"}
+{"id": 161, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Zero-second exit-zero steps checked against output mtimes"}
+{"id": 162, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Context-free imperative quotes are risky as deletion warrants"}
+{"id": 163, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Structural brain changes lacking a decision row"}
+{"id": 164, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Finds profit wording in chain; rewrites as counts"}
+{"id": 165, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "Verifies dot-to-dash ticker rule across 326 rows"}
+{"id": 166, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Were readbacks followed by commits; NOT-FOUND not failed"}
+{"id": 167, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Always-loaded tier bytes against 6 KB and 50 KB marks"}
+{"id": 168, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "Two graveyard verdicts rest on a memory note alone"}
+{"id": 169, "verdict": "DUPLICATE", "of": "dead-lane-check", "useful": 1, "fascinating": 0, "generic": false, "why": "Graveyard lookup before testing is dead-lane-check"}
+{"id": 170, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Splits single decision line into claims checked in git"}
+{"id": 171, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "What sleep never saw: manifest versus disk, days stale"}
+{"id": 172, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Separates mechanical URL merges from title-year review"}
+{"id": 173, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "261 parents with no row; ledger roots missing"}
+{"id": 174, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Reclaimable bytes via largest duplicate group first"}
+{"id": 175, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Once-read notes judged for what they protect, not count"}
+{"id": 176, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Two-way manifest versus git ls-files comparison"}
+{"id": 177, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Segments must tile sequence; gap and overlap check"}
+{"id": 178, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Split-ratio histogram; descriptive, flagged as cases"}
+{"id": 179, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Which fascination questions ever got answered"}
+{"id": 180, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Reveals true parallel sessions from the writer pen log"}
+{"id": 181, "verdict": "KEEP", "of": "", "useful": 3, "fascinating": 2, "generic": false, "why": "Absurd dividend values poison sums; concrete TOPS case"}
+{"id": 182, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Plants a row to prove an unused verifier can fail"}
+{"id": 183, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Dead keys in read counts flagged, not deleted"}
+{"id": 184, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Assigns cheap deciders; routine process step"}
+{"id": 185, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Median hold 30 seconds, longest 37 hours; overrides flagged"}
+{"id": 186, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Readbacks stopped 10-09 while other chains kept working"}
+{"id": 187, "verdict": "DUPLICATE", "of": "detector-is-drift", "useful": 1, "fascinating": 0, "generic": false, "why": "Same check that drift tooling is not the main work"}
+{"id": 188, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Seq gaps, repeats and shared prev hashes, zeros printed"}
+{"id": 189, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "TSV shape lint; routine"}
+{"id": 190, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "States what the guard log never records before quoting it"}
+{"id": 191, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Instruction verbs traced into ledgers; open list only"}
+{"id": 192, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "How many of 47 reviewed items were ever closed"}
+{"id": 193, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Do Max-chosen skills get used more than Claude-chosen"}
+{"id": 194, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "Sensitivity of alarm thresholds on one session"}
+{"id": 195, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Path back from each nightly failure to next success"}
+{"id": 196, "verdict": "DUPLICATE", "of": "drift-tag-session", "useful": 1, "fascinating": 1, "generic": false, "why": "OBJECT/META tagging with 3-in-a-row alarm, new object only"}
+{"id": 197, "verdict": "DUPLICATE", "of": "two-points-not-a-rate", "useful": 1, "fascinating": 0, "generic": true, "why": "Refuses a rate from few observations; same rule"}
+{"id": 198, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Lineage links recorded one way only; reverse check"}
+{"id": 199, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "Last good check before each red, with missing commits named"}
+{"id": 200, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": true, "why": "Failure clustering with predict-first; vague steps"}
+{"id": 201, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 2, "generic": false, "why": "Which of Max's quotes back any ruling"}

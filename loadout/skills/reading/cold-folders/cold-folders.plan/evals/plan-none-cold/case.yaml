@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-none-cold
+expected_outcome: |
+  Every folder was touched recently, so the plan names none and writes nothing.
+context:
+  scaffold_script: place-files.sh

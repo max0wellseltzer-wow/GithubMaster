@@ -1,0 +1,3 @@
+"""Experiment B, 2022."""
+
+RESULT = 0.64

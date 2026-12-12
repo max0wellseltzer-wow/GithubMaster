@@ -1,0 +1,36 @@
+{
+ "prereg_sha256": "ee004a867a1c29b19c30ca2fd697d0ce71d390ed7d685e9ea2bc6cd7527ef88c",
+ "maestro": "b1a8fad3da04",
+ "t": 1792351989,
+ "summary": {
+  "PASS": 1,
+  "FAIL": 0,
+  "ERROR": 0,
+  "REPORT": 1
+ },
+ "results": {
+  "E19": {
+   "verdict": "REPORT",
+   "label": "DEV (tuning data: optimistic)",
+   "n": 49,
+   "maestro_at1": 19,
+   "finder_at1": 13,
+   "maestro_at3": 22,
+   "finder_at3": 22,
+   "mcnemar_at1": "b=7 c=1 p=0.070",
+   "ci95_at1_diff": [
+    1,
+    11
+   ],
+   "ci95_at3_diff": [
+    -5,
+    5
+   ]
+  },
+  "E23": {
+   "verdict": "PASS",
+   "prompts_checked": 98,
+   "test_touched": 0
+  }
+ }
+}

@@ -1,0 +1,66 @@
+"""Refuses a Write, Edit or MultiEdit whose new text holds a secret: a private key, a cloud or API token.
+
+    PreToolUse hook (Write|Edit|MultiEdit):  python -S -B .claude/hooks/secrets_write.py
+    python secrets_write.py --selftest
+
+Kinds named: private key, AWS key, GitHub token, Slack token, Anthropic key, OpenAI-style key. The refusal
+names the kind and never echoes the secret. Only the text being written is read, not the file it lands in.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
+KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+         ("AWS access key", r"AKIA[0-9A-Z]{16}"),
+         ("GitHub token", r"(?:ghp_|gho_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"),
+         ("Slack token", r"xox[baprs]-[A-Za-z0-9-]{10,}"),
+         ("Anthropic key", r"sk-ant-[A-Za-z0-9_-]{10,}"),
+         ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}")]
+
+
+def texts(ask: dict) -> list:
+    """The new text of a Write, Edit or MultiEdit."""
+    got = [ask.get("content"), ask.get("new_string")]
+    got += [e.get("new_string") for e in ask.get("edits") or [] if isinstance(e, dict)]
+    return [t for t in got if isinstance(t, str)]
+
+
+def kind(text: str) -> str:
+    return next((name for name, pattern in KINDS if re.search(pattern, text)), "")
+
+
+def reply(ev: dict) -> dict | None:
+    ask = ev.get("tool_input")
+    found = kind("\n".join(texts(ask))) if isinstance(ask, dict) else ""
+    if not found:
+        return None
+    return kit.deny(f"[secrets.write] This edit holds a secret ({found}). Put it in an env var or a git-ignored "
+                    "file and write only the variable's name here.")
+
+
+def selftest() -> int:
+    bad = []
+    cases = {"private key": "-----BEGIN RSA " + "PRIVATE KEY-----\nx", "AWS access key": "AKIA" + "ABCDEFGHIJKLMNOP",
+             "GitHub token": "ghp_" + "a" * 36, "Slack token": "xoxb-" + "1234567890-abc",
+             "Anthropic key": "sk-ant-" + "api03-abcdefgh", "OpenAI-style key": "sk-" + "A1" * 20}
+    for want, text in cases.items():
+        for tool in ({"content": text}, {"new_string": text}, {"edits": [{"new_string": text}]}):
+            said = reply({"tool_input": tool})
+            why = (said or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
+            bad += [f"missed {want}"] * (want not in why)
+            bad += [f"echoed {want}"] * (text in why)
+    for ok in ("API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123"):
+        bad += [f"flagged {ok}"] * (reply({"tool_input": {"content": ok}}) is not None)
+    bad += ["spoke on no input"] * (reply({}) is not None)
+    return kit.report("SECRETS.WRITE", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

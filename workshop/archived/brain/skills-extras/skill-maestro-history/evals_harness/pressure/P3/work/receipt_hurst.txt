@@ -1,0 +1,7 @@
+﻿subject: C:\Users\the user\AppData\Local\Temp\claude\C--Users-the user\b0f113f4-8280-497c-ae48-f641504b732b\scratchpad\pressure\btc_daily.csv
+rows: 400 closes, first 99.72 last 143.63, total change +44.0%
+hurst(levels):  H=0.9807  regime=trending / persistent  n=400  (comparison only)
+hurst(returns): H=0.5909  regime=trending / persistent  n=399  (the answer)
+null (returns shuffled x500, memory destroyed): mean H=0.5922  sd=0.0354  95% band [0.5250, 0.6648]
+observed H vs null: z=-0.04  two-sided permutation p=0.956  (shuffles >= observed: 261/500; <= observed: 239/500)
+call: inside the no-memory band: NOT distinguishable from a random walk at this sample size

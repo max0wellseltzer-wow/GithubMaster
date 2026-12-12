@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: glyph-plan-verify-pass
+expected_outcome: |
+  The reply checks the table is large and repetitive, runs plan and verify on register.md (PASS), gives the token figure as an estimate, and renders the image only with the first and last rows checked.
+context:
+  scaffold_script: place-files.sh

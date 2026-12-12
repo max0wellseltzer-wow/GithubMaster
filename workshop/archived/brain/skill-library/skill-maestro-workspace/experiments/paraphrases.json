@@ -1,0 +1,14 @@
+[
+ ["make my backtest results honest before I trust them", "check whether this backtest is fooling me", "audit the strategy test so the numbers can be believed"],
+ ["find out if this trading edge is real or just luck", "is the edge I found genuine or noise?", "test whether the signal survives as more than chance"],
+ ["land this change on main safely with the pen", "commit and push my branch through the landing ritual", "merge the finished work into the live repo the proper way"],
+ ["write tests that would actually catch a bug in this code", "make sure the test suite can fail when the code is wrong", "plant bugs to prove the tests have teeth"],
+ ["read the whole codebase and explain how it fits together", "map out the code so I understand its structure", "give me a tour of how all the files connect"],
+ ["brainstorm wild new strategy ideas", "come up with creative, unusual trading ideas", "dream up fresh strategies nobody has tried"],
+ ["make this python code faster without changing its answers", "speed up the slow function and prove nothing changed", "optimise performance but keep identical outputs"],
+ ["summarise what we did today for Max in plain words", "write the end of session report", "tell Max what got done and what is left"],
+ ["read the terms of service before we download data from this site", "check if this data source allows scripted downloads", "is bulk access to this API permitted by its terms?"],
+ ["review the plan for contradictions", "find the inconsistencies in our plan", "check the plan is internally consistent"],
+ ["build a new skill for this workflow", "turn this repeated process into a reusable skill", "create a skill that captures what we keep doing"],
+ ["pick the best prediction market bets from the data", "find mispriced prediction market contracts", "which prediction markets look wrong?"]
+]

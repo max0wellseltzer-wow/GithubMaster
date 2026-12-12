@@ -1,0 +1,135 @@
+{
+ "runs": {
+  "T1": {
+   "chosen": [
+    "skill-finder",
+    "concept-card",
+    "literal-execution",
+    "skill-foundry",
+    "fission",
+    "reading-dial"
+   ],
+   "wonder": [
+    "watershed",
+    "phonotactic-check",
+    "archive-without-bloat"
+   ],
+   "needed": [
+    "verify the kinds do not overlap and together cover all coding",
+    "biological taxonomy / library classification scheme (Linnaean ranks, Dewey decimal) built on one principle so classes are exclusive and exhaustive"
+   ],
+   "S_top6": [],
+   "S_wonder": [],
+   "S_pool": [
+    "word-sex"
+   ],
+   "pool_size": 37
+  },
+  "T2": {
+   "chosen": [
+    "read-as-brief",
+    "graft",
+    "blend-compose",
+    "dead-lane-check",
+    "skill-compose",
+    "rule-miner"
+   ],
+   "wonder": [
+    "microscope",
+    "keys-in-process",
+    "incubation-card"
+   ],
+   "needed": [
+    "guild apprenticeship or military specialist roles, where a trade has its own kit, rules of conduct and tool locker versus a written handbook"
+   ],
+   "S_top6": [],
+   "S_wonder": [],
+   "S_pool": [
+    "epigenetic-switch"
+   ],
+   "pool_size": 37
+  },
+  "T3": {
+   "chosen": [
+    "reading-dial",
+    "read-as-human",
+    "skill-finder",
+    "skill-maestro",
+    "read-as-spec",
+    "schema-contract",
+    "blend-compose"
+   ],
+   "wonder": [
+    "framing-detector",
+    "screener-ask",
+    "epigenetic-switch"
+   ],
+   "needed": [
+    "hospital triage desk or telephone switchboard that sends each caller to the right specialist and says why"
+   ],
+   "S_top6": [],
+   "S_wonder": [
+    "epigenetic-switch"
+   ],
+   "S_pool": [
+    "epigenetic-switch"
+   ],
+   "pool_size": 41
+  },
+  "C1": {
+   "chosen": [
+    "fast-path-proof",
+    "semantic-fingerprint",
+    "chain-the-queue",
+    "speed-proof",
+    "long-job",
+    "scheduled-run-forensics"
+   ],
+   "wonder": [
+    "fork-audit",
+    "horizon-line",
+    "bloom-filter"
+   ],
+   "needed": [
+    "factory assembly line bottleneck removal (theory of constraints) or a baker batching ovens to finish before the shop opens"
+   ],
+   "S_top6": [],
+   "S_wonder": [],
+   "S_pool": [],
+   "pool_size": 41
+  },
+  "C2": {
+   "chosen": [
+    "backoff-retry",
+    "cron-parse",
+    "harvest-ceilings",
+    "plant-the-bug",
+    "lysogen-guard",
+    "long-job"
+   ],
+   "wonder": [
+    "cambrian",
+    "weak-signal",
+    "historian-eye"
+   ],
+   "needed": [
+    "a tide-gauge or doctor diagnosing a symptom that appears only at a fixed time of day (circadian rhythm), forensic reconstruction of a timeline"
+   ],
+   "S_top6": [],
+   "S_wonder": [],
+   "S_pool": [],
+   "pool_size": 41
+  }
+ },
+ "P1_max_S_in_top6": 0,
+ "P1": "FAIL",
+ "P2_S_in_pool_union": [
+  "epigenetic-switch",
+  "word-sex"
+ ],
+ "P2": "FAIL",
+ "P3_S_in_top6_or_wonder_summed": 1,
+ "P4_S_in_control_top6": 0,
+ "P4": "PASS",
+ "code": "84788ef9bb6d"
+}

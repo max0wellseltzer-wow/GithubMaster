@@ -1,0 +1,302 @@
+[
+{
+"cell": "B51",
+"object": "brain/_sleep/settled.tsv",
+"reactor": "mechanism-card",
+"lens": "Samkhya | enumerating components of reality | What is the complete count of parts, with nothing left uncounted?"
+},
+{
+"cell": "B52",
+"object": "brain/_sleep/settled.tsv",
+"reactor": "max-wish",
+"lens": "Leonardo's saper vedere | looking as interrogation | What is actually there when drawn, and what question does the drawing raise?"
+},
+{
+"cell": "B53",
+"object": "brain/_sleep/settled.tsv",
+"reactor": "negative-space",
+"lens": "Feynman's open problems | new tricks meeting old questions | Which of my standing dozen problems does this new result unlock?"
+},
+{
+"cell": "B54",
+"object": "brain/_sleep/settled.tsv",
+"reactor": "lens-verbalized",
+"lens": "Dependent origination | conditions, not essences | What must be present for this to arise, and what ends if that ceases?"
+},
+{
+"cell": "B55",
+"object": "brain/_sleep/settled.tsv",
+"reactor": "birth-by-use",
+"lens": "Idempotence | retries in an unreliable world | If this runs twice, what breaks?"
+},
+{
+"cell": "B56",
+"object": "brain/_sleep/manifest.tsv",
+"reactor": "empty-regions",
+"lens": "Tzimtzum | withdrawal that makes room | What must contract so something else has space to exist?"
+},
+{
+"cell": "B57",
+"object": "brain/_sleep/manifest.tsv",
+"reactor": "mechanism-card",
+"lens": "Muraqaba | self-watching focused on the heart | What is my attention actually doing right now?"
+},
+{
+"cell": "B58",
+"object": "brain/_sleep/manifest.tsv",
+"reactor": "max-wish",
+"lens": "Turing's replacement | a question too vague to answer | What observable test could replace this question?"
+},
+{
+"cell": "B59",
+"object": "brain/_sleep/manifest.tsv",
+"reactor": "negative-space",
+"lens": "Ostrom | long-enduring self-governance | Who is in, who sets the rules, who monitors, and what is the graduated sanction?"
+},
+{
+"cell": "B60",
+"object": "brain/_sleep/manifest.tsv",
+"reactor": "lens-verbalized",
+"lens": "P\u00f3lya | a related easier problem | Have I seen a related problem, and can I solve part of it first?"
+},
+{
+"cell": "B61",
+"object": "brain/note_reads.json",
+"reactor": "birth-by-use",
+"lens": "Eilu v'eilu | live truth in both sides of a dispute | What does the losing view protect, and how do we keep it on record?"
+},
+{
+"cell": "B62",
+"object": "brain/note_reads.json",
+"reactor": "empty-regions",
+"lens": "Socratic elenchus | beliefs inconsistent with each other | Which of your own commitments contradicts this definition?"
+},
+{
+"cell": "B63",
+"object": "brain/note_reads.json",
+"reactor": "mechanism-card",
+"lens": "Stoic assent | impression vs judgment | What is the bare impression, and am I agreeing to more than it shows?"
+},
+{
+"cell": "B64",
+"object": "brain/note_reads.json",
+"reactor": "max-wish",
+"lens": "Rumi's polishing | the instrument of seeing needs care | What dulling on the perceiver must be cleared before looking?"
+},
+{
+"cell": "B65",
+"object": "brain/note_reads.json",
+"reactor": "negative-space",
+"lens": "Alexander's fifteen properties | centers strengthening centers | Which part makes its neighbors more alive, and which weakens them?"
+},
+{
+"cell": "B66",
+"object": "brain/_lineage.md",
+"reactor": "lens-verbalized",
+"lens": "Good Samaritan (Luke 10) | a question that dodges its own demand | How does the question change if asked from the other person's side?"
+},
+{
+"cell": "B67",
+"object": "brain/_lineage.md",
+"reactor": "birth-by-use",
+"lens": "Mycorrhizal networks (contested) | exchange through hidden links, and overclaiming | What hidden link is assumed here, and what evidence shows flow through it?"
+},
+{
+"cell": "B68",
+"object": "brain/_lineage.md",
+"reactor": "empty-regions",
+"lens": "Zahir and batin | outer and hidden aspects together | What does this show, and what does the same thing conceal?"
+},
+{
+"cell": "B69",
+"object": "brain/_lineage.md",
+"reactor": "mechanism-card",
+"lens": "Parable of the lost sheep (Luke 15) | the one outside the averages | Who is the one case our 99% success rate hides?"
+},
+{
+"cell": "B70",
+"object": "brain/_lineage.md",
+"reactor": "max-wish",
+"lens": "De Bono provocation | ruts in habitual thinking | What deliberately false statement would move us somewhere useful?"
+},
+{
+"cell": "B71",
+"object": "brain/_decisions.md",
+"reactor": "negative-space",
+"lens": "End-to-end argument | function placement | Can this only be guaranteed at the endpoints, so why do it lower?"
+},
+{
+"cell": "B72",
+"object": "brain/_decisions.md",
+"reactor": "lens-verbalized",
+"lens": "Wabi-sabi | the imperfect, impermanent, incomplete | What is good here because it is unfinished?"
+},
+{
+"cell": "B73",
+"object": "brain/_decisions.md",
+"reactor": "birth-by-use",
+"lens": "Clonal selection | diversity made before the need | What varied repertoire exists in advance, and what amplifies the fit?"
+},
+{
+"cell": "B74",
+"object": "brain/_decisions.md",
+"reactor": "empty-regions",
+"lens": "Taleb's barbell | the fragile middle | What pairs a very safe core with small speculative bets?"
+},
+{
+"cell": "B75",
+"object": "brain/_decisions.md",
+"reactor": "mechanism-card",
+"lens": "Zhuangzi perspectivism | every \"this\" assumes a standpoint | From whose position is this judgment true, and whose not?"
+},
+{
+"cell": "B76",
+"object": "brain/library/catalog.jsonl",
+"reactor": "max-wish",
+"lens": "Promptbreeder | how improvement itself improves | What change to the way we change things would help most?"
+},
+{
+"cell": "B77",
+"object": "brain/library/catalog.jsonl",
+"reactor": "negative-space",
+"lens": "Meadows's leverage ladder | intervention height | Are we changing a parameter, when rules, goals or paradigm could change?"
+},
+{
+"cell": "B78",
+"object": "brain/library/catalog.jsonl",
+"reactor": "lens-verbalized",
+"lens": "Cynefin | the type of situation | Is this clear, complicated, complex or chaotic, and does our method fit?"
+},
+{
+"cell": "B79",
+"object": "brain/library/catalog.jsonl",
+"reactor": "birth-by-use",
+"lens": "Two-Eyed Seeing (Mi'kmaw) | two knowledges kept whole, side by side | What does each way of knowing see without being merged into the other?"
+},
+{
+"cell": "B80",
+"object": "brain/library/catalog.jsonl",
+"reactor": "empty-regions",
+"lens": "Superforecasters' outside view | the reference class | How do similar cases usually turn out?"
+},
+{
+"cell": "B81",
+"object": "plans/MAX_QUOTES.json",
+"reactor": "mechanism-card",
+"lens": "Five Whys | a chain of causes (critics: tunnel vision) | Why did this happen, five times, and which other branch was skipped?"
+},
+{
+"cell": "B82",
+"object": "plans/MAX_QUOTES.json",
+"reactor": "max-wish",
+"lens": "Zhuangzi's skilled butcher | situated know-how over rules | Where are the natural joints that a practiced hand would follow?"
+},
+{
+"cell": "B83",
+"object": "plans/MAX_QUOTES.json",
+"reactor": "negative-space",
+"lens": "Oblique Strategies | a block needing a sideways nudge | What if we obey one random instruction for the next step?"
+},
+{
+"cell": "B84",
+"object": "plans/MAX_QUOTES.json",
+"reactor": "lens-verbalized",
+"lens": "Ubuntu | a person through other persons | Who does this make more or less of a person?"
+},
+{
+"cell": "B85",
+"object": "plans/MAX_QUOTES.json",
+"reactor": "birth-by-use",
+"lens": "Seventh generation (Haudenosaunee) | decisions as inheritances | What would this do to people seven generations on?"
+},
+{
+"cell": "B86",
+"object": "plans/PURPOSE_LOG.jsonl",
+"reactor": "empty-regions",
+"lens": "Biomimicry | functions life already solved | How does nature perform this function, under what conditions?"
+},
+{
+"cell": "B87",
+"object": "plans/PURPOSE_LOG.jsonl",
+"reactor": "mechanism-card",
+"lens": "SCAMPER | operators applied to an existing thing | What happens if each part is substituted, combined, reversed or removed?"
+},
+{
+"cell": "B88",
+"object": "plans/PURPOSE_LOG.jsonl",
+"reactor": "max-wish",
+"lens": "Wu wei | effort against the grain | What happens if we stop forcing and act with the existing flow?"
+},
+{
+"cell": "B89",
+"object": "plans/PURPOSE_LOG.jsonl",
+"reactor": "negative-space",
+"lens": "Shannon's simplification | the essential problem under the detail | What is the simplest version that still contains the difficulty?"
+},
+{
+"cell": "B90",
+"object": "plans/PURPOSE_LOG.jsonl",
+"reactor": "lens-verbalized",
+"lens": "Oulipo | constraint as generator | What arbitrary rule would force a solution we would never choose?"
+},
+{
+"cell": "B91",
+"object": "skill-library/lineage-ledger/LINEAGE.jsonl",
+"reactor": "birth-by-use",
+"lens": "Alexander's pattern language | recurring resolved conflicts | What forces collide here, and what recurring arrangement resolves them?"
+},
+{
+"cell": "B92",
+"object": "skill-library/lineage-ledger/LINEAGE.jsonl",
+"reactor": "empty-regions",
+"lens": "Vaisheshika | categories of what exists | What are the irreducible kinds here, and which properties belong to each?"
+},
+{
+"cell": "B93",
+"object": "skill-library/lineage-ledger/LINEAGE.jsonl",
+"reactor": "mechanism-card",
+"lens": "Brainwriting | ideas built on without group talk | What can I add to the previous note without erasing it?"
+},
+{
+"cell": "B94",
+"object": "skill-library/lineage-ledger/LINEAGE.jsonl",
+"reactor": "max-wish",
+"lens": "Curie's residual | measurement exceeding explanation | What remainder is unexplained, and how do we isolate it by fractions?"
+},
+{
+"cell": "B95",
+"object": "skill-library/lineage-ledger/LINEAGE.jsonl",
+"reactor": "negative-space",
+"lens": "Synectics | the strange and familiar swapped | How would it feel to be this part, and what direct analogy fits?"
+},
+{
+"cell": "B96",
+"object": "GRAVEYARD.md",
+"reactor": "lens-verbalized",
+"lens": "Six Hats | modes of thought tangled together | What do facts, feeling, risk, benefit, ideas and process each say separately?"
+},
+{
+"cell": "B97",
+"object": "GRAVEYARD.md",
+"reactor": "birth-by-use",
+"lens": "Hamming | importance avoided | What is the most important problem here, and why am I not on it?"
+},
+{
+"cell": "B98",
+"object": "GRAVEYARD.md",
+"reactor": "empty-regions",
+"lens": "Lectio divina | slow reading in stages | What single phrase stops me on the second, slower reading?"
+},
+{
+"cell": "B99",
+"object": "GRAVEYARD.md",
+"reactor": "mechanism-card",
+"lens": "Sower (Mark 4) | same input, different ground | What in the receiving ground decides whether this takes root?"
+},
+{
+"cell": "B100",
+"object": "GRAVEYARD.md",
+"reactor": "max-wish",
+"lens": "Shevirah and tikkun | vessels too small, repair as work | Which container broke under its content, and what sparks can be gathered?"
+}
+]

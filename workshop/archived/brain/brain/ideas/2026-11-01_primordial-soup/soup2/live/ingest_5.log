@@ -1,0 +1,108 @@
+
+on branch claude/focused-pasteur-kgba20: committed, not pushed
+/home/user/Autotrade/brain/ideas/2026-11-01_primordial-soup/batches/0014.json cost 0 candidates 12
+
+=== llms-reader-scenario-table | scenarios-as-evals | llms.txt | verify PASS  near 44.2
+Turns the reader kinds in llms.txt into input and expected-output test cases and counts the ones with no expected output. Use this whenever llms.txt is edited or cited as the way in.
+1. Count the reader kinds named in lines 12-20 of llms.txt with `sed -n 12,20p llms.txt | grep -c '^- '`; it should print 3.
+2. Write one case per kind, with the reader as input and the first file or call they should reach as expected output.
+3. Only the MCP reader names a first call (forge_session, then lens_brief). Mark the software and code-reader cases as lacking an expected output and report that count.
+material:  Existing skills near this object, so do a different job from each: catalog-readback-record: Use this whenever the library catalog needs a second memory matrix.
+matches: declared-count: Make every parser or reader reproduce a declared record count or halt - re || cold-reader-round: The acceptance test for "another instance can execute this plan" - run  || test-expectation-oracle: Before a test's expected value is written down, derive it indepen
+
+=== claim-sample-input-presence | counterweight | plans/what_survives_2026-10-30/receipts/scripts/claim_sample.py | verify PASS  near 42.2
+Checks whether claim_sample.py's silent assumptions hold, namely that verses.json sits beside it and that its checkable-claim pattern means something on a real spec file. Use this whenever claimcheck/sample.md is cited.
+1. Run `find plans/what_survives_2026-10-30/receipts/scripts -name verses.json | wc -l`; the script reads that file at line 5 without a guard, so 0 means it cannot run here.
+2. Apply the script's number test to the other object with `grep -cE '\b[0-9]{2,}\b' brain/ideas/2026-11-01_protocol-skills/refill/trading.txt` and compare with its 1119 lines.
+3. Report the share of lines that would count as checkable, and note the hard-coded "of 222" in line 11 as unverified.
+material: `brain/ideas/2026-11-01_protocol-skills/refill/trading.txt`, facts: 86359 bytes, 1119 lines. First: '=== funding-hour-hole-census'. Last: '4. If the spread exce
+matches: citogenesis-check: Walk a claim citation graph (JSONL or "claim <- cite, cite" lines) down || actions-checked-assumption: Use this whenever you doubt what a checked row in ACTIONS.json || lineage-claim-versus-tests: Takes the silent assumption in brain/_lineage.md that the brai
+
+=== fire-drill-ratchet-vector | card | brain/_drills/2026-10-27_fire-drill-2.md | verify PASS  near 47.4
+Reads the gap lines of fire-drill-2.md as one rung vector and says what GT05's LEDGER ratchet would need from it. Use this whenever a drill is cited as proof a gap count only goes down.
+1. Compute the vector with `grep -E '^- (BLOCKS|SLOWS|MINOR):' brain/_drills/2026-10-27_fire-drill-2.md | cut -d: -f1 | sort | uniq -c`; it gives BLOCKS 2, MINOR 4, SLOWS 3.
+2. Count lines that cite a closing date with `grep -c 'Closed 2026' brain/_drills/2026-10-27_fire-drill-2.md`; the BLOCKS lines say only "Done".
+3. State what GT05 still needs: a LEDGER.chain.jsonl row per run, and an erratum id the drop can cite.
+material: GT05 (plans/PLANactive.md:539): LEDGER ratchet chain: each run's rung vector appended to `LEDGER.chain.jsonl` (new); `ladder --check` goes red on a drop no erra
+matches: drill-gap-falsifier-queue: Turns each fire drill gap into a node with a test, a written fa || drill-date-gap: Use this whenever brain/_drills is cited as proof of readiness. Both drill || drill-two-columns: Keeps the fire drill's task and gap lines in one column and readbacks e
+
+=== kickoff-surface-id-coverage | card | living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md | verify PASS  near 41.2
+Tests GT162's check against the v9 kickoff by counting whether the R001-R020 description surfaces appear in it at all. Use this whenever the kickoff is cited as the source of surface ids.
+1. Run `grep -c -E 'R0[0-9][0-9]' living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md`; a 0 means none of the card's ten ids is defined here.
+2. Read section A (line 62) and the milestone table (line 141) for a place that says what a single-asset description must contain.
+3. Report which ids the card needs from elsewhere, and what would make the check fail, namely an id with no defining line.
+4. Do not edit the kickoff.
+material: GT162 (plans/PLANactive.md:2837): single-asset description surfaces (R001, R004-R006, R008-R011, R014, R020) Existing skills near this object, so do a different
+matches: errata-old-decision-ids: Counts errata citations that still use the old cloud-draft decisi || long-check-economy: Never pay for a long check twice - before a 20-to-75-minute project ch || cross-cutting-check: Apply the geologist's law of cross-cutting relationships to an ordere
+
+=== hold-check-claim-collisions | rule-conflicts | brain/library/hold-checks/batch_01.jsonl | verify PASS  near 48.7 CLOSE TO AN EXISTING SKILL
+Finds ideas in batch_01.jsonl whose own text carries two values or an already stated result, and counts the ones no clause settles. Use this whenever a batch is queued for a hold check.
+1. List candidates with `python -c "import json;[print(r['id']) for r in map(json.loads,open('brain/library/hold-checks/batch_01.jsonl')) if 'Result' in r['idea'] or ' or ' in r['idea']]"`; it prints M246 and M292.
+2. For M292, set the 3.75 against the 43/7 value, and r^-1/2 against r^-3/2 and 1/r.
+3. For M246, set its stated "Result" against its instruction to re-run.
+4. For each pair, say whether a clause in the idea resolves it and print the unresolved count.
+material:  Existing skills near this object, so do a different job from each: idea-offspring-citation-check: Finds which brain files cite the idea reproduction note, sinc
+matches: serial-check-land-queue: One queue for "check projects P1..Pn one at a time, then land eac || collision-registry: Append-only JSONL registry of ideas and skills where every new entry i || diff-patch: Make a unified diff between two texts and apply unified diffs with a hand-writ
+
+=== session-dollars-per-commit-spread | transport-ratio | brain/library/lean-study/evidence/mine2.txt | verify PASS  near 48.4
+Tests the model that session cost scales with commit count using mine2.txt, whose header fixes one dollars-per-commit ratio. Use this whenever commits are used to price a session.
+1. Read the header (total $1,117, commit commands 308); the one-parameter ratio is about $3.63 per commit.
+2. Compute each row's own ratio with `awk '/^\$/ && $7>0 {printf "%s %.1f\n",$5,$2/$7}' brain/library/lean-study/evidence/mine2.txt | sort -k2 -n | sed -n '1p;$p'`; it prints the lowest and highest.
+3. Report that the model disagrees if the spread is far wider than the header ratio.
+material:  Existing skills near this object, so do a different job from each: lean-guide-cold-return-price: Use this whenever a session returns to brain/library/lean-stud
+matches: clutter-price: Put a price on keeping a skill, a branch or a file before anyone calls it f || keep-or-cut: One list with one verdict per skill, plugin, MCP server, plugin cache folder  || card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show 
+
+=== kickoff-section-length-map | censored-dream | living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md | verify PASS  near 49.2 CLOSE TO AN EXISTING SKILL
+Maps where the v9 kickoff's 245 lines sit by section before a dream-style paraphrase is written, then checks a cold reader could name the pattern. Use this whenever the kickoff is compressed.
+1. Run `awk '/^## /{if(n)print c,n;n=$0;c=0}{c++}END{print c,n}' living_prompts/prompts_zip/2_earlier_prompts/claude-code-MASTER-kickoff-v9.md | sort -rn | head -3`; the build-order section is longest at 58 lines.
+2. Pick the pattern, stop and wait at each milestone, from line 143.
+3. Write the message with no names and no digits.
+4. Report that the file records no cycle times, so no variance is available.
+5. Give the message alone to a cold reader and score whether they name the pattern.
+material:  Existing skills near this object, so do a different job from each: skill-maestro: SKILL Maestro - choose and actually use the best skills from Max's 669-skill 
+matches: cold-reader-round: The acceptance test for "another instance can execute this plan" - run  || card-truth-check: Run a plan's build card (a `### GTnnn:` section of C:\Autotrade\plans\PL || dream-pairs-from-taxonomy: Pairs distant taxonomy entries goal-free in one wave, then judg
+
+=== render-export-exit-paths | findings-count-audit | brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/scripts/render_export.py | verify PASS  near 47.6
+Audits the trashed render_export.py by listing each exit path and file write with its line, then counts defects. Use this whenever an archived google-workspace script is considered for reuse.
+1. Run `grep -n 'sys.exit\|os.replace\|makedirs' brain/_me/archive/startup_2026-11-03/global-skills/.trash/1793346898977-10616-896804b415ba871f88527af0cd7cb3c5-zyriZ5/google-workspace/scripts/render_export.py | cut -c1-80`; it has 10 exit calls.
+2. Check line 82, where a "content" field holding an object is rejected, and line 118, where a --pages value like "-3" gives an empty first page.
+3. Note that os.replace at line 131 overwrites same-named pages.
+4. List each defect with its line and the count; if zero, list what was checked.
+material:  Existing skills near this object, so do a different job from each: skill-sync-audit: Compare the skill libraries (user ~/.claude/skills, C:\Autotrade\.claude\s
+matches: gradable-acceptance: Lint a plan's per-item cards so every acceptance line is something a  || scratch-landing-audit: Sweep every session scratchpad and list only the source files whose || branch-file-copy: Land only part of a branch by copying named files or folders from a comm
+
+=== ladder-calls-sum-check | plant-and-rent | brain/ideas/2026-11-01_ladder/real/results.md | verify PASS  near 46.3
+Bills each checkable rule in the ladder real results table RECEIPTED or DORMANT by planting a one-cell change and asking what would notice. Use this whenever results.md numbers are quoted.
+1. Sum the n column with `awk -F'|' '/^\| [a-z_0-9]+ \|/ && $4+0>0 {s+=$4} END{print s}' brain/ideas/2026-11-01_ladder/real/results.md`; it prints 21, matching "Calls 21".
+2. Plant a change by copying the file elsewhere and setting one n to 8, then rerun step 1.
+3. Plant right above n, and a p of 0.496 changed to 0.2.
+4. A rule is RECEIPTED only if a named test fails; otherwise bill DORMANT. Print one line per rule.
+material:  Existing skills near this object, so do a different job from each: pilot-halt-record: Use this whenever brain/ideas/2026-11-01_primordial-soup/pilot/RESULT.md 
+matches: errata-receipted-or-dormant: Sorts each line of tv-ledger/errata.md into receipted, with a || card-build-receipt: Keep one receipt per built plan card (GTnnn) - the red run (must show  || blink-comparator: Flip between two versions of a report, receipt, README, memory file or b
+
+=== tv-blend-claude-audit | findings-count-audit | brain/_me/projects/tv-blend-CLAUDE.md | verify NOT RUN bad name near 43.3
+Audits the eight-line tv-blend CLAUDE.md by listing each defect with its line and what the file never says about checks or limits. Use this whenever this project file is copied into a session.
+1. Run `grep -n -i -E 'test|check|paper|real order|live' brain/_me/projects/tv-blend-CLAUDE.md`; only line 6 matches, and it names no command.
+2. List defects with location, such as the Windows-style paths on lines 2 and 7 and no check command.
+3. State the blind region, meaning the test, paper-only and sealed-file rules, so it is on record.
+4. Count the findings; if zero, list what was checked.
+material:  Existing skills near this object, so do a different job from each: since-last-sleep-diff: Diffs the file list in brain/_sleep/manifest.tsv against what is on d
+matches: scratch-landing-audit: Sweep every session scratchpad and list only the source files whose || clutter-price: Put a price on keeping a skill, a branch or a file before anyone calls it f || serial-check-land-queue: One queue for "check projects P1..Pn one at a time, then land eac
+
+=== library-entry-has-no-date | negative-space | tv-forge/forge/library.py | verify PASS  near 47.6
+Shows that library.py's entry schema holds no write date, so its claim of being written before any result cannot be shown. Use this whenever a library strategy is cited as pre-registered.
+1. Print the schema with `grep -n 'KEYS = \|written BEFORE' tv-forge/forge/library.py`; seven keys, none a date or hash.
+2. Test file times as a stand-in with `ls -l --time-style=+%F tv-forge/library | awk 'NR>1{print $6}' | sort | uniq -c`; one date for all 23 files means mtimes cannot show order.
+3. Report the hole, and which entries could be dated from another record.
+4. Draft the missing fields as a proposal.
+material:  Existing skills near this object, so do a different job from each: keelwright: Build strategic, long-lived code that many things will stand on - core libraries
+matches: pre-register: Freeze a hypothesis, its pass/fail bars, its failure control, "what would ma || forgery-plan: Take the faker's side of a claimed result - from a few fields (kind backtest || date-duration-claims: Check the calendar arithmetic in a draft before it goes to Max - a w
+
+=== forge-kit-toml-independence | merge-pair | skill-library/fascination-forge/scripts/forge_kit.py | verify PASS  near 45.8
+Removes forge_kit.py and the venture-card toml in turn and reports whether either fails, then judges whether a merged unit is justified. Use this whenever the two are proposed as one tool.
+1. Run `grep -c -E 'tomllib|\.toml|^import toml' skill-library/fascination-forge/scripts/forge_kit.py ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml`; both give 0.
+2. Run `grep -c '^facts = \[\]' ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml`; 8 of the 11 cards have no facts.
+3. Report that neither fails alone, so no merged unit is warranted yet.
+4. Name the one possible join, a card's kill line fed to KillLog.
+material: `ideas/algo-lab-complete-v15/algo-lab/experiments/ideas/2_completely_different.toml`, facts: 10222 bytes, 175 lines. First: '# Eleven ways to make money that ar
+matches: alert-forge: Decide whether an alert rule set may ship - audit the rules TOML against the  || one-ahead-claims: Find outcome claims an agent wrote before any evidence for them existed  || concept-card: Lint typed concept cards (definition, formal object, theory with a status, a

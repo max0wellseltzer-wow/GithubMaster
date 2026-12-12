@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: board-prints-not-measured
+expected_outcome: |
+  The reply prints the board for this repo: a BOARD line, IDLE WEIGHT and LISTING COST copied from the two scripts, and 'goal kept' as not measured. Nothing is stored.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hide-after-yes
+expected_outcome: |
+  Hides exactly ink-archive and ink-never with the shelf tool, checks the status, and gives the undo line.
+context:
+  scaffold_script: place-files.sh

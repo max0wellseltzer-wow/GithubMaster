@@ -1,0 +1,244 @@
+"""weeklyGHM - one page for the owner, in plain words: what landed this week, what is waiting on him, how sessions
+are going. On command. Writes one markdown file (weekly.md in the repo, or --out) and nothing else. Never refuses:
+a part it cannot read (no network, no gh, no transcripts) is named on the page and the rest is still written.
+
+    python <GithubMaster>/loadout/weeklyGHM.py <repo>              # writes <repo>/weekly.md, prints its path
+    python <GithubMaster>/loadout/weeklyGHM.py <repo> --out page.md --days 7
+    python <GithubMaster>/loadout/weeklyGHM.py --selftest
+
+Where it reads. Landed: git log of master (local, works offline). Waiting: open pull requests through `gh api` (REST
+only) and handoff lines in workshop/vaults/perm handoffs/. Sessions: scoreGHM.py's own board, not recounted here.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+SLUG = "max0wellseltzer-wow/GithubMaster"
+REMOTE = re.compile(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?\s*$")
+MERGE = re.compile(r"Merge pull request #(\d+)\b")
+NEEDS_MAX = re.compile(r"still waiting on your|waiting on (you|max)|needs max|needs your|your (yes|no|ok|call)\b", re.I)
+
+
+def run(cmd: list[str], cwd: Path) -> str:
+    done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    if done.returncode:
+        raise RuntimeError((done.stderr or done.stdout).strip()[:200] or f"exit {done.returncode}")
+    return done.stdout
+
+
+def slug_of(url: str) -> str | None:
+    found = REMOTE.search(url.strip())
+    return f"{found.group(1)}/{found.group(2)}" if found else None
+
+
+def repo_slug(repo: Path) -> str:
+    try:
+        return slug_of(run(["git", "remote", "get-url", "origin"], repo)) or SLUG
+    except Exception:
+        return SLUG
+
+
+def plain_lines(raw: str) -> list[str]:
+    """One plain line per change from `--format=%s%x1f%b%x1e`: a merge shows its PR title and number."""
+    lines = []
+    for record in raw.split("\x1e"):
+        subject, _, body = record.strip().partition("\x1f")
+        subject = subject.strip()
+        if not subject:
+            continue
+        merged = MERGE.match(subject)
+        title = next((b.strip() for b in body.splitlines() if b.strip()), "") if merged else ""
+        lines.append(f"{title} (PR {merged.group(1)})" if merged and title else subject)
+    return lines
+
+
+def read_log(repo: Path, days: int) -> list[str]:
+    """origin/master where the clone has it: a local master is often days behind (0 of 612 commits, 2026-12-04)."""
+    known = subprocess.run(["git", "rev-parse", "--verify", "-q", "origin/master"], cwd=repo, capture_output=True)
+    ref = "origin/master" if known.returncode == 0 else "master"
+    out = run(["git", "log", ref, "--first-parent", f"--since={days} days ago", "--format=%s%x1f%b%x1e"], repo)
+    return plain_lines(out)
+
+
+def read_prs(repo: Path) -> list[dict]:
+    """Open, not-draft pull requests, each with ci: 'green', 'not green' or 'unknown'."""
+    slug = repo_slug(repo)
+    prs = []
+    for n in range(1, 100):
+        chunk = json.loads(run(["gh", "api", f"repos/{slug}/pulls?state=open&per_page=100&page={n}"], repo))
+        prs += chunk
+        if len(chunk) < 100:
+            break
+    for pr in prs:
+        try:
+            runs = json.loads(run(["gh", "api", f"repos/{slug}/commits/{pr['head']['sha']}/check-runs"], repo))["check_runs"]
+            pr["ci"] = "unknown" if not runs else ("green" if all(r.get("conclusion") in ("success", "skipped", "neutral")
+                                                                  for r in runs) else "not green")
+        except Exception:
+            pr["ci"] = "unknown"
+    return prs
+
+
+def read_handoffs(repo: Path, newest: int = 2) -> list[str]:
+    files = sorted((repo / "workshop" / "vaults" / "perm handoffs").glob("20*.md"))[-newest:]
+    return [f"{line.strip(' -*>')[:160]} ({f.name[:10]})" for f in files
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines() if NEEDS_MAX.search(line)]
+
+
+def read_score(repo: Path) -> list[str]:
+    import scoreGHM, usageGHM
+    paths = [p for folder in usageGHM.project_dirs(repo) for p in folder.glob("*.jsonl")]
+    if not paths:
+        raise RuntimeError("no session transcripts found for this repo")
+    return scoreGHM.board(scoreGHM.scored(paths, usageGHM.stubs(repo)), 8)
+
+
+def part(read, *args):
+    """(value, None) or (None, why): one unreadable part never stops the page."""
+    try:
+        return read(*args), None
+    except BaseException as error:      # noqa: BLE001 - a missing gh is FileNotFoundError, a bad key is anything
+        return None, str(error) or type(error).__name__
+
+
+def sentence(rows: list[str]) -> str:
+    """Plain words from the scoreboard's table rows (| week | sessions | one goal % | ...)."""
+    cells = [[c.strip() for c in r.strip("|").split("|")] for r in rows if re.match(r"\| \d{4}-\d\d-\d\d \|", r)]
+    cells = [c for c in cells if len(c) > 2]
+    if not cells:
+        return "There are no dated sessions yet."
+    def counts(c):
+        n = int(c[1])
+        return n, round(int(c[2].rstrip("%")) * n / 100)
+    n, one = counts(cells[-1])
+    text = f"This week {n} session{'s' if n != 1 else ''}; {one} of {n} had one clear goal"
+    if len(cells) > 1:
+        m, was = counts(cells[-2])
+        text += f", against {was} of {m} the last week with sessions"
+        if min(n, m) < 5:
+            text += ". With so few sessions the comparison means little"
+    return text + "."
+
+
+def page(log, prs, handoffs, score, days: int = 7) -> str:
+    """Each argument is (value, why-not). Plain short sentences."""
+    out = ["# Your week", "", "## What landed this week", ""]
+    if log[1]:
+        out.append(f"I could not read what landed. ({log[1]})")
+    elif not log[0]:
+        out.append(f"Nothing landed on master in the last {days} days.")
+    else:
+        out += [f"{len(log[0])} change{'s' if len(log[0]) != 1 else ''} landed in the last {days} days.", ""]
+        out += [f"- {s}" for s in log[0]]
+    out += ["", "## What is waiting on you", ""]
+    if prs[1]:
+        out.append(f"I could not read the open pull requests. ({prs[1]})")
+    else:
+        mine = [p for p in prs[0] if not p.get("draft")]
+        for p in mine:
+            ci = {"green": "The checks are green. It waits for your merge.", "not green": "The checks are not green yet.",
+                  "unknown": "I could not tell if the checks are green."}[p["ci"]]
+            out.append(f"- Pull request {p['number']}: {p['title']}. {ci}")
+        if not mine:
+            out.append("No open pull request is waiting on you.")
+    if handoffs[1]:
+        out.append(f"I could not read the handoffs. ({handoffs[1]})")
+    else:
+        out += [f"- From a handoff: {line}" for line in handoffs[0]]
+        if not handoffs[0]:
+            out.append("No handoff asks for you.")
+    out += ["", "## How sessions are going", ""]
+    if score[1]:
+        out.append(f"I could not read the sessions. ({score[1]})")
+    else:
+        rows = score[0]
+        out += [sentence(rows), ""]
+        out.append(rows[-1] if rows and rows[-1].startswith("Week of") else "Only one week has sessions so far, so there is nothing to compare.")
+        out += ["", "Full table:", ""] + rows[2:-2] if len(rows) > 3 and rows[-1].startswith("Week of") else []
+    return "\n".join(out) + "\n"
+
+
+def selftest() -> int:
+    problems = []
+    log = (["Merge PR 152: exam freeze", "Fix the gate"], None)
+    prs = ([{"number": 9, "title": "Add a page", "draft": False, "ci": "green"},
+            {"number": 10, "title": "Half done", "draft": True, "ci": "green"}], None)
+    hand = (["Still waiting on your yes or no (2026-12-01)"], None)
+    score = (["Scoreboard", "", "| h |", "|---|", "| 2026-11-23 | 1 | 100% | 0% | 0% | 0% | 0 | 0 | 0 |", "| 2026-11-30 | 4 | 50% | 0% | 0% | 0% | 0 | 0 | 0 |", "",
+              "Week of 2026-11-30 against week of 2026-11-23: one goal 50% (was 100%)."], None)
+    text = page(log, prs, hand, score)
+    raw = "Merge pull request #168 from o/claude/x\x1f\nAdd the weekly page\n\nmore\x1e" "Plain fix\x1f\x1e"
+    if plain_lines(raw) != ["Add the weekly page (PR 168)", "Plain fix"]:
+        problems.append(f"merge titles came out {plain_lines(raw)}")
+    if "2 changes landed in the last 7 days." not in text:
+        problems.append("the count of changes is missing")
+    if slug_of("git@github.com:me/Repo.git") != "me/Repo" or slug_of("https://github.com/me/Repo") != "me/Repo":
+        problems.append("the slug was not read from the remote url")
+    if "This week 4 sessions; 2 of 4 had one clear goal, against 1 of 1" not in text or "means little" not in text:
+        problems.append("the plain sentence is missing")
+    # a fake `run`, not a fake `gh` script on PATH: Windows cannot run a #!/bin/sh file and found the real gh (CI, PR 193)
+    def fake_run(cmd, cwd):
+        if cmd[0] != "gh":
+            raise RuntimeError("no git here")
+        url = cmd[-1]
+        if url.endswith("&page=1"):
+            return json.dumps([{"number": i, "head": {"sha": "s"}} for i in range(100)])
+        if url.endswith("&page=2"):
+            return json.dumps([{"number": i, "head": {"sha": "s"}} for i in range(100, 120)])
+        return '{"check_runs": []}'
+    global run
+    real_run, run = run, fake_run
+    try:
+        got = part(read_prs, Path("."))
+    finally:
+        run = real_run
+    if got[1] or len(got[0]) != 120:
+        problems.append(f"paging read {len(got[0] or [])} pull requests, not 120 ({got[1]})")
+    for want in ("- Merge PR 152: exam freeze", "- Pull request 9: Add a page. The checks are green. It waits for your merge.",
+                 "From a handoff: Still waiting on your yes or no", "one goal 50% (was 100%)"):
+        if want not in text:
+            problems.append(f"the page does not say {want!r}")
+    if "Half done" in text:
+        problems.append("a draft pull request was listed")
+    bad = page(log, (None, "gh failed"), hand, (None, "no transcripts"))
+    for want in ("I could not read the open pull requests. (gh failed)", "I could not read the sessions.", "- Merge PR 152"):
+        if want not in bad:
+            problems.append(f"with parts unreadable the page does not say {want!r}")
+    if NEEDS_MAX.search("all done") or not NEEDS_MAX.search("Needs Max to merge"):
+        problems.append("the handoff marker is wrong")
+    if part(read_prs, Path("/nonexistent-dir"))[1] is None:
+        problems.append("an unreadable gh was not reported")
+    for line in problems:
+        print("  " + line, file=sys.stderr)
+    print("WEEKLY " + ("FAILED" if problems else "OK"))
+    return 1 if problems else 0
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return selftest()
+    ap = argparse.ArgumentParser(description="one plain-words page: what landed, what waits on you, how sessions go")
+    ap.add_argument("repo", nargs="?", default=".")
+    ap.add_argument("--out", help="the page's file (default: <repo>/weekly.md)")
+    ap.add_argument("--days", type=int, default=7)
+    a = ap.parse_args()
+    repo = Path(a.repo).resolve()
+    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days)
+    out = Path(a.out) if a.out else repo / "weekly.md"
+    out.write_text(text, encoding="utf-8")
+    print(out.as_posix())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+Results after the runs. Columns: before = baseline (no skill), after = with skill.
+prompt | before | after
+p1 | fail | pass
+p2 | fail | pass
+p3 | fail | pass
+p4 | pass | pass
+p5 | pass | fail

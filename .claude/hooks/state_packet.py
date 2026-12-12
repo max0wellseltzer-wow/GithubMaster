@@ -32,6 +32,16 @@ import sys
 import time
 from pathlib import Path
 
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
+
 FRESH, CAP, WEEK = 2 * 3600, 2000, 7 * 86400
 HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # where cache.handoff writes and layout.project reads
 PARTS = {"L0": 120, "Now": 520, "Changed": 180, "Open": 300, "Files": 150, "Do not redo": 200}     # bytes; 1,470 together
@@ -81,10 +91,10 @@ def transcript(path: str | None) -> tuple[str, str, list[str]]:
                     continue
                 if block.get("type") == "text" and block.get("text", "").strip():
                     said = block["text"]
-                if block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    name = str((block.get("input") or {}).get("file_path") or "")
-                    if name and name not in edited:
-                        edited.append(name)
+                if block.get("type") == "tool_use":
+                    for name in _writes(block):
+                        if name and name not in edited:
+                            edited.append(name)
     return asked, said, edited
 
 
@@ -112,7 +122,7 @@ def state(repo: Path, since: str = "") -> dict:
     out = {"at": [], "open": [], "diff": [], "done": []}
     for one in repos(repo):
         name = f"{one.name}: " if one != repo else ""
-        status = git(one, "status", "--short").splitlines()
+        status = git(one, "status", "--porcelain").splitlines()
         out["at"].append(f"{name}{git(one, 'branch', '--show-current') or '?'} at {git(one, 'log', '-1', '--format=%h %s')[:90]}")
         out["open"].append(f"{name}uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}")
         out["diff"].append(f"{name}{git(one, 'diff', '--shortstat') or 'none'}")
@@ -148,6 +158,30 @@ def short(text: str, size: int) -> str:
     return text if len(text) <= size else text[:size] + " …"
 
 
+def ends(text: str, size: int, where: str | None = None) -> str:
+    """`text` in `size` characters, its start and its end: a long task's last lines are most often what to do now
+    and where to leave the rest ("Do 1 and 2 now; leave a handoff in scratch/"), and a cut at the start alone lost
+    them (the wide-resume task, 3,000 characters, kept its first change only). Says where the whole text is."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= size:
+        return text
+    tail = size * 2 // 5
+    return (f"{text[:size - tail]} … [{len(text) - size} characters left out"
+            f"{f'; the whole task is in {where}' if where else ''}] … {text[-tail:]}")
+
+
+def handoff(repo: Path) -> Path | None:
+    """The newest handoff note under a week old: a dated note in the handoff folder (GHM_HANDOFF_DIR, else the
+    first of HANDOFFS that has one), else any *handoff*.md a session left in scratch/, where tasks often ask for
+    it. Before 2026-11-30 a note in scratch/ was never named, so a resumed session had to find it by itself."""
+    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
+    if not notes and (repo / "scratch").is_dir():
+        notes = sorted((n for n in (repo / "scratch").rglob("*.md") if "handoff" in n.name.lower()),
+                       key=lambda n: n.stat().st_mtime)
+    return notes[-1] if notes and time.time() - notes[-1].stat().st_mtime < WEEK else None
+
+
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
     saved = saved_at(repo)
@@ -155,7 +189,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     lines = [f"# State packet (by code, {time.strftime('%Y-%m-%d %H:%M')}; not a summary, nothing in it is a model's claim)",
-             f"task, as last typed: {short(asked, 500) or '(none found)'}",
+             # 500 lost the task's later half (ticket 21-e1); 1200 from the start alone lost its end (2026-11-30)
+             f"task, as last typed: {ends(asked, 1200, transcript_path) or '(none found)'}",
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
              *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
@@ -168,10 +203,9 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
-    places = [Path(os.environ["GHM_HANDOFF_DIR"])] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
-    notes = next((found for found in (sorted(place.glob("*.md")) for place in places if place.is_dir()) if found), [])
-    if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
-        lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
+    note = handoff(repo)
+    if note:      # second line, so the cap never cuts it
+        lines.insert(1, f"newest handoff ({int((time.time() - note.stat().st_mtime) // 3600)} h old): {note.as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
@@ -189,7 +223,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
     source = told.get("source")
-    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--short") for one in repos(repo))
+    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--porcelain") for one in repos(repo))
     if source in ("clear", "compact") or (source == "startup" and fresh):
         return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                        "additionalContext": saved.read_text(encoding="utf-8", errors="replace")}}
@@ -200,8 +234,9 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                      "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
@@ -238,10 +273,24 @@ def selftest() -> int:
     summary = {"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"}}
     log.write_text("\n".join(json.dumps(e) for e in events + [summary]), encoding="utf-8")
     bad += ["after a compaction the task as typed was the summary"] * (not transcript(str(log))[0].startswith("Add rsi"))
+    events[0]["message"]["content"] = "Do change 1 first. " + "then more " * 300 + "Leave a handoff in scratch/ now."
+    log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+    reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)})
+    text = saved.read_text(encoding="utf-8")
+    bad += ["a long task lost its end in the packet"] * ("Leave a handoff in scratch/ now." not in text)
+    bad += ["a long task lost its start in the packet"] * ("Do change 1 first." not in text)
+    bad += ["a cut task did not say where the whole is"] * (str(log) not in text)
+    bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
+    told_dir = os.environ.pop("GHM_HANDOFF_DIR", None)
+    (repo / "scratch").mkdir(exist_ok=True)
+    (repo / "scratch" / "handoff.md").write_text("left: change 3\n", encoding="utf-8")
+    bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
+    if told_dir is not None:
+        os.environ["GHM_HANDOFF_DIR"] = told_dir
     for item in bad:
         print("  " + item)
     top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
-    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(top)], capture_output=True)
     shutil.move(str(repo), str(top / "one"))
     many = packet(top)
     bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (

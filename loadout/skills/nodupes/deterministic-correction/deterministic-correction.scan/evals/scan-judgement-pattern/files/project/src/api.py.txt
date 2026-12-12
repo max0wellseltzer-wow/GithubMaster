@@ -1,0 +1,6 @@
+def run_query(user_input):
+    return eval(user_input)
+
+
+def show(user_input):
+    return eval(user_input.strip())

@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "note": "Each rule: all `match` fields must match (case-insensitive regex search). strip_quotes true = match the command with quoted strings and heredoc bodies blanked. Field names are tool_input keys (command, file_path, content, new_string, description ...), `__keys__` (space-joined key names) or `any` (every string value joined). `pos` must fire, `neg` must not; --selftest runs both. kind hint = PostToolUse additionalContext; kind hazard = PreToolUse exit 2, needs a `check` the script knows.",
+  "pending": ["task-register", "harvest-source-add"],
+  "rules": [
+    {
+      "id": "R01", "event": "PostToolUse", "tool": "^(Write|Edit)$", "kind": "hint",
+      "match": {"file_path": "(^|[\\\\/])(reg_[\\w-]*|register[\\w-]*|[\\w-]+_register)\\.py$"},
+      "skills": ["tests-json-registrar"],
+      "hint": "registers tests in tests.json without a hand-written reg_*.py (dry run, then --apply)",
+      "why": "max-24: 5+ hand-written reg_*.py / *_register.py scripts (etf_register.py, av_register.py; L10379-10451, L11168) while tests-json-registrar sat unused",
+      "pos": {"tool_name": "Write", "tool_input": {"file_path": "C:/x/scratchpad/reg_tests.py", "content": "import json"}},
+      "neg": {"tool_name": "Write", "tool_input": {"file_path": "C:/x/scratchpad/regress_check.py", "content": "import json"}}
+    },
+    {
+      "id": "R02", "event": "PostToolUse", "tool": "^(Write|Edit)$", "kind": "hint",
+      "match": {"file_path": "(^|[\\\\/])tests\\.json$"},
+      "skills": ["tests-json-registrar"],
+      "hint": "edits tests.json by rule (union, keep order and EOL) - use it instead of hand edits",
+      "why": "max-24: tests.json hand-edited and conflict-merged during landings (L4559, L10379-10451)",
+      "pos": {"tool_name": "Edit", "tool_input": {"file_path": "C:/Autotrade/tv-harvest/tests.json", "old_string": "a", "new_string": "b"}},
+      "neg": {"tool_name": "Edit", "tool_input": {"file_path": "C:/Autotrade/tv-harvest/tests_old.json.txt", "old_string": "a", "new_string": "b"}}
+    },
+    {
+      "id": "R03", "event": "PostToolUse", "tool": "^(Write|Edit)$", "kind": "hint",
+      "match": {"file_path": "(^|[\\\\/])d1\\d\\d[\\w-]*\\.py$"},
+      "skills": ["record-row-append", "decision-renumber"],
+      "hint": "appends a D row idempotently (skip-if-present); decision-renumber fixes a D-number collision",
+      "why": "max-24: d175.py rewritten 3x (L6597-6772), then d182.py, d184_row.py, d185_row.py; D178/D180 collisions (L7521, L7748)",
+      "pos": {"tool_name": "Write", "tool_input": {"file_path": "C:/x/scratchpad/d184_row.py", "content": "x"}},
+      "neg": {"tool_name": "Write", "tool_input": {"file_path": "C:/x/scratchpad/data184.py", "content": "x"}}
+    },
+    {
+      "id": "R04", "event": "PostToolUse", "tool": "^(Write|Edit)$", "kind": "hint",
+      "match": {"file_path": "(^|[\\\\/])DECISIONS\\.md$"},
+      "skills": ["record-row-append", "decision-renumber"],
+      "hint": "adds a D row with the next free number and a peer-collision check",
+      "why": "max-24: D rows added by hand; two collisions with one peer, D178 L7521 and D180 L7748 (already pushed, cited in 10 files)",
+      "pos": {"tool_name": "Edit", "tool_input": {"file_path": "C:/Autotrade/DECISIONS.md", "old_string": "a", "new_string": "| D186 | x |"}},
+      "neg": {"tool_name": "Edit", "tool_input": {"file_path": "C:/Autotrade/DECISIONS_ARCHIVE_2025.txt", "old_string": "a", "new_string": "b"}}
+    },
+    {
+      "id": "R05", "event": "PostToolUse", "tool": "^(Bash|PowerShell)$", "kind": "hint",
+      "match": {"command": "(>>|Add-Content|-Append)[^\\n]*DECISIONS\\.md"},
+      "skills": ["record-row-append"],
+      "hint": "appends the D row idempotently instead of a shell >> append",
+      "why": "max-24: D-row appends by script and shell (L6597-6772, L7187)",
+      "pos": {"tool_name": "Bash", "tool_input": {"command": "printf '| D186 | x |\\n' >> DECISIONS.md"}},
+      "neg": {"tool_name": "Bash", "tool_input": {"command": "grep -c D18 DECISIONS.md > counts.txt"}}
+    },
+    {
+      "id": "R06", "event": "PostToolUse", "tool": "^(Bash|PowerShell)$", "kind": "hint",
+      "match": {"command": "\\b(append|splice)[\\w-]*\\.py\\b[^\\n]*PLAN\\.md|PLAN\\.md[^\\n]*\\b(append|splice)[\\w-]*\\.py\\b"},
+      "skills": ["additions-only-splice"],
+      "hint": "splices into PLAN.md and proves the diff is additions only",
+      "why": "max-24: 3 hand-written splice/append scripts on PLAN.md (L894-1287, L1177)",
+      "pos": {"tool_name": "Bash", "tool_input": {"command": "python scratchpad/splice_gt.py plans/PLAN.md cards.md"}},
+      "neg": {"tool_name": "Bash", "tool_input": {"command": "python plans/plan_index.py show 14 plans/PLAN.md"}}
+    },
+    {
+      "id": "R07", "event": "PostToolUse", "tool": "^(Write|Edit)$", "kind": "hint",
+      "match": {"file_path": "(^|[\\\\/])(append|splice)[\\w-]*\\.py$", "content": "PLAN\\.md"},
+      "skills": ["additions-only-splice"],
+      "hint": "splices into PLAN.md and proves the diff is additions only",
+      "why": "max-24: 3 hand-written splice/append scripts on PLAN.md (L894-1287, L1177)",
+      "pos": {"tool_name": "Write", "tool_input": {"file_path": "C:/x/scratchpad/splice_cards.py", "content": "p = 'plans/PLAN.md'"}},
+      "neg": {"tool_name": "Write", "tool_input": {"file_path": "C:/x/scratchpad/splice_cards.py", "content": "p = 'notes.md'"}}
+    },
+    {
+      "id": "R08", "event": "PostToolUse", "tool": "^(Bash|PowerShell)$", "kind": "hint",
+      "match": {"command": "Register-ScheduledTask|schtasks(\\.exe)?\\s+/create"},
+      "skills": ["task-register", "running-guard"],
+      "hint": "clones a sibling \\Autotrade\\ task (XML, StartWhenAvailable, IgnoreNew, time limit) dry run first; running-guard replaces a task safely",
+      "why": "max-24: scheduled tasks built by hand three times (L10783, L11168, L11493)",
+      "pos": {"tool_name": "PowerShell", "tool_input": {"command": "Register-ScheduledTask -TaskName 'Autotrade\\av-pull' -Xml $x"}},
+      "neg": {"tool_name": "PowerShell", "tool_input": {"command": "Get-ScheduledTask -TaskPath '\\Autotrade\\' | Select TaskName"}}
+    },
+    {
+      "id": "R09", "event": "PostToolUse", "tool": "^(Bash|PowerShell)$", "kind": "hint",
+      "match": {"command": "\\bruff\\b[^\\n]*--fix\\b"}, "strip_quotes": true,
+      "skills": ["safe-bulk-edit"],
+      "hint": "audit an auto-fix diff (imports HEAD vs working, noqa reasons kept) before it lands",
+      "why": "max-24: a ruff --fix pass stripped `noqa: E402` that carried a reason and dropped probe imports (L11660, L11814)",
+      "pos": {"tool_name": "Bash", "tool_input": {"command": "ruff check tools/ --fix"}},
+      "neg": {"tool_name": "Bash", "tool_input": {"command": "grep -rn -i \"ruff.*--fix\" tools/*.py check_all.bat"}}
+    },
+    {
+      "id": "R10", "event": "PostToolUse", "tool": "^(Bash|PowerShell)$", "kind": "hint",
+      "match": {"command": "git\\s+diff\\b[^\\n]*--(cached|staged)[^\\n]*>\\s*\\S+\\.patch"},
+      "skills": ["peer-handoff"],
+      "hint": "its orphan-tree-claim section: ask every session ListAgents returns before keeping or discarding someone's staged work",
+      "why": "max-24: orphan staged trees backed up to .patch and claimed by hand; max-38 missed, double fix (L9777-9889, L11578-11687, L11814)",
+      "pos": {"tool_name": "Bash", "tool_input": {"command": "git diff --cached > ../orphan_backup.patch"}},
+      "neg": {"tool_name": "Bash", "tool_input": {"command": "git diff --cached --stat"}}
+    },
+    {
+      "id": "R11", "event": "PostToolUse", "tool": "^Monitor$", "kind": "hint",
+      "match": {"__keys__": "(^| )timeout( |$)"},
+      "skills": ["long-job"],
+      "hint": "Monitor's key is timeout_ms (a number); a `timeout` key is ignored and the watch ends at the 5 minute default",
+      "why": "max-24: Monitor given \"timeout\" as a string, watch died at 5 min (L2960/L3009, L3267, L5438 x3)",
+      "pos": {"tool_name": "Monitor", "tool_input": {"command": "until [ -f done ]; do sleep 15; done", "description": "x", "timeout": "1800000"}},
+      "neg": {"tool_name": "Monitor", "tool_input": {"command": "until [ -f done ]; do sleep 15; done", "description": "x", "timeout_ms": 1800000}}
+    },
+    {
+      "id": "R12", "event": "PostToolUse", "tool": "^(Bash|PowerShell)$", "kind": "hint",
+      "match": {"command": "(\\brm\\s+-[a-z]*r|Remove-Item\\b[^\\n]*-Recurse)[^\\n]*(scratchpad|Temp[\\\\/]claude)"},
+      "skills": ["scratch-clean"],
+      "hint": "a recursive delete in the scratchpad gets blocked or misread as '/'; use a fresh timestamped folder or scratch-clean's route",
+      "why": "max-24: rm -rf in scratch blocked (L2551, L7377); Remove-Item misread as system path '/' (L9208-9234)",
+      "pos": {"tool_name": "Bash", "tool_input": {"command": "rm -rf \"$LOCALAPPDATA/Temp/claude/x/scratchpad/old_clone\""}},
+      "neg": {"tool_name": "Bash", "tool_input": {"command": "ls \"$LOCALAPPDATA/Temp/claude/x/scratchpad/old_clone\""}}
+    },
+    {
+      "id": "H01", "event": "PreToolUse", "tool": "^Bash$", "kind": "hazard", "check": "rebase_then_push",
+      "match": {"command": "\\bgit\\b[^\\n]*\\b(rebase|pull)\\b[\\s\\S]*\\bgit\\b[^\\n]*\\bpush\\b"},
+      "skills": ["land-a-change"],
+      "hint": "`git rebase`/`git pull` then `git push` joined by `;`, a pipe or a newline: if the rebase stops (conflict, dirty tree) the push still runs. Chain with && (git rebase origin/main && git push), or check `git status` for a rebase in progress first.",
+      "why": "max-24: `git rebase -q origin/main && grep ...; git push` (L7750) and `git rebase -q origin/main 2>&1|tail -1; ... git push` (L8172, rebase refused 'Please commit or stash them' and the chain went on)",
+      "pos": {"tool_name": "Bash", "tool_input": {"command": "git fetch -q origin && git rebase -q origin/main 2>&1|tail -1; git push -q origin HEAD:main"}},
+      "neg": {"tool_name": "Bash", "tool_input": {"command": "git fetch -q origin && git rebase -q origin/main && git push -q origin HEAD:main"}}
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+# lab: test anything
+
+The bench (`workshop/bench/`) proves GithubMaster's own pieces. The lab tests anything: a repo, a folder, a
+GithubMaster stack on any repo, a Claude Code workspace, and whatever subject a new plug-in adds. Each line of a
+trial file is done to a throwaway copy, and the lab writes a generated report next to the trial file
+(`<name>.md`, never edited by hand).
+
+```
+python workshop/lab/labGHM.py workshop/lab/trials/stacks.txt      # or: ghm run lab <trials.txt>
+python workshop/lab/labGHM.py --list                              # the plug-ins installed
+python workshop/lab/labGHM.py --print <trials.txt>                # the report on screen, no file written
+```
+
+The run exits 0 when every line held, 1 when any line is open, and 2 when a trial file is not there. That makes
+it usable as a gate in CI or in a hook.
+
+## A trial line
+
+```
+subject | probe | want | note
+stack:lean on https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/doctorGHM.py . | exit 0; has ALIVE: 0 faults | lean holds on an outside repo
+```
+
+- **subject**: what is tested. Lines with the same subject share one copy, in file order, so a line can build
+  on the one before it. If a subject can't be made, every line using it fails with the same reason, and the
+  subject is not tried again.
+- **probe**: what is done to it.
+- **want**: judges separated by `;`. Every one of them must hold. `times N` runs the probe N times, and the
+  line holds only if every want held on every run; the report says `held k of N`. That is how a flaky test shows.
+- **note**: why the line exists.
+
+A `|` inside a field is written `\|`, and a `;` inside a want is written `\;`.
+
+Some lines can't be judged; each one is reported as an open line, and the lines after it still run. They are:
+
+- a line with fewer than three fields
+- a line with no want (it would prove nothing)
+- `times` with nothing to judge
+- an unknown or path-like plug-in name
+- a bad regex or a limit that isn't a number
+- a subject that can't be made
+
+## Plug-ins
+
+Each kind is one file. A new kind is one new file, with no change to the runner. Run `--list` to see them.
+
+| folder | a file has | there now |
+|---|---|---|
+| `subjects/` | `make(spec, into) -> Path` | `repo` (any path or git URL, `@tag`, `@branch` or `@commit`; a plain folder is copied and made a git repo; cloned with no remote, so nothing can push; the original is never touched), `stack` (`stack:<name> on <repo spec>`: any repo with a GithubMaster stack applied by `applyGHM`), `claude` (a fresh workspace, bare or with a stack), `bench` (`bench:project alone`: the workspace the bench's own incidents replay builds) |
+| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens), `docs` (every command a committed .md names, checked by `docs.commands`; `docs: <git glob>`), `task` (work done by a real session through `benchGHM.exam_ask`; sees cost, tokens, turns; spends tokens) |
+| `judges/` | `judge(seen, arg) -> (ok, said)` | `exit N` / `exit not N`, `has <regex>`, `lacks <regex>`, `under <key> <limit>`, `changed none` / `changed <glob>`, `is <word>` |
+
+## Trials here
+
+| file | tests | needs |
+|---|---|---|
+| `trials/githubmaster.txt` | GithubMaster as a plain repo on a clean clone: checkup with hooks off and on, the card index from nothing, no model id in commit messages, the flaky `watch.rhythm` selftest run 20 times | graphify on PATH |
+| `trials/markupsafe.txt` | a public repo unrelated to GithubMaster: its tests, its one promise, a clean tree after | github.com, pytest |
+| `trials/stacks.txt` | every stack in `loadout/stacks/`, applied to that outside repo, then checked by GithubMaster's doctor | github.com |
+
+`test_lab.py` covers every scenario above, each plug-in both ways, with no network and no tokens. Its
+docstring lists them.
+
+## The fleet
+
+`fleetGHM.py` runs many small read-only agent jobs over this repo (skill audits, security review, missing tests,
+dead code and more), then a panel of three judges over every answer. It runs only on a Console API key in
+`CONSOLE_API_KEY` and stops at a dollar cap. Answers land in `workshop/lab/fleet-out/`; nothing in the repo is
+edited. `test_fleet.py` covers the key, the cap, resuming and the report with a stand-in `claude`.
+
+```
+python workshop/lab/fleetGHM.py --list     # the jobs and their item counts; spends nothing
+python workshop/lab/fleetGHM.py --go       # every job until the cap (default $115)
+```
+
+## Found by the lab so far
+
+- `fractal.py build` crashed with a traceback on a fresh clone, because `graphify-out/graph.json` is not
+  committed. It now names `graphify update . --force` as the step to run first.
+- The doctor called `fractal_helper.py` and `fractal_vault.py` "installed and nothing runs it". That made the
+  `full`, `knowing`, `max` and `swarm` stacks NOT ALIVE on any repo, but both files are by-hand tools by their
+  own docstrings. They are now on the doctor's by-hand list.
+
+## The bench's incidents, run by the lab
+
+`workshop/bench/incidents.txt` is read as a trial file as it is: no second copy. Each line
+`want | where | tool | typed | what happened` becomes `bench:project alone` (or `repo:<where>`) `| claude: <tool> <typed> | is <want> |`
+what happened. The report is `incidents-lab.md`, so it never overwrites `INCIDENTS.md` (the same file on Windows).
+Each line is a real session: it spends tokens.
+
+    ghm run lab workshop/bench/incidents.txt
+
+## GithubMaster's tools on any repo, and stack against stack
+
+- `trials/tools-on-any-repo.txt`: `docs:`, `mutate.flip` and `first_bad` (bisect.gallop) run on pallets/markupsafe. A
+  line plants a breaking commit, and first_bad must name it. No tokens.
+- `trials/contest.txt`: each stack gets the same task on the same repo, done by a real session (`task:`). Then a
+  hidden test is run on what the session left. The test is in `hidden/`, outside every copy, so no session could
+  read it. The report shows each stack's cost next to its pass or fail. This spends tokens: one session per stack.

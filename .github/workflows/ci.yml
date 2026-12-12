@@ -1,0 +1,177 @@
+# GithubMaster's proof on every push and pull request: on Windows, macOS and Linux (Linux on every Python it supports),
+# the repo's own checks pass, the package builds, the one-line installer installs it into a clean home, and `ghm`
+# then sets up a workspace, checks it and takes itself out again. The apps are built too.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]   # ready_for_review: marking a draft ready runs the full proof
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request's branch cancels that branch's older run: a superseded commit's run only holds
+# runners, above all the few macOS runners the account gets at once (2026-11-30: a PR waited over an hour behind
+# runs of commits nobody needed any more). master keeps every run, so each merge is proven on its own: each master
+# run gets a group of its own (its run id), because GitHub keeps only one waiting run per group and cancels the
+# older waiting one even when cancel-in-progress is false (2026-11-30: two macOS checks of a merge were cancelled).
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  checks:
+    name: checks (${{ matrix.os }}, python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
+    strategy:
+      fail-fast: false
+      # Linux proves every Python; macOS and Windows prove the OS on one (2026-12-02, Max: CI used too many minutes).
+      # macOS minutes count 10x and Windows 2x, so the checks went from 12 runs to 6 and from 52 to 16 Linux-minute units.
+      # A draft PR gets one Linux run; the full matrix runs on master and once the PR is marked ready (2026-12-04:
+      # 34 of 37 open PRs were drafts, each push started 13 jobs, and master's own checks sat queued 58 min behind them).
+      matrix: ${{ fromJSON(github.event.pull_request.draft && '{"os":["ubuntu-latest"],"python":["3.12"]}' || '{"os":["ubuntu-latest"],"python":["3.11","3.12","3.13","3.14"],"include":[{"os":"macos-latest","python":"3.12"},{"os":"windows-latest","python":"3.12"}]}') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: git identity for the selftests that commit
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+          git config --global init.defaultBranch main
+          git config --global core.longpaths true   # Windows: skill eval paths pass 260 characters in a selftest's clone
+      - name: Windows runs hooks with Git Bash, as Claude Code does (the runner's own bash is WSL, with no Linux)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "C:\Program Files\Git\bin"
+      - name: the clone guards itself as a set-up clone does (its gate in .githooks)
+        run: git config core.hooksPath .githooks
+      - name: pytest, so the selftests that run it test something (without it deep.check passed having checked nothing)
+        run: python -m pip install --quiet pytest
+      - name: every piece's own selftest
+        run: python -B workshop/bench/benchGHM.py --selftests
+      - name: the selftests again with Windows newlines (one Linux run finds what only Windows showed)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: python -B workshop/bench/benchGHM.py --selftests --crlf
+      - name: nothing exists twice
+        run: python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
+      - name: GithubMaster's checkup
+        run: python -B workshop/bench/checkupGHM.py
+      - name: the ghm surface holds (every pinned ghm command prints what CONTRACT.md promises)
+        run: python -B workshop/bench/surfaceGHM.py
+
+  native:
+    name: native hooks (${{ matrix.os }})
+    if: ${{ !github.event.pull_request.draft }}   # drafts: the one Linux checks run above
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: git identity
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+      - name: "build ghm with every warning on (Windows: the runner's MinGW g++, static)"
+        run: |
+          case "$RUNNER_OS" in
+            Windows) g++ -O2 -std=c++17 -Wall -Wextra -Werror -static -o ghm.exe loadout/plugins/native/*.cpp ;;
+            *) c++ -O2 -std=c++17 -Wall -Wextra -Werror -o ghm loadout/plugins/native/*.cpp ;;
+          esac
+      - name: every port answers as its Python script does
+        run: python -B loadout/plugins/native/parity.py --exe "$PWD/ghm$([ "$RUNNER_OS" = Windows ] && echo .exe)"
+      - name: run.sh builds it at session start and routes a hook to it
+        run: |
+          export CLAUDE_PLUGIN_DATA="$RUNNER_TEMP/plugin-data"
+          sh loadout/plugins/run.sh --check
+          for i in $(seq 1 120); do [ -f "$CLAUDE_PLUGIN_DATA/native/current" ] && break; sleep 1; done
+          sh loadout/plugins/run.sh --native | grep mainpush_refuse
+          echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' |
+            sh loadout/plugins/run.sh -S -B loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py | grep -q deny
+
+  install:
+    name: install (${{ matrix.os }})
+    if: ${{ !github.event.pull_request.draft }}   # drafts: the one Linux checks run above
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: git identity
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+      - name: build the package
+        run: uv build --out-dir dist
+      - name: install with install.sh (macOS, Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          GHM_SOURCE="$(ls "$PWD"/dist/*.whl)" sh install/install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: install with install.ps1 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:GHM_SOURCE = (Get-ChildItem dist\*.whl).FullName
+          ./install/install.ps1
+          Add-Content $env:GITHUB_PATH "$HOME\.local\bin"
+      - name: ghm installs the programs, sets up a workspace, checks it, takes itself out
+        shell: bash
+        run: |
+          set -e
+          unset GHM_HOME
+          ghm version
+          ghm where
+          ws="$RUNNER_TEMP/ws"
+          mkdir -p "$ws" && git -C "$ws" init -q
+          ghm init "$ws" --kind existing --stack lean --install-tools --yes
+          ghm api status "$ws"
+          ghm doctor "$ws"
+          ghm uninstall "$ws" --yes
+          test ! -f "$ws/config/stack.txt"
+          ghm new seed "$RUNNER_TEMP/seeded" --purpose "a CI check that a start works here"
+          ghm list
+
+  apps:
+    name: apps (VS Code extension, dashboard)
+    if: ${{ !github.event.pull_request.draft }}   # drafts: the one Linux checks run above
+    runs-on: ubuntu-latest
+    timeout-minutes: 60     # ~4x the slowest job (14 min): a hang fails in an hour, not GitHub's 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: VS Code extension tests and package
+        working-directory: apps/vscode
+        run: |
+          npm ci
+          npm test
+          npx vsce package --no-dependencies --skip-license
+      - uses: actions/upload-artifact@v4
+        with:
+          name: githubmaster-vscode
+          path: apps/vscode/*.vsix
+      - name: every dashboard script parses
+        run: for f in $(git ls-files 'apps/ui/*.js'); do node --check "$f"; done

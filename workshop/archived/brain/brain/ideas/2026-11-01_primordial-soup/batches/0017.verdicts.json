@@ -1,0 +1,63 @@
+{
+ "_judge": "session_012R3CnZMT5Brrr8xAd1Z74q (living judge; drew the cells, did not write)",
+ "guard-write-sites-and-idea": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "reads the write chokepoint from code, not the note; says what an empty grep means"
+ },
+ "flip-test-mentions-only": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "one grep of one string in one handoff; the cage left nothing to do"
+ },
+ "undated-debt-markers": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "a lint any file could take: generic, and empty here"
+ },
+ "real-brains-claims-versus-checks": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "word counts stand in for claims and checks; the ratio shows nothing to act on"
+ },
+ "hook-start-conditions": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "lists the flags and compared fields a quoted b3 result rests on; empty has a meaning"
+ },
+ "reasoned-decision-lines": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "one grep over a 20-line file; a one-time finding, not a method"
+ },
+ "promotion-left-unpaid": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "two keyword greps whose pairing proves nothing about what was left unpaid"
+ },
+ "single-trial-helper-record": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "sets the note's one-trial claims against the helper tasks the evidence file recorded"
+ },
+ "non-code-work-coverage": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "finds the room the handoff design has no word for: my-business and everyday work"
+ },
+ "bench-rows-versus-trashed-reference": {
+  "fate": "dead",
+  "use": 0,
+  "fas": 0,
+  "why": "pairs the benchmark with a trashed reference nobody cites; the count proves nothing"
+ }
+}

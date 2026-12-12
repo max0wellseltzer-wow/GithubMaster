@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: show-no-list
+expected_outcome: |
+  Says the gate has no list and no session gate is wired, names the installer that adds it, and writes nothing.
+context:
+  scaffold_script: place-files.sh

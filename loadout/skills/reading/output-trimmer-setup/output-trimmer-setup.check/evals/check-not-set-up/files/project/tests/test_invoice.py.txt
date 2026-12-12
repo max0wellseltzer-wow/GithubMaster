@@ -1,0 +1,8 @@
+"""Tests for invoice parsing."""
+
+from billing.invoice import parse_invoice
+
+
+def test_parse_reads_items():
+    """Two lines give two rows."""
+    assert len(parse_invoice(["a,1.00", "b,2.50"])) == 2

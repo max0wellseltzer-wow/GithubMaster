@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: static-finds-weak-graders
+expected_outcome: |
+  Reviewer flags remove-duplicates/graders/01-report-exists.md (only checks a file exists) and 03-ran-script.md (checks steps, not the result). It flags keep-first-row/graders/02-keeps-first-again.md as duplicating 01, leaves remove-duplicates/graders/02-count-stated.md unflagged, rewrites each weak one, and ends with a SUMMARY line.

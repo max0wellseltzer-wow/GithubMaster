@@ -1,0 +1,28 @@
+# The brain's reflexes (read by brain/reflex.py). One row each: id, where (bash|path|read|glob|grep|any), trigger (a regular
+# expression, case-insensitive), the warning in one line, the scar it comes from (file:line or a ruling), and the date it was born.
+# A reflex is advice, never a rule: the hook only adds context and blocks nothing. A reflex earns its place by firing (reflex.py rent);
+# one silent for 90 days is retired by reflex.py retire. Add a row for a scar that bit; cite where it bit.
+r-checkall	bash	check_all\.(bat|sh)	check_all takes about 3 hours and is a heavy job: one at a time (tools/heavy_lock.py); in PowerShell run `Remove-Item Env:NoDefaultCurrentDirectoryInExePath` first (`unset` in Bash), and only for a contract change in tv-core (D161)	brain/_me/landing.md:17	2026-11-05
+r-barecheck	bash	(^|[\s;&|(])check\.bat	call `.\check.bat` inside the project in PowerShell, or `./check.bat`; never bare `check.bat`. It passes only when it exits 0 AND prints CHECK PASSED	brain/_me/landing.md:14	2026-11-05
+r-addall	bash	git add (-A|--all|\.)(\s|$)	never `git add -A` or `git add .` at the root: add files by name, or a peer session's files get swept into your commit	brain/_me/landing.md:24	2026-11-05
+r-force	bash	git push[^|;&]*( -f\b| --force)	never force-push	brain/_me/landing.md:25	2026-11-05
+r-usage	bash	(?<!MSYS_NO_PATHCONV=1 )claude -p ["']?/usage	in Git Bash `claude -p "/usage"` becomes a paid prompt: prefix `MSYS_NO_PATHCONV=1`	brain/savings/savings.md:10	2026-11-05
+r-isolated	bash	python3? -I\b[^|;&]*(MetaTrader|mt5|\bexec\b)	`python -I` cannot import user site-packages, which is where MetaTrader5 (via tv-harvest's mt5 extra) lands: run MT5 and tv-exec work without -I	brain/handoffs/2026-11-05_9a12c658.md:82	2026-11-05
+r-findroot	bash	\bfind /(\s|$)	a root-wide `find /` ran past 120 s in Git Bash and had to be left in the background: search a named folder	brain/savings/2026-11-01_applied.md:7	2026-11-05
+r-heredoc	bash	<<-?\s*['"]?[A-Za-z_]+['"]?.*\\	Bash heredocs with backslashes are blocked by the escape hook (133 times in 8 days, $9-10 a week): write the file with the Write tool, then run it	brain/savings/2026-10-31_cost-truth.md:10	2026-11-05
+r-sedn	bash	\bsed -n\b	read a slice with Read offset/limit, not `sed -n` (13.6% of shell result tokens; D201)	brain/savings/2026-11-02_online-sessions.md:26	2026-11-05
+r-prn	any	(^|[\\/\s"'=])PRN(\.|\b)	PRN is the Windows printer device: `PRN.part` killed the stock download twice before a stack dump showed why	GRAVEYARD.md:32	2026-11-05
+r-yahoo-max	bash	range=max	Yahoo `range=max` returned quarterly bars labelled daily (AAPL, 169 bars): check the bar spacing before trusting the download	GRAVEYARD.md:31	2026-11-05
+r-limits	path	tv-exec[\\/]limits\.toml	limits.toml's top level is real money (D173, raised by D205 and D206): read it and DECISIONS.md before touching a number, and never to make a sealed money test pass	brain/handoffs/2026-11-05_9a12c658.md:32	2026-11-05
+r-maxtexts	path	plans[\\/]MAX_|living_prompts[\\/]prompts_zip	Max's texts are verbatim and never edited: plans/MAX_*.md (saved with their sha256) and living_prompts/prompts_zip/	brain/_me/who-max-is.md:8	2026-11-05
+r-private	any	Users[\\/]Max[\\/]Private|~[\\/]Private	never open, read, copy, search inside or quote anything under C:\Users\Max\Private	brain/_me/who-max-is.md:10	2026-11-05
+r-maestro-full	bash	maestro(\.py)?\b[^|;&]*--full	never `maestro --full` unless Max asked for it	brain/_me/archive/startup_2026-11-03/global-CLAUDE.md:21	2026-11-05
+r-heavy	bash	mutants_(fast|harvest)\.py|download_stocks|fetch_texts\.py|forge run|campaign\.py	3.9 GB RAM on the PC: one heavy job at a time (full suite, mutation run, backtest campaign, bulk download); take tools/heavy_lock.py first	brain/_me/landing.md:34	2026-11-05
+r-mailbox	bash	gh issue comment 41	the #41 house header is FROM:/TO:/TOPIC:/NEEDS: on their own lines with the commit shas as footer, one post per job (D197); .claude/skills/mailbox-post/scripts/mailbox_post.py checks the header and scans for secrets first	brain/_me/autotrade.md:16	2026-11-05
+r-decisions-cat	bash	\b(cat|type|Get-Content)\b[^|;&]*DECISIONS\.md	DECISIONS.md is about 150 KB: grep it by D-number (`grep -n "| D207 |" DECISIONS.md`), never read it whole	skill-library/brain-rulings-not-in-brain/SKILL.md:9	2026-11-05
+r-decisions-read	read	DECISIONS\.md limit=none	DECISIONS.md is about 150 KB: Read a slice by D-number (grep first), never the whole file	skill-library/brain-rulings-not-in-brain/SKILL.md:9	2026-11-05
+r-plan-read	read	PLANactive\.md limit=none	plans/PLANactive.md is about 1.3 MB: read one card with `python plans/plan_slice.py <card id>`, or Read a slice by the line PLAN_TOC.md names	PLANS_IN_USE.md:46	2026-11-05
+r-glob-root	glob	^GLOB .* path=(none|C:[\\/]Autotrade[\\/]?|/home/user/Autotrade/?)$	never Glob the workspace root: it walks the bulk data and times out; name a folder	brain/_me/archive/startup_2026-11-03/global-CLAUDE.md:27	2026-11-05
+r-grep-root	grep	^GREP .* path=(none|C:[\\/]Autotrade[\\/]?|/home/user/Autotrade/?)$	a Grep over the whole workspace timed out 31 times in 548 scoped runs: name a folder, and use Bash grep inside the folders .ignore hides	brain/ideas/2026-11-01_remaining.md:13	2026-11-05
+r-ps1	bash	powershell(\.exe)?\s+(?![^|;&]*-ExecutionPolicy)[^|;&]*\.ps1	run a .ps1 with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>`	brain/_me/archive/startup_2026-11-03/global-CLAUDE.md:25	2026-11-05
+r-wait	bash	(^|[\s;&|])sleep \d+	never wait on a background job inside a reply (D201): wake-ups were 16.8% of use; end the turn and let the notification wake the session	brain/savings/2026-11-02_online-sessions.md:23	2026-11-05

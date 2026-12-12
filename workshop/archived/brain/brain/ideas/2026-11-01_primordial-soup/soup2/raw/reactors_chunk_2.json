@@ -1,0 +1,499 @@
+[
+ {
+  "key": "finder-blind-spots",
+  "source": "SN9 AT\\tv-tests\\harness\\finder_fox.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Finder-fox (tv-tests/harness/finder_fox.py). List the blind spots of the finder that produced or ranks this object: cases it could never surface. Count them and write each gap as a one-line skill brief. Report zero if you cannot name one."
+ },
+ {
+  "key": "base-rate-subtraction",
+  "source": "TR1 AT\\tv-tests\\harness\\evolve.py",
+  "group": "TR",
+  "mate": false,
+  "instr": "Evolve loop (tv-tests/harness/evolve.py). Compute the base rate of this object's trigger: how often it fires or wins with no operator at all. Subtract it from the reported result and say whether anything remains. Popularity alone earns nothing."
+ },
+ {
+  "key": "odd-ranking-duel",
+  "source": "TR2 AT\\tv-blend\\tv_blend\\wacky\\",
+  "group": "TR",
+  "mate": false,
+  "instr": "Wacky bench (tv-blend/tv_blend/wacky/). Rank the items inside this object by pairwise Elo duels instead of plain score. Report where the order differs from the plain order, then write a PROMOTED IF: line for the top item."
+ },
+ {
+  "key": "two-notation-merge",
+  "source": "TR3 AT\\skill-library\\creole-from-two-tongues\\SKILL.md",
+  "group": "TR",
+  "mate": true,
+  "instr": "Creole-from-two-tongues (skill-library/creole-from-two-tongues/SKILL.md). Merge the rule notations of the two objects into one tree. List every rewrite that changed the rule, each with a counterexample input. The other object:"
+ },
+ {
+  "key": "stage-ladder",
+  "source": "TR4 AT\\skill-library\\metamorphose\\SKILL.md",
+  "group": "TR",
+  "mate": false,
+  "instr": "Metamorphose (skill-library/metamorphose/SKILL.md). Place this object on the ladder lead, candidate, registered, scored, play. Name its stage, and list each skipped stage with the missing evidence. Refuse to place it past a stage with no record."
+ },
+ {
+  "key": "one-word-mutation",
+  "source": "TR5 AT\\skill-library\\meaning-drift\\SKILL.md",
+  "group": "TR",
+  "mate": false,
+  "instr": "Meaning-drift (skill-library/meaning-drift/SKILL.md). Make five one-word mutations of the central claim of this object. Quote before and after, and list which small edits changed the claim and which did not."
+ },
+ {
+  "key": "hostile-referee",
+  "source": "K25 SP\\ProtocolFavorites\\REFEREE_PROMPT_GRADE_C.txt",
+  "group": "K",
+  "mate": false,
+  "instr": "Hostile Referee (register K25). Strip all author prose from this object, leaving only scripts and numbers. Write the strongest attack a reader told to kill it would make, and say whether the object survives it."
+ },
+ {
+  "key": "suspend-and-restore",
+  "source": "K26 SP\\ProtocolsforclaudeWORK\\RECURRENCE_ENGINE_FULL_DOCUMENTATION 2.md; ALG\\feed\\project\\STATE_PACKET_RECURRENCE_ENGINE.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Recurrence engine (register K26). Name one protection in this object, suspend it on paper, attack one candidate it guarded, then restore it. Report whether the attack succeeded. A clean negative is a valid result."
+ },
+ {
+  "key": "search-grep-stress",
+  "source": "K29 SP\\Protocols2\\THREE_PROTOCOLS_RUN.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Search-Open-Stress (register K29). Search real names for this object's main claim, grep the project's own files for the same claim, and count hits. Then stress the one assumption both searches share."
+ },
+ {
+  "key": "transport-ratio",
+  "source": "K30 SP\\CP_RUN.md:44",
+  "group": "K",
+  "mate": false,
+  "instr": "Transport-ratio instrument (register K30). Name the shared-cause model linking two quantities in this object. Find a ratio the model fixes with no free parameter, compute it from the data, and say whether it disagrees."
+ },
+ {
+  "key": "per-item-kill",
+  "source": "K31 FM\\kill_100_perspectives 7.md; kill_manifest.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Hundred kills (register K31). List the items of this object and give each a kill verdict with one reason. Count survivors. Then write five kill specs that a stranger could run without reading the object."
+ },
+ {
+  "key": "heir-executioner",
+  "source": "K32 FM\\death_certificate_final.md; C:\\SLOPOG\\Claude8\\files (6)\\mark_XI_crossing_response.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Kill at birth (register K32). Name this object's flagship claim and state the strongest kill at full strength. Then check whether any successor names its executioner before it is written. Report successors with none."
+ },
+ {
+  "key": "s2-cheap-test",
+  "source": "K34 AOP26:724",
+  "group": "K",
+  "mate": false,
+  "instr": "Decider rule (register K34). For each claim in this object graded S2 or equivalent, write the cheapest falsifying experiment and its cost. List the S2 claims for which none exists."
+ },
+ {
+  "key": "findings-count-audit",
+  "source": "K35 AOP26:94",
+  "group": "K",
+  "mate": false,
+  "instr": "Adversarial audit (register K35). Audit this object and score the audit by findings: list each defect with its location and count them. A zero count is valid only with a list of what was checked."
+ },
+ {
+  "key": "permission-needs-check",
+  "source": "K36 CPR\\PROTOCOL_SOURCE_110_edit_here.txt:8",
+  "group": "K",
+  "mate": false,
+  "instr": "Autonomy-rigor coupling (register K36). Find each open-ended or permissive instruction in this object. For each, state the verification pass it should trigger and whether one exists. Count permissions with no pass."
+ },
+ {
+  "key": "true-by-construction",
+  "source": "K37 WCN\\CROSS_POLLINATION_SETTINGS.md C08",
+  "group": "K",
+  "mate": false,
+  "instr": "Triviality audit (register K37). For each hit or positive result in this object, test whether random or scrambled inputs would produce it too. Count the hits that are true by construction."
+ },
+ {
+  "key": "pairing-shuffle",
+  "source": "K38 WCN\\PHASE_CORRELATION_IS_ARITHMETIC.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Shuffle null (register K38). Destroy the pairing of the paired data in this object by shuffling, recompute its headline statistic, and print original beside shuffled. Say whether the effect survives."
+ },
+ {
+  "key": "forced-firing",
+  "source": "K40 LW\\4\\CROSS_POLLINATION_PLANS.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Forced firing (register K40). Inject a case that should trigger each rule or guard in this object and report whether it fires. List guards that have never refused anything."
+ },
+ {
+  "key": "basis-escape",
+  "source": "K41 LW\\4\\CROSS_POLLINATION_PLANS_2.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Basis attack (register K41). Find the list or basis this object claims is complete. Search for one item that escapes it and print the item, or report that none was found after stating what you tried."
+ },
+ {
+  "key": "demote-to-classical",
+  "source": "K42 WCN\\ERRATA_sign_law_and_levinson.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Demotion (register K42). For the headline result of this object, search for an earlier classical statement of it. Downgrade it to classical if found, and print the first point where the two disagree."
+ },
+ {
+  "key": "recompute-pinned",
+  "source": "K43 AMP\\cross_ai_recert_checks.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Second witness (register K43). List every number this object pins. Recompute each on your own instrument from the raw data and print the ones that disagree beyond rounding."
+ },
+ {
+  "key": "negative-collision",
+  "source": "K44 MP\\ProtocolsforclaudeWORK\\MODULAR_HARNESS_03_PATTERNED_CROSS_REFERENCE.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Forced collision (register K44). List each trigger in this object and check whether it was compared against negatives. Mark every trigger with no such comparison as discarded and count them."
+ },
+ {
+  "key": "flip-invariant-crossing",
+  "source": "K46 LW\\2\\DISCOVERY_MAP.md:79",
+  "group": "K",
+  "mate": false,
+  "instr": "Boundary filter (register K46). List each claimed discovery in this object. Test whether it stays unchanged under a sign or order flip, and whether it crosses a known open break-point. Keep only those that do both."
+ },
+ {
+  "key": "deflator-check",
+  "source": "K47 SGF\\PROPOSED_DIALS_2026-10-06.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Honest-result deflators (register K47). Count the tries behind this object's result, check that a null twin exists, and plant a known bad input its checker must fail. Report whether the checker failed it."
+ },
+ {
+  "key": "generic-swap",
+  "source": "K49 GIT\\...\\CONTRIBUTING.md:20-24",
+  "group": "K",
+  "mate": false,
+  "instr": "Generic-swap test (register K49). Replace the subject of each sentence in this object with a different subject. List the sentences that still hold; they say nothing specific and are marked for cutting."
+ },
+ {
+  "key": "rival-crucial-test",
+  "source": "K50 GIT\\...\\scientific-agents\\cognitive-scientist\\AGENTS.md:25; cancer-biologist\\AGENTS.md:91",
+  "group": "K",
+  "mate": false,
+  "instr": "Strong inference (register K50). Name two rival explanations of this object's main result and design the one experiment whose outcome separates them. Say what you must see before believing the result."
+ },
+ {
+  "key": "failure-to-clause",
+  "source": "K52 AT\\protocols\\AI_TRADING_FAILURE_MODES.md; AT\\living_prompts\\prompts_zip\\2_earlier_prompts\\",
+  "group": "K",
+  "mate": false,
+  "instr": "Failure modes (register K52). Map each failure mode named in this object to the rule or constitution clause that stops it. List failures with no clause and count them."
+ },
+ {
+  "key": "attack-own-parent",
+  "source": "K53 AT\\living_prompts\\prompts_zip\\2_earlier_prompts\\claude-code-prompt-fox-hunts-itself-v1.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Fox hunts itself (register K53). Identify the parent this object was derived from, and build the check that tries to destroy that parent. Report whether the parent survived."
+ },
+ {
+  "key": "pair-coincidence",
+  "source": "K54 LW\\3\\COINCIDENCE_AUDIT.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Coincidence audit (register K54). Compare all pairs of constants or numbers in this object. Count the comparisons, then report how many matches chance alone would give at that count."
+ },
+ {
+  "key": "tournament-recount",
+  "source": "K55 AT\\brain\\ideas\\2026-10-31_prompt-colosseum\\",
+  "group": "K",
+  "mate": false,
+  "instr": "Prompt Colosseum (brain/ideas/2026-10-31_prompt-colosseum/). Recount the tournament record in this object: rounds per entrant, the champion's win rate, and its margin over the runner-up. Say whether random pairing could give that margin."
+ },
+ {
+  "key": "sterility-attack",
+  "source": "MT11 APR\\Multisystems5\\SELF_REFLECTION_AND_GENERATIVE_ATTEMPT_PACKET_v1.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Anti-correlation packet (register MT11). Find where this object records producing nothing. Begin by attacking that record: list three reasons it may be wrong or avoidable, and the check for each."
+ },
+ {
+  "key": "blind-control-pilot",
+  "source": "MT12 SP\\Protocolsforrunning - Copy\\protocol_eval_pilot_2026-08-27.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Selection pilot (register MT12). List what this object claims to produce. Name the blind control arm that would show whether the same output appears without it, and report whether such an arm was ever run."
+ },
+ {
+  "key": "self-measure",
+  "source": "MT14 MP\\PROTOCOL_SELF_STUDY.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Protocol self-study (register MT14). Apply each instrument or check this object prescribes to the object itself. Print which checks it fails."
+ },
+ {
+  "key": "failure-spawns-rule",
+  "source": "MT15 AOP26:365",
+  "group": "MT",
+  "mate": false,
+  "instr": "Generative meta-protocol (register MT15). List each failure recorded in this object and the rule that came from it. Count failures with no rule, and failures whose rule has never been invoked."
+ },
+ {
+  "key": "next-prompt",
+  "source": "MT16 AOP26:401; LW\\6\\THE_NEXT_PROMPT.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Continuation token (register MT16). Write the paste-ready next prompt that follows from this object, using only facts it established. Mark any sentence in the prompt that you cannot trace to a quoted line."
+ },
+ {
+  "key": "three-prompt-set",
+  "source": "MT18 SP\\THE_MATHEMATICS_ONE_FILE71.md:2304",
+  "group": "MT",
+  "mate": false,
+  "instr": "Self-constructed prompts (register MT18). Write three prompts from this object: one on its strongest result, one refuting it, one deferring something it cannot yet settle. Each must cite a quoted line."
+ },
+ {
+  "key": "unwired-brakes",
+  "source": "MT21 AT\\reports\\Self limiting meta harness design.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Wire existing brakes (register MT21). List every brake or guard this object describes. For each, find where production code calls it and count the ones that never run."
+ },
+ {
+  "key": "meta-turn-ratio",
+  "source": "MT24 AT\\skill-library\\",
+  "group": "MT",
+  "mate": false,
+  "instr": "Meta-audit skills (register MT24). Count the share of this object's records about memory or process rather than results. Name the one memory item whose loss would break most of it."
+ },
+ {
+  "key": "era-preregistered-test",
+  "source": "MT5 MP\\THE_MATHEMATICS_ONE_FILE71.md:1371",
+  "group": "MT",
+  "mate": false,
+  "instr": "Meta-edge (register MT5). Split this object into three eras by date. Write one test and its refutation threshold before looking, run it across all eras, and report whether any hypothesis is refuted."
+ },
+ {
+  "key": "result-cascade",
+  "source": "MT6 LW\\2\\contraction_framework_new_mathematics.md:1702",
+  "group": "MT",
+  "mate": false,
+  "instr": "Standing self-prompt (register MT6). Take one result from this object and list every other sector it implies something for, each with a typed number. End with a forecast that has a date and a check."
+ },
+ {
+  "key": "fuse-or-refuse",
+  "source": "MT7 AT\\plans\\from_cloud_branches\\intelligent-gates-l4kpv5__reports__Severe lab combined prompt.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Severe Lab (register MT7). Fuse the best prompts in this object into one, state what it would run, and decide: strategy-design work or do not build. Refusing is a valid verdict if you give the reason."
+ },
+ {
+  "key": "dial-census",
+  "source": "MT9 WCN\\CROSS_POLLINATION_SETTINGS.md; SP\\CROSS_POLLINATION_SETTINGS (3).md",
+  "group": "MT",
+  "mate": false,
+  "instr": "Settings panel (register MT9). List the dials or settings in this object. Count those left at default and those whose change leaves the output unchanged."
+ },
+ {
+  "key": "understudied-steer",
+  "source": "OR15 CPR\\DISCOVERY_STEERING_RULES.md",
+  "group": "OR",
+  "mate": false,
+  "instr": "Discovery steering rules (register OR15). Count how often each area in this object has been studied. Name the least studied and the heavy tool that has not yet been applied to it."
+ },
+ {
+  "key": "enforceability-sort",
+  "source": "OR16 CPR\\ENFORCEABILITY_MAP.md",
+  "group": "OR",
+  "mate": false,
+  "instr": "Enforceability map (register OR16). Sort every rule in this object as token-enforceable, process-invisible or structural. Print the counts and name a rule in the process-invisible class."
+ },
+ {
+  "key": "leverage-queue",
+  "source": "OR17 AOP26:310",
+  "group": "OR",
+  "mate": false,
+  "instr": "Queue with deciders (register OR17). List the open questions in this object. Rank them by leverage and give each the decider that would close it. Mark questions with no possible decider."
+ },
+ {
+  "key": "fork-before-spend",
+  "source": "OR19 CPR\\PROTOCOL_SOURCE_104-107_edit_here.txt:18",
+  "group": "OR",
+  "mate": false,
+  "instr": "Train-splitter (register OR19). List the candidate threads in this object and check whether each was forked before budget was spent. Count threads where spend came first."
+ },
+ {
+  "key": "cross-matrix-orphans",
+  "source": "OR20 SP\\THE_MATHEMATICS_ONE_FILE71.md:5468",
+  "group": "OR",
+  "mate": false,
+  "instr": "Full cross matrix (register OR20). Build a matrix of this object's components against its threads. Count orphans that cross nothing and auto-crosses that cross themselves."
+ },
+ {
+  "key": "independent-redraft",
+  "source": "OR21 https://www.alphaxiv.org/abs/2601.08003",
+  "group": "OR",
+  "mate": false,
+  "instr": "Blind revision (register OR21). Draft your own answer to the question this object addresses before reading its answer. Then compare and list each place the two disagree."
+ },
+ {
+  "key": "empty-cell-grid",
+  "source": "OR22 https://arxiv.org/pdf/2402.16822",
+  "group": "OR",
+  "mate": false,
+  "instr": "MAP-Elites grid (register OR22). Choose two descriptors and place the items of this object in a grid, keeping the best per cell. List the empty cells as targets and drop near-duplicates."
+ },
+ {
+  "key": "recall-coverage-test",
+  "source": "OR23 AT\\skill-library\\",
+  "group": "OR",
+  "mate": false,
+  "instr": "Recall skills (skill-library/). Pose five questions this object should answer. Count those answerable from it with a quoted line, and refuse any verdict if fewer than four are."
+ },
+ {
+  "key": "then-to-now",
+  "source": "OR25 AT\\blocks\\INFO_PACKET.md",
+  "group": "OR",
+  "mate": false,
+  "instr": "Then-to-now blocks (blocks/INFO_PACKET.md). Map each block of this object from its then state to its present state. List blocks whose then facts no longer hold."
+ },
+ {
+  "key": "clean-record-diff",
+  "source": "RF12 PL\\Grok1\\Documented_Mathematics_Last_12_Responses.md",
+  "group": "RF",
+  "mate": false,
+  "instr": "Twelve personalities (register RF12). Condense this object to a cleaned record, then diff it against the original. List any object present in the cleaned record but absent from the original."
+ },
+ {
+  "key": "summary-formula",
+  "source": "RF13 GIT\\...\\CONTRIBUTING.md:40-42",
+  "group": "RF",
+  "mate": false,
+  "instr": "Summary formula (register RF13). Write a description of this object in the form: Reasons from X through Y while treating Z as failure modes. Say whether the old description would route to the same use."
+ },
+ {
+  "key": "symbolic-for-spot",
+  "source": "RF14 LW\\2\\contraction_framework_new_mathematics.md:2350",
+  "group": "RF",
+  "mate": false,
+  "instr": "Rule nine symbolic pass (register RF14). List the numeric spot-checks in this object. For each, say whether a symbolic proof could replace it, and attempt one."
+ },
+ {
+  "key": "note-weeding",
+  "source": "RF3 AT\\skill-library\\",
+  "group": "RF",
+  "mate": false,
+  "instr": "Memory-hygiene skills (skill-library/). List the notes or entries in this object. Count those never referenced, expired or orphaned, and rank the ten best to forget."
+ },
+ {
+  "key": "near-duplicate-merge",
+  "source": "RF4 AT\\skill-library\\",
+  "group": "RF",
+  "mate": false,
+  "instr": "Memory-consolidation skills (skill-library/). Find near-duplicate notes or passages in this object. Print the count of pairs with one quoted example, and say where each merged item belongs."
+ },
+ {
+  "key": "unwritten-practice",
+  "source": "RF5 AOP26:793; CPR\\PROTOCOL_SOURCE_110_edit_here.txt",
+  "group": "RF",
+  "mate": false,
+  "instr": "Sediment sweep (register RF5). List methods this object practices but never states as a rule. Count them and quote the line where each is used."
+ },
+ {
+  "key": "classical-anchors",
+  "source": "RF8 AOP26:630",
+  "group": "RF",
+  "mate": false,
+  "instr": "Ground-map rule (register RF8). For each novelty claimed in this object, name its classical anchor. List novelties with no anchor."
+ },
+ {
+  "key": "rule-conflicts",
+  "source": "RF9 AOP26:456",
+  "group": "RF",
+  "mate": false,
+  "instr": "Collision registry (register RF9). Find pairs of rules in this object that conflict. For each, say whether a clause resolves it, and count unresolved pairs."
+ },
+ {
+  "skip": "K27",
+  "why": "same operation as existing key three-instrument"
+ },
+ {
+  "skip": "K28",
+  "why": "same operation as existing key math-discovery"
+ },
+ {
+  "skip": "K33",
+  "why": "same operation as existing key birth-by-use"
+ },
+ {
+  "skip": "K39",
+  "why": "same operation as existing key mechanism"
+ },
+ {
+  "skip": "K45",
+  "why": "same operation as existing key promotion-tax"
+ },
+ {
+  "skip": "K48",
+  "why": "same operation as existing key cagewright"
+ },
+ {
+  "skip": "K51",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT10",
+  "why": "same operation as existing keys fascination and bounded-fascination"
+ },
+ {
+  "skip": "MT13",
+  "why": "same operation as existing key birth-by-use"
+ },
+ {
+  "skip": "MT17",
+  "why": "same operation as MT16"
+ },
+ {
+  "skip": "MT19",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT20",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT22",
+  "why": "same operation as existing key goal-drift"
+ },
+ {
+  "skip": "MT23",
+  "why": "same operation as existing keys apex, evo and counterweight"
+ },
+ {
+  "skip": "MT8",
+  "why": "too vague"
+ },
+ {
+  "skip": "OR18",
+  "why": "too vague"
+ },
+ {
+  "skip": "OR24",
+  "why": "too vague"
+ },
+ {
+  "skip": "RF10",
+  "why": "same operation as existing key controlled-fire"
+ },
+ {
+  "skip": "RF11",
+  "why": "same operation as MT15"
+ },
+ {
+  "skip": "RF6",
+  "why": "same operation as MT15"
+ },
+ {
+  "skip": "RF7",
+  "why": "same operation as MT15"
+ }
+]

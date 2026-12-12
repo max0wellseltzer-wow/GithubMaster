@@ -119,11 +119,71 @@
       "PowerShell(git -C * add --all*)",
       "Edit(data/records/**)",
       "Write(data/records/**)",
-      "Skill",
-      "SendUserFile",
-      "ReadNotifications",
+      "BashOutput",
+      "KillShell",
+      "LSP",
       "ListAgents",
-      "ShowOnboardingRolePicker"
+      "ListConnectors",
+      "ListMcpResourcesTool",
+      "ListPlugins",
+      "ListSkills",
+      "McpTaskCheck",
+      "McpTaskResumePolling",
+      "McpTaskShowQuestion",
+      "Monitor",
+      "NotebookRead",
+      "ReadMcpResourceDirTool",
+      "ReadMcpResourceTool",
+      "ReadNotifications",
+      "SearchMcpRegistry",
+      "SearchPlugins",
+      "SearchSkills",
+      "SendMessage",
+      "SendUserFile",
+      "ShowOnboardingRolePicker",
+      "Skill",
+      "SuggestConnectors",
+      "SuggestPluginInstall",
+      "SuggestSkills",
+      "TaskCreate",
+      "TaskGet",
+      "TaskList",
+      "TaskUpdate",
+      "WebFetch",
+      "WebSearch",
+      "Edit(config/memory-types.txt)",
+      "Write(config/memory-types.txt)",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__update_trigger",
+      "mcp__claude-code-remote__delete_trigger",
+      "mcp__claude-code-remote__fire_trigger",
+      "mcp__claude-code-remote__get_trigger",
+      "mcp__claude-code-remote__list_triggers",
+      "mcp__claude-code-remote__create_session",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__get_event",
+      "mcp__claude-code-remote__archive_session",
+      "mcp__claude-code-remote__unarchive_session",
+      "mcp__claude-code-remote__interrupt_session",
+      "mcp__claude-code-remote__set_session_tags",
+      "mcp__claude-code-remote__set_session_title",
+      "mcp__claude-code-remote__watch_url",
+      "mcp__claude-code-remote__unwatch_url",
+      "mcp__claude-code-remote__list_environments",
+      "mcp__claude-code-remote__switch_environment",
+      "mcp__claude-code-remote__list_computer_folders",
+      "mcp__claude-code-remote__request_computer_folder",
+      "mcp__Claude_Docs__batch",
+      "mcp__Claude_Docs__guide",
+      "mcp__Claude_Docs__update",
+      "mcp__Claude_Docs__create",
+      "mcp__Claude_Docs__delete",
+      "mcp__Claude_Docs__export",
+      "mcp__Claude_Docs__query",
+      "mcp__Claude_Docs__read",
+      "mcp__claude-code-remote__create_environment",
+      "mcp__claude-code-remote__update_environment",
+      "Workflow"
     ],
     "ask": [
       "Bash(claude plugin*)",
@@ -160,7 +220,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\"",
             "timeout": 1800
           }
         ]
@@ -181,6 +251,21 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/herdr/herdr.verbs/herdr_guard.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" edit",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
             "timeout": 1800
           }
         ]
@@ -220,6 +305,15 @@
             "timeout": 3600
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -227,7 +321,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base/graph_fresh.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base/graph_fresh.py\"",
             "timeout": 1800
           }
         ]
@@ -236,7 +330,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/graphify/graphify.base+map/graph_map.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
             "timeout": 1800
           }
         ]
@@ -245,7 +339,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/rtk/rtk.base/rtk_guard.py\" --start",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
             "timeout": 1800
           }
         ]
@@ -263,7 +357,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/fractal/fractal.base/fractal.py\" hook",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/fractal/fractal.base/fractal.py\" hook",
             "timeout": 1800
           }
         ]
@@ -295,6 +389,51 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/acupuncturistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/coronerGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/somnologistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "PreModelSwitch": [
@@ -302,7 +441,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/cache/cache.keep/cache_keep.py\"",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/cache/cache.keep/cache_keep.py\"",
             "timeout": 1800
           }
         ]
@@ -318,6 +457,16 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" bash",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -326,6 +475,15 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_indra.py\"",
             "timeout": 1800
           }
         ]
@@ -343,6 +501,30 @@
       }
     ],
     "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "timeout": 90
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" prompt",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/index/index.defs/defs_map.py\" --hook",
+            "timeout": 10
+          }
+        ]
+      },
       {
         "hooks": [
           {
@@ -373,15 +555,17 @@
     "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
     "MAX_MCP_OUTPUT_TOKENS": "8000",
     "GHM_HOME": "/home/user/GithubMaster",
-    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000"
+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "100000",
+    "GHM_HANDOFF_DIR": "workshop/vaults/perm handoffs"
   },
   "enabledPlugins": {
-    "caveman@caveman": true,
+    "caveman@caveman": false,
     "tokeneconomizer@tokeneconomizer": true,
     "token-optimizer@alexgreensh-token-optimizer": true,
     "vercel@claude-plugins-official": false,
     "expo@claude-plugins-official": false,
-    "frontend-design@claude-plugins-official": false
+    "frontend-design@claude-plugins-official": false,
+    "caveman@githubmaster": false
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -395,9 +579,34 @@
         "source": "github",
         "repo": "alexgreensh/token-optimizer"
       }
+    },
+    "githubmaster": {
+      "source": {
+        "source": "github",
+        "repo": "max0wellseltzer-wow/GithubMaster"
+      }
     }
   },
   "autoCompactEnabled": true,
   "idleCompaction": true,
-  "autoCompactWindow": 300000
+  "autoCompactWindow": 300000,
+  "skillOverrides": {
+    "anthropic-skills:internal-comms": "user-invocable-only",
+    "anthropic-skills:theme-factory": "user-invocable-only",
+    "anthropic-skills:google-workspace": "user-invocable-only",
+    "anthropic-skills:import-memory": "user-invocable-only",
+    "anthropic-skills:doc-coauthoring": "user-invocable-only",
+    "anthropic-skills:pptx": "user-invocable-only",
+    "anthropic-skills:docx": "user-invocable-only",
+    "anthropic-skills:xlsx": "user-invocable-only",
+    "dataviz": "user-invocable-only",
+    "artifact-design": "user-invocable-only",
+    "artifact-diagramming": "user-invocable-only",
+    "artifact-capabilities": "user-invocable-only",
+    "fewer-permission-prompts": "user-invocable-only",
+    "slides": "user-invocable-only",
+    "whiteboard": "user-invocable-only",
+    "design": "user-invocable-only",
+    "design-sync": "user-invocable-only"
+  }
 }

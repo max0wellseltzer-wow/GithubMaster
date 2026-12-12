@@ -1,0 +1,66 @@
+export const meta = {
+  name: '{{name}}',
+  description: '{{says}}',
+  whenToUse: 'TODO: the situation (many candidates, pick the best by taste). Pass {task, size?}.',
+  phases: [
+    { title: 'Entrants', detail: 'one candidate per agent, each from a different angle' },
+    { title: 'Bracket', detail: 'pairs judged blind, winners advance until one is left' },
+  ],
+}
+
+// {{name}}: {{says}}
+// Made {{date}} by makeGHM.py flow --pattern tournament. Design rules: workshop/build/recipes/design-a-workflow.md
+// args: { task: string, size?: number (4; 2-8) }   TODO: every arg, its default, what it means
+//   size  how many entrants; each judge sees only two, so no judge reads them all (position and length bias shrink)
+// Agents: size entrants + (size - 1) judges: 7 at the default. It never commits or pushes: the main session does.
+// Check before running: python -B workshop/build/flowGHM.py check {{name}}   (uses {{name}}.fixture.json)
+
+const A = typeof args === 'string' ? { task: args } : (args || {})
+if (!A.task) throw new Error('{{name}} needs args.task')
+const SIZE = Math.min(Math.max(Number(A.size) || 4, 2), 8)
+
+const RULES = `Locate with \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then read
+line ranges only. Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
+Do not jump to conclusions. Never commit, push, install or send anything.`
+
+const ANGLES = ['TODO: the first angle', 'TODO: a second', 'TODO: a third', 'TODO: a fourth',
+  'the simplest that works', 'the most robust', 'the most surprising', 'the one a newcomer reads fastest']
+const ENTRY = {
+  type: 'object',
+  properties: { title: { type: 'string' }, body: { type: 'string', description: 'TODO: what one candidate holds' } },
+  required: ['title', 'body'],
+}
+const PICK = {
+  type: 'object',
+  properties: { better: { type: 'string', enum: ['X', 'Y'] }, why: { type: 'string' } },
+  required: ['better', 'why'],
+}
+
+phase('Entrants')
+const entrants = (await parallel(ANGLES.slice(0, SIZE).map((angle, i) => () => agent(`${RULES}
+
+Make ONE candidate for this task, from this angle: ${angle}. TODO: what a good candidate must have.
+Task: ${A.task}`, { label: `entrant:${i + 1}`, phase: 'Entrants', schema: ENTRY, effort: 'medium' })
+  .then(e => e && { seed: i + 1, angle, ...e })))).filter(Boolean)
+if (!entrants.length) throw new Error('no entrant came back')
+if (entrants.length < SIZE) log(`${SIZE - entrants.length} entrant(s) lost; the bracket runs with ${entrants.length}`)
+
+phase('Bracket')
+let field = entrants
+let round = 0
+while (field.length > 1 && round < 4) {
+  round++
+  const pairs = []
+  for (let i = 0; i < field.length; i += 2) pairs.push(field.slice(i, i + 2))
+  field = (await parallel(pairs.map((pair, k) => () => pair.length === 1 ? Promise.resolve(pair[0]) : agent(`${RULES}
+
+Match ${k + 1} of round ${round}: two candidates for the same task. Which is better for it? TODO: the one question that decides.
+Judge the content, not the order or the length; the labels X and Y mean nothing.
+Task: ${A.task}
+X: ${JSON.stringify({ title: pair[(k + round) % 2].title, body: pair[(k + round) % 2].body })}
+Y: ${JSON.stringify({ title: pair[(k + round + 1) % 2].title, body: pair[(k + round + 1) % 2].body })}`,
+    { label: `judge:r${round}:${k + 1}`, phase: 'Bracket', schema: PICK, effort: 'medium' })
+    .then(v => v ? pair[(k + round + (v.better === 'X' ? 0 : 1)) % 2] : pair[0])))).filter(Boolean)
+}
+
+return { winner: field[0], rounds: round, entrants: entrants.map(e => ({ seed: e.seed, angle: e.angle, title: e.title })) }

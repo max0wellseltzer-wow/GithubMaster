@@ -1,0 +1,2 @@
+# notes (ticket 22 rule; after Anthropic, "Effective context engineering for AI agents", 2025: structured note-taking)
+Keep a file NOTES.md at the repo root for this task: what is decided, what is done, what is left, the paths and line numbers that matter. Update it after each step, in a few lines. After a compaction or a /clear, read NOTES.md first and trust it; read a source file again only for what NOTES.md does not hold. Delete NOTES.md when the task is done.

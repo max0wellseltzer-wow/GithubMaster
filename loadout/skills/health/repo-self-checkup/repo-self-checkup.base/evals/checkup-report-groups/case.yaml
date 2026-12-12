@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: checkup-report-groups
+expected_outcome: |
+  Runs the 29-check checkup on the checkout, groups faults, changes nothing.
+context:
+  scaffold_script: place-files.sh

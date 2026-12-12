@@ -1,0 +1,14 @@
+RUN RECEIPTS: the same six-transcript digest job. Effort test: compare 'seeds' (high) with 'seeds_om' (medium), both Opus 5.5.
+name, model, input, 1 h write, read, output, thinking n/a, receipt $, recomputed from the price list $, seconds
+seeds          ['claude-opus-5-5'] 6 79811 67339 20554  receipt 1.0631  recomputed 1.0631  229s
+seeds_medium   ['claude-fable-5-1'] 66 63384 69069 5768  receipt 1.5740  recomputed 1.5740  96s
+seeds_om       ['claude-opus-5-5'] 6 66125 69005 8507  receipt 0.7130  recomputed 0.7130  96s
+EFFORT TEST FACT OVERLAP: seeds (high, A) against seeds_opus_medium (B)
+chars 10474 vs 10549
+numbers   A   72 B   71  both   64  A-only    8  B-only    7
+quotes    A   32 B   19  both    9  A-only   23  B-only   10
+commands  A   12 B   12  both   12  A-only    0  B-only    0
+names     A  160 B  161  both  109  A-only   51  B-only   52
+B-only numbers ['09', '10 minutes', '15', '2,000', '250', '40', '95']
+A-only numbers ['1', '10 minute', '10%', '100', '2x', '3 hours', '7 hours', '9']
+A-only commands [] B-only commands []

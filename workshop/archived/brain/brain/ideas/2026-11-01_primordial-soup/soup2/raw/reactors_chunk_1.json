@@ -1,0 +1,535 @@
+[
+ {
+  "key": "null-tournament",
+  "source": "K1 AT\\experiments\\null_tournament.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Null tournament (experiments/null_tournament.py). List every p-value or significance claim in this object and the null it relies on. For each, say whether a null with known false-positive rate and power was ever run on worlds with known truth, and name any claim with none."
+ },
+ {
+  "key": "fox-cheat-twins",
+  "source": "K10 ALG\\tools\\fox.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Fox (register K10). Find the shortcuts by which this object could pass a check without doing the work. For each, write a clean twin that does the work honestly and print whether a check could tell the cheat from the twin."
+ },
+ {
+  "key": "critical-pairs",
+  "source": "K11 AT\\tv-blend\\tools\\critical_pairs.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Critical pairs (tv-blend/tools/critical_pairs.py). List every pair of rewrite or transformation rules in this object that can apply to the same input. Rewrite each overlap both ways to depth 3 and report pairs that fail to rejoin, as hints of a missing law."
+ },
+ {
+  "key": "null-survival-swarm",
+  "source": "K12 AT\\experiments\\sketches\\2026-10-10_null_survival_swarm.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Null survival swarm (experiments/sketches/2026-10-10_null_survival_swarm.py). Count how many variants, tries or rules this object tested before reporting its best. Deflate its best p-value or score by that count and state whether anything still survives."
+ },
+ {
+  "key": "effort-relief-trial",
+  "source": "K13 AT\\experiments\\effort_relief_trial.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Effort-relief trial (experiments/effort_relief_trial.py). State what extra layer, step or part this object adds. Design a paired, pre-registered comparison with and without it, name the result that would show it is not worth building, and report whether any such comparison exists."
+ },
+ {
+  "key": "decorative-check",
+  "source": "K14 AT\\skill-library\\decorative-check\\SKILL.md",
+  "group": "K",
+  "mate": false,
+  "instr": "decorative-check (skill-library/decorative-check/SKILL.md). Build a flat baseline that ignores this object's special structure. Compare outputs and label each part EARNS-ITS-KEEP, DECORATIVE or SUSPECT-LEAK, citing the line behind each label."
+ },
+ {
+  "key": "static-meta-refusal",
+  "source": "K15 AT\\tv-blend\\notes\\P10_static_meta.md:10",
+  "group": "K",
+  "mate": false,
+  "instr": "static_meta (tv-blend/notes/P10_static_meta.md). Derive from this object's structure alone what it will be, its lag and its warm-up. List every case the structure shows will fail or be meaningless, so each could be refused before any run."
+ },
+ {
+  "key": "mutation-harness",
+  "source": "K16 LW\\2\\orderplanenoveltyaudit.tar.gz :: activation/tests/mutate.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Mutation harness (register K16). Name five small deliberate breaks of this object's gate or check. For each, say whether any existing test would fail, and list the breaks no test would notice."
+ },
+ {
+  "key": "commit-reveal-wager",
+  "source": "K17 LW\\5\\toolkit_gradeC.zip :: toolkit/wager.py; SP\\THE_MATHEMATICS_ONE_FILE71.md:640; PL zip SESSION_BUNDLE_2026-09-02 (1).zip",
+  "group": "K",
+  "mate": false,
+  "instr": "Commit-reveal wager (register K17). Find each prediction or claim in this object. Check whether it was fixed (hashed or dated) before the result it predicts, count those that were and were not, and list any killed claim with where it was killed."
+ },
+ {
+  "key": "existence-gate",
+  "source": "K18 LW\\5\\toolkit_gradeC.zip :: toolkit/derrick.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Existence gate derrick.py (register K18). Take the energy or cost function this object relies on and compute the signs of its derivatives of each order. State whether a localized stable body can exist, or refuse with the order that forbids it."
+ },
+ {
+  "key": "constant-screen",
+  "source": "K19 LW\\5\\constant_forge.py; G_HUNT_DECISION_TREE.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Constant forge and G-Hunt Decision Tree (register K19). List each formula or constant match this object claims. Screen each for dimensional consistency, numeric closeness against the stated digits, and circularity, and print a pass or fail per formula with the reason."
+ },
+ {
+  "key": "autopsy-luck-share",
+  "source": "K2 AT\\tv-tests\\harness\\autopsy.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Autopsy (tv-tests/harness/autopsy.py). Count how many variants this object chose its best from. Compute how much of the best result is explained by luck of selection, by deflation, overfit probability and cost fragility, and state what remains."
+ },
+ {
+  "key": "prompt-fusion-battery",
+  "source": "K20 PL\\Ai physics rules\\Multisystems5\\grand_kernel_checks.py",
+  "group": "K",
+  "mate": false,
+  "instr": "grand_kernel_checks.py (register K20). Split this object into its separate prompts or attacks and run them independently against it. Report which attacks fail and whether each failure sits in the object or in the checker itself."
+ },
+ {
+  "key": "check-ratchet",
+  "source": "K21 FM\\pursuit_checks 129.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Check ratchet (register K21). Compare successive copies or sections of this object. Count the checks added at each step and list the claims each added check fossilized, then name any check that was dropped."
+ },
+ {
+  "key": "duplicate-skill-gate",
+  "source": "K24 GIT\\...\\scripts\\validate.py",
+  "group": "K",
+  "mate": false,
+  "instr": "validate.py quality gate (scripts/validate.py). Test this object against the quality gate: required headings, 32 KiB size cap, and more than 25 percent verbatim overlap with any other skill. Print each measure and name the closest duplicate."
+ },
+ {
+  "key": "ablation-earn-free-cost",
+  "source": "K3 SL\\skill-maestro\\maestro.py; references\\LEARNING_LIMITS_2026-10-22.md",
+  "group": "K",
+  "mate": false,
+  "instr": "Ablation (skill-maestro/maestro.py). Remove each part of this object in turn. Label every part EARN, FREE or COST by what the output loses, and propose the kill list and the thinnest version that keeps the earners."
+ },
+ {
+  "key": "plant-and-rent",
+  "source": "K4 AT\\tools\\plant.py; AT\\tv-core\\tv_core\\rent.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Plant and rent (tools/plant.py). Find rules in this object that no existing test would feel breaking. Plant a violation of each, report whether anything fails, and bill each rule RECEIPTED or DORMANT."
+ },
+ {
+  "key": "decision-lab-paired",
+  "source": "K5 AT\\tv-lab\\lab\\conditions.py, score.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Decision lab (tv-lab/lab/conditions.py). Design a paired text-in, text-out comparison of this object with and without it, with inputs hash-locked before running. State the causal effect it should show and the result that would count as none."
+ },
+ {
+  "key": "synergy-test",
+  "source": "K6 AT\\tv-tests\\harness\\synergy.py",
+  "group": "K",
+  "mate": true,
+  "instr": "Synergy (tv-tests/harness/synergy.py). Synergy test (tv-tests/harness/synergy.py). Compare each object alone against the two combined. Report whether the combination adds beyond the better one alone, or whether the pairing is refuted. The other object:"
+ },
+ {
+  "key": "rot-alarm",
+  "source": "K7 AT\\tools\\rot_watch.py; AT\\nodules\\",
+  "group": "K",
+  "mate": false,
+  "instr": "Rot alarm (tools/rot_watch.py). List the results or rules in this object that were checked once and never again. Design a sequential watch (e-process plus changepoint) valid under nightly peeking, and say what drift would retire each."
+ },
+ {
+  "key": "dont-breed-here-map",
+  "source": "K8 AT\\tv-forge\\forge\\atlas.py",
+  "group": "K",
+  "mate": false,
+  "instr": "Null atlas (tv-forge/forge/atlas.py). Group the entries of this object into families. For each family count attempts and survivors, and print a map of families where breeding has produced nothing beyond a null, labelled do not breed here."
+ },
+ {
+  "key": "metaphor-to-algorithm",
+  "source": "MT1 AT\\skill-library\\metaphor-to-algorithm\\SKILL.md",
+  "group": "MT",
+  "mate": false,
+  "instr": "metaphor-to-algorithm (skill-library/metaphor-to-algorithm/SKILL.md). Take each metaphor or borrowed name in this object. Reduce it to the algorithm it names in one line, check whether the library already has it, and label it BUILD or FOLD INTO."
+ },
+ {
+  "key": "exam-the-prompt",
+  "source": "MT4 AT\\skill-library\\prompt-exam\\scripts\\exam.py; AT\\brain\\library\\skill-finder-exam\\",
+  "group": "MT",
+  "mate": false,
+  "instr": "prompt-exam and finder-exam (skill-library/prompt-exam/scripts/exam.py). Write an exam of five questions that only a reader who followed this object correctly could answer. Answer them from its text alone, score the result, and list which questions it fails to settle."
+ },
+ {
+  "key": "owed-operations",
+  "source": "OR1 LW\\WORKfromcrosspolinatinionnetwork\\quality_network.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "quality_network.py (quality_network.py). For each file in this object, list which of eight ordered operations (read, check, test, cross, repair and so on) it still owes. Print the single top next action and the order of the queue."
+ },
+ {
+  "key": "priced-whatif-backtest",
+  "source": "OR10 AT\\tools\\token_backtest.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "Token backtest (tools/token_backtest.py). Pick a change to how this object is run and price it in tokens. Replay recorded runs under the change, with a train and test split, and report the saving on the held-out part."
+ },
+ {
+  "key": "bus-and-receipts",
+  "source": "OR11 AT\\tools\\bus.py (REACTIONS map); AT\\tools\\receipt.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "bus.py and receipt.py (tools/bus.py). List every trigger or event in this object and the reactor it should start. Check each result for a citable receipt, and print triggers with no reactor and results with no receipt."
+ },
+ {
+  "key": "router-coverage",
+  "source": "OR12 AT\\.claude\\skills\\librarian\\find.py; AT\\brain\\ask.py; AT\\brain\\index_notes.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "Finder, ask and index (skill-library/librarian/find.py). Pick ten items this object holds and write the question each should answer. Run the router or finder on each question and report how many it returns first, and which it misses."
+ },
+ {
+  "key": "first-yes-router",
+  "source": "OR13 GIT\\benai-effort-optimizer\\...\\hooks\\register.tsx:176",
+  "group": "OR",
+  "mate": false,
+  "instr": "First-yes router (register.tsx). List the ordered questions this object asks and stop at the first yes. Run ten real inputs through them, print which question fires, and flag questions that never fire or always fire."
+ },
+ {
+  "key": "one-source-compile",
+  "source": "OR14 GIT\\scientific-agents-main\\...\\scripts\\build.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "One-source compiler build.py (scripts/build.py). Identify the single source this object is built from and every format derived from it. Diff each derived copy against a fresh build from the source and list any that drifted."
+ },
+ {
+  "key": "pollination-graph",
+  "source": "OR2 WCN\\crosspollination_protocol.py; CROSS_POLLINATION_B176_B182.md; CROSSPOLLINATION_PROTOCOL_ELEVATED.md",
+  "group": "OR",
+  "mate": false,
+  "instr": "Pollination graph (crosspollination_protocol.py). Build the graph of dependency, recurrence and verdict edges among this object's parts. Print hubs and orphans, and list any promised edge that no code ever creates."
+ },
+ {
+  "key": "falsifier-first-network",
+  "source": "OR3 AMP\\build_xnet.py (also WCN\\)",
+  "group": "OR",
+  "mate": false,
+  "instr": "build_xnet.py (register OR3). List each node in this object with its test and its falsifier written before the test. Rank nodes with no falsifier last, and print the queue with counts of tested and untested nodes."
+ },
+ {
+  "key": "modgen-score",
+  "source": "OR4 AT\\tv-core\\tv_core\\modgen.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "modgen (tv-core/tv_core/modgen.py). List candidate modifications to this object. Score each on five stated criteria, refuse any that needs a human gate or weakens a safeguard, and print the refusals with the reason beside the ranked queue."
+ },
+ {
+  "key": "cross-venue-resolver",
+  "source": "OR6 AT\\experiments\\nerve_center.py",
+  "group": "OR",
+  "mate": true,
+  "instr": "Nerve center (experiments/nerve_center.py). Resolve entities across the two objects: list pairs that name the same thing differently, score each pair forward against later records, and print candidates for review without accepting any. The other object:"
+ },
+ {
+  "key": "curator-intake",
+  "source": "OR7 ALG\\tools\\curate.py",
+  "group": "OR",
+  "mate": false,
+  "instr": "Curator inbox (tools/curate.py). Validate this object as a dropped card or register before any data is seen: required fields present, each claim registered with its test, nothing referring to results. Print every failure."
+ },
+ {
+  "key": "maestro-ledger",
+  "source": "OR8 AT\\skill-library\\skill-maestro\\maestro.py; AT\\shared\\skill-maestro\\ledger.jsonl",
+  "group": "OR",
+  "mate": false,
+  "instr": "Skill maestro (skill-library/skill-maestro/maestro.py). Read this object's ledger of chosen skills. Count by lane, compute the debt of agenda items never served, and list what the agenda says should have run but did not."
+ },
+ {
+  "key": "trigger-collisions",
+  "source": "OR9 AT\\tv-ledger\\SUTRA.md, AT\\tv-ledger\\rules\\",
+  "group": "OR",
+  "mate": false,
+  "instr": "Sutra prover (tv-ledger/SUTRA.md). Take the trigger words of every skill in this object. Prove, or show by search, which pairs always fire together and should merge, and which input classes fire none and reveal a missing skill."
+ },
+ {
+  "key": "apprentice-chores",
+  "source": "RF1 AT\\experiments\\apprentice.py",
+  "group": "RF",
+  "mate": false,
+  "instr": "Apprentice (experiments/apprentice.py). Find a chore in this object that needs no model. Learn it from its examples with a simple rule, then run a shuffled-label twin; report EXAM_BROKEN if the twin scores as well."
+ },
+ {
+  "key": "intake-and-lint",
+  "source": "RF2 AT\\skill-library\\skill-foundry\\foundry.py; skill-lint\\scripts\\slint.py",
+  "group": "RF",
+  "mate": false,
+  "instr": "Skill foundry and skill-lint (skill-library/skill-foundry/foundry.py). Run intake and lint checks on this object as a library entry: required sections, size, name clash, trigger clarity. Print each failed check with the line it concerns."
+ },
+ {
+  "key": "sleep-consolidation",
+  "source": "RG1 AT\\brain\\sleep.py; AT\\brain\\sleep.ps1; AT\\brain\\_sleep\\",
+  "group": "RG",
+  "mate": false,
+  "instr": "Sleep pass (brain/sleep.py). List the tracked paths this object consolidates and recompute its roots over them. Report paths added, changed or missing since the last pass and each refusal with its reopen condition."
+ },
+ {
+  "key": "yield-by-method",
+  "source": "RM1 AT\\skill-library\\lineage-ledger\\lineage.py; AT\\tv-forge\\forge\\lifecycle.py",
+  "group": "RM",
+  "mate": false,
+  "instr": "Lineage ledger and lifecycle (skill-library/lineage-ledger/lineage.py). Read the birth rows of this object. Tabulate survivors by operator or chooser, show the yield rate with counts, and name the method that deserves more breeding and the one that deserves none."
+ },
+ {
+  "key": "belnap-rule-ledger",
+  "source": "RM2 AT\\plans\\beyond_the_plan_2026-10-13\\belnap_rules.py",
+  "group": "RM",
+  "mate": false,
+  "instr": "Belnap rule ledger (plans/beyond_the_plan_2026-10-13/belnap_rules.py). List every rule in this object and mark it TRUE, FALSE, BOTH or NEITHER by the evidence. Refuse untracked rules and show each contradiction kept as a transformed rule."
+ },
+ {
+  "key": "immune-antibody-sweep",
+  "source": "RM3 SGF\\SELF_CORRECTION_SUITE.py",
+  "group": "RM",
+  "mate": false,
+  "instr": "Immune sweep (register RM3). List each incident this object records and the check written for it. Run each check, report the ones that no longer fire, and list incidents with no antibody."
+ },
+ {
+  "key": "hash-chain-audit",
+  "source": "RM4 AT\\shared\\*.chain.jsonl",
+  "group": "RM",
+  "mate": false,
+  "instr": "Shared hash chains (shared/registry.chain.jsonl). Verify this hash chain end to end: each row links to the prior hash, nothing reordered. Count rows, report the first break if any, and list chains that exist but hold zero rows."
+ },
+ {
+  "key": "protocol-space-scan",
+  "source": "SD1 AT\\fleet\\fleet\\protocols.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Fleet protocol space (fleet/fleet/protocols.py). Enumerate the table points of this object's protocol space. Score every point, find unnamed points that beat the named ones, and list them as birth candidates with the margin."
+ },
+ {
+  "key": "blend-grammar-sample",
+  "source": "SD10 AT\\tv-blend\\tv_blend\\grammar.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Blend grammar (tv-blend/tv_blend/grammar.py). Sample new shapes uniformly from this object's grammar and count how many are distinct. Report how many are already present in the library and how many are unbiased new shapes."
+ },
+ {
+  "key": "nodule-combinations",
+  "source": "SD11 AT\\nodules\\README.md; SLOPplans\\local\\nodules",
+  "group": "SD",
+  "mate": false,
+  "instr": "Nodules (nodules/README.md). List the standalone blocks in this object and every untried pairing of them. Fingerprint each result by minhash, kill duplicates, and report how many unplanned combinations survive."
+ },
+ {
+  "key": "lsystem-scaffold",
+  "source": "SD12 AT\\skill-library\\lsystem-grow-structure\\SKILL.md",
+  "group": "SD",
+  "mate": false,
+  "instr": "lsystem-grow-structure (skill-library/lsystem-grow-structure/SKILL.md). Reduce this object to one line, then grow a plan scaffold from it by symbol rewriting. Report the blow-up rate per step and where the scaffold stops matching the object."
+ },
+ {
+  "key": "protocol-skill-forge",
+  "source": "SD13 AT\\brain\\ideas\\2026-11-01_protocol-skills\\forge.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "forge.py (brain/ideas/2026-11-01_protocol-skills/forge.py). Count the skills this forge made from its source texts. Map each skill back to the sentence it came from and list source sentences that yielded none and skills with no source."
+ },
+ {
+  "key": "exponent-perturb",
+  "source": "SD3 LW\\6\\gen1_perturb.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Generation Engine 1 gen1_perturb.py (register SD3). Rebuild each key equation in this object and deform one exponent or coefficient at a time. Report which stay rigid identities and which reveal a hidden one-parameter family."
+ },
+ {
+  "key": "shallow-probe-families",
+  "source": "SD4 LW\\6\\SESSION_BUNDLE_20260904 (9).zip :: gen/gen2_massive.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Generation Engine 2 gen2_massive.py (register SD4). Run a shallow probe on this object across six families of structure. Rank leads and sequences by what they return, and name which four deserve a deeper follow-up."
+ },
+ {
+  "key": "prediction-chain",
+  "source": "SD5 LW\\6\\gen6_duality.py (gen3, gen4 in same zip as SD4)",
+  "group": "SD",
+  "mate": false,
+  "instr": "Prediction chain gen3-gen6 (register SD5). Fit this object, extend it past its data, and commit a prediction with its falsifier before computing. Report the prediction, the falsifier, and any duality to a known object."
+ },
+ {
+  "key": "benign-calculation",
+  "source": "SD6 LW\\6\\twelve_and_seven.py, followups.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Benign calculations (register SD6). Pick a deliberately small calculation about this object (determinants, small cases, counts to ten). Run it and report any surprise that the general theory did not predict."
+ },
+ {
+  "key": "sequence-identify",
+  "source": "SD7 LW\\6\\SESSION_BUNDLE_20260904 (9).zip :: audit3/n4_methods.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Method battery n4_methods.py (register SD7). Extract any integer sequence in this object. Try holonomic guessing, Hankel and continued-fraction signatures, and orbit tests, and report which method identifies it or that none does."
+ },
+ {
+  "key": "founding-sentence-formalize",
+  "source": "SD8 LW\\6\\SESSION_BUNDLE_2026-09-04.zip :: inspiration_round3.py",
+  "group": "SD",
+  "mate": false,
+  "instr": "Founding-sentence formalizer (register SD8). Quote the founding sentence of this object. Give it a named mathematical home with a theorem and a falsifier, and say what result would show the sentence has no such home."
+ },
+ {
+  "key": "field-bridge",
+  "source": "SD9 same zip :: wish/nuclear.py",
+  "group": "SD",
+  "mate": true,
+  "instr": "Field-bridge gate (register SD9). Ask whether the physics in one object can reach the field of the other. If yes, write the shared equation and one check on it; if no, say which step breaks. The other object:"
+ },
+ {
+  "key": "blind-name-vs-body",
+  "source": "SN10 AT\\tv-forge\\forge\\blind.py, drills.py; AT\\SESSION_DUMPS\\04_COMMAND_SURFACE.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "Blind foundry and drills (tv-forge/forge/blind.py). Hide the name of this object and judge its body alone, then hide the body and judge the name alone. Report which carries it, with a leakage gauge of what the hidden part still reveals."
+ },
+ {
+  "key": "voices-neff",
+  "source": "SN11 AT\\tv-screener\\screener\\voices.py, tv-tests\\harness\\sketches.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Voices (tv-screener/screener/voices.py). Count how many truly independent voices this object's members make. Compute the effective number from their overlaps, print merge lists, and list empty regions that no member covers."
+ },
+ {
+  "key": "phase-not-skill",
+  "source": "SN12 AT\\tv-shapes\\shapes\\hyper.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Hypercube (tv-shapes/shapes/hyper.py). Vary this object's settings over a grid and report whether any effect comes from the setting phase rather than the object. Classify each result as plateau or spike."
+ },
+ {
+  "key": "learning-convergence",
+  "source": "SN13 AT\\blocks\\coupling.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Coupling (blocks/coupling.py). Run the object's learning from several different starts. Report whether the end states agree or depend on the start, and count how many runs each cost."
+ },
+ {
+  "key": "corpus-honest-baseline",
+  "source": "SN14 LW\\6\\run_all.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Corpus harness run_all.py (run_all.py). Dedupe the scripts in this object by hash, run each one, and classify the outcome. Print the honest baseline count next to the claimed count."
+ },
+ {
+  "key": "premise-scan",
+  "source": "SN15 LW\\5\\premise_scanner.py (also zip toolkit/premise_scanner.py)",
+  "group": "SN",
+  "mate": false,
+  "instr": "premise_scanner.py (premise_scanner.py). Scan the text of this object for hedges, unlabelled equations, and 'therefore' steps whose premise is unstated. Print each with its line and the missing premise."
+ },
+ {
+  "key": "deep-fail-rerun",
+  "source": "SN16 LW\\6\\sweep_deepfail.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "sweep_deepfail.py (sweep_deepfail.py). Rerun every script in this object and compare exit status and output with what stderr scanning would flag. List failures that a scan of stderr alone would miss."
+ },
+ {
+  "key": "flow-atlas-sectors",
+  "source": "SN17 LW\\5\\flow_atlas.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Flow atlas (flow_atlas.py). List the sectors of the physics class this object covers. Check each symbolically and numerically, and report which sectors no existing test exercises."
+ },
+ {
+  "key": "repo-metaphor-counts",
+  "source": "SN18 AT\\skill-library\\metaphor-questions\\SKILL.md",
+  "group": "SN",
+  "mate": false,
+  "instr": "metaphor-questions (skill-library/metaphor-questions/SKILL.md). Answer one metaphor about this object with counts: keystone species, bleeding, load-bearing, dead. Print the numbers and name the refactor target, the load-bearing parts and the dead parts."
+ },
+ {
+  "key": "oddity-scan",
+  "source": "SN2 ALG\\src\\algo_lab\\oddities.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Oddity scan (src/algo_lab/oddities.py). Scan this object for effects around round numbers, boundaries and settlement points. Test candidate effects with causal features only under Holm correction, and report how many survive."
+ },
+ {
+  "key": "absence-signal",
+  "source": "SN3 AT\\experiments\\sketches\\2026-10-10_absence_signal.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Absence signal (experiments/sketches/2026-10-10_absence_signal.py). List what this object should contain by its own pattern but does not. Compare each absence with a matched null and report which are signals of the dog that did not bark."
+ },
+ {
+  "key": "selection-vs-earning",
+  "source": "SN4 AT\\experiments\\cscv_signature.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "CSCV signature (experiments/cscv_signature.py). Place this object's results in four cells: selected or not, earning or not. Report the counts per cell and whether a common premium, not selection skill, explains the pattern."
+ },
+ {
+  "key": "false-pass-causes",
+  "source": "SN5 AT\\experiments\\false_pass_namer.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "False-pass namer (experiments/false_pass_namer.py). List the passes this object reports. For each, test whether a named cause of false passes could explain it, and print the cause or state that none fits."
+ },
+ {
+  "key": "narrative-sir",
+  "source": "SN6 AT\\experiments\\sketches\\2026-10-10_narrative_sir.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Narrative SIR (experiments/sketches/2026-10-10_narrative_sir.py). Fit a susceptible-infected-removed curve to how this object's idea or topic spreads over time. Report R0 and the peak date, and compare the forecast with the data after the fit window."
+ },
+ {
+  "key": "stated-vs-revealed",
+  "source": "SN7 AT\\experiments\\sketches\\2026-10-10_stated_vs_revealed.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Stated vs revealed (experiments/sketches/2026-10-10_stated_vs_revealed.py). Compare the trigger this object states with the situations where it was actually used. Label each use FAITHFUL or DRIFTED, with counts and one example of each."
+ },
+ {
+  "key": "hindsight-blind-spots",
+  "source": "SN8 SL\\skill-maestro\\hindsight.py",
+  "group": "SN",
+  "mate": false,
+  "instr": "Hindsight (skill-maestro/hindsight.py). List the items the chooser picked that its description words could not see. Label each REACHED, BLIND or GONE and print the words involved, without applying them."
+ },
+ {
+  "skip": "K22",
+  "why": "too vague"
+ },
+ {
+  "skip": "K23",
+  "why": "same operation as K16 (mutation harness)"
+ },
+ {
+  "skip": "K9",
+  "why": "same operation as existing key crucible"
+ },
+ {
+  "skip": "MT2",
+  "why": "too vague"
+ },
+ {
+  "skip": "MT3",
+  "why": "same operation as existing key goal-drift"
+ },
+ {
+  "skip": "OR5",
+  "why": "same operation as existing keys fascination and OR4"
+ },
+ {
+  "skip": "RM5",
+  "why": "too vague"
+ },
+ {
+  "skip": "SD2",
+  "why": "same operation as existing key fascination"
+ },
+ {
+  "skip": "SN1",
+  "why": "same operation as existing key negative-space"
+ }
+]

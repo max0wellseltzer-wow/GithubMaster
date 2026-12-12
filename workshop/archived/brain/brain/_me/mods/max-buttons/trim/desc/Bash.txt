@@ -1,0 +1,9 @@
+Runs a bash command and returns its output.
+
+This is Git Bash (POSIX sh), not cmd.exe or PowerShell: use Unix syntax (`/dev/null` not `NUL`, forward slashes, `$VAR` not `%VAR%` or `$env:VAR`). Do not use PowerShell here-strings (`@'...'@`) or backtick continuation; for multi-line strings use a heredoc.
+
+- `cd` carries to the next call only in the main session, if the command succeeds and ends inside the working directories; outside them the shell returns to the start folder, otherwise it stays where it was. Prefer absolute paths (`cd` in a compound command can trigger a permission prompt). Env vars and functions do not persist; the shell is initialized from the user's profile.
+- IMPORTANT: Avoid `find`, `grep`, `cat`, `head`, `tail`, `sed`, `awk` and `echo` unless explicitly instructed or after verifying a dedicated tool cannot do the job; use the dedicated tool instead.
+- Output is shown to you, not reliably to the user.
+- `timeout` is in ms: default 120000, max 600000 in the foreground.
+- `run_in_background` runs the command detached and re-invokes you when it exits; no `&` needed. You are notified when it exits: do not poll its output file. Foreground `sleep` is blocked; use Monitor with an until-loop.

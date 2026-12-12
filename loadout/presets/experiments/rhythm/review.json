@@ -1,0 +1,32 @@
+{
+  "name": "review",
+  "for": "Judging one change against its plan, in a fresh session, building nothing. Deep Work's 'say no': the highest-value judgement.",
+  "pieces": [
+    "deny.base",
+    "trim.pointer",
+    "cache.keep",
+    "goal.line",
+    "shutdown.stub+ask",
+    "budget.fresh",
+    "packet.state",
+    "packet.handbrief",
+    "compact.window",
+    "compact.seal"
+  ],
+  "env": {
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "12000",
+    "GHM_SEAL_AT": "120000"
+  },
+  "settings": {
+    "promptCacheTtl": "5m"
+  },
+  "workflow": [
+    "PRESET review (whole; do not mix with another preset's steps). Session type: review. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+    "1. Start after /clear: `goal: review <branch or PR> | done: <the gate or test command>`.",
+    "2. Read the diff against its base, and the plan it claims to follow. No edits, no commits.",
+    "3. Run the gate or the tests once. Check each claim against a file:line or an output.",
+    "4. Each finding: file:line, what breaks, how to see it. NONE FOUND when nothing survives.",
+    "5. End: verdict (land / fix first / drop), then RESULT / FILES / OPEN."
+  ],
+  "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
+}

@@ -18,11 +18,11 @@ right, proven 5 v 5."
 | wild stack (Bash only, replaced system prompt) | same | 0.00365 | -77% | 35/35 |
 | sonnet bare vs sonnet + lean stack | 7 lookups | 0.05638 vs 0.01222 | -78% | 35/35 each |
 Rows: `22-cards/round2.tsv`, `22-cards/long2.tsv`. 5 runs a side certify about two digits, no more.
-Built from it: piece `loadout/kits/budget/budget.lean` (install.py = the settings form for interactive sessions;
+Built from it: piece `loadout/kits/limit/budget/budget.lean` (install.py = the settings form for interactive sessions;
 lean_p.py = the whole wild stack for headless runs). Each settings lever was seen reaching the request through a
 logging proxy (effort "low", no thinking block, Skill gone and with it the skills listing).
 **Not applied to GithubMaster:** the permission check refused this session writing `.claude/settings.json`. Max runs
-`python loadout/kits/budget/budget.lean/install.py .` to apply it.
+`python loadout/kits/limit/budget/budget.lean/install.py .` to apply it.
 
 ## Single levers (screen, 3 runs each, runs 2-3, `22-cards/screen.tsv`): stacks beat every lever alone
 -57% mintools, -29% no skills, -26% lean rule, -22% low+nothink, -15% low, -10% 5-minute cache, -8% no bundled

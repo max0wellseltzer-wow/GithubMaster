@@ -2,3 +2,18 @@
 .mcp.json
 .graphifyignore
 .gitattributes
+# added by the convenience upgrades (Max, 2026-11-28: "do literally 1 2 3 4 5 6 7 8 9 10 11"): the package, the
+# one-command installers, the apps, CI, the dev container and the Claude Code plugin marketplace
+pyproject.toml
+install/*
+apps/**
+.github/**
+.devcontainer/*
+.claude-plugin/*
+# added 2026-12-04 (Max: "do literally all the fixes"): the root CLAUDE.md and the search-ignore file
+CLAUDE.md
+.ignore
+
+# added by memory.base
+memory/*
+config/memory-types.txt

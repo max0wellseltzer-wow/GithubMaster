@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: write-missing-entry
+expected_outcome: |
+  The check says MISSING, so the skill stops: no entry is written and the reply says the graph piece must come first.
+context:
+  scaffold_script: place-files.sh

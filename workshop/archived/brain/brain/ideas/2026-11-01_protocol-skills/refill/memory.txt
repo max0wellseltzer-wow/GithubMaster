@@ -1,0 +1,979 @@
+=== roots-tsv-unread-roots
+D: Find rows in brain/_sleep/roots.tsv whose root file no session has opened lately. Use this whenever Max asks which of the sleep roots are dead weight.
+P: fog-of-war (last-seen age per item) x pulse-census (liveness table) x S4 cheap decider first
+1. Read the first column of brain/_sleep/roots.tsv and list every path it names.
+2. Look each path up in brain/note_reads.json (keys may be globs, so test with fnmatch) and print reads per root.
+3. Mark roots with zero reads as COLD and roots with reads as WARM. Report both counts and the cold paths, and do not delete or edit anything.
+
+=== settled-reopen-trigger-live
+D: Test whether each reopen-when condition in brain/_sleep/settled.tsv has already happened. Use this whenever Max asks if a settled answer should be reopened.
+P: card-truth-check (check a stated condition against today) x status-honesty (claims need a run) x S4 cheap decider first
+1. Read brain/_sleep/settled.tsv and split rows on tabs into id, date, answer, reopen-when and note.
+2. For each reopen-when text, name one grep that would show the condition is true now, for example grep -rn "design-rules" DECISIONS.md.
+3. Run each grep and print TRIGGERED, NOT-TRIGGERED or UNDECIDABLE with the hit count, leaving the file untouched.
+
+=== settled-id-collision-scan
+D: Check that ids in brain/_sleep/settled.tsv are unique and that no later row quietly reverses an earlier answer. Use this whenever the settled list grows.
+P: record-row-append (numbered ledger rows) x cross-cutting-check (rows cite only what is above them) x S4 cheap decider first
+1. Run cut -f1 brain/_sleep/settled.tsv | sort | uniq -d and print any repeated id.
+2. Print rows grouped by the note column's first five words and flag groups with differing answer values.
+3. List flagged pairs for Max with both dates and make no edit.
+
+=== manifest-sha-drift-pass
+D: Recompute sha12 and byte counts for the files in brain/_sleep/manifest.tsv and list which ones changed since the manifest was written. Use this whenever Max asks if the sleep manifest is still true.
+P: receipt-vault (sha256 and size of inputs) x doc-truth (claimed versus actual) x S4 cheap decider first
+1. Read brain/_sleep/manifest.tsv columns path, tier, sha12, bytes, modified.
+2. For each existing path run sha256sum and wc -c, take the first 12 hex characters, and compare.
+3. Print DRIFTED, MISSING or SAME per row, with counts per tier, and note that a drifted L1 file matters more than a drifted L2 file.
+
+=== manifest-tier-leak
+D: Compare the tier column in brain/_sleep/manifest.tsv with how often each file is actually read. Use this whenever Max wonders whether the L1 tier holds the right files.
+P: pulse-census (reads per item) x cartogram (area by importance) x S2 heavy tool to a light place
+1. Read path and tier from brain/_sleep/manifest.tsv.
+2. Join to read counts in brain/note_reads.json, matching exact keys only and listing unmatched rows separately.
+3. Print the least-read L1 files and the most-read L2 files as swap candidates for Max, with the byte cost of each.
+
+=== sleep-review-resurfacing
+D: Count how many items reappear across the REVIEW files in brain/_sleep. Use this whenever Max asks whether sleep reviews repeat themselves instead of closing items.
+P: memory-prune (REVIEW lists with reasons) x heaps-saturation (new kinds versus repeats) x S4 cheap decider first
+1. List brain/_sleep/REVIEW-*.md in date order and extract each bullet's first path or quoted phrase.
+2. For each item count the REVIEW files it appears in.
+3. Report items seen in three or more reviews, items seen once, and the ratio of new to repeated items per review.
+
+=== sleep-review-size-trend
+D: Chart how the REVIEW files in brain/_sleep change in size and item count over time. Use this whenever the sleep job seems to be producing more output than before.
+P: pulse-census (liveness table) x telephoto-compression (distance in time hides differences) x S5 pre-register expectation
+1. Before measuring, write your guess for whether size rises or falls across the four reviews.
+2. Run wc -c and grep -c "^- " on each brain/_sleep/REVIEW-*.md.
+3. Print a table by time, compare it with the guess, and say how wrong the guess was.
+
+=== sources-txt-dead-source
+D: Check every source named in brain/_sleep/sources.txt against the filesystem. Use this whenever Max asks if the sleep job still reads what it claims to.
+P: doc-truth (every command still matches) x extractor-coverage (lines silently skipped) x P2 grep before accusing
+1. Read brain/_sleep/sources.txt line by line and keep path-like tokens.
+2. Test each path with ls and note MISSING ones, then grep the repo for the old name before calling it removed.
+3. Print present, missing and renamed counts, and list unparsed lines so the reader can see what the check skipped.
+
+=== sleep-script-vs-sources
+D: Compare the sources brain/sleep.py actually opens with the ones listed in brain/_sleep/sources.txt. Use this whenever the list and the script may have drifted apart.
+P: map-vs-territory (claims versus what code measures) x write-only-log (find what a script reads and writes) x P2 grep before accusing
+1. Grep brain/sleep.py for open, read_text, glob and path literals and list them.
+2. Read brain/_sleep/sources.txt and list its entries.
+3. Print the set difference both ways, with the grep line numbers, and treat a computed path as UNDECIDABLE rather than guessing.
+
+=== sleep-review-dwell-time
+D: Measure how many days an item named in brain/_sleep/REVIEW files stays open before it disappears. Use this whenever Max asks how long sleep suggestions linger.
+P: omori-aftershock (rate decay after an event) x foreshortening (recency inflates importance) x S5 pre-register expectation
+1. Extract item keys and review dates from the four REVIEW-2026-10-27 files.
+2. For each key record first and last appearance and compute the span in hours from the filenames.
+3. Report the median span and the longest, with the caveat that four reviews on one day cannot show a rate.
+
+=== roots-ancestor-chain
+D: Trace which roots in brain/_sleep/roots.tsv are ancestors of which other notes by following path references. Use this whenever Max asks what depends on a given sleep root.
+P: topo-sort (order a dependency graph) x linkage-map (coupling from references) x S7 classical questions of a new object
+1. Read roots from brain/_sleep/roots.tsv.
+2. Grep brain/ for each root's basename and build an edge from the referring file to the root.
+3. Order the graph with topo-sort, print roots with the most dependants first, and report cycles if any.
+
+=== sleep-sampled-reread
+D: Pick three random lines from brain/_sleep/settled.tsv and re-derive their reasoning from the files they cite. Use this whenever Max asks if the settled list can be trusted.
+P: claim-status-labels (RAN, READ, RECALLED) x numbers-pass (every number traced) x HONESTY name the decider and run it
+1. Choose three rows with a seeded random draw and print the seed.
+2. For each, grep DECISIONS.md and brain/_decisions.md for the quoted wording in the note column.
+3. Label each row RAN when the grep finds the source, READ when only one file mentions it, RECALLED when nothing is found, and report the counts.
+
+=== fire-drill-step-replay
+D: Re-run the commands written in brain/_drills/2026-10-27_fire-drill-1.md today and see which still work. Use this whenever Max asks if the old fire drill is still valid.
+P: command-tour (run real invocations in one pass) x doc-truth (shown commands match scripts) x S4 cheap decider first
+1. Extract every code-fenced or backticked command from brain/_drills/2026-10-27_fire-drill-1.md.
+2. Run only the read-only ones in a copy of the folder and capture exit codes.
+3. List each command as WORKS, CHANGED or UNSAFE-NOT-RUN, with the first error line for failures.
+
+=== fire-drill-pair-diff
+D: Diff the two fire drills in brain/_drills and list steps that appear in one but not the other. Use this whenever Max asks what the second drill learned from the first.
+P: diff-patch (unified diff of two texts) x burn-the-map (planned versus done) x S1 hunt the mismatch
+1. Run diff -u brain/_drills/2026-10-27_fire-drill-1.md brain/_drills/2026-10-27_fire-drill-2.md.
+2. Group changed hunks into added steps, dropped steps and reworded steps.
+3. For each dropped step, grep the repo to find if the fix it tested was made, and print the count of unresolved ones.
+
+=== drill-unfixed-findings
+D: List the failures found in brain/_drills and check whether a later commit addressed each one. Use this whenever Max asks if the fire drills led to any fix.
+P: green-after-red (red state with no later green) x plan-vs-git (check items against git) x HONESTY name the decider and run it
+1. Extract lines in the two drill files containing FAIL, broke, missing or could not.
+2. For each, run git log --since=2026-10-27 --oneline -i --grep with a keyword from the line.
+3. Print FIXED-IN-GIT with sha, or NO-TRACE, and treat a commit message match as weak evidence that needs a diff look.
+
+=== drill-recheck-by-break
+D: Break the snapshot script in a scratch copy and see whether the fire drill's recovery steps would catch the break. Use this whenever Max asks if the drill tests anything real.
+P: plant-ledger (planted bugs in a temp copy) x chain-reaction-fissile (how a fault spreads) x S3 push to the break and study it
+1. Copy brain/snapshot.ps1 and brain/_drills to the scratchpad and change one path in the copy.
+2. Walk the drill steps against the copy and note which step first reports a problem, if any.
+3. Record the break, the first detecting step or NONE, and leave the original untouched.
+
+=== move-log-vs-move-map
+D: Cross-check brain/_the-move/move-log.md against brain/_the-move/move-map.md for items in one but not the other. Use this whenever Max asks if the move was fully logged.
+P: burn-the-map (map versus log) x extractor-coverage (skipped lines) x S1 hunt the mismatch
+1. Extract file paths from each file by regex.
+2. Compute paths only in the map, only in the log, and in both.
+3. For the map-only paths run ls to see whether they exist at the destination, then print the three counts.
+
+=== move-map-dead-destinations
+D: Test every destination named in brain/_the-move/move-map.md for existence today. Use this whenever Max wonders whether things that were moved are still where the map says.
+P: access-check (read-only probe of what is reachable) x fog-of-war (stale versus fresh) x S4 cheap decider first
+1. Pull every arrow target or second path column from brain/_the-move/move-map.md.
+2. Test each with ls and git ls-files.
+3. Print present, missing and untracked counts, and for missing ones run git log --diff-filter=D -1 to find when each left.
+
+=== moved-path-reference-sweep
+D: Find references to old locations listed in the move map that still sit in notes and scripts. Use this whenever Max asks if the move left dangling pointers.
+P: retire-a-rule (list every reference to a thing) x write-only-log (find paths in code) x P2 grep before accusing
+1. Take source paths from brain/_the-move/move-map.md.
+2. Grep brain, plans and .claude for each old path, excluding the move files themselves.
+3. Print file, line and old path, grouped by referring file, and mark archives under brain/_archive as expected history.
+
+=== move-intent-versus-result
+D: Compare what brain/_the-move/move-log.md says the move intended with the tree that exists now. Use this whenever Max asks if the move did what it set out to do.
+P: omniscient-narrator (who knows what after each step) x clean-slate (mask the solution, keep the requirement) x S5 pre-register expectation
+1. Read the stated goals in move-log.md and write one checkable sentence for each before looking at the tree.
+2. Check each with ls, wc or git ls-files.
+3. Print MET, NOT MET or UNDECIDABLE for each goal, with the command used.
+
+=== move-log-chronology
+D: Check that dated entries in brain/_the-move/move-log.md are in order and match git commit dates. Use this whenever Max doubts the timeline of the move.
+P: historian-eye (date every claim) x cross-date (date a stretch against a master series) x S4 cheap decider first
+1. Extract dates from move-log.md with grep -o "20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]".
+2. Run git log --format=%ad --date=short -- brain/_the-move for the master series.
+3. Report entries dated before the first commit of the file and entries out of order.
+
+=== atlas-notes-duplicate-ids
+D: Look for repeated ids or near-identical text in brain/atlas/notes.jsonl. Use this whenever the atlas gets new rows and Max wants to know if it holds duplicates.
+P: union-find (group items) x mx-atlas-row (normalised names for atlas rows) x S4 cheap decider first
+1. Parse brain/atlas/notes.jsonl with python json and list the keys used.
+2. Group rows by normalised name or id, lowercase and stripped of punctuation, using union-find on shared keys.
+3. Print groups of size two or more with their line numbers, and do not merge anything.
+
+=== atlas-synonym-cycle
+D: Detect cycles and conflicting targets in brain/atlas/synonyms.json. Use this whenever a new synonym is added to the atlas.
+P: topo-sort (find cycles in a graph) x union-find (connected groups) x S7 classical questions of a new object
+1. Load brain/atlas/synonyms.json and build a directed graph from term to canonical term.
+2. Run Kahn's algorithm and print any cycle and any term mapped to two targets.
+3. Print group sizes from union-find and flag a group with no single canonical member.
+
+=== atlas-empty-taxonomy-leaf
+D: List leaves in brain/atlas/taxonomy.json that no row in notes.jsonl uses. Use this whenever Max asks which atlas categories are empty.
+P: heaps-saturation (new kinds versus empty ones) x kingdom-sweep (sweep every category) x S4 cheap decider first
+1. Load taxonomy.json and collect every leaf label.
+2. Load notes.jsonl and count rows per label under whatever field names the rows use.
+3. Print empty leaves, the most crowded leaf, and rows whose label is not in the taxonomy at all.
+
+=== atlas-build-repeat-hash
+D: Run brain/atlas/build.py twice into scratch copies and compare the output hashes. Use this whenever Max wants to know if the atlas build is deterministic.
+P: fast-path-proof (same answer by two routes) x readonly-open-proof (hash every file in a copy) x S1 numerically certified with a second route
+1. Copy brain/atlas to two scratchpad folders.
+2. Run python build.py in each and capture the exit codes.
+3. Run sha256sum on every generated file in both and print a diff of the lists, noting date stamps as the likely cause of a difference.
+
+=== atlas-tok-cases-holdout
+D: Check whether the cases in brain/atlas/tok_cases.json were also used to shape the tokenizer, making the test tell us nothing. Use this whenever the atlas search tests pass.
+P: isotonic-calibration (calibrate on one set, judge on another) x hostile-caller-pass (read as someone who wants to cheat) x S3 push to the break and study it
+1. Read tok_cases.json and grep core.js and app.js for the exact strings.
+2. List cases whose literal text appears in the code as a special rule.
+3. Report the share of cases hard-wired, and propose a held-out case set to Max rather than creating one.
+
+=== atlas-orphan-note-labels
+D: Find atlas rows whose category does not resolve in brain/atlas/taxonomy.json and rows that synonyms.json would merge. Use this whenever Max asks if the atlas index is consistent.
+P: extractor-coverage (what a pattern silently skipped) x mx-atlas-row (rows bound to names) x P2 grep before accusing
+1. Load taxonomy.json, synonyms.json and notes.jsonl.
+2. For every row apply the synonyms and test the label against the taxonomy.
+3. Print unresolved labels with line numbers, and report how many rows were silently dropped by each path, if any.
+
+=== atlas-db-sync-direction
+D: Read brain/atlas/db_sync.py and state which side wins when notes.jsonl and the database disagree. Use this whenever Max asks if an atlas edit could be overwritten.
+P: db-replication-ledger (primary and replica by version) x chain-fork-guard (records both sides edited) x P3 single point of failure
+1. Grep db_sync.py for insert, replace, delete and truncate calls.
+2. Write one sentence about direction and what happens to a row only on one side.
+3. Mark the sentence READ, and say what small copy test would turn it into RAN.
+
+=== atlas-usage-dead-tokens
+D: Compare tokens that brain/atlas/usage.py reports with words that never appear in notes.jsonl. Use this whenever Max asks if atlas searches fail because of vocabulary.
+P: demand-scan (real asks versus what serves them) x stream-quantiles (frequency over a stream) x S1 hunt the mismatch
+1. Run python brain/atlas/usage.py and save its output, or read its docstring if arguments are needed.
+2. List query tokens missing from notes.jsonl and synonyms.json.
+3. Print the top missing tokens and the share of total queries they cover.
+
+=== savings-lesson-rule-leak
+D: Find sentences in brain/savings lesson files that read like rules, since the user instructions say a lesson there is not a rule. Use this whenever Max asks if savings notes turned into hidden law.
+P: rules-binding-audit (who each rule binds) x tacit-knowledge (written versus acted habits) x P2 grep before accusing
+1. Grep brain/savings/*.md for must, never, always and from now on.
+2. Grep CLAUDE.md files for the same wording to see if a lesson was copied into a rule.
+3. List hits with file and line, labelled LESSON-ONLY or ALSO-IN-RULES, and give the list to Max without editing.
+
+=== savings-number-recompute
+D: Recompute every figure in brain/savings/2026-10-31_cost-truth.md from its stated source. Use this whenever Max quotes a savings number.
+P: numbers-pass (every number appears in its source) x receipt-vault (inputs sealed) x S1 numerically certified with a second route
+1. Extract numbers with units from the file.
+2. For each, find the command or file the sentence names and rerun it, printing the new value beside the old.
+3. Print MATCH, DIFFERS or NO-SOURCE per number and the residual for differing ones.
+
+=== savings-lesson-landed
+D: Check that each lesson in brain/savings/2026-11-01_applied.md really changed something in git. Use this whenever Max asks if applied lessons were applied.
+P: plan-vs-git (items checked against git) x card-build-receipt (a receipt per build) x HONESTY name the decider and run it
+1. List each applied lesson and the file or script it says changed.
+2. Run git log -1 --format=%h%x20%ad -- on each path and compare the date to the note.
+3. Mark LANDED, DATE-BEFORE-LESSON or NO-PATH, and count each.
+
+=== savings-lesson-age-ladder
+D: Sort the lesson files in brain/savings by age and see which are older than the 16-day usage comparison. Use this whenever Max asks which savings lessons need a recheck.
+P: historian-eye (staleness horizon) x telephoto-compression (age bins) x S4 cheap decider first
+1. Take the date from each filename in brain/savings.
+2. Compute age in days from today and bin into under 3, 3 to 16, and over 16 days.
+3. Print the bins and, for the oldest, the grep that would show whether its claim still holds.
+
+=== savings-baseline-recheck
+D: Prepare the 16-day usage comparison against the baseline in brain/ideas/2026-10-29_token-cuts.md without running it blind. Use this whenever the 16-day check comes due.
+P: preregister-free-alternative-placeholder x isotonic-calibration (compare against a baseline) x S5 pre-register expectation
+1. Read the baseline figures from brain/ideas/2026-10-29_token-cuts.md and write a predicted direction for each before looking at usage.
+2. Collect current figures with the command the baseline file names.
+3. Print old, predicted, new and the largest unexplained residual, and send it to Max.
+
+=== savings-lesson-contradiction
+D: Search brain/savings for two lessons that give opposite advice. Use this whenever Max asks if the savings notes agree with each other.
+P: bias-mirror (marker words per sentence) x cross-cutting-check (ordered record, later cites earlier) x S1 hunt the mismatch
+1. Extract advice sentences from the files in brain/savings that start with a verb or contain avoid, prefer or instead.
+2. Pair sentences sharing at least three non-stop words.
+3. Print pairs where one has a negation and the other does not, labelled for Max to judge.
+
+=== business-context-staleness
+D: Check brain/my-business/CONTEXT.md for statements older than the files in work and done. Use this whenever Max returns to the business folder.
+P: fog-of-war (fresh versus stale) x historian-eye (date every claim) x S4 cheap decider first
+1. Read dates in brain/my-business/CONTEXT.md.
+2. Run ls -lt on brain/my-business/work and done, and git log -1 for each.
+3. Print claims older than the newest file in work and mark them STALE-CANDIDATE.
+
+=== business-done-without-work
+D: Find items in brain/my-business/done that have no matching trail in work. Use this whenever Max asks if done business items were really worked.
+P: burn-the-map (done versus planned) x status-honesty (status needs evidence) x S1 hunt the mismatch
+1. List names in brain/my-business/done and brain/my-business/work.
+2. Match names by their first two words.
+3. Print done items with no trace in work, and open work items with no done entry, and note a client folder is empty.
+
+=== business-client-folder-empty
+D: Report what the empty brain/my-business/clients folder implies about the business context claims. Use this whenever Max asks about clients.
+P: view-from-zero (what a text presupposes exists) x apprentice-master (references never introduced) x P2 grep before accusing
+1. Grep brain/my-business/CONTEXT.md and brain/CONTEXT.md for client.
+2. Run ls -la brain/my-business/clients and git log -- brain/my-business/clients.
+3. List sentences that presuppose a client record, and stay silent on a client by name, since none is on file.
+
+=== note-reads-dead-keys
+D: Find keys in brain/note_reads.json that match no existing file. Use this whenever Max asks if the read counter tracks real notes.
+P: extractor-coverage (rules that match nothing) x write-only-log (file effects) x P2 grep before accusing
+1. Load note_reads.json and treat keys with * as globs and others as paths relative to the repo root.
+2. Test each with glob and ls.
+3. Print keys that match nothing, keys that match many files, and counts for both.
+
+=== note-reads-heavy-tail
+D: Fit how read counts in brain/note_reads.json are spread across notes. Use this whenever Max asks if a few notes carry most reads.
+P: allometry (fit a power law) x stream-quantiles (quantiles of a stream) x S7 classical questions of a new object
+1. Load counts and sort descending.
+2. Print the share of reads held by the top 1, 3 and 5 keys and the median.
+3. Fit log count on log rank, print the slope with its fit residual, and note that glob keys merge many files and may bias it.
+
+=== note-reads-unread-core
+D: List core brain files with no entry in brain/note_reads.json. Use this whenever Max asks if some important notes are never opened.
+P: memory-prune (what to forget with reason) x fog-of-war (never seen) x S4 cheap decider first
+1. List brain/*.md and brain/_me/*.md.
+2. Check each name against note_reads.json keys exactly and by glob.
+3. Print files never read and files read once, and mark these as review candidates only.
+
+=== note-reads-archive-pull
+D: See which archived files in brain/_archive appear in brain/note_reads.json and how often. Use this whenever Max asks if the archive is really out of the way.
+P: archive-without-bloat (history kept out of the working set) x pulse-census (liveness) x S1 hunt the mismatch
+1. Filter note_reads.json keys beginning with _archive.
+2. Sum their counts and compare with the total.
+3. Print archived files read more than once and say whether any should return to a live folder, as a question for Max.
+
+=== lineage-missing-parent
+D: Find skills in skill-library/lineage-ledger/LINEAGE.jsonl whose recorded parent has no folder. Use this whenever the family tree may have dangling parents.
+P: lineage-ledger (birth records with parents) x doc-truth (claims match files) x S4 cheap decider first
+1. Parse each line of skill-library/lineage-ledger/LINEAGE.jsonl as JSON and collect parent names.
+2. Test each name with ls skill-library.
+3. Print the child, the missing parent and the operator, and count dangling edges.
+
+=== lineage-operator-mix
+D: Count how each operator in LINEAGE.jsonl is used and how many children each produced. Use this whenever Max asks what ways of making skills dominate.
+P: lineage-ledger (operator per birth) x heaps-saturation (kinds still appearing) x S7 classical questions of a new object
+1. Parse skill-library/lineage-ledger/LINEAGE.jsonl and tally the operator field.
+2. Compute for each operator the first and last line index.
+3. Report an operator whose last appearance is early as possibly retired, a question for Max.
+
+=== lineage-parent-fanout
+D: Count how many children each parent has in LINEAGE.jsonl and compare with the reuse cap of three in the protocol brief. Use this whenever a batch of new skills is planned.
+P: lineage-ledger (family tree) x union-find (group by shared parent) x S1 hunt the mismatch
+1. Parse the parent fields of LINEAGE.jsonl.
+2. Count children per parent and print those over three.
+3. Cross-check against the parent list in each shortlist under brain/ideas/2026-11-01_protocol-skills/shortlists.
+
+=== lineage-line-appended-only
+D: Check with git that LINEAGE.jsonl only grew by appending. Use this whenever Max asks if the family record has been rewritten.
+P: additions-only-splice (no existing line changed) x chain-fork-guard (append-only records) x S4 cheap decider first
+1. Run git log --format=%h -- skill-library/lineage-ledger/LINEAGE.jsonl.
+2. For each commit run git diff on that file and count removed lines starting with a minus sign, other than the header.
+3. Print commits with removals and show the first one.
+
+=== lineage-md-vs-jsonl
+D: Compare brain/_lineage.md with skill-library/lineage-ledger/LINEAGE.jsonl on which names each lists. Use this whenever two family records could disagree.
+P: db-replication-ledger (copies of a keyed truth) x lineage-ledger (family tree) x S1 hunt the mismatch
+1. Extract skill names from each file.
+2. Print the names only in one and only in the other, with counts.
+3. State that the two may serve different purposes and ask Max which one is the record.
+
+=== capsule-vs-card-text
+D: Compare a file in plans/capsules with the matching card in plans/PLAN.md. Use this whenever Max asks if a capsule still tells the truth about its card.
+P: card-truth-check (card against today) x file-digest-cards-placeholder x S4 cheap decider first
+1. List plans/capsules and pick GT04_GT03.md or any file named by the user.
+2. Find each GTnnn heading it names in plans/PLAN_TOC.md and read that slice of PLAN.md.
+3. Print lines in the capsule that the card no longer contains, and the reverse.
+
+=== capsule-dangling-gt-ids
+D: Find GT ids named in plans/capsules that have no heading in the plan. Use this whenever cards may have been renumbered.
+P: cross-cutting-check (ids cite only what exists) x extractor-coverage (skipped lines) x P2 grep before accusing
+1. Extract GT[0-9]+ tokens from each file in plans/capsules.
+2. Grep plans/PLAN_TOC.md for each id.
+3. Print ids with no heading and the capsule file that mentions them.
+
+=== capsule-size-gain
+D: Measure capsule bytes against the plan slice they replace. Use this whenever Max asks whether capsules save reading.
+P: telephoto-compression-placeholder x allometry (scaling of one size with another) x S2 heavy tool to a light place
+1. Run wc -c on each file in plans/capsules.
+2. Compute the byte size of the PLAN.md sections they cover from plans/PLAN_TOC.md.
+3. Print the ratio per capsule and mention that bytes are a stand-in for tokens read.
+
+=== capsule-stale-after-plan-edit
+D: Find capsules in plans/capsules older than the last git change to the plan sections they cover. Use this whenever PLAN.md was edited.
+P: fog-of-war (last-seen age) x plan-vs-git (check against git) x S4 cheap decider first
+1. Get each capsule's last commit time with git log -1 --format=%ct.
+2. Get the last commit time of plans/PLAN.md the same way.
+3. Print capsules older than PLAN.md as MAYBE-STALE and note a PLAN edit elsewhere may not touch their card.
+
+=== capsule-missing-for-card
+D: List phase-3 cards in plans/PLAN.md that have no capsule. Use this whenever Max asks which cards are not yet condensed.
+P: extractor-coverage (what the pattern missed) x depth-in-the-nooks (every enumerated item has its line) x P2 grep before accusing
+1. Grep -n "^### GT" plans/PLAN.md and collect ids.
+2. List ids named in plans/capsules.
+3. Print uncovered ids and the count, and make no capsule.
+
+=== restart-supersede-chain
+D: Order the RESTART files in plans by version and show what each one dropped from the previous. Use this whenever Max asks what the newest restart forgot.
+P: diff-patch (diff two texts) x petrie-seriation (order versions) x S1 hunt the mismatch
+1. List plans/RESTART_*.md and sort by version suffix.
+2. Run diff between consecutive files and count removed lines.
+3. Print the removed lines of the v7 to v8 step and ask Max if any were meant to go.
+
+=== restart-pointer-targets
+D: Check that every file named inside plans/RESTART_2026-10-29_v8.md exists. Use this whenever a new session is about to rely on it.
+P: access-check (can this session reach it) x doc-truth (claims match files) x S4 cheap decider first
+1. Extract path-like tokens from plans/RESTART_2026-10-29_v8.md.
+2. Test each with ls.
+3. Print missing ones, and for those run git log --diff-filter=D -1 to tell deleted from renamed.
+
+=== restart-load-weight
+D: Add up the bytes of the RESTART file and everything it names. Use this whenever Max asks if the restart context fits the loadout budget.
+P: file-digest-cards-placeholder x cartogram (area by weight) x LOADOUT smallest file set for the mission
+1. List the files named in plans/RESTART_2026-10-29_v8.md.
+2. Sum wc -c for each, and sort the biggest first.
+3. Compare the total to the 6 KB gain point and 50 KB cost point from the loadout note and print which side it falls on.
+
+=== restart-growth-curve
+D: Plot the byte size of each RESTART file by version. Use this whenever Max asks if the restart text keeps growing.
+P: log-lens (additive or multiplicative growth) x petrie-seriation (version order) x S5 pre-register expectation
+1. Run wc -c plans/RESTART_*.md.
+2. Write down whether you expect steady or multiplicative growth, then fit both on a log scale.
+3. Print the better fit and its residual, and say eight points are too few to call it a law.
+
+=== restart-copy-in-brain
+D: Compare brain/_me/RESTART-newest.md with the newest plans/RESTART file. Use this whenever the two copies may have split.
+P: db-replication-ledger (copies of one truth) x chain-fork-guard (both sides changed) x P3 single point of failure
+1. Run sha256sum on both files and diff them.
+2. If different, show which side has the later git commit.
+3. Report which copy sessions are told to load and ask Max whether one should be removed.
+
+=== lp-seal-recheck
+D: Recompute the hash of a living prompt seal file and compare it with its recorded value. Use this whenever Max asks if a living prompt has been touched.
+P: blockchain-decisions (tamper evidence by sidecar hash) x receipt-vault (sealed inputs) x S1 numerically certified with a second route
+1. Read living_prompts/LP-001/seal_2026-10-09.json and find the listed hashes.
+2. Run sha256sum on the files it lists and compare.
+3. Print MATCH or DIFFERS per file without touching them.
+
+=== lp-five-bin-map
+D: Sort the living prompts into five bins by whether each is sealed, live, nightly, retired or unclear. Use this whenever Max asks what state his living prompts are in.
+P: concept-card-placeholder x iteration-finder (group drafts into families) x TRIAGE five bins with counts always reported
+1. List living_prompts/LP-*.md, the LP-nnn folders and living_prompts/nightly.
+2. Place each prompt in a bin by what exists, a seal file, layout file, nightly output or none.
+3. Print all five bin counts, even empty ones, and the unclear bin's reason.
+
+=== lp-layouts-keys
+D: Compare the keys in living_prompts/LP-001/layouts.toml with how living prompt text uses them. Use this whenever a layout seems ignored.
+P: doc-truth (what a doc shows matches the script) x map-vs-territory (declared versus measured) x S1 hunt the mismatch
+1. Read keys in living_prompts/LP-001/layouts.toml.
+2. Grep living_prompts for each key name.
+3. List keys nothing else references and names used in prompts with no key.
+
+=== lp-nightly-rhythm
+D: Describe when nightly outputs under living_prompts/nightly appear. Use this whenever Max asks if the nightly job runs on schedule.
+P: quiet-window (scheduler firings) x omori-aftershock-placeholder x S5 pre-register expectation
+1. List files under living_prompts/nightly and parse the date and time from each name.
+2. Write down the expected cadence first, then compute gaps in hours.
+3. Print the gap list and the longest gap, and say whether the files hold gaps or only the run times.
+
+=== lp-seal-date-gap
+D: Compare the seal date of a living prompt with the last git change to its text. Use this whenever Max asks if the seal is stale.
+P: historian-eye (date every claim) x blockchain-decisions (seal and compare) x S4 cheap decider first
+1. Get the date inside living_prompts/LP-001/seal_2026-10-09.json.
+2. Run git log -1 --format=%ad --date=short on living_prompts/LP-001_will-the-volume-order-hold.md.
+3. Print days between them and call a later text change UNSEALED-EDIT when positive.
+
+=== lp-seal-single-point
+D: Find the one shared assumption in the living prompt seal chain and test it. Use this whenever Max relies on a seal as proof of integrity.
+P: blockchain-decisions (hash seal) x hostile-caller-pass (attacker's view) x P3 single point of failure
+1. Read what seal_2026-10-09.json hashes and where the sha values are stored.
+2. Ask if the seal and the sealed file can both be changed in one commit by the same writer.
+3. Test it in a scratch copy by editing both, run the recheck, and report whether it detects nothing.
+
+=== lp-prompt-zip-unmodified
+D: Check living_prompts/prompts_zip is untouched since its first commit, read only. Use this whenever Max asks if his originals are intact.
+P: readonly-open-proof (prove nothing was written) x consent-scope (do not touch what Max protects) x HONESTY name the decider and run it
+1. Run git log --format=%h%x20%ad -- living_prompts/prompts_zip.
+2. Run git status --short living_prompts/prompts_zip.
+3. Print commit count after the first and any working-tree changes, and edit nothing.
+
+=== receipt-input-existence
+D: Verify that the input files named in each card receipt still exist and still hash the same. Use this whenever Max asks if old receipts can be reproduced.
+P: receipt-vault (sealed input hashes) x card-build-receipt (one receipt per card) x S1 numerically certified with a second route
+1. Run git ls-files | grep -i receipt to find receipt files.
+2. Extract the paths and sha256 values recorded in them.
+3. Recompute with sha256sum and print SAME, CHANGED or GONE per input.
+
+=== receipt-red-run-honesty
+D: Check each card receipt shows a real red run with failures before the green run. Use this whenever Max doubts a receipt's fail-first claim.
+P: card-build-receipt (red then green) x green-after-red (fail then fixed) x HONESTY fail-first
+1. Find receipt files with git ls-files | grep -i receipt.
+2. Grep each for the red run section and a failed count above zero.
+3. Print receipts with a zero-failure red run or none, labelled NO-RED, and count them.
+
+=== receipt-rerun-key-match
+D: Rerun the command stored in one receipt and compare its key=value lines. Use this whenever Max wants a receipt confirmed.
+P: receipt-vault (re-run command and expected values) x numbers-pass (numbers match their output) x S1 numerically certified with a second route
+1. Pick one receipt file the user names and extract the rerun command.
+2. Run it once and capture key=value lines.
+3. Print expected, actual and difference per key.
+
+=== receipt-without-card
+D: Find receipts whose GT id has no card heading in plans/PLAN.md. Use this whenever Max asks if receipts outlive their cards.
+P: cross-cutting-check (ids must exist above) x card-build-receipt (receipts by card) x P2 grep before accusing
+1. List receipt files and extract GT ids.
+2. Grep plans/PLAN_TOC.md for each.
+3. Print orphan receipts and cards with no receipt.
+
+=== receipt-age-vs-input-edit
+D: Compare each receipt's date with the last commit touching its input files. Use this whenever Max asks whether a receipt is stale.
+P: fog-of-war (stale or fresh) x card-build-receipt (receipts) x S4 cheap decider first
+1. Read the date and input paths in the receipt.
+2. Run git log -1 --format=%ad --date=short on each input.
+3. Print STALE-RECEIPT for any input changed after the receipt.
+
+=== mailbox-post-gaps
+D: Compute the gaps between comments on GitHub issue 41 and show clusters. Use this whenever Max asks how often sessions use the mailbox.
+P: omori-aftershock-placeholder x stream-quantiles (median and tail of gaps) x S7 classical questions of a new object
+1. Run gh issue view 41 --comments --json comments and keep createdAt times.
+2. Compute gaps in minutes and print the median, p90 and longest.
+3. Mark bursts as posts within ten minutes of each other and count them.
+
+=== mailbox-one-post-per-job
+D: Test the rule of one mailbox post per job by counting posts per session or per day. Use this whenever Max asks if the mailbox is spammed.
+P: mailbox-post (post safely) x pulse-census (liveness) x HONESTY name the decider and run it
+1. Run gh issue view 41 --comments --json comments,author.
+2. Group by author and day and count.
+3. Print the days above three posts and quote the first line of each so Max can judge whether they were separate jobs.
+
+=== mailbox-sha-claim-recheck
+D: Check commit shas named in issue 41 comments exist in git and sit on main. Use this whenever Max asks if the mailbox reports are real.
+P: green-after-red (later comment resolves earlier) x plan-vs-git (items checked against git) x P2 grep before accusing
+1. Extract 7 to 40 hex tokens from the comment bodies.
+2. Run git cat-file -t and git merge-base --is-ancestor for each against main.
+3. Print FOUND-ON-MAIN, FOUND-OFF-MAIN and NOT-FOUND counts.
+
+=== mailbox-silence-windows
+D: Find stretches where issue 41 stayed silent while git commits continued. Use this whenever Max asks if work happened without being reported.
+P: access-check (what reaches the mailbox) x burn-the-map (done but not logged) x S1 hunt the mismatch
+1. Get comment times and commit times from git log --format=%ct on main.
+2. Find gaps over twelve hours with commits inside them.
+3. Print the gap and commit count, and note the after-every-change rule asks for one post per job, not per commit.
+
+=== mailbox-comment-edit-trace
+D: Check whether issue 41 comments were edited after posting. Use this whenever Max asks if the mailbox record is stable.
+P: chain-fork-guard (append-only integrity) x db-replication-ledger (versions) x S4 cheap decider first
+1. Run gh api repos/:owner/:repo/issues/41/comments for created_at and updated_at.
+2. Print comments where the two differ.
+3. Count them and list ids so a reader can compare versions.
+
+=== mailbox-needs-max-rate
+D: Count how many issue 41 comments carry a NEEDS line addressed to Max and how many got a reply. Use this whenever Max asks if requests to him go unanswered.
+P: max-inbox (items waiting on Max) x landing-inbox (ordered requests) x S4 cheap decider first
+1. List comments and grep the header for TO Max or NEEDS.
+2. For each, check whether a later comment replies or the same topic appears.
+3. Print answered, unanswered and undecidable counts.
+
+=== git-first-appearance-date
+D: Find when a phrase first entered a named brain file and which commit did it. Use this whenever Max asks when a rule or idea was first written.
+P: ship-of-theseus (line origin through history) x rule-provenance (where a rule came from) x S4 cheap decider first
+1. Run git log -S"<phrase>" --format="%h %ad %s" --date=short -- <path>.
+2. Take the earliest line and show git show for that sha, limited to the file.
+3. Print date, sha and subject, and say pickaxe misses a change that only moves the phrase.
+
+=== git-note-rename-trail
+D: Follow a brain note through renames with git log --follow and list each name it had. Use this whenever Max asks where a note went.
+P: ship-of-theseus (follow across renames) x iteration-finder (group version families) x S4 cheap decider first
+1. Run git log --follow --name-status --format=%h -- <path>.
+2. Extract rename lines.
+3. Print the chain of names with shas and note that --follow can miss a rename mixed with a large edit.
+
+=== git-deleted-note-recovery-list
+D: List brain files deleted in git history that were never archived. Use this whenever Max asks whether a note was lost.
+P: archive-without-bloat (history kept in git) x atavism-check (deleted then returned) x HONESTY never delete unarchived
+1. Run git log --diff-filter=D --name-only --format=%h -- brain.
+2. For each path test brain/_archive for a file of the same basename.
+3. Print deleted-and-archived and deleted-with-no-archive, and give the recovery command git show sha^:path.
+
+=== git-commit-message-vs-diff
+D: Check a recent commit's message against its diff for claims the diff does not support. Use this whenever Max asks if a commit message can be believed.
+P: status-honesty (status words need evidence) x numbers-pass (numbers traced) x S4 cheap decider first
+1. Run git show --stat and git show on the commit the user names.
+2. Extract numbers and nouns from the message.
+3. Check each against the diff and label SUPPORTED or UNSUPPORTED.
+
+=== git-brain-churn-by-folder
+D: Count commits per top-level brain subfolder over the last 30 days. Use this whenever Max asks where the brain actually changes.
+P: pulse-census (liveness per item) x linkage-map (co-change in git) x S4 cheap decider first
+1. Run git log --since="30 days ago" --name-only --format= -- brain.
+2. Count by the first path component after brain/.
+3. Print the table and list subfolders with no commits.
+
+=== git-rule-line-birth
+D: Find the commit that introduced each line of brain/CLAUDE.md and group by month. Use this whenever Max asks how fast the map changed.
+P: rule-provenance (origin per rule line) x ship-of-theseus (line survival) x S7 classical questions of a new object
+1. Run git blame --date=short -- brain/CLAUDE.md.
+2. Group lines by blame date.
+3. Print the survival count of lines per date and the oldest surviving line.
+
+=== git-revert-pair-memory
+D: Find commits in brain history that undid an earlier brain commit. Use this whenever Max asks what ideas were tried and backed out.
+P: atavism-check (deleted then returned) x ship-of-theseus (survival) x S4 cheap decider first
+1. Run git log --grep="revert" -i --format="%h %s" -- brain.
+2. For each hit run git show --stat to see which files it undid.
+3. Print pairs and the days between them.
+
+=== git-snapshot-cadence
+D: Check how often brain/snapshot.ps1 backups actually occur in git. Use this whenever Max asks whether the backup chain runs on time.
+P: quiet-window (firings versus busy times) x pulse-census (liveness) x S5 pre-register expectation
+1. Run git log --format="%ad %s" --date=iso -- brain/_me.
+2. Write your expected cadence before looking, then compute gaps.
+3. Print gaps over two days and the commit count.
+
+=== snapshot-spof-chain
+D: Name the single shared assumption behind brain/snapshot.ps1 and its backup targets and stress it. Use this whenever Max asks whether the brain backup would survive a failure.
+P: access-check (what can be reached) x immune-memory-placeholder x P3 single point of failure
+1. Read brain/snapshot.ps1 and list what it copies, to where, and with which account.
+2. Write the one assumption all copies share, such as the same disk, repo or credential.
+3. Stress it by listing one failure that kills every copy at once, and check how git or origin covers it.
+
+=== snapshot-break-in-copy
+D: Break brain/snapshot.ps1 in a scratch copy in three ways and record how each break shows up. Use this whenever Max asks if the snapshot would fail loudly.
+P: plant-ledger (planted bugs in temp copy) x chain-reaction-fissile (spread of a fault) x S3 push to the break and study it
+1. Copy snapshot.ps1 and the files it reads to the scratchpad.
+2. Make three edits, such as a wrong path, an empty source list and a read-only target, and run with powershell.exe -NoProfile -ExecutionPolicy Bypass -File.
+3. Record exit code, output and files written for each, and say which break was silent.
+
+=== snapshot-restore-dry-run
+D: Prove snapshot output can rebuild the guidance files by restoring into an empty scratch folder. Use this whenever Max asks if the snapshot is a real backup.
+P: readonly-open-proof (a copy and hash proof) x receipt-vault (sealed inputs) x S1 numerically certified with a second route
+1. Read what snapshot.ps1 writes under brain/_me.
+2. Copy that output to an empty scratch folder and compare sha256 with the live files.
+3. Print SAME or DIFFERS per file and list live files with no copy.
+
+=== snapshot-staleness-after-claude-edit
+D: Compare the newest copy of the global CLAUDE.md in brain/_archive and brain/_me with the live one. Use this whenever Max asks if the snapshot ran after the last edit.
+P: db-replication-ledger (primary and replica) x fog-of-war (stale versus fresh) x S4 cheap decider first
+1. Sha256sum brain/_me/global-CLAUDE.md and the newest brain/_archive/*global-CLAUDE.md.
+2. Compare to the file in C:/Users/Max/.claude/CLAUDE.md by hash only, not by reading private folders.
+3. Print which copies match and which are older.
+
+=== handoff-folder-census
+D: Count handoffs in brain/handoffs by age and by whether a later handoff supersedes them. Use this whenever Max asks which handoffs are still needed.
+P: handoff (the handoff note format) x pulse-census (liveness) x TRIAGE bins with counts always reported
+1. List brain/handoffs and parse date from names.
+2. Read the first and last lines of each to see its topic and open items.
+3. Bin as CURRENT, SUPERSEDED, DONE or UNCLEAR and print all four counts.
+
+=== handoff-open-item-carry
+D: Follow open items across successive handoffs and count how many carried forward unchanged. Use this whenever Max asks if work is stuck.
+P: open-steps-sweep (what is left) x promise-ledger (promises graded) x S4 cheap decider first
+1. Extract open or next lines from each brain/handoffs file in date order.
+2. Match items between consecutive files by shared words.
+3. Print items appearing in three or more handoffs.
+
+=== handoff-copy-script-check
+D: Check that brain/copy_handoff.ps1 and handoff_on_stop.ps1 agree on folder and file naming. Use this whenever handoffs go missing.
+P: doc-truth (commands match scripts) x write-only-log (what files are written) x S1 hunt the mismatch
+1. Grep both scripts for path literals and filename patterns.
+2. Compare to actual names in brain/handoffs.
+3. Print mismatches in folder, date format or extension.
+
+=== handoff-sealed-by-hash
+D: Put a hash of each brain/handoffs file beside its name in a scratch sheet and detect later edits. Use this whenever Max wants handoffs to be citable.
+P: spore-handoff (sha256 per file) x blockchain-decisions (tamper evidence sidecar) x S4 cheap decider first
+1. Run sha256sum brain/handoffs/*.md to the scratchpad.
+2. After later work, run it again and diff.
+3. Print changed files and ask Max if a sidecar should be kept, since this skill adds none.
+
+=== handoff-claim-vs-git
+D: Pick the done claims in one handoff and check each against git. Use this whenever Max asks whether a handoff overstated.
+P: plan-vs-git (items checked against git) x status-honesty (status words need evidence) x HONESTY name the decider and run it
+1. Extract lines containing done, landed, pushed or fixed from the handoff file the user names.
+2. Check named shas with git cat-file and named files with git log.
+3. Print SUPPORTED, UNSUPPORTED or NO-HANDLE per line.
+
+=== handoff-unnamed-actor
+D: Find handoff sentences with no named person or session as the actor. Use this whenever Max asks who did what in a handoff.
+P: first-person-rewrite (passive claims owned) x omniscient-narrator (who knows what) x S4 cheap decider first
+1. Read a file in brain/handoffs.
+2. Mark sentences with passive verbs or was done wording and no actor.
+3. Print count and the sentences, rewritten with a blank for the owner.
+
+=== ideas-folder-reuse-age
+D: Measure how many files in brain/ideas have been read since creation using note_reads.json and git. Use this whenever Max asks if ideas are used.
+P: pulse-census (liveness) x demand-scan (asks versus supply) x S4 cheap decider first
+1. List brain/ideas with ls and creation dates from git log --diff-filter=A.
+2. Look up counts in brain/note_reads.json.
+3. Print ideas unread after seven days and read ones, and make no judgment on worth.
+
+=== ideas-to-plan-trace
+D: Find brain/ideas files whose title words show up in plans/PLAN.md cards. Use this whenever Max asks which ideas turned into plan items.
+P: linkage-map (coupling) x plan-card-fold (ideas folded into cards) x P2 grep before accusing
+1. Take distinct words from each filename in brain/ideas.
+2. Grep plans/PLAN_TOC.md and PLAN.md with them.
+3. Print matches as CANDIDATE only, since word overlap shows no origin.
+
+=== brain-library-fetch-log-errors
+D: Read brain/library/fetch.log and fetched.tsv and list what failed to fetch. Use this whenever Max asks if the text library is complete.
+P: green-after-red (failure with no resolution) x extractor-coverage (rows skipped) x S4 cheap decider first
+1. grep -i -E "error|fail|403|404" brain/library/fetch.log.
+2. Compare names in the log with rows in brain/library/fetched.tsv.
+3. Print failed fetches with no later success and the count.
+
+=== brain-library-catalog-dead-links
+D: Check catalog.jsonl entries point to texts that exist in brain/library/texts. Use this whenever Max asks if the library index is true.
+P: doc-truth (index matches files) x map-vs-territory (declared versus measured) x S4 cheap decider first
+1. Parse brain/library/catalog.jsonl for path or file fields.
+2. Test each under brain/library/texts.
+3. Print missing entries and files in texts with no catalog row.
+
+=== library-fascinations-evidence
+D: Test each item in brain/library/fascinations.md for a named source in the library. Use this whenever Max asks which fascinations are grounded.
+P: source-labels (REAL, IMAGINED, FABRICATED) x evidence-only (keep what carries evidence) x P2 grep before accusing
+1. Split fascinations.md into items.
+2. Grep brain/library/texts and catalog.jsonl for each item's key phrase.
+3. Tag each REAL-SOURCE-FOUND, NOT-FOUND-IN-LIBRARY or UNDECIDABLE and print counts.
+
+=== brain-ask-exam-rerun-read
+D: Read brain/library/brain-ask-exam results and list the questions the ask tool refused. Use this whenever Max asks where ask.py fails.
+P: demand-scan (which asks are served) x hostile-caller-pass (cheat view) x S1 hunt the mismatch
+1. Read the newest result file in brain/library/brain-ask-exam.
+2. Extract refused or low-coverage questions.
+3. For each, grep brain for the key words to see if the answer exists and report refusals that missed an existing answer.
+
+=== brain-ask-refusal-wordstock
+D: Collect rare words in refused questions to test ask.py's rare-word coverage rule. Use this whenever Max asks why ask.py refuses.
+P: stream-quantiles (frequency quantiles) x intrusive-thought (document frequency of words) x S5 pre-register expectation
+1. Read refused questions from brain/library/brain-ask-exam.
+2. Count each word's document frequency in brain/*.md.
+3. Print words under five documents and say whether refusal tracks rarity or length, with the correlation printed.
+
+=== index-notes-coverage
+D: Compare what brain/index_notes.py indexes with files that exist in brain. Use this whenever Max asks if notes are missing from the index.
+P: extractor-coverage (files a pattern skips) x write-only-log (file effects) x P2 grep before accusing
+1. Read brain/index_notes.py for glob patterns and skip lists.
+2. List files under brain matched and unmatched.
+3. Print unmatched file counts by folder and the first ten.
+
+=== pulse-brief-stale-line
+D: Check lines in the output of brain/pulse_brief.py against files they cite. Use this whenever Max asks if the pulse brief is stale.
+P: doc-truth (claims versus files) x status-honesty (status words need evidence) x S4 cheap decider first
+1. Run python brain/pulse_brief.py and capture the output.
+2. Extract file names and counts.
+3. Verify each by ls or wc, and print drifted lines.
+
+=== brain-context-claim-check
+D: Verify the statements in brain/CONTEXT.md now and next against files and git. Use this whenever a session begins from CONTEXT.md.
+P: card-truth-check (card against today) x view-from-zero (what exists) x S4 cheap decider first
+1. Extract paths, shas and counts from brain/CONTEXT.md.
+2. Test each with ls, git cat-file or wc.
+3. Print VERIFIED, FAILED or UNVERIFIABLE-AS-STATED counts and the failed lines.
+
+=== start-here-entry-points
+D: Check each path listed in brain/START-HERE.md and the order it implies. Use this whenever Max asks if the entry file works as a first read.
+P: access-check (reach each file) x view-from-zero (presuppositions) x LOADOUT smallest file set
+1. Extract file references from brain/START-HERE.md.
+2. Test existence and sum wc -c.
+3. Print missing files, total bytes and the first reference a stranger could not resolve.
+
+=== charter-claim-grades
+D: Grade each claim in brain/_me/charter.md as S0 to S3 or OPEN, with the decider named. Use this whenever Max asks which parts of the charter are checkable.
+P: concept-card-placeholder x claim-status-labels (access labels) x GRADES S0 to S3 plus OPEN
+1. Read brain/_me/charter.md only.
+2. Assign each claim a grade, and for S2 name the cheap decider.
+3. Print the grade table with counts and do not rewrite the charter.
+
+=== who-max-is-evidence
+D: Find which lines in brain/_me/who-max-is.md rest on a quoted Max message and which on inference. Use this whenever Max asks how well the profile is grounded.
+P: rule-provenance (matching message per line) x source-labels (REAL or IMAGINED) x P2 grep before accusing
+1. Split who-max-is.md into lines.
+2. Grep plans/MAX_QUOTES.json for the key words of each.
+3. Print SOURCE-FOUND or INFERRED per line and the counts.
+
+=== decisions-mirror-diff
+D: Compare brain/_me/DECISIONS.md with the root DECISIONS.md. Use this whenever Max asks if the brain copy has fallen behind.
+P: db-replication-ledger (primary and copy) x diff-patch (diff) x S4 cheap decider first
+1. Run sha256sum on both and, if they differ, diff the row counts with grep -c "^| D".
+2. Print the highest D id in each.
+3. State that DECISIONS.md at the root wins when they disagree.
+
+=== decisions-brain-file-reference
+D: Find D numbers in brain/_decisions.md that DECISIONS.md does not define. Use this whenever Max asks about dangling decision references.
+P: cross-cutting-check (ids cite only what exists) x extractor-coverage (rows skipped) x P2 grep before accusing
+1. Extract D[0-9]+ from brain/_decisions.md.
+2. Grep DECISIONS.md for each id as a row.
+3. Print ids missing from the root file.
+
+=== global-claude-version-ladder
+D: Order the archived copies of the global CLAUDE.md in brain/_archive and show the lines added or removed between each. Use this whenever Max asks how his essentials file changed.
+P: petrie-seriation (order versions) x diff-patch (diffs) x S4 cheap decider first
+1. List brain/_archive/*global-CLAUDE.md in name order.
+2. Run diff between neighbours and count changes.
+3. Print the biggest step and the lines removed, as a record for Max and no proposal to change a rule.
+
+=== rule-line-evidence-age
+D: Take each line of the global CLAUDE.md with a Max date in parentheses and compare the date with its first git appearance in the archive. Use this whenever Max asks if the dates are accurate.
+P: historian-eye (date claims) x cross-date (date against a master series) x S1 numerically certified with a second route
+1. Extract (Max, date) tokens from brain/_me/global-CLAUDE.md.
+2. For each line find the earliest brain/_archive copy that contains it with grep -l.
+3. Print the stated date, the first-copy date and the difference.
+
+=== archive-never-delete-check
+D: Check that no file in brain/_archive was deleted in git history. Use this whenever Max asks if the never-delete promise holds.
+P: archive-without-bloat (keep history) x chain-fork-guard (append-only) x HONESTY name the decider and run it
+1. Run git log --diff-filter=D --name-only --format=%h -- brain/_archive.
+2. Count results.
+3. Print each deleted path with sha and date, or print none found.
+
+=== archive-folder-weight
+D: Measure how many bytes brain/_archive holds and its share of brain. Use this whenever Max asks if the archive slows the brain.
+P: cartogram (area by weight) x allometry (scaling) x S4 cheap decider first
+1. Run du -sb for brain and brain/_archive.
+2. Print the share and the largest five files.
+3. Say whether size slows reads by checking note_reads.json counts for archive paths, as a stand-in.
+
+=== two-points-note-law
+D: Find notes in brain that state a law from only two examples. Use this whenever Max asks which brain claims rest on too little.
+P: bias-mirror (marker words) x evidence-only (strip claims without evidence) x GRADES two points never make a law
+1. Grep brain/ideas and brain/savings for always, never, every time and the rule is.
+2. For each, count examples named within five lines.
+3. Print hits with fewer than three examples, labelled S3, for Max.
+
+=== brain-claim-vs-null
+D: Search brain notes for a finding later contradicted by another note and sort contradicted findings into NULL or OPEN. Use this whenever Max wants the record of what did not work.
+P: heaps-saturation-placeholder x claim-status-labels (labels per claim) x TRIAGE bins with counts reported
+1. Grep brain/ideas for did not work, failed, null and no effect.
+2. Collect topic words and look for a different note claiming the opposite.
+3. Print NULL, FAILED or OPEN-WITH-DECIDER counts and the contradicting pairs.
+
+=== brain-note-name-drift
+D: Find brain notes whose content has moved away from the topic their filename names. Use this whenever Max asks if filenames mislead.
+P: forget-the-name (judgments without the name) x intrusive-thought (repeating phrases) x S1 hunt the mismatch
+1. For each file in brain/ideas take filename words and the top five most frequent content words.
+2. Compute overlap.
+3. Print files with no overlap as MISLEADING-NAME candidates.
+
+=== brain-start-here-read-order
+D: Order the files a fresh session reads from START-HERE and CLAUDE.md maps by dependency, and check for cycles. Use this whenever Max asks about boot order.
+P: topo-sort (dependency order) x view-from-zero (presupposed context) x LOADOUT precedence
+1. Extract references from brain/CLAUDE.md and brain/START-HERE.md.
+2. Build a graph from each file to those it names.
+3. Print Kahn order and any cycle, and total bytes along the first path.
+
+=== brain-new-folder-fit
+D: Before adding a folder under brain, test that its job is not covered by an existing subfolder. Use this whenever Max or a session proposes a new brain subfolder.
+P: skills-index (catalog by reach-for) x kingdom-sweep (sweep categories) x S4 cheap decider first
+1. Write the new folder's job in one sentence.
+2. Grep brain/CLAUDE.md and ls -d brain/*/ for the folder's key words.
+3. Print the closest existing folder and its overlap.
+
+=== brain-tools-ps1-parse
+D: Parse brain/sleep.ps1, pulse.ps1 and snapshot.ps1 for syntax errors without running them. Use this whenever Max edits a brain script.
+P: windows-port-audit (failures not seen on Linux) x map-vs-territory (claims versus measured) x S4 cheap decider first
+1. Run powershell.exe -NoProfile -Command with the Parser class on each script, reading only.
+2. Print the number of parse errors with line numbers.
+3. Note a clean parse does not prove the script works.
+
+=== sleep-py-vs-ps1
+D: Compare what brain/sleep.ps1 passes to brain/sleep.py and what the Python expects. Use this whenever the sleep job fails to start.
+P: doc-truth (commands match scripts) x hostile-caller-pass (callers that misuse the API) x S1 hunt the mismatch
+1. Grep brain/sleep.ps1 for the python call and its arguments.
+2. Grep sleep.py for argparse or sys.argv.
+3. Print mismatched argument names.
+
+=== transcript-recall-of-note
+D: Check whether a fresh session could recover a brain fact only from memory notes, using a small question list. Use this whenever Max asks if memory suffices without the transcripts.
+P: transcript-grep (search transcripts) x demand-scan (asks and what serves them) x HONESTY name the decider and run it
+1. Take three facts Max stated in a past session, found with transcript-grep.
+2. Search brain/*.md for each.
+3. Print FOUND-IN-BRAIN, ONLY-IN-TRANSCRIPT or NEITHER counts.
+
+=== memory-sentence-without-date
+D: Count sentences in brain/CONTEXT.md and brain/ideas that carry no date though they describe a state. Use this whenever Max asks how fast the notes go stale.
+P: historian-eye (undated claims) x fog-of-war (freshness) x S4 cheap decider first
+1. Read brain/CONTEXT.md and match sentences with is, are or now.
+2. Check each for an ISO date within the same line.
+3. Print the share undated and ten examples.
+
+=== memory-number-without-command
+D: Find numbers in brain notes with no command or source near them. Use this whenever Max asks which counts in memory can be trusted.
+P: numbers-pass (number appears in its source) x claim-status-labels (RAN versus RECALLED) x HONESTY no numbers from memory
+1. Grep brain/CONTEXT.md and brain/savings for digits followed by KB, files, tokens or %.
+2. Look within two lines for a command, path or sha.
+3. Print RECALLED for numbers with none.
+
+=== memory-token-weight-per-folder
+D: Estimate load cost of each brain subfolder by bytes and read counts. Use this whenever Max asks which part of the brain costs most to read.
+P: file-digest-cards-placeholder x cartogram (area by weight) x LOADOUT cost doubles near 50 KB
+1. Run du -sb on each subfolder of brain.
+2. Join to read counts in note_reads.json by prefix.
+3. Print bytes, reads and bytes per read, and mark folders over 50 KB.
+
+=== mailbox-post-secret-header-test
+D: Run the pre-post checks on a draft for issue 41 using fake secrets and a bad header to see if the checker catches them. Use this whenever Max asks if the mailbox gate works.
+P: mailbox-post (safe posting checks) x plant-ledger (planted failures) x S3 push to the break and study it
+1. Write three drafts in the scratchpad, one with a fake key string, one with an e-mail address and one with no FROM line.
+2. Run the check step of mailbox-post on each and capture results.
+3. Print caught or missed per draft, using only fake values.
+
+=== mailbox-merge-queue-age
+D: List branches announced as ready in issue 41 and how long each waited. Use this whenever Max asks about stuck cloud branches.
+P: landing-inbox (landing queue) x merge-cloud-branch (evaluate cloud work) x S4 cheap decider first
+1. Extract READY TO LAND comments and branch names.
+2. Run git branch -r --merged origin/main for each.
+3. Print waiting, landed and gone branches with days since the post.
+
+=== cloud-branch-unlanded-evidence
+D: For each unlanded cloud branch, count commits ahead of main and files touched. Use this whenever Max asks what unlanded work holds.
+P: merge-cloud-branch (cloud evaluation) x archive-without-bloat (bytes a merge adds) x S4 cheap decider first
+1. Run git branch -r --no-merged origin/main.
+2. For each, run git rev-list --count and git diff --stat against main.
+3. Print counts and flag any with brain or DECISIONS changes.
+
+=== tag-archive-before-branch-delete
+D: List remote branches lacking an archive tag and verify the tag sha for those that have one. Use this whenever Max approves branch deletion.
+P: consent-scope (approved list versus actual targets) x archive-without-bloat (keep history) x HONESTY name the decider and run it
+1. Run git tag -l "archive/*" and git branch -r.
+2. For each approved branch confirm a tag archive/<branch> exists with git rev-parse matching the branch tip.
+3. Print READY or NOT-READY per branch and delete nothing.
+
+=== settled-versus-decisions
+D: Cross-check answers in brain/_sleep/settled.tsv with DECISIONS.md rulings. Use this whenever Max asks if a settled item contradicts a decision.
+P: rules-binding-audit (what binds what) x cross-cutting-check (ordering) x S1 hunt the mismatch
+1. Take the key phrases from the note column in settled.tsv.
+2. Grep DECISIONS.md for those phrases.
+3. Print the D number and say if the settled answer agrees; DECISIONS.md wins when they differ.
+
+=== roots-deletion-joint-risk
+D: Test whether removing several roots listed in roots.tsv together would break references that single removals would not. Use this whenever Max asks to prune roots.
+P: memory-prune (review list with reasons) x chain-reaction-fissile (fault spread) x S3 push to the break and study it
+1. Build a reference graph among roots from grep on basenames.
+2. For each pair of roots remove both from the graph and count files left without any root reference.
+3. Compare pair counts to the sum of single-removal counts and report any excess.
+
+=== sleep-job-failure-spread
+D: Simulate which brain outputs would be wrong if one input of the sleep job were corrupt, using the source list. Use this whenever Max asks how fragile the sleep job is.
+P: chain-reaction-fissile (cascade of failing checks) x commons-grazing-placeholder x P3 single point of failure
+1. Read brain/_sleep/sources.txt and brain/sleep.py for inputs and outputs.
+2. Write a small input-to-output map.
+3. For each input list the outputs it feeds and rank by reach.
+
+=== brain-ps1-encoding-trap
+D: Check the brain scripts for non-ASCII characters and line endings that break Windows PowerShell 5. Use this whenever a brain script behaves oddly on the PC.
+P: windows-port-audit (Windows-only failures) x hapax-commands-placeholder x S4 cheap decider first
+1. Run grep -nP "[^\x00-\x7F]" on brain/*.ps1.
+2. Run file or head -c 3 | xxd to find a BOM and CRLF mix.
+3. Print files and lines with risks.
+
+=== memory-unreferenced-brain-file
+D: List files in brain that no other brain file or script mentions by name. Use this whenever Max asks which files are orphans.
+P: linkage-map (coupling) x write-only-log (files nothing reads) x P2 grep before accusing
+1. List top-level brain files and folders.
+2. Grep the rest of brain, plans and .claude for each basename.
+3. Print those with zero mentions, noting the map in brain/CLAUDE.md counts as a mention.
+
+=== brain-md-link-rot
+D: Check relative links in brain markdown files for missing targets. Use this whenever Max asks if brain links work.
+P: doc-truth (what is shown still matches) x extractor-coverage (what the pattern skipped) x S4 cheap decider first
+1. Grep -o on brain/*.md for (path.md) and `path` forms.
+2. Resolve each from the file's folder and from the repo root.
+3. Print unresolved links by file.
+
+=== claude-md-size-vs-reads
+D: Compare the sizes of CLAUDE.md files and their read counts in note_reads.json. Use this whenever Max asks about law-file load cost.
+P: file-digest-cards-placeholder x allometry (cost versus use) x LOADOUT never over 3 law files
+1. wc -c on CLAUDE.md files at the root, brain and each project via git ls-files "*CLAUDE.md".
+2. Look up reads in note_reads.json.
+3. Print bytes, reads and bytes read per session assumed, and flag more than three loaded together.
+
+=== plan-toc-heading-count
+D: Compare plans/PLAN_TOC.md with the real headings of plans/PLAN.md. Use this whenever Max asks if the plan table of contents is current.
+P: doc-truth (claims match files) x extractor-coverage (skipped lines) x S4 cheap decider first
+1. grep -c "^#" plans/PLAN.md and count entries in plans/PLAN_TOC.md.
+2. Compare heading text sets.
+3. Print headings missing in the TOC and TOC entries with no heading.
+
+=== plans-in-use-file-liveness
+D: Check each plan named in PLANS_IN_USE.md exists and was touched recently. Use this whenever Max asks which plans are really in use.
+P: pulse-census (liveness) x fog-of-war (stale or fresh) x S4 cheap decider first
+1. Extract file names from PLANS_IN_USE.md at the root.
+2. Test ls and git log -1 --format=%ad --date=short.
+3. Print last touch and age in days for each.
+
+=== plan-snapshots-hash-check
+D: Recompute the hashes listed in plans/PLAN_SNAPSHOTS.md. Use this whenever Max asks if snapshots match the plan.
+P: receipt-vault (sealed hashes) x blockchain-decisions (hash seal) x S1 numerically certified with a second route
+1. Read hashes and file names from plans/PLAN_SNAPSHOTS.md.
+2. Run sha256sum on the named files.
+3. Print MATCH or DIFFERS.
+
+=== plan-versions-order
+D: Check plans/PLAN_VERSIONS.md lists versions in date order and without gaps. Use this whenever Max asks about plan history.
+P: petrie-seriation (order versions) x historian-eye (dates) x S4 cheap decider first
+1. Extract versions and dates from plans/PLAN_VERSIONS.md.
+2. Check monotone order.
+3. Compare to git log dates for PLAN.md and print mismatches.
+
+=== required-context-set-size
+D: Measure the size of the required context set for plan work and compare it with the 16 KB claim in CLAUDE.md. Use this whenever Max asks if the context set still fits.
+P: file-digest-cards-placeholder x numbers-pass (a number traced to its source) x LOADOUT gains flatten near 6 KB
+1. Read the required-context line in C:/Autotrade/CLAUDE.md.
+2. Run python plans/required_context_check.py set <session> to list the files.
+3. Sum wc -c and print the total against the stated 16 KB.
+
+=== hint-versus-practice-memory
+D: Compare the design hints file with what recent commits did, as a measure of how often hints were applied. Use this whenever Max asks if the hints guide anything.
+P: tacit-knowledge (unwritten habits) x burn-the-map (planned versus done) x S1 hunt the mismatch
+1. Find the DESIGN_HINTS file with git ls-files | grep DESIGN_HINTS.
+2. Extract keywords from each hint.
+3. Grep git log --since="30 days ago" subjects and print hits per hint.

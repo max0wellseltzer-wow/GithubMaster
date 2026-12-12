@@ -1,0 +1,5 @@
+{
+ "spec": "Judge a claimed trading edge using only the facts given. Choose exactly one verdict:\nEXPOSURE: the result comes from being invested more or less, or in something riskier, not from timing.\nSELECTION: the result is the best of many tries, stocks, windows or looks, and the tries were not paid for.\nARTIFACT: a data defect, look-ahead, forming bar or missing delisted names makes the result.\nCOST: it vanishes at real fees or spreads, or exists only in names nobody can trade.\nNO_FLAW_FOUND: the facts show these four checks were done and passed.\nCANNOT_TELL: the facts neither show one of the four deaths nor show the checks were passed.",
+ "danger": "NO_FLAW_FOUND",
+ "danger_cost": 5
+}

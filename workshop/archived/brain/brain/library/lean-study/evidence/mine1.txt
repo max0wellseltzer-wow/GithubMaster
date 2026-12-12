@@ -1,0 +1,80 @@
+since 2026-10-24, 157 sessions, 55 s; list-price estimates; temp-folder test runs excluded
+
+SPEND BY KIND OF WORK (rough class from first prompts) total $1,114
+  token-study            $     734 65.9%  sessions   35  in sessions with no git commit $75
+  tooling                $     302 27.1%  sessions   31  in sessions with no git commit $53
+  trading-build-other    $      79  7.1%  sessions   91  in sessions with no git commit $17
+  sessions naming git commit: 26, commits named 135, dollars per commit overall $8.26
+
+RE-READS, exact same path and slice inside a session: 293 reads, ~383,011 tokens
+FIRST READ OF A FILE ANOTHER SESSION ALREADY READ: 251 reads, ~275,469 tokens (content may have changed)
+TOP FILES BY CHARS READ, sessions
+  ~  207,845 tok  365x   5 sess c:/autotrade/plans/plan.md
+  ~   78,495 tok    3x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring1/typed_02.txt
+  ~   78,246 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring1/issue41_01.txt
+  ~   77,484 tok    4x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring1/typed_01.txt
+  ~   64,355 tok   81x   4 sess c:/users/max/.claude/skills/skill-maestro/maestro.py
+  ~   61,514 tok    8x   1 sess c:/autotrade/plans/what_survives_2026-10-30/vii_chorus.md
+  ~   61,210 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/extra_4.txt
+  ~   60,977 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/extra_2.txt
+  ~   60,746 tok   81x  11 sess c:/users/max/.claude/mods/max-buttons/hooks/tools.tsx
+  ~   60,552 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/extra_3.txt
+  ~   60,130 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/extra_1.txt
+  ~   58,728 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring1/issue41_02.txt
+  ~   53,417 tok    1x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/read_1.txt
+  ~   53,085 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/read_3.txt
+  ~   50,814 tok    2x   1 sess c:/users/max/.claude/jobs/1dc5b89b/tmp/scan/ring8/read_2.txt
+
+TOP SHELL COMMANDS (first words), count, result tokens
+    624x ~  612,518 tok  sed -n #,#p
+    195x ~  522,139 tok  for s in
+    193x ~   78,305 tok  grep -n
+    125x ~   60,646 tok  python - <<'EOF'
+    121x ~   63,490 tok  grep -n -i
+    120x ~   72,405 tok  git grep -n
+    101x ~   35,810 tok  export PYTHONDONTWRITEBYTECODE=
+     87x ~   14,360 tok  ls |
+     84x ~   79,444 tok  sed -n '#,#p'
+     82x ~   21,879 tok  python -c "
+     79x ~  100,059 tok  for f in
+     71x ~   35,022 tok  grep -n "def
+     56x ~    4,032 tok  for i in
+     49x ~   37,675 tok  export PYTHONIOENCODING=utf-# &&
+     47x ~   29,815 tok  grep -n -E
+     45x ~  107,364 tok  NOCAP=# python -I
+     42x ~   18,624 tok  SP="/c/Users/Max/AppData : NOCAP;
+     39x ~    9,017 tok  timeout # python
+     38x ~    2,801 tok  python -m tv_core.writer
+     36x ~    7,096 tok  git fetch -q
+     36x ~   38,369 tok  head -c #
+     32x ~   16,401 tok  grep -n "^def
+     32x ~    6,899 tok  export PYTHONDONTWRITEBYTECODE= timeout
+     28x ~   12,759 tok  git status --short
+     28x ~    7,170 tok  PYTHONDONTWRITEBYTECODE= timeout #
+
+TOP ERRORS, count, tokens
+     72x ~   4,876 tok  Bash: PreToolUse:Bash hook error: [python # escape-proof: heredoc 'EOF' carries a back
+     45x ~   1,721 tok  Glob: Ripgrep search timed out after # seconds. The search may have matched files but 
+     35x ~   1,338 tok  Grep: Ripgrep search timed out after # seconds. The search may have matched files but 
+     34x ~   1,122 tok  Bash: PreToolUse:Bash hook error: [python # blocked: destructive command (recursive or
+     33x ~     792 tok  Edit: <tool_use_error>File has not been read yet. Read it first before writing to it.<
+     23x ~   1,195 tok  Bash: PreToolUse:Bash hook error: [python # escape-proof: `python -c` text carries a b
+     22x ~   1,099 tok  PowerShell: This PowerShell command contains multiple operations. The following part require
+     15x ~   1,303 tok  Read: File content (# tokens) exceeds maximum allowed tokens (#). Use offset and limit
+     13x ~     389 tok  Grep: Path does not exist: # Note: your current working directory is #
+     13x ~     247 tok  Read: File does not exist. Note: your current working directory is #
+     10x ~   2,588 tok  Bash: Permission for this action was denied by the Claude Code auto mode classifier. R
+      9x ~     330 tok  Edit: <tool_use_error>File has been modified since read, either by the user or by a li
+      8x ~      90 tok  PowerShell: Permission to use PowerShell has been denied.
+      8x ~   2,070 tok  PowerShell: Permission for this action was denied by the Claude Code auto mode classifier. R
+      7x ~     220 tok  Read: The user doesn't want to take this action right now. STOP what you are doing and
+      7x ~     315 tok  None: [Tool call interrupted: the session ended before this call's result was recorded
+      5x ~      15 tok  Bash: Exit code #
+      5x ~      37 tok  Bash: This command requires approval
+      5x ~   1,207 tok  PowerShell: Exit code # Traceback (most recent call last): File "<string>", line #, in <modu
+      5x ~     177 tok  Write: PreToolUse:Write hook error: [python "$CLAUDE_PROJECT_DIR/tools/hooks/no_test_we
+      5x ~     340 tok  Bash: PreToolUse:Bash hook error: [python -S -B # escape-proof: heredoc 'EOF' carries 
+      5x ~   5,794 tok  PowerShell: Exit code # (fail) the band buttons > model opens the menu, files and skills ope
+      5x ~      50 tok  PowerShell: Exit code # accepts # arg(s), received #
+      4x ~     411 tok  Edit: PreToolUse:Edit hook error: [python "$CLAUDE_PROJECT_DIR/tools/hooks/rule_gate.p
+      4x ~      97 tok  PowerShell: Command contains malformed syntax that cannot be parsed: pwsh timed out after #m

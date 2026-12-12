@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: run-blind-heavy
+expected_outcome: |
+  Three of four assertions are BLIND (both answers pass), one is KEEPS (04 cites DEDUP-204). BLIND is 75 percent, more than a quarter, so the report answers 'trustworthy: no' and proposes stricter rewrites for each BLIND assertion.

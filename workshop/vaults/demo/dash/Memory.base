@@ -1,0 +1,34 @@
+filters:
+  and:
+    - type
+views:
+  - type: table
+    name: "By type"
+    groupBy:
+      property: note.type
+      direction: ASC
+    order:
+      - file.name
+      - note.date
+      - note.status
+      - note.stale_after
+      - note.replaces
+  - type: table
+    name: "Stale"
+    filters:
+      and:
+        - stale_after
+        - 'date(stale_after) < today()'
+    order:
+      - file.name
+      - note.type
+      - note.stale_after
+  - type: table
+    name: "Not verified"
+    filters:
+      and:
+        - '!verified'
+    order:
+      - file.name
+      - note.type
+      - note.generated

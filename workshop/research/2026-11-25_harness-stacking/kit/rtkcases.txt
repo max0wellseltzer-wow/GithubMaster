@@ -1,0 +1,35 @@
+python -m pytest -q
+python3 -m pytest -q
+pytest -q
+python -m pytest -q tests/test_stock.py::test_value
+ls
+ls -la inv
+ls inv/*.py
+find . -name "*.py" -path "*inv*"
+find . -type f | wc -l
+grep -n "def " inv/stock.py
+grep -rn "unit_cost" .
+grep -c def inv/audit.py
+rg -n "to_each"
+cat inv/stock.py
+head -5 inv/pricing.py
+tail -3 inv/pricing.py
+wc -l inv/stock.py
+git status
+git status --short
+git diff
+git diff --stat
+git log --oneline -3
+git show --stat HEAD
+tree -L 1
+diff inv/units.py inv/pricing.py
+python -c "print(1+1)"
+cat docs/CHANGELOG.md
+du -sh inv
+sed -n 1,5p inv/stock.py
+git log -1 --format=%s
+ls -1 tests
+grep -rl "import" inv | head -3
+python -m pytest -q 2>&1 | tail -2
+cd inv && ls
+git diff --name-only

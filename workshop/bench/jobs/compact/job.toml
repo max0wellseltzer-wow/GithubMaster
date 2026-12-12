@@ -35,5 +35,5 @@ settings = {autoCompactWindow = 1000000}                 # leanp as it was befor
 [arms.repowin]
 # no settings: GithubMaster's own window (compact.window, 300,000): what a haiku main session here pays
 [arms.longjob]
-kits = ["run/run.long"]
+kits = ["limit/run/run.long"]
 join = "long: "                                          # the 16 messages as ONE long: job (lean-long mode -> leanp)

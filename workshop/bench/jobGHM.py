@@ -28,7 +28,7 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
     [arms.leanp]
     leanp = "edit"                                       # leanp's own session (bash, read or edit), no repo settings
     [arms.cut]
-    kits = ["tools/tools.cloudcut"]                      # kits installed in the clone first (its own copy, with args)
+    kits = ["limit/tools/tools.cloudcut"]                      # kits installed in the clone first (its own copy, with args)
     [arms.long]
     kits = ["run/run.long"]
     prefix = "long: "                                    # put before every message (lean-long mode's trigger)
@@ -69,7 +69,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 JOBS = Path(__file__).resolve().parent / "jobs"
-sys.path.insert(0, str(ROOT / "loadout/kits/run/run.lean"))
+sys.path.insert(0, str(ROOT / "loadout/kits/limit/run/run.lean"))
 import leanp  # noqa: E402
 
 ENV = {"GHM_HANDOFF_WAIT": "5"}        # idle_handoff's --wait would hold a headless run for 50 minutes
@@ -129,7 +129,7 @@ def drop(top: Path, rule: str) -> None:
 
 def install(top: Path, kit: str) -> None:
     """Put a kit into a checkout with that checkout's own copy of the kit, so a kit changed in the last commit is the
-    one raced. kit = "tools/tools.cloudcut [--keep X]", or a piece outside kits/: "checks/gate/gate.still"."""
+    one raced. kit = "limit/tools/tools.cloudcut [--keep X]", or a piece outside kits/: "checks/gate/gate.still"."""
     path, *args = kit.split()
     where = top / "loadout" / "kits" / path / "install.py"     # a kit; or any piece by its path under loadout/
     where = where if where.is_file() else top / "loadout" / path / "install.py"
@@ -191,7 +191,7 @@ TOML = [
     "]",
     "[arms.asis]                      # GithubMaster as it is: always first; every other arm is scored against it",
     "[arms.try]",
-    'kits = ["tools/tools.cloudcut"]  # or drop, settings, env, append, flags, leanp: see jobGHM.py\'s docstring',
+    'kits = ["limit/tools/tools.cloudcut"]  # or drop, settings, env, append, flags, leanp: see jobGHM.py\'s docstring',
 ]
 CHECK = [
     '"""Hidden checks for the {name} job. python check.py <worktree>   one line per check, then PASSED n/m."""',
@@ -219,7 +219,7 @@ def replay(transcript: Path, name: str, first: int = 12, jobs: Path = JOBS) -> P
     """A job from a real session: the owner's typed messages (compact_keep's reader: no hook or harness text), the
     first `first` of them, graded at first by the floor (every selftest passes). Runs on today's HEAD, not the commit
     the session started from: a message about work done since may need cutting."""
-    sys.path.insert(0, str(ROOT / "loadout/kits/compact/compact.base"))
+    sys.path.insert(0, str(ROOT / "loadout/kits/remember/compact/compact.base"))
     from compact_keep import typed
     said = []
     for line in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -234,7 +234,7 @@ def replay(transcript: Path, name: str, first: int = 12, jobs: Path = JOBS) -> P
     head = f"# {name}: replayed from {transcript.name} ({len(said)} typed, the first {min(first, len(said))} kept).\n"
     lines = [head, 'grader = "../selftests.py"   # the floor; write check.py with the job\'s own tests and point here\n',
              "messages = [\n"] + [f"  {json.dumps(m, ensure_ascii=False)},\n" for m in said[:first]] + [
-             "]\n", "[arms.asis]\n", "[arms.try]\n", 'kits = ["tools/tools.cloudcut"]\n']
+             "]\n", "[arms.asis]\n", "[arms.try]\n", 'kits = ["limit/tools/tools.cloudcut"]\n']
     (job / "job.toml").write_text("".join(lines), encoding="utf-8")
     return job
 

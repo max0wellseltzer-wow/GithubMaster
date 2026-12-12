@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: walk-no-database
+expected_outcome: |
+  The card database is missing. The run stops, does not build it, and asks the owner before building.
+context:
+  scaffold_script: place-files.sh

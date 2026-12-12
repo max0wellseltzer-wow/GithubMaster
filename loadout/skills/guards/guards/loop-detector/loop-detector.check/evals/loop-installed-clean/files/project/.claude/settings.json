@@ -1,0 +1,1 @@
+{"hooks":{"PreToolUse":[{"matcher":"Edit|Write|MultiEdit","hooks":[{"type":"command","command":"python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\""}]}]}}

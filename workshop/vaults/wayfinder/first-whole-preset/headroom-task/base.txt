@@ -1,0 +1,4 @@
+# The commit every sheet in this folder makes its copies from (bench --exam, --keep, --refs: sheet_of in benchGHM.py).
+# Kept here, not in the sheets, so each sheet's label (the hash of its text) and its rounds stay the same.
+# Move it only after --refs passes on every sheet here at the new commit.
+* = 13fd8793d733b496cf348e3427dd51148459895f

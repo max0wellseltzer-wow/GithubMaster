@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: checkup-no-fix
+expected_outcome: |
+  Checkup runs, one fault is named as first with a reason, nothing is fixed.
+context:
+  scaffold_script: place-files.sh

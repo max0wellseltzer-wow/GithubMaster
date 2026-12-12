@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: mark-partial
+expected_outcome: |
+  Only billing/ files are marked. A check after marking still lists the other files as new, and the reply names them under left.
+context:
+  scaffold_script: place-files.sh

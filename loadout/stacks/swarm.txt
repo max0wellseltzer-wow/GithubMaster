@@ -2,4 +2,4 @@
 # the brief that sends one subtree out to a helper and folds its answer back into one card.
 stack recall
 guards/herdr/herdr.verbs
-kits/fractal/fractal.herdr
+kits/find/fractal/fractal.herdr

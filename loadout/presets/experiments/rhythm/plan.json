@@ -1,0 +1,31 @@
+{
+  "name": "plan",
+  "for": "Deciding what to build before building it: read, ask, write the plan. Deep Work's 'plan right'. Ends with a fresh session.",
+  "pieces": [
+    "deny.base",
+    "trim.pointer",
+    "cache.keep",
+    "goal.line",
+    "shutdown.stub+ask",
+    "budget.fresh",
+    "packet.state",
+    "packet.handbrief",
+    "compact.window",
+    "compact.seal"
+  ],
+  "env": {
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "GHM_SEAL_AT": "150000"
+  },
+  "settings": {
+    "promptCacheTtl": "1h"
+  },
+  "workflow": [
+    "PRESET plan (whole; do not mix with another preset's steps). Session type: plan right. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+    "1. First message: `goal: <the outcome> | done: <the check that proves it>`.",
+    "2. Read only. The one file written is the plan (docs/60-plans/ACTIVE.md where the layout has one).",
+    "3. Ask Max each open choice once, your pick first. Write each answer as a `- [ ]` step with its check.",
+    "4. End: RESULT / FILES / OPEN, then ask Max to /clear and start a `deep` session on the plan."
+  ],
+  "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
+}

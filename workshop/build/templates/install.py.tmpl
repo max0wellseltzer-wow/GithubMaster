@@ -1,0 +1,55 @@
+"""{{PIECE}}: {{SAYS}}.
+
+TODO (made {{DATE}} by workshop/build/makeGHM.py; the gate refuses this piece until every TODO is gone):
+  - Why: the problem it fixes, with the evidence (a transcript, a bench row, Max's words quoted with the date).
+  - What it adds to a workspace: hooks, deny rules, env values, files copied in.
+  - Cost every session: bytes read at start, hook runs per turn. "0 at start" if nothing is read before anyone types.
+  - Measured: the bench row (sheet, arm, cost against bare), or "not measured".
+The first sentence above becomes this piece's row in workshop/maps/PIECES.md (benchGHM.py --map).
+
+    python -B install.py <repo>          adds; safe to run twice; refuses before writing if something is missing
+    python -B install.py --selftest      proves it on a temp folder; exit 0 means it works
+"""
+
+import json
+import sys
+from pathlib import Path
+
+G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   # loadout/, at any depth
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402   merge, env, plugins, check, start_hook...: never write settings by hand
+
+
+def install(repo: Path) -> None:
+    # TODO: what this piece adds. Examples from real pieces:
+    #   settings_merge.merge(repo, deny=["Read(**/node_modules/**)"])                    reads.fence
+    #   settings_merge.env(repo, {"SOME_LIMIT": "8000"})                                  a limit
+    #   settings_merge.merge(repo, hooks={"PreToolUse": [...]})                           a hook
+    # Refuse BEFORE writing when something it needs is missing: raise SystemExit("REFUSED: ...").
+    raise SystemExit("TODO: {{PIECE}} installs nothing yet: fill install() in " + __file__)
+
+
+def selftest() -> int:
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp())
+    try:
+        install(repo)
+        install(repo)                                    # twice: nothing may be added twice
+    except SystemExit as stop:
+        bad.append(f"install refused: {stop}")
+    settings = repo / ".claude" / "settings.json"
+    # TODO: check what install() promised, e.g.:
+    # deny = json.loads(settings.read_text(encoding="utf-8"))["permissions"]["deny"]
+    # bad += ["a rule is missing"] * ("Read(**/node_modules/**)" not in deny)
+    bad += ["TODO: write this selftest's checks"] * True
+    for item in bad:
+        print("  " + item)
+    print("{{PIECE}} FAILED" if bad else "{{PIECE}} OK")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--selftest"]:
+        sys.exit(selftest())
+    install(Path(sys.argv[1]))
+    print("{{PIECE}} installed")

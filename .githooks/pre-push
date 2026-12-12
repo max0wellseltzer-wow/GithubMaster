@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse a push that carries an email address retired from this repo's history (loadout/pushcheckGHM.py).
+# Checks only the commits the remote does not have yet. Switched on with the other hooks: git config core.hooksPath .githooks
+exec python -S -B loadout/pushcheckGHM.py "$@"

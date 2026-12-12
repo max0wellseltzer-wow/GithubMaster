@@ -1,0 +1,52 @@
+export const meta = {
+  name: '{{name}}',
+  description: '{{says}}',
+  whenToUse: 'TODO: the situation (a corpus too big for one context). Pass {task, paths}.',
+  phases: [
+    { title: 'Map', detail: 'one reader per path; each returns findings with file:line' },
+    { title: 'Reduce', detail: 'one writer merges the findings and cites them' },
+  ],
+}
+
+// {{name}}: {{says}}
+// Made {{date}} by makeGHM.py flow --pattern map-reduce. Design rules: workshop/build/recipes/design-a-workflow.md
+// args: { task: string, paths: string[] }   TODO: every arg, its default, what it means
+//   paths  the files or folders to read, one reader each (at most CAP); pass paths, not contents
+// Agents: one per path (at most CAP) + 1. It never commits or pushes: the main session does.
+// Check before running: python -B workshop/build/flowGHM.py check {{name}}   (uses {{name}}.fixture.json)
+
+const A = typeof args === 'string' ? { task: args, paths: [] } : (args || {})
+if (!A.task || !Array.isArray(A.paths) || !A.paths.length) throw new Error('{{name}} needs args.task and args.paths (a list)')
+const CAP = 12
+if (A.paths.length > CAP) log(`${A.paths.length - CAP} path(s) over the cap of ${CAP} not read`)
+
+const RULES = `Locate with \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then read
+line ranges only. Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
+Do not jump to conclusions. Never commit, push, install or send anything.`
+
+const NOTES = {
+  type: 'object',
+  properties: {
+    findings: { type: 'array', items: { type: 'object', properties: {
+      point: { type: 'string' }, where: { type: 'string', description: 'file:line' } }, required: ['point', 'where'] } },
+  },
+  required: ['findings'],
+}
+
+phase('Map')
+const mapped = (await pipeline(A.paths.slice(0, CAP), path => agent(`${RULES}
+
+Read ${path} for this task and return what bears on it, each point with file:line. TODO: what counts as a point.
+Return nothing that is not there. Task: ${A.task}`, { label: `map:${path}`, phase: 'Map', schema: NOTES, effort: 'medium' })
+  .then(n => n && { path, ...n }))).filter(Boolean)
+if (!mapped.length) throw new Error('no reader came back')
+
+phase('Reduce')
+const summary = await agent(`${RULES}
+
+Merge these findings into one answer to the task. Cite each claim with its file:line; drop duplicates; say where
+readers disagree. TODO: the shape of the answer.
+Task: ${A.task}
+Findings: ${JSON.stringify(mapped)}`, { label: 'reduce', phase: 'Reduce', effort: 'high' })
+
+return { summary, read: mapped.map(m => m.path), points: mapped.reduce((n, m) => n + m.findings.length, 0) }

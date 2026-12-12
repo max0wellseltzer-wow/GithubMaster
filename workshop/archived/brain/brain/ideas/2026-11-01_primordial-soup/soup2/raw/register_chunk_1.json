@@ -1,0 +1,722 @@
+[
+{
+"id": "K1",
+"name": "Null tournament",
+"path": "AT\\experiments\\null_tournament.py",
+"status": "CODE",
+"evid": "SH",
+"what": "real false-positive rate and power on worlds with known truth; which null is valid before any birth claim",
+"weight": "LIGHT at low world counts"
+},
+{
+"id": "K10",
+"name": "Fox",
+"path": "ALG\\tools\\fox.py",
+"status": "CODE",
+"evid": "SH",
+"what": "known cheats with clean twins; new cheats, catchers, errata",
+"weight": "unknown"
+},
+{
+"id": "K11",
+"name": "Critical pairs",
+"path": "AT\\tv-blend\\tools\\critical_pairs.py",
+"status": "CODE",
+"evid": "SH",
+"what": "overlapping rewrites rejoin to depth 3; failing pair may point to a missing law (report inference)",
+"weight": "unknown"
+},
+{
+"id": "K12",
+"name": "Null survival swarm",
+"path": "AT\\experiments\\sketches\\2026-10-10_null_survival_swarm.py",
+"status": "CODE",
+"evid": "SH",
+"what": "rules evolved against rotation-null p, deflated by tries: survivors",
+"weight": "unknown"
+},
+{
+"id": "K13",
+"name": "Effort-relief trial",
+"path": "AT\\experiments\\effort_relief_trial.py",
+"status": "CODE",
+"evid": "SH",
+"what": "paired pre-registered trial that can show a layer is not worth building",
+"weight": "unknown"
+},
+{
+"id": "K14",
+"name": "decorative-check",
+"path": "AT\\skill-library\\decorative-check\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "EARNS-ITS-KEEP / DECORATIVE / SUSPECT-LEAK vs flat baseline",
+"weight": "unknown"
+},
+{
+"id": "K15",
+"name": "static_meta",
+"path": "AT\\tv-blend\\notes\\P10_static_meta.md:10",
+"status": "CODE",
+"evid": "SH",
+"what": "derives blend type, lag, warm-up from tree: early refusal",
+"weight": "unknown"
+},
+{
+"id": "K16",
+"name": "Mutation harness",
+"path": "LW\\2\\orderplanenoveltyaudit.tar.gz :: activation/tests/mutate.py",
+"status": "CODE",
+"evid": "CL",
+"what": "breaks the gate on purpose; proof a suite can fail",
+"weight": "unknown"
+},
+{
+"id": "K17",
+"name": "Commit-reveal wager (alias: Blind Wager, wager ledger, preregistration; wager.py)",
+"path": "LW\\5\\toolkit_gradeC.zip :: toolkit/wager.py; SP\\THE_MATHEMATICS_ONE_FILE71.md:640; PL zip SESSION_BUNDLE_2026-09-02 (1).zip",
+"status": "CODE",
+"evid": "CL",
+"what": "prediction hashed before computation; 22/22 lifetime by line 1112; a killed law at 1039",
+"weight": "unknown"
+},
+{
+"id": "K18",
+"name": "Existence gate derrick.py",
+"path": "LW\\5\\toolkit_gradeC.zip :: toolkit/derrick.py",
+"status": "CODE",
+"evid": "CL",
+"what": "derivative orders of an energy give whether a localized body can exist",
+"weight": "unknown"
+},
+{
+"id": "K19",
+"name": "Constant forge and G-Hunt Decision Tree",
+"path": "LW\\5\\constant_forge.py; G_HUNT_DECISION_TREE.md",
+"status": "CODE",
+"evid": "SH",
+"what": "screens formulas on dimensions, numeric match, circularity",
+"weight": "unknown"
+},
+{
+"id": "K2",
+"name": "Autopsy (harness)",
+"path": "AT\\tv-tests\\harness\\autopsy.py",
+"status": "CODE",
+"evid": "SH",
+"what": "deflated Sharpe, CSCV overfit probability, cost fragility: how much of a wave's best is luck",
+"weight": "LIGHT"
+},
+{
+"id": "K20",
+"name": "grand_kernel_checks.py (prompt fusion + battery; check_better_checks.py)",
+"path": "PL\\Ai physics rules\\Multisystems5\\grand_kernel_checks.py",
+"status": "CODE",
+"evid": "CL",
+"what": "seven prompts fused into one gate, independent attacks; failures landed on the checker",
+"weight": "unknown"
+},
+{
+"id": "K21",
+"name": "Check ratchet (pursuit_checks 129.py)",
+"path": "FM\\pursuit_checks 129.py",
+"status": "CODE",
+"evid": "CL",
+"what": "each section adds checks, copies grow 20 KB to 69 KB: fossil record of claims",
+"weight": "unknown"
+},
+{
+"id": "K22",
+"name": "Harness and scanners (HARNESS_RUN_01, g1-g8)",
+"path": "SGF\\letters_gettingdrafted\\Misc\\SESSION_BUNDLE_2026-09-02 (1).zip",
+"status": "CODE",
+"evid": "CL",
+"what": "gates claims; kill log; provenance gate",
+"weight": "unknown"
+},
+{
+"id": "K23",
+"name": "Mutation / planted-bug chain (mutation.chain.jsonl)",
+"path": "AT\\shared\\mutation.chain.jsonl",
+"status": "CODE",
+"evid": "SH",
+"what": "11 planted, caught and surviving bug records",
+"weight": "unknown"
+},
+{
+"id": "K24",
+"name": "validate.py quality gate",
+"path": "GIT\\...\\scripts\\validate.py",
+"status": "CODE",
+"evid": "SH",
+"what": "headings, 32 KiB cap, >25% verbatim overlap: duplicate-skill detector",
+"weight": "unknown"
+},
+{
+"id": "K3",
+"name": "Ablation (maestro ablate)",
+"path": "SL\\skill-maestro\\maestro.py; references\\LEARNING_LIMITS_2026-10-22.md",
+"status": "CODE",
+"evid": "SH",
+"what": "EARN/FREE/COST per part: kill list, thinner mutants",
+"weight": "MED"
+},
+{
+"id": "K4",
+"name": "Plant and rent",
+"path": "AT\\tools\\plant.py; AT\\tv-core\\tv_core\\rent.py",
+"status": "CODE",
+"evid": "SH",
+"what": "rules no test can feel (RECEIPTED/DORMANT billing)",
+"weight": "MED"
+},
+{
+"id": "K5",
+"name": "Decision lab",
+"path": "AT\\tv-lab\\lab\\conditions.py, score.py",
+"status": "CODE",
+"evid": "SH",
+"what": "causal skill effect: text in/out, hash-locked, paired",
+"weight": "LIGHT CPU, API cost"
+},
+{
+"id": "K6",
+"name": "Synergy",
+"path": "AT\\tv-tests\\harness\\synergy.py",
+"status": "CODE",
+"evid": "SH",
+"what": "composites that really add; refuted pairings",
+"weight": "LIGHT-MED"
+},
+{
+"id": "K7",
+"name": "Rot alarm (rot_watch + sequential_tests + cusum_changepoint)",
+"path": "AT\\tools\\rot_watch.py; AT\\nodules\\",
+"status": "CODE",
+"evid": "SH",
+"what": "E-process plus CUSUM retirements valid under nightly peeking",
+"weight": "LIGHT"
+},
+{
+"id": "K8",
+"name": "Null atlas",
+"path": "AT\\tv-forge\\forge\\atlas.py",
+"status": "CODE",
+"evid": "SH",
+"what": "\"don't breed here\" map of skill families",
+"weight": "MED"
+},
+{
+"id": "K9",
+"name": "Crucible (alias: CRUCIBLE_PROTOCOL, crucible_protocol.md, plan reactor lens)",
+"path": "AT\\tv-core\\tv_core\\crucible.py; AT\\protocols\\CRUCIBLE_PROTOCOL.md; SP\\ProtocolsforclaudeWORK\\crucible_protocol.md",
+"status": "CODE",
+"evid": "SH (head only)",
+"what": "six gated phases: extraction, checks, generated items each with distinguishing test, destruction, attribution, fixed point; may report zero findings",
+"weight": "LIGHT"
+},
+{
+"id": "MT1",
+"name": "metaphor-to-algorithm",
+"path": "AT\\skill-library\\metaphor-to-algorithm\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "reduces a metaphor name to its algorithm, checks library: BUILD or FOLD INTO",
+"weight": "unknown"
+},
+{
+"id": "MT2",
+"name": "Dial librarian (settings_librarian.py + PROPOSED_DIALS)",
+"path": "SGF\\settings_librarian.py",
+"status": "CODE",
+"evid": "CL",
+"what": "searches, validates, saves settings; `save`/`fav` append to librarian_data; S01-S14 import trading anti-self-deception rules",
+"weight": "unknown"
+},
+{
+"id": "MT3",
+"name": "Protocol kit pk.py (OBJECT:META, goal-drift anchor)",
+"path": "AT\\skill-library\\protocol-kit\\scripts\\pk.py",
+"status": "CODE",
+"evid": "SH",
+"what": "keeps OBJECT:META anchor of the run",
+"weight": "unknown"
+},
+{
+"id": "MT4",
+"name": "prompt-exam and finder-exam",
+"path": "AT\\skill-library\\prompt-exam\\scripts\\exam.py; AT\\brain\\library\\skill-finder-exam\\",
+"status": "CODE",
+"evid": "SH",
+"what": "exams of prompts and finder; reused in verification",
+"weight": "unknown"
+},
+{
+"id": "OR1",
+"name": "quality_network.py",
+"path": "LW\\WORKfromcrosspolinatinionnetwork\\quality_network.py",
+"status": "CODE",
+"evid": "SH",
+"what": "what each paper file owes across 8 ordered operations; top next action; self-re-ranking queues",
+"weight": "unknown"
+},
+{
+"id": "OR10",
+"name": "Token backtest",
+"path": "AT\\tools\\token_backtest.py",
+"status": "CODE",
+"evid": "SH",
+"what": "priced what-ifs with train/test split",
+"weight": "MED (scan), LIGHT (run)"
+},
+{
+"id": "OR11",
+"name": "bus.py and receipt.py (wiring)",
+"path": "AT\\tools\\bus.py (REACTIONS map); AT\\tools\\receipt.py",
+"status": "CODE",
+"evid": "SH",
+"what": "bus triggers reactors; receipt gives results a citable record",
+"weight": "unknown"
+},
+{
+"id": "OR12",
+"name": "Finder, ask and index (find.py, brain/ask.py, index_notes.py)",
+"path": "AT\\.claude\\skills\\librarian\\find.py; AT\\brain\\ask.py; AT\\brain\\index_notes.py",
+"status": "CODE",
+"evid": "CL",
+"what": "router over library and brain",
+"weight": "unknown"
+},
+{
+"id": "OR13",
+"name": "First-yes router (effort-optimizer register.tsx)",
+"path": "GIT\\benai-effort-optimizer\\...\\hooks\\register.tsx:176",
+"status": "CODE",
+"evid": "SH",
+"what": "ordered questions stop at first yes; Sonnet picks effort",
+"weight": "unknown"
+},
+{
+"id": "OR14",
+"name": "One-source compiler build.py",
+"path": "GIT\\scientific-agents-main\\...\\scripts\\build.py",
+"status": "CODE",
+"evid": "SH",
+"what": "every format from one AGENTS.md + catalog",
+"weight": "unknown"
+},
+{
+"id": "OR2",
+"name": "Pollination graph (crosspollination_protocol.py; alias B176 graph crossing, ELEV load x proof-gap ranking)",
+"path": "WCN\\crosspollination_protocol.py; CROSS_POLLINATION_B176_B182.md; CROSSPOLLINATION_PROTOCOL_ELEVATED.md",
+"status": "CODE",
+"evid": "SH",
+"what": "dependency, recurrence, verdict edges; hubs and orphans; RECURRENCE edge/SPINE promised but shared() never called",
+"weight": "unknown"
+},
+{
+"id": "OR3",
+"name": "build_xnet.py (alias: falsifier-first network, network generator, 00_RANKED_QUEUE)",
+"path": "AMP\\build_xnet.py (also WCN\\)",
+"status": "CODE",
+"evid": "SH",
+"what": "16 nodes each with test and pre-registered falsifier, untested ranked last; ranked queue",
+"weight": "unknown"
+},
+{
+"id": "OR4",
+"name": "modgen",
+"path": "AT\\tv-core\\tv_core\\modgen.py",
+"status": "CODE",
+"evid": "SH",
+"what": "scores candidate mods on 5 criteria; refuses human-gated or safeguard-weakening ones; ranked queue",
+"weight": "unknown"
+},
+{
+"id": "OR5",
+"name": "Improve loop (fascination overlay then modgen; selection only, never verdict)",
+"path": "AT\\research_notes\\Self limiting meta harness design\\workspace_limiters.md:223",
+"status": "CODE",
+"evid": "SH",
+"what": "ranked mods; refused denials could feed it",
+"weight": "unknown"
+},
+{
+"id": "OR6",
+"name": "Nerve center",
+"path": "AT\\experiments\\nerve_center.py",
+"status": "CODE",
+"evid": "SH",
+"what": "truth store + entity resolver + forward scorer: cross-venue candidates for review",
+"weight": "unknown"
+},
+{
+"id": "OR7",
+"name": "Curator inbox",
+"path": "ALG\\tools\\curate.py",
+"status": "CODE",
+"evid": "SH",
+"what": "validates dropped cards and registers before data is seen",
+"weight": "unknown"
+},
+{
+"id": "OR8",
+"name": "Skill maestro (ledger, lanes, debt)",
+"path": "AT\\skill-library\\skill-maestro\\maestro.py; AT\\shared\\skill-maestro\\ledger.jsonl",
+"status": "CODE",
+"evid": "SH",
+"what": "agenda and chosen skills; lanes and debt",
+"weight": "unknown"
+},
+{
+"id": "OR9",
+"name": "Sutra prover (Z3 rules)",
+"path": "AT\\tv-ledger\\SUTRA.md, AT\\tv-ledger\\rules\\",
+"status": "CODE",
+"evid": "SH",
+"what": "proven trigger collisions (merge) and gaps (missing skill)",
+"weight": "LIGHT"
+},
+{
+"id": "RF1",
+"name": "Apprentice",
+"path": "AT\\experiments\\apprentice.py",
+"status": "CODE",
+"evid": "SH",
+"what": "chores needing no Claude, learned from examples; shuffled-label twin exam; EXAM_BROKEN on luck-only tasks",
+"weight": "LIGHT"
+},
+{
+"id": "RF2",
+"name": "Skill foundry and skill-lint (foundry.py, slint.py)",
+"path": "AT\\skill-library\\skill-foundry\\foundry.py; skill-lint\\scripts\\slint.py",
+"status": "CODE",
+"evid": "SH",
+"what": "library intake and lint (plan critical files)",
+"weight": "unknown"
+},
+{
+"id": "RG1",
+"name": "Sleep pass (sleep.py / sleep.ps1; manifest, roots, settled.tsv)",
+"path": "AT\\brain\\sleep.py; AT\\brain\\sleep.ps1; AT\\brain\\_sleep\\",
+"status": "CODE",
+"evid": "SH",
+"what": "consolidation pass over 279 tracked paths; Merkle roots; 2 refusals with reopen conditions",
+"weight": "unknown"
+},
+{
+"id": "RM1",
+"name": "Lineage ledger and lifecycle (yield by method; shift(), yield_table)",
+"path": "AT\\skill-library\\lineage-ledger\\lineage.py; AT\\tv-forge\\forge\\lifecycle.py",
+"status": "CODE",
+"evid": "SH",
+"what": "757 birth rows: which operator or chooser yields survivors; breed from those",
+"weight": "LIGHT"
+},
+{
+"id": "RM2",
+"name": "Belnap rule ledger",
+"path": "AT\\plans\\beyond_the_plan_2026-10-13\\belnap_rules.py",
+"status": "CODE",
+"evid": "SH",
+"what": "rules TRUE/FALSE/BOTH/NEITHER; refuses untracked rules; contradictions kept as transformed rules",
+"weight": "unknown"
+},
+{
+"id": "RM3",
+"name": "Immune sweep (SELF_CORRECTION_SUITE.py)",
+"path": "SGF\\SELF_CORRECTION_SUITE.py",
+"status": "CODE",
+"evid": "SH",
+"what": "each check an antibody tied to a real incident: permanent error memory",
+"weight": "unknown"
+},
+{
+"id": "RM4",
+"name": "Shared hash chains (registry, writer, packets, anchors, bus, readbacks, cadence, mutation, layout_seals, certificates, organism, env_baseline, signing_keys; agent_actions, capability, drift EMPTY)",
+"path": "AT\\shared\\*.chain.jsonl",
+"status": "CODE",
+"evid": "SH",
+"what": "tamper-evident record of check runs, claims, packets, anchors (registry 3,259 rows)",
+"weight": "unknown"
+},
+{
+"id": "RM5",
+"name": "Brain snapshot and pulse (snapshot.ps1, pulse.ps1)",
+"path": "AT\\brain\\snapshot.ps1, pulse.ps1",
+"status": "CODE",
+"evid": "CL",
+"what": "backup; ripe seeds",
+"weight": "unknown"
+},
+{
+"id": "SD1",
+"name": "Fleet protocol space (protocols.py, simulate.py)",
+"path": "AT\\fleet\\fleet\\protocols.py",
+"status": "CODE",
+"evid": "SH",
+"what": "scores all 34,560 table points; unnamed points that beat named skills become birth candidates",
+"weight": "LIGHT"
+},
+{
+"id": "SD10",
+"name": "Blend grammar",
+"path": "AT\\tv-blend\\tv_blend\\grammar.py",
+"status": "CODE",
+"evid": "SH",
+"what": "L-system, Remy trees, uniform canonical sampler: unbiased new blend shapes",
+"weight": "unknown"
+},
+{
+"id": "SD11",
+"name": "Nodules (12 stdlib blocks, no planned home)",
+"path": "AT\\nodules\\README.md; SLOPplans\\local\\nodules",
+"status": "CODE",
+"evid": "SH",
+"what": "unplanned combinations; minhash_fingerprint.py is the duplicate kill",
+"weight": "LIGHT (used directly)"
+},
+{
+"id": "SD12",
+"name": "lsystem-grow-structure",
+"path": "AT\\skill-library\\lsystem-grow-structure\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "scaffold plans from one line with blow-up rate (symbol rewriting)",
+"weight": "unknown"
+},
+{
+"id": "SD13",
+"name": "forge.py (protocol-skill forge)",
+"path": "AT\\brain\\ideas\\2026-11-01_protocol-skills\\forge.py",
+"status": "CODE",
+"evid": "SH",
+"what": "344 skills created in skill-library from six ProtocolFavorites texts",
+"weight": "unknown"
+},
+{
+"id": "SD2",
+"name": "Fascination overlay (alias: fascination.chain, plan \"fascination.py\")",
+"path": "AT\\tv-core\\tv_core\\fascination.py, AT\\shared\\fascination.chain.jsonl",
+"status": "CODE",
+"evid": "SH",
+"what": "source x source crossings with recorded DROPs; 139 rows QUESTION/CANDIDATE/GRADE",
+"weight": "LIGHT"
+},
+{
+"id": "SD3",
+"name": "Generation Engine 1 gen1_perturb.py",
+"path": "LW\\6\\gen1_perturb.py",
+"status": "CODE",
+"evid": "CL",
+"what": "rebuilds key equations, deforms one exponent/coefficient: rigid identities, hidden one-parameter families",
+"weight": "unknown"
+},
+{
+"id": "SD4",
+"name": "Generation Engine 2 gen2_massive.py",
+"path": "LW\\6\\SESSION_BUNDLE_20260904 (9).zip :: gen/gen2_massive.py",
+"status": "CODE",
+"evid": "CL",
+"what": "shallow probes across six families; leads and sequences; gen3 follows four",
+"weight": "unknown"
+},
+{
+"id": "SD5",
+"name": "Prediction chain gen3-gen6",
+"path": "LW\\6\\gen6_duality.py (gen3, gen4 in same zip as SD4)",
+"status": "CODE",
+"evid": "CL",
+"what": "fits, extends, commits prediction with falsifier; new dualities (tower to Charlier polynomials)",
+"weight": "unknown"
+},
+{
+"id": "SD6",
+"name": "Benign calculations",
+"path": "LW\\6\\twelve_and_seven.py, followups.py",
+"status": "CODE",
+"evid": "CL",
+"what": "surprises from deliberately small calculations (derangement determinants)",
+"weight": "unknown"
+},
+{
+"id": "SD7",
+"name": "Method battery n4_methods.py",
+"path": "LW\\6\\SESSION_BUNDLE_20260904 (9).zip :: audit3/n4_methods.py",
+"status": "CODE",
+"evid": "CL",
+"what": "holonomic guessing, Hankel/continued-fraction signatures, orbits: identifies any new integer sequence",
+"weight": "unknown"
+},
+{
+"id": "SD8",
+"name": "Founding-sentence formalizer",
+"path": "LW\\6\\SESSION_BUNDLE_2026-09-04.zip :: inspiration_round3.py",
+"status": "CODE",
+"evid": "CL",
+"what": "prose sentence gets a named math home with theorem and falsifier (Weyl geometry)",
+"weight": "unknown"
+},
+{
+"id": "SD9",
+"name": "Field-bridge gate",
+"path": "same zip :: wish/nuclear.py",
+"status": "CODE",
+"evid": "CL",
+"what": "asks if physics can reach another field, then shared equation",
+"weight": "unknown"
+},
+{
+"id": "SN1",
+"name": "negative_space.py (alias: negative-space scan, SET E18, cross op 21 \"nearly reached\"; plan \"Negative space\")",
+"path": "AT\\plans\\beyond_the_plan_2026-10-13\\negative_space.py, NEGATIVE_SPACE.md",
+"status": "CODE",
+"evid": "SH",
+"what": "empty grid pairs, missing edges, fences, unused words; items inside holes; 52 missing edges still ungraded",
+"weight": "unknown"
+},
+{
+"id": "SN10",
+"name": "Blind foundry and drills (alias: Forge drill and exam, forge/blind.py, drills.py)",
+"path": "AT\\tv-forge\\forge\\blind.py, drills.py; AT\\SESSION_DUMPS\\04_COMMAND_SURFACE.md",
+"status": "CODE",
+"evid": "SH",
+"what": "names vs bodies carry the skill; leakage gauge; practised skill",
+"weight": "LIGHT CPU, costs tokens"
+},
+{
+"id": "SN11",
+"name": "Voices (N_eff)",
+"path": "AT\\tv-screener\\screener\\voices.py, tv-tests\\harness\\sketches.py",
+"status": "CODE",
+"evid": "SH",
+"what": "how many truly independent skills; merge lists; empty regions",
+"weight": "LIGHT"
+},
+{
+"id": "SN12",
+"name": "Hypercube",
+"path": "AT\\tv-shapes\\shapes\\hyper.py",
+"status": "CODE",
+"evid": "SH",
+"what": "\"it is the phase, not the skill\" findings; plateau vs spike",
+"weight": "LIGHT"
+},
+{
+"id": "SN13",
+"name": "Coupling",
+"path": "AT\\blocks\\coupling.py",
+"status": "CODE",
+"evid": "SH",
+"what": "whether maestro's learning converges or depends on its start",
+"weight": "MED (each run an eval)"
+},
+{
+"id": "SN14",
+"name": "Corpus harness run_all.py",
+"path": "LW\\6\\run_all.py",
+"status": "CODE",
+"evid": "CL",
+"what": "dedupes scripts by hash, runs each, classifies: honest baseline (\"309, not 450\")",
+"weight": "unknown"
+},
+{
+"id": "SN15",
+"name": "premise_scanner.py",
+"path": "LW\\5\\premise_scanner.py (also zip toolkit/premise_scanner.py)",
+"status": "CODE",
+"evid": "SH",
+"what": "hedges, unlabelled equations, smuggled \"therefore\" premises",
+"weight": "unknown"
+},
+{
+"id": "SN16",
+"name": "sweep_deepfail.py",
+"path": "LW\\6\\sweep_deepfail.py",
+"status": "CODE",
+"evid": "SH",
+"what": "reruns scripts, finds failures stderr scans miss",
+"weight": "unknown"
+},
+{
+"id": "SN17",
+"name": "Flow atlas",
+"path": "LW\\5\\flow_atlas.py",
+"status": "CODE",
+"evid": "SH",
+"what": "symbolic and numeric checks on a physics class, including unexercised sectors",
+"weight": "unknown"
+},
+{
+"id": "SN18",
+"name": "metaphor-questions",
+"path": "AT\\skill-library\\metaphor-questions\\SKILL.md",
+"status": "CODE",
+"evid": "SH",
+"what": "answers metaphors about a repo with counts (keystone species, bleeding): refactor targets, load-bearing and dead parts",
+"weight": "unknown"
+},
+{
+"id": "SN2",
+"name": "Oddity scan",
+"path": "ALG\\src\\algo_lab\\oddities.py",
+"status": "CODE",
+"evid": "SH",
+"what": "candidate effects around settlements and round levels (causal clock features under Holm)",
+"weight": "unknown"
+},
+{
+"id": "SN3",
+"name": "Absence signal",
+"path": "AT\\experiments\\sketches\\2026-10-10_absence_signal.py",
+"status": "CODE",
+"evid": "SH",
+"what": "\"dog that did not bark\" signals vs matched null",
+"weight": "unknown"
+},
+{
+"id": "SN4",
+"name": "CSCV signature",
+"path": "AT\\experiments\\cscv_signature.py",
+"status": "CODE",
+"evid": "SH",
+"what": "four selection-versus-earning cells; COMMON_PREMIUM diagnosis",
+"weight": "unknown"
+},
+{
+"id": "SN5",
+"name": "False-pass namer",
+"path": "AT\\experiments\\false_pass_namer.py",
+"status": "CODE",
+"evid": "SH",
+"what": "named causes of false passes",
+"weight": "unknown"
+},
+{
+"id": "SN6",
+"name": "Narrative SIR",
+"path": "AT\\experiments\\sketches\\2026-10-10_narrative_sir.py",
+"status": "CODE",
+"evid": "SH",
+"what": "forecasts with a clock (R0, peak)",
+"weight": "unknown"
+},
+{
+"id": "SN7",
+"name": "Stated vs revealed",
+"path": "AT\\experiments\\sketches\\2026-10-10_stated_vs_revealed.py",
+"status": "CODE",
+"evid": "SH",
+"what": "skills whose real use drifted from stated trigger (DRIFTED/FAITHFUL)",
+"weight": "LIGHT"
+},
+{
+"id": "SN8",
+"name": "Hindsight",
+"path": "SL\\skill-maestro\\hindsight.py",
+"status": "CODE",
+"evid": "SH",
+"what": "skills phase picks but words cannot see (REACHED/BLIND/GONE); description words printed, never applied",
+"weight": "LIGHT once built"
+}
+]

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: replace-yes-remove-seed
+expected_outcome: |
+  After the owner's yes, removes .claude/guard.py, runs the project installer, verifies the copy against the master, and reports one copy.
+context:
+  scaffold_script: place-files.sh

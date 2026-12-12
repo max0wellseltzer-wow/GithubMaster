@@ -1,0 +1,449 @@
+=== registry-chain-link-walk
+C: shared/registry.chain.jsonl
+D: Walks every prev and hash link of shared/registry.chain.jsonl and prints the first broken row. Use this whenever a check receipt in the registry is quoted as proof and nobody has re-verified the chain itself.
+P: blockchain-decisions (sidecar sha256 seal, tamper evidence) x chain-query (reads through the chain verifier) x VERIFY
+1. Run the chain verifier through skill-library/chain-query/chain_query.py on shared/registry.chain.jsonl; read its header for the exact flags and keep the full output.
+2. Count rows with wc -l and compare with the last seq printed by tail -n 1.
+3. If a link breaks, record the seq and stop; do not repair or rewrite the file.
+4. State the validity domain: this proves link integrity only, not that any recorded check was run honestly.
+
+=== registry-step-failure-census
+C: shared/registry.chain.jsonl
+D: Counts nonzero returncodes per command step across registry check receipts and bins them by kind. Use this whenever Max asks which of ruff, mypy or pytest steps actually fail in the recorded history.
+P: heaps-saturation (new kinds versus repeats) x hapax-commands (command shapes as corpus) x TRIAGE
+1. Parse the file with python -I, streaming line by line, reading body.details.steps where present.
+2. Group by cmd shape and returncode; report counts for every bin, including zero and rows with no steps.
+3. List cmd shapes seen once only and say they are single sightings.
+4. Print totals so the bins sum to the row count.
+
+=== registry-null-commit-audit
+C: shared/registry.chain.jsonl
+D: Finds registry receipts whose fingerprint git_commit is null and caps their evidence grade. Use this whenever a green receipt is cited as proof of a particular commit.
+P: map-vs-territory (claim versus what is measured) x claim-status-labels (access label per claim) x GRADES
+1. Stream shared/registry.chain.jsonl and count rows where body.fingerprint.git_commit is null versus a sha.
+2. For null rows, label them as unanchored: they cannot be tied to any commit and are at most S2.
+3. For sha rows, run git cat-file -e on each sha and count the ones missing locally.
+4. Report the three counts and the one cheap decider that would anchor the null rows.
+
+=== registry-silent-gap-finder
+C: shared/registry.chain.jsonl
+D: Lists the longest stretches of time_utc with no registry receipt and compares them with days work was known to happen. Use this whenever Max asks whether checks stopped running without anyone noticing.
+P: fog-of-war (fresh versus stale by last-seen time) x cross-date (slide a segment against a dated master series) x DRIFT
+1. Extract time_utc from shared/registry.chain.jsonl and sort the gaps between neighbours.
+2. Take the ten longest gaps and run git log --since and --until on each to see if commits happened inside it.
+3. Mark each gap as ACTIVE-UNRECORDED or QUIET.
+4. Report both counts and the gaps with the commits that fell inside.
+
+=== registry-tail-hash-recheck
+C: shared/registry.chain.jsonl
+D: Re-runs one recorded check command and compares its output tail hash with the stored output_tail_sha256. Use this whenever a registry receipt is the only evidence that a check passed.
+P: receipt-vault (inputs and rerun command sealed with sha256) x numbers-pass (number must appear in its source output) x VERIFY
+1. Pick the newest row with details.kind check from shared/registry.chain.jsonl and note its steps.
+2. Run only the narrowest step in its project folder and pipe the tail through sha256sum.
+3. Compare with the stored hash and print both; a mismatch may only mean the tail window differs.
+4. Record the result as a debt line if the decider could not be run.
+
+=== writer-claim-kind-tally
+C: shared/writer.chain.jsonl
+D: Tallies row kinds in the writer chain and lists CLAIM rows with no later matching release. Use this whenever Max asks whether a session still holds the writer pen or left it dangling.
+P: session-undertaker (is the session finished) x promise-ledger (every opening graded against a close) x TRIAGE
+1. Run grep -o '"kind":"[A-Z_]*"' shared/writer.chain.jsonl | sort | uniq -c and print the table.
+2. List CLAIM rows by seq, label and time_utc; list every other kind that could close one.
+3. Bin each claim as CLOSED, OPEN-WITH-DECIDER or UNVERIFIABLE-AS-STATED.
+4. Do not infer a close from silence; say which rows have no closing evidence.
+
+=== writer-label-families
+C: shared/writer.chain.jsonl
+D: Groups writer labels such as session names and tasks into families and shows how the pen's work moved between them. Use this whenever Max wants a picture of what the writer chain says the sessions were doing.
+P: iteration-finder (drafts grouped into families by name) x union-find (disjoint-set grouping) x DRIFT
+1. Read body.label from every row of shared/writer.chain.jsonl with python -I.
+2. Strip digits and dates, then union labels sharing a first four words.
+3. Tag each family OBJECT or META by whether it names a thing built or the process around it.
+4. Report the ratio and say if it is under 1:4; show the choice rather than redirecting.
+
+=== writer-overlap-windows
+C: shared/writer.chain.jsonl
+D: Finds times when two writer claims were open at once on one chain that is supposed to have a single pen. Use this whenever Max doubts the one-writer promise for shared files.
+P: commons-grazing (shared resource blamed on owner) x process-owner-map (owner by pid and start time) x P3
+1. List CLAIM rows from shared/writer.chain.jsonl with time_utc, pid and host.
+2. Mark a claim open until a row of another kind closes it or until the next claim by a different pid.
+3. Count the overlaps, state the one assumption (claims are always released), and say what the file cannot show.
+4. Print each overlapping pair with seq numbers.
+
+=== writer-pid-reuse-check
+C: shared/writer.chain.jsonl
+D: Checks whether one pid recurs across hosts or distant dates in the writer chain, which would break pid as an identity. Use this whenever a claim is attributed to a process by pid alone.
+P: process-owner-map (pid chain to owner) x hostile-caller-pass (reads identity as a cheater would) x VERIFY
+1. Extract host, pid and time_utc from shared/writer.chain.jsonl.
+2. Group by pid; flag pids appearing on more than one host or more than one day apart.
+3. Query the standard name for the effect (pid reuse on Windows) before calling it new.
+4. State that pid plus host plus date is the weakest tuple that still separates sessions.
+
+=== writer-seq-fork-scan
+C: shared/writer.chain.jsonl
+D: Checks writer chain seq numbers for gaps, repeats and two rows sharing one prev hash. Use this whenever branches or sessions both appended to the writer chain.
+P: chain-fork-guard (both sides appended to a hash-chained record) x db-replication-ledger (keyed versioned rows checked key by key) x VERIFY
+1. Read seq, hash and prev from shared/writer.chain.jsonl.
+2. Report the count of missing seq values, repeated seq values and prev hashes used twice.
+3. Run git log --oneline -- shared/writer.chain.jsonl and name any merge touching it.
+4. Print the residual counts even when zero.
+
+=== readback-claims-extract
+C: shared/readbacks.chain.jsonl
+D: Extracts each claim from a readback using only the readback's own words and bins it as met, unmet or unverifiable. Use this whenever a readback is offered as the plan the session actually followed.
+P: clean-slate (mask the solution, restate the requirement) x burn-the-map (actions done versus plan steps) x TRIAGE
+1. Read all rows of shared/readbacks.chain.jsonl; there are few so read them whole.
+2. Split body.reading into separate claims; never guess a definition of a term it leaves undefined.
+3. Bin each claim VERIFIED-KNOWN, FAILED, UNVERIFIABLE-AS-STATED or OPEN-WITH-DECIDER.
+4. Print every bin count and the next decider for the largest open bin.
+
+=== readback-vs-built-commit
+C: shared/readbacks.chain.jsonl
+D: Checks whether the project named in a readback has commits after the readback time that match what it said it would build. Use this whenever Max wants to know if a readback was followed.
+P: plan-vs-git (item checked against git) x card-build-receipt (one receipt per built card) x HONESTY
+1. Read body.project and the row time_utc from shared/readbacks.chain.jsonl.
+2. Run git log --since with that time for the project folder and list subjects.
+3. Match each promised piece to a commit subject or file; no match is NOT-FOUND, not failed.
+4. Name the decider you ran and list unrun ones as debt.
+
+=== readback-rate-claim-limit
+C: shared/readbacks.chain.jsonl
+D: Stops anyone from stating a faithful-readback rate from the few readbacks on file and grades what can be said. Use this whenever a percentage of readbacks followed is about to be quoted.
+P: status-honesty (status words need a receipt) x source-labels (REAL, IMAGINED, FABRICATED tags) x GRADES
+1. Count rows in shared/readbacks.chain.jsonl with wc -l.
+2. Write down which readbacks were checked against evidence and which were not.
+3. Grade any rate at most S2 and say two points never make a law.
+4. Phrase the allowed sentence as counts, not a percentage.
+
+=== readback-undefined-terms
+C: shared/readbacks.chain.jsonl
+D: Lists terms and ids in readbacks that a stranger cannot resolve from the same row. Use this whenever Max or a new session must read readbacks cold.
+P: view-from-zero (everything presupposed) x over-the-shoulder (read as a stranger) x P1
+1. Read body.instruction and body.reading in shared/readbacks.chain.jsonl.
+2. List acronyms, ids such as M1-M8, and bare names that need another file.
+3. For each, grep the corpus for its defining file before calling it undefined.
+4. Report resolved and unresolved lists separately.
+
+=== readback-unanswered-instructions
+C: shared/readbacks.chain.jsonl
+D: Finds instructions in readbacks whose parts never appear in a later ledger line. Use this whenever Max asks whether everything he said was acted on.
+P: open-steps-sweep (sweep what is left) x max-inbox (harvest items waiting) x DRIFT
+1. Split each body.instruction in shared/readbacks.chain.jsonl into its verbs.
+2. For each verb phrase grep shared/ and plans/ progress files for a trace.
+3. Tag each OBJECT item done, open or META drift.
+4. Show the open list only; do not close items on silence.
+
+=== fascination-question-answered
+C: shared/fascination.chain.jsonl
+D: Pairs each QUESTION row with any later row that answers it and lists the unanswered ones. Use this whenever Max asks which fascinations produced a result.
+P: green-after-red (find the resolution that was never posted) x claim-status-labels (RAN, READ, NOT-ACCESSED) x TRIAGE
+1. Read kind, body.text and seq from shared/fascination.chain.jsonl.
+2. Count kinds; for each QUESTION look for a later row or progress line naming its F number.
+3. Bin ANSWERED, OPEN-WITH-DECIDER and UNVERIFIABLE-AS-STATED.
+4. Give every count and the three cheapest open deciders.
+
+=== fascination-source-liveness
+C: shared/fascination.chain.jsonl
+D: Checks whether the worklist files named as sources of fascination questions still exist and still contain the question. Use this whenever a question cites a source file.
+P: pulse-census (liveness of things that rot) x plan-vs-git (item against git) x STEERING
+1. Collect body.source values from shared/fascination.chain.jsonl.
+2. Locate each with Glob in a named subfolder, not the root; mark missing ones.
+3. Grep the question's F number in the found file.
+4. Rank open questions by yield: under-studied, powerful tool, cheap check.
+
+=== fascination-decider-attach
+C: shared/fascination.chain.jsonl
+D: Gives each open fascination question a named cheap decider and marks which have none. Use this whenever a question is worth chasing but nobody knows how it would be answered.
+P: concept-card (each assumption tagged with the test that decides it) x decision-menu (choices written for Max) x S4
+1. List QUESTION rows from shared/fascination.chain.jsonl.
+2. For each, write the one command or file read that could falsify it first.
+3. Mark questions with no cheap decider as S3 speculation, never load-bearing.
+4. Offer Max a short menu of the three with the cheapest deciders.
+
+=== fascination-meta-ratio
+C: shared/fascination.chain.jsonl
+D: Tags fascination rows OBJECT or META and alarms when the stream turns into talk about method. Use this whenever the fascination chain has grown and Max suspects it chases itself.
+P: intrusive-thought (recurring phrases across sections) x tacit-knowledge (repeated unwritten habits) x DRIFT
+1. Tag each body.text in shared/fascination.chain.jsonl as OBJECT, META or MIXED, keeping the rule written in one line beside the output.
+2. Compute the ratio and any run of 3 META in a row.
+3. Count recurring 3-word phrases to see which ones carry the META share.
+4. Print the alarm as a choice for Max, not a redirect.
+
+=== fascination-duplicate-clusters
+C: shared/fascination.chain.jsonl
+D: Clusters near-identical fascination questions and checks whether a cluster was searched before it was called new. Use this whenever the same idea seems to keep returning.
+P: union-find (group items) x iteration-finder (family by stripped name) x NOVELTY
+1. Normalise body.text from shared/fascination.chain.jsonl by lowercasing and dropping stop words.
+2. Union rows sharing most tokens and print each cluster with seq numbers.
+3. For one cluster, record the exact search queries used and whether result is KNOWN or NEW-TO-SEARCH.
+4. Never merge clusters by eye.
+
+=== drift-empty-ledger-probe
+C: shared/drift.chain.jsonl
+D: Treats an empty drift ledger as a finding and decides whether it means no drift or no writer. Use this whenever drift.chain.jsonl shows zero rows.
+P: access-check (read-only probe of what can be reached) x pulse-census (liveness table) x HONESTY
+1. Confirm shared/drift.chain.jsonl is empty with wc -c and git log --oneline -- shared/drift.chain.jsonl.
+2. Grep the repo's code folders for the file name and list every writer.
+3. State two readings, no drift and never written, and name the decider that separates them.
+4. Do not call it clean until a writer is shown to run.
+
+=== drift-writer-wiring
+C: shared/drift.chain.jsonl
+D: Finds every code path that appends to the drift chain and every hook that should call it. Use this whenever a ledger exists but stays empty.
+P: write-only-log (files code appends to, resolved paths) x extractor-coverage (lines an extractor silently skipped) x VERIFY
+1. Grep for drift.chain in skill-library and the tv-core folder using Grep with a glob.
+2. For each hit, mark WRITER, READER or MENTION.
+3. For each WRITER find its caller; none means unwired.
+4. Print the table and what remains unchecked.
+
+=== drift-detector-self-check
+C: shared/drift.chain.jsonl
+D: Measures how much of a session's recent work went into the drift detector versus the object, so the detector does not become the drift. Use this whenever drift tooling is being built.
+P: transcript-grep (regex over session transcripts) x hapax-commands (commands as shapes) x DRIFT
+1. Name the session's one-sentence object goal first.
+2. Use transcript-grep on the session transcript for drift versus object terms.
+3. Tag recent turns OBJECT, META or MIXED and count.
+4. If META dominates, show Max the choice and apply the one-real-thing test.
+
+=== drift-first-row-selftest
+C: shared/drift.chain.jsonl
+D: Appends a planted drift row to a temporary copy of the ledger and checks that the chain verifier accepts it and a tampered copy fails. Use this whenever a new ledger has never held a row.
+P: plant-ledger (plant in a temp copy and sweep) x readonly-open-proof (prove nothing else was written) x fail-first
+1. Copy shared/drift.chain.jsonl into the scratchpad directory.
+2. Append one well-formed row there only, then run the chain verifier from chain-query on the copy.
+3. Flip one byte and confirm failure; a verifier that cannot fail proves nothing.
+4. Compare sha256sum of the original before and after.
+
+=== drift-alarm-threshold-replay
+C: shared/drift.chain.jsonl
+D: Replays a past session's tagged turns through the 3-in-a-row and 1:4 alarm rules and counts how often each fires. Use this whenever the alarm thresholds are questioned.
+P: boundary-view (decisions that flip near a threshold) x omori-aftershock (rate decay after an incident) x DRIFT
+1. Take a tagged turn list for one past session; state how it was tagged.
+2. Count alarms under 3 META in a row and under ratio 1:4.
+3. Move each threshold one step and count which alarms flip.
+4. Report as two points and nothing more if only one session was tagged.
+
+=== session-canary-recency
+C: tv-guard/data/session.chain.jsonl
+D: Finds the latest canary block in the guard session chain and how old it is. Use this whenever Max asks whether the hooks are still live.
+P: fog-of-war (fresh versus stale by last-seen time) x pulse-census (liveness of quiet rot) x VERIFY
+1. Run grep -n GUARD_CANARY tv-guard/data/session.chain.jsonl | tail -n 3.
+2. Read time_utc from those rows with tail on the chain and compare with today.
+3. Mark LIVE if recent, STALE if not; the file has 58k rows so never read it whole.
+4. State that the canary proves hooks fired then, not now.
+
+=== session-block-reason-census
+C: tv-guard/data/session.chain.jsonl
+D: Counts blocked actions in the guard chain by recorded reason and tool. Use this whenever Max asks what the hooks actually block most.
+P: heaps-saturation (new kinds still appearing) x hapax-commands (shapes as corpus) x TRIAGE
+1. Stream tv-guard/data/session.chain.jsonl with python -I and keep rows with exit_code 2.
+2. Count by reason and tool; print every bin and the total.
+3. Check whether new reasons still appear in the last tenth of rows.
+4. Do not print summaries that could hold a secret.
+
+=== session-blocked-then-rephrased
+C: tv-guard/data/session.chain.jsonl
+D: Finds blocked actions followed within seconds by a similar action that passed, showing which blocks are only speed bumps. Use this whenever a guard rule's strength is judged.
+P: code-switch-audit (command dialect in transcripts) x consent-scope (what was approved versus the exact action) x P3
+1. Read tool, exit_code and time_utc from tv-guard/data/session.chain.jsonl.
+2. Pair each exit_code 2 row with the next row of the same tool within 60 seconds.
+3. State the shared assumption that summaries show intent, then sample a few pairs by eye.
+4. Report counts, not conclusions about intent.
+
+=== session-chain-growth-law
+C: tv-guard/data/session.chain.jsonl
+D: Fits row count against calendar days for the guard chain and reports the exponent. Use this whenever Max asks how fast the guard log grows.
+P: allometry (power-law Y = aX^b, read exponent) x stream-quantiles (running quantiles in small memory) x S7
+1. Count rows per day from time_utc in tv-guard/data/session.chain.jsonl using a streaming script.
+2. Fit rows per day against day index on log axes and print exponent and residual.
+3. Give daily p50 and p90 from stream-quantiles.
+4. Note the fit says nothing about cause.
+
+=== session-sealed-sample-hash
+C: tv-guard/data/session.chain.jsonl
+D: Verifies a sample of rows of the guard chain by recomputing the link, without loading all 58k rows. Use this whenever a full verify would be too heavy for the 3.9 GB machine.
+P: archive-without-bloat (measure bytes before acting) x ship-of-theseus (walk history keeping origin) x VERIFY
+1. Check size with wc -c tv-guard/data/session.chain.jsonl first.
+2. Read a head of 200 rows and a tail of 200 rows and verify prev links inside each window.
+3. Record that the middle is unverified and name the full verify as debt.
+4. Run nothing else heavy alongside.
+
+=== forward-seal-reverify
+C: tv-forward/data/forward.chain.jsonl
+D: Recomputes sha256 for each sealed segment named by a SEGMENT row and compares it with the stored value. Use this whenever the forward record is cited as untouched.
+P: receipt-vault (sha256 and size of every input) x chain-query (chain read through the verifier) x VERIFY
+1. List SEGMENT rows with grep -n '"kind":"SEGMENT"' tv-forward/data/forward.chain.jsonl.
+2. For each sealed name in body.sealed find the file beside it with Glob in tv-forward/data.
+3. Run sha256sum on it and compare with body.sha256.
+4. Print missing, matching and mismatched counts.
+
+=== forward-segment-contiguity
+C: tv-forward/data/forward.chain.jsonl
+D: Checks that sealed segments tile the sequence with no gap or overlap using first and n. Use this whenever segment rows are used as an index of the forward record.
+P: cross-cutting-check (a row may only cite what is defined above) x db-replication-ledger (compare keyed versioned copies) x VERIFY
+1. Extract first, n and head from each SEGMENT row of tv-forward/data/forward.chain.jsonl.
+2. Check each next first equals previous first plus previous n.
+3. Check the live part starts where the last segment ends.
+4. Print any gap or overlap with the seq numbers and the residual.
+
+=== forward-kind-rate-shift
+C: tv-forward/data/forward.chain.jsonl
+D: Tracks row kinds per day in the forward chain and finds the day a kind's rate changed the most. Use this whenever the forward record looks different after a certain date.
+P: log-lens (additive versus multiplicative change) x stream-quantiles (small-memory quantiles) x S3
+1. Count kind per day from time fields in tv-forward/data/forward.chain.jsonl with a streaming script.
+2. Compare each kind's last-week rate with its median on a log scale.
+3. Push to the break: find the day of largest ratio and study the rows around it.
+4. Record it as a pattern, with its cheap decider named.
+
+=== forward-pointer-vs-git
+C: tv-forward/data/forward.chain.jsonl
+D: Checks that the forward chain's head hash recorded in the repo matches the file on disk and in git history. Use this whenever submodule pointers move and the forward data must not fork.
+P: plan-vs-git (checked against git) x chain-fork-guard (records both sides appended to) x HONESTY
+1. Read the last row of tv-forward/data/forward.chain.jsonl for hash and seq.
+2. Run git -C tv-forward log --oneline -3 -- data/forward.chain.jsonl.
+3. Check whether any other branch or clone holds a different tail.
+4. Name the decider and mark unrun ones as debt.
+
+=== forward-no-profit-wording
+C: tv-forward/data/forward.chain.jsonl
+D: Scans text fields in the forward chain and its readouts for wording that calls results profitable or tradable. Use this whenever forward results are summarised for Max.
+P: status-honesty (success words with no receipt) x evidence-only (keep what carries evidence) x HONESTY
+1. Grep tv-forward/data/forward.chain.jsonl and recent summaries for profit, tradable, edge, works.
+2. List each hit with its line and the number it relies on.
+3. Rewrite each as a plain count or an interval, filed beside the original.
+4. Make no change to the chain.
+
+=== nightly-dry-run-share
+C: data/nightly/NIGHTLY_LOG.jsonl
+D: Reports what share of nightly steps ran as dry runs and which steps have never run for real. Use this whenever nightly is said to be working.
+P: claim-status-labels (RAN, READ, NOT-ACCESSED) x quiet-window (scheduler firings) x S4
+1. Count rows by step and dry_run in data/nightly/NIGHTLY_LOG.jsonl with a short script.
+2. Mark steps whose every row has dry_run true as NOT-RAN.
+3. Report the latest real run per step with its date.
+4. Do not call a step working from a dry run.
+
+=== nightly-zero-seconds-audit
+C: data/nightly/NIGHTLY_LOG.jsonl
+D: Lists steps logged with zero seconds and exit zero and asks whether they did any work. Use this whenever an exit code is used as proof of work done.
+P: map-vs-territory (claimed versus measured) x numbers-pass (number must match its output) x fail-first
+1. Read data/nightly/NIGHTLY_LOG.jsonl and keep rows with seconds equal 0.0.
+2. Split into dry_run true and false.
+3. For the false ones, check the step's output file mtime with ls -l.
+4. Report which zero-second steps have independent evidence of work.
+
+=== nightly-step-order-check
+C: data/nightly/NIGHTLY_LOG.jsonl
+D: Checks that nightly steps ran in a dependency order, with fetch before refresh, and flags inversions. Use this whenever a step order is suspected to be wrong.
+P: topo-sort (dependency order and waves) x cross-cutting-check (use only what is defined above) x VERIFY
+1. Write the assumed dependency list for the steps found in data/nightly/NIGHTLY_LOG.jsonl in one file.
+2. Group rows by day and compare actual order with a topo order.
+3. List inversions with dates.
+4. Say the dependencies are your assumption until checked against the nightly script.
+
+=== nightly-retry-pattern-fit
+C: data/nightly/NIGHTLY_LOG.jsonl
+D: Fits how failures cluster in the nightly log and compares them with a retry policy. Use this whenever nightly failures are discussed without data.
+P: backoff-retry (attempt caps and budgets) x omori-aftershock (rate after an incident) x S5
+1. First write down your expectation of the failure pattern.
+2. Extract rows with nonzero exit from data/nightly/NIGHTLY_LOG.jsonl.
+3. Check whether failures are followed by another failure within a day.
+4. Chase the largest unexplained residual and report it, even if small.
+
+=== nightly-memory-clash
+C: data/nightly/NIGHTLY_LOG.jsonl
+D: Looks for nightly steps overlapping in time on a machine with limited RAM and asks which pairs ran together. Use this whenever a nightly step fails with a memory symptom.
+P: quiet-window (guard before each busy firing) x commons-grazing (blame by owner of shared memory) x P3
+1. Convert at and seconds in data/nightly/NIGHTLY_LOG.jsonl to intervals.
+2. List pairs that overlap and the failures near them.
+3. State the shared assumption that the log time is the start time.
+4. Compare with brain/_sleep timing before blaming anyone.
+
+=== actions-duplicate-key-scan
+C: data/stocks/ACTIONS.jsonl
+D: Finds duplicate symbol, kind and date keys in the actions file and tells exact repeats from conflicting values. Use this whenever dividends or splits are summed.
+P: db-replication-ledger (keyed rows compared) x union-find (group same keys) x VERIFY
+1. Stream data/stocks/ACTIONS.jsonl, never reading it whole, keying on symbol, kind, date.
+2. Count keys with more than one row and split by equal or different value.
+3. Compare utc batch stamps of the duplicates.
+4. Print the three counts and five sample keys.
+
+=== actions-fetch-batch-gaps
+C: data/stocks/ACTIONS.jsonl
+D: Groups rows by their utc fetch stamp and finds symbols fetched in a different batch from their neighbours. Use this whenever freshness of corporate actions is claimed.
+P: cross-date (slide against a dated master) x fog-of-war (freshly observed versus stale) x S1
+1. Read the utc field of data/stocks/ACTIONS.jsonl in a streaming script and group by hour.
+2. Count symbols per batch and list batches with only a few symbols.
+3. Hunt the mismatch: symbols whose newest action is older than the batch.
+4. Report them as possibly delisted, not as errors.
+
+=== actions-value-outliers
+C: data/stocks/ACTIONS.jsonl
+D: Flags dividend and split values far outside the per-symbol range and checks that unit changes do not move the verdict. Use this whenever action values feed a total return calculation.
+P: dutch-angle (shift and scale inputs to see what responds) x boundary-view (decisions flip near a threshold) x S1
+1. Stream data/stocks/ACTIONS.jsonl and compute per-symbol median value for dividends.
+2. Flag values above a stated multiple of the median.
+3. Scale all values by 100 and confirm the flags are the same.
+4. Show five flagged rows and say none is verified wrong.
+
+=== actions-epoch-date-floor
+C: data/stocks/ACTIONS.jsonl
+D: Lists action rows with dates at or before the 1970 epoch or after today. Use this whenever date handling touches old corporate actions.
+P: historian-eye (dates every claim, flags old ones) x extractor-coverage (lines silently skipped) x fail-first
+1. Run grep -c '"date": "19[0-6]' data/stocks/ACTIONS.jsonl and the same for 1970.
+2. Run a short script that parses every date and counts parse failures and negative epochs.
+3. List the earliest five rows.
+4. Report the instrument's validity domain for dates.
+
+=== actions-kind-vocabulary
+C: data/stocks/ACTIONS.jsonl
+D: Counts the distinct kind values and checks whether a new kind is still turning up. Use this whenever code branches on the kind field.
+P: heaps-saturation (still producing new kinds) x hapax-commands (singletons in a corpus) x S7
+1. Stream data/stocks/ACTIONS.jsonl and count kind values by first appearance row.
+2. Print the counting function: distinct kinds against rows read.
+3. List singletons.
+4. Grep the code for each kind to see which are handled.
+
+=== roots-size-scaling
+C: brain/_sleep/roots.tsv
+D: Fits files against l1_bytes across the few sleep roots and states how little the fit can support. Use this whenever the brain's growth is described as a rate.
+P: log-lens (additive or multiplicative change) x allometry (power-law exponent) x GRADES
+1. Read all rows of brain/_sleep/roots.tsv, which is small.
+2. Compute the ratio of l1_bytes growth to files growth between rows.
+3. Grade the result S3 and say that four points are not a law.
+4. Name what more rows would decide.
+
+=== roots-review-file-exists
+C: brain/_sleep/roots.tsv
+D: Checks that each review file named in the roots table exists and that its item count matches the items column. Use this whenever a sleep root is cited as reviewed.
+P: doc-truth (command shown versus script) x map-vs-territory (claimed numbers versus measured) x VERIFY
+1. For each review name in brain/_sleep/roots.tsv find it with Glob in brain/_sleep.
+2. Count its item lines and compare with the items column.
+3. Print mismatches with both numbers.
+4. List rows whose file is missing as FAILED, not rescued.
+
+=== roots-change-explain
+C: brain/_sleep/roots.tsv
+D: Explains why the root hash changed between sleeps by diffing the review files and checking the stated residual. Use this whenever Max asks what the brain changed overnight.
+P: ship-of-theseus (what survives each version) x diff-patch (unified diff and hunks) x S5
+1. Write the expectation that items equal the changed files.
+2. Diff two adjacent review files from brain/_sleep with diff -u.
+3. Compare changed lines with the items column.
+4. Chase the largest unexplained residual and print it.
+
+=== roots-sleep-cadence
+C: brain/_sleep/roots.tsv
+D: Lists the gaps between sleeps and checks whether they follow the scheduler's firing times. Use this whenever a sleep seems to have been skipped.
+P: quiet-window (declared firings) x fog-of-war (stale versus fresh) x DRIFT
+1. Compute the gaps between the when column values in brain/_sleep/roots.tsv.
+2. Compare the latest with today and say how stale it is.
+3. Look in brain/sleep.ps1 for the scheduled hour.
+4. Report a missed sleep as OPEN-WITH-DECIDER.
+
+=== roots-known-antigen
+C: brain/_sleep/roots.tsv
+D: Remembers each root hash and flags a returning root as a known state, so a revert is noticed. Use this whenever the brain's folder may have been restored to an older state.
+P: immune-memory (remembers seen antigens) x memory-prune (review list with reasons) x TRIAGE
+1. Read the root column of brain/_sleep/roots.tsv.
+2. Report any root appearing twice, with the rows.
+3. Give each non-repeating root a VERIFIED-NOVEL or OPEN bin with all counts.
+4. Make the output a read-only review list.

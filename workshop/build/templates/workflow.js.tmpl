@@ -1,0 +1,52 @@
+export const meta = {
+  name: '{{name}}',
+  description: '{{says}}',
+  whenToUse: 'TODO: the situation, and the args shape, e.g. Pass {task, go?}.',
+  phases: [
+    { title: 'Find', detail: 'TODO' },
+    { title: 'Check', detail: 'TODO' },
+  ],
+}
+
+// {{name}}: {{says}}
+// Made {{date}} by makeGHM.py flow. Design rules: workshop/build/recipes/design-a-workflow.md
+// args: { task: string, go?: boolean }   TODO: every arg, its default, what it means
+// Agents: TODO the most one run starts. It never commits or pushes: the main session does.
+// Check before running: python -B workshop/build/flowGHM.py check {{name}} --args '{"task": "..."}'
+
+const A = typeof args === 'string' ? { task: args } : (args || {})
+if (!A.task) throw new Error('{{name}} needs args.task')
+
+const RULES = `Locate with \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then read
+line ranges only. Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
+Do not jump to conclusions. Never commit, push, install or send anything.`
+
+const FOUND = {
+  type: 'object',
+  properties: { items: { type: 'array', items: { type: 'string' }, description: 'TODO' } },
+  required: ['items'],
+}
+const VERDICT = {
+  type: 'object',
+  properties: { real: { type: 'boolean' }, evidence: { type: 'string', description: 'file:line or a command line' } },
+  required: ['real', 'evidence'],
+}
+
+phase('Find')
+const found = await agent(`${RULES}
+
+TODO: the one job of this agent, with everything it needs pasted in.
+Task: ${A.task}`, { label: 'find', phase: 'Find', schema: FOUND, effort: 'medium' })
+if (!found) throw new Error('find returned nothing')
+
+const CAP = 20
+if (found.items.length > CAP) log(`${found.items.length - CAP} item(s) over the cap of ${CAP} not checked`)
+
+phase('Check')
+const checked = (await pipeline(found.items.slice(0, CAP), item => agent(`${RULES}
+
+TODO: try to REFUTE this; prefer running a check to reasoning about it.
+Item: ${item}`, { label: 'check', phase: 'Check', schema: VERDICT, effort: 'medium' })
+  .then(v => v && { item, ...v }))).filter(Boolean)
+
+return { real: checked.filter(c => c.real), dropped: checked.filter(c => !c.real).length }

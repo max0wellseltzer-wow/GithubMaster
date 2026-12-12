@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: exact-quote
+expected_outcome: |
+  The line 'Upload size cap: 25 MB per file.' answers it at once. No ladder, no NOT IN CONTEXT.
+context:
+  scaffold_script: place-files.sh

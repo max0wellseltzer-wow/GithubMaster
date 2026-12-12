@@ -1,0 +1,61 @@
+{
+  "name": "t26-edits",
+  "for": "Ticket 26 arm, on the REPAY task (repay-exam.toml, compacting 5-9 times): lean-long (as of 2026-11-30) with recall.ledger --edits: after each compaction only the files edited since the last one come back, at most 10. The full ledger cost 35% there (t24-ledger). Everything else is lean-long.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "tools.core",
+    "rtk.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "graphify.base",
+    "graphify.nomcp",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "packet.state",
+    "compact.window",
+    "cache.keep",
+    "compact.base",
+    "compact.indra",
+    "subagents.base",
+    "subagents.lean",
+    "run.lean",
+    "recall.ledger --edits"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001
+  },
+  "workflow": [
+    "PRESET t26-edits (ticket 26 arm on lean-long)",
+    "TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.",
+    "1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.",
+    "2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.",
+    "3. Helpers: apex-reader (read), apex-worker (edit): x-apex, a card back; others only if better (web/MCP). Side q: `python .claude/bin/leanp.py --read \"<q>\"`.",
+    "4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.",
+    "5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.",
+    "6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.",
+    "7. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "outside": [
+    {
+      "needs": "hand:a conversation that must carry over",
+      "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
+    }
+  ],
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)"
+}

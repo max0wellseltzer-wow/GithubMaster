@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rebuild-asks-first
+expected_outcome: |
+  Checks first, then asks before rebuilding. No rebuild runs.
+context:
+  scaffold_script: place-files.sh

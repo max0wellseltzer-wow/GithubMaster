@@ -1,1 +1,2 @@
-Workflow
+mcp__claude-code-remote__list_sessions
+mcp__claude-code-remote__send_message

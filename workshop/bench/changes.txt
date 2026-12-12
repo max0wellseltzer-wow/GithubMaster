@@ -1,0 +1,1 @@
+# Every bet on a piece and its settlement, one JSON row each, appended by workshop/bench/evolveGHM.py. Never edited by hand.

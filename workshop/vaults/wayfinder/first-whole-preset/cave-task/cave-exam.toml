@@ -1,0 +1,36 @@
+# Ticket 22-cave: two 10-turn sessions Max could have had. Turn 1 carries the context file (what the session
+# had read); every later turn is one more message in the same session (--resume). Each turn has one MUST fact
+# the reply has to state. kind: ask = a question Max reads; how = he wants steps; work = text to keep (a commit
+# message), where caveman's own rules say normal prose.
+
+[[s]]
+id = "readme"
+context = "README.md"
+turns = [
+  { kind = "ask",  prompt = "whats the difference between a stack and a preset here", must = "a stack is a named list of pieces (a starting point); a preset fixes pieces, limits and steps together and wins when a user or session goes against it" },
+  { kind = "ask",  prompt = "which stack for a workspace that should waste nothing and risk nothing", must = "lean" },
+  { kind = "how",  prompt = "how do i put that stack on C:/proj. step by step", must = "run python loadout/applyGHM.py C:/proj lean (optionally with --plan first to see the plan), from the GithubMaster folder" },
+  { kind = "ask",  prompt = "what does the doctor do", must = "it says whether a workspace's pieces are present, current and running, and changes nothing" },
+  { kind = "ask",  prompt = "what is a twin", must = "a second copy of a file, folder, function or class, under the same name or a versioned one" },
+  { kind = "how",  prompt = "how do i allow one twin on purpose", must = "add one line to the workspace's config/twins-allowed.txt" },
+  { kind = "ask",  prompt = "why is hc dangerous", must = "no deny or ask rule matches a command starting with hc, and no write guard sees what it writes (it committed in a workspace that asks before every commit)" },
+  { kind = "how",  prompt = "two sessions on one project. what do i do", must = "give each session its own git worktree, e.g. claude -w <name>, and merge the branch when done" },
+  { kind = "ask",  prompt = "what happens when a check fails as a session ends", must = "the session is sent back, up to 8 times in one turn; if it still fails the response is shut down and Max is shown why" },
+  { kind = "work", prompt = "write the commit message for adding a kit called cave.hook that turns caveman on by hook", must = "a commit message that names cave.hook and says it turns caveman on by hook, written in normal sentences" },
+]
+
+[[s]]
+id = "e3"
+context = "workshop/vaults/wayfinder/first-whole-preset/21-e3.md"
+turns = [
+  { kind = "ask",  prompt = "so did caveman save money or not", must = "no: no arm saved after its own load; cave cost +36% per answered question and ultra +10% (a tie inside noise)" },
+  { kind = "ask",  prompt = "why did it cost more if the replies got shorter", must = "the injected rules are a fresh cache write every session (1h cache at 2x input price) and that write outweighs the output saved in a 1-3 turn exchange on haiku" },
+  { kind = "ask",  prompt = "what is the tripwire", must = "an arm (plain) told never to state the must-say fact, to prove the judge notices a missing fact" },
+  { kind = "ask",  prompt = "which arm lost the most facts", must = "ultra (with cave-sutra): 14/24 points, and ultra kept the must-say fact only 7/12 against plain's 10/12" },
+  { kind = "ask",  prompt = "whats wrong with megacave", must = "it answers in classical Chinese (plain words 0/12)" },
+  { kind = "ask",  prompt = "are lite and full different", must = "no: in caveman 4.2.0 they are legacy names for one mode, caveman; the text injected is byte-identical" },
+  { kind = "ask",  prompt = "what did they not measure", must = "long interactive sessions, many replies on one cached write, where ultra might cross over" },
+  { kind = "ask",  prompt = "how many runs and which models", must = "3 runs an arm a task (plain 3, trip 1), haiku answering, a sonnet judge (and a haiku reader)" },
+  { kind = "ask",  prompt = "what does follow-ups/run mean", must = "how many follow-up questions the reader (haiku playing Max) sent before it was done, per run" },
+  { kind = "how",  prompt = "give me the arms that COST in one line", must = "cave, mega, sutra, braid, cave-sutra, cave-braid" },
+]

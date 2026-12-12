@@ -1,0 +1,11 @@
+[
+ ["head = text.splitlines()[:12]", "head = text.splitlines()"],
+ ["elif not line.split(\":\", 1)[1].strip():", "elif False:"],
+ ["elif f == \"NEEDS\" and not NEEDS_OK.match(line.split(\":\", 1)[1].strip()):", "elif False:"],
+ ["if SECRET.search(text):", "if False:"],
+ ["if ASSIGNED.search(text):", "if False:"],
+ ["if EMAIL.search(text):", "if False:"],
+ ["if len(text) > LIMIT:", "if False:"],
+ ["if \"--send\" not in argv:", "if False:"],
+ ["if found:\n        print(\"NOT sent: fix the post first\")\n        return 1", "if False:\n        return 1"]
+]

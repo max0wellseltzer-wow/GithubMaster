@@ -1,0 +1,16 @@
+# Max's top 5 savers for value vs effort (2026-11-28), to stack on any other stack. Opt-in: no other
+# stack or preset holds these until Max says so.
+# 1. tool-schema-diet: tools this repo's sessions never call, and the cloud host's unused tools, denied,
+#    so their schemas stop riding in every request.
+kits/limit/tools/tools.unused
+kits/limit/tools/tools.connectors --cloud-unused
+# 2. prefix-freezer: a start hook whose text changes between starts named, since it breaks the prompt cache.
+kits/limit/cache/cache.lint
+# 3. dead-reckoning: a command ending in `# expect: <text>` that gets it reaches the session as "as predicted".
+kits/shrink/trim/trim.predict
+# 4. ghost-turn: tests run after each .py edit, and a file an edit left unparsable said in that turn,
+#    so no turn is spent running them.
+kits/test/tests/tests.autotest
+kits/test/tests/tests.syntax
+# 5. negative-space: what sessions looked for and did not find, told to the next one so it does not look again.
+kits/find/recall/recall.absent

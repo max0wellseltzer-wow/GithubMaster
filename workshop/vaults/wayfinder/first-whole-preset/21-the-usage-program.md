@@ -38,6 +38,21 @@ Near: the bench's noise floor; a language's break-even session count; the handbr
 | w-helpers | when does a helper save the lead more than it spends (return size, read size); N helpers merging a planted contradiction | yield (Amdahl), ultracode |
 | w-time | idle gaps against 5m/1h cache; compaction timing; the ski-rental point where a fresh start beats going on | yield (renewal, ski rental) |
 
+## Wave 3 (from the factor map, `workshop/maps/FACTORS.md`, 2026-12-04: 715 levers, 672 touched by nothing)
+The map's depth-1 table shows where GithubMaster has never looked: of the 23 "model and responses" settings
+lean-long sets 2, and the levers that set how much a model thinks were never benched. One preset arm each,
+against lean-long, 5 v 5 or more (e0), recall-exam first, then a long task.
+| id | Lever (docs' words) | Arm |
+|---|---|---|
+| l-effort | `effortLevel`: a default effort for models without their own | `lever-effort-low`: SAVES (provisional) -18% |
+| l-think | `alwaysThinkingEnabled` false: extended thinking off for every session | not built |
+| l-thinkcap | `MAX_THINKING_TOKENS`: a fixed thinking budget | not built |
+| l-maxeffort | `maxEffortLevel`: a cap for every model, on every provider | not built |
+| l-outcap | `CLAUDE_CODE_MAX_OUTPUT_TOKENS`: the output cap of most requests | not built |
+| l-advisor | `advisorModel`: which model answers the advisor tool | not built |
+| l-fast | `fastMode`: faster output where available (what it bills is the question) | not built |
+Refresh the map after each: `python -B workshop/bench/factorsGHM.py` (`--fetch` when the docs change).
+
 ## The meter (single point of failure)
 Every result is list price from `modelUsage`. Each verdict is re-ranked under three weightings (list; cache-
 discounted; output-heavy). A ranking that flips is reported as a finding about the weighting.
@@ -45,3 +60,16 @@ discounted; output-heavy). A ranking that flips is reported as a finding about t
 ## Kill log (one line per settled question; filled as results arrive, never before)
 | id | Bin | Grade | Horizon | Decider |
 |---|---|---|---|---|
+| e0 | SETTLED (method) | 100 bare sessions, haiku | one session | 3 v 3 calls a false win 11% of the time, 5 v 5 0 of 6: every verdict below 5 v 5 is provisional (`21-e0.md`) |
+| e1 | SAVES: any memory; TIE between forms | 3-5 a form, haiku | two sessions | nothing costs 5.5x and is wrong; indra, sutra, ops-lean, and ops-lean+indra+packet.state tie (cheapest s2); packet.state or handbrief alone RUIN: they lose facts (`21-e1.md`) |
+| e2 | SAVES: focus.py | 31 questions, 2 runs | N sessions | 30/30 at 2,675 tokens against 81,580 for all notes (-97%); indra-corpus core COSTS (lost 20 answers + the tripwire); synergy never repays its build against focus (`21-e2.md`) |
+| e3 | COSTS: every reply language | 3 runs an arm, 4 tasks, tripwires armed | a person reading | caveman +36%, mega +46%, sutra +53%, braid +81% once their load is counted; ultra +10% is noise and loses the must-say fact (`21-e3.md`) |
+| e45 | UNDERPOWERED | round 1, haiku | one session | the floor is 0 false claims: the plants were too easy, so no protocol could show a saving; kernel+cage COSTS 3.6x and lost 3 of 7 deliverables (`21-e45.md`) |
+| e68 | SAVES: one finder line; COSTS: installing many | 36 rows | every request | the right installed skill -57%, the finder line -47%, but each installed skill adds ~136 tokens to every request; maestro picks no better than the finder (`21-e68.md`) |
+| e7 | TIE | 41 runs, one round | one session | every saved prompt inside bare's range; only lean-long moves cost (`21-e7.md`) |
+| syn | TIE at best | 3 sets, order rotated | across a session boundary | no cross-bred stack beats lean-long (`21-syn.md`) |
+| preset | COSTS | sonnet, 3 runs an arm | one long session | ultra-cloud +46% against bare; lean-long stays the preset (`21-preset.md`) |
+| l-effort | SAVES (provisional) | 20 v 20, haiku, recall-exam, 4 rounds, arm order rotated | one short session | effortLevel low against lean-long: median $0.0018 v $0.0022 (-18%), right 20/20 v 19/20, cheaper on 4 of 5 questions, thinking -31%, output -26%; ranges overlap; not yet on a long task or sonnet/opus (usage.txt 2026-12-04T06:5x-07:05) |
+
+Filled 2026-12-04 from each ticket's own results, by the session that ran them; nothing here is new data. Every
+row under 5 v 5 is provisional by e0's rule; the open hole stays: a session that did not write these should re-score them.

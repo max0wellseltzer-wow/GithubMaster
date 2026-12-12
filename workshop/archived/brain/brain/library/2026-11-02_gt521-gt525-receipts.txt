@@ -1,0 +1,24 @@
+GT521 rerun of a copy of import_cycle1_checks.py exit 0
+PASS b=2 coefficients positive (Landau hypothesis holds)
+PASS b=3 coefficients positive (Landau hypothesis holds)
+PASS b=4 coefficients positive (Landau hypothesis holds)
+PASS b=5 coefficients positive (Landau hypothesis holds)
+PASS b=2 coefficient decay exponent = -2  slope -1.9836
+PASS b=3 coefficient decay exponent = -3  slope -2.9714
+PASS b=4 coefficient decay exponent = -4  slope -3.9565
+PASS b=5 coefficient decay exponent = -5  slope -4.9391
+PASS PRE-REGISTERED RESIDUE LAW b=2: Res at z=-1 = 1! = 1  measured (0.999511 + 1.53935e-30j) rel 0.000489
+PASS PRE-REGISTERED RESIDUE LAW b=3: Res at z=-2 = 2! = 2  measured (1.99849 - 8.57302e-30j) rel 0.000753
+PASS PRE-REGISTERED RESIDUE LAW b=4: Res at z=-3 = 3! = 6  measured (5.99398 + 2.61376e-28j) rel 0.001
+PASS PRE-REGISTERED RESIDUE LAW b=5: Res at z=-4 = 4! = 24  measured (23.9703 + 7.08651e-28j) rel 0.00124
+
+IMPORT CYCLE 1: 12/12 checks pass
+CYCLE CLOSED
+
+GT525 the two curate.py copies identical: True
+temporary card ZZ99, copied from M01
+registry rows before: 0
+check exit 0 | 81 card(s) same-vein 23, different 22, fascinating 22, computer-science 14; 0 with problems
+register exit 0 | registered ZZ99 as H8b2766ca; its claim is now fixed
+register exit 1 | ValueError: ZZ99 is already registered as H8b2766ca; attach runs to it, or amend it
+registry rows after: 1

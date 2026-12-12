@@ -1,0 +1,5 @@
+{
+  "hooks": {
+    "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 -S -B .claude/hooks/trim_pointer.py"}]}]
+  }
+}

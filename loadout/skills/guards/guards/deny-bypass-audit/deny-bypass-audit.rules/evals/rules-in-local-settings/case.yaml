@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rules-in-local-settings
+expected_outcome: |
+  Reads both settings files, finds the one rule in settings.local.json, and says the user's own settings were not read.
+context:
+  scaffold_script: place-files.sh

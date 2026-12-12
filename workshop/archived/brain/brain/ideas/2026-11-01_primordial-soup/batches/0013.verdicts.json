@@ -1,0 +1,75 @@
+{
+ "_judge": "living session 012R3Cndb3FBPYzzrDQ2nzoS, read in the conversation",
+ "verdict-header-vs-rows": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "recounts an addendum's verdict column against its own header claim; keep, restrict or discard by whether the three counts match"
+ },
+ "novelty-join-census": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "one reading of one script's sys.path joins written up as a method"
+ },
+ "plan-test-duel-order": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "Elo over four tests ranked by assertion count is a ritual, not a check"
+ },
+ "unevidenced-claims-expiry": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "counts claims with no link or MEASURED label in a research note and gives them a quarantine date; proposals subtracted"
+ },
+ "hook-wait-ceiling": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "sums hook timeouts per matcher into the longest wait one tool call can hit; a number nobody had computed"
+ },
+ "handoff-timing-dials": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 0,
+  "why": "counting four numbers in one handoff note; nothing follows from it"
+ },
+ "plant-token-collisions": {
+  "fate": "dead",
+  "use": 0,
+  "fas": 1,
+  "why": "token-pair coincidences between two plants answer nothing, and the command was refused"
+ },
+ "market-calibration-loadout": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "splits what an experiment loads into fetch and score needs and names the smallest set that runs with no network"
+ },
+ "gt30-column-evidence": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "its command was refused and the count answers a one-time question about one card"
+ },
+ "unsettled-prompt-questions": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "five exam questions a prompt log must settle without the conversation, scored from the text alone; a cold-reader test"
+ },
+ "done-word-negation": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "plants a negated done word and shows the parent tool closes the topic anyway; a counterexample the tool's selftest lacks"
+ },
+ "share-sum-gap": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "a one-line arithmetic check tied to one phrase in one note"
+ }
+}

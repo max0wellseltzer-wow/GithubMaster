@@ -1,0 +1,1 @@
+source: https://github.com/K-Dense-AI/scientific-agents @ 98c7fae (MIT), installed 2026-10-23

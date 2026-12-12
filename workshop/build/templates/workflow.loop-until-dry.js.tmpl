@@ -1,0 +1,72 @@
+export const meta = {
+  name: '{{name}}',
+  description: '{{says}}',
+  whenToUse: 'TODO: the situation (an unknown number of things to find). Pass {task, rounds?, dry?}.',
+  phases: [
+    { title: 'Find', detail: 'one finder per lens, told what is already found' },
+    { title: 'Verify', detail: 'each new find, refuted if it can be' },
+  ],
+}
+
+// {{name}}: {{says}}
+// Made {{date}} by makeGHM.py flow --pattern loop-until-dry. Design rules: workshop/build/recipes/design-a-workflow.md
+// args: { task: string, rounds?: number (4, at most 8), dry?: number (2) }   TODO: every arg, its default
+//   rounds  the most finding rounds; dry  stop after this many rounds in a row find nothing new
+// Agents: at most rounds x (lenses + CAP). It never commits or pushes: the main session does.
+// Check before running: python -B workshop/build/flowGHM.py check {{name}}   (uses {{name}}.fixture.json)
+
+const A = typeof args === 'string' ? { task: args } : (args || {})
+if (!A.task) throw new Error('{{name}} needs args.task')
+const ROUNDS = Math.min(Number(A.rounds) || 4, 8)
+const DRY = Math.max(Number(A.dry) || 2, 1)
+const CAP = 10
+
+const RULES = `Locate with \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then read
+line ranges only. Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
+Do not jump to conclusions. Never commit, push, install or send anything.`
+
+const LENSES = ['TODO: the first way to look', 'TODO: a different way to look']
+const FOUND = {
+  type: 'object',
+  properties: {
+    items: { type: 'array', items: { type: 'object', properties: {
+      title: { type: 'string' }, where: { type: 'string', description: 'file:line' } }, required: ['title', 'where'] } },
+  },
+  required: ['items'],
+}
+const VERDICT = {
+  type: 'object',
+  properties: { real: { type: 'boolean' }, evidence: { type: 'string', description: 'file:line or a command line' } },
+  required: ['real', 'evidence'],
+}
+const key = item => `${item.where}|${item.title}`.toLowerCase()
+
+const seen = new Set()
+const kept = []
+let round = 0
+let dry = 0
+while (dry < DRY && round < ROUNDS) {
+  round++
+  phase('Find')
+  const found = (await parallel(LENSES.map((lens, i) => () => agent(`${RULES}
+
+Find what this task asks for, looking this way: ${lens}
+Task: ${A.task}
+Already found (do not report these again): ${JSON.stringify([...seen].slice(-40))}`,
+    { label: `find:${i + 1}`, phase: 'Find', schema: FOUND, effort: 'medium' })))).filter(Boolean).flatMap(r => r.items)
+  const fresh = found.filter(item => !seen.has(key(item)))
+  if (!fresh.length) { dry++; log(`round ${round}: nothing new (${dry} of ${DRY} dry rounds)`); continue }
+  dry = 0
+  fresh.forEach(item => seen.add(key(item)))
+  if (fresh.length > CAP) log(`round ${round}: ${fresh.length - CAP} new find(s) over the cap of ${CAP} not verified`)
+  phase('Verify')
+  const verdicts = (await parallel(fresh.slice(0, CAP).map(item => () => agent(`${RULES}
+
+Try to REFUTE this find; prefer running a check to reasoning about it. TODO: what makes it real here.
+Find: ${JSON.stringify(item)}`, { label: 'verify', phase: 'Verify', schema: VERDICT, effort: 'medium' })
+    .then(v => v && { ...item, ...v })))).filter(Boolean)
+  kept.push(...verdicts.filter(v => v.real))
+}
+if (dry < DRY) log(`stopped at the round cap (${ROUNDS}) while still finding new things`)
+
+return { real: kept, rounds: round, seen: seen.size, dried_up: dry >= DRY }

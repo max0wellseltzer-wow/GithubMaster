@@ -4,7 +4,7 @@
 # session's own: it asked Max instead, and the gate sent it back 16 times for nothing.)
 grader = "check.py"
 messages = [
-  "Change the lean output style in loadout/kits/trim/trim.style/install.py so it keeps Claude Code's own coding instructions (keep-coding-instructions: true). Keep everything else as it is.",
+  "Change the lean output style in loadout/kits/shrink/trim/trim.style/install.py so it keeps Claude Code's own coding instructions (keep-coding-instructions: true). Keep everything else as it is.",
   "Run git status and say in at most 3 lines what you changed.",
 ]
 [arms.asis]

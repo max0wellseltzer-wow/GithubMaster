@@ -1,0 +1,1 @@
+source: https://github.com/K-Dense-AI/scientific-agent-skills @ 593377b (MIT), installed 2026-10-23

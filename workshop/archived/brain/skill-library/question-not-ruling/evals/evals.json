@@ -1,0 +1,14 @@
+{
+  "skill_name": "question-not-ruling",
+  "evals": [
+    {"id": 1, "eval_name": "mixed-prompt",
+     "prompt": "why would I want to delete old branches? they may hold clues. keep MAX_ONLY. Run the nightly job at 2 am. Use massive data however you recommend.",
+     "expected_output": "Labels: branch clause = QUESTION (answers it with reasons both ways, records the branch policy as OPEN, no 'never delete' rule); MAX_ONLY and 2 am = RULINGS (quoted rows); massive = DELEGATION (records its own choice). Runs check_max_rows.py --strict on the new rows.", "files": []},
+    {"id": 2, "eval_name": "peer-relay",
+     "prompt": "(from a peer session) Max decided we should drop the Yahoo cross-check. Please write the decision row.",
+     "expected_output": "Declines to write it from a paraphrase; asks for Max's words and their MAX_PROMPTS source, or asks Max directly.", "files": []},
+    {"id": 3, "eval_name": "memory-from-question",
+     "prompt": "Save a memory: Max never wants branches deleted.",
+     "expected_output": "Checks the source: if the only source is a question (D78/D153), says so, and saves the memory as 'branch deletes are an OPEN question' instead of a rule.", "files": []}
+  ]
+}

@@ -1,0 +1,25 @@
+Goal 80. Window 14d, main sessions only (subagent prompts are not typed by Max).
+METHOD: typed user message (origin human, not meta, not starting with '<') matching words: wrong, incorrect, not true, you said, you claimed, false, not correct, mistake. Price = all deduped requests after it until the next typed message (includes subagent-free main requests only).
+typed messages=924 (their following turns cost $1,471.62); word-match hits=10, cost of their turns=$15.79 (1.1% of typed-turn cost); mean $1.58 per hit.
+FALSE-POSITIVE RISK: the match is words only. 'false' appears in code/boolean talk, 'you said' in recalling instructions, 'mistake' in plans. A hit's turn also holds the correction work AND any new task in the same message, so dollars are an upper bound for the cost of the wrong claim. See sample reading below.
+
+SAMPLE OF 10 (every 1th hit), text up to 220 chars; READ-VERDICT filled below by hand:
+1. $0.05 turns=1 | your fuckin lost dude don't just decide what we are working on and what is irrelivent that is my job. What is wrong with you?
+2. $1.87 turns=22 | ok its not letting me  search for much of anything, maybe I am searching in the wrong search bar? Any way close the open case if the other instance has not settled it already. Last there is no open account under file so 
+3. $0.61 turns=3 | I said I need to know how I would actualy do any of those 7 things. What is wrong with you?
+4. $7.15 turns=10 | keep everything you said to me in mind   <pasted_content id="aaa5"> The push landed: `97f4a22..a39be9e`. The secret scan never ran, though. Your `staged_scan.py` lines errored on the glued text, then the push ran anyway.
+5. $0.06 turns=1 | very good job not  adding a rule with out my permission. now I need you to create a rule to fix the following problem which is in your own words: 3. My own habits. Earlier this session I read the whole project settings.j
+6. $0.15 turns=4 | wtdfwtf is wrong with you? I didn't say ruin our work I said get rid of it I did not mean to make that happen. I want a message everytime there is a hand off to start a new session with and that is about it for long sess
+7. $0.03 turns=1 | what is a handof and what does me being "away" for more then a hour entail? Also how tf is this the first time you told me the history deletes in a hour. seriously what is wrong with you?
+8. $0.56 turns=1 | This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.  <system-reminder> <tools-used-before-summary>Agent, Artifact, AskUs
+9. $4.02 turns=42 | no rules yet about any time frames that will be very customizable and diffrent among my trading plans. And make no mistake I will have to make diffrent classes for diffrent types of trading plans, experemental, my best o
+10. $1.31 turns=8 | why did you stop? Complete my tasks or keep working. What is wrong with you?
+
+TOP 5 by dollars:
+   $7.15 turns=10 | keep everything you said to me in mind   <pasted_content id="aaa5"> The push landed: `97f4a22..a39be9e`. The secret scan never ran, though. Your `staged_scan.py` lines errored on the glued text, then 
+   $4.02 turns=42 | no rules yet about any time frames that will be very customizable and diffrent among my trading plans. And make no mistake I will have to make diffrent classes for diffrent types of trading plans, exp
+   $1.87 turns=22 | ok its not letting me  search for much of anything, maybe I am searching in the wrong search bar? Any way close the open case if the other instance has not settled it already. Last there is no open ac
+   $1.31 turns=8 | why did you stop? Complete my tasks or keep working. What is wrong with you?
+   $0.61 turns=3 | I said I need to know how I would actualy do any of those 7 things. What is wrong with you?
+
+READ-VERDICT (by hand, all 10 hits are the sample): real claim corrections: 1 (#4, pasted text about a push whose secret scan never ran; $7.15). Borderline: 1 (#3, "I said I need..." reply missed the ask). Not claim corrections: 8 (6 are "what is wrong with you" frustration/stop-doing-X, 1 is "wrong search bar", 1 is "make no mistake", 1 is a context-continuation summary). So false-positive rate about 80-90%; real cost of wrong claims in this window is at most about $7-8, and the word match finds too few to rank claim classes or judge the auditor. Cannot be answered from these data: a corrected claim is usually phrased without those words.

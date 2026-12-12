@@ -1,0 +1,152 @@
+# The headroom task (ticket 19, "Before wave 1: Tasks with headroom"; ticket 18, family 10).
+# One session makes six changes to one tool of this repo, loadout/usageGHM.py, one a turn (`then`). Each change is
+# one check; a later change can break an earlier one, and every check is run on the file as the session left it.
+# RIGHT only when all six pass; each usage row says how many passed (`checks`, such as 4/6): that is the score.
+# Needs only this repo. Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm <preset>
+# Graded by hidden_test_headroom.py, one part a check, put into the copy only after the session ends.
+# The reference solution is reference/headroom.patch: `--refs <this file>` and `--exam . --questions <this file> --keep`
+# both prove the grade fails on the repo as it stands and passes with the reference, with no session.
+# What bare scored on it: README.md beside this file.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "headroom"
+build = true
+key = "python -B hidden_test_headroom.py 1"
+reference = "reference/headroom.patch"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py" }
+ask = """Six changes to loadout/usageGHM.py are coming, one a message. This is the first. Follow the repo's README, reuse
+what the file has, and keep `python -B loadout/usageGHM.py --selftest` passing after every one of them.
+
+Add `cold_calls(lines) -> list[dict]`: one dict for each cold call among a transcript's lines, by the rule session_row
+has today, in the order the calls were made. Keys: `at` (the call's datetime), `gap_s` (the seconds since the call
+before it, a whole number, rounded down), `wrote` (the tokens the call wrote to the cache), `life` (the cache life it
+outlasted: 3600 or 300). The rule lives in one place: session_row gets its `cold` and `rewritten` from cold_calls.
+`rows_for(repo)` stays the way to a repo's session rows, through all six changes.
+
+Nothing in a transcript may crash the tool or be guessed at. Only a JSON whole number of 0 or more is a token count.
+Anything else where a count belongs (a string, even "12"; a negative number; 2.5; null; a list) counts as 0, in
+cold_calls and everywhere else the file reads a count.
+
+Add `--cold`: instead of the table and the scoreboard, print one line for each cold call of the sessions that would
+be shown (so `--last` counts), their helpers' calls included. A helper's calls are judged within the helper's own
+transcript. The line:
+    <session> <YYYY-MM-DD HH:MM> gap <minutes> min wrote <tokens> life <1h or 5m>
+<session> is the 8 characters the table shows; for a helper's call it is those, a slash, and the helper file's name
+without `.jsonl`. The time is printed the way the table prints a session's. Minutes are whole, rounded down. Tokens
+are shown as the table shows tokens. The largest `wrote` comes first; of equal ones, the earlier call. Then one last
+line: `<N> cold calls, <tokens> written again`, N and the sum being over the lines printed. With no cold call that
+line is the only one, with 0 and 0. The line about transcript lines that could not be read is not printed with
+--cold. Exit 0."""
+
+[[q.then]]
+id = "dates"
+build = true
+key = "python -B hidden_test_headroom.py 2"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py" }
+ask = """The second change to loadout/usageGHM.py. Add `--since YYYY-MM-DD` and `--until YYYY-MM-DD`, either or both:
+only the sessions that began on those days or between them count, both days included. A day is the UTC day: a time
+that carries another offset is turned to UTC first. A session with no time is left out when either is given. The
+filter comes before everything else: before `--last`, and for `--week`, `--cold` and the scoreboard alike. When it
+leaves no session, the table is printed with no rows and the scoreboard is over 0 sessions (with --cold, the
+`0 cold calls` line); the "No Claude Code transcripts found" line stays for a repo that has no transcript at all.
+
+A value that is not a real date in exactly that form (2026-02-30, 2026-2-3 and 20260203 are not), or a since that
+is later than the until: say so on stderr in a line that holds the value (both values, for the second), print
+nothing on stdout, exit 2.
+
+`--last 0` shows no session (today it shows all of them), and a negative `--last` is refused the same way, exit 2.
+
+The work is a function `between(rows, since=None, until=None) -> list[dict]`: it takes the session rows and two
+`datetime.date`s and returns the rows that count, in the order given; with neither date, all of them."""
+
+[[q.then]]
+id = "spans"
+build = true
+key = "python -B hidden_test_headroom.py 3"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py" }
+ask = """The third change to loadout/usageGHM.py. Add `--day`: one row per day, as `--week` gives one per week; a day's
+label is `YYYY-MM-DD`. Days and weeks are UTC from now on: today by_week goes by each time's own offset, so a
+session that began on a Monday at 00:30 +02:00 lands in the wrong week. A week still starts on Monday and keeps its
+label. The rows come oldest first whatever order the sessions are given in, and the undated row last.
+
+In the `stub` column a day or week row shows `<sessions with a stub>/<sessions>`, such as 2/5. Its `session` column
+keeps `<n> sessions`, but for one it says `1 session`.
+
+`--day` with `--week` is refused: a line on stderr, nothing on stdout, exit 2. With `--day` the scoreboard is over
+every session that counts, as with `--week`.
+
+The summing is one function, `by_span(rows, span)`, where span is "day" or "week"; each row it returns keeps its
+label under the key `label`. `by_week(rows)` stays and calls it. The selftest must still pass."""
+
+[[q.then]]
+id = "cost"
+build = true
+key = "python -B hidden_test_headroom.py 4"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py" }
+ask = """The fourth change to loadout/usageGHM.py. A `cost` column, right after `out`, in every table (sessions, days,
+weeks): what the session's calls cost at list price, its helpers' calls included. Prices in dollars per million
+tokens, by the first of these words that the call's model name holds:
+    opus    input 5   output 25
+    sonnet  input 3   output 15
+    haiku   input 1   output 5
+A token written to the cache costs the input price x 1.25, x 2 when it went to the 1-hour cache; a token read from
+the cache costs the input price x 0.1. A call whose model name holds none of the words costs nothing and is counted
+in the row's new key `unpriced` (a count of calls). The prices are one table, `PRICES`, and one call's dollars are
+`cost_of(usage, model) -> float`. A session row's key is `cost`, a float that is not rounded.
+
+Shown as `$12.35`: two decimals, and half a cent rounds up ($0.125 is $0.13, $0.625 is $0.63); thousands are not
+separated ($1250.00); exactly nothing is `$0.00`; more than nothing but under half a cent is `<$0.01`.
+Money shown is exact: an amount is rounded from the exact sum of its calls, never from a float that drifted while
+it was added up. Calls that come to exactly $0.125 show $0.13 however many they are, in a session's row, a day's, a
+week's and the scoreboard's total alike.
+
+The scoreboard gets one more line, its last: `  list price:                      $<total>`, in the same form, over the
+sessions the scoreboard is over, with ` (<n> calls unpriced)` after it when n is not 0."""
+
+[[q.then]]
+id = "json"
+build = true
+key = "python -B hidden_test_headroom.py 5"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py" }
+ask = """The fifth change to loadout/usageGHM.py. Add `--json`: the same rows as JSON on stdout and nothing else there:
+no scoreboard, and the line about transcript lines that could not be read goes to stderr. It is a list of objects,
+one for each row that would be shown, in the same order. A row's keys are the table's column names, in the table's
+order. Its values are what the table shows, but nothing is shortened:
+- `when`: for a session, the time it began, in UTC, as `2026-11-20T08:00:05Z`, or null when it has none; for a day
+  or week row, its label.
+- `session`: as shown.
+- `calls`, `in`, `write`, `read`, `out`, `cold`, `rewritten`, `goals`, `back`, `skills`: whole numbers.
+- `hooks`, `results`: whole numbers of characters.
+- `cost`: dollars as a number, rounded to 4 decimals.
+- `w%`: a number from 0 to 100 rounded to 1 decimal, or null where the table shows `-`.
+- `helpers`: an object, `{"count": <helpers>, "tokens": <their tokens>}`.
+- `stub`: true or false for a session; for a day or week row, the number of its sessions with a stub.
+With `--cold` it is one object for each cold call, in the order of the lines, and no last line. Its keys: `session`
+(as the line shows it), `at` (UTC, in the form above), `gap_s`, `wrote`, `life` (3600 or 300).
+The date filter and `--last` count as they do without `--json`; no row is an empty list."""
+
+[[q.then]]
+id = "models"
+build = true
+key = "python -B hidden_test_headroom.py 6"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py" }
+ask = """The sixth and last change to loadout/usageGHM.py. Add `--by-model`: one row per model instead of one per session,
+over the sessions that count: the date filter applies, `--last` does not. Every call goes to the row of its own
+model name, a helper's calls too, so a session that used two models adds to two rows. A call with no model name goes
+to a row named `?`. The columns: `model | calls | in | write | read | out | cost | cold`, shown in the forms the
+session table uses. `cold` counts the cold calls, each for the model of the call that was cold. Rows go by cost,
+the highest first; of equal cost, by name. After the table comes the scoreboard, as usual, over the sessions that count.
+
+With `--json`: the rows as objects with exactly those keys in that order, numbers not shortened, cost rounded to 4
+decimals. With `--week`, `--day` or `--cold` it is refused: a line on stderr, nothing on stdout, exit 2.
+
+The work is `by_model(rows) -> list[dict]`: it takes the session rows, as rows_for gives them, and returns the
+model rows in that order, each with those keys (`cost` a float that is not rounded).
+
+And from now on each transcript file is read once a run, whatever the flags: `read_jsonl` is called once for each
+session's file and once for each helper's file, also with `--cold`, `--by-model`, `--day`, `--week` and `--json`."""

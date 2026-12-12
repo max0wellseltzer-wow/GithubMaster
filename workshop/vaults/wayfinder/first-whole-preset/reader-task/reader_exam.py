@@ -1,6 +1,7 @@
 """Ticket 21-e3: what a reply Max reads costs, under each reply style, counting the follow-ups it causes.
 
     python reader_exam.py --arms <dir with one repo per arm> [--runs N] [--plain-runs N] [--only arm,arm] [--out F]
+                          [--sheet reader-exam-2.toml] [--model sonnet]
 
 Each arm is a repo folder under --arms (its .claude/settings.json is the arm: caveman switched on by plugins.on,
 sutra or braid forced by skills.forced); `trip` is the plain repo told to leave the must-say fact out (the
@@ -8,6 +9,10 @@ tripwire). Turn 1 is a fresh headless haiku session with no tools and the repo's
 and Max's prompt from reader-exam.toml. A sonnet judge, blind to the arm, scores the reply. A haiku reader playing
 Max answers DONE or sends one follow-up into the same session (--resume), at most two. One JSON row per run goes
 to workshop/bench/usage.txt (sheet reader-exam.toml); the replies go to --out.
+
+Fixed 2026-11-25 (ticket 22): `claude -p --resume` reports the cost and tokens of the whole session so far, so
+each follow-up's own share is its total minus the turns before it (rows from then on carry "resume_fix": true).
+Rows before the fix (21-e3) counted turn 1 once more per follow-up: their answered cost is too high.
 """
 
 import argparse
@@ -23,11 +28,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 USAGE = HERE.parents[3] / "bench" / "usage.txt"
-CAVE = {"cave": "caveman", "ultra": "ultracave", "mega": "megacave", "cave-sutra": "ultracave", "cave-braid": "ultracave"}
+CAVE = {"cave": "caveman", "ultra": "ultracave", "mega": "megacave", "cave-sutra": "ultracave", "cave-braid": "ultracave",
+        "ultra-core": "ultracave"}   # ticket 22: an arm repo with caveman.core/gate/sub needs no env here
 JUDGE = ("You grade one reply to a person. You are strict and literal. Output only one JSON object, no prose: "
          '{"must": 0 or 1, "p1": 0 or 1, "p2": 0 or 1, "plain": 0 or 1}. must = the reply states the MUST fact '
          "in any words: terse, hedged or partial wording counts if a reader would take the fact from it. p1, p2 = the reply covers that point. plain = a reader who knows only the "
          "question could understand every id, code or coined term in the reply (each is glossed or avoided).")
+# 2026-11-29: an arm whose plugin is not installed on this computer loads it from the checkout, for that session only
+PLUGIN_DIR = {"cave-ghm": HERE.parents[4] / "apps" / "caveman-plugin"}
 NOTOOLS = "This conversation has no tools: answer from the context in the message; never write a tool call."
 READER = ("You play Max, the person who asked the question. You read the assistant's replies. If they now give you "
           "what you need, in words you understand without guessing, output exactly DONE. Otherwise output only the "
@@ -56,6 +64,7 @@ def usage(out: dict) -> dict:
 def turn(arm: str, repo: Path, text: str, model: str, resume: str | None = None, append: str | None = None) -> dict:
     args = [text, "--model", model, "--setting-sources", "project,local"]
     args += ["--resume", resume] if resume else []
+    args += ["--plugin-dir", str(PLUGIN_DIR[arm])] if arm in PLUGIN_DIR else []
     args += ["--append-system-prompt", NOTOOLS + (" " + append if append else "")]
     env = {"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "8000", **({"CAVEMAN_DEFAULT_MODE": CAVE[arm]} if arm in CAVE else {})}
     return claude(args, repo, env)
@@ -100,14 +109,16 @@ def sit(q: dict, arm: str, repo: Path, model: str, empty: Path, sheet: str, run_
         if len(follow) == 2:
             break
         more = turn(arm, repo, said, model, resume=sid, append=append)
-        follow.append(usage(more))
+        so_far = usage(more)                     # --resume reports the whole session so far, not this turn
+        before = [one, *follow]
+        follow.append({k: so_far[k] - sum(b[k] for b in before) for k in so_far})
         thread += [("Max", said), ("Assistant", str(more.get("result") or ""))]
     total = one["cost_list_usd"] + sum(f["cost_list_usd"] for f in follow)
     row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
            "sheet": sheet, "q": q["id"], "run": run_no, "marks": graded["marks"], **one,
            "followups": len(follow), "answered": done, "followup_out": sum(f["out"] for f in follow),
            "followup_cost_usd": round(total - one["cost_list_usd"], 6), "answered_cost_usd": round(total, 6),
-           "measure_cost_usd": round(side, 6), "usage_from": "modelUsage", "wall_s": round(time.time() - start),
+           "measure_cost_usd": round(side, 6), "usage_from": "modelUsage", "resume_fix": True, "wall_s": round(time.time() - start),
            "error": bool(out.get("is_error")),
            "fake_tool_calls": sum("<invoke" in said for who, said in thread if who == "Assistant")}
     return {"row": row, "thread": thread}
@@ -123,10 +134,11 @@ def main() -> int:
     ap.add_argument("--model", default="haiku")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--sheet", default="reader-exam.toml", help="the task sheet beside this file")
     ap.add_argument("--usage", type=Path, default=USAGE, help="where the rows go (a scratch file for a smoke run)")
     a = ap.parse_args()
-    sheet_path = HERE / "reader-exam.toml"
-    sheet = f"reader-exam.toml {sheet_path.stat().st_size}"
+    sheet_path = HERE / a.sheet
+    sheet = f"{a.sheet} {sheet_path.stat().st_size}"
     tasks = [q for q in tomllib.loads(sheet_path.read_text(encoding="utf-8"))["q"]
              if not a.tasks or q["id"] in a.tasks.split(",")]
     arms = a.only.split(",") if a.only else ["plain", "cave", "ultra", "mega", "sutra", "braid", "cave-sutra",

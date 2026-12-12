@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); from grade import check, done  # noqa: E402
 
 d = Path(sys.argv[1])
-f = d / "loadout/kits/trim/trim.style/install.py"
+f = d / "loadout/kits/shrink/trim/trim.style/install.py"
 src = f.read_text(encoding="utf-8")
 check("the style keeps the coding instructions", lambda: "keep-coding-instructions: true" in src)
 check("no false left in the style", lambda: "keep-coding-instructions: false\n" not in src.split('STYLE = """', 1)[1].split('"""')[0])

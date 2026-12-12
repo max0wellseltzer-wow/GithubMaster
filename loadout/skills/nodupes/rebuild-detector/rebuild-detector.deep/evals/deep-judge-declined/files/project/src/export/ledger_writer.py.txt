@@ -1,0 +1,4 @@
+def write_ledger(rows, path):
+    with open(path, 'w') as handle:
+        for row in rows:
+            handle.write(repr(row) + '\n')

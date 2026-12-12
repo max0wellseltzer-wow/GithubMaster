@@ -1,0 +1,12 @@
+{"arm": "real-before", "rep": 0, "model": "haiku", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 659481, "secs": 107, "inp": 40, "cw": 30257, "cr": 629184, "out": 9296, "cost": 0.07515244000000001, "turns": 26}
+{"arm": "real-after", "rep": 0, "model": "haiku", "steps": [1, 1, 1, 1, 1, 1], "pass_": false, "ctx": 391168, "secs": 94, "inp": 40, "cw": 22027, "cr": 369101, "out": 7425, "cost": 0.04546209999999999, "turns": 30}
+{"arm": "real-before", "rep": 1, "model": "haiku", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 790877, "secs": 115, "inp": 44, "cw": 33878, "cr": 756955, "out": 10592, "cost": 0.08595461000000001, "turns": 30}
+{"arm": "real-after", "rep": 1, "model": "haiku", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 370767, "secs": 90, "inp": 38, "cw": 22032, "cr": 348697, "out": 6717, "cost": 0.04472613, "turns": 24}
+{"arm": "real-before", "rep": 2, "model": "haiku", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 809561, "secs": 116, "inp": 48, "cw": 32059, "cr": 777454, "out": 10383, "cost": 0.08706083000000002, "turns": 30}
+{"arm": "real-after", "rep": 2, "model": "haiku", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 345451, "secs": 86, "inp": 36, "cw": 21188, "cr": 324227, "out": 6588, "cost": 0.042675670000000006, "turns": 26}
+{"arm": "real-before", "rep": 0, "model": "sonnet", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 554864, "secs": 82, "inp": 40, "cw": 21488, "cr": 533336, "out": 3364, "cost": 0.8118183, "turns": 20}
+{"arm": "real-after", "rep": 0, "model": "sonnet", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 250278, "secs": 64, "inp": 34, "cw": 19079, "cr": 231165, "out": 2287, "cost": 0.5488109000000001, "turns": 17}
+{"arm": "real-before", "rep": 1, "model": "sonnet", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 614514, "secs": 94, "inp": 44, "cw": 22545, "cr": 591925, "out": 3953, "cost": 0.9096829000000001, "turns": 22}
+{"arm": "real-after", "rep": 1, "model": "sonnet", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 280158, "secs": 76, "inp": 36, "cw": 20908, "cr": 259214, "out": 3403, "cost": 0.6361857, "turns": 19}
+{"arm": "real-before", "rep": 0, "model": "opus", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 583715, "secs": 162, "inp": 38, "cw": 25891, "cr": 557786, "out": 5059, "cost": 1.9013311999999998, "turns": 19}
+{"arm": "real-after", "rep": 0, "model": "opus", "steps": [1, 1, 1, 1, 1, 1], "pass_": true, "ctx": 233403, "secs": 114, "inp": 32, "cw": 18210, "cr": 215161, "out": 2268, "cost": 1.0533104, "turns": 16}

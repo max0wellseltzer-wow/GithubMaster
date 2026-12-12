@@ -1,0 +1,16 @@
+Goal 68. Window 14d. Dollars per landed commit.
+METHOD: per session (main + its subagents, by timestamp), commit = Bash tool_use containing 'git ... commit' whose result is not an error and either shows '[branch sha]' or (commit -q prints nothing) lacks: nothing to commit, fatal:, error:, hook error, blocked. A 'git commit' inside quoted text or a failed -q commit with no message can slip through. Spend since the previous commit (or session start) up to this commit is attributed to it, labelled by the model with most dollars in the segment. Spend after the last commit, and whole sessions with no commit, = no-commit spend.
+WEAKNESS: time segments mix unrelated work (a commit gets credit for exploration done for another); commits made from subagents, from background shells, via IDE or by other tools are not seen; only sessions whose main transcript is in the window are matched; push/PR landings are not required; one commit in a long session absorbs all earlier spend; cost split by model uses dominant model only.
+
+total spend $2,170.81; landed (attributed to a commit) $1,638.00 (75.5%); no-commit $532.81 (24.5%) of which 94 whole sessions; commits seen=288
+
+project                                       model          commits    dollars   $/commit
+C--Autotrade                                  opus-5-5           162     915.94       5.65
+C--Users-Max                                  opus-5-5            87     390.07       4.48
+C--Users-Max                                  fable-5-1           17     206.91      12.17
+C--Autotrade                                  sonnet-5-5          10      94.50       9.45
+C--Autotrade                                  fable-5-1           11      30.59       2.78
+C--Autotrade                                  none                 1       0.00       0.00
+
+No-commit spend by project: C--Users-Max=$289.11; C--Autotrade=$243.27; C--Users-Max-AppData-Roaming-Claude-scra=$0.43
+Overall $/commit = 5.69 (landed $ / commits)

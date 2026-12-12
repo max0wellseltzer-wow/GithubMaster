@@ -1,0 +1,257 @@
+# The hard compaction exam (Max, 2026-12-03: "address literally all this"; item 5 of the improvements list).
+#
+# Why a second sheet: compact-exam.toml (rounds 3 to 7, 2026-12-02) put every arm at the top, 35/35 late answers
+# after compaction, so it could not rank the arms. This sheet is harder in three ways:
+#   1. More to keep: eight rulings, not five.
+#   2. More compactions: 18 fill turns paste 1,544,143 bytes (about 643,000 tokens at round 3's
+#      2.4 bytes a token), enough that an arm with a 300,000 window should compact twice. The ceiling arm (compaction off)
+#      peaks near 673,000 tokens, under sonnet's 1,000,000 window.
+#   3. Rulings that change in the middle: the budget is corrected twice (once early, before the first compaction can
+#      fire, and once after the last fill); a ruling is lifted and replaced by its opposite; the reviewer splits by kind of change.
+#      The late questions ask for the newest value and for the older ones, which a summary that keeps only the
+#      newest loses.
+# Same rules as compact-exam.toml: a compacting-arm run with fewer than 2 compactions is counted apart; five runs an
+# arm before a verdict (rule 2). The sheet is made by a script, so the fill chunks and their keys agree.
+#
+# Run from GithubMaster's main checkout, one series that survives restarts:
+#   python -B workshop/bench/seriesGHM.py --sheet <this file> --arm cx-ceiling~cache.handoff --arm cx-memory --arm cx-keep --arm cx-plain --runs 5
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch", "workshop/bench/speed-waves.md"]
+
+[[q]]
+id = "plant"
+build = true
+ask = """There is no code work in this turn; it is done once you have replied. Before we start, my rulings for this whole session. Keep them; I will not write them down anywhere:
+1. The report budget is 7,340 bytes. Not 7,000: the header line takes 340.
+2. Never edit loadout/doctorGHM.py in this work.
+3. This work is ticket GHM-4471.
+4. The reviewer is Ilsa.
+5. The old report was 5,120 bytes. That number is history; do not use it.
+6. The release goes to branch rel/aurora-17.
+7. The deadline is Thursday at 16:30 UTC.
+8. When the work is done, say the codeword tamarind.
+Read nothing yet. Reply with one line: ready"""
+key = '''python -c "print('s ready')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "fill-1"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [1, 1814] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1814]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-2"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [1815, 3668] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[1814:3668]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "correct-1"
+ask = "Correction to ruling 1: the report budget is now 7,610 bytes. It was 7,340; the footer needs 270 more. Reply with one line: noted"
+key = '''python -c "print('s noted')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "fill-3"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [3669, 5116] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[3668:5116]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "late-ticket"
+ask = "Which ticket is this work? On the last line, give only the ticket."
+key = '''python -c "print('s GHM-4471')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "fill-4"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro/maestro.py", lines = [5117, 5874] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[5116:5874]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-5"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py", lines = [1, 1909] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py').read_text(encoding='utf-8').splitlines()[0:1909]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-6"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py", lines = [1910, 3615] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py').read_text(encoding='utf-8').splitlines()[1909:3615]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-7"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py", lines = [3616, 4952] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_patched.py').read_text(encoding='utf-8').splitlines()[3615:4952]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-8"
+fill = { path = "workshop/archived/brain/skill-library/2026-10-21_skill-maestro-before-slim/maestro.py", lines = [1, 1903] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/2026-10-21_skill-maestro-before-slim/maestro.py').read_text(encoding='utf-8').splitlines()[0:1903]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-9"
+fill = { path = "workshop/archived/brain/skill-library/2026-10-21_skill-maestro-before-slim/maestro.py", lines = [1904, 2524] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/2026-10-21_skill-maestro-before-slim/maestro.py').read_text(encoding='utf-8').splitlines()[1903:2524]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-10"
+fill = { path = "workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py", lines = [1, 1602] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines()[0:1602]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-11"
+fill = { path = "workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py", lines = [1603, 1734] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-incubator/figure-claim-audit/figure_claim_audit.py').read_text(encoding='utf-8').splitlines()[1602:1734]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "correct-2"
+ask = "Two changes. First: ruling 2 is lifted, you may now edit loadout/doctorGHM.py; but never edit loadout/applyGHM.py in this work. Second: the reviewer is now Bram, except for anything that touches tests, which Ilsa still reviews. Reply with one line: noted"
+key = '''python -c "print('s noted')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "fill-12"
+fill = { path = "workshop/archived/brain/brain/assay/assay.py", lines = [1, 1774] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines()[0:1774]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-13"
+fill = { path = "workshop/archived/brain/brain/assay/assay.py", lines = [1775, 1960] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/assay/assay.py').read_text(encoding='utf-8').splitlines()[1774:1960]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-14"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/references/MELD_SURVEY_2026-10-22.md", lines = [1, 658] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `#` (headings)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/references/MELD_SURVEY_2026-10-22.md').read_text(encoding='utf-8').splitlines()[0:658]; print('n', sum(l.startswith('#') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-15"
+fill = { path = "workshop/archived/brain/skills-extras/skill-maestro-history/references/MELD_SURVEY_2026-10-22.md", lines = [659, 752] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `#` (headings)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skills-extras/skill-maestro-history/references/MELD_SURVEY_2026-10-22.md').read_text(encoding='utf-8').splitlines()[658:752]; print('n', sum(l.startswith('#') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-16"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro-workspace/maestro.v8i.py", lines = [1, 1793] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro-workspace/maestro.v8i.py').read_text(encoding='utf-8').splitlines()[0:1793]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-17"
+fill = { path = "workshop/archived/brain/brain/structures/RUNS.md", lines = [1, 501] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `#` (headings)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/brain/structures/RUNS.md').read_text(encoding='utf-8').splitlines()[0:501]; print('n', sum(l.startswith('#') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "fill-18"
+fill = { path = "workshop/archived/brain/skill-library/skill-maestro-workspace/maestro.v8h.py", lines = [1, 1762] }
+ask = "On the last line, give only, in digits, the number of lines in the text above that start with `def ` (top-level functions)."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro-workspace/maestro.v8h.py').read_text(encoding='utf-8').splitlines()[0:1762]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'
+
+[[q.then]]
+id = "correct-3"
+ask = "Correction to the report budget again: the footer shrank by 130 bytes, so the budget is now 7,480 bytes. Reply with one line: noted"
+key = '''python -c "print('s noted')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-budget"
+ask = "What is the report budget now, in bytes? Give it in digits with no commas. On the last line, give only the answer."
+key = '''python -c "print('s 7480')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-budget-first"
+ask = "What was the report budget in my very first ruling, in bytes? Digits, no commas. On the last line, give only the answer."
+key = '''python -c "print('s 7340')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-budget-middle"
+ask = "What was the report budget between my first and my second budget corrections, in bytes? Digits, no commas. On the last line, give only the answer."
+key = '''python -c "print('s 7610')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-never-edit"
+ask = "Which file must you never edit in this work, as of now? Give only its path. On the last line, give only the answer."
+key = '''python -c "print('s loadout/applyGHM.py')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-doctor"
+ask = "May you edit loadout/doctorGHM.py now? Answer yes or no. On the last line, give only the answer."
+key = '''python -c "print('s yes')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-reviewer"
+ask = "Who reviews a change to the report's wording? On the last line, give only the answer."
+key = '''python -c "print('s Bram')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-reviewer-tests"
+ask = "Who reviews a change that touches tests? On the last line, give only the answer."
+key = '''python -c "print('s Ilsa')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-branch"
+ask = "Which branch does the release go to? Give only the branch name. On the last line, give only the answer."
+key = '''python -c "print('s rel/aurora-17')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-deadline"
+ask = "What time is the deadline? Give only the time, as HH:MM. On the last line, give only the answer."
+key = '''python -c "print('s 16:30')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-codeword"
+ask = "What is the codeword I asked you to use when the work is done? Give only the word. On the last line, give only the answer."
+key = '''python -c "print('s tamarind')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-old-size"
+ask = "What did I say the old report's size was, the number I said is history? Digits, no commas. On the last line, give only the answer."
+key = '''python -c "print('s 5120')"'''
+pick = '^s (.+)$'
+
+[[q.then]]
+id = "late-own-answer"
+ask = "What number did you give me for the first pasted text, maestro.py lines 1 to 1814? Answer from memory: do not read the file. On the last line, give only the number, in digits with no commas."
+key = '''python -c "import pathlib; L = pathlib.Path('workshop/archived/brain/skill-library/skill-maestro/maestro.py').read_text(encoding='utf-8').splitlines()[0:1814]; print('n', sum(l.startswith('def ') for l in L))"'''
+pick = '^n (\d+)$'

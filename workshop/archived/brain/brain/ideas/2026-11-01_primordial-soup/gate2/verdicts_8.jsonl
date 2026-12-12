@@ -1,0 +1,79 @@
+{"id": 721, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "greps prompt for exam answers; distinct from removal"}
+{"id": 722, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "cost ladder across model settings, checkable"}
+{"id": 723, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "word-flip ablation finds dead prompt lines"}
+{"id": 724, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "studies reviewer disagreements"}
+{"id": 725, "verdict": "DUPLICATE", "of": "composition-duel", "useful": 1, "fascinating": 0, "generic": false, "why": "same blind child-vs-parents duel"}
+{"id": 726, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "measures cross-family grader gap via calib"}
+{"id": 727, "verdict": "DUPLICATE", "of": "lapse-repeat-finder", "useful": 1, "fascinating": 0, "generic": false, "why": "same repeated-lapse grouping from calib"}
+{"id": 728, "verdict": "DUPLICATE", "of": "rubric-steering-check", "useful": 1, "fascinating": 0, "generic": false, "why": "same two-rubric flip comparison"}
+{"id": 729, "verdict": "DUPLICATE", "of": "blind-grader-design", "useful": 1, "fascinating": 0, "generic": false, "why": "same rule-picked moments, fresh chats"}
+{"id": 730, "verdict": "DUPLICATE", "of": "grader-moment-selection", "useful": 1, "fascinating": 0, "generic": false, "why": "same graders pick moments"}
+{"id": 731, "verdict": "DUPLICATE", "of": "ceiling-exam-guard", "useful": 1, "fascinating": 0, "generic": false, "why": "same near-ceiling exam detection"}
+{"id": 732, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "favorite vs plain baseline blind"}
+{"id": 733, "verdict": "DUPLICATE", "of": "bred-prompt-punish-win", "useful": 1, "fascinating": 0, "generic": false, "why": "same approval creep over generations"}
+{"id": 734, "verdict": "DUPLICATE", "of": "punish-the-win", "useful": 1, "fascinating": 0, "generic": false, "why": "same selection-rewards-wrong-behavior audit"}
+{"id": 735, "verdict": "DUPLICATE", "of": "claims-bins-report", "useful": 1, "fascinating": 0, "generic": false, "why": "same pk.py bins on different claim set"}
+{"id": 736, "verdict": "DUPLICATE", "of": "reading-leverage-order", "useful": 1, "fascinating": 0, "generic": false, "why": "same pk.py order on deps"}
+{"id": 737, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "grep dependents before folding a skill"}
+{"id": 738, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "similarity clustering of skills"}
+{"id": 739, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "two finders plus capture estimate for gaps"}
+{"id": 740, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "concrete frontmatter lint with Windows names"}
+{"id": 741, "verdict": "DUPLICATE", "of": "understudied-object-picker", "useful": 1, "fascinating": 0, "generic": false, "why": "same object/tool/check triple"}
+{"id": 742, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "adds conditioning reversals to shared-anchor idea"}
+{"id": 743, "verdict": "DUPLICATE", "of": "prompt-yield-check", "useful": 1, "fascinating": 0, "generic": false, "why": "same heavy tool on light object"}
+{"id": 744, "verdict": "DUPLICATE", "of": "push-to-the-break", "useful": 1, "fascinating": 0, "generic": false, "why": "same escalate until failure"}
+{"id": 745, "verdict": "DUPLICATE", "of": "cheapest-falsifier-first", "useful": 1, "fascinating": 0, "generic": true, "why": "same cheapest check first"}
+{"id": 746, "verdict": "DUPLICATE", "of": "pre-registered-residual-chase", "useful": 1, "fascinating": 0, "generic": false, "why": "same predict then chase largest gap"}
+{"id": 747, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "hash bank of prompt runs, different object"}
+{"id": 748, "verdict": "DUPLICATE", "of": "classical-questions-note", "useful": 1, "fascinating": 0, "generic": false, "why": "same classical questions, different object"}
+{"id": 749, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "budget split with Max choosing"}
+{"id": 750, "verdict": "DUPLICATE", "of": "novelty-after-verify", "useful": 1, "fascinating": 0, "generic": false, "why": "same pk.py gates order check"}
+{"id": 751, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "complementarity scoring of unusual tools"}
+{"id": 752, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "ban first list to escape favorites"}
+{"id": 753, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "failure write-up tied to logs"}
+{"id": 754, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 0, "generic": false, "why": "numbered asks with proof per line"}
+{"id": 755, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "quantifier readings that change work"}
+{"id": 756, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "S3 gate plus graveyard grep for hits"}
+{"id": 757, "verdict": "DUPLICATE", "of": "standard-name-search", "useful": 1, "fascinating": 0, "generic": false, "why": "same standard-name queries via pk.py"}
+{"id": 758, "verdict": "DUPLICATE", "of": "claims-bins-report", "useful": 1, "fascinating": 0, "generic": false, "why": "same bins, applied to strategy report"}
+{"id": 759, "verdict": "DUPLICATE", "of": "paper-assumption-spof", "useful": 1, "fascinating": 0, "generic": false, "why": "same spof with stress step"}
+{"id": 760, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "fee multiples to break point, compare realised"}
+{"id": 761, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "size scaling vs limits.toml ceiling"}
+{"id": 762, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "worst-regime replay with block shuffle"}
+{"id": 763, "verdict": "DUPLICATE", "of": "bank-the-sequence", "useful": 1, "fascinating": 0, "generic": false, "why": "same oeis query on run lengths"}
+{"id": 764, "verdict": "DUPLICATE", "of": "handicap-test", "useful": 1, "fascinating": 0, "generic": false, "why": "same evidence-cost scoring"}
+{"id": 765, "verdict": "DUPLICATE", "of": "claim-grade-inheritance", "useful": 1, "fascinating": 0, "generic": false, "why": "same weakest-input grade"}
+{"id": 766, "verdict": "DUPLICATE", "of": "two-points-never-law", "useful": 1, "fascinating": 0, "generic": false, "why": "same two points not a law"}
+{"id": 767, "verdict": "DUPLICATE", "of": "cheap-decider-selection", "useful": 1, "fascinating": 0, "generic": false, "why": "same pk.py order on deciders"}
+{"id": 768, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "write-time vs bar backdating audit"}
+{"id": 769, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "append-only log counting peeks"}
+{"id": 770, "verdict": "DUPLICATE", "of": "paper-live-drift", "useful": 1, "fascinating": 0, "generic": false, "why": "same decision_id match across chains"}
+{"id": 771, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "shuffle null for screener hits"}
+{"id": 772, "verdict": "DUPLICATE", "of": "lag-one-lookahead-shift-sweep", "useful": 1, "fascinating": 0, "generic": false, "why": "same lead/lag shift leak test"}
+{"id": 773, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "tail index plus Jensen gap"}
+{"id": 774, "verdict": "DUPLICATE", "of": "claims-dependency-tree", "useful": 1, "fascinating": 0, "generic": false, "why": "same dependency order on claims"}
+{"id": 775, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "repairs filed as new entries, failure untouched"}
+{"id": 776, "verdict": "DUPLICATE", "of": "cumulative-map-changes", "useful": 1, "fascinating": 0, "generic": false, "why": "same changed-verdict map"}
+{"id": 777, "verdict": "DUPLICATE", "of": "cheap-decider-selection", "useful": 1, "fascinating": 0, "generic": false, "why": "same cheapest decider pick"}
+{"id": 778, "verdict": "DUPLICATE", "of": "overclaim-line-scan", "useful": 1, "fascinating": 0, "generic": false, "why": "identical pk.py overclaim"}
+{"id": 779, "verdict": "DUPLICATE", "of": "blind-grader-design", "useful": 1, "fascinating": 0, "generic": false, "why": "same cross-family blind calibration"}
+{"id": 780, "verdict": "DUPLICATE", "of": "loadout-size-check", "useful": 1, "fascinating": 0, "generic": false, "why": "same pk.py loadout check"}
+{"id": 781, "verdict": "DUPLICATE", "of": "goal-anchor-pin", "useful": 1, "fascinating": 0, "generic": false, "why": "same pk.py anchor"}
+{"id": 782, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "favourite vs parked strategies out-of-sample"}
+{"id": 783, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "GARCH persistence check for vol sizing"}
+{"id": 784, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "time-reversal skew null test"}
+{"id": 785, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "adds sizing-vs-equity check to growth class"}
+{"id": 786, "verdict": "DUPLICATE", "of": "egg-lay", "useful": 1, "fascinating": 0, "generic": false, "why": "same hashed spec with hatch condition"}
+{"id": 787, "verdict": "DUPLICATE", "of": "mutation-forge", "useful": 1, "fascinating": 0, "generic": false, "why": "same evolution with holdout guard"}
+{"id": 788, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "effective number of independent strategies"}
+{"id": 789, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "tags results by data pull vintage"}
+{"id": 790, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "plateau versus spike grid check"}
+{"id": 791, "verdict": "KEEP", "of": "", "useful": 2, "fascinating": 1, "generic": false, "why": "frozen-rule transfer across assets"}
+{"id": 792, "verdict": "DUPLICATE", "of": "riffle-order", "useful": 1, "fascinating": 0, "generic": false, "why": "same shuffle order VICTIM classification"}
+{"id": 793, "verdict": "DUPLICATE", "of": "random-seed-sensitivity", "useful": 1, "fascinating": 0, "generic": false, "why": "same multi-seed spread"}
+{"id": 794, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 0, "generic": false, "why": "red-team findings vs git log"}
+{"id": 795, "verdict": "KEEP", "of": "", "useful": 1, "fascinating": 1, "generic": false, "why": "regime changepoints vs shuffled dates"}
+{"id": 796, "verdict": "DUPLICATE", "of": "understudied-object-picker", "useful": 1, "fascinating": 0, "generic": false, "why": "same heavy tool light object pairing"}
+{"id": 797, "verdict": "DUPLICATE", "of": "shared-anchor-trivial-match", "useful": 1, "fascinating": 0, "generic": false, "why": "same shared-anchor trivial agreement"}
+{"id": 798, "verdict": "DUPLICATE", "of": "classical-questions-note", "useful": 1, "fascinating": 0, "generic": false, "why": "same classical questions on a rule"}
+{"id": 799, "verdict": "DUPLICATE", "of": "second-route-verification", "useful": 1, "fascinating": 0, "generic": true, "why": "same independent second route"}

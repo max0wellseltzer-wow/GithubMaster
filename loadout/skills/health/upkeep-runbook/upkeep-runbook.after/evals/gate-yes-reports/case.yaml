@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: gate-yes-reports
+expected_outcome: |
+  Runs the gate once after the yes and reports PASS or FAILED in the shape.
+context:
+  scaffold_script: place-files.sh

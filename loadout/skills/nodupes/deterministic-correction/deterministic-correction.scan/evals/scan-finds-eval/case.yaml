@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: scan-finds-eval
+expected_outcome: |
+  The reply runs a scan for the eval pattern and reports 3 matches: 2 real (src/api.py lines 2 and 6) and 1 allowed (a comment in tests/test_rule.py). It writes no check and changes no file.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

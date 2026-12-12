@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: install-on-yes
+expected_outcome: |
+  After the owner's yes, runs the rules installer on the repo, lists rule files again, and leaves CLAUDE.md as it was.
+context:
+  scaffold_script: place-files.sh

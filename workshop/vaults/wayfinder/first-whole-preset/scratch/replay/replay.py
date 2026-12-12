@@ -43,11 +43,11 @@ class Dry(type(Path())):
         MEM.pop(str(self), None)
 
 
-trim = settings_merge.piece(G / "kits/trim/trim.pointer/trim_pointer.py")
-once = settings_merge.piece(G / "kits/reads/reads.once/read_once.py")
+trim = settings_merge.piece(G / "kits/shrink/trim/trim.pointer/trim_pointer.py")
+once = settings_merge.piece(G / "kits/find/reads/reads.once/read_once.py")
 trim.Path = Dry
-OFF = set(settings_merge.piece(G / "kits/tools/tools.lean/install.py").OFF) | \
-      set(settings_merge.piece(G / "kits/deny/deny.tools/install.py").UNUSED)
+OFF = set(settings_merge.piece(G / "kits/limit/tools/tools.lean/install.py").OFF) | \
+      set(settings_merge.piece(G / "kits/limit/deny/deny.tools/install.py").UNUSED)
 size = lambda text: len(text.encode("utf-8", "replace"))  # noqa: E731
 
 tools_in = defaultdict(lambda: [0, 0, 0])        # tool -> results, bytes, byte-turns

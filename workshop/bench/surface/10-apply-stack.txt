@@ -1,0 +1,11 @@
+# command: ghm apply {ws} handoff
+{ws}: stack handoff, 2 pieces, in this order
+  1  kits/remember/packet/packet.state
+       The state packet: where the work stands, written by code at every reply's end, given back after a /clear.
+  2  kits/limit/cache/cache.handoff
+       Have a session write its handoff before the prompt cache is lost, and at the size where it would be
+       compacted.
+packet.state installed
+cache.handoff installed
+STACK OK handoff
+[exit 0]

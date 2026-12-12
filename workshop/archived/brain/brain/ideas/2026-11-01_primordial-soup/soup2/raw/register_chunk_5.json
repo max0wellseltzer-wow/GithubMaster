@@ -1,0 +1,722 @@
+[
+{
+"id": "MT51",
+"name": "ruflo-metaharness",
+"path": "C:\\Users\\Max\\.claude\\plugins\\marketplaces\\ruflo\\plugins\\ruflo-metaharness",
+"status": "IDEA",
+"evid": "CL",
+"what": "scores and evolves harnesses (13 skills)",
+"weight": "unknown"
+},
+{
+"id": "OR30",
+"name": "Stigmergy marks (internet #43; stigmergy skill)",
+"path": "https://francisheylighen.substack.com/p/stigmergy-the-most-important-concept",
+"status": "IDEA",
+"evid": "INF (home: shown in insects/wikis; unverified for LLMs)",
+"what": "marks in files that decay unless reinforced",
+"weight": "unknown"
+},
+{
+"id": "OR31",
+"name": "Hebbian spreading activation (internet #42)",
+"path": "https://www.alphaxiv.org/abs/2604.16839",
+"status": "IDEA",
+"evid": "INF (home: claimed, preprint)",
+"what": "strengthen links between co-used files",
+"weight": "unknown"
+},
+{
+"id": "OR32",
+"name": "Polymath (internet #21)",
+"path": "https://michaelnielsen.org/papers/mcm.pdf",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "agents post tiny moves to one thread; synthesis role keeps the file",
+"weight": "unknown"
+},
+{
+"id": "OR33",
+"name": "Equational Theories Project (internet #22)",
+"path": "https://reservoir.lean-lang.org/@teorth/equational_theories",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "skill-by-skill \"subsumes?\" matrix, each cell auto-checked",
+"weight": "unknown"
+},
+{
+"id": "OR34",
+"name": "Erdos-style open-problem list (internet #24)",
+"path": "https://the-decoder.com/gpt-5-2-pro-solves-another-erdos-problem-while-a-new-database-reveals-most-attempts-still-fail/",
+"status": "IDEA",
+"evid": "INF (home: claimed, secondary)",
+"what": "graded open-problems file; log failures; 1-2% success base rate",
+"weight": "unknown"
+},
+{
+"id": "OR35",
+"name": "Alexander's sequences (internet #33)",
+"path": "https://web.stanford.edu/class/ee380/Abstracts/001129.html",
+"status": "IDEA",
+"evid": "INF (home: claimed)",
+"what": "order build steps to avoid redoing",
+"weight": "unknown"
+},
+{
+"id": "OR36",
+"name": "Flow-Lenia per-file rules (internet #6)",
+"path": "https://arxiv.org/pdf/2212.07906",
+"status": "IDEA",
+"evid": "INF (home: shown for coexistence only)",
+"what": "update rule in each file's front matter",
+"weight": "unknown"
+},
+{
+"id": "OR37",
+"name": "Innovation-sharing format (internet #15)",
+"path": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1502294",
+"status": "IDEA",
+"evid": "INF (home: claimed, model)",
+"what": "standard skill format for fragment transfer",
+"weight": "unknown"
+},
+{
+"id": "OR38",
+"name": "Structure/retrieval plugin ideas 49-60 and context/continuity ideas",
+"path": "rep:plugins.md section 3",
+"status": "IDEA",
+"evid": "CL",
+"what": "horizon drift, empty start file, move map, hyperbolic memory, causal recall, graceful degrade, no-model condensing",
+"weight": "unknown"
+},
+{
+"id": "OR39",
+"name": "Archive-science mechanisms (b): respect des fonds, original order, finding aid, PROV-O, citation distortion, Cappon middle path",
+"path": "rep:memory_science.md section (b)",
+"status": "IDEA",
+"evid": "CL",
+"what": "immutable log + rebuildable indexes; finding aid per folder; derived-from field",
+"weight": "unknown"
+},
+{
+"id": "RF17",
+"name": "Compression sleep: LILO / DreamCoder (internet #39)",
+"path": "https://arxiv.org/html/2310.19791v2",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "repeated steps become documented primitives; library shrinks as it grows",
+"weight": "unknown"
+},
+{
+"id": "RF18",
+"name": "Eigenforms (internet #47)",
+"path": "https://www.emerald.com/insight/content/doi/10.1108/03684920510575780/full/html",
+"status": "IDEA",
+"evid": "INF (home: claimed)",
+"what": "rewrite repeatedly; what survives unchanged is a concept",
+"weight": "unknown"
+},
+{
+"id": "RF19",
+"name": "Forgetting and revision plugin ideas 1-12, learning-loop ideas 29-36",
+"path": "rep:plugins.md section 3",
+"status": "IDEA",
+"evid": "CL",
+"what": "evidence prune, tier lifecycle, quarantine with expiry, supersede audit, patterns to rules, instinct engine, rollback lessons, evolve memory policy",
+"weight": "unknown"
+},
+{
+"id": "RF20",
+"name": "Self-improvement ideas S 21-31 from public collections",
+"path": "rep:public_skills.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "continuous-learning, instincts 0.3-0.9, skills-retro, diagnosing-superpowers, /memorize, ASSAY, SkillTriage, EvoClawBench, goal-prompt",
+"weight": "unknown"
+},
+{
+"id": "RF21",
+"name": "MUSTIE weeding, reappraisal, MPLP (archive science)",
+"path": "rep:memory_science.md section (b)",
+"status": "IDEA",
+"evid": "CL",
+"what": "score stale notes Misleading/Ugly/Superseded/Trivial/Irrelevant/Elsewhere; propose removal with reasons",
+"weight": "unknown"
+},
+{
+"id": "RG20",
+"name": "Xenobot kinematic replication (internet #13)",
+"path": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8670470/",
+"status": "IDEA",
+"evid": "INF (home: shown; replication halted)",
+"what": "shape herds notes into a new skill; watch generation shrinkage",
+"weight": "unknown"
+},
+{
+"id": "RG21",
+"name": "Autopoiesis / Rosen closure (internet #46)",
+"path": "https://halshs.archives-ouvertes.fr/halshs-00791132v1/file/Mossio_Longo_Stewart_2009.pdf",
+"status": "IDEA",
+"evid": "INF (home: claimed, contested)",
+"what": "can the library repair every skill it depends on; list outside repairs",
+"weight": "unknown"
+},
+{
+"id": "RG22",
+"name": "Biological memory mechanisms (d): germinal centers, low-affinity memory, Physarum tube memory and network, FLC nucleation, all-or-nothing switching, reset each generation, mycorrhizal correction, jay what-where-when and re-caching, ant path integration",
+"path": "rep:memory_science.md section (d)",
+"status": "IDEA",
+"evid": "CL",
+"what": "12 analogies",
+"weight": "unknown"
+},
+{
+"id": "RG23",
+"name": "Clonal selection, mycorrhizal, kintsugi lens cards (97-98 and neighbors)",
+"path": "rep:creativity_lenses.md",
+"status": "IDEA",
+"evid": "CL",
+"what": "diversity before need; visible repair",
+"weight": "unknown"
+},
+{
+"id": "RM26",
+"name": "Mechanism cards (plan 28) human-memory set (a): reconsolidation, spacing, test-potentiated study, prospective memory, if-then plans, source monitoring, DRM, cryptomnesia, confabulation, loci, chunking, schema, forgetting curve",
+"path": "rep:memory_science.md section (a)",
+"status": "IDEA",
+"evid": "CL",
+"what": "14 mechanisms with an Idea line each",
+"weight": "unknown"
+},
+{
+"id": "RM27",
+"name": "Mechanism cards: oral and sacred set (c): griots, Sunjata, Vedic forms/krama/jata, songlines, Talmud layers, stable pagination, sangiti, bhanaka, khipu sums, palimpsest, monastic memoria",
+"path": "rep:memory_science.md section (c)",
+"status": "IDEA",
+"evid": "CL",
+"what": "14 mechanisms",
+"weight": "unknown"
+},
+{
+"id": "RM28",
+"name": "Mechanism cards: computing set (e): write amplification, compaction debt, Bloom filters, tombstones, grace period, CRDT, OR-Set, event sourcing, content addressing, commit graph, Belady MIN, ARC, LIRS",
+"path": "rep:memory_science.md section (e)",
+"status": "IDEA",
+"evid": "CL",
+"what": "13 mechanisms",
+"weight": "unknown"
+},
+{
+"id": "RM29",
+"name": "Mechanism cards: agent-memory set (f): MemGPT tiers, memory pressure, recursive summary, Letta blocks, dreaming, Zep bi-temporal, Graphiti invalidation, Mem0, memory tool, multisession, safeguards, JIT context, contextual retrieval, RRF, LongMemEval",
+"path": "rep:memory_science.md section (f)",
+"status": "IDEA",
+"evid": "CL",
+"what": "15 mechanisms",
+"weight": "unknown"
+},
+{
+"id": "RM30",
+"name": "Whitehead's record of what was rejected (internet #45)",
+"path": "https://blog.uvm.edu/aivakhiv/2010/06/27/actual-occasions/",
+"status": "IDEA",
+"evid": "INF (from philosophy)",
+"what": "each synthesis file records what it rejected and why",
+"weight": "unknown"
+},
+{
+"id": "RM31",
+"name": "Precedent and chain novel (internet #49)",
+"path": "https://www.cambridge.org/core/journals/political-analysis/article/network-analysis-and-the-law-measuring-the-legal-importance-of-precedents-at-the-us-supreme-court/D9B2F13BE2594E1527780AAFDD6BF164",
+"status": "IDEA",
+"evid": "INF (citation network shown; chain novel claimed)",
+"what": "new skill cites what it extends and states coherence principle",
+"weight": "unknown"
+},
+{
+"id": "RM32",
+"name": "Session ideas on compaction (37-39): decision-flip test, rate-distortion curve, do rulings survive",
+"path": "AT\\brain\\ideas\\2026-10-31_what-forgetting-costs.md",
+"status": "IDEA",
+"evid": "CL",
+"what": "measure what forgetting costs",
+"weight": "unknown"
+},
+{
+"id": "RM33",
+"name": "Session ideas 40-49 consolidating memory (content-addressed notes, write-ahead log, event-sourced CONTEXT, bounded-context map, Zettelkasten, progressive summarization, immune memory, retire after 3 failed checks, seed-bank revival, PI size control)",
+"path": "AT\\brain\\ideas\\2026-10-27_consolidating-memory.md",
+"status": "IDEA",
+"evid": "CL",
+"what": "10 ideas",
+"weight": "unknown"
+},
+{
+"id": "RM34",
+"name": "Session ideas 50-55 slop-protocols for brain (goal-drift anchor, recurrence question, closure gate on sleep, Leitner rotation, birth method on lineage lines, import loop)",
+"path": "AT\\brain\\ideas\\2026-10-27_slop-protocols-for-the-brain.md",
+"status": "IDEA",
+"evid": "CL",
+"what": "6 ideas",
+"weight": "unknown"
+},
+{
+"id": "RM35",
+"name": "Open-task ideas 56-60 (hash-keyed digest store, pricing write-only memory, closing handoff backlog, first bud/cross of a RIPE seed LP-004.1, backup outside any repo LP-004.2) and 61 (state packet carrying fascination overlay P11)",
+"path": "AT\\brain\\ideas\\2026-10-31_open-tasks.md; AT\\living_prompts\\LP-004_the-living-brain.md; AT\\shared\\fascination.chain.jsonl",
+"status": "IDEA",
+"evid": "CL",
+"what": "6 ideas",
+"weight": "unknown"
+},
+{
+"id": "RM36",
+"name": "Memory plugins family (ruflo-rag-memory, agentdb, intelligence, ruvector, rvf, knowledge-graph, ai-team, Engram, SNARC, learned-behavior, Continuity, recall, llm-wiki)",
+"path": "rep:plugins.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "semantic/causal recall, tiers, rejected paths",
+"weight": "unknown"
+},
+{
+"id": "RM37",
+"name": "Memory/context ideas M 1-11 from collections (mnemos, project-context, context-anchor, strategic-compact, unified-memory, handoff sizes, context-degradation, negative knowledge, retro, llm-wikis)",
+"path": "rep:public_skills.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "typed-graph working memory, post-compaction briefing, failed-attempt records",
+"weight": "unknown"
+},
+{
+"id": "RM38",
+"name": "Context/continuity plugin ideas 37-48 and demonstrated-knowledge/signed-fact ideas",
+"path": "rep:plugins.md section 3",
+"status": "IDEA",
+"evid": "CL",
+"what": "rule re-pin, compact readiness, micro-compaction, retrieved text has no authority, capped counter ledger",
+"weight": "unknown"
+},
+{
+"id": "SD43",
+"name": "Abduction (plan 20; internet #19 Peirce's guessing)",
+"path": "https://arxiv.org/pdf/2505.21935",
+"status": "IDEA",
+"evid": "INF (home: claimed, survey)",
+"what": "guess on logged surprises; each guess names a test",
+"weight": "unknown"
+},
+{
+"id": "SD44",
+"name": "Wolfram axiom exhaustive search (internet #34)",
+"path": "https://mathworld.wolfram.com/WolframAxiom.html",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "enumerate tiny rule files; keep those deriving the existing library",
+"weight": "unknown"
+},
+{
+"id": "SD45",
+"name": "Busy Beaver holdouts (internet #23)",
+"path": "https://github.com/ccz181078/Coq-BB5",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "enumerate small skill compositions; deciders remove easy; read holdouts",
+"weight": "unknown"
+},
+{
+"id": "SD46",
+"name": "Ramanujan Machine / Davies (internet #38)",
+"path": "https://arxiv.org/pdf/1907.00205v3",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "numeric matching on log numbers gives conjectures for human proof",
+"weight": "unknown"
+},
+{
+"id": "SD47",
+"name": "AI Scientist (internet #37)",
+"path": "https://sakana.ai/ai-scientist-nature/",
+"status": "IDEA",
+"evid": "INF (home: shown, narrow)",
+"what": "idea-to-write-up loop with automated reviewer",
+"weight": "unknown"
+},
+{
+"id": "SD48",
+"name": "Lem's information farming (internet #27)",
+"path": "https://english.lem.pl/works/essays/summa-technologiae",
+"status": "IDEA",
+"evid": "INF",
+"what": "breed skills against tests without understanding them",
+"weight": "unknown"
+},
+{
+"id": "SD49",
+"name": "Borrowed ideas A: creativity/thinking ideas 1-30 from plugin sweep (keep the contradiction/janus, kill shot, steelman, rebuild from scratch, STORM, courtroom, notes-never-drafts, scored council, strategy tournaments, surrogate tests, grill-me, etc.)",
+"path": "rep:plugins.md section 4",
+"status": "IDEA",
+"evid": "CL",
+"what": "30 listed ideas (plan reactor 29)",
+"weight": "unknown"
+},
+{
+"id": "SD50",
+"name": "Brain-cycler / word chimeras (maxwell notes)",
+"path": "M:60 (WordChimeras `^/`); Skills_and_claudefile_ideas.txt",
+"status": "IDEA",
+"evid": "CL",
+"what": "fused hybrid words as private vocabulary; agent rearranges own thinking shape",
+"weight": "unknown"
+},
+{
+"id": "SD51",
+"name": "Cross-pollination modelled on sex (reproduction incl. failure)",
+"path": "M",
+"status": "IDEA",
+"evid": "CL",
+"what": "every way reproduction works/fails applied to ideas",
+"weight": "unknown"
+},
+{
+"id": "SN47",
+"name": "Swanson linking (internet #40)",
+"path": "https://en.wikipedia.org/wiki/Don_R._Swanson",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "memory files sharing a middle term but never citing each other",
+"weight": "unknown"
+},
+{
+"id": "SN48",
+"name": "Adjacent possible (plan 22)",
+"path": "PLAN reactor 22",
+"status": "IDEA",
+"evid": "IN",
+"what": "compute what is exactly one step from existing skills",
+"weight": "unknown"
+},
+{
+"id": "SN49",
+"name": "Empty regions M1-M25 memory jobs (plan 27)",
+"path": "rep:library_gaps.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "25 mapped memory jobs (compaction flip replay, flip-rate curve, rulings survive compaction, handoff acted-on, restore drill, repeated-ask check, etc.)",
+"weight": "unknown"
+},
+{
+"id": "SN50",
+"name": "Empty regions G1-G20 general-use jobs",
+"path": "rep:library_gaps.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "20 jobs (test-gated cascade pricing, verifier-subagent payoff, dollars per landed commit, etc.)",
+"weight": "unknown"
+},
+{
+"id": "SN51",
+"name": "Empty regions A1-A15 Autotrade jobs",
+"path": "rep:library_gaps.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "15 jobs (tv-forward/ledger/blend/desk/shapes/lab recipes, MT5 state, rot_watch/doctor/bus runbooks, limit_fit.py)",
+"weight": "unknown"
+},
+{
+"id": "SN52",
+"name": "Knowledge/discourse sheaves (internet #17)",
+"path": "https://ar5iv.labs.arxiv.org/html/2110.03789",
+"status": "IDEA",
+"evid": "INF (home: shown, math)",
+"what": "where no consistent global section exists across files, write a new question",
+"weight": "unknown"
+},
+{
+"id": "SN53",
+"name": "Gap opening / persistent homology (internet #18)",
+"path": "https://arxiv.org/html/2509.21899v1",
+"status": "IDEA",
+"evid": "INF (home: shown, correlational)",
+"what": "loops in skill-concept co-occurrence; reward opening them, judge late",
+"weight": "unknown"
+},
+{
+"id": "SN54",
+"name": "Assembly index (internet #7)",
+"path": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10567559/",
+"status": "IDEA",
+"evid": "INF (home: claimed, disputed)",
+"what": "reuse-aware build depth per skill, a meter",
+"weight": "unknown"
+},
+{
+"id": "SN55",
+"name": "Urn of novelties / hockey-stick growth (internet #10)",
+"path": "https://arxiv.org/pdf/1310.1953",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "fit growth, expect long plateau then explosion",
+"weight": "unknown"
+},
+{
+"id": "SN56",
+"name": "Dreyfus frame regress (internet #29)",
+"path": "https://philarchive.org/rec/SALWDF",
+"status": "IDEA",
+"evid": "INF (home: claimed, contested)",
+"what": "each \"when to use\" failure becomes a signal",
+"weight": "unknown"
+},
+{
+"id": "SN57",
+"name": "Zwicky box (lens 11)",
+"path": "rep:creativity_lenses.md lens 11",
+"status": "IDEA",
+"evid": "CL",
+"what": "dimensions x options grid; cells nobody tried",
+"weight": "unknown"
+},
+{
+"id": "SN58",
+"name": "Open-ended hunts lenses 59-64, 69, 83, 84 (Feynman problems, Darwin golden rule, Ramanujan notebooks, Leonardo saper vedere, Bach inventio, Curie residual, Tukey, Hamming)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "operational question per card",
+"weight": "unknown"
+},
+{
+"id": "SN59",
+"name": "Errata zeta (O45)",
+"path": "MP\\THE_MATHEMATICS_ONE_FILE71.md:5428",
+"status": "IDEA",
+"evid": "CL",
+"what": "Dirichlet series over the program's own errors: spectrum of how it fails",
+"weight": "unknown"
+},
+{
+"id": "SN60",
+"name": "Dependency homology (O50)",
+"path": "MP\\THE_MATHEMATICS_ONE_FILE71.md:5438",
+"status": "IDEA",
+"evid": "CL",
+"what": "results-DAG depth and width: most load-bearing theorem",
+"weight": "unknown"
+},
+{
+"id": "SN61",
+"name": "Parable-form lens cards 17-22 (parable, lost sheep, Good Samaritan, Sower, mustard seed, vineyard workers)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "the one case averages hide; same input different ground",
+"weight": "unknown"
+},
+{
+"id": "SN62",
+"name": "Wisdom-tradition lens cards 23-58 (Satipatthana, dependent origination, sutta transmission, beginner's mind, koan, wu wei, Zhuangzi x3, Laozi hub, Stoic x4, Sufi x4, Kabbalah x4, PaRDeS, Eilu v'eilu, darshanas x6, neti neti, lectio divina, Confucian names, Socratic elenchus, Ubuntu, Two-Eyed Seeing, seventh generation, Honorable Harvest, territory-based knowing)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "operational questions, not figures' words",
+"weight": "unknown"
+},
+{
+"id": "SN63",
+"name": "Scientist/thinker lens cards 59-61, 63-64, 69, 83-84 (Feynman problems, Darwin golden rule, Ramanujan notebooks, Leonardo, Bach, Curie, Tukey, Hamming)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "operational questions",
+"weight": "unknown"
+},
+{
+"id": "SN64",
+"name": "Systems and craft lens cards 70-80, 82, 85-96, 99-100 (Bayes, outside view, Ostrom, Meadows x2, Alexander x2, Taleb x4, Popper, premortem, Five Whys, Andon, OODA, Chesterton, Cynefin, end-to-end, Postel, idempotence, Merkle, kintsugi, wabi-sabi, stigmergy, double-entry)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "operational questions",
+"weight": "unknown"
+},
+{
+"id": "SN65",
+"name": "Lens quality metrics (semantic diversity, Vendi, KL, Bayesian surprise, k-NN novelty, DAT, DSI, Forward Flow, Ocsai/CLAUS, LLM judges)",
+"path": "rep:creativity_lenses.md section 3",
+"status": "IDEA",
+"evid": "CL",
+"what": "diversity/novelty meters usable without humans",
+"weight": "unknown"
+},
+{
+"id": "SN66",
+"name": "tv-lens blind and compose",
+"path": "AT\\tv-lens\\lens\\blind, compose",
+"status": "IDEA",
+"evid": "IN",
+"what": "\"look worth a look\"",
+"weight": "unknown"
+},
+{
+"id": "TR28",
+"name": "Cut off / random cutoff feedback (alias: plan 12 second half)",
+"path": "M",
+"status": "IDEA",
+"evid": "CL",
+"what": "Claude interrupted at random then fed its own answer and reasoning as next prompt",
+"weight": "unknown"
+},
+{
+"id": "TR29",
+"name": "Burning a transcript into a new prompt via inspiration conversions",
+"path": "M",
+"status": "IDEA",
+"evid": "CL",
+"what": "notes theme 29",
+"weight": "unknown"
+},
+{
+"id": "TR30",
+"name": "Merge all prior prompts and answers, then cross them",
+"path": "M",
+"status": "IDEA",
+"evid": "CL",
+"what": "notes theme 31",
+"weight": "unknown"
+},
+{
+"id": "TR31",
+"name": "Symbiogenesis merge (internet #14)",
+"path": "https://gonzoml.substack.com/p/what-is-life",
+"status": "IDEA",
+"evid": "INF (home: claimed, secondary)",
+"what": "nest two whole skills behind one interface",
+"weight": "unknown"
+},
+{
+"id": "TR32",
+"name": "N+7 and Queneau strips (internet #25)",
+"path": "https://en.wikipedia.org/wiki/Oulipo",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "swap key term for seventh-later glossary term, repair",
+"weight": "unknown"
+},
+{
+"id": "TR33",
+"name": "Pierre Menard zero-edit (internet #28)",
+"path": "https://pnreview.co.uk/archive/editorial/5970",
+"status": "IDEA",
+"evid": "INF",
+"what": "reread skill as another era/field",
+"weight": "unknown"
+},
+{
+"id": "TR34",
+"name": "Copycat (internet #30)",
+"path": "https://arxiv.org/pdf/1811.04747",
+"status": "IDEA",
+"evid": "INF (home: shown)",
+"what": "skill-fragments compete; temperature and slippage",
+"weight": "unknown"
+},
+{
+"id": "TR35",
+"name": "AlphaEvolve (internet #35)",
+"path": "https://arxiv.org/abs/2511.02864",
+"status": "IDEA",
+"evid": "INF (home: shown with caveats)",
+"what": "evolve skills against hard automatic scorers only",
+"weight": "unknown"
+},
+{
+"id": "TR36",
+"name": "FunSearch (internet #36)",
+"path": "https://www.nature.com/articles/s41586-023-06924-6",
+"status": "IDEA",
+"evid": "INF (home: shown via summary)",
+"what": "evolve the answer-writing procedure, separate islands",
+"weight": "unknown"
+},
+{
+"id": "TR37",
+"name": "Rising sea (internet #20)",
+"path": "https://williamstein.org/sga/circle/mclarty1.pdf",
+"status": "IDEA",
+"evid": "INF (home: claimed)",
+"what": "write general files around a hard skill until it shrinks",
+"weight": "unknown"
+},
+{
+"id": "TR38",
+"name": "Role-play discussion (lens evidence #9)",
+"path": "https://arxiv.org/html/2405.06373v3",
+"status": "IDEA",
+"evid": "CL",
+"what": "multi-lens rounds on high-value cells only",
+"weight": "unknown"
+},
+{
+"id": "TR39",
+"name": "Creative-operator lens cards 1-10, 12 (bisociation, blending, structure mapping, TRIZ, SCAMPER, De Bono provocation, Six Hats, Oulipo, Oblique Strategies, Synectics, biomimicry)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "operational signature question per card; no controlled test on LLMs for TRIZ/SCAMPER/Oulipo/Oblique/Six Hats",
+"weight": "unknown"
+},
+{
+"id": "TR40",
+"name": "Transform lens cards 62, 65-68, 81 (Noether, Shannon simplification/restatement/inversion, Turing replacement, Polya)",
+"path": "rep:creativity_lenses.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "symmetry, simpler version, restate, invert, replace question",
+"weight": "unknown"
+},
+{
+"id": "TR41",
+"name": "Inspiration rain / steady rain of inspiration from skills",
+"path": "M; PLAN notes",
+"status": "IDEA",
+"evid": "CL",
+"what": "constantly evolving meaning stream through the main instance",
+"weight": "unknown"
+},
+{
+"id": "TR42",
+"name": "Innercore hyper boom (supernova core that only bulges)",
+"path": "M",
+"status": "IDEA",
+"evid": "CL",
+"what": "Claude that goes supernova but only bulges",
+"weight": "unknown"
+},
+{
+"id": "TR43",
+"name": "Mitochondrial symbiote",
+"path": "M",
+"status": "IDEA",
+"evid": "CL",
+"what": "code as low-grade virus becoming a neural lace beneath the \"bones\"",
+"weight": "unknown"
+},
+{
+"id": "TR44",
+"name": "Round trip (cross op 22)",
+"path": "rep:cross_pollination.md section 3",
+"status": "IDEA",
+"evid": "IN",
+"what": "cross A into B and back, measure the loss",
+"weight": "unknown"
+},
+{
+"id": "TR45",
+"name": "Dial phase diagram (cross op 25)",
+"path": "same",
+"status": "IDEA",
+"evid": "IN",
+"what": "sweep 247 dials on one pair, map where verdict flips",
+"weight": "unknown"
+}
+]

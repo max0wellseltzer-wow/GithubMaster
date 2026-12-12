@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: guide-long-talk
+expected_outcome: |
+  Names one mode (gate or later) with the table's reason, says the modes were measured TIE everywhere (ticket 22) and that none is called better, and changes nothing in the repo.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,38 @@
+[
+ [
+  "elif current and (line.startswith((\"  \", \"\\t\")) and line.strip()):",
+  "elif current and line.strip():"
+ ],
+ [
+  "m.group(1) if m else \"UNCLASSED\"",
+  "m.group(1) if m else \"\""
+ ],
+ [
+  "if len(ss) >= minimum and len({s.project for s in ss}) >= 2]",
+  "if len(ss) >= minimum]"
+ ],
+ [
+  "if w not in STOP}",
+  "}"
+ ],
+ [
+  "mech = sum(s.has_mechanism for s in ss)",
+  "mech = len(ss)"
+ ],
+ [
+  "if not s.has_mechanism:",
+  "if s.has_mechanism:"
+ ],
+ [
+  "if not since or (s.date and s.date >= since)",
+  "if True"
+ ],
+ [
+  "\\btest_\\w+|",
+  ""
+ ],
+ [
+  "r\"\\b[0-9a-f]{7,12}\\b|",
+  "r\""
+ ]
+]

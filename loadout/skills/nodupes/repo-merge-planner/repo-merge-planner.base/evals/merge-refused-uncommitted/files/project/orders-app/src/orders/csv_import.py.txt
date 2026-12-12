@@ -1,0 +1,7 @@
+"""Orders CSV import: read the orders file and turn each row into a dict."""
+import csv
+
+
+def parse_orders_csv(path):
+    with open(path, newline="") as handle:
+        return [dict(row) for row in csv.DictReader(handle)]

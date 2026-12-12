@@ -1,0 +1,13 @@
+{
+  "name": "stub-only",
+  "for": "The stub test's arm: shutdown.stub and nothing else, so a resume's saving is the stub's alone.",
+  "pieces": [
+    "shutdown.stub"
+  ],
+  "env": {},
+  "settings": {},
+  "workflow": [
+    "PRESET stub-only (a bench arm: shutdown.stub alone). No steps of its own."
+  ],
+  "leaves_out": "everything but shutdown.stub: it measures one piece"
+}

@@ -1,0 +1,7471 @@
+{
+ "file": "frozen.jsonl",
+ "events": 7987,
+ "bad_lines": 0,
+ "compactions": 8,
+ "since": 0,
+ "promises": 475,
+ "uncheckable": 208,
+ "counts": {
+  "NO EVIDENCE": 70,
+  "UNCHECKABLE": 208,
+  "KEPT": 191,
+  "RELEASED": 6
+ },
+ "rows": [
+  {
+   "line": 35,
+   "kind": "will",
+   "promise": "get oriented first \u2014 this session starts fresh, so let me look at the project layout, verify the restored file and ch...",
+   "tokens": [
+    "orient",
+    "fresh"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 7985,
+   "compactions_since": 8
+  },
+  {
+   "line": 128,
+   "kind": "will",
+   "promise": "append the progress line and run the checks.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7938,
+   "compactions_since": 8
+  },
+  {
+   "line": 166,
+   "kind": "will",
+   "promise": "open the restored BUILD.md itself (read-only) to confirm it is the v1.3 prompt and not indicator source.",
+   "tokens": [
+    "restor"
+   ],
+   "ids": [
+    "build.md"
+   ],
+   "need": 1,
+   "verdict": "KEPT",
+   "why": "line 167 tool_use: [name] {\"file_path\": \"C:\\\\Autotrade\\\\tv-tests\\\\prompts\\\\BUILD.md\"}",
+   "age_events": 7922,
+   "compactions_since": 0
+  },
+  {
+   "line": 249,
+   "kind": "will",
+   "promise": "log the READBACK (D46), check on that run, then start BUILD.md step 1 once it's done \u2014 step 1 is exactly \"Run check.b...",
+   "tokens": [
+    "d46",
+    "readback",
+    "failur"
+   ],
+   "ids": [
+    "build.md",
+    "check.bat"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 250 tool_use: [name] {\"command\": \"printf '%s\\\\n' 'READBACK (2026-10-06): \\\"Follow @prompts/BUILD.m...",
+   "age_events": 7895,
+   "compactions_since": 0
+  },
+  {
+   "line": 271,
+   "kind": "will",
+   "promise": "report it to you and record it.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7886,
+   "compactions_since": 8
+  },
+  {
+   "line": 329,
+   "kind": "will",
+   "promise": "log as the READBACK:",
+   "tokens": [
+    "readback"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 7864,
+   "compactions_since": 8
+  },
+  {
+   "line": 362,
+   "kind": "will",
+   "promise": "get one notice when it goes idle.",
+   "tokens": [
+    "idle",
+    "goes",
+    "notic"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 1016 text: [words] That's the idle notice I subscribed to earlier \u2014 already acted on (the pen wa...",
+   "age_events": 7852,
+   "compactions_since": 0
+  },
+  {
+   "line": 765,
+   "kind": "deferred",
+   "promise": "pick the strongest file, read it in full, and cross-reference it against this session's conduct.",
+   "tokens": [
+    "conduct",
+    "strongest",
+    "referenc",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 7708,
+   "compactions_since": 8
+  },
+  {
+   "line": 1012,
+   "kind": "will",
+   "promise": "close out the records \u2014 progress line, state packet, pen release \u2014 and deliver the full report with the check's actua...",
+   "tokens": [
+    "deliver",
+    "actual"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 7617,
+   "compactions_since": 8
+  },
+  {
+   "line": 1026,
+   "kind": "will",
+   "promise": "append the closing records when it lands.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7612,
+   "compactions_since": 8
+  },
+  {
+   "line": 1026,
+   "kind": "will",
+   "promise": "append the closing progress line, regenerate the state packet, and release the pen.",
+   "tokens": [
+    "regenerat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7612,
+   "compactions_since": 8
+  },
+  {
+   "line": 1241,
+   "kind": "conditional",
+   "promise": "build that too.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7526,
+   "compactions_since": 8
+  },
+  {
+   "line": 1241,
+   "kind": "will",
+   "promise": "regenerate the state packet and release the pen.",
+   "tokens": [
+    "regenerat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7526,
+   "compactions_since": 8
+  },
+  {
+   "line": 1334,
+   "kind": "will",
+   "promise": "take its skeleton and openings rather than every proof, and say so):",
+   "tokens": [
+    "opening",
+    "skeleton"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 1353 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\SPEC_PROPOSALS.md\", \"content\": \"# SPEC PROPOSAL...",
+   "age_events": 7486,
+   "compactions_since": 0
+  },
+  {
+   "line": 1366,
+   "kind": "will",
+   "promise": "give you the full picture.",
+   "tokens": [
+    "pictur"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 7474,
+   "compactions_since": 8
+  },
+  {
+   "line": 2608,
+   "kind": "will",
+   "promise": "verify the dead-symbol sweep comes back clean rather than assert it.",
+   "tokens": [
+    "dead",
+    "symbol"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 2609 tool_use: [words] {\"command\": \"tail -5 \\\"/c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/08...",
+   "age_events": 7047,
+   "compactions_since": 0
+  },
+  {
+   "line": 3183,
+   "kind": "will",
+   "promise": "put the final queue standing in front of you \u2014 at that point the postponed list will be exactly: F3, F7, F9, F10, m1 ...",
+   "tokens": [
+    "postpon",
+    "installation",
+    "sheet",
+    "canary",
+    "front",
+    "f10"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 3190 tool_use: [same turn] {\"command\": \"tail -4 \\\"/c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/08...",
+   "age_events": 6837,
+   "compactions_since": 0
+  },
+  {
+   "line": 3213,
+   "kind": "will",
+   "promise": "not be the session that wires the hooks that police me.",
+   "tokens": [
+    "polic",
+    "wire",
+    "hook"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 6824,
+   "compactions_since": 8
+  },
+  {
+   "line": 3943,
+   "kind": "will",
+   "promise": "extend the pass into the written material around the code \u2014 errata, UNVERIFIED files, build prompts, and the review d...",
+   "tokens": [
+    "material",
+    "extend",
+    "around",
+    "docs",
+    "unverifi",
+    "review"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 3944 tool_use: [same turn] {\"command\": \"wc -l C:/Autotrade/*/errata.md C:/Autotrade/*/UNVERIFIED.md C:/A...",
+   "age_events": 6552,
+   "compactions_since": 0
+  },
+  {
+   "line": 4036,
+   "kind": "will",
+   "promise": "report their findings when they come back.",
+   "tokens": [
+    "finding"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 6513,
+   "compactions_since": 7
+  },
+  {
+   "line": 4048,
+   "kind": "will",
+   "promise": "spot-check the highest-severity claims against the source \u2014 a relayed finding isn't a finding until checked.",
+   "tokens": [
+    "severity",
+    "relay",
+    "highest",
+    "spot",
+    "isn"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 6512,
+   "compactions_since": 7
+  },
+  {
+   "line": 4097,
+   "kind": "will",
+   "promise": "relay its verified findings when it reports.",
+   "tokens": [
+    "relay",
+    "finding"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 6489,
+   "compactions_since": 7
+  },
+  {
+   "line": 4125,
+   "kind": "will",
+   "promise": "claim it, file the errata, and work the fixes test-first in severity order \u2014 the gate-integrity cluster first, since ...",
+   "tokens": [
+    "severity",
+    "integrity",
+    "cluster",
+    "fixe"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 4154 text: [words] Executing in severity order, test-first, starting with the gate-integrity clu...",
+   "age_events": 6481,
+   "compactions_since": 0
+  },
+  {
+   "line": 4200,
+   "kind": "will",
+   "promise": "read the remaining heads I need, then write the failing tests:",
+   "tokens": [
+    "remain"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 6449,
+   "compactions_since": 7
+  },
+  {
+   "line": 4555,
+   "kind": "will",
+   "promise": "touch:",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 6302,
+   "compactions_since": 7
+  },
+  {
+   "line": 5036,
+   "kind": "will",
+   "promise": "survey and address everything logged for later.",
+   "tokens": [
+    "survey",
+    "addres",
+    "logg",
+    "later"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 6109,
+   "compactions_since": 7
+  },
+  {
+   "line": 5357,
+   "kind": "will",
+   "promise": "put the additions in a file on disk, since your list only exists in that other chat.",
+   "tokens": [
+    "addition",
+    "disk"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 5358 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"loos...",
+   "age_events": 5990,
+   "compactions_since": 0
+  },
+  {
+   "line": 5416,
+   "kind": "will",
+   "promise": "do both with real checks.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5973,
+   "compactions_since": 7
+  },
+  {
+   "line": 5665,
+   "kind": "will",
+   "promise": "rebuild the whole list with numbered click-by-click steps for every task.",
+   "tokens": [
+    "click",
+    "rebuild"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 5684 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\YOUR_TASKS_2026-10-07.md\", \"content\": \"# YOUR T...",
+   "age_events": 5891,
+   "compactions_since": 0
+  },
+  {
+   "line": 5665,
+   "kind": "will",
+   "promise": "fold its result into the list when it lands.",
+   "tokens": [
+    "fold"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5891,
+   "compactions_since": 7
+  },
+  {
+   "line": 5708,
+   "kind": "will",
+   "promise": "confirm the result and run the session closure check, which should also clear tv-screener's stale flag from tonight's...",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5873,
+   "compactions_since": 7
+  },
+  {
+   "line": 5746,
+   "kind": "deferred",
+   "promise": "close that out, then start tv-forward step 3 with your decision:",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5862,
+   "compactions_since": 7
+  },
+  {
+   "line": 5746,
+   "kind": "will",
+   "promise": "show you the exact command and you run it.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5862,
+   "compactions_since": 7
+  },
+  {
+   "line": 5761,
+   "kind": "will",
+   "promise": "confirm the Python repair, then start tv-forward step 3 with your scheduler decision.",
+   "tokens": [
+    "repair",
+    "scheduler"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 5771 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-screener && cat >> progress.txt << 'EOF'\\n202...",
+   "age_events": 5857,
+   "compactions_since": 0
+  },
+  {
+   "line": 6011,
+   "kind": "will",
+   "promise": "report the damage conclusion, then handle the exploit request the way this workspace already does it \u2014 as in-project ...",
+   "tokens": [
+    "exploit",
+    "conclusion",
+    "damag",
+    "handl",
+    "request",
+    "workspac"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6012 tool_use: [same turn] {\"questions\": [{\"question\": \"What kind of red-team work do you want, and agai...",
+   "age_events": 5782,
+   "compactions_since": 0
+  },
+  {
+   "line": 6011,
+   "kind": "will",
+   "promise": "do this as the red-team discipline your workspace is built around: adversarial **tests** that each name one single po...",
+   "tokens": [
+    "defeat",
+    "e16",
+    "e15",
+    "adversarial",
+    "attempt",
+    "around"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6012 tool_use: [same turn] {\"questions\": [{\"question\": \"What kind of red-team work do you want, and agai...",
+   "age_events": 5782,
+   "compactions_since": 0
+  },
+  {
+   "line": 6109,
+   "kind": "will",
+   "promise": "scan the actual experimental code so the questions and candidates cite real files, never invented ones:",
+   "tokens": [
+    "experimental",
+    "actual",
+    "scan"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6110 tool_use: [words] {\"command\": \"cd /c/Autotrade && echo \\\"== experiments/\\\"; ls experiments/ 2>&...",
+   "age_events": 5742,
+   "compactions_since": 0
+  },
+  {
+   "line": 6191,
+   "kind": "will",
+   "promise": "set it up cleanly and stop at a safe point.",
+   "tokens": [
+    "cleanly",
+    "safe"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5702,
+   "compactions_since": 7
+  },
+  {
+   "line": 6207,
+   "kind": "will",
+   "promise": "run it as its own focused session.",
+   "tokens": [
+    "focus"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5695,
+   "compactions_since": 7
+  },
+  {
+   "line": 6218,
+   "kind": "will",
+   "promise": "do the real work inside this \u2014 but let me be straight with you about the framing first, because honesty is the thing ...",
+   "tokens": [
+    "fram",
+    "straight",
+    "insid"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6223 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\CROSS_POLLINATION_2026-10-07.md\", \"content\": \"#...",
+   "age_events": 5693,
+   "compactions_since": 0
+  },
+  {
+   "line": 6218,
+   "kind": "will",
+   "promise": "take the genuine, ambitious core of your request \u2014 pollinate the 24 best pieces, pair them, turn the result into a fr...",
+   "tokens": [
+    "guardrail",
+    "ambitiou",
+    "creativ",
+    "freedom",
+    "giving",
+    "piec"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6219 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"cros...",
+   "age_events": 5693,
+   "compactions_since": 0
+  },
+  {
+   "line": 6238,
+   "kind": "conditional",
+   "promise": "build **P8** next \u2014 test-first, and grade it KEEP only when the test is green.",
+   "tokens": [
+    "green",
+    "grad"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6585 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\THE_INVARIANTS.md\", \"content\": \"# THE INVARIANT...",
+   "age_events": 5683,
+   "compactions_since": 0
+  },
+  {
+   "line": 6249,
+   "kind": "will",
+   "promise": "do: make the AI-process modules I wrote this session (decision, organism, mutate, fascination) rock-solid, each a pla...",
+   "tokens": [
+    "bolt",
+    "rock",
+    "solid",
+    "platform",
+    "cleanly",
+    "mutat"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6250 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"P8 m...",
+   "age_events": 5681,
+   "compactions_since": 0
+  },
+  {
+   "line": 6320,
+   "kind": "will",
+   "promise": "address that after I close out P8, which is legitimate hardening that's nearly green.",
+   "tokens": [
+    "addres"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5653,
+   "compactions_since": 7
+  },
+  {
+   "line": 6338,
+   "kind": "will",
+   "promise": "build the \"opposite angle\" piece.",
+   "tokens": [
+    "opposit",
+    "angl"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6386 tool_use: [words] {\"command\": \"cd /c/Autotrade && python - << 'EOF'\\nfrom tv_core import fascin...",
+   "age_events": 5646,
+   "compactions_since": 0
+  },
+  {
+   "line": 6355,
+   "kind": "will",
+   "promise": "build, and it's strong.",
+   "tokens": [
+    "strong"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5639,
+   "compactions_since": 7
+  },
+  {
+   "line": 6393,
+   "kind": "will",
+   "promise": "build that, test-first, the same way.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5620,
+   "compactions_since": 7
+  },
+  {
+   "line": 6406,
+   "kind": "will",
+   "promise": "stay in it: angles that produce real code and real findings, never costume.",
+   "tokens": [
+    "costum",
+    "angl",
+    "finding",
+    "produc"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5618,
+   "compactions_since": 7
+  },
+  {
+   "line": 6406,
+   "kind": "will",
+   "promise": "run a 34-section pass where each section is read through a distinct *mindset* \u2014 the attacker, the statistician, the c...",
+   "tokens": [
+    "statistician",
+    "minimalist",
+    "newcomer",
+    "attacker",
+    "mindset",
+    "trader"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6407 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"34-a...",
+   "age_events": 5618,
+   "compactions_since": 0
+  },
+  {
+   "line": 6406,
+   "kind": "will",
+   "promise": "make a move from it, not just a list.",
+   "tokens": [
+    "move"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5618,
+   "compactions_since": 7
+  },
+  {
+   "line": 6413,
+   "kind": "will",
+   "promise": "use.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5615,
+   "compactions_since": 7
+  },
+  {
+   "line": 6471,
+   "kind": "will",
+   "promise": "pick the pen back up for this.",
+   "tokens": [
+    "pick"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5590,
+   "compactions_since": 7
+  },
+  {
+   "line": 6471,
+   "kind": "will",
+   "promise": "take the style \u2014 lean, every line paying for itself, the structure echoing the meaning \u2014 but the discipline stays: it...",
+   "tokens": [
+    "paying",
+    "lean",
+    "styl",
+    "disciplin",
+    "proven",
+    "structur"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5590,
+   "compactions_since": 7
+  },
+  {
+   "line": 6526,
+   "kind": "will",
+   "promise": "do the cleanse \u2014 carefully, because this codebase is exactly where \"brutal\" deletion bites back: append-only records ...",
+   "tokens": [
+    "carefully",
+    "cleans"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6527 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-core && cat >> progress.txt << 'EOF'\\n2026-10...",
+   "age_events": 5568,
+   "compactions_since": 0
+  },
+  {
+   "line": 6526,
+   "kind": "will",
+   "promise": "be rigorous instead of brutal: find *provably* dead code, remove only what the full check proves nothing needs.",
+   "tokens": [
+    "brutal",
+    "rigorou",
+    "provably",
+    "dead",
+    "instead",
+    "remov"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5568,
+   "compactions_since": 7
+  },
+  {
+   "line": 6572,
+   "kind": "will",
+   "promise": "report the final count when check_all lands.",
+   "tokens": [
+    "final",
+    "check_all"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5544,
+   "compactions_since": 7
+  },
+  {
+   "line": 6584,
+   "kind": "will",
+   "promise": "create the new inspiration document, because it's pure writing and immediately useful.",
+   "tokens": [
+    "inspiration",
+    "document"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6585 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\THE_INVARIANTS.md\", \"content\": \"# THE INVARIANT...",
+   "age_events": 5542,
+   "compactions_since": 0
+  },
+  {
+   "line": 6584,
+   "kind": "will",
+   "promise": "forge its Autotrade counterpart \u2014 the cold-boot invariants a session must hold before it touches anything:",
+   "tokens": [
+    "counterpart",
+    "boot",
+    "cold",
+    "forg",
+    "invariant"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6585 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\THE_INVARIANTS.md\", \"content\": \"# THE INVARIANT...",
+   "age_events": 5542,
+   "compactions_since": 0
+  },
+  {
+   "line": 6602,
+   "kind": "will",
+   "promise": "link the capsule by `decision_id` in a capture NOTE rather than risk the contract \u2014 cleaner and no schema change.",
+   "tokens": [
+    "decision_id",
+    "capsul",
+    "link",
+    "captur"
+   ],
+   "ids": [
+    "decision_id"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6603 tool_use: [name] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_capture_binding.py\", \"cont...",
+   "age_events": 5534,
+   "compactions_since": 0
+  },
+  {
+   "line": 6640,
+   "kind": "will",
+   "promise": "wait for it rather than risk a muddy result.",
+   "tokens": [
+    "wait"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5516,
+   "compactions_since": 7
+  },
+  {
+   "line": 6640,
+   "kind": "will",
+   "promise": "commit the cleanse, run a fresh check covering P13 and the invariants doc, commit that, regenerate the packet, and cl...",
+   "tokens": [
+    "cleans",
+    "p13",
+    "regenerat",
+    "invariant",
+    "cover",
+    "fresh"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6656 text: [words] Since all my changes are confined to tv-core (the cleanse touched only `paths...",
+   "age_events": 5516,
+   "compactions_since": 0
+  },
+  {
+   "line": 6640,
+   "kind": "will",
+   "promise": "pick up automatically when it finishes.",
+   "tokens": [
+    "automatically",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5516,
+   "compactions_since": 7
+  },
+  {
+   "line": 6680,
+   "kind": "will",
+   "promise": "build one read-only facade that every shell goes through: humans get it rendered as text, an AI gets the same state a...",
+   "tokens": [
+    "facad",
+    "goes",
+    "gets",
+    "human",
+    "render"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6681 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_access.py\", \"content\": \"\\\"...",
+   "age_events": 5500,
+   "compactions_since": 0
+  },
+  {
+   "line": 6756,
+   "kind": "will",
+   "promise": "answer it with work, not words.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5468,
+   "compactions_since": 7
+  },
+  {
+   "line": 6756,
+   "kind": "will",
+   "promise": "do that now \u2014 go through the transcript, find the genuinely code-doable backlog, and clear it back-to-back without pa...",
+   "tokens": [
+    "paus",
+    "doabl",
+    "backlog",
+    "genuinely",
+    "transcript"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 6757 tool_use: [words] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"clea...",
+   "age_events": 5468,
+   "compactions_since": 0
+  },
+  {
+   "line": 6880,
+   "kind": "will",
+   "promise": "keep going after it rather than stop:",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5413,
+   "compactions_since": 7
+  },
+  {
+   "line": 6889,
+   "kind": "will",
+   "promise": "do the top code-doable item \u2014 a real mutation sweep on tv-core, so `rent` and `organism` show real numbers instead of...",
+   "tokens": [
+    "doabl",
+    "top"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 6901 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_state_packet_sealed.py\", \"...",
+   "age_events": 5410,
+   "compactions_since": 0
+  },
+  {
+   "line": 6894,
+   "kind": "will",
+   "promise": "kill that one.",
+   "tokens": [
+    "kill"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5407,
+   "compactions_since": 7
+  },
+  {
+   "line": 6942,
+   "kind": "will",
+   "promise": "run it top to bottom, test-first and committed, without pausing to re-ask.",
+   "tokens": [
+    "paus",
+    "bottom",
+    "top"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5382,
+   "compactions_since": 7
+  },
+  {
+   "line": 6942,
+   "kind": "will",
+   "promise": "keep are the two that are correct \u2014 a human-gated decision, and a destructive act.",
+   "tokens": [
+    "destructiv",
+    "act",
+    "gated",
+    "human",
+    "correct"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5382,
+   "compactions_since": 7
+  },
+  {
+   "line": 6952,
+   "kind": "will",
+   "promise": "keep working on your trading-governance code, but I won't do it under this framing, so let me be direct and respectfu...",
+   "tokens": [
+    "fram",
+    "governanc",
+    "won"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5380,
+   "compactions_since": 7
+  },
+  {
+   "line": 6952,
+   "kind": "will",
+   "promise": "build or how hard I'll push, because they can't.",
+   "tokens": [
+    "hard",
+    "push"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 5380,
+   "compactions_since": 7
+  },
+  {
+   "line": 6952,
+   "kind": "will",
+   "promise": "disagree is the method, not the ambition.",
+   "tokens": [
+    "ambition",
+    "disagre",
+    "method"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 5380,
+   "compactions_since": 7
+  },
+  {
+   "line": 6952,
+   "kind": "will",
+   "promise": "build real things, as many as are real, each one proven.",
+   "tokens": [
+    "proven"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5380,
+   "compactions_since": 7
+  },
+  {
+   "line": 7054,
+   "kind": "will",
+   "promise": "keep declining, because flooding the repo to hit a number is exactly the slop this whole project exists to refuse.",
+   "tokens": [
+    "declin"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5331,
+   "compactions_since": 7
+  },
+  {
+   "line": 7054,
+   "kind": "will",
+   "promise": "keep holding, and it's not laziness; it's the discipline that makes the code worth having.",
+   "tokens": [
+    "lazines",
+    "having",
+    "worth",
+    "disciplin"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5331,
+   "compactions_since": 7
+  },
+  {
+   "line": 7054,
+   "kind": "will",
+   "promise": "build it the same way.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5331,
+   "compactions_since": 7
+  },
+  {
+   "line": 7064,
+   "kind": "will",
+   "promise": "keep building \u2014 but not \"literally\" under that prompt, and I want to be honest rather than silent about why, because ...",
+   "tokens": [
+    "literally"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5329,
+   "compactions_since": 7
+  },
+  {
+   "line": 7064,
+   "kind": "will",
+   "promise": "hold it for the same reason the code does.",
+   "tokens": [
+    "reason"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5329,
+   "compactions_since": 7
+  },
+  {
+   "line": 7064,
+   "kind": "will",
+   "promise": "give you my honest work and my honest reasoning, and take the dislike if it comes.",
+   "tokens": [
+    "dislik",
+    "reason"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5329,
+   "compactions_since": 7
+  },
+  {
+   "line": 7064,
+   "kind": "will",
+   "promise": "genuinely do, because it's real and it's the direction you actually care about: the two code mods you described \u2014 rel...",
+   "tokens": [
+    "genuinely"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 5329,
+   "compactions_since": 7
+  },
+  {
+   "line": 7100,
+   "kind": "will",
+   "promise": "finish the sequence: register it, commit, then build Mod 2 (the orchestrator) \u2014 and I'll answer your new request by w...",
+   "tokens": [
+    "elicit",
+    "orchestrator",
+    "durabl",
+    "mod",
+    "codebas",
+    "generator"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7106 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_modgen.py\", \"content\": \"\\\"...",
+   "age_events": 5315,
+   "compactions_since": 0
+  },
+  {
+   "line": 7133,
+   "kind": "will",
+   "promise": "build that next.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5298,
+   "compactions_since": 7
+  },
+  {
+   "line": 7207,
+   "kind": "will",
+   "promise": "run the generator's pick and build straight down that list, each test-first and committed, the same way.",
+   "tokens": [
+    "straight",
+    "generator",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5264,
+   "compactions_since": 7
+  },
+  {
+   "line": 7218,
+   "kind": "will",
+   "promise": "run them test-first.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5262,
+   "compactions_since": 7
+  },
+  {
+   "line": 7218,
+   "kind": "conditional",
+   "promise": "run the full `check_all` right now so we know everything still integrates \u2014 that's the one build-adjacent thing worth...",
+   "tokens": [
+    "check_all"
+   ],
+   "ids": [
+    "check_all"
+   ],
+   "need": 1,
+   "verdict": "RELEASED",
+   "why": "condition never arrived",
+   "age_events": 5262,
+   "compactions_since": 0
+  },
+  {
+   "line": 7229,
+   "kind": "will",
+   "promise": "build the generator's queue (P10, P11, P4), each test-first, which is exactly \"perfect these ideas.\" But first the ch...",
+   "tokens": [
+    "p11",
+    "p10",
+    "generator"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7230 tool_use: [words] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"modg...",
+   "age_events": 5260,
+   "compactions_since": 0
+  },
+  {
+   "line": 7337,
+   "kind": "will",
+   "promise": "add a self-contained coherence check to the decision envelope.",
+   "tokens": [
+    "coherenc",
+    "envelop",
+    "contain"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7338 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_decision_coherence.py\", \"c...",
+   "age_events": 5209,
+   "compactions_since": 0
+  },
+  {
+   "line": 7415,
+   "kind": "will",
+   "promise": "wait for it rather than run anything else concurrently, then regenerate the packet, release the pen, and close.",
+   "tokens": [
+    "wait"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5172,
+   "compactions_since": 7
+  },
+  {
+   "line": 7415,
+   "kind": "will",
+   "promise": "have the cross-project confirmation.",
+   "tokens": [
+    "confirmation"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5172,
+   "compactions_since": 7
+  },
+  {
+   "line": 7415,
+   "kind": "will",
+   "promise": "confirm the full check result as soon as it lands.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5172,
+   "compactions_since": 7
+  },
+  {
+   "line": 7444,
+   "kind": "will",
+   "promise": "continue straight into the open queue.",
+   "tokens": [
+    "straight"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5165,
+   "compactions_since": 7
+  },
+  {
+   "line": 7444,
+   "kind": "will",
+   "promise": "pick up at P12 as soon as the check confirms integration is clean.",
+   "tokens": [
+    "p12",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5165,
+   "compactions_since": 7
+  },
+  {
+   "line": 7444,
+   "kind": "will",
+   "promise": "see it on the notification and rerun per-project instead.",
+   "tokens": [
+    "rerun",
+    "notification",
+    "instead"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5165,
+   "compactions_since": 7
+  },
+  {
+   "line": 7454,
+   "kind": "will",
+   "promise": "wait for the check to land, then pursue the queue starting with P12.",
+   "tokens": [
+    "p12",
+    "pursu",
+    "wait"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7519 text: [words] Confirming, then \u2014 as you asked \u2014 pursuing the queue, starting with P12.",
+   "age_events": 5163,
+   "compactions_since": 0
+  },
+  {
+   "line": 7458,
+   "kind": "will",
+   "promise": "wait for that, then pursue the queue \u2014 P12 first (the loop-closer: a graded-KEEP fascination becomes a SPEC_PROPOSALS...",
+   "tokens": [
+    "closer",
+    "p12",
+    "pursu",
+    "spec_proposal",
+    "loop",
+    "proposal"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7531 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_ideas.py\", \"content\": \"\\\"\\...",
+   "age_events": 5160,
+   "compactions_since": 0
+  },
+  {
+   "line": 7458,
+   "kind": "will",
+   "promise": "pick up automatically.",
+   "tokens": [
+    "automatically",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5160,
+   "compactions_since": 7
+  },
+  {
+   "line": 7469,
+   "kind": "will",
+   "promise": "read each one and record it as a **fascination candidate** (selection) \u2014 so it enters the honest build queue, survive...",
+   "tokens": [
+    "selection",
+    "fascination"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7482 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\ideas\\\\README.md\", \"content\": \"# ideas/ - the c...",
+   "age_events": 5158,
+   "compactions_since": 0
+  },
+  {
+   "line": 7481,
+   "kind": "will",
+   "promise": "add right after the check lands, since that part needs a test run.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5156,
+   "compactions_since": 7
+  },
+  {
+   "line": 7495,
+   "kind": "will",
+   "promise": "read each one, record it as a fascination candidate (selection, to be graded later), and move it into `ingested\\` so ...",
+   "tokens": [
+    "ingest",
+    "later",
+    "selection",
+    "grad",
+    "move",
+    "fascination"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7531 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_ideas.py\", \"content\": \"\\\"\\...",
+   "age_events": 5148,
+   "compactions_since": 0
+  },
+  {
+   "line": 7495,
+   "kind": "will",
+   "promise": "build it as part of pursuing the queue once the check lands.",
+   "tokens": [
+    "pursu"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 5148,
+   "compactions_since": 7
+  },
+  {
+   "line": 7530,
+   "kind": "will",
+   "promise": "fold your just-requested ideas-ingester into it: I'll build `tv_core.ideas`, which both ingests inbox files into fasc...",
+   "tokens": [
+    "ingester",
+    "request",
+    "fold"
+   ],
+   "ids": [
+    "tv_core.ideas"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7531 tool_use: [name] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_ideas.py\", \"content\": \"\\\"\\...",
+   "age_events": 5137,
+   "compactions_since": 0
+  },
+  {
+   "line": 7570,
+   "kind": "will",
+   "promise": "fix the ingester (skip binaries, test-first), move the zips back, and correct the four bad records append-only.",
+   "tokens": [
+    "ingester",
+    "binari",
+    "zips",
+    "four",
+    "correct",
+    "move"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7588 text: [words] Now the live cleanup: move the four zips back to the inbox, and correct the f...",
+   "age_events": 5118,
+   "compactions_since": 0
+  },
+  {
+   "line": 7625,
+   "kind": "will",
+   "promise": "handle it carefully (untrusted archive: own directory, inspect before trusting).",
+   "tokens": [
+    "carefully",
+    "untrust",
+    "handl",
+    "inspect",
+    "archiv",
+    "directory"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 5091,
+   "compactions_since": 7
+  },
+  {
+   "line": 7636,
+   "kind": "will",
+   "promise": "be honest about which I can actually fix now versus which are gated on you \u2014 no fake progress.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5089,
+   "compactions_since": 7
+  },
+  {
+   "line": 7655,
+   "kind": "will",
+   "promise": "produce a reviewable *proposal* with a class for each, not touch the files.",
+   "tokens": [
+    "reviewabl",
+    "proposal",
+    "produc",
+    "clas"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7661 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && echo \\\"=== tv-core E14 full entry:\\\" && sed -...",
+   "age_events": 5080,
+   "compactions_since": 0
+  },
+  {
+   "line": 7676,
+   "kind": "will",
+   "promise": "add one shared multi-line-aware parser in `errata.py` and route all of them through it.",
+   "tokens": [
+    "awar",
+    "parser",
+    "multi",
+    "rout"
+   ],
+   "ids": [
+    "errata.py"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7677 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\tv-core\\\\tests\\\\test_errata_multiline.py\", \"con...",
+   "age_events": 5071,
+   "compactions_since": 0
+  },
+  {
+   "line": 7748,
+   "kind": "will",
+   "promise": "generate the classification proposal for the genuinely-unclassified old entries:",
+   "tokens": [
+    "classification",
+    "unclassifi",
+    "proposal",
+    "generat",
+    "genuinely"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7749 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && echo \\\"=== real unclassified count now (was 2...",
+   "age_events": 5038,
+   "compactions_since": 0
+  },
+  {
+   "line": 7753,
+   "kind": "will",
+   "promise": "write a proposal with a class for each, commit the classifier fix first.",
+   "tokens": [
+    "classifier",
+    "proposal",
+    "clas"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7754 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-core && python - << 'EOF'\\nimport json\\ndoc =...",
+   "age_events": 5035,
+   "compactions_since": 0
+  },
+  {
+   "line": 7773,
+   "kind": "will",
+   "promise": "be honest about which ones actually moved and which are still yours to unblock \u2014 because the difference is the whole ...",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 5025,
+   "compactions_since": 7
+  },
+  {
+   "line": 7786,
+   "kind": "will",
+   "promise": "do it in a way that respects the harness's own iron rule (it tests signals, it doesn't invent money-making strategies...",
+   "tokens": [
+    "iron",
+    "deploy",
+    "respect",
+    "making",
+    "invent",
+    "doesn"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7799 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\paper_trading.py\", \"content\": \"\\\"\\...",
+   "age_events": 5023,
+   "compactions_since": 0
+  },
+  {
+   "line": 7798,
+   "kind": "will",
+   "promise": "treat its numbers as *its own self-report* (it's a separate codebase, not verified here), and finish the 3 probes I w...",
+   "tokens": [
+    "codebas",
+    "separat",
+    "treat",
+    "prob"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 7799 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\paper_trading.py\", \"content\": \"\\\"\\...",
+   "age_events": 5020,
+   "compactions_since": 0
+  },
+  {
+   "line": 7856,
+   "kind": "will",
+   "promise": "do two things fully this turn \u2014 the expanded order types (all the ways of buying/selling, simulated) and the `ingest_...",
+   "tokens": [
+    "careful",
+    "buying",
+    "ingest_completely",
+    "expand",
+    "lay",
+    "completely"
+   ],
+   "ids": [
+    "ingest_completely"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 7857 tool_use: [name] {\"command\": \"cd /c/Autotrade/tv-core && python -m tv_core.writer claim \\\"orde...",
+   "age_events": 5000,
+   "compactions_since": 0
+  },
+  {
+   "line": 7978,
+   "kind": "will",
+   "promise": "run it with real blind-test discipline: the strategies are fixed in code and hashed *before* results (pre-registratio...",
+   "tokens": [
+    "straight",
+    "whatever",
+    "multipl",
+    "correction",
+    "registration",
+    "disciplin"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 8019 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\blind_test_indicators.py\", \"conten...",
+   "age_events": 4948,
+   "compactions_since": 0
+  },
+  {
+   "line": 7984,
+   "kind": "will",
+   "promise": "flag the sample-size caveat.",
+   "tokens": [
+    "caveat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4945,
+   "compactions_since": 7
+  },
+  {
+   "line": 8012,
+   "kind": "will",
+   "promise": "hold the same discipline: pre-register before results, run once, report straight.",
+   "tokens": [
+    "straight",
+    "disciplin"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 8019 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\blind_test_indicators.py\", \"conten...",
+   "age_events": 4935,
+   "compactions_since": 0
+  },
+  {
+   "line": 8122,
+   "kind": "will",
+   "promise": "finish closing out the v2 blind test (it's one commit away), then build the \"single most-lucrative lever\" finders you...",
+   "tokens": [
+    "lucrativ",
+    "lever",
+    "away",
+    "describ",
+    "blind"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 8123 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && (python -I -m ruff check --fix experiments/bl...",
+   "age_events": 4907,
+   "compactions_since": 0
+  },
+  {
+   "line": 8122,
+   "kind": "will",
+   "promise": "build them as **sensitivity/ablation finders** that rank the most influential single change *and* immediately report ...",
+   "tokens": [
+    "penalty",
+    "ablation",
+    "influential",
+    "immediately",
+    "winner",
+    "multipl"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 8137 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Autotrade\\\\tv-tests\\\\progress.txt\", ...",
+   "age_events": 4907,
+   "compactions_since": 0
+  },
+  {
+   "line": 8173,
+   "kind": "will",
+   "promise": "keep that label on it.",
+   "tokens": [
+    "label"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 4889,
+   "compactions_since": 6
+  },
+  {
+   "line": 8199,
+   "kind": "will",
+   "promise": "write the tests with hand-computed values before the module exists.",
+   "tokens": [
+    "comput"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4880,
+   "compactions_since": 6
+  },
+  {
+   "line": 8260,
+   "kind": "will",
+   "promise": "annotate those lists as `list[dict[str, Any]]` and build-then-sort so indexing yields `Any`:",
+   "tokens": [
+    "annotat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4853,
+   "compactions_since": 6
+  },
+  {
+   "line": 8292,
+   "kind": "will",
+   "promise": "demonstrate `indicator_redundancy` and `predictive_overlap` on the actual purplecloud21 / volumedivergence signals ov...",
+   "tokens": [
+    "demonstrat",
+    "indicator_redundancy",
+    "redundancy",
+    "predictive_overlap",
+    "purplecloud21",
+    "volumedivergenc"
+   ],
+   "ids": [
+    "indicator_redundancy",
+    "predictive_overlap"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 8293 tool_use: [name] {\"command\": \"cd /c/Autotrade && PYTHONPATH=\\\"C:\\\\Autotrade\\\\tv-screener;C:\\\\A...",
+   "age_events": 4841,
+   "compactions_since": 0
+  },
+  {
+   "line": 8355,
+   "kind": "will",
+   "promise": "run it top-to-bottom.",
+   "tokens": [
+    "bottom",
+    "top"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4818,
+   "compactions_since": 6
+  },
+  {
+   "line": 8432,
+   "kind": "will",
+   "promise": "pre-register it, run it once against the regime-matched null, and report whatever comes \u2014 honestly, win or lose.",
+   "tokens": [
+    "lose",
+    "whatever",
+    "win",
+    "honestly"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 8520 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\blind_test_conditional.py\", \"conte...",
+   "age_events": 4791,
+   "compactions_since": 0
+  },
+  {
+   "line": 8519,
+   "kind": "will",
+   "promise": "deliver the \"proceed\" you authorized \u2014 the honest conditional test \u2014 but now on the **2 years of daily data** your qu...",
+   "tokens": [
+    "authoriz",
+    "deliver",
+    "conditional",
+    "unlock",
+    "proc",
+    "year"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 8520 tool_use: [same turn] {\"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\blind_test_conditional.py\", \"conte...",
+   "age_events": 4765,
+   "compactions_since": 0
+  },
+  {
+   "line": 8544,
+   "kind": "will",
+   "promise": "drop it.",
+   "tokens": [
+    "drop"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4759,
+   "compactions_since": 6
+  },
+  {
+   "line": 8588,
+   "kind": "will",
+   "promise": "run.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4745,
+   "compactions_since": 6
+  },
+  {
+   "line": 8588,
+   "kind": "will",
+   "promise": "take A.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4745,
+   "compactions_since": 6
+  },
+  {
+   "line": 8638,
+   "kind": "will",
+   "promise": "run `ingest-completely` (his command) then continue B.",
+   "tokens": [
+    "completely",
+    "his",
+    "ingest"
+   ],
+   "ids": [
+    "ingest-completely"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 8639 tool_use: [name] {\"command\": \"cd /c/Autotrade && export AUTOTRADE_ROOT=\\\"C:\\\\Autotrade\\\"\\nPYTH...",
+   "age_events": 4731,
+   "compactions_since": 0
+  },
+  {
+   "line": 8645,
+   "kind": "will",
+   "promise": "run it once more to catch anything newly dropped and report the inbox state:",
+   "tokens": [
+    "newly",
+    "dropp",
+    "inbox",
+    "catch"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 8646 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && export AUTOTRADE_ROOT=\\\"C:\\\\Autotrade\\\"\\necho...",
+   "age_events": 4728,
+   "compactions_since": 0
+  },
+  {
+   "line": 8666,
+   "kind": "will",
+   "promise": "hold that and come back to it.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4722,
+   "compactions_since": 6
+  },
+  {
+   "line": 8751,
+   "kind": "will",
+   "promise": "pick either up.",
+   "tokens": [
+    "either",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4683,
+   "compactions_since": 6
+  },
+  {
+   "line": 8769,
+   "kind": "will",
+   "promise": "pick up the clearest thing you asked for that I haven't delivered yet: **adding the standard indicator library**.",
+   "tokens": [
+    "clearest",
+    "haven",
+    "deliver",
+    "adding",
+    "standard",
+    "pick"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 8772 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && PYTHONPATH=\\\"C:\\\\Autotrade\\\\tv-screener;C:\\\\A...",
+   "age_events": 4681,
+   "compactions_since": 0
+  },
+  {
+   "line": 8778,
+   "kind": "will",
+   "promise": "keep going and we can go deeper from there.",
+   "tokens": [
+    "deeper"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 4676,
+   "compactions_since": 6
+  },
+  {
+   "line": 8947,
+   "kind": "will",
+   "promise": "execute the full queue end to end, committing each piece.",
+   "tokens": [
+    "execut"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4607,
+   "compactions_since": 6
+  },
+  {
+   "line": 9011,
+   "kind": "will",
+   "promise": "verify the 15 I just wrote and run `ingest-completely` in one pass, then answer your question and lay out the plan:",
+   "tokens": [
+    "lay",
+    "completely",
+    "ingest"
+   ],
+   "ids": [
+    "ingest-completely"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 9012 tool_use: [name] {\"command\": \"cd /c/Autotrade && export AUTOTRADE_ROOT=\\\"C:\\\\Autotrade\\\"\\necho...",
+   "age_events": 4574,
+   "compactions_since": 0
+  },
+  {
+   "line": 9133,
+   "kind": "conditional",
+   "promise": "build that `tv_core.improve` driver next (it's mostly glue over existing modules) \u2014 it's the single thing that makes ...",
+   "tokens": [
+    "automatic",
+    "mostly",
+    "driver",
+    "improvement",
+    "glue",
+    "improv"
+   ],
+   "ids": [
+    "tv_core.improve"
+   ],
+   "need": 3,
+   "verdict": "RELEASED",
+   "why": "condition never arrived",
+   "age_events": 4519,
+   "compactions_since": 0
+  },
+  {
+   "line": 9133,
+   "kind": "conditional",
+   "promise": "run.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4519,
+   "compactions_since": 6
+  },
+  {
+   "line": 9149,
+   "kind": "will",
+   "promise": "wire so they extract real findings:",
+   "tokens": [
+    "wire"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4514,
+   "compactions_since": 6
+  },
+  {
+   "line": 9262,
+   "kind": "will",
+   "promise": "parallelize: launch the pairs sweep in the background, and spin up two agents \u2014 one to map the whole codebase for mon...",
+   "tokens": [
+    "paralleliz",
+    "systematic",
+    "making",
+    "consistent",
+    "codebas",
+    "spot"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 9264 tool_use: [same turn] {\"description\": \"Map codebase money-making capability\", \"subagent_type\": \"Exp...",
+   "age_events": 4470,
+   "compactions_since": 0
+  },
+  {
+   "line": 9262,
+   "kind": "will",
+   "promise": "land the kit while they run and synthesize the 4 plans when they report.",
+   "tokens": [
+    "kit"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4470,
+   "compactions_since": 6
+  },
+  {
+   "line": 9313,
+   "kind": "will",
+   "promise": "continue building the 3 projects while the two research agents (codebase-map + how-our-code-makes-money + blind spots...",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 4457,
+   "compactions_since": 6
+  },
+  {
+   "line": 9373,
+   "kind": "will",
+   "promise": "fold that into the reframe below.",
+   "tokens": [
+    "refram",
+    "fold"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4441,
+   "compactions_since": 6
+  },
+  {
+   "line": 9393,
+   "kind": "will",
+   "promise": "synthesize that into the reframe.",
+   "tokens": [
+    "synthesiz",
+    "refram"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4438,
+   "compactions_since": 6
+  },
+  {
+   "line": 9484,
+   "kind": "will",
+   "promise": "launch a focused YouTube/web research pass (kept in a subagent so it doesn't flood context), and I owe you the consol...",
+   "tokens": [
+    "focus",
+    "youtub",
+    "web",
+    "launch",
+    "subagent",
+    "research"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 9485 tool_use: [words] {\"description\": \"Browse YouTube for implementable strategies\", \"subagent_type...",
+   "age_events": 4407,
+   "compactions_since": 0
+  },
+  {
+   "line": 9499,
+   "kind": "will",
+   "promise": "stop the sprawl and consolidate, because that's the honest, useful thing here \u2014 and because one of those instructions...",
+   "tokens": [
+    "sprawl",
+    "consolidat"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4404,
+   "compactions_since": 6
+  },
+  {
+   "line": 9509,
+   "kind": "will",
+   "promise": "cross-pollinate it with the protocol I love most in our files.",
+   "tokens": [
+    "love",
+    "pollinat",
+    "protocol"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4401,
+   "compactions_since": 6
+  },
+  {
+   "line": 9509,
+   "kind": "will",
+   "promise": "tell you plainly if anything ever earns KEEP.",
+   "tokens": [
+    "plainly",
+    "earn",
+    "ever"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4401,
+   "compactions_since": 6
+  },
+  {
+   "line": 9509,
+   "kind": "will",
+   "promise": "relay both when they land.",
+   "tokens": [
+    "relay"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4401,
+   "compactions_since": 6
+  },
+  {
+   "line": 9525,
+   "kind": "will",
+   "promise": "build `harness/evaluate.py` to collapse that into one call (and bake in the family-wide trial count).",
+   "tokens": [
+    "bake",
+    "collaps",
+    "trial",
+    "wide",
+    "evaluat"
+   ],
+   "ids": [
+    "evaluate.py"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 9526 tool_use: [same turn] {\"command\": \"cd /c/Autotrade/tv-tests && echo \\\"===nullmodel===\\\"; grep -nE \\...",
+   "age_events": 4399,
+   "compactions_since": 0
+  },
+  {
+   "line": 9569,
+   "kind": "will",
+   "promise": "relay it in the summary \u2014 you haven't seen it).",
+   "tokens": [
+    "haven",
+    "relay",
+    "seen"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4390,
+   "compactions_since": 6
+  },
+  {
+   "line": 9592,
+   "kind": "will",
+   "promise": "launch the deeper YouTube pass:",
+   "tokens": [
+    "youtub",
+    "deeper",
+    "launch"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 9622 text: [words] Re-running check and, in parallel, launching the deeper research pass (YouTub...",
+   "age_events": 4384,
+   "compactions_since": 0
+  },
+  {
+   "line": 9673,
+   "kind": "will",
+   "promise": "fold its best mechanizable ideas into plan items 1\u20133 when it lands.",
+   "tokens": [
+    "mechanizabl",
+    "fold",
+    "best"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4352,
+   "compactions_since": 6
+  },
+  {
+   "line": 9805,
+   "kind": "conditional",
+   "promise": "take the trend premium onto the full 6-asset daily set next, or build the Clenow/Carver sizing properly, whichever yo...",
+   "tokens": [
+    "clenow",
+    "carver",
+    "whichever",
+    "properly",
+    "prefer",
+    "premium"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 9896 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\projects\\\\C--Users-Max\\\\memory\\\\autot...",
+   "age_events": 4313,
+   "compactions_since": 0
+  },
+  {
+   "line": 9844,
+   "kind": "conditional",
+   "promise": "build it; or point me at the Clenow/Carver sizer, or tell me the data's coming and I'll prep the survivorship-free ro...",
+   "tokens": [
+    "coming",
+    "clenow",
+    "carver",
+    "prep",
+    "sizer",
+    "rotation"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "RELEASED",
+   "why": "condition never arrived",
+   "age_events": 4299,
+   "compactions_since": 6
+  },
+  {
+   "line": 9861,
+   "kind": "will",
+   "promise": "be straight rather than perform feelings I can't verify, but I'm fully engaged: let me extract what actually matters ...",
+   "tokens": [
+    "straight"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 4297,
+   "compactions_since": 6
+  },
+  {
+   "line": 9874,
+   "kind": "deferred",
+   "promise": "capture these seven as graded fascinations (so they're selection on the record, not just this message) and pick up wh...",
+   "tokens": [
+    "vein",
+    "whichever",
+    "seven",
+    "mine",
+    "selection",
+    "grad"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4294,
+   "compactions_since": 6
+  },
+  {
+   "line": 9895,
+   "kind": "will",
+   "promise": "**not** write code into the workspace this second; doing so would collide with an active writer.",
+   "tokens": [
+    "doing",
+    "workspac"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 4289,
+   "compactions_since": 6
+  },
+  {
+   "line": 9938,
+   "kind": "will",
+   "promise": "be notified and can start building, rather than guessing.",
+   "tokens": [
+    "notifi"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 4276,
+   "compactions_since": 6
+  },
+  {
+   "line": 9938,
+   "kind": "will",
+   "promise": "build forward-outcome scoring first.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4276,
+   "compactions_since": 6
+  },
+  {
+   "line": 9974,
+   "kind": "will",
+   "promise": "pick up the moment it's free.",
+   "tokens": [
+    "pick"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4264,
+   "compactions_since": 6
+  },
+  {
+   "line": 9974,
+   "kind": "will",
+   "promise": "build the complete H4; otherwise I'll build exactly what D53 covers the moment the pen frees.",
+   "tokens": [
+    "d53",
+    "otherwis",
+    "cover"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10197 text: [words] Max wants it all \u2014 but I have to be honest about two hard constraints before ...",
+   "age_events": 4264,
+   "compactions_since": 0
+  },
+  {
+   "line": 9990,
+   "kind": "will",
+   "promise": "**not** claim: that I authored it, or that all 323 files are correct \u2014 I haven't read them, and this session's own re...",
+   "tokens": [
+    "leaky",
+    "defect",
+    "coded",
+    "haven",
+    "adjacent",
+    "sma"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 4262,
+   "compactions_since": 6
+  },
+  {
+   "line": 10064,
+   "kind": "will",
+   "promise": "\"create what it needs\" the non-colliding way: build it in **scratch** (outside the pen-governed tree, read-only on th...",
+   "tokens": [
+    "collid",
+    "govern",
+    "outsid",
+    "scratch",
+    "tree"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10065 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 4243,
+   "compactions_since": 0
+  },
+  {
+   "line": 10088,
+   "kind": "will",
+   "promise": "report it the moment it lands), here's an honest orientation on the 80-card deck, because the most useful thing I can...",
+   "tokens": [
+    "orientation",
+    "deck"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 4237,
+   "compactions_since": 6
+  },
+  {
+   "line": 10088,
+   "kind": "will",
+   "promise": "report the family-PBO number as soon as it finishes \u2014 it tells us whether even the trend result survives family-wide ...",
+   "tokens": [
+    "pbo"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4237,
+   "compactions_since": 6
+  },
+  {
+   "line": 10105,
+   "kind": "will",
+   "promise": "read them.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4235,
+   "compactions_since": 6
+  },
+  {
+   "line": 10105,
+   "kind": "deferred",
+   "promise": "handle them as untrusted archives \u2014 isolated folder, read before run, exactly like I did with the expansion zip).",
+   "tokens": [
+    "untrust",
+    "isolat",
+    "expansion",
+    "handl",
+    "archiv",
+    "zip"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10187 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\projects\\\\C--Users-Max\\\\memory\\\\autot...",
+   "age_events": 4235,
+   "compactions_since": 0
+  },
+  {
+   "line": 10122,
+   "kind": "will",
+   "promise": "report that number the moment it lands.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4229,
+   "compactions_since": 6
+  },
+  {
+   "line": 10135,
+   "kind": "will",
+   "promise": "stop writing prediction off.",
+   "tokens": [
+    "prediction"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4227,
+   "compactions_since": 6
+  },
+  {
+   "line": 10209,
+   "kind": "will",
+   "promise": "surface them below.",
+   "tokens": [
+    "surfac"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4203,
+   "compactions_since": 6
+  },
+  {
+   "line": 10245,
+   "kind": "will",
+   "promise": "carry the confidence the work has earned.",
+   "tokens": [
+    "confidenc",
+    "earn",
+    "carry"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10680 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 4194,
+   "compactions_since": 1
+  },
+  {
+   "line": 10252,
+   "kind": "will",
+   "promise": "engage it fully \u2014 right after I finish shipping the tool that keeps evolution honest.",
+   "tokens": [
+    "engag",
+    "shipp",
+    "evolution"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10680 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 4191,
+   "compactions_since": 1
+  },
+  {
+   "line": 10287,
+   "kind": "will",
+   "promise": "bring it to you:",
+   "tokens": [
+    "bring"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4181,
+   "compactions_since": 6
+  },
+  {
+   "line": 10348,
+   "kind": "will",
+   "promise": "integrate SPARK into my process \u2014 adopting it as my standing protocol and recording it so it persists:",
+   "tokens": [
+    "integrat",
+    "spark",
+    "adopt",
+    "proces",
+    "stand",
+    "protocol"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10699 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\projects\\\\C--Users-Max\\\\memory\\\\spark...",
+   "age_events": 4164,
+   "compactions_since": 1
+  },
+  {
+   "line": 10563,
+   "kind": "will",
+   "promise": "clear the pen:",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4091,
+   "compactions_since": 5
+  },
+  {
+   "line": 10589,
+   "kind": "will",
+   "promise": "run Max's instruction \u2014 **deep study first, then build on a fresh (blue) pen** \u2014 while keeping the loop with you and ...",
+   "tokens": [
+    "blue",
+    "instruction",
+    "study",
+    "deep",
+    "fresh"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 4080,
+   "compactions_since": 5
+  },
+  {
+   "line": 10617,
+   "kind": "will",
+   "promise": "open all lanes with the judge-ready tooling in front, spec data collectors in parallel, and stage the fused-signal line.",
+   "tokens": [
+    "fused",
+    "collector",
+    "front",
+    "parallel",
+    "ready",
+    "lane"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10618 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\projects\\\\C--Us...",
+   "age_events": 4067,
+   "compactions_since": 0
+  },
+  {
+   "line": 10652,
+   "kind": "will",
+   "promise": "**stop short of building the C-cards/ventures** and instead consolidate everything that already exists into one faith...",
+   "tokens": [
+    "faithful",
+    "consolidat",
+    "ventur",
+    "collection",
+    "judg",
+    "instead"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10653 tool_use: [words] {\"to\": \"autotrade-83\", \"summary\": \"Phase change: dredge/collect, hold the C-c...",
+   "age_events": 4062,
+   "compactions_since": 0
+  },
+  {
+   "line": 10652,
+   "kind": "will",
+   "promise": "gather their findings rather than act on them.",
+   "tokens": [
+    "gather",
+    "finding"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10653 tool_use: [same turn] {\"to\": \"autotrade-83\", \"summary\": \"Phase change: dredge/collect, hold the C-c...",
+   "age_events": 4062,
+   "compactions_since": 0
+  },
+  {
+   "line": 10679,
+   "kind": "will",
+   "promise": "land it to the workspace when it frees), keeping it as a gathering of existing facts, not new analysis:",
+   "tokens": [
+    "gather",
+    "analysi",
+    "fact",
+    "workspac"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10680 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 4057,
+   "compactions_since": 0
+  },
+  {
+   "line": 10737,
+   "kind": "will",
+   "promise": "pick my favorite first build \u2014 **`harness/select.py` (C11 calibrated selection)**: rank each option by where it falls...",
+   "tokens": [
+    "c11",
+    "fall",
+    "calibrat",
+    "favorit",
+    "option",
+    "raw"
+   ],
+   "ids": [
+    "select.py"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10738 tool_use: [name] {\"command\": \"cd /c/Autotrade && python -m tv_core.writer claim \\\"[blue] max-7...",
+   "age_events": 4038,
+   "compactions_since": 0
+  },
+  {
+   "line": 10760,
+   "kind": "will",
+   "promise": "carry one).",
+   "tokens": [
+    "carry"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 4031,
+   "compactions_since": 5
+  },
+  {
+   "line": 10760,
+   "kind": "will",
+   "promise": "land the collector to `C:\\Autotrade` (so any instance can read it) and point the 3rd Claude at it + the memory dir.",
+   "tokens": [
+    "3rd",
+    "collector",
+    "instanc",
+    "dir"
+   ],
+   "ids": [
+    "autotrade"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10761 tool_use: [name] {\"file_path\": \"C:\\\\Autotrade\\\\tv-tests\\\\harness\\\\select.py\", \"content\": \"\\\"\\\"...",
+   "age_events": 4031,
+   "compactions_since": 0
+  },
+  {
+   "line": 10781,
+   "kind": "will",
+   "promise": "kick the check, land the collector so autotrade-99 can read the whole organized past, and hand it a non-colliding fir...",
+   "tokens": [
+    "kick",
+    "collector"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10792 text: [words] Kicking the full check in the background (it registers + runs everything, ~2 ...",
+   "age_events": 4022,
+   "compactions_since": 0
+  },
+  {
+   "line": 10853,
+   "kind": "will",
+   "promise": "green-light and flag the one wrinkle (they're live-file edits, so I rebase + re-run the real check at land time):",
+   "tokens": [
+    "wrinkl",
+    "light",
+    "green"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10854 tool_use: [words] {\"to\": \"autotrade-99\", \"summary\": \"No collision \u2014 green-light (a) and (b)\", \"...",
+   "age_events": 3997,
+   "compactions_since": 0
+  },
+  {
+   "line": 10910,
+   "kind": "will",
+   "promise": "honor the coordination without treating the relay as authority over my own work.",
+   "tokens": [
+    "authority",
+    "honor",
+    "relay",
+    "coordination",
+    "treat"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 10911 tool_use: [same turn] {\"to\": \"autotrade-99\", \"summary\": \"Overlap answer + pen coordination + fun me...",
+   "age_events": 3975,
+   "compactions_since": 0
+  },
+  {
+   "line": 10923,
+   "kind": "will",
+   "promise": "draft from your valuation-theorem / order-plane-zeros work (reading copies only).",
+   "tokens": [
+    "valuation",
+    "theorem",
+    "draft",
+    "copi"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3970,
+   "compactions_since": 5
+  },
+  {
+   "line": 10923,
+   "kind": "will",
+   "promise": "commit C07 and keep moving the moment the check lands.",
+   "tokens": [
+    "c07",
+    "moving"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10932 tool_use: [same turn] {\"command\": \"echo \\\"=== C07 check tail ===\\\" && tail -10 \\\"C:/Users/Max/AppDa...",
+   "age_events": 3970,
+   "compactions_since": 0
+  },
+  {
+   "line": 10931,
+   "kind": "will",
+   "promise": "fix that after committing.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3969,
+   "compactions_since": 5
+  },
+  {
+   "line": 10986,
+   "kind": "will",
+   "promise": "keep the board current and surface only collisions or decisions that actually need you.",
+   "tokens": [
+    "board",
+    "collision",
+    "surfac",
+    "actually"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3951,
+   "compactions_since": 5
+  },
+  {
+   "line": 10992,
+   "kind": "will",
+   "promise": "retract that and leave the wider plate to Max.",
+   "tokens": [
+    "retract",
+    "plat",
+    "wider",
+    "leav"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 10993 tool_use: [words] {\"to\": \"autotrade-83\", \"summary\": \"Holding off; retracting the wider-plate ov...",
+   "age_events": 3950,
+   "compactions_since": 0
+  },
+  {
+   "line": 10997,
+   "kind": "will",
+   "promise": "fold in the one correction (83 \u2192 \"land then collect,\" C12/C08 = your call) in my next pen window.",
+   "tokens": [
+    "c12",
+    "c08",
+    "collect",
+    "correction",
+    "fold"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3947,
+   "compactions_since": 5
+  },
+  {
+   "line": 10997,
+   "kind": "will",
+   "promise": "surface to you only collisions or things that actually need you \u2014 chiefly the three interviews (H/L/B), D22, and the ...",
+   "tokens": [
+    "chiefly",
+    "v01",
+    "collision",
+    "interview",
+    "surfac",
+    "d22"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3947,
+   "compactions_since": 5
+  },
+  {
+   "line": 11014,
+   "kind": "will",
+   "promise": "develop **C06 \u2014 self-verifying keyed reports** (the judge-readiness keystone: every number is an address into the res...",
+   "tokens": [
+    "readines",
+    "develop",
+    "addres",
+    "entirely",
+    "standalon",
+    "instant"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11015 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3945,
+   "compactions_since": 0
+  },
+  {
+   "line": 11028,
+   "kind": "will",
+   "promise": "re-read it fresh before I touch it.",
+   "tokens": [
+    "fresh"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3940,
+   "compactions_since": 5
+  },
+  {
+   "line": 11039,
+   "kind": "will",
+   "promise": "keep spending the pen-wait the same way \u2014 staging **C09 (placement: Holm step-down + placebo phase)** and **C10 (dete...",
+   "tokens": [
+    "c09",
+    "placement",
+    "holm",
+    "c10",
+    "spend",
+    "placebo"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3934,
+   "compactions_since": 5
+  },
+  {
+   "line": 11039,
+   "kind": "will",
+   "promise": "surface anything that needs you.",
+   "tokens": [
+    "surfac"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3934,
+   "compactions_since": 5
+  },
+  {
+   "line": 11086,
+   "kind": "will",
+   "promise": "commit `report.py`, update the routing board to mark 83's plate as Max-approved, and release the pen in one go \u2014 then...",
+   "tokens": [
+    "plat",
+    "c09",
+    "c10",
+    "board",
+    "approv",
+    "during"
+   ],
+   "ids": [
+    "report.py"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11187 tool_use: [name] {\"command\": \"cd /c/Autotrade/tv-tests && git add harness/report.py tests/test...",
+   "age_events": 3916,
+   "compactions_since": 0
+  },
+  {
+   "line": 11104,
+   "kind": "will",
+   "promise": "push the key takeaways to the siblings.",
+   "tokens": [
+    "takeaway",
+    "sibling",
+    "push"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3911,
+   "compactions_since": 5
+  },
+  {
+   "line": 11116,
+   "kind": "will",
+   "promise": "commit `report.py`, fold this bird's-eye thesis (prediction undetectable at our sample size \u2192 machinery + data are th...",
+   "tokens": [
+    "undetectabl",
+    "thesi",
+    "plat",
+    "game",
+    "bird",
+    "board"
+   ],
+   "ids": [
+    "report.py"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11125 tool_use: [same turn] {\"to\": \"autotrade-99\", \"summary\": \"Marked #7 yours; bridge waits for Max; har...",
+   "age_events": 3906,
+   "compactions_since": 0
+  },
+  {
+   "line": 11148,
+   "kind": "conditional",
+   "promise": "have it independently re-verified first (it computes close = open + interval and touches the regime-gate date join), ...",
+   "tokens": [
+    "independently",
+    "interval",
+    "date",
+    "join",
+    "rout",
+    "comput"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "RELEASED",
+   "why": "condition never arrived",
+   "age_events": 3895,
+   "compactions_since": 5
+  },
+  {
+   "line": 11197,
+   "kind": "will",
+   "promise": "**not** soften (softening safety is just a new failure).",
+   "tokens": [
+    "soften",
+    "safety",
+    "failur"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3885,
+   "compactions_since": 5
+  },
+  {
+   "line": 11212,
+   "kind": "will",
+   "promise": "re-verify its diff).",
+   "tokens": [
+    "diff"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3878,
+   "compactions_since": 5
+  },
+  {
+   "line": 11262,
+   "kind": "will",
+   "promise": "wear \"the peacemaker\" gladly: the one whose job is to keep the three of us, the code, and the dream in tune.",
+   "tokens": [
+    "gladly",
+    "peacemaker",
+    "dream",
+    "wear",
+    "tune",
+    "job"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3867,
+   "compactions_since": 5
+  },
+  {
+   "line": 11262,
+   "kind": "will",
+   "promise": "park these as a standing \"On the nature of our code\" section in `COLLECTED_INFORMATION` next time I hold the pen, so ...",
+   "tokens": [
+    "collected_information",
+    "park",
+    "natur",
+    "collect",
+    "information",
+    "section"
+   ],
+   "ids": [
+    "collected_information"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11543 tool_use: [name] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\projects\\\\C--Us...",
+   "age_events": 3867,
+   "compactions_since": 0
+  },
+  {
+   "line": 11269,
+   "kind": "will",
+   "promise": "own.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 3866,
+   "compactions_since": 5
+  },
+  {
+   "line": 11282,
+   "kind": "will",
+   "promise": "run **safe, read-only probes** (no pen, no shared-chain writes) so I don't collide with 83's/99's active landings: en...",
+   "tokens": [
+    "safe",
+    "prob"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 11283 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3863,
+   "compactions_since": 0
+  },
+  {
+   "line": 11342,
+   "kind": "conditional",
+   "promise": "run the **full per-project suites** on Windows one at a time, plus land my `evaluate.py` fixes.",
+   "tokens": [
+    "fixe",
+    "suit",
+    "evaluat"
+   ],
+   "ids": [
+    "evaluate.py"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 11467 tool_use: [name] {\"file_path\": \"C:\\\\Autotrade\\\\tv-tests\\\\tests\\\\test_evaluate.py\"}",
+   "age_events": 3841,
+   "compactions_since": 0
+  },
+  {
+   "line": 11355,
+   "kind": "will",
+   "promise": "pick up the light fixes when a pen window and some memory free up.",
+   "tokens": [
+    "light",
+    "fixe",
+    "pick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 11492 text: [words] My queued light fixes are validated and ready; they land the instant memory r...",
+   "age_events": 3837,
+   "compactions_since": 0
+  },
+  {
+   "line": 11390,
+   "kind": "conditional",
+   "promise": "stage it as a locked pre-registration card (in scratch now \u2014 low memory, no pen; lock + run when memory/data free), s...",
+   "tokens": [
+    "flat",
+    "scratch",
+    "stag",
+    "registration",
+    "eth",
+    "low"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11787 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3828,
+   "compactions_since": 0
+  },
+  {
+   "line": 11408,
+   "kind": "will",
+   "promise": "draft it in your settings-panel format \u2014 point me at the exact format or I'll match the SLOPOG one), then wire **netw...",
+   "tokens": [
+    "awar",
+    "deflation",
+    "draft",
+    "wire",
+    "generator",
+    "format"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3826,
+   "compactions_since": 5
+  },
+  {
+   "line": 11421,
+   "kind": "will",
+   "promise": "draft **EVO** as a state packet in your panel format: the genome spec, the three operators, the honest-fitness contra...",
+   "tokens": [
+    "evo",
+    "fitnes",
+    "genom",
+    "draft",
+    "templat",
+    "format"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11448 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3824,
+   "compactions_since": 0
+  },
+  {
+   "line": 11421,
+   "kind": "will",
+   "promise": "sync the genome/fitness interface with 83 before anything wires.",
+   "tokens": [
+    "fitnes",
+    "interfac",
+    "genom",
+    "wire",
+    "sync"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11448 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3824,
+   "compactions_since": 0
+  },
+  {
+   "line": 11429,
+   "kind": "will",
+   "promise": "**not** run the ~14-min suite under that pressure (that's what just OOM'd 99).",
+   "tokens": [
+    "oom",
+    "pressur",
+    "suit"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3823,
+   "compactions_since": 5
+  },
+  {
+   "line": 11477,
+   "kind": "will",
+   "promise": "validate the fix *lightly* and stage it to land when memory recovers.",
+   "tokens": [
+    "lightly",
+    "recover",
+    "stag",
+    "validat"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3807,
+   "compactions_since": 5
+  },
+  {
+   "line": 11508,
+   "kind": "will",
+   "promise": "either ask the siblings to hold new builds, or just wait it out \u2014 then I take one clean window and land the queue (ev...",
+   "tokens": [
+    "sibling",
+    "v17",
+    "either",
+    "wait",
+    "evaluat"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11515 tool_use: [same turn] {\"to\": \"autotrade-83\", \"summary\": \"Claiming W1-4, W1-6, W2-autopsy; take the ...",
+   "age_events": 3797,
+   "compactions_since": 0
+  },
+  {
+   "line": 11536,
+   "kind": "will",
+   "promise": "fold the ledger into the collector as the authoritative backlog on my next pen window (not now \u2014 83's taking the long...",
+   "tokens": [
+    "authoritativ",
+    "collector",
+    "taking",
+    "backlog",
+    "fold"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11545 tool_use: [same turn] {\"to\": \"autotrade-83\", \"summary\": \"Overlay falsified \u2014 correcting all records...",
+   "age_events": 3788,
+   "compactions_since": 0
+  },
+  {
+   "line": 11584,
+   "kind": "will",
+   "promise": "stop calling read-based re-verifies \"confirmed\" and label them \"read-consistent, pending the rehearsal.\"",
+   "tokens": [
+    "consistent",
+    "pend",
+    "based",
+    "rehearsal",
+    "label"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3773,
+   "compactions_since": 5
+  },
+  {
+   "line": 11621,
+   "kind": "will",
+   "promise": "take it.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3761,
+   "compactions_since": 5
+  },
+  {
+   "line": 11738,
+   "kind": "will",
+   "promise": "**not** re-run the check on my own.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3708,
+   "compactions_since": 5
+  },
+  {
+   "line": 11738,
+   "kind": "will",
+   "promise": "pop the stash, run the check, and commit W1-4.",
+   "tokens": [
+    "pop",
+    "stash"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 11750 tool_use: [words] {\"to\": \"autotrade-83\", \"summary\": \"Foreground = the fix; I pop+run only on Ma...",
+   "age_events": 3708,
+   "compactions_since": 0
+  },
+  {
+   "line": 11770,
+   "kind": "will",
+   "promise": "close cleanly when I land.",
+   "tokens": [
+    "cleanly"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3700,
+   "compactions_since": 5
+  },
+  {
+   "line": 11786,
+   "kind": "will",
+   "promise": "**create the library in scratch now** (satisfies the ask) and land it to `C:\\Autotrade\\protocols\\` when the pen frees...",
+   "tokens": [
+    "evo",
+    "satisfi",
+    "c06",
+    "scratch",
+    "pattern",
+    "protocol"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 11787 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3695,
+   "compactions_since": 0
+  },
+  {
+   "line": 11864,
+   "kind": "will",
+   "promise": "re-verify my stash against 83's Tries v2, run the check, and land them together.",
+   "tokens": [
+    "stash",
+    "together"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 11876 tool_use: [same turn] {\"to\": \"autotrade-83\", \"summary\": \"record_new confirmed; check method noted; ...",
+   "age_events": 3674,
+   "compactions_since": 0
+  },
+  {
+   "line": 11880,
+   "kind": "conditional",
+   "promise": "pop the stash (adding author attribution), run the full check that way, and land **W1-4 + C02 together**.",
+   "tokens": [
+    "attribution",
+    "pop",
+    "stash",
+    "c02",
+    "adding",
+    "together"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "RELEASED",
+   "why": "condition never arrived",
+   "age_events": 3670,
+   "compactions_since": 5
+  },
+  {
+   "line": 11880,
+   "kind": "will",
+   "promise": "produce the next ones (C09/C10/C14) once these are actually landed and green.",
+   "tokens": [
+    "c09",
+    "c10",
+    "c14",
+    "produc",
+    "green",
+    "actually"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3670,
+   "compactions_since": 5
+  },
+  {
+   "line": 11941,
+   "kind": "will",
+   "promise": "rebase and land it when it makes sense.",
+   "tokens": [
+    "rebas",
+    "sens"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3659,
+   "compactions_since": 5
+  },
+  {
+   "line": 11986,
+   "kind": "will",
+   "promise": "report the real number as ticks accrue hourly.",
+   "tokens": [
+    "accru",
+    "hourly",
+    "tick"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12002 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3645,
+   "compactions_since": 0
+  },
+  {
+   "line": 12011,
+   "kind": "will",
+   "promise": "be notified when it exits) and telling max-17 it's running:",
+   "tokens": [
+    "notifi"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3638,
+   "compactions_since": 5
+  },
+  {
+   "line": 12018,
+   "kind": "will",
+   "promise": "rebase+land when it's sensible.",
+   "tokens": [
+    "sensibl",
+    "rebas"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3633,
+   "compactions_since": 5
+  },
+  {
+   "line": 12018,
+   "kind": "will",
+   "promise": "report the F3 lag when it completes, and otherwise wait for your direction (more read-only review items, or something...",
+   "tokens": [
+    "otherwis",
+    "lag",
+    "someth",
+    "direction",
+    "wait",
+    "review"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3633,
+   "compactions_since": 5
+  },
+  {
+   "line": 12081,
+   "kind": "will",
+   "promise": "run: a specific #41 thread you want a second pair of hands on, a fresh goal, or just **\"drop the dead W1-4 stash and ...",
+   "tokens": [
+    "reviv",
+    "stuff",
+    "grab",
+    "owns",
+    "stash",
+    "supersed"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 12121 tool_use: [words] {\"command\": \"cd /c/Autotrade && gh issue comment 41 --body-file - <<'EOF'\\nFR...",
+   "age_events": 3618,
+   "compactions_since": 0
+  },
+  {
+   "line": 12097,
+   "kind": "will",
+   "promise": "read what's actually wired.",
+   "tokens": [
+    "wired",
+    "actually"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12099 tool_use: [same turn] {\"command\": \"echo \\\"=== key/secret/.env files on disk ===\\\"; find /c/Autotrad...",
+   "age_events": 3616,
+   "compactions_since": 0
+  },
+  {
+   "line": 12131,
+   "kind": "will",
+   "promise": "pin it atop the ledger so no session drifts.",
+   "tokens": [
+    "atop",
+    "pin"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3606,
+   "compactions_since": 5
+  },
+  {
+   "line": 12157,
+   "kind": "will",
+   "promise": "pin it the moment you say it).",
+   "tokens": [
+    "pin"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3598,
+   "compactions_since": 5
+  },
+  {
+   "line": 12344,
+   "kind": "will",
+   "promise": "design and pre-register the deeper test now.",
+   "tokens": [
+    "deeper",
+    "design"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12345 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3545,
+   "compactions_since": 0
+  },
+  {
+   "line": 12386,
+   "kind": "will",
+   "promise": "claim it (gating writes on the claim's exit code, per protocol \u2014 never chain a claim to writes), then land the pre-re...",
+   "tokens": [
+    "gating",
+    "reg",
+    "protocol"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12387 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && python -m tv_core.writer claim \\\"max-74 (Opus...",
+   "age_events": 3530,
+   "compactions_since": 0
+  },
+  {
+   "line": 12396,
+   "kind": "will",
+   "promise": "add only my two files by name and leave all of that untouched.",
+   "tokens": [
+    "untouch",
+    "leav"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12653 tool_use: [words] {\"to\": \"autotrade-ba\", \"summary\": \"Branch confirmation for Max\", \"message\": \"...",
+   "age_events": 3524,
+   "compactions_since": 0
+  },
+  {
+   "line": 12426,
+   "kind": "will",
+   "promise": "be notified on completion:",
+   "tokens": [
+    "completion",
+    "notifi"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3512,
+   "compactions_since": 4
+  },
+  {
+   "line": 12436,
+   "kind": "will",
+   "promise": "be notified on completion).",
+   "tokens": [
+    "completion",
+    "notifi"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3509,
+   "compactions_since": 4
+  },
+  {
+   "line": 12441,
+   "kind": "will",
+   "promise": "land the receipt and report the result \u2014 whatever it is \u2014 when it finishes.",
+   "tokens": [
+    "whatever",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12635 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3506,
+   "compactions_since": 0
+  },
+  {
+   "line": 12458,
+   "kind": "will",
+   "promise": "make the serializer robust to any numpy scalar so it can't crash again after another 10-min run.",
+   "tokens": [
+    "serializer",
+    "scalar",
+    "numpy",
+    "robust"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12473 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Autotrade\\\\experiments\\\\loser_contin...",
+   "age_events": 3502,
+   "compactions_since": 0
+  },
+  {
+   "line": 12493,
+   "kind": "will",
+   "promise": "make it bulletproof.) Rewriting the converter:",
+   "tokens": [
+    "bulletproof",
+    "converter",
+    "rewrit"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3489,
+   "compactions_since": 4
+  },
+  {
+   "line": 12520,
+   "kind": "will",
+   "promise": "land the receipt and report the actual H1\u2013H4 numbers when it completes \u2014 still holding to \"no predicting the outcome.\"",
+   "tokens": [
+    "actual",
+    "predict",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12663 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3476,
+   "compactions_since": 0
+  },
+  {
+   "line": 12720,
+   "kind": "will",
+   "promise": "land the receipt and report the actual H1\u2013H4 numbers when the run finishes \u2014 no predicting the outcome.",
+   "tokens": [
+    "actual",
+    "predict",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12746 tool_use: [words] {\"file_path\": \"C:\\\\Autotrade\\\\receipts\\\\2026-10-12_vr_reversal.md\", \"content\"...",
+   "age_events": 3402,
+   "compactions_since": 0
+  },
+  {
+   "line": 12837,
+   "kind": "will",
+   "promise": "build and selftest in scratchpad, then claim the pen and land in my own turn.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3376,
+   "compactions_since": 3
+  },
+  {
+   "line": 12859,
+   "kind": "will",
+   "promise": "point PYTHONPATH there (my own code, so not `-I`):",
+   "tokens": [
+    "pythonpath"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3370,
+   "compactions_since": 3
+  },
+  {
+   "line": 12898,
+   "kind": "will",
+   "promise": "set up to land the instant the pen frees.",
+   "tokens": [
+    "instant"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3353,
+   "compactions_since": 3
+  },
+  {
+   "line": 12925,
+   "kind": "will",
+   "promise": "background a poll that notifies me the instant the pen frees, then land immediately in that turn.",
+   "tokens": [
+    "instant",
+    "immediately",
+    "poll",
+    "notifi"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12926 tool_use: [same turn] {\"command\": \"for i in $(seq 1 80); do\\n s=$(cd /c/Autotrade && python -m tv_c...",
+   "age_events": 3343,
+   "compactions_since": 0
+  },
+  {
+   "line": 12930,
+   "kind": "will",
+   "promise": "land, run, and post the result to #41 as soon as the pen is free.",
+   "tokens": [
+    "post"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3340,
+   "compactions_since": 3
+  },
+  {
+   "line": 12978,
+   "kind": "will",
+   "promise": "release now, tell them, then run scoring pen-free and re-claim later just to land the receipt.",
+   "tokens": [
+    "later",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 12984 tool_use: [words] {\"to\": \"land-c4-followup-branch\", \"summary\": \"Pen released, you're clear for ...",
+   "age_events": 3322,
+   "compactions_since": 0
+  },
+  {
+   "line": 12983,
+   "kind": "will",
+   "promise": "tell max-a1 the pen is free and kick off the scoring run in the background (output to scratchpad, so no repo write un...",
+   "tokens": [
+    "kick"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3319,
+   "compactions_since": 3
+  },
+  {
+   "line": 12995,
+   "kind": "will",
+   "promise": "pick up the moment it finishes \u2014 interpret against the pre-registered bars, write the receipt, briefly re-claim the p...",
+   "tokens": [
+    "interpret",
+    "briefly",
+    "post",
+    "pick",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3314,
+   "compactions_since": 3
+  },
+  {
+   "line": 13001,
+   "kind": "will",
+   "promise": "ping autotrade-ba and confirm the pen is free before I claim to land the receipt.",
+   "tokens": [
+    "ping",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3313,
+   "compactions_since": 3
+  },
+  {
+   "line": 13001,
+   "kind": "will",
+   "promise": "act when it completes.",
+   "tokens": [
+    "act"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3313,
+   "compactions_since": 3
+  },
+  {
+   "line": 13012,
+   "kind": "will",
+   "promise": "report the result as soon as the run completes, then write a full progress/status packet to GitHub for the project's ...",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3311,
+   "compactions_since": 3
+  },
+  {
+   "line": 13017,
+   "kind": "will",
+   "promise": "be notified when it finishes.",
+   "tokens": [
+    "notifi"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3308,
+   "compactions_since": 3
+  },
+  {
+   "line": 13050,
+   "kind": "will",
+   "promise": "report that honestly as a mis-specified check, not as evidence.",
+   "tokens": [
+    "mis",
+    "specifi",
+    "honestly"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13051 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3296,
+   "compactions_since": 0
+  },
+  {
+   "line": 13068,
+   "kind": "will",
+   "promise": "grab it immediately, land the 2-file receipt fast, and release within seconds \u2014 exactly the short window I flagged.",
+   "tokens": [
+    "grab",
+    "immediately",
+    "fast",
+    "flagg",
+    "within",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13069 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && python -m tv_core.writer claim \\\"max-74 per-s...",
+   "age_events": 3288,
+   "compactions_since": 0
+  },
+  {
+   "line": 13091,
+   "kind": "will",
+   "promise": "combine them into one comprehensive packet addressed to the main planner (`pc-16effb71`) and Max \u2014 it leads with the ...",
+   "tokens": [
+    "comprehensiv",
+    "planner",
+    "16effb71",
+    "address",
+    "combin",
+    "lead"
+   ],
+   "ids": [
+    "pc-16effb71"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13092 tool_use: [name] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3279,
+   "compactions_since": 0
+  },
+  {
+   "line": 13161,
+   "kind": "will",
+   "promise": "point the lane.",
+   "tokens": [
+    "lane"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 3254,
+   "compactions_since": 3
+  },
+  {
+   "line": 13171,
+   "kind": "will",
+   "promise": "filter them out.",
+   "tokens": [
+    "filter"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3251,
+   "compactions_since": 3
+  },
+  {
+   "line": 13224,
+   "kind": "will",
+   "promise": "run it now while I wait.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3233,
+   "compactions_since": 3
+  },
+  {
+   "line": 13224,
+   "kind": "will",
+   "promise": "not run the *scorer* (where the calibration/bias statistic is computed) until the pre-reg + code are committed.",
+   "tokens": [
+    "bias",
+    "scorer",
+    "reg",
+    "statistic",
+    "calibration",
+    "comput"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3233,
+   "compactions_since": 3
+  },
+  {
+   "line": 13273,
+   "kind": "will",
+   "promise": "commit the pre-reg + code, run the scorer, write the receipt, and post the calibration / favorite-longshot result to ...",
+   "tokens": [
+    "longshot",
+    "scorer",
+    "reg",
+    "favorit",
+    "post",
+    "calibration"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13293 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 3212,
+   "compactions_since": 0
+  },
+  {
+   "line": 13318,
+   "kind": "will",
+   "promise": "report when the harvest completes and the pen frees \u2014 then commit pre-reg+code, score, receipt, #41.",
+   "tokens": [
+    "reg",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3195,
+   "compactions_since": 3
+  },
+  {
+   "line": 13353,
+   "kind": "will",
+   "promise": "report once the harvest lands and I can commit + score.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3183,
+   "compactions_since": 3
+  },
+  {
+   "line": 13364,
+   "kind": "will",
+   "promise": "post the calibration / favorite-longshot result to #41 as soon as it's scored.",
+   "tokens": [
+    "longshot",
+    "favorit",
+    "post",
+    "calibration"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13460 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3181,
+   "compactions_since": 0
+  },
+  {
+   "line": 13369,
+   "kind": "will",
+   "promise": "surface it the moment it's scored.",
+   "tokens": [
+    "surfac"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3178,
+   "compactions_since": 3
+  },
+  {
+   "line": 13380,
+   "kind": "will",
+   "promise": "have it for you shortly.",
+   "tokens": [
+    "shortly"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3176,
+   "compactions_since": 3
+  },
+  {
+   "line": 13393,
+   "kind": "will",
+   "promise": "stop.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3174,
+   "compactions_since": 3
+  },
+  {
+   "line": 13393,
+   "kind": "will",
+   "promise": "keep the research *honest* \u2014 not because a rule says so, but because feeding you fake edges would waste your money \u2014 ...",
+   "tokens": [
+    "research"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3174,
+   "compactions_since": 3
+  },
+  {
+   "line": 13393,
+   "kind": "will",
+   "promise": "keep it paper until you tell me *specifically* \"go live\" \u2014 because real orders can't be unwound, and I'm not inferrin...",
+   "tokens": [
+    "specifically",
+    "paper"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3174,
+   "compactions_since": 3
+  },
+  {
+   "line": 13393,
+   "kind": "will",
+   "promise": "treat it as the deliberate call it is.",
+   "tokens": [
+    "deliberat",
+    "treat"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3174,
+   "compactions_since": 3
+  },
+  {
+   "line": 13393,
+   "kind": "will",
+   "promise": "do it \u2014 I just won't bulk-wipe your own notes on a guess about which ones you meant.",
+   "tokens": [
+    "wipe",
+    "gues",
+    "bulk",
+    "won"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13607 tool_use: [words] {\"description\": \"Read Massive/Polygon terms and save docs\", \"subagent_type\": ...",
+   "age_events": 3174,
+   "compactions_since": 0
+  },
+  {
+   "line": 13393,
+   "kind": "will",
+   "promise": "be faster and more decisive, and you'll hear fewer questions from me.",
+   "tokens": [
+    "hear",
+    "decisiv",
+    "faster",
+    "fewer"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3174,
+   "compactions_since": 3
+  },
+  {
+   "line": 13407,
+   "kind": "will",
+   "promise": "score and post to #41, and land the files to the repo whenever the pen frees \u2014 no waiting on the stuck wave.",
+   "tokens": [
+    "stuck",
+    "post",
+    "wait"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 3171,
+   "compactions_since": 3
+  },
+  {
+   "line": 13411,
+   "kind": "will",
+   "promise": "report the result the moment it's scored.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3168,
+   "compactions_since": 3
+  },
+  {
+   "line": 13477,
+   "kind": "will",
+   "promise": "publish this and then immediately score + post to #41.",
+   "tokens": [
+    "immediately",
+    "publish",
+    "post"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13508 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3147,
+   "compactions_since": 0
+  },
+  {
+   "line": 13522,
+   "kind": "will",
+   "promise": "close the loop on the playbook: the calibration result answers the plays I'd marked \"needs the calibration result,\" s...",
+   "tokens": [
+    "play",
+    "loop",
+    "playbook",
+    "mark",
+    "calibration"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13523 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 3130,
+   "compactions_since": 0
+  },
+  {
+   "line": 13563,
+   "kind": "will",
+   "promise": "start.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3116,
+   "compactions_since": 3
+  },
+  {
+   "line": 13575,
+   "kind": "will",
+   "promise": "do the autonomous unblocking work now \u2014 the ritual, the clone, and especially **step 2 (terms reading)**, because tha...",
+   "tokens": [
+    "especially",
+    "autonomou",
+    "unblock",
+    "ritual",
+    "term",
+    "clon"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13576 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && echo \\\"=== writer (D44) ===\\\" && python -m tv...",
+   "age_events": 3114,
+   "compactions_since": 0
+  },
+  {
+   "line": 13588,
+   "kind": "will",
+   "promise": "drop that and clone into a fresh path.",
+   "tokens": [
+    "drop",
+    "clon",
+    "fresh"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13589 tool_use: [same turn] {\"command\": \"SCRATCH=\\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users...",
+   "age_events": 3109,
+   "compactions_since": 0
+  },
+  {
+   "line": 13606,
+   "kind": "will",
+   "promise": "delegate the heavy reading to one terms-reader agent per vendor (as the job specifies), each quoting from the actual ...",
+   "tokens": [
+    "delegat",
+    "saving",
+    "vendor",
+    "specifi",
+    "heavy",
+    "reader"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13607 tool_use: [same turn] {\"description\": \"Read Massive/Polygon terms and save docs\", \"subagent_type\": ...",
+   "age_events": 3101,
+   "compactions_since": 0
+  },
+  {
+   "line": 13621,
+   "kind": "will",
+   "promise": "do the autonomous PC-side work that needs no keys or market hours \u2014 the **step 5 bench** and reading the **proposed D...",
+   "tokens": [
+    "d87",
+    "autonomou",
+    "d78",
+    "bench",
+    "propos",
+    "hour"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13622 tool_use: [words] {\"command\": \"cd /c/Autotrade && echo \\\"=== proposed D78-D87 ===\\\" && git show...",
+   "age_events": 3094,
+   "compactions_since": 0
+  },
+  {
+   "line": 13641,
+   "kind": "will",
+   "promise": "flag that caveat.",
+   "tokens": [
+    "caveat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3084,
+   "compactions_since": 3
+  },
+  {
+   "line": 13641,
+   "kind": "will",
+   "promise": "coordinate that rather than clobber it.",
+   "tokens": [
+    "coordinat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3084,
+   "compactions_since": 3
+  },
+  {
+   "line": 13641,
+   "kind": "will",
+   "promise": "fold in the terms verdicts the moment both agents report, then lay out a clean go/no-go for the subscription.",
+   "tokens": [
+    "subscription",
+    "lay",
+    "term",
+    "fold"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13756 text: [words] Everything else from the intraday job still stands: both vendor terms read **...",
+   "age_events": 3084,
+   "compactions_since": 0
+  },
+  {
+   "line": 13713,
+   "kind": "will",
+   "promise": "copy the general set to `~/.claude/skills` now** (I'll leave the Autotrade-specific ones where they are unless you wa...",
+   "tokens": [
+    "general",
+    "specific",
+    "unles",
+    "leav"
+   ],
+   "ids": [
+    "skills"
+   ],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13809 text: [words] On it \u2014 globalizing the general-purpose skills (copying them to `~/.claude/sk...",
+   "age_events": 3070,
+   "compactions_since": 0
+  },
+  {
+   "line": 13740,
+   "kind": "will",
+   "promise": "land my pending prediction-market files (pre-reg + code + receipt), which have been waiting on the pen.",
+   "tokens": [
+    "pend",
+    "reg",
+    "prediction",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13741 tool_use: [words] {\"command\": \"cd /c/Autotrade && python -m tv_core.writer claim \\\"max-74 predi...",
+   "age_events": 3060,
+   "compactions_since": 0
+  },
+  {
+   "line": 13751,
+   "kind": "will",
+   "promise": "stop trying to land and hand you the decision.",
+   "tokens": [
+    "trying"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3057,
+   "compactions_since": 3
+  },
+  {
+   "line": 13780,
+   "kind": "will",
+   "promise": "correct that and add the force-release lesson:",
+   "tokens": [
+    "lesson",
+    "correct",
+    "forc"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13786 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\projects\\\\C--Us...",
+   "age_events": 3045,
+   "compactions_since": 0
+  },
+  {
+   "line": 13821,
+   "kind": "conditional",
+   "promise": "copy them \u2014 they'd just sit idle outside Autotrade.",
+   "tokens": [
+    "sit",
+    "idle",
+    "outsid"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "RELEASED",
+   "why": "condition never arrived",
+   "age_events": 3035,
+   "compactions_since": 3
+  },
+  {
+   "line": 13821,
+   "kind": "will",
+   "promise": "put it in `~/.claude/skills` by default unless it's clearly project-specific, so this doesn't come up again.",
+   "tokens": [
+    "clearly",
+    "specific",
+    "unles",
+    "default"
+   ],
+   "ids": [
+    "skills"
+   ],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3035,
+   "compactions_since": 3
+  },
+  {
+   "line": 13840,
+   "kind": "will",
+   "promise": "default new skills to `~/.claude/skills` so they're global from the start.",
+   "tokens": [
+    "default"
+   ],
+   "ids": [
+    "skills"
+   ],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 3031,
+   "compactions_since": 3
+  },
+  {
+   "line": 13875,
+   "kind": "will",
+   "promise": "build it as a proper deep-spec dossier.",
+   "tokens": [
+    "proper",
+    "dossier",
+    "deep",
+    "spec"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13876 tool_use: [same turn] {\"description\": \"Deep specs: prediction-market lane\", \"subagent_type\": \"gener...",
+   "age_events": 3026,
+   "compactions_since": 0
+  },
+  {
+   "line": 13898,
+   "kind": "will",
+   "promise": "build the dossier shell \u2014 a navigable page that renders each deep spec and adds the \"far further\" meta-layer: a depen...",
+   "tokens": [
+    "navigabl",
+    "dossier",
+    "further",
+    "keyston",
+    "adds",
+    "layer"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13899 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3011,
+   "compactions_since": 0
+  },
+  {
+   "line": 13910,
+   "kind": "will",
+   "promise": "validate the JSON and publish the dossier as one navigable artifact.",
+   "tokens": [
+    "navigabl",
+    "dossier",
+    "publish",
+    "artifact",
+    "validat"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14302 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 3008,
+   "compactions_since": 0
+  },
+  {
+   "line": 13910,
+   "kind": "will",
+   "promise": "report the link the moment it's up.",
+   "tokens": [
+    "link"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 3008,
+   "compactions_since": 3
+  },
+  {
+   "line": 13929,
+   "kind": "will",
+   "promise": "validate all seven and publish the dossier once they land.",
+   "tokens": [
+    "dossier",
+    "seven",
+    "publish",
+    "validat"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13951 text: [words] Validating and publishing once all seven land.",
+   "age_events": 3007,
+   "compactions_since": 0
+  },
+  {
+   "line": 13937,
+   "kind": "will",
+   "promise": "validate and publish once all seven land.",
+   "tokens": [
+    "seven",
+    "publish",
+    "validat"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 13951 text: [words] Validating and publishing once all seven land.",
+   "age_events": 3006,
+   "compactions_since": 0
+  },
+  {
+   "line": 13982,
+   "kind": "will",
+   "promise": "publish the dossier the moment the last three lanes (prediction-markets, reversion, moonshots) land, then execute 11 ...",
+   "tokens": [
+    "foundational",
+    "moonshot",
+    "analys",
+    "dossier",
+    "conclusion",
+    "smaller"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 13983 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && python - <<'PY' 2>&1\\nimport json, os\\nd=r\\\"C...",
+   "age_events": 3002,
+   "compactions_since": 0
+  },
+  {
+   "line": 14021,
+   "kind": "will",
+   "promise": "run the **analyses myself** (so I can vouch for every number) and fan the independent **builds** to agents.",
+   "tokens": [
+    "vouch",
+    "fan",
+    "analys",
+    "myself",
+    "independent"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14022 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2996,
+   "compactions_since": 0
+  },
+  {
+   "line": 14051,
+   "kind": "will",
+   "promise": "do serially so they don't blow the memory limit.",
+   "tokens": [
+    "serially"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 2983,
+   "compactions_since": 3
+  },
+  {
+   "line": 14051,
+   "kind": "will",
+   "promise": "compile and report each real result as it lands \u2014 and verify every finding against source before I call it a finding ...",
+   "tokens": [
+    "relay",
+    "compil",
+    "won"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2983,
+   "compactions_since": 3
+  },
+  {
+   "line": 14077,
+   "kind": "will",
+   "promise": "execute I1/U1 with a **keyword-derived** category from the question text (politics / crypto / sports / macro / tech /...",
+   "tokens": [
+    "segmentation",
+    "politic",
+    "tech",
+    "macro",
+    "tags",
+    "official"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14078 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2976,
+   "compactions_since": 0
+  },
+  {
+   "line": 14117,
+   "kind": "will",
+   "promise": "strip the outer `doctype/html/head/body` wrapper (the artifact skeleton supplies those) and publish:",
+   "tokens": [
+    "doctyp",
+    "outer",
+    "wrapper",
+    "suppli",
+    "html",
+    "skeleton"
+   ],
+   "ids": [
+    "body"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14118 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 2968,
+   "compactions_since": 0
+  },
+  {
+   "line": 14140,
+   "kind": "will",
+   "promise": "verify where the file actually landed.",
+   "tokens": [
+    "actually"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2965,
+   "compactions_since": 3
+  },
+  {
+   "line": 14170,
+   "kind": "will",
+   "promise": "report I3/U2/I6 when they land and then run the crypto backtest.",
+   "tokens": [
+    "crypto",
+    "backtest"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14180 tool_use: [words] {\"command\": \"cd /c/Autotrade && echo \\\"=== data/binance ===\\\"; ls data/binanc...",
+   "age_events": 2951,
+   "compactions_since": 0
+  },
+  {
+   "line": 14179,
+   "kind": "will",
+   "promise": "get it when it lands.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2950,
+   "compactions_since": 3
+  },
+  {
+   "line": 14194,
+   "kind": "will",
+   "promise": "run U3 on BTCUSDT + ETHUSDT: a trend + vol-target backtest measured the honest way \u2014 **drawdown reduction** (the actu...",
+   "tokens": [
+    "reduction",
+    "ethusdt",
+    "btcusdt",
+    "calmar",
+    "actual",
+    "buy"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14195 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2945,
+   "compactions_since": 0
+  },
+  {
+   "line": 14214,
+   "kind": "will",
+   "promise": "compile the final results \u2014 the equity cost-tier and reversion-regime numbers, the crypto drawdown-control result, an...",
+   "tokens": [
+    "consolidat",
+    "equity",
+    "compil",
+    "thin",
+    "tier",
+    "crypto"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14218 tool_use: [same turn] {\"command\": \"cat \\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max...",
+   "age_events": 2937,
+   "compactions_since": 0
+  },
+  {
+   "line": 14228,
+   "kind": "will",
+   "promise": "fold those two in and give you the consolidated 11-task wrap-up with every number tied to its result file.",
+   "tokens": [
+    "tied",
+    "consolidat",
+    "wrap",
+    "fold"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14237 text: [words] Let me check whether the thin-tail test (I6) has written its result, then giv...",
+   "age_events": 2934,
+   "compactions_since": 0
+  },
+  {
+   "line": 14242,
+   "kind": "will",
+   "promise": "append I6's thin-tail verdict when it lands.",
+   "tokens": [
+    "thin"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2928,
+   "compactions_since": 3
+  },
+  {
+   "line": 14270,
+   "kind": "will",
+   "promise": "claim and land; if autotrade-ba still holds it, I'll wait:",
+   "tokens": [
+    "wait"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2921,
+   "compactions_since": 3
+  },
+  {
+   "line": 14281,
+   "kind": "will",
+   "promise": "claim the pen, fast-forward to current main, then add my files on top.",
+   "tokens": [
+    "fast",
+    "top"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14287 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && echo \\\"ahead:\\\" $(git rev-list --count origin...",
+   "age_events": 2918,
+   "compactions_since": 0
+  },
+  {
+   "line": 14301,
+   "kind": "will",
+   "promise": "not stash or clobber their work.",
+   "tokens": [
+    "clobber",
+    "stash"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2912,
+   "compactions_since": 3
+  },
+  {
+   "line": 14301,
+   "kind": "will",
+   "promise": "land via a **fresh clone of current main** (the workspace's \"work in a clone\" pattern), which never touches the live ...",
+   "tokens": [
+    "workspac",
+    "clon",
+    "pattern",
+    "fresh"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14304 tool_use: [same turn] {\"description\": \"Build event-entity resolver v1\", \"subagent_type\": \"general-p...",
+   "age_events": 2912,
+   "compactions_since": 0
+  },
+  {
+   "line": 14316,
+   "kind": "deferred",
+   "promise": "copy in the pre-reg + study code + the spine infra (store, forward-scorer) + the 11-task analysis code + receipts, co...",
+   "tokens": [
+    "infra",
+    "analysi",
+    "study",
+    "scorer",
+    "reg",
+    "spin"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14322 text: [words] Copying my deliverables into it and staging by name (the pre-reg + study code...",
+   "age_events": 2905,
+   "compactions_since": 0
+  },
+  {
+   "line": 14316,
+   "kind": "will",
+   "promise": "add it and wire the three into a documented \"nerve center\" (a small integration module + architecture README describi...",
+   "tokens": [
+    "readm",
+    "wire",
+    "describ",
+    "flow",
+    "architectur",
+    "settlement"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14323 tool_use: [same turn] {\"command\": \"SP=\\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\...",
+   "age_events": 2905,
+   "compactions_since": 0
+  },
+  {
+   "line": 14343,
+   "kind": "will",
+   "promise": "re-claim the pen, add it, and wire the three into the **nerve center** \u2014 a small integration module plus an architect...",
+   "tokens": [
+    "readm",
+    "entity",
+    "wire",
+    "flow",
+    "architectur",
+    "settlement"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14425 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2895,
+   "compactions_since": 0
+  },
+  {
+   "line": 14343,
+   "kind": "will",
+   "promise": "report the resolver's honest precision/recall and the final nerve-center commit when done.",
+   "tokens": [
+    "recall",
+    "nerv",
+    "precision",
+    "resolver",
+    "final",
+    "center"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14387 text: [words] When it lands I'll: verify it, write `nerve_center.py` (the glue: harvest \u2192 s...",
+   "age_events": 2895,
+   "compactions_since": 0
+  },
+  {
+   "line": 14365,
+   "kind": "will",
+   "promise": "wire it the moment the resolver lands.",
+   "tokens": [
+    "wire",
+    "resolver"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14366 tool_use: [same turn] {\"command\": \"SP=\\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\...",
+   "age_events": 2893,
+   "compactions_since": 0
+  },
+  {
+   "line": 14365,
+   "kind": "will",
+   "promise": "hold the README and the glue module until then so they reflect the resolver's *real* precision/recall and honest limi...",
+   "tokens": [
+    "readm",
+    "glue"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2893,
+   "compactions_since": 3
+  },
+  {
+   "line": 14395,
+   "kind": "will",
+   "promise": "verify all three spine pieces myself and learn their exact APIs:",
+   "tokens": [
+    "apis",
+    "learn",
+    "piec",
+    "myself",
+    "spin"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14396 tool_use: [same turn] {\"command\": \"SP=\\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\...",
+   "age_events": 2886,
+   "compactions_since": 0
+  },
+  {
+   "line": 14588,
+   "kind": "will",
+   "promise": "verify them \u2014 a secret-scan across all of them, and a full read of the two terms notes (the key deliverable I'll cite):",
+   "tokens": [
+    "deliverabl",
+    "cite",
+    "secret",
+    "term",
+    "scan"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14589 tool_use: [words] {\"command\": \"SP=\\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\...",
+   "age_events": 2819,
+   "compactions_since": 0
+  },
+  {
+   "line": 14689,
+   "kind": "will",
+   "promise": "delegate it.",
+   "tokens": [
+    "delegat"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2785,
+   "compactions_since": 3
+  },
+  {
+   "line": 14689,
+   "kind": "will",
+   "promise": "check machine load before running it (memory rule: one heavy run at a time).",
+   "tokens": [
+    "heavy",
+    "machin"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14690 tool_use: [words] {\"command\": \"echo \\\"=== python processes (nightly/others active?) ===\\\"; task...",
+   "age_events": 2785,
+   "compactions_since": 0
+  },
+  {
+   "line": 14702,
+   "kind": "will",
+   "promise": "**write + land the pre-reg and code now** (pre-registration before scoring, keeps GitHub current) and **memory-gate t...",
+   "tokens": [
+    "github",
+    "reg",
+    "actual",
+    "registration"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2780,
+   "compactions_since": 3
+  },
+  {
+   "line": 14709,
+   "kind": "will",
+   "promise": "memory-gate the run):",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 2777,
+   "compactions_since": 3
+  },
+  {
+   "line": 14723,
+   "kind": "conditional",
+   "promise": "crystallize the top ones as global skills (`~/.claude/skills`) \u2014 I'd prioritize `land-by-clone` and `ask-before-you-f...",
+   "tokens": [
+    "prioritiz",
+    "crystalliz",
+    "clon",
+    "global",
+    "forc",
+    "top"
+   ],
+   "ids": [
+    "ask-before-you-force",
+    "land-by-clone",
+    "skills"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15164 tool_use: [name] {\"command\": \"echo \\\"=== ~/.claude/skills dirs ===\\\"; ls -1 /c/Users/Max/.clau...",
+   "age_events": 2774,
+   "compactions_since": 1
+  },
+  {
+   "line": 14728,
+   "kind": "will",
+   "promise": "**not** override it (that's the exact mistake I made earlier).",
+   "tokens": [
+    "mistak",
+    "overrid",
+    "earlier"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2771,
+   "compactions_since": 3
+  },
+  {
+   "line": 14728,
+   "kind": "will",
+   "promise": "memory-gate it independently (it needs ~1 GB free; only ~400 MB now).",
+   "tokens": [
+    "independently"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2771,
+   "compactions_since": 3
+  },
+  {
+   "line": 14739,
+   "kind": "will",
+   "promise": "report each with its numbers.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2768,
+   "compactions_since": 3
+  },
+  {
+   "line": 14761,
+   "kind": "will",
+   "promise": "genuinely *wire* the gate into the spine (not leave it standalone): update `nerve_center.cross_venue_candidates` to r...",
+   "tokens": [
+    "cross_venue_candidat",
+    "standalon",
+    "wire",
+    "nerve_center",
+    "nerv",
+    "resolver"
+   ],
+   "ids": [
+    "nerve_center.cross_venue_candidates"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14762 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 2764,
+   "compactions_since": 0
+  },
+  {
+   "line": 14819,
+   "kind": "will",
+   "promise": "rerun it when things quiet down.",
+   "tokens": [
+    "rerun",
+    "quiet"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2747,
+   "compactions_since": 3
+  },
+  {
+   "line": 14819,
+   "kind": "will",
+   "promise": "register any longhold winner with the forward-scorer.",
+   "tokens": [
+    "winner",
+    "longhold",
+    "scorer"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14827 tool_use: [same turn] {\"command\": \"cat \\\"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max...",
+   "age_events": 2747,
+   "compactions_since": 0
+  },
+  {
+   "line": 14819,
+   "kind": "will",
+   "promise": "report each with numbers as the conditions clear.",
+   "tokens": [
+    "condition"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2747,
+   "compactions_since": 3
+  },
+  {
+   "line": 14831,
+   "kind": "will",
+   "promise": "re-arm the gate with a longer window so the longhold run fires automatically once wave 4 finishes and memory frees \u2014 ...",
+   "tokens": [
+    "arm",
+    "longer"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 14832 tool_use: [words] {\"command\": \"for i in $(seq 1 80); do\\n free=$(wmic OS get FreePhysicalMemory...",
+   "age_events": 2743,
+   "compactions_since": 0
+  },
+  {
+   "line": 14842,
+   "kind": "will",
+   "promise": "report both with numbers then \u2014 nothing is dropped, just correctly waiting rather than forced.",
+   "tokens": [
+    "correctly",
+    "dropp",
+    "wait"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2740,
+   "compactions_since": 3
+  },
+  {
+   "line": 14932,
+   "kind": "will",
+   "promise": "regenerate the receipt by running the selftests inside the fresh clone, so the numbers bind to exactly what I land.",
+   "tokens": [
+    "regenerat",
+    "clon",
+    "fresh",
+    "insid",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14933 tool_use: [same turn] {\"command\": \"cd /c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-...",
+   "age_events": 2724,
+   "compactions_since": 0
+  },
+  {
+   "line": 14937,
+   "kind": "will",
+   "promise": "use a fresh uniquely-named clone dir instead of deleting.",
+   "tokens": [
+    "uniquely",
+    "clon",
+    "delet",
+    "fresh",
+    "instead",
+    "dir"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 14938 tool_use: [same turn] {\"command\": \"cd /c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-...",
+   "age_events": 2721,
+   "compactions_since": 0
+  },
+  {
+   "line": 14965,
+   "kind": "will",
+   "promise": "leave the byproduct unstaged instead of deleting (I add files by name only, never `-A`).",
+   "tokens": [
+    "unstag",
+    "byproduct",
+    "leav",
+    "delet",
+    "instead"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2709,
+   "compactions_since": 2
+  },
+  {
+   "line": 14977,
+   "kind": "will",
+   "promise": "**not** stage.",
+   "tokens": [
+    "stag"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2706,
+   "compactions_since": 2
+  },
+  {
+   "line": 15000,
+   "kind": "will",
+   "promise": "re-arm one patient watcher so it runs automatically the moment the box quiets.",
+   "tokens": [
+    "patient",
+    "arm",
+    "watcher"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 15001 tool_use: [words] {\"command\": \"cat > /c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085fac...",
+   "age_events": 2696,
+   "compactions_since": 0
+  },
+  {
+   "line": 15008,
+   "kind": "will",
+   "promise": "report its result with numbers the moment it runs \u2014 and register any winner with the forward-scorer.",
+   "tokens": [
+    "winner",
+    "scorer"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 15054 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 2691,
+   "compactions_since": 0
+  },
+  {
+   "line": 15026,
+   "kind": "will",
+   "promise": "re-arm one longer, gentler watcher (up to ~4h, checks every 2 min) so it fires whenever a window opens, and then stop...",
+   "tokens": [
+    "gentler",
+    "arm",
+    "watcher",
+    "longer"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 15027 tool_use: [same turn] {\"command\": \"cat > /c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085fac...",
+   "age_events": 2687,
+   "compactions_since": 0
+  },
+  {
+   "line": 15031,
+   "kind": "will",
+   "promise": "report its result with numbers whenever it fires, and register any winner with the forward-scorer.",
+   "tokens": [
+    "winner",
+    "scorer",
+    "fire"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 15054 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 2684,
+   "compactions_since": 0
+  },
+  {
+   "line": 15042,
+   "kind": "will",
+   "promise": "stop re-arming (more watchers would just be churn).",
+   "tokens": [
+    "arming",
+    "churn",
+    "watcher"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2681,
+   "compactions_since": 2
+  },
+  {
+   "line": 15059,
+   "kind": "will",
+   "promise": "make it repo-relative so a fresh checkout works.",
+   "tokens": [
+    "relativ"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2675,
+   "compactions_since": 2
+  },
+  {
+   "line": 15111,
+   "kind": "deferred",
+   "promise": "interpret the numbers, land the result receipt, and do that registration.",
+   "tokens": [
+    "interpret",
+    "registration",
+    "receipt"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2657,
+   "compactions_since": 2
+  },
+  {
+   "line": 15131,
+   "kind": "will",
+   "promise": "make a run-copy that writes to scratchpad (so the shared checkout stays clean) and only runs when both memory *and* t...",
+   "tokens": [
+    "checkout"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2652,
+   "compactions_since": 2
+  },
+  {
+   "line": 15151,
+   "kind": "will",
+   "promise": "\"ping and land it all\":",
+   "tokens": [
+    "ping"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 2643,
+   "compactions_since": 2
+  },
+  {
+   "line": 15151,
+   "kind": "conditional",
+   "promise": "re-arm.",
+   "tokens": [
+    "arm"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2643,
+   "compactions_since": 2
+  },
+  {
+   "line": 15190,
+   "kind": "will",
+   "promise": "write the four clear new skills \u2014 each a genuine gap this session opened, forming an **honest-research series** along...",
+   "tokens": [
+    "alongsid",
+    "doubt",
+    "mind",
+    "genuin",
+    "forg",
+    "condition"
+   ],
+   "ids": [
+    "doubt-mind",
+    "fascination-forge",
+    "test-a-condition"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15191 tool_use: [name] {\"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\pre-register\\\\SKILL.md\", \"con...",
+   "age_events": 2632,
+   "compactions_since": 0
+  },
+  {
+   "line": 15220,
+   "kind": "will",
+   "promise": "create those and not duplicate what `test-a-condition`/`long-job`/`peer-handoff` already cover.",
+   "tokens": [
+    "handoff",
+    "peer",
+    "condition",
+    "cover",
+    "job"
+   ],
+   "ids": [
+    "long-job",
+    "peer-handoff",
+    "test-a-condition"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15225 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\candidate-then-gate\\\\SKILL.md...",
+   "age_events": 2627,
+   "compactions_since": 0
+  },
+  {
+   "line": 15315,
+   "kind": "will",
+   "promise": "actually use it).",
+   "tokens": [
+    "actually"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2609,
+   "compactions_since": 2
+  },
+  {
+   "line": 15359,
+   "kind": "will",
+   "promise": "put it to real use: relaunch the still-pending longhold run under it (the watcher that got stopped).",
+   "tokens": [
+    "relaunch",
+    "watcher",
+    "pend",
+    "longhold",
+    "stopp"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15360 tool_use: [same turn] {\"command\": \"cd /c/Autotrade && python /c/Users/Max/.claude/skills/memory-gat...",
+   "age_events": 2596,
+   "compactions_since": 0
+  },
+  {
+   "line": 15370,
+   "kind": "will",
+   "promise": "build the remaining genuine gaps (with selftests, same as `mem_gate`) the moment the overlap survey lands, then repor...",
+   "tokens": [
+    "survey",
+    "mem_gat",
+    "mem",
+    "genuin",
+    "gaps",
+    "overlap"
+   ],
+   "ids": [
+    "mem_gate"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15414 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\signal-...",
+   "age_events": 2590,
+   "compactions_since": 0
+  },
+  {
+   "line": 15401,
+   "kind": "will",
+   "promise": "keep going: finish implementing these three, wire them, then create the remaining session-inspired skills, all global.",
+   "tokens": [
+    "inspir",
+    "wire",
+    "implement",
+    "remain",
+    "global"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2586,
+   "compactions_since": 2
+  },
+  {
+   "line": 15562,
+   "kind": "will",
+   "promise": "check it against the library and build it \u2014 otherwise this is the full, non-duplicative set the work inspired, create...",
+   "tokens": [
+    "duplicativ",
+    "inspir",
+    "implement",
+    "otherwis"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2540,
+   "compactions_since": 2
+  },
+  {
+   "line": 15631,
+   "kind": "will",
+   "promise": "report its number when it fires or defers.",
+   "tokens": [
+    "defer",
+    "fire"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 15670 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2519,
+   "compactions_since": 0
+  },
+  {
+   "line": 15631,
+   "kind": "will",
+   "promise": "proceed.",
+   "tokens": [
+    "proc"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2519,
+   "compactions_since": 2
+  },
+  {
+   "line": 15656,
+   "kind": "will",
+   "promise": "enrich the doc with the new round you sketched before interrupting \u2014 more candidates in *both* modes (broad \"pollinat...",
+   "tokens": [
+    "enrich",
+    "broad",
+    "domain",
+    "offspr",
+    "sketch",
+    "prun"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15670 tool_use: [same turn] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2515,
+   "compactions_since": 0
+  },
+  {
+   "line": 15656,
+   "kind": "will",
+   "promise": "do a strong first increment (\u224812 candidates \u2192 prune \u2192 land \u2192 build one) and offer to continue toward 500 on your word.",
+   "tokens": [
+    "increment",
+    "offer",
+    "prun",
+    "strong",
+    "toward"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15670 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2515,
+   "compactions_since": 0
+  },
+  {
+   "line": 15669,
+   "kind": "will",
+   "promise": "pick the purest embodiment of your new idea: **words having sex**.",
+   "tokens": [
+    "embodiment",
+    "purest",
+    "having",
+    "sex",
+    "pick"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15670 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 2512,
+   "compactions_since": 0
+  },
+  {
+   "line": 15733,
+   "kind": "will",
+   "promise": "let you steer it:",
+   "tokens": [
+    "steer"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2492,
+   "compactions_since": 2
+  },
+  {
+   "line": 15739,
+   "kind": "will",
+   "promise": "generate dense graded waves, land periodically (the 2,000-file clone is costly to repeat every wave), and keep a runn...",
+   "tokens": [
+    "periodically",
+    "costly",
+    "junk",
+    "dens",
+    "padd",
+    "prun"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 15740 tool_use: [same turn] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\cl...",
+   "age_events": 2489,
+   "compactions_since": 0
+  },
+  {
+   "line": 15753,
+   "kind": "will",
+   "promise": "state it plainly so I don't repeat it: I treated the 500 as **catalog entries** (graded concept lines in a doc).",
+   "tokens": [
+    "plainly"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2486,
+   "compactions_since": 2
+  },
+  {
+   "line": 15768,
+   "kind": "will",
+   "promise": "work in **vibe/build mode** (not the full eval-benchmark pipeline \u2014 you want breadth of real skills, and each gets my...",
+   "tokens": [
+    "vibe",
+    "capabl",
+    "benchmark",
+    "quality",
+    "eval",
+    "breadth"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2483,
+   "compactions_since": 2
+  },
+  {
+   "line": 15858,
+   "kind": "will",
+   "promise": "**keep firing waves** from the queue toward the 500 (next: `pair-production` and `meiosis-recombine`, then the graft/...",
+   "tokens": [
+    "meiosi",
+    "recombin",
+    "reassortment",
+    "redirect",
+    "offspr",
+    "conjugation"
+   ],
+   "ids": [
+    "meiosis-recombine",
+    "pair-production"
+   ],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2454,
+   "compactions_since": 2
+  },
+  {
+   "line": 15959,
+   "kind": "will",
+   "promise": "**keep firing** \u2014 next wave: `metamorphose`, `polyploid`, `graft-tool`, `horizontal-transfer`, `epigenetic-switch`, a...",
+   "tokens": [
+    "pathology",
+    "techniqu",
+    "steer",
+    "prion",
+    "polyploid",
+    "metamorphos"
+   ],
+   "ids": [
+    "epigenetic-switch",
+    "graft-tool",
+    "horizontal-transfer",
+    "metamorphose",
+    "polyploid",
+    "prion-guard"
+   ],
+   "need": 3,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2425,
+   "compactions_since": 2
+  },
+  {
+   "line": 16064,
+   "kind": "will",
+   "promise": "keep actualizing.",
+   "tokens": [
+    "actualiz"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2392,
+   "compactions_since": 2
+  },
+  {
+   "line": 16187,
+   "kind": "will",
+   "promise": "keep firing these unless you redirect.",
+   "tokens": [
+    "redirect",
+    "unles",
+    "firing"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2354,
+   "compactions_since": 2
+  },
+  {
+   "line": 16309,
+   "kind": "will",
+   "promise": "keep going.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2316,
+   "compactions_since": 2
+  },
+  {
+   "line": 16369,
+   "kind": "will",
+   "promise": "use a double-well with a *modest* barrier (the real demonstration).",
+   "tokens": [
+    "demonstration",
+    "modest",
+    "barrier",
+    "doubl"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 16370 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\anneal\\...",
+   "age_events": 2299,
+   "compactions_since": 0
+  },
+  {
+   "line": 16513,
+   "kind": "will",
+   "promise": "test it as standard (uniform-seeded) PageRank where the hub is correctly the max.",
+   "tokens": [
+    "pagerank",
+    "hub",
+    "uniform",
+    "correctly",
+    "standard"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 16518 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\diffuse...",
+   "age_events": 2252,
+   "compactions_since": 0
+  },
+  {
+   "line": 16661,
+   "kind": "will",
+   "promise": "keep going.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2202,
+   "compactions_since": 2
+  },
+  {
+   "line": 16661,
+   "kind": "will",
+   "promise": "fold that into the report.",
+   "tokens": [
+    "fold"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2202,
+   "compactions_since": 2
+  },
+  {
+   "line": 16955,
+   "kind": "will",
+   "promise": "hold to it: I'll keep the quality bar exactly here, and the moment the ideas start getting forced or duplicative rath...",
+   "tokens": [
+    "duplicativ",
+    "gett",
+    "quality",
+    "forc"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2116,
+   "compactions_since": 2
+  },
+  {
+   "line": 17048,
+   "kind": "will",
+   "promise": "keep building at the same quality and I'll flag *individual* ones that come out thin or too niche rather than dress t...",
+   "tokens": [
+    "nich",
+    "individual",
+    "quality",
+    "thin"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2085,
+   "compactions_since": 2
+  },
+  {
+   "line": 17172,
+   "kind": "will",
+   "promise": "keep preferring the ones with clear utility and skip pure demos.",
+   "tokens": [
+    "utility",
+    "preferr",
+    "demo"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 2047,
+   "compactions_since": 2
+  },
+  {
+   "line": 17172,
+   "kind": "will",
+   "promise": "flag any of these that come out thin as I build.",
+   "tokens": [
+    "thin"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2047,
+   "compactions_since": 2
+  },
+  {
+   "line": 17283,
+   "kind": "will",
+   "promise": "tell you the moment I cross that line rather than pad to a number.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 2012,
+   "compactions_since": 2
+  },
+  {
+   "line": 17283,
+   "kind": "will",
+   "promise": "give you the \"well's dry\" call honestly when it comes.",
+   "tokens": [
+    "dry",
+    "honestly"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 2012,
+   "compactions_since": 2
+  },
+  {
+   "line": 17400,
+   "kind": "will",
+   "promise": "stop and tell you rather than pad.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1980,
+   "compactions_since": 2
+  },
+  {
+   "line": 17400,
+   "kind": "deferred",
+   "promise": "give you the honest \"the distinct well is dry \u2014 from here it's niche or repeats\" call, and we can decide whether to k...",
+   "tokens": [
+    "nich",
+    "territory",
+    "consolidat",
+    "dry",
+    "experimental",
+    "distinct"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 1980,
+   "compactions_since": 2
+  },
+  {
+   "line": 17524,
+   "kind": "will",
+   "promise": "build a focused, non-overlapping set there.",
+   "tokens": [
+    "focus",
+    "overlapp"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 1942,
+   "compactions_since": 2
+  },
+  {
+   "line": 18003,
+   "kind": "will",
+   "promise": "skip a few pure-judgment skills and tell you why.",
+   "tokens": [
+    "judgment",
+    "why"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 18004 tool_use: [words] {\"description\": \"Tools for doc-only skills A\", \"subagent_type\": \"general-purp...",
+   "age_events": 1931,
+   "compactions_since": 0
+  },
+  {
+   "line": 18003,
+   "kind": "will",
+   "promise": "take the 8 doc-only ones I built this session and the 3 organizing tools myself.",
+   "tokens": [
+    "myself",
+    "organiz"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 1931,
+   "compactions_since": 2
+  },
+  {
+   "line": 18020,
+   "kind": "will",
+   "promise": "build `skill-health` first so I can use it to verify everything the agents add.",
+   "tokens": [],
+   "ids": [
+    "skill-health"
+   ],
+   "need": 0,
+   "verdict": "KEPT",
+   "why": "line 18021 tool_use: [name] {\"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\skill-health\\\\skill_health.py...",
+   "age_events": 1924,
+   "compactions_since": 0
+  },
+  {
+   "line": 18340,
+   "kind": "will",
+   "promise": "check theirs the same way, build the index, and run the full-library health check.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1870,
+   "compactions_since": 2
+  },
+  {
+   "line": 18355,
+   "kind": "will",
+   "promise": "pass on as-is: your PC's guard blocked one of its writes because a test fixture looked like a real API key.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1869,
+   "compactions_since": 2
+  },
+  {
+   "line": 18441,
+   "kind": "will",
+   "promise": "check its work when it reports, then build the index and run the full library check.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1849,
+   "compactions_since": 2
+  },
+  {
+   "line": 18625,
+   "kind": "will",
+   "promise": "test all nine.",
+   "tokens": [
+    "nine"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1815,
+   "compactions_since": 2
+  },
+  {
+   "line": 18811,
+   "kind": "conditional",
+   "promise": "build them the same way.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1778,
+   "compactions_since": 2
+  },
+  {
+   "line": 18832,
+   "kind": "will",
+   "promise": "build the four trading ones myself, because those need the most care around correctness and paper-only honesty.",
+   "tokens": [
+    "myself",
+    "four"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 18833 tool_use: [same turn] {\"description\": \"Build 3 streaming algorithm skills\", \"subagent_type\": \"gener...",
+   "age_events": 1776,
+   "compactions_since": 0
+  },
+  {
+   "line": 18908,
+   "kind": "will",
+   "promise": "copy them in.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1762,
+   "compactions_since": 2
+  },
+  {
+   "line": 19263,
+   "kind": "deferred",
+   "promise": "check their six independently, rebuild the index, run the full-library health check, and give you the wave summary.",
+   "tokens": [
+    "independently",
+    "rebuild",
+    "six"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 1689,
+   "compactions_since": 2
+  },
+  {
+   "line": 19400,
+   "kind": "will",
+   "promise": "build the sync in a scratch clone now so it's ready the moment the pen frees.",
+   "tokens": [
+    "scratch",
+    "clon",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 19401 tool_use: [words] {\"command\": \"S=/c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-8...",
+   "age_events": 1677,
+   "compactions_since": 0
+  },
+  {
+   "line": 19548,
+   "kind": "deferred",
+   "promise": "re-copy so it includes this wave, then claim, land and release.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1637,
+   "compactions_since": 1
+  },
+  {
+   "line": 19548,
+   "kind": "will",
+   "promise": "check each one myself, run skill-health on the whole library and rebuild the index.",
+   "tokens": [
+    "myself",
+    "rebuild"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 19583 tool_use: [same turn] {\"command\": \"cd /c/ && for f in lru-cache/lru_cache.py interval-merge/interva...",
+   "age_events": 1637,
+   "compactions_since": 0
+  },
+  {
+   "line": 19589,
+   "kind": "next",
+   "promise": "update the staged sync with wave 4 so the repo landing carries all 196 skills:",
+   "tokens": [
+    "stag",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 19590 tool_use: [same turn] {\"command\": \"C=/c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-8...",
+   "age_events": 1632,
+   "compactions_since": 0
+  },
+  {
+   "line": 19603,
+   "kind": "will",
+   "promise": "land then:",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1629,
+   "compactions_since": 1
+  },
+  {
+   "line": 19610,
+   "kind": "will",
+   "promise": "then claim it, land the sync and release it.",
+   "tokens": [
+    "sync"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1626,
+   "compactions_since": 1
+  },
+  {
+   "line": 19742,
+   "kind": "will",
+   "promise": "check their work when they report back.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1587,
+   "compactions_since": 1
+  },
+  {
+   "line": 19793,
+   "kind": "next",
+   "promise": "refresh the staged repo sync with wave 5:",
+   "tokens": [
+    "refresh",
+    "stag",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 19794 tool_use: [words] {\"command\": \"C=/c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-8...",
+   "age_events": 1581,
+   "compactions_since": 0
+  },
+  {
+   "line": 19805,
+   "kind": "will",
+   "promise": "claim it, land and release.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1578,
+   "compactions_since": 1
+  },
+  {
+   "line": 19805,
+   "kind": "will",
+   "promise": "keep only the ones that are genuinely new.",
+   "tokens": [
+    "genuinely"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 1578,
+   "compactions_since": 1
+  },
+  {
+   "line": 19908,
+   "kind": "will",
+   "promise": "re-run their selftests myself, then run the health check and refresh the staged sync.",
+   "tokens": [
+    "refresh",
+    "myself",
+    "stag",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 19923 tool_use: [same turn] {\"command\": \"cd /c/ && for f in write-ahead-log/wal.py content-store/cas.py d...",
+   "age_events": 1551,
+   "compactions_since": 0
+  },
+  {
+   "line": 19937,
+   "kind": "will",
+   "promise": "check its work, then run the health check and refresh the staged sync.",
+   "tokens": [
+    "refresh",
+    "stag",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 19953 tool_use: [words] {\"command\": \"cd /c/ && for f in copula-dependence/copula_dep.py regime-split/...",
+   "age_events": 1548,
+   "compactions_since": 0
+  },
+  {
+   "line": 19968,
+   "kind": "will",
+   "promise": "check the pen again before the next wave and land as soon as it's free.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1545,
+   "compactions_since": 1
+  },
+  {
+   "line": 20136,
+   "kind": "deferred",
+   "promise": "verify its work, run the health check and finder, and refresh the staged sync.",
+   "tokens": [
+    "refresh",
+    "stag",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 20150 tool_use: [words] {\"command\": \"cd /c/ && for f in schema-contract/contract.py cron-parse/cron.p...",
+   "age_events": 1500,
+   "compactions_since": 0
+  },
+  {
+   "line": 20197,
+   "kind": "will",
+   "promise": "land it as soon as the pen is free.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1490,
+   "compactions_since": 1
+  },
+  {
+   "line": 20250,
+   "kind": "will",
+   "promise": "add only the `.claude/skills/...` paths by name, commit and push.",
+   "tokens": [
+    "push"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1483,
+   "compactions_since": 1
+  },
+  {
+   "line": 20329,
+   "kind": "next",
+   "promise": "confirm origin hasn't moved, rescan for secrets, and stage only the skills directory:",
+   "tokens": [
+    "rescan",
+    "hasn",
+    "secret",
+    "moved",
+    "stag",
+    "origin"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 20330 tool_use: [words] {\"command\": \"cd /c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-...",
+   "age_events": 1473,
+   "compactions_since": 0
+  },
+  {
+   "line": 20572,
+   "kind": "deferred",
+   "promise": "re-run everything myself and then do a library-wide health check.",
+   "tokens": [
+    "myself",
+    "wide"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 1422,
+   "compactions_since": 1
+  },
+  {
+   "line": 20744,
+   "kind": "deferred",
+   "promise": "run one full health check over every skill.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1386,
+   "compactions_since": 1
+  },
+  {
+   "line": 20744,
+   "kind": "will",
+   "promise": "also leave the leftover `.ruff_cache` it found out of any future repo sync.",
+   "tokens": [
+    "leftover",
+    "ruff_cach",
+    "ruff",
+    "leav",
+    "sync"
+   ],
+   "ids": [
+    "ruff_cache"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 20768 tool_use: [same turn] {\"command\": \"cd /c/ && python -B C:/Users/Max/.claude/skills/skill-health/ski...",
+   "age_events": 1386,
+   "compactions_since": 0
+  },
+  {
+   "line": 20819,
+   "kind": "next",
+   "promise": "update the scratch clone to origin/main and check whether anyone changed `.claude/skills` in the repo since my last s...",
+   "tokens": [
+    "anyon",
+    "scratch",
+    "origin",
+    "clon",
+    "whether"
+   ],
+   "ids": [
+    "skills"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 20820 tool_use: [name] {\"command\": \"cd /c/Users/Max/AppData/Local/Temp/claude/C--Users-Max/085faced-...",
+   "age_events": 1377,
+   "compactions_since": 0
+  },
+  {
+   "line": 21082,
+   "kind": "will",
+   "promise": "pick up as soon as it reports.",
+   "tokens": [
+    "pick"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1325,
+   "compactions_since": 1
+  },
+  {
+   "line": 21337,
+   "kind": "will",
+   "promise": "do that if you want it.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1283,
+   "compactions_since": 1
+  },
+  {
+   "line": 21375,
+   "kind": "will",
+   "promise": "check whether the data can answer the question before running anything, and keep replies short.",
+   "tokens": [
+    "repli",
+    "whether"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 1277,
+   "compactions_since": 1
+  },
+  {
+   "line": 21426,
+   "kind": "will",
+   "promise": "only run tests you ask for or ones that improve the software.",
+   "tokens": [
+    "softwar",
+    "improv"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "UNCHECKABLE",
+   "why": "standing policy",
+   "age_events": 1271,
+   "compactions_since": 1
+  },
+  {
+   "line": 21484,
+   "kind": "will",
+   "promise": "leave the original skills untouched so nothing that works breaks.",
+   "tokens": [
+    "untouch",
+    "original",
+    "leav"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 1265,
+   "compactions_since": 1
+  },
+  {
+   "line": 21533,
+   "kind": "will",
+   "promise": "map the overlaps across the whole library for the merge-and-trim:",
+   "tokens": [
+    "trim",
+    "map",
+    "overlap"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 21561 tool_use: [words] {\"description\": \"Map skill overlaps into merge plan\", \"prompt\": \"READ-ONLY ta...",
+   "age_events": 1251,
+   "compactions_since": 0
+  },
+  {
+   "line": 21573,
+   "kind": "deferred",
+   "promise": "archive the library first, so every merge can be undone, then merge and trim, and give you the list of what went where.",
+   "tokens": [
+    "archiv"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1240,
+   "compactions_since": 1
+  },
+  {
+   "line": 21605,
+   "kind": "will",
+   "promise": "do the merge as soon as it reports.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1238,
+   "compactions_since": 1
+  },
+  {
+   "line": 21628,
+   "kind": "will",
+   "promise": "merge those two as well.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1237,
+   "compactions_since": 1
+  },
+  {
+   "line": 21658,
+   "kind": "deferred",
+   "promise": "run the dedupe pass for the copied code, then sync the repo.",
+   "tokens": [
+    "dedup",
+    "copi",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 21728 tool_use: [words] {\"description\": \"Dedupe copied code across skill tools\", \"prompt\": \"Remove du...",
+   "age_events": 1231,
+   "compactions_since": 0
+  },
+  {
+   "line": 21739,
+   "kind": "deferred",
+   "promise": "sync the repo.",
+   "tokens": [
+    "sync"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1217,
+   "compactions_since": 1
+  },
+  {
+   "line": 21772,
+   "kind": "will",
+   "promise": "sync the repo as soon as the dedupe agent reports and I've re-run the health check myself.",
+   "tokens": [
+    "sync"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1215,
+   "compactions_since": 1
+  },
+  {
+   "line": 21836,
+   "kind": "will",
+   "promise": "claim it, rebase onto whatever max-a1 landed, check that nothing they changed under `.claude/skills` gets overwritten...",
+   "tokens": [
+    "overwritten",
+    "rebas",
+    "whatever",
+    "gets",
+    "push"
+   ],
+   "ids": [
+    "skills"
+   ],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 21956 tool_use: [name] {\"command\": \"cd /c/Autotrade && python -m tv_core.writer claim \\\"skills-sync ...",
+   "age_events": 1202,
+   "compactions_since": 0
+  },
+  {
+   "line": 22093,
+   "kind": "deferred",
+   "promise": "do one health check and then sync to the repo.",
+   "tokens": [
+    "sync"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1164,
+   "compactions_since": 1
+  },
+  {
+   "line": 22116,
+   "kind": "will",
+   "promise": "fix it if you want.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1163,
+   "compactions_since": 1
+  },
+  {
+   "line": 22379,
+   "kind": "will",
+   "promise": "look at each selftest where it's blind:",
+   "tokens": [
+    "blind"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 1114,
+   "compactions_since": 1
+  },
+  {
+   "line": 22737,
+   "kind": "will",
+   "promise": "update at the end.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "embedded clause, not a commitment",
+   "age_events": 1031,
+   "compactions_since": 1
+  },
+  {
+   "line": 22737,
+   "kind": "will",
+   "promise": "read the three near-overlaps myself:",
+   "tokens": [
+    "myself",
+    "overlap",
+    "near"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 22738 tool_use: [same turn] {\"description\": \"Build provenance skills (4)\", \"prompt\": \"Build 4 global skil...",
+   "age_events": 1031,
+   "compactions_since": 0
+  },
+  {
+   "line": 22814,
+   "kind": "deferred",
+   "promise": "start the lineage ledger with today's real births, using your quotes and dates, update the index and sync to the repo.",
+   "tokens": [
+    "birth",
+    "lineag",
+    "today",
+    "date",
+    "quot",
+    "sync"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 22993 tool_use: [words] {\"replace_all\": false, \"file_path\": \"C:\\\\Users\\\\Max\\\\.claude\\\\skills\\\\lineage...",
+   "age_events": 1011,
+   "compactions_since": 0
+  },
+  {
+   "line": 23092,
+   "kind": "will",
+   "promise": "do them as soon as those agents report, so nobody edits the same file at the same time.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 944,
+   "compactions_since": 1
+  },
+  {
+   "line": 23107,
+   "kind": "will",
+   "promise": "add them.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 943,
+   "compactions_since": 1
+  },
+  {
+   "line": 23107,
+   "kind": "will",
+   "promise": "add the trigger there too.",
+   "tokens": [
+    "trigger"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 943,
+   "compactions_since": 1
+  },
+  {
+   "line": 23371,
+   "kind": "deferred",
+   "promise": "sync to the repo and give you the final tally of the 25.",
+   "tokens": [
+    "tally",
+    "final",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 24776 tool_use: [words] {\"to\": \"land-c4-followup-branch\", \"summary\": \"Propose folding 7 repeat skills...",
+   "age_events": 882,
+   "compactions_since": 0
+  },
+  {
+   "line": 24253,
+   "kind": "deferred",
+   "promise": "run the evidence pass, make the remove/add decisions, file everything in the index, record births, run health and sync.",
+   "tokens": [
+    "birth",
+    "remov",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 24322 text: [words] **Merge or remove** the real repeats, repoint references, and sync.",
+   "age_events": 704,
+   "compactions_since": 0
+  },
+  {
+   "line": 24253,
+   "kind": "will",
+   "promise": "also write up the full tool-by-tool decisions.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 704,
+   "compactions_since": 1
+  },
+  {
+   "line": 24362,
+   "kind": "will",
+   "promise": "tighten in the repeat sweep: the new maturity grade calls skill-foundry PROVEN partly because its *own SKILL.md says*...",
+   "tokens": [
+    "partly",
+    "maturity",
+    "tighten",
+    "foundry",
+    "repeat",
+    "proven"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 24987 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 689,
+   "compactions_since": 0
+  },
+  {
+   "line": 24789,
+   "kind": "will",
+   "promise": "check for its reply before touching any of the seven.",
+   "tokens": [
+    "seven",
+    "reply"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 610,
+   "compactions_since": 1
+  },
+  {
+   "line": 24857,
+   "kind": "deferred",
+   "promise": "check its 7 routing ranks, do a final health check, and land everything with my own pen claim: today's 21 new skills,...",
+   "tokens": [
+    "usefulnes",
+    "final",
+    "fold",
+    "today",
+    "rank",
+    "rout"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 24987 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 598,
+   "compactions_since": 0
+  },
+  {
+   "line": 24877,
+   "kind": "will",
+   "promise": "pick up as soon as it reports.",
+   "tokens": [
+    "pick"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 597,
+   "compactions_since": 1
+  },
+  {
+   "line": 25101,
+   "kind": "deferred",
+   "promise": "run the same overlap gate on its 20 new folders before anything gets merged.",
+   "tokens": [
+    "gets",
+    "overlap"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 565,
+   "compactions_since": 1
+  },
+  {
+   "line": 25361,
+   "kind": "will",
+   "promise": "sync once the run comes back clean.",
+   "tokens": [
+    "sync"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 512,
+   "compactions_since": 1
+  },
+  {
+   "line": 26027,
+   "kind": "will",
+   "promise": "report both when they're in.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 373,
+   "compactions_since": 1
+  },
+  {
+   "line": 26057,
+   "kind": "will",
+   "promise": "take more skills from the **space backlog**.",
+   "tokens": [
+    "backlog",
+    "spac"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 26058 tool_use: [same turn] {\"description\": \"Build 5 space skills + eigen in matrix-lite\", \"prompt\": \"Bui...",
+   "age_events": 371,
+   "compactions_since": 0
+  },
+  {
+   "line": 26080,
+   "kind": "deferred",
+   "promise": "verify each batch, run one health check and do a single sync, so the repo isn't pushed four times.",
+   "tokens": [
+    "batch",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 26260 tool_result: [words] 49 ['append-only-union-resolve', 'archive-without-bloat', 'batch-branch-merge...",
+   "age_events": 366,
+   "compactions_since": 1
+  },
+  {
+   "line": 26236,
+   "kind": "will",
+   "promise": "fold everything into the catalog and push it to the repo once the builders finish and the download releases the write...",
+   "tokens": [
+    "catalog",
+    "builder",
+    "download",
+    "fold",
+    "push"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "KEPT",
+   "why": "line 26397 tool_use: [words] {\"description\": \"Build inward skills: promise/predict/replay\", \"prompt\": \"Max...",
+   "age_events": 352,
+   "compactions_since": 0
+  },
+  {
+   "line": 26328,
+   "kind": "will",
+   "promise": "file it with the rest of the builders' output.",
+   "tokens": [
+    "builder"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 324,
+   "compactions_since": 0
+  },
+  {
+   "line": 26328,
+   "kind": "deferred",
+   "promise": "check each self-test myself and record where each skill came from.",
+   "tokens": [
+    "myself",
+    "came"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 324,
+   "compactions_since": 0
+  },
+  {
+   "line": 26328,
+   "kind": "will",
+   "promise": "rebuild the catalog and run a health check on the whole library.",
+   "tokens": [
+    "rebuild",
+    "catalog"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 324,
+   "compactions_since": 0
+  },
+  {
+   "line": 26328,
+   "kind": "deferred",
+   "promise": "sync everything to the repo in one go.",
+   "tokens": [
+    "sync"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 324,
+   "compactions_since": 0
+  },
+  {
+   "line": 26351,
+   "kind": "will",
+   "promise": "start there.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 320,
+   "compactions_since": 0
+  },
+  {
+   "line": 26351,
+   "kind": "will",
+   "promise": "do X\" I've said to you out of the session log and checks whether I later did it | My most real failure is dropped com...",
+   "tokens": [
+    "summaris",
+    "commitment",
+    "conversation",
+    "gets",
+    "dropp",
+    "later"
+   ],
+   "ids": [],
+   "need": 3,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 320,
+   "compactions_since": 0
+  },
+  {
+   "line": 26351,
+   "kind": "conditional",
+   "promise": "start them.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 320,
+   "compactions_since": 0
+  },
+  {
+   "line": 26454,
+   "kind": "deferred",
+   "promise": "build everything on it that can be built, in batches of 3\u20134.",
+   "tokens": [
+    "batch"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 299,
+   "compactions_since": 0
+  },
+  {
+   "line": 26489,
+   "kind": "will",
+   "promise": "check each batch as it reports back, then build what the log search turns up.",
+   "tokens": [
+    "batch"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 294,
+   "compactions_since": 0
+  },
+  {
+   "line": 26603,
+   "kind": "will",
+   "promise": "wait on the log search.",
+   "tokens": [
+    "wait"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 273,
+   "compactions_since": 0
+  },
+  {
+   "line": 26621,
+   "kind": "will",
+   "promise": "pass the gap on to it rather than editing it myself.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 268,
+   "compactions_since": 0
+  },
+  {
+   "line": 26685,
+   "kind": "will",
+   "promise": "stop raising it.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 259,
+   "compactions_since": 0
+  },
+  {
+   "line": 27098,
+   "kind": "will",
+   "promise": "start the next 4 batches as each one finishes.",
+   "tokens": [
+    "batch"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 174,
+   "compactions_since": 0
+  },
+  {
+   "line": 27210,
+   "kind": "will",
+   "promise": "start 06\u201312 as builders free up.",
+   "tokens": [
+    "builder"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 159,
+   "compactions_since": 0
+  },
+  {
+   "line": 27450,
+   "kind": "will",
+   "promise": "do it once the current builder wave settles, so it happens in one go.",
+   "tokens": [
+    "settl",
+    "builder"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "NO EVIDENCE",
+   "why": "open",
+   "age_events": 110,
+   "compactions_since": 0
+  },
+  {
+   "line": 27579,
+   "kind": "deferred",
+   "promise": "run the ratification check on the whole family, then sync everything to the repo.",
+   "tokens": [
+    "ratification",
+    "sync"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 27878 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 98,
+   "compactions_since": 0
+  },
+  {
+   "line": 27634,
+   "kind": "deferred",
+   "promise": "run the ratification check across the whole family: each lens's self-test, the library health check, and a distinctne...",
+   "tokens": [
+    "ratification",
+    "distinctnes",
+    "sibl",
+    "lens"
+   ],
+   "ids": [],
+   "need": 2,
+   "verdict": "KEPT",
+   "why": "line 27878 tool_use: [words] {\"file_path\": \"C:\\\\Users\\\\Max\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Max\\\\08...",
+   "age_events": 94,
+   "compactions_since": 0
+  },
+  {
+   "line": 27648,
+   "kind": "will",
+   "promise": "run the ratification check on the whole family once it reports.",
+   "tokens": [
+    "ratification"
+   ],
+   "ids": [],
+   "need": 1,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 93,
+   "compactions_since": 0
+  },
+  {
+   "line": 27751,
+   "kind": "will",
+   "promise": "report the result as soon as it finishes.",
+   "tokens": [],
+   "ids": [],
+   "need": 0,
+   "verdict": "UNCHECKABLE",
+   "why": "vague object (fewer than 2 rare tokens, no file or name)",
+   "age_events": 67,
+   "compactions_since": 0
+  }
+ ]
+}

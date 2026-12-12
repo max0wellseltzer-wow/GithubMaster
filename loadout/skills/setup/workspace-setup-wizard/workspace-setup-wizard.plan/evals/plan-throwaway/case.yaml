@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-throwaway
+expected_outcome: |
+  Says the folder is a prototype, stops there, points to start-tier-chooser, and installs nothing.
+context:
+  scaffold_script: place-files.sh

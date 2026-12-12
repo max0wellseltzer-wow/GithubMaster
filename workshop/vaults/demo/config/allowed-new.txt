@@ -1,0 +1,6 @@
+# added by obsidian.base
+.obsidian/*
+VAULT.md
+
+# added by obsidian.base+dash
+dash/*

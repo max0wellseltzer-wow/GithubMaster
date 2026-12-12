@@ -1,0 +1,11 @@
+X:1
+T:The brain, 2026-11-04 to 2026-11-05
+C:git log -- brain/, set by tune.py
+M:4/4
+L:1/8
+Q:1/4=96
+K:C
+%6 commits, 2026-11-04 to 2026-11-05
+%shallow clone: only the last verses are here; on a full clone the song starts on 2026-10-27
+%one note per commit: pitch = files touched (C 1, D 2, E 4, G 8, A 16, c 32 ...), length = the silence before the next commit
+a2 D2 C2 C2 | C C |]

@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "PowerShell(git push --force*)"
+    ]
+  },
+  "env": {
+    "GHM_OWNER": "owner"
+  },
+  "model": "haiku"
+}

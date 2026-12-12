@@ -1,0 +1,28 @@
+{
+ "args": {
+  "ramble": "a hook that says hi",
+  "go": true,
+  "skill": true
+ },
+ "stubs": {
+  "stranger:": {
+   "findings": [
+    {
+     "where": "x",
+     "problem": "y",
+     "fix": "z",
+     "severity": "should"
+    }
+   ]
+  }
+ },
+ "returns": [
+  "stage",
+  "brief",
+  "plan",
+  "built",
+  "findings",
+  "taste",
+  "settled"
+ ]
+}

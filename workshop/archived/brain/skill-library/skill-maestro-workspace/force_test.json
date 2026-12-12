@@ -1,0 +1,122 @@
+{
+ "finder": {
+  "distinct_first_picks": 223,
+  "top5_share": 0.063,
+  "top": [
+   [
+    "benford",
+    5
+   ],
+   [
+    "bud",
+    4
+   ],
+   [
+    "folklore-event-test",
+    4
+   ],
+   [
+    "crispr-errata-immunity",
+    3
+   ],
+   [
+    "cron-parse",
+    3
+   ],
+   [
+    "red-queen",
+    3
+   ]
+  ]
+ },
+ "body only": {
+  "distinct_first_picks": 222,
+  "top5_share": 0.067,
+  "top": [
+   [
+    "sandpile",
+    4
+   ],
+   [
+    "mark-recapture",
+    4
+   ],
+   [
+    "benford",
+    4
+   ],
+   [
+    "red-queen",
+    4
+   ],
+   [
+    "bud",
+    4
+   ],
+   [
+    "metaphor-questions",
+    4
+   ]
+  ]
+ },
+ "network only": {
+  "distinct_first_picks": 229,
+  "top5_share": 0.057,
+  "top": [
+   [
+    "bud",
+    4
+   ],
+   [
+    "folklore-event-test",
+    4
+   ],
+   [
+    "crispr-errata-immunity",
+    3
+   ],
+   [
+    "vestigial",
+    3
+   ],
+   [
+    "cron-parse",
+    3
+   ],
+   [
+    "red-queen",
+    3
+   ]
+  ]
+ },
+ "maestro fused": {
+  "distinct_first_picks": 221,
+  "top5_share": 0.073,
+  "top": [
+   [
+    "bud",
+    5
+   ],
+   [
+    "folklore-event-test",
+    5
+   ],
+   [
+    "benford",
+    4
+   ],
+   [
+    "chess-ladder",
+    4
+   ],
+   [
+    "red-queen",
+    4
+   ],
+   [
+    "entanglement",
+    3
+   ]
+  ]
+ }
+}

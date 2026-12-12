@@ -1,0 +1,43 @@
+"""{{PIECE}}: {{SAYS}}.
+
+    {{EVENTS}} hook:  python -S -B .claude/hooks/{{SCRIPT}} --hook
+    python {{SCRIPT}} --selftest
+
+TODO (made {{DATE}} by makeGHM.py): what it answers on each event, and when it stays silent.
+Standard library only (checkup's `stdlib` check): it runs as `python -S`. The helpers: loadout/kits/hookkit.py
+(event, run, root, git, load/save, context, deny, block, replace, prompt, sandbox, report).
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+
+def reply(ev: dict) -> dict | None:
+    """What the hook answers for one event, or None to stay silent. Examples from real pieces:
+        return kit.context("SessionStart", "text the session reads")      decide.log
+        return kit.deny("why this tool call is refused")                   a PreToolUse guard
+        return kit.block("why the session must go on")                     a Stop check
+    """
+    top = kit.root(ev)
+    # TODO: decide from ev["hook_event_name"], kit.prompt(ev), ev.get("tool_name"), ev.get("tool_input")...
+    return None
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    ev = lambda name, **kw: {"hook_event_name": name, "cwd": str(top), **kw}
+    bad = []
+    # TODO: one line per promise: what it says, and when it stays silent. e.g.
+    # bad += ["spoke on a plain prompt"] * (reply(ev("UserPromptSubmit", prompt="hello")) is not None)
+    bad += ["TODO: write this selftest's checks"] * True
+    return kit.report("{{PIECE}}", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

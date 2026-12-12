@@ -1,0 +1,32 @@
+{
+  "name": "deep",
+  "for": "One hard task in one unbroken block: one goal, no switching, the shutdown note written before stopping. Deep Work's cast-iron block.",
+  "pieces": [
+    "deny.base",
+    "trim.pointer",
+    "cache.keep",
+    "goal.line",
+    "shutdown.stub+ask",
+    "budget.fresh",
+    "packet.state",
+    "packet.handbrief",
+    "compact.window",
+    "compact.seal"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "GHM_SEAL_AT": "250000"
+  },
+  "settings": {
+    "promptCacheTtl": "1h"
+  },
+  "workflow": [
+    "PRESET deep (whole; do not mix with another preset's steps). Session type: deep. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+    "1. First message: `goal: <one line> | done: <command>`. No goal, no work: ask Max for one.",
+    "2. One task. A second goal is a new session: finish or stub this one and ask Max to /clear.",
+    "3. No model or effort switch and no new MCP server mid-session: each empties the prompt cache.",
+    "4. Run the `done:` command before saying done. A guard's refusal is information: fix the cause.",
+    "5. Before stopping: RESULT / FILES / OPEN / Next."
+  ],
+  "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
+}

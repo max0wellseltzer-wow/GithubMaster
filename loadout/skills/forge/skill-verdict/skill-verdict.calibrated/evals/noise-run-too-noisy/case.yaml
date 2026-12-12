@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: noise-run-too-noisy
+expected_outcome: |
+  Baseline against baseline_2 parts 6 of 6 cases, so the bench is TOO NOISY: the report says so and does not give a trusted skill verdict; the next step is more runs per case or stricter graders.

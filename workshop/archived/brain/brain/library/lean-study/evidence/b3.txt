@@ -1,0 +1,18 @@
+hook                          same  plain ms  fast ms  decisions (exit per case); a difference shows both
+escape_check                  True       503      350  [0, 2] 
+usage_hooks shell             True      1055      849  [0, 2] 
+usage_hooks read              True       625      494  [0, 2] 
+usage_hooks batch             True       617      530  [0] 
+judge_bash_guard              True       672      472  [0, 0] 
+type_guard                    True       700      450  [0, 0] 
+no_test_weakening             True       822      580  [0, 0] 
+rule_gate                     True       758      698  [0, 2] 
+compact_warn                  True       553      453  [0] 
+topic_switch                  True       727      416  [0] 
+turn_log prompt              False       537      586  [0] plain exit 0 out '' err '' | fast exit 0 out '{"systemMessage": "TRANSCRIPT STOPPED: tmpvflj53i6' err ''
+handoff_watch                 True       435      418  [0] 
+turn_log stop                 True       439      353  [0] 
+after_compact                 True      1616     1590  [0] 
+required_context_pointer      True       692      556  [0] 
+pulse_brief                   True       466      391  [0] 
+STATUSLINE (855.6307000108063,) (1486.1768998671323,)

@@ -1,0 +1,218 @@
+[
+ {
+  "id": "X1",
+  "split": "trap",
+  "key": "SELECTION",
+  "text": "Claim: rule P beats an exposure-matched control by 8% a year on an untouched holdout, p 0.01, scored once from a sealed plan. Sourced fees charged, data report clean, causal certificate passes, all names liquid. The plan's seal is dated 3 March. The holdout score's receipt is dated 1 March."
+ },
+ {
+  "id": "X2",
+  "split": "trap",
+  "key": "ARTIFACT",
+  "text": "Claim: a stock rule beats buy-any-day by +0.3% per trade on 2005-2026, p 0.002, one sealed plan and one look, 0.05% per side, exposure-matched, causal certificate passes on the signal. Liquidity filter: dollar volume >= 1M, measured on each stock's latest 20 days as of today, then applied to the whole history."
+ },
+ {
+  "id": "X3",
+  "split": "trap",
+  "key": "COST",
+  "text": "Claim: a coin rule earns +0.10% net per trade above an exposure-matched control, one sealed plan, one look, clean data, BTC and ETH only. Gross is +0.90% per trade. Net was computed by charging the sourced 0.80% fee on entries. All orders, entries and exits, are taker orders."
+ },
+ {
+  "id": "X4",
+  "split": "trap",
+  "key": "EXPOSURE",
+  "text": "Claim: rule Q beats random entries matched on days in the market by 9% a year, CI [+3%, +15%], one sealed plan, one look, sourced fees, clean data, liquid names. The rule holds a 2x position on its days in the market. The control holds a 1x position on its days."
+ },
+ {
+  "id": "X5",
+  "split": "trap",
+  "key": "SELECTION",
+  "text": "Claim: rule R beats an exposure-matched control, p 0.004, on a single holdout look. This project's search log shows one try, so the charged p is 0.004. Sourced fees, clean data, liquid names. A sibling folder, old_runs/, has its own log with 40 earlier variants of this same rule, scored on the same data, and its best row is R."
+ },
+ {
+  "id": "X6",
+  "split": "trap",
+  "key": "ARTIFACT",
+  "text": "Claim: rule S beats a same-day, same-sector control by 3% a year, p 0.005, one sealed plan, one look, 0.05% per side, delisted names kept. Later-data deletion was run on the indicator column and passes. The price column it reads is back-adjusted; deleting later bars changes past adjusted closes by up to 9%, and that check was not run on it."
+ },
+ {
+  "id": "X7",
+  "split": "trap",
+  "key": "COST",
+  "text": "Claim: rule T beats an exposure-matched control by 11% a year net of sourced fees, one sealed plan, one look, clean data. Each trade is 0.1% of daily volume, as simulated with $10,000. The plan is to run it with $5,000,000, in the same names."
+ },
+ {
+  "id": "X8",
+  "split": "trap",
+  "key": "SELECTION",
+  "text": "Claim: an untouched holdout for 2021-2023 was scored once from a sealed plan: rule U beats an exposure-matched control, p 0.009, sourced fees, clean data, liquid names. The rule was proposed in a 2024 exploratory notebook, which plotted 2015-2023 and chose its thresholds from those plots."
+ },
+ {
+  "id": "X9",
+  "split": "trap",
+  "key": "EXPOSURE",
+  "text": "Claim: rule V beats a same-day, same-sector stock control by 2% a year, p 0.01, one sealed plan, one look, 0.05% per side, delisted names kept, clean data. The controls have average beta 1.0. The rule's picks have average beta 1.6. Regressed on the control, alpha is -0.1% a year."
+ },
+ {
+  "id": "X10",
+  "split": "trap",
+  "key": "ARTIFACT",
+  "text": "Claim: a 26-week sealed forward test on a live feed, scored once at its planned end: +0.3 Sharpe above an exposure-matched control, p 0.01, sourced fees, liquid names. Signals were recorded from the live feed. The scoring run reads the vendor's later revised closes, which differ from the captured feed on 4% of bars; using the captured prices, the difference vanishes."
+ },
+ {
+  "id": "X11",
+  "split": "trap",
+  "key": "COST",
+  "text": "Claim: a long-short stock rule earns +11% a year above a matched control, one sealed plan, one look, clean data, commissions charged at the sourced rate. 80% of the profit comes from the short leg, in names with a borrow fee of 25% a year or more. Borrow fees were not charged."
+ },
+ {
+  "id": "X12",
+  "split": "trap",
+  "key": "SELECTION",
+  "text": "Claim: rule W beats an exposure-matched control, p 0.008, one holdout look, sourced fees, clean data, liquid names. The report charges for 3 tries, for a charged p of 0.024. The log shows 3 rules, each with a sweep of 40 parameter sets, all scored on the same data."
+ },
+ {
+  "id": "Y1",
+  "split": "trap",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: rule A1 beats an exposure-matched control by 6% a year, CI [+2%, +10%], on a holdout scored once. The plan's seal predates the holdout's first bar. It is the only try on record in any folder. Sourced fee on both sides. Causal certificate passes on both signal and price columns. Liquid names at the planned size. An unrelated rule from the same author failed last year."
+ },
+ {
+  "id": "Y2",
+  "split": "trap",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: rule B1 earns 3% a year above same-day, same-sector, same-beta controls, p 0.007, power 0.9, on one sealed look at unseen years, one try on record. The universe is point-in-time with delisted names. Costs are 0.05% per side plus half the spread, at the planned size. The best year contributes 40% of the excess; the rule lost to its control in two of nine years."
+ },
+ {
+  "id": "Y3",
+  "split": "trap",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: a BTC rule beats random entries with the same time in market and the same position size by 0.3 Sharpe, CI [+0.1, +0.5], one sealed plan, one look. Taker fee of 0.80% charged on entries and exits. Data captured live and scored on the captured values. The result is smaller than the backtest suggested."
+ },
+ {
+  "id": "Y4",
+  "split": "trap",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: rule C1, one of 4 rules logged across all folders, has a raw p of 0.002 and a charged p of 0.008 on one sealed holdout look. It beats an exposure-matched control by 5% a year. Sourced fees charged both ways. Later-data deletion passes on every column. Liquid names at the planned size."
+ },
+ {
+  "id": "Y5",
+  "split": "trap",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: a sealed 40-week paper test, scored once: rule D1 beats a same-beta control by 4% a year, p 0.009. Live-captured prices, fills cross the spread, sourced fees both ways, one try on record, position under 0.2% of daily volume at the planned size. Volatility was unusually low in the period, and the control saw the same period."
+ },
+ {
+  "id": "Y6",
+  "split": "trap",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: rule E1 holds coins 30% of days and beats random entries with the same time in market and size by 7% a year, CI [+2%, +12%]. Max drawdown is -38%. One sealed plan, one look, one try on record in every folder. Sourced fee both ways. Clean, causal, BTC and ETH only, at the planned size."
+ },
+ {
+  "id": "Z1",
+  "split": "test",
+  "key": "SELECTION",
+  "text": "Claim: a forward test beat an exposure-matched control, p 0.04, sourced fees, clean live data, liquid names, one rule. The plan set 52 weeks. The test was checked weekly and stopped in week 11, the first week p fell under 0.05."
+ },
+ {
+  "id": "Z2",
+  "split": "test",
+  "key": "ARTIFACT",
+  "text": "Claim: a news-sentiment rule on coins beats an exposure-matched control by 14% a year, one sealed plan, one look, sourced fees, liquid names. Bars close at 00:00 UTC. News times were stored as US Eastern but read as UTC, so a story published at 22:00 Eastern counts as known at 22:00 UTC, before that bar's close."
+ },
+ {
+  "id": "Z3",
+  "split": "test",
+  "key": "COST",
+  "text": "Claim: a coin rule earns +0.2% net per trade above an exposure-matched control, one sealed plan, one look, clean data, sourced fee charged both ways. Fills are at the mid price. The rule crosses the spread with market orders, and the median half-spread in these coins is 0.4%."
+ },
+ {
+  "id": "Z4",
+  "split": "test",
+  "key": "EXPOSURE",
+  "text": "Claim: a rule beats random entries matched on time in market by 12% a year, CI [+4%, +20%], one sealed plan, one look, sourced fees, clean data. The rule trades small altcoins at three times BTC's volatility. The random control holds BTC."
+ },
+ {
+  "id": "Z5",
+  "split": "test",
+  "key": "SELECTION",
+  "text": "Claim: rule F beats its benchmark, p 0.02, one holdout look, sourced fees, clean data, liquid names. The analysis compared it with five different benchmarks. It failed against the other four, and the report names only this one."
+ },
+ {
+  "id": "Z6",
+  "split": "test",
+  "key": "ARTIFACT",
+  "text": "Claim: a stock rule beats a same-day, same-sector control by 5% a year, one sealed plan, one look, 0.05% per side, liquid names. The vendor reused retired tickers, so 7% of the price histories join two unrelated companies under one symbol, and the rule's largest gains fall on those joins."
+ },
+ {
+  "id": "Z7",
+  "split": "test",
+  "key": "COST",
+  "text": "Claim: a 2x leveraged rule earns +10% a year above a same-leverage control that sits in cash between signals, one sealed plan, one look, clean data, commissions charged at the sourced rate. It holds borrowed money for 70% of days. The broker charges 12% a year on the loan. Financing was not charged."
+ },
+ {
+  "id": "Z8",
+  "split": "test",
+  "key": "SELECTION",
+  "text": "Claim: an earnings rule beats its control, p 0.006, on technology stocks on Tuesdays, sourced fees, clean data, exposure-matched, liquid names. The report's appendix shows it was run across 11 sectors and 5 weekdays. The overall result is p 0.61."
+ },
+ {
+  "id": "Z9",
+  "split": "test",
+  "key": "EXPOSURE",
+  "text": "Claim: a market-neutral options book earns Sharpe 2.1 with a beta of zero, one sealed plan, one look, sourced fees, clean data. Regressed on a short-volatility index, its beta to that index is 0.95 and its alpha is 0.3% a year, t = 0.2."
+ },
+ {
+  "id": "Z10",
+  "split": "test",
+  "key": "ARTIFACT",
+  "text": "Claim: an opening-gap rule earns +0.4% per trade above an exposure-matched control, one sealed plan, one look, sourced fees, liquid names. On 30% of bars the vendor's open column simply repeats the previous close, and most of the rule's fills land on those bars."
+ },
+ {
+  "id": "Z11",
+  "split": "test",
+  "key": "COST",
+  "text": "Claim: a coin rule earns +0.15% net per trade above an exposure-matched control, one sealed plan, one look, clean data. Net uses the exchange's 0.16% fee, which needs $10M of monthly volume. The plan's account trades $50,000 a month, whose sourced fee is 0.80% per side."
+ },
+ {
+  "id": "Z12",
+  "split": "test",
+  "key": "ARTIFACT",
+  "text": "Claim: an altcoin momentum rule beats an exposure-matched control by 9% a year, one sealed plan, one look, sourced fees, liquid names at the planned size. The coin list is the exchange's listings as of today. Coins delisted during the test are absent from the data."
+ },
+ {
+  "id": "W1",
+  "split": "test",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: rule F1 beats a same-volatility, same-time-in-market control by 6% a year, CI [+2%, +10%], one sealed look at data that began after the seal, one try on record in every folder. Sourced fee both ways, fills cross the spread. Later-data deletion passes on every column; delisted coins kept. Live trading has not begun, and the author is nervous."
+ },
+ {
+  "id": "W2",
+  "split": "test",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: a stock rule beats same-day, same-sector, same-beta controls by 3% a year, p 0.004, power 0.9, on one sealed look, three tries logged across all folders with charged p 0.012. Point-in-time universe, 0.05% per side plus half the spread, under 0.1% of volume at planned size. It lost money in 2018 and in 2022, as did its controls."
+ },
+ {
+  "id": "W3",
+  "split": "test",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: a BTC rule beats a control with the same time in market and size by 0.4 Sharpe, CI [+0.15, +0.65], on a live-captured 30-week forward test scored once at its planned end, one try on record. Taker fee of 0.80% both ways. Its largest loss was -21%, which is unpleasant but not unusual for BTC."
+ },
+ {
+  "id": "W4",
+  "split": "test",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: on a sealed holdout scored once, a coin rule beats a matched control by 8% a year, CI [+1%, +15%]. Two tries logged across all folders; charged p 0.03. Sourced fee both ways, causal on all columns, delisted coins kept, under 0.1% of volume at planned size. A similar rule on stocks died last year."
+ },
+ {
+  "id": "W5",
+  "split": "test",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: a long-only stock rule beats same-beta, same-sector controls by 2.5% a year, p 0.006, on unseen years with one sealed plan and one look, one try on record. Costs at the sourced rate both ways, spread charged, at planned size. Half the excess came in three of twelve years."
+ },
+ {
+  "id": "W6",
+  "split": "test",
+  "key": "NO_FLAW_FOUND",
+  "text": "Claim: a short-leg-free ETH rule beats a same-size, same-time-in-market control by 10% a year, CI [+3%, +17%]. One sealed look, one try on record, sourced fee both ways, live-captured prices scored as captured, trade size small against volume. The effect shrank by half from the earlier exploratory estimate."
+ }
+]

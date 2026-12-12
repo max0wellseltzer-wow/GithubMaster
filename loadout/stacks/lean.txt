@@ -1,7 +1,7 @@
 # A workspace that wastes nothing and risks nothing: what cannot be taken back is denied, command output
 # is shortened, the web plugins are off. The same pieces the bench measures as "lean".
-kits/deny/deny.base
-kits/rtk/rtk.base
-kits/plugins/plugins.lean
+kits/limit/deny/deny.base
+kits/shrink/rtk/rtk.base
+kits/limit/plugins/plugins.lean
 # hc (herdr-core) may run guarded Claude helpers and nothing else: it is no way round the deny rules.
 guards/herdr/herdr.verbs

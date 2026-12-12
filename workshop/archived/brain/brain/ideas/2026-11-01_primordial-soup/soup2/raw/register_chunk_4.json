@@ -1,0 +1,722 @@
+[
+{
+"id": "TR9",
+"name": "Tested pollination v2",
+"path": "AMP\\XPOLLINATE_NETWORK_V2.md",
+"status": "METHOD",
+"evid": "CL",
+"what": "forward and inverse pairings by live computation: three discoveries on 12-20 zeros",
+"weight": "unknown"
+},
+{
+"id": "K56",
+"name": "Break lab (S3, plan reactor 5)",
+"path": "PLAN reactor 5",
+"status": "PLAN",
+"evid": "CL",
+"what": "break snapshot.ps1, sleep.py, chains, indexes in copies only; each break studied becomes a skill",
+"weight": "unknown"
+},
+{
+"id": "K57",
+"name": "Punish the win",
+"path": "PLAN",
+"status": "PLAN",
+"evid": "CL",
+"what": "read what winners share, ban it next wave",
+"weight": "unknown"
+},
+{
+"id": "K58",
+"name": "Impostor Lab",
+"path": "AT\\plans\\MAX_IMPOSTOR_LAB_2026-10-19.md",
+"status": "PLAN",
+"evid": "CL",
+"what": "counterfeit experiments, breeding tournament, failure-to-hypothesis generator",
+"weight": "unknown"
+},
+{
+"id": "K59",
+"name": "black_box_ceiling (ANTI_HARVEST AH17)",
+"path": "AT\\plans\\beyond_the_plan_2026-10-13\\ANTI_HARVEST.md",
+"status": "PLAN",
+"evid": "CL",
+"what": "honesty-free optimiser beside every search: value of honesty",
+"weight": "unknown"
+},
+{
+"id": "K60",
+"name": "Ladder (real exam, Opus traps, fair permission test, query rewriting)",
+"path": "AT\\brain\\ideas\\2026-11-01_ladder\\ladder.log",
+"status": "PLAN",
+"evid": "CL",
+"what": "feeds job gate and finder; sealed hypotheses",
+"weight": "unknown"
+},
+{
+"id": "MT25",
+"name": "Goal-Drift Detector and two gates (VERIFY, NOVELTY) as run harnesses",
+"path": "PLAN \"harnesses governing the run\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "one real thing per wave; commands run, paths exist; job gate vs top matches",
+"weight": "unknown"
+},
+{
+"id": "MT26",
+"name": "Self-tuning dials P01-P06",
+"path": "SP\\CROSS_POLLINATION_SETTINGS.md:273",
+"status": "PLAN",
+"evid": "CL",
+"what": "learns from overrides, postmortems, proposes presets",
+"weight": "unknown"
+},
+{
+"id": "MT27",
+"name": "Reactor that rewrites reactors (Hyperagents; plan 16)",
+"path": "PLAN reactor 16",
+"status": "PLAN",
+"evid": "CL",
+"what": "writer edits a reactor's prompt, scored by next keep rate",
+"weight": "unknown"
+},
+{
+"id": "MT28",
+"name": "Open-endedness meter (plan 17)",
+"path": "PLAN reactor 17",
+"status": "PLAN",
+"evid": "CL",
+"what": "activity, novelty, diversity, complexity, shifts in individuality; plateau triggers new ingredient",
+"weight": "unknown"
+},
+{
+"id": "MT29",
+"name": "Kernel and Spark variants (plan 36)",
+"path": "PLAN reactor 36",
+"status": "PLAN",
+"evid": "CL",
+"what": "compare full vs seed vs none loadouts; starts Loadout Card blind test",
+"weight": "unknown"
+},
+{
+"id": "MT30",
+"name": "Prompt effect log, forcing experiments, mapping my defaults (meta-discovery track)",
+"path": "PLAN \"Meta-discovery\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "what changed after each prompt; paired runs plain vs forcing prompts, blind; negative space on own replies, free choices, favorite-charge, stated-vs-revealed",
+"weight": "unknown"
+},
+{
+"id": "MT31",
+"name": "Constitution track and Claude's own shelf",
+"path": "PLAN \"Beyond cross-pollination\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "growing constitution draft as proposals; shelf of own ideas",
+"weight": "unknown"
+},
+{
+"id": "MT32",
+"name": "Law that grows: constitution outgrowing author (Oven of Akhnai; Constitutional AI #48)",
+"path": "https://arxiv.org/abs/2212.08073",
+"status": "PLAN",
+"evid": "INF (home: shown)",
+"what": "principles drive critiques that revise skills, then principles, as proposals",
+"weight": "unknown"
+},
+{
+"id": "MT33",
+"name": "Living prompt LP-006 and rating loop",
+"path": "PLAN \"Running it with Max\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "Max's edits steer next wave; 20 ratings per wave",
+"weight": "unknown"
+},
+{
+"id": "MT34",
+"name": "Plugins to enable (13 on disk/official: research-integrity, cowork-plugin-management, coding-skills, agentic-sdlc, coding-standards, design-superpowers, qdrant, skill-creator, plugin-dev, math-proof, math-olympiad, session-report, claude-md-management)",
+"path": "PLAN \"Installs\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "plugin tools acting on skills and sessions",
+"weight": "unknown"
+},
+{
+"id": "MT35",
+"name": "Plugins to fetch-inspect (mattpocock-skills, duckdb-skills, thinking-partner, singularity-claude, research-superpowers, recall, llm-wiki-plugin, Continuity)",
+"path": "PLAN \"Installs\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "read hooks and .mcp.json first",
+"weight": "unknown"
+},
+{
+"id": "OR26",
+"name": "Compound chains (plan reactor 37)",
+"path": "PLAN reactor 37",
+"status": "PLAN",
+"evid": "CL",
+"what": "output of one reactor feeds another; chain reactions measured",
+"weight": "unknown"
+},
+{
+"id": "OR27",
+"name": "Priming (plan 32)",
+"path": "PLAN reactor 32",
+"status": "PLAN",
+"evid": "CL",
+"what": "predict from a session's first prompt what it will want; score on transcripts",
+"weight": "unknown"
+},
+{
+"id": "OR28",
+"name": "Reward signal (plan 33)",
+"path": "PLAN reactor 33",
+"status": "PLAN",
+"evid": "CL",
+"what": "what Max loved (_lineage.md, ratings, MAX_QUOTES.json) shares become a lens, kept apart from proof",
+"weight": "unknown"
+},
+{
+"id": "OR29",
+"name": "Token banker (plan 35; Max notion)",
+"path": "PLAN reactor 35; M",
+"status": "PLAN",
+"evid": "CL",
+"what": "invests budget across reactors by return; skills price their own use",
+"weight": "unknown"
+},
+{
+"id": "RF15",
+"name": "Metamorphosis-2",
+"path": "MP\\PROTOCOL_RENT_LEDGER.md:36",
+"status": "PLAN",
+"evid": "CL",
+"what": "25 dormant orders merge or earn; slimmer law set",
+"weight": "unknown"
+},
+{
+"id": "RF16",
+"name": "Semi-Thue canon MX1523",
+"path": "AT\\plans\\TV_BLEND_PLAN_v3_ADDENDUM_2026-10-13_E1_math_x6_g1.md:531",
+"status": "PLAN",
+"evid": "CL",
+"what": "SAX strings rewritten by rules (UD to F): disguised duplicates collapse",
+"weight": "unknown"
+},
+{
+"id": "RG10",
+"name": "Metabolism and rhythm",
+"path": "PLAN \"Beyond cross-pollination\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "which skills consume which ledgers; sleep, pulse, nightly as heartbeat that proposes work",
+"weight": "unknown"
+},
+{
+"id": "RG11",
+"name": "Development (seed to staged growth)",
+"path": "PLAN \"Beyond cross-pollination\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "skill grows from seed gaining a tool, a real run, a test",
+"weight": "unknown"
+},
+{
+"id": "RG12",
+"name": "Speciation",
+"path": "PLAN \"Beyond cross-pollination\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "name and breed a form that fits no existing kind",
+"weight": "unknown"
+},
+{
+"id": "RG13",
+"name": "AlChemy applied skills (internet #1)",
+"path": "https://arxiv.org/html/2408.12137v2",
+"status": "PLAN",
+"evid": "INF (home: shown)",
+"what": "apply skill A to B, cap population, keep self-regenerating sets",
+"weight": "unknown"
+},
+{
+"id": "RG14",
+"name": "RAF autocatalytic map (internet #2)",
+"path": "https://ar5iv.labs.arxiv.org/html/2303.01809",
+"status": "PLAN",
+"evid": "INF (home: shown, math)",
+"what": "memory as food, \"X helps run Y\" as catalysis: dead weight, missing catalysts",
+"weight": "unknown"
+},
+{
+"id": "RG15",
+"name": "BFF soup (internet #3)",
+"path": "https://arxiv.org/html/2406.19108v2",
+"status": "PLAN",
+"evid": "INF (home: shown)",
+"what": "small skills edit each other as text in a sandbox, no goal; test several formats",
+"weight": "unknown"
+},
+{
+"id": "RG16",
+"name": "Tierra ecology (internet #4)",
+"path": "https://tomray.me/pubs/tierra/node28.html",
+"status": "PLAN",
+"evid": "INF (home: shown, author's report)",
+"what": "skills borrow steps; free-riders logged as new roles",
+"weight": "unknown"
+},
+{
+"id": "RG17",
+"name": "Avida arms race (internet #5; \"enemies make complexity\")",
+"path": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4267771",
+"status": "PLAN",
+"evid": "INF (home: shown)",
+"what": "attacker per skill; EQU in 17/50 parasite populations vs 0/50",
+"weight": "unknown"
+},
+{
+"id": "RG18",
+"name": "Planaria regeneration (internet #12; bioelectric target rewrite)",
+"path": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5753428/figure/F4",
+"status": "PLAN",
+"evid": "INF (home: shown via a review figure legend)",
+"what": "delete a skill in a copy, regrow it from the rest; change goal",
+"weight": "unknown"
+},
+{
+"id": "RG19",
+"name": "Rebuild from smallest seed (Gemini/universal constructor #16; bootstrapping, trusting trust #44)",
+"path": "https://conwaylife.com/wiki/UC ; https://web.stanford.edu/class/cs208e/lectures/16-Reflections-in-Trusting-Trust/ReflectionsOnTrustingTrust.pdf",
+"status": "PLAN",
+"evid": "INF (home: shown)",
+"what": "regenerate library from a tiny tape, diff; leftover is knowledge living only in the running system",
+"weight": "unknown"
+},
+{
+"id": "RG3",
+"name": "Compost (plan 13; bud, cross, clone, compost)",
+"path": "AT\\brain\\ideas\\2026-10-27_how-ideas-reproduce.md; PLAN reactor 13",
+"status": "PLAN",
+"evid": "CL",
+"what": "recirculate false kills, 280 refill drafts, brainstorm_pile.md, UNPURSUED_THREADS_MASTER5 (read only)",
+"weight": "unknown"
+},
+{
+"id": "RG4",
+"name": "Autocatalysis (plan 14)",
+"path": "PLAN reactor 14",
+"status": "PLAN",
+"evid": "CL",
+"what": "newly kept skills enter reactors 1 and 11; births per use as reproduction number; report if it dies out",
+"weight": "unknown"
+},
+{
+"id": "RG5",
+"name": "Wake-sleep dreaming and generative replay (plan 23; internet #41)",
+"path": "https://research.uni-luebeck.de/en/publications/sleep-inspires-insight/",
+"status": "PLAN",
+"evid": "INF (home: shown in humans; \"more than twice\" used, 59 vs 22 secondary)",
+"what": "overnight wave recombines the day's kills and surprises goal-free; morning wave judges cold",
+"weight": "unknown"
+},
+{
+"id": "RG6",
+"name": "Dormant stores (plan 30)",
+"path": "PLAN reactor 30",
+"status": "PLAN",
+"evid": "CL",
+"what": "wake empty drift, capability, agent_actions chains, atlas\\notes.jsonl, PURPOSE_LOG.jsonl, settled.tsv reopen conditions, unstamped sleep roots",
+"weight": "unknown"
+},
+{
+"id": "RG7",
+"name": "Rival soups (plan 26)",
+"path": "PLAN reactor 26",
+"status": "PLAN",
+"evid": "CL",
+"what": "two isolated populations, several waves, then cross",
+"weight": "unknown"
+},
+{
+"id": "RG8",
+"name": "Major transitions (plan 18; internet #9)",
+"path": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4547294",
+"status": "PLAN",
+"evid": "INF (home: claimed, framework)",
+"what": "skills that only succeed together become one unit with a new genome and file format",
+"weight": "unknown"
+},
+{
+"id": "RG9",
+"name": "Organisms (food web)",
+"path": "PLAN \"Beyond cross-pollination\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "build food web from real inputs/outputs; wire chains (memory immune system: detect, remember, respond, recall); predator skills retire those they beat",
+"weight": "unknown"
+},
+{
+"id": "RM23",
+"name": "Stepping-stone archive (Darwin Godel Machine, plan 15)",
+"path": "PLAN reactor 15",
+"status": "PLAN",
+"evid": "CL",
+"what": "keep every variant; sample parents favoring novel with few children",
+"weight": "unknown"
+},
+{
+"id": "RM24",
+"name": "Cultural transmission (plan 19)",
+"path": "PLAN reactor 19",
+"status": "PLAN",
+"evid": "CL",
+"what": "sessions leave lessons later users inherit; tested not drift",
+"weight": "unknown"
+},
+{
+"id": "RM25",
+"name": "Revival (plan 31): retired skills in skills-archive, GRAVEYARD.md ideas",
+"path": "PLAN reactor 31",
+"status": "PLAN",
+"evid": "CL",
+"what": "revive dead things under new conditions, tested against why they died",
+"weight": "unknown"
+},
+{
+"id": "SD36",
+"name": "Max's wishes, 62 notions (plan reactor 8; memory_science lists 1-62)",
+"path": "rep:folders.md section 3",
+"status": "PLAN",
+"evid": "CL",
+"what": "each wish built as literally as possible",
+"weight": "unknown"
+},
+{
+"id": "SD37",
+"name": "Lens Council (plan reactor 9; 193+ cards with Verbalized Sampling)",
+"path": "PLAN reactor 9; rep:creativity_lenses.md",
+"status": "PLAN",
+"evid": "CL",
+"what": "many lenses, few outputs each; figures as ways of attending",
+"weight": "unknown"
+},
+{
+"id": "SD38",
+"name": "POET-style task invention (internet #8; plan \"invent problems too\")",
+"path": "https://proceedings.mlr.press/v119/wang20l.html",
+"status": "PLAN",
+"evid": "INF (home: shown)",
+"what": "library invents tasks and answers; count created-and-solved (ANNECS)",
+"weight": "unknown"
+},
+{
+"id": "SD39",
+"name": "Free play, 10% of each wave",
+"path": "PLAN \"loop and the joy\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "whatever Claude would most enjoy making; judged on fascinating shelf",
+"weight": "unknown"
+},
+{
+"id": "SD40",
+"name": "Born ingredients (plus speciation)",
+"path": "PLAN \"Beyond cross-pollination\"",
+"status": "PLAN",
+"evid": "CL",
+"what": "new lenses, operators, mechanisms, metrics, harnesses distilled from kept/killed; hypothesis until blind test",
+"weight": "unknown"
+},
+{
+"id": "SD41",
+"name": "Symbolic regression",
+"path": "AT\\ideas\\algo-lab-complete-v15\\algo-lab\\docs\\spec\\08_indicator_discovery_v1.md:20",
+"status": "PLAN",
+"evid": "CL",
+"what": "new indicator formulas covering library gaps",
+"weight": "unknown"
+},
+{
+"id": "SD42",
+"name": "Intraday analogs X14 (SAX minute paths)",
+"path": "AT\\plans\\INTRADAY_PLAN_2026-10-12.md:328",
+"status": "PLAN",
+"evid": "CL",
+"what": "follow-through tables vs shuffle baseline",
+"weight": "unknown"
+},
+{
+"id": "SN43",
+"name": "Birth by use (plan reactor 1)",
+"path": "PLAN reactor 1",
+"status": "PLAN",
+"evid": "CL",
+"what": "run 41 tools and skills on real memory objects; each surprise/failure/residual seeds a skill (sleep roots unstamped since 10-27; three empty chains; stale librarian count)",
+"weight": "unknown"
+},
+{
+"id": "SN44",
+"name": "Classical questions (S7, plan reactor 6)",
+"path": "PLAN reactor 6",
+"status": "PLAN",
+"evid": "CL",
+"what": "counting function, mean value, zeros, special values, asymptotics asked of library/brain",
+"weight": "unknown"
+},
+{
+"id": "SN45",
+"name": "Explorer (plan reactor 38)",
+"path": "PLAN \"Register\" para",
+"status": "PLAN",
+"evid": "CL",
+"what": "reads one unread area per wave; new reactors join register",
+"weight": "unknown"
+},
+{
+"id": "SN46",
+"name": "Blind Calibration Kit v2",
+"path": "LW\\4\\BLIND_CALIBRATION_KIT_v2.md",
+"status": "PLAN",
+"evid": "CL",
+"what": "outside models pick and score moments; blind-spot measurements",
+"weight": "unknown"
+},
+{
+"id": "TR23",
+"name": "Hunt the mismatch (S1, plan reactor 3)",
+"path": "PLAN reactor 3",
+"status": "PLAN",
+"evid": "CL",
+"what": "cross skills and objects with no shared anchor by distance scoring; near pairs out",
+"weight": "unknown"
+},
+{
+"id": "TR24",
+"name": "Heavy tool, light place (S2, plan reactor 4)",
+"path": "PLAN reactor 4",
+"status": "PLAN",
+"evid": "CL",
+"what": "CUSUM on note reads, Benford on ledgers, Hurst on session lengths, survival on handoffs",
+"weight": "unknown"
+},
+{
+"id": "TR25",
+"name": "Partition reactor (alias: partitioned subconscious, cyst / inner reflective being, plan reactor 12)",
+"path": "PLAN reactor 12; M",
+"status": "PLAN",
+"evid": "CL",
+"what": "outer writer sees only a censored dreamlike message from inner writer who read transcripts",
+"weight": "unknown"
+},
+{
+"id": "TR26",
+"name": "Exaptation (plan 21; internet #11)",
+"path": "https://arxiv.org/pdf/2412.19662",
+"status": "PLAN",
+"evid": "IN (plan: from memory) / INF (home: claimed)",
+"what": "run a working skill on an unintended job; keep accidental effects; re-file when accidental use beats stated",
+"weight": "unknown"
+},
+{
+"id": "TR27",
+"name": "What-if-as-if play (plan 24)",
+"path": "PLAN reactor 24",
+"status": "PLAN",
+"evid": "CL",
+"what": "pretend a false thing true for one run; labelled play until gated",
+"weight": "unknown"
+},
+{
+"id": "K61",
+"name": "Conjecture market (O47)",
+"path": "MP\\THE_MATHEMATICS_ONE_FILE71.md:5432",
+"status": "IDEA",
+"evid": "CL",
+"what": "survival probabilities on every S2 claim; calibration curve",
+"weight": "unknown"
+},
+{
+"id": "K62",
+"name": "Lobian rule (internet #32)",
+"path": "https://intelligence.org/2013/06/06/new-research-page-and-two-new-articles/",
+"status": "IDEA",
+"evid": "INF (home: shown, partial)",
+"what": "no skill certifies its own successor; outside test required",
+"weight": "unknown"
+},
+{
+"id": "K63",
+"name": "Surrogate tests (plugin sweep #28)",
+"path": "GIT\\scientific-agents\\nonlinear-dynamics-chaos-scientist\\...\\SKILL.md",
+"status": "IDEA",
+"evid": "CL",
+"what": "reject false patterns, useful for trading",
+"weight": "unknown"
+},
+{
+"id": "K64",
+"name": "Truth/provenance plugin ideas 12-28 and research ideas R (collections 12-20) and evaluation ideas E (32-40)",
+"path": "rep:plugins.md section 3; rep:public_skills.md section 2",
+"status": "IDEA",
+"evid": "CL",
+"what": "contradiction detection, evidence-vs-claims, adversarial verification, Skillgrade, coexistence gate, etc.",
+"weight": "unknown"
+},
+{
+"id": "K65",
+"name": "Old kit (forks.py, mutate_lite.py, drill.py, rule_rent.py)",
+"path": "AT\\ideas\\autotrade_expansion_complete_v2_2026-10-06.zip, kit/",
+"status": "IDEA",
+"evid": "CL",
+"what": "unknown",
+"weight": "unknown"
+},
+{
+"id": "K66",
+"name": "quality-kit document scorecard",
+"path": "AT\\quality-kit",
+"status": "IDEA",
+"evid": "IN",
+"what": "could kill SKILL.md files",
+"weight": "unknown"
+},
+{
+"id": "MT36",
+"name": "Strange loop (internet #31)",
+"path": "https://physicstoday.aip.org/reviews/i-am-a-strange-loop",
+"status": "IDEA",
+"evid": "INF (home: claimed)",
+"what": "skill edits the index that selects it",
+"weight": "unknown"
+},
+{
+"id": "MT37",
+"name": "Library of Babel warning (internet #26)",
+"path": "https://interestingliterature.com/2021/07/jorge-luis-borges-the-library-of-babel-summary-analysis",
+"status": "IDEA",
+"evid": "INF (from fiction)",
+"what": "generation cheap; catalog and evaluator are the value",
+"weight": "unknown"
+},
+{
+"id": "MT38",
+"name": "PromptBreeder (lens 16)",
+"path": "https://arxiv.org/pdf/2309.16797",
+"status": "IDEA",
+"evid": "CL (accuracy benchmarks only)",
+"what": "mutation of mutation prompts",
+"weight": "unknown"
+},
+{
+"id": "MT39",
+"name": "Cross-cutting memory ideas (7: shared note format, immutable logs/disposable views, proposal not deletion, measure before scaling, skill collisions, attack surface, first set)",
+"path": "rep:memory_science.md",
+"status": "IDEA",
+"evid": "CL",
+"what": "build shared note format first",
+"weight": "unknown"
+},
+{
+"id": "MT40",
+"name": "Symbolon matching (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "token split in two whose halves prove identity: match two halves of a claim in different files",
+"weight": "unknown"
+},
+{
+"id": "MT41",
+"name": "Throw-together vs throw-apart, syn-ballein vs dia-ballein, as a paired operator (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "pair that joins and separates",
+"weight": "unknown"
+},
+{
+"id": "MT42",
+"name": "Meta sense: after (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "operator for what comes after",
+"weight": "unknown"
+},
+{
+"id": "MT43",
+"name": "Meta sense: with",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "operator",
+"weight": "unknown"
+},
+{
+"id": "MT44",
+"name": "Meta sense: between",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "operator",
+"weight": "unknown"
+},
+{
+"id": "MT45",
+"name": "Meta sense: beyond",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "operator",
+"weight": "unknown"
+},
+{
+"id": "MT46",
+"name": "Meta sense: change (metabolism as change)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "operator",
+"weight": "unknown"
+},
+{
+"id": "MT47",
+"name": "Notation deciding fertility (Iverson, SUBLEQ) (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "test several notations; links the BFF soup row",
+"weight": "unknown"
+},
+{
+"id": "MT48",
+"name": "Files that can name themselves, Godel numbering (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "self-naming files",
+"weight": "unknown"
+},
+{
+"id": "MT49",
+"name": "Metaphor as carry-over (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "meta_symbol starting idea",
+"weight": "unknown"
+},
+{
+"id": "MT50",
+"name": "Symbolic regression over logs (from memory, unverified)",
+"path": "none",
+"status": "IDEA",
+"evid": "IN",
+"what": "fit expressions to project logs",
+"weight": "unknown"
+}
+]

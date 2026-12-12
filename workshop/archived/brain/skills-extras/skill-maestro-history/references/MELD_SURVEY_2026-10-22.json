@@ -1,0 +1,8965 @@
+[
+{
+"name": "ablation-ladder",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "removes steps one at a time and keeps each removal that still lets the goal be reached, leaving a minimal set"
+},
+{
+"name": "abort-modes",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "Writes and checks a precomputed escape plan for each phase of a risky multi-step operation, with a trigger, un"
+},
+{
+"name": "access-check",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "probes what the current worker can and cannot reach right now and lists the blind spots with reasons"
+},
+{
+"name": "add-a-dimension",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Splits every pairwise trend by each extra attribute and reports where the overall direction is the opposite of"
+},
+{
+"name": "additions-only-splice",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "inserts a block into a large file at a unique marker and refuses to write unless every old line survives in or"
+},
+{
+"name": "adf-test",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Tests whether a series keeps pulling back toward a fixed level or wanders freely, using the right non-normal c"
+},
+{
+"name": "adversary-eye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "lists, for each step of a process, what an attacker could tamper with and which check would catch it"
+},
+{
+"name": "alert-forge",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Decides whether alarm rules may go live by checking allowed keys, required limits and proof that each rule fir"
+},
+{
+"name": "alien-anthropologist",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "describes rules and repeated habits in a text that are stated without any reason, as outsider field notes"
+},
+{
+"name": "allometry",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Fits a power law between size and cost and reads the exponent to tell whether doubling size more or less than "
+},
+{
+"name": "almgren-chriss",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "finds the best schedule to execute one big job in slices, balancing cost of rushing against risk of waiting"
+},
+{
+"name": "amnesia",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "C",
+"why": "Strips away a reader's prior context from a text and scores how well it stands alone, flagging dangling refere"
+},
+{
+"name": "an-scoreboard",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "P",
+"why": "turns rivals' claims into a board where each row is labelled measured, merely stated, or unmeasurable, with so"
+},
+{
+"name": "anamorphosis",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reweights averages of items by a chosen weight and reports how far each average moves and which item holds the"
+},
+{
+"name": "anchoring-detector",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "measures whether later estimates cluster near the first number mentioned more than chance would allow"
+},
+{
+"name": "anneal",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Searches for a best setting by accepting some worse moves early and gradually refusing them, so the search esc"
+},
+{
+"name": "anniversary-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "compares the same point in each earlier cycle and ranks the current cycle's start against its predecessors"
+},
+{
+"name": "anthropic-skills:built-in-browser",
+"source": "synced",
+"tool": false,
+"score": 6,
+"verdict": "LENS",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "C",
+"why": "Read this skill before the first step that uses the built-in browser, the browser pane inside the Claude deskt"
+},
+{
+"name": "anthropic-skills:chrome-browser",
+"source": "synced",
+"tool": false,
+"score": 7,
+"verdict": "LENS",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Read this skill before the first step that uses Claude in Chrome, the browser extension whose tools are named "
+},
+{
+"name": "anthropic-skills:computer-use",
+"source": "synced",
+"tool": false,
+"score": 6,
+"verdict": "LENS",
+"stages": [
+"CONDUCT",
+"CONSIDER"
+],
+"flags": "C",
+"why": "Read this skill before the first step of any request to do something in an app on the person's own computer (N"
+},
+{
+"name": "anthropic-skills:deep-research",
+"source": "synced",
+"tool": false,
+"score": 6,
+"verdict": "LENS",
+"stages": [
+"CONDUCT",
+"WEIGH"
+],
+"flags": "",
+"why": "Use this skill when the user's prompt requires (1) researching a topic across multiple sources, comparing opti"
+},
+{
+"name": "anthropic-skills:docs",
+"source": "synced",
+"tool": false,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "A",
+"why": "docs (editable docs people share and comment on; the default for any document, named as a doc or not: a docume"
+},
+{
+"name": "anthropic-skills:docx",
+"source": "synced",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx) or Word tem"
+},
+{
+"name": "anthropic-skills:google-workspace",
+"source": "synced",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Read this before the first Google Drive, Docs, Sheets or Slides connector call whenever the task creates or ch"
+},
+{
+"name": "anthropic-skills:import-memory",
+"source": "synced",
+"tool": false,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "Import a memory export from another AI assistant into Claude's memory \u2014 conversationally, additively, and with"
+},
+{
+"name": "anthropic-skills:internal-comms",
+"source": "synced",
+"tool": false,
+"score": 6,
+"verdict": "LENS",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "A set of resources to help me write all kinds of internal communications, using the formats that my company li"
+},
+{
+"name": "anthropic-skills:learn",
+"source": "synced",
+"tool": false,
+"score": 0,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "|"
+},
+{
+"name": "anthropic-skills:morning",
+"source": "synced",
+"tool": false,
+"score": 0,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Render the user's morning brief as a styled HTML artifact, or set it up as a recurring weekday task."
+},
+{
+"name": "anthropic-skills:pdf",
+"source": "synced",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Use this skill whenever the user wants to do anything with PDF files."
+},
+{
+"name": "anthropic-skills:pptx",
+"source": "synced",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Use this skill any time a .pptx or .potx file is involved in any way \u2014 as input, output, or both."
+},
+{
+"name": "anthropic-skills:skill-creator",
+"source": "synced",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "Create new skills, modify and improve existing skills, and measure skill performance."
+},
+{
+"name": "anthropic-skills:xlsx",
+"source": "synced",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "Use this skill any time a spreadsheet file is the primary input or output."
+},
+{
+"name": "antifragile",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Tells whether an outcome gains from shocks, is hurt by them, or is indifferent, by measuring the curvature gap"
+},
+{
+"name": "aperture-sweep",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "slides a window size across a range and reports where the conclusion drawn from the data flips"
+},
+{
+"name": "api-probe",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "Tries an unknown outside service with real calls to learn its true behavior and limits, then saves one trimmed"
+},
+{
+"name": "apoptosis",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "retires a component only after it fails health checks several times in a row, tolerating one-off blips"
+},
+{
+"name": "apprentice-master",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "A",
+"why": "splits a text into what an expert would skip and what a newcomer would still need defined"
+},
+{
+"name": "archive-without-bloat",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Measures how much permanent weight a merge would add versus keeping only the wanted files, then picks merge or"
+},
+{
+"name": "artifact-capabilities",
+"source": "built-in",
+"tool": false,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "Runtime capabilities a published Artifact can use: live data, shared state, viewer identity, files, asking Cla"
+},
+{
+"name": "artifact-design",
+"source": "built-in",
+"tool": false,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Design guidance and fundamentals for a published Artifact page; load before writing one"
+},
+{
+"name": "artifact-diagramming",
+"source": "built-in",
+"tool": false,
+"score": 1,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "When a diagram earns its place in an Artifact and how to draw one that shows the real mechanism, legible in bo"
+},
+{
+"name": "ascii-sketch",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "draws a series as a text sparkline and small line chart with extremes marked"
+},
+{
+"name": "assayer",
+"source": "custom",
+"tool": false,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "Assayer - CODE type 7 of 16. Its work - research code that answers a question honestly - backtests, measuremen"
+},
+{
+"name": "atavism-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "Finds deliberately deleted material that later reappeared by replaying history and counting each line's presen"
+},
+{
+"name": "attention-residue",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "finds topics that keep resurfacing in a long record without ever being marked finished"
+},
+{
+"name": "attention-tempo",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Cuts a conversation into turns, labels each by topic, and measures how time and words were spread across topic"
+},
+{
+"name": "audience-switch",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "rewrites one text three ways by keeping or dropping sentences per reader type and lists terms each needs expla"
+},
+{
+"name": "autocatalysis",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Classifies how a quantity grows, stable, steady, exponential or accelerating, to catch a self-feeding runaway "
+},
+{
+"name": "autotrade-start",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "CP",
+"why": "brings a fresh worker up to date from stored files before it touches anything"
+},
+{
+"name": "backoff-retry",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Repeats a failing action with growing, randomized waits and a cap, giving up or pausing calls entirely after t"
+},
+{
+"name": "backtest-verdict",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "turns a trial's returns, costs and all search attempts into one promote-or-reject verdict with failing reasons"
+},
+{
+"name": "backup-witness",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Uses old backup snapshots as an independent notary, re-hashing files and proving live append-only records stil"
+},
+{
+"name": "balance-scale",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "weighs listed upsides against downsides with intensity weights and reports which side tips"
+},
+{
+"name": "base-rate-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Combines how common something is with a test's hit and false-alarm rates to give the true chance a positive si"
+},
+{
+"name": "beginner-steps",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "AUDIENCE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "A",
+"why": "Answer a \"how do I...\" question about a computer task (copy and paste, open a program, find a file, change a s"
+},
+{
+"name": "beginners-eye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "A",
+"why": "grades each sentence's difficulty and lists the unexplained terms a newcomer would hit in order"
+},
+{
+"name": "benford",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Checks whether the leading digits of a set of numbers follow the expected skewed pattern, flagging data that l"
+},
+{
+"name": "bias-mirror",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "scans a text for word markers of many thinking biases and lists hits with the counter-move and biases not seen"
+},
+{
+"name": "bid-ask-trade",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Keeps a paper trade record where entry and exit reasons are hashed before opening and the buy-sell spread is c"
+},
+{
+"name": "birds-eye",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "draws the dependency map of a plan or code showing roots, endpoints, hubs and loops"
+},
+{
+"name": "black-litterman",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "AUDIENCE",
+"stages": [
+"WEIGH"
+],
+"flags": "A",
+"why": "Blends market-implied starting expectations with personal opinions weighted by confidence to produce adjusted "
+},
+{
+"name": "blame-failure-by-branch",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "reruns only failing tests on the base and on each contributing branch alone to tell which branch caused the fa"
+},
+{
+"name": "blast-radius-mutation",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "P",
+"why": "Ranks the planted faults that tests missed by how much damage each would allow, worst first, instead of just c"
+},
+{
+"name": "blend-compose",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "checks a settings table against a typed schema and rejects unknown or misspelt entries with suggestions"
+},
+{
+"name": "blend-law",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Declares an algebraic rule that a combining operation must obey and checks it on many seeded random inputs."
+},
+{
+"name": "blind-men-elephant",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "merges several partial accounts of one thing into a union and shows what each source alone saw or missed"
+},
+{
+"name": "blind-spot-sweep",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Runs a fixed sweep with receipts for what was missed: open requests, parked items, and unused command families"
+},
+{
+"name": "blink-comparator",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "CP",
+"why": "flips between two versions of a document and flags every claim whose number or wording changed"
+},
+{
+"name": "blockchain-decisions",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Seals a table of rulings with a chained hash fingerprint so any later tampering with a row is detectable, with"
+},
+{
+"name": "blocker-provenance",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "CP",
+"why": "Every \"X waits on Y\", \"can't until Y\", \"starts once Y\", \"blocked by Y\" in a report, plan or status table must "
+},
+{
+"name": "bloom-filter",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "answers whether an item was seen using tiny fixed memory, never missing a seen item but sometimes falsely sayi"
+},
+{
+"name": "bokeh",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Removes the influence of all other columns from a pair and shows whether their correlation survives and which "
+},
+{
+"name": "bootstrap-ci",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "puts an error range on any statistic by resampling the data many times"
+},
+{
+"name": "boundary-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "Collects the borderline cases near a cutoff and counts how many decisions would flip if the cutoff moved sligh"
+},
+{
+"name": "branch-file-copy",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "lands chosen files from a commit byte for byte and refuses if any target already differs, proving each copy"
+},
+{
+"name": "branch-followup-scan",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "CP",
+"why": "Reads what a work branch's own notes admit is unfinished and turns each admission into a checklist item to ver"
+},
+{
+"name": "branch-harvester",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "checks every unmerged line of work against the main line to see which content is already there, moved, changed"
+},
+{
+"name": "brittle-test-audit",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "CP",
+"why": "Finds over-fitted tests by applying changes that should not matter, such as reordering or renaming, and seeing"
+},
+{
+"name": "broadcast-spawn",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "P",
+"why": "makes many cheap candidates at once and keeps only those passing a strict filter, reporting the survival rate"
+},
+{
+"name": "brood-parasite-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "P",
+"why": "Plants one marked bad record in a temporary copy of a job's input and checks whether the job's guards catch it"
+},
+{
+"name": "bud",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "splits a small self-contained part off a bigger one with a declared seam, valid only if it needs nothing outsi"
+},
+{
+"name": "built-not-wired",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "CP",
+"why": "Checks every built component for proof it is installed, scheduled and actually ran, and labels those built but"
+},
+{
+"name": "burn-the-map",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "P",
+"why": "ignores the plan and extracts only what a log shows was done, then lists unexecuted plan steps and unplanned a"
+},
+{
+"name": "bystander-eye",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "P",
+"why": "Compares the affected parties a plan names against a standard list and lists those affected but never mentione"
+},
+{
+"name": "calibration-check",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "tests whether stated probabilities match how often those things actually happen"
+},
+{
+"name": "call-time-collaborators",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "C",
+"why": "Finds functions whose default dependency is frozen at definition time so replacing it later has no effect, and"
+},
+{
+"name": "cambrian",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "detects a sudden burst in the arrival rate of new distinct types versus steady accumulation"
+},
+{
+"name": "camera-obscura",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reconstructs what inputs a system must have seen by working backwards from its outputs alone."
+},
+{
+"name": "candidate-then-gate",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "P",
+"why": "links records across noisy sources by first proposing generous matches then rejecting look-alikes with strict "
+},
+{
+"name": "capillary",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "AUDIENCE",
+"stages": [
+"CONSIDER"
+],
+"flags": "A",
+"why": "Divides a limited supply among competing demands by satisfying the smallest needs fully first and sharing the "
+},
+{
+"name": "card-build-receipt",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Keep one receipt per built plan card (GTnnn) - the red run (must show failures), the green run (passes, no fai"
+},
+{
+"name": "card-truth-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER"
+],
+"flags": "",
+"why": "Run a plan's build card (a `### GTnnn:` section of C:\\Autotrade\\plans\\PLAN.md, or any plan in that form) again"
+},
+{
+"name": "caricature",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "exaggerates each item's standout traits to name its signature features and see how far it sits from its neares"
+},
+{
+"name": "cartogram",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Redraws items with area proportional to an importance weight rather than one-per-item, reporting which are inf"
+},
+{
+"name": "cascade",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "simulates a chain reaction where an item flips once enough neighbours have flipped and reports how far it spre"
+},
+{
+"name": "caste-split",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "splits parallel work by role: many workers only compute and read, one writer applies every write"
+},
+{
+"name": "caustics",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Finds the points where many paths or arrivals pile up into a concentrated hotspot versus spreading diffusely."
+},
+{
+"name": "chain-fork-guard",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "before merging, finds append-only records both sides extended and classifies each as forked, rewritten or one-"
+},
+{
+"name": "chain-query",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "Verifies a hash-chained ledger and then filters its rows by kind, field pattern, label or time."
+},
+{
+"name": "chain-reaction-fissile",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "measures how a planted fault spreads through a graph of dependent checks with limits on runs and generations"
+},
+{
+"name": "chain-the-queue",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "Starts the steps waiting on a long job as one automatic chain and keeps doing useful work meanwhile instead of"
+},
+{
+"name": "changepoint",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "finds the single most likely point where a series' average shifts and how much variance that split explains"
+},
+{
+"name": "check-under-concurrent-writers",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Runs a long check while others edit shared files, holding the write lock and snapshotting shared state so peer"
+},
+{
+"name": "chess-ladder",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "puts many contestants on one rating scale from head-to-head results"
+},
+{
+"name": "child-why-chain",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Follows a claim's own because-clauses level by level until the reasoning goes circular or unsupported."
+},
+{
+"name": "chimera",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "fuses three or more parents on purpose and reports clashing assumptions and requirements no part satisfies"
+},
+{
+"name": "citogenesis-check",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "AC",
+"why": "Walks a claim's citation graph down to primary evidence and reports hop counts and claims that only cite each "
+},
+{
+"name": "claim-status-labels",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "checks every research claim row carries an access label and an evidence status consistent with each other"
+},
+{
+"name": "claude-api",
+"source": "built-in",
+"tool": false,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Reference for the Claude API and Anthropic SDK: model ids, pricing, params, streaming, tool use, MCP, agents, "
+},
+{
+"name": "claude-in-chrome",
+"source": "built-in",
+"tool": false,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Automates your Chrome browser to interact with web pages - clicking elements, filling forms, capturing screens"
+},
+{
+"name": "clean-slate",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Masks the proposed solution's words inside a requirement and restates the requirement without them, scoring ho"
+},
+{
+"name": "clone-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "proves a copy matches its source by fingerprinting both over probes so drift or incomplete copying is caught"
+},
+{
+"name": "closing-line-value",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Scores bets by whether the price taken beat the final market price after removing the bookmaker margin, with a"
+},
+{
+"name": "code-cage",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "CP",
+"why": "forces better code by outlawing the obvious implementation and its easy moves before building"
+},
+{
+"name": "code-kaleidoscope",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Examines code through many small measurements, each aimed at a bug class that has already bitten, and lists fi"
+},
+{
+"name": "code-review",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "C",
+"why": "Review the current diff, or a PR number, branch or path, for correctness bugs at a given effort level; --comme"
+},
+{
+"name": "code-switch-audit",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "classifies each shell command in transcripts by which dialect it uses and counts mismatches with the real shel"
+},
+{
+"name": "code-types",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "CP",
+"why": "The front door of the CODE types family - coding split by PURPOSE into 16 kinds (Keelwright strategic foundati"
+},
+{
+"name": "cointegration",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Tests whether two wandering series stay tied together by regressing one on the other and checking that the lef"
+},
+{
+"name": "cold-reader-round",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "The acceptance test for \"another instance can execute this plan\" - run a round of fresh cold readers over a pl"
+},
+{
+"name": "cold-replication",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "CP",
+"why": "re-runs a result from its recipe alone, blind to the claimed numbers, and compares afterwards"
+},
+{
+"name": "collision-registry",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Records each new entry in an append-only list and scores it against all earlier ones, writing down every near-"
+},
+{
+"name": "command-tour",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "runs dozens of real invocations of a command-line tool, logs every friction a person would hit, and turns each"
+},
+{
+"name": "commons-grazing",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "Blames each memory crunch on the owner who overused a shared resource, from timed snapshots of use per owner."
+},
+{
+"name": "competitor-eye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "sorts assets into easy-to-copy versus hard-to-copy and names the weakest defence"
+},
+{
+"name": "compound-interest-edges",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Counts only confirmed results from a ledger, combines them equally into a compounding growth line, and sizes t"
+},
+{
+"name": "concept-card",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "lints structured idea cards so each assumption is tagged with a deciding test and cards that force no code are"
+},
+{
+"name": "confabulation-check",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "flags every because-explanation that cites no number, file or named test"
+},
+{
+"name": "confidence-contour",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Grades the certainty wording of each sentence and draws a strip showing where text suddenly becomes more sure "
+},
+{
+"name": "conserve-check",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Proves a transformation kept the quantities it must not change, such as row count or total, and names any that"
+},
+{
+"name": "consistent-hash",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "AUDIENCE",
+"stages": [
+"CONSIDER"
+],
+"flags": "A",
+"why": "assigns keys to nodes on a ring so adding or removing one node moves only a small fraction"
+},
+{
+"name": "container-image-instances",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "CP",
+"why": "Captures a fingerprint of a working environment's versions, settings and variable names so it can be compared "
+},
+{
+"name": "content-store",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "stores bytes under their own hash so identical content is kept once and every read re-checks integrity"
+},
+{
+"name": "controlled-fire",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "P",
+"why": "Runs a rigorous-claims protocol that grades every claim, traces every number to a source or computation, and s"
+},
+{
+"name": "convergence-detector",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "finds functions that independently ended up with the same normalised code in different places"
+},
+{
+"name": "convex-hull",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Computes the smallest outer boundary enclosing a set of 2-D points and tests whether a point lies inside it."
+},
+{
+"name": "convolve-signals",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "builds one consensus series from two independent feeds, marking prints disputed when the gap exceeds a robust "
+},
+{
+"name": "copula-dependence",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "Measures how two series move together in extremes beyond one correlation number, comparing tail co-movement to"
+},
+{
+"name": "cost-to-whom",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Tabulates the costs and benefits a text assigns to each named party and names who pays the most net."
+},
+{
+"name": "council-of-views",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "runs several viewpoint lenses on one subject and tallies which elements are agreed, contested, or ignored"
+},
+{
+"name": "count-min-sketch",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "Counts how often each item appears in a huge stream with a fixed-size table that never undercounts and bounds "
+},
+{
+"name": "counterfactual-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "splits each cause-effect claim into cause and effect and writes the what-if-absent twin"
+},
+{
+"name": "counterparty-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Names who takes the other side of each claim or transaction and why they would, plus what turnover pays them."
+},
+{
+"name": "cov-shrinkage",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "builds a stable, invertible co-movement matrix from short histories by pulling noisy estimates toward a simple"
+},
+{
+"name": "cowork-plugin-management:cowork-plugin-customizer",
+"source": "plugin cowork-plugin-management",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "Customize a Claude Code plugin for a specific organization's tools and workflows."
+},
+{
+"name": "cowork-plugin-management:create-cowork-plugin",
+"source": "plugin cowork-plugin-management",
+"tool": false,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "Guide users through creating a new plugin from scratch in a cowork session."
+},
+{
+"name": "crace",
+"source": "custom",
+"tool": false,
+"score": 3,
+"verdict": "AUDIENCE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "ACP",
+"why": "Crace - CODE type 14 of 16. Its work - human-facing output - CLIs, HTML pages, reports, dashboards."
+},
+{
+"name": "creole-from-two-tongues",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Parses two different rule-writing notations into one shared structure so either style can express the same rul"
+},
+{
+"name": "crispr-errata-immunity",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "turns past bug descriptions into patterns that scan new code for the same mistake"
+},
+{
+"name": "cron-parse",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Parses repeating-schedule expressions and computes the next firing times, applying the exact day rules."
+},
+{
+"name": "cross-breed",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "breeds two or more things into an offspring by choosing a fitting reproduction operator and keeps it only if i"
+},
+{
+"name": "cross-cutting-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "Checks that each row of an ordered record only cites ids defined above it and reports citations of things not "
+},
+{
+"name": "cross-date",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "dates an undated stretch of a series by sliding it along a dated master series and scoring the best fit"
+},
+{
+"name": "cross-repo-reuse",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "List every place one Autotrade project reaches into another project's internals - imports of private _names or"
+},
+{
+"name": "crossmatch",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Pairs events from two time-stamped streams one-to-one by nearest time within a tolerance, listing unmatched ev"
+},
+{
+"name": "crowd-view",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "combines many forecasts into a crowd average, measures diversity, and lists individuals who beat the crowd"
+},
+{
+"name": "crystallize",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Grows a connected region outward from a seed, absorbing compatible neighbors until reaching an incompatible bo"
+},
+{
+"name": "cumulative-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "running-totals a series and finds the shortest window containing most of the gain and the givebacks"
+},
+{
+"name": "customer-eye",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Splits a text's claims into what the thing has and what the user gets, reporting the ratio and features lackin"
+},
+{
+"name": "dark-frame",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "Subtracts the timing of an empty call from candidate timings before believing a speedup, reporting each functi"
+},
+{
+"name": "dark-matter",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "infers the missing hidden factors from patterns left unexplained in the residuals, tested against noise"
+},
+{
+"name": "data-hygiene",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "Checklist of known defects to test before trusting a new numeric data source for analysis."
+},
+{
+"name": "data-intake",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "checks a batch of incoming rows, stores it immutably with an audit trail, and makes re-runs duplicate-safe, qu"
+},
+{
+"name": "dataviz",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Before any chart, graph, plot, dashboard or data visualisation in any medium: form heuristic, colour formula, "
+},
+{
+"name": "date-duration-claims",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "P",
+"why": "Check the calendar arithmetic in a draft before it goes to the user - a weekday written next to a date that falls o"
+},
+{
+"name": "db-replication-ledger",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "Compares copies of a versioned keyed store key by key and labels each as same, lagging, ahead or conflicting."
+},
+{
+"name": "dead-lane-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "looks up whether an idea was already tested and killed before spending effort re-running it"
+},
+{
+"name": "dead-reckoning-cone",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Compares a running record step by step against the confidence cone its own registration predicted, versus a ze"
+},
+{
+"name": "decision-menu",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "AUDIENCE",
+"stages": [
+"CONDUCT"
+],
+"flags": "A",
+"why": "Whenever the user has to decide or do something - a list of his decisions, open items, \"things only you can do\", a "
+},
+{
+"name": "decision-renumber",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "A",
+"why": "lands branches that each numbered their own ledger rows without editing, losing, or reusing any row number"
+},
+{
+"name": "declared-count",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Makes a reader reproduce a count declared in a file header or halt, catching silently dropped records."
+},
+{
+"name": "decorative-check",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "makes a module prove it beats a flat do-nothing baseline on worlds with planted structure and none"
+},
+{
+"name": "deep-time",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reports what fraction of available history the current window covers and how many regimes preceded it."
+},
+{
+"name": "default-mode-wander",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "random-walks a similarity graph of old ideas from a starting point and surfaces distant, much-visited ones wit"
+},
+{
+"name": "deflated-sharpe",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Judges a performance ratio after discounting for how many options were tried, sample length and fat tails."
+},
+{
+"name": "defocus",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "swaps specifics for category tokens to expose the bare skeleton of an argument"
+},
+{
+"name": "demand-scan",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Counts how many real past requests each tool would have served, revealing unused tools and unmet needs."
+},
+{
+"name": "dendro",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "reads a history of fat and lean periods against the series' own baseline and finds the longest drought"
+},
+{
+"name": "depth-in-the-nooks",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Checks that every listed item of a plan section has its detail line, flagging missing detail and unsupported n"
+},
+{
+"name": "depth-of-field",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "sorts each sentence into on-topic, nearby or off-topic by its overlap with the stated question"
+},
+{
+"name": "devils-advocate",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Finds each conclusion sentence and writes a tailored counter-argument using its own cause, number or subject, "
+},
+{
+"name": "dial-sweep",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "classifies a response curve from a parameter sweep by shape, best setting, edge position and width of the near"
+},
+{
+"name": "diauxie",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Detects two-phase growth with a pause in between, distinguishing a rise-plateau-rise from one uninterrupted cl"
+},
+{
+"name": "diff-patch",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "C",
+"why": "makes a list of line edits between two texts and applies such edits with exact context checks"
+},
+{
+"name": "diffuse-rank",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Scores nodes in a network by importance that spreads from seeds along links, so nodes pointed to by important "
+},
+{
+"name": "distance-ladder",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "propagates uncertainty through a chain of estimates where each step feeds the next and adds error"
+},
+{
+"name": "doc-truth",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Checks that every command a document shows still matches its script's real flags, sub-commands and self-test c"
+},
+{
+"name": "double-exposure",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "overlays two periods or halves of one record and highlights what differs between them"
+},
+{
+"name": "doubt-mind",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "A discipline of suspecting your own result first, checking magnitudes against the world, and narrowing disagre"
+},
+{
+"name": "downstream-view",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "lists every later step or function that consumes a target, transitively, with the blast radius as a share of t"
+},
+{
+"name": "drawdown-stats",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Computes the downside numbers of a value curve: deepest fall, time spent below peak, recovery time and risk-ad"
+},
+{
+"name": "dream-logic",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "recombines parts of sentences into new statements and keeps only those bridged by co-occurrence elsewhere"
+},
+{
+"name": "dream-recombination",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "Pairs salient terms drawn from two different documents, discards pairs already seen together, and keeps the un"
+},
+{
+"name": "dutch-angle",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "shifts and scales inputs by constants and checks which outputs respond in proportion, stay put, or distort"
+},
+{
+"name": "edge-of-map",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Summarizes only the extreme tails of a set and compares their story with the central bulk, showing who owns th"
+},
+{
+"name": "edit-distance",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "counts the minimum edits turning one string into another and finds the closest match in a list"
+},
+{
+"name": "effort-relief",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "Runs a library of design and challenge prompts against a system to find ways to reduce repeated effort and str"
+},
+{
+"name": "egg-lay",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "CP",
+"why": "freezes a thing's spec now with a hash and a hatch condition so it is built only later when conditions are met"
+},
+{
+"name": "egregore-mailbox",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "Turns many sessions' supporting and refuting posts into one graded collective belief per claim, using each sou"
+},
+{
+"name": "endosymbiosis",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "pins a copied-in module to its source and checks it against pin and upstream, labelling each file pristine or "
+},
+{
+"name": "entanglement",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Declares pairs of values that must stay linked and checks a state for any broken link."
+},
+{
+"name": "entropy-meter",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "measures how spread out or concentrated a distribution is and flags extremes of one-bucket dominance or total "
+},
+{
+"name": "envelope-view",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Measures how wide the swings of a series are around its trend and where they widen or narrow."
+},
+{
+"name": "epigenetic-switch",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "changes behaviour by overlaying switchable marks on an untouched base that children inherit"
+},
+{
+"name": "epiphany-log",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Applies several viewpoints to a subject and logs each time a viewpoint flips the plain verdict, with before an"
+},
+{
+"name": "epistasis-scan",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "finds which switches or parameters only work in combination, estimating every main effect and pairwise interac"
+},
+{
+"name": "equivalence-probe",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Before writing a test to kill a planted bug, probe whether the plant can change behaviour at all - load the or"
+},
+{
+"name": "erase-the-center",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Finds the most central keyword of a text and removes it to show what the text rests on."
+},
+{
+"name": "erosion",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "detects a slow steady drift buried in noise with a rank-based trend test"
+},
+{
+"name": "error-threshold",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "",
+"why": "Computes the copying-error rate above which a master pattern melts into a cloud of mutants and simulates both "
+},
+{
+"name": "escape-proof",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "catches commands whose backslashes or paths will be mangled in transit and suggests the safe route"
+},
+{
+"name": "escape-velocity",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "Measures how small a change in inputs would have flipped a rule's decision, in units of each input's typical m"
+},
+{
+"name": "event-scheduler",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "runs queued events in time and priority order on a simulated clock with cancel and repeat"
+},
+{
+"name": "event-stacking",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"WEIGH"
+],
+"flags": "C",
+"why": "Aligns a series on every time an event fired and averages the windows before and after to reveal a faint commo"
+},
+{
+"name": "event-time",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "resamples a series by amount of activity instead of clock time, making a new bar each time cumulative change c"
+},
+{
+"name": "evidence-only",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Deletes every sentence that carries no number, source or measurement and shows the surviving skeleton and the "
+},
+{
+"name": "evolution-arena",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "P",
+"why": "runs generations of candidates through competition, elimination, blending and mutation to improve parameter se"
+},
+{
+"name": "evt-tail",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Measures how fat the extreme tail of losses really is and estimates extreme-event magnitudes at rare probabili"
+},
+{
+"name": "ewma-vol",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "computes a recency-weighted volatility using only past data, with a lagged copy safe for sizing without look-a"
+},
+{
+"name": "exaptation-finder",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Indexes every public function across a tool library by signature and docstring so existing parts can be repurp"
+},
+{
+"name": "exchange-places",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "swaps attribute values between ranked items one at a time to see which attributes decide the order"
+},
+{
+"name": "expert-eye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Flags hand-waves a sharp expert reviewer would challenge, such as hedges and unquantified comparisons, and wri"
+},
+{
+"name": "extractor-coverage",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "Find the lines a regex or line-pattern extractor silently skipped in a human document - every line containing "
+},
+{
+"name": "fake-secret-sentinels",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "writes leak tests using long distinctive fake secrets so absence checks cannot pass or fail by chance, and lin"
+},
+{
+"name": "falsifier-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Writes for each claim the concrete observation that would refute it and flags claims nothing could refute."
+},
+{
+"name": "fascination-forge",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "turns a hunch into a detector that must catch a planted effect, stay quiet on nothing, then survive a gauntlet"
+},
+{
+"name": "fast-path-proof",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Proves that a shortcut giving quick answers matches the slow full computation, including when its stored data "
+},
+{
+"name": "fdr-control",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "corrects for testing many hypotheses at once by controlling the fraction of false discoveries"
+},
+{
+"name": "feed-harvest",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Pulls from a data feed politely and resiliently, rate-limited, retrying only real transients, replayable offli"
+},
+{
+"name": "feed-poller-add",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "gives a step-by-step recipe for adding a new data poller that obeys the server's refresh hints"
+},
+{
+"name": "feed-revision-rate",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Measures how often a data source later changes values it already published, by the age of the value."
+},
+{
+"name": "fermi-estimate",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "estimates a total as a product of uncertain low-high factors, propagating ranges and showing which factor domi"
+},
+{
+"name": "ferryman",
+"source": "custom",
+"tool": false,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "CP",
+"why": "Ferryman - CODE type 13 of 16. Its work - make code work on another OS, platform, language or environment."
+},
+{
+"name": "fewer-permission-prompts",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "Scan transcripts for common read-only Bash and MCP calls and add a prioritised allowlist to .claude/settings.j"
+},
+{
+"name": "fft-spectrum",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Splits a signal into its component frequencies and reports the strongest cycles and their periods."
+},
+{
+"name": "figure-eight",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "alternates between two views of the same material repeatedly until nothing new is added"
+},
+{
+"name": "figure-ground",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Splits sentences into subject and background and counts which entities are always foreground and which only ev"
+},
+{
+"name": "filter-sensitivity",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "P",
+"why": "reruns one verdict across a grid of inclusion thresholds and labels it fragile if significance depends on the "
+},
+{
+"name": "finder-tries-counter",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Counts every configuration a search evaluated across all result files and deflates the reported best against t"
+},
+{
+"name": "finish-everything",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "P",
+"why": "lists every request made, demands evidence each is done, and keeps working while any is open"
+},
+{
+"name": "first-person-rewrite",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Rewrites passive and ownerless claims into first person so the actor is visible, and counts claims nobody owns"
+},
+{
+"name": "fisheye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"WEIGH"
+],
+"flags": "",
+"why": "views a series through a lens that magnifies recent points and compresses old ones, comparing it to the flat v"
+},
+{
+"name": "fission",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Splits one workload into two balanced, independently viable halves and says honestly when it cannot be split."
+},
+{
+"name": "fixation-point",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "finds the term a text keeps returning to and compares it with its stated topic"
+},
+{
+"name": "flash-forward",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Extends trends to a future horizon and flags the first step where the projection becomes absurd."
+},
+{
+"name": "flatland",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "collapses a table into group averages and compares correlations before and after to show patterns that appear,"
+},
+{
+"name": "flux-balance",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Verifies that flow into each internal node equals flow out and locates the nodes that leak or gain."
+},
+{
+"name": "fog-of-war",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "marks which parts of a record are freshly observed versus stale or never seen"
+},
+{
+"name": "folklore-event-test",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Compares outcomes at the times a folk rule says something happens against matched random times with a permutat"
+},
+{
+"name": "foreign-advice-triage",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [],
+"flags": "C",
+"why": "Sort another AI's pasted advice (a Gemini or ChatGPT toolkit, a \"pip install these\", a table of free data sour"
+},
+{
+"name": "foreshortening",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "measures how recency inflates the apparent importance of near items versus the full history"
+},
+{
+"name": "forgery-plan",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Lists every cheap way a faker could produce the same evidence with no real effect behind it and marks which ar"
+},
+{
+"name": "forget-the-name",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "replaces names with placeholders and separates judgments that keep their evidence from those resting on who sa"
+},
+{
+"name": "fork-audit",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "After a run, compares what was pre-declared with what was executed and lists every change in data, filters, me"
+},
+{
+"name": "forward-pipeline",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "runs an honest forward test end to end from frozen spec through unbackdated logging, scoring and sequential st"
+},
+{
+"name": "forward-score",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "Registers a frozen prediction rule with a hash, logs forecasts only forward in time, and scores them out-of-sa"
+},
+{
+"name": "founder-effect",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "recomputes a statistic after dropping the earliest data to see whether the conclusion hangs on the start"
+},
+{
+"name": "frac-diff",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Differences a series by a fractional amount to find the smallest amount that makes it stationary while keeping"
+},
+{
+"name": "framing-detector",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "counts gain versus loss wording per sentence and rewrites each in the opposite frame with percentages compleme"
+},
+{
+"name": "free-association",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Chains associations from key terms through a word co-occurrence map built from past writing and lists where ea"
+},
+{
+"name": "freeze-frame",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "shows a dated table as it was known at one moment, hiding everything stamped later"
+},
+{
+"name": "fugue-verifier",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Runs two independent checks of one claim and compares every shared number within tolerance, reporting agreemen"
+},
+{
+"name": "funhouse-mirror",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "scales each weight of a scoring rule up and down and lists which conclusions survive each distortion"
+},
+{
+"name": "future-self",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Lists a plan's irreversible steps and deferred costs and phrases them as regrets next week and next year."
+},
+{
+"name": "garch-vol",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "fits a model where calm and turbulent spells cluster and forecasts how fast turbulence fades"
+},
+{
+"name": "gate-registry",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Counts a check as armed only after recorded proof it passes clean input and fails a planted fault, invalidated"
+},
+{
+"name": "gated-divergence",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "computes price gaps between two markets only for pairs confirmed as matches, with time alignment, fees, stalen"
+},
+{
+"name": "generator-funnel",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Counts at which filter stage each generated candidate first died, showing where the candidates are lost."
+},
+{
+"name": "genre-shift",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "P",
+"why": "rewrites a note into a template of another form and lists the empty slots and leftover sentences"
+},
+{
+"name": "gestalt",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Groups items or points by closeness, similarity and continuity and reports the wholes that emerge under each g"
+},
+{
+"name": "glottochron",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "dates when two copies of a text split from their shared-line share and a per-day retention rate"
+},
+{
+"name": "golden-rule",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Swaps actor and receiver in every action sentence and flags actions you would reject if done to you."
+},
+{
+"name": "gradable-acceptance",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "checks every acceptance line in a plan is decidable by a script rather than a vague judgment"
+},
+{
+"name": "graft",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Attaches a new unproven capability to a proven base's guards so its outputs are checked at the join and cannot"
+},
+{
+"name": "granularity-switch",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "regroups step changes into blocks of different sizes and tests whether conclusions hold across grains"
+},
+{
+"name": "gravity-cluster",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Groups items by mutual pull of weight over squared distance, binding strongly attracted ones and surfacing lon"
+},
+{
+"name": "gray-goo-guard",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "scans code for anything that copies or launches itself and caps its replication with a kill switch"
+},
+{
+"name": "guard-respect",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "when an action is blocked, finds the honest allowed equivalent and detects a retry that merely disguises the b"
+},
+{
+"name": "gut-check",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Scores each sentence's emotional charge against its factual markers and sorts text into feeling, fact, mixed a"
+},
+{
+"name": "hac-forward",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "scores a forward record by its continuous returns with a trend-robust test statistic and an honest p-value"
+},
+{
+"name": "hac-regression",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Fits linear relationships with standard errors corrected for overlapping, persistent and clustered data so sig"
+},
+{
+"name": "half-life",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "weights things by age using exponential decay and computes what remains or when a value falls to a floor"
+},
+{
+"name": "handback-rescue",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "Recovers a helper's final report from the raw session transcript when the expected report file was never writt"
+},
+{
+"name": "handicap-test",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "scores the evidence behind each claim by how costly it would be to fake"
+},
+{
+"name": "handoff-pack",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "Writes a self-contained briefing so another worker can continue immediately, covering location, limits, rules,"
+},
+{
+"name": "hapax-commands",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "treats typed shell commands as a corpus of shapes and counts how many occur once, with word-frequency slope an"
+},
+{
+"name": "harvest-ceilings",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Pulls from a paginated web data service robustly by decoding text correctly, measuring the real page cap and s"
+},
+{
+"name": "hawkes",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "models bursty event streams where each event raises the chance of more, fitting the excitement and decay"
+},
+{
+"name": "hdr-view",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Compresses a wide range of values with a robust tone scale so small and large both show detail and lists what "
+},
+{
+"name": "heaps-saturation",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "tells whether a stream of findings is still yielding new kinds, estimating how many kinds exist and chance the"
+},
+{
+"name": "heartbeat-ledger",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Compares a scheduled job's run times to its declared time grid and reports on-time, late and every missing slo"
+},
+{
+"name": "heat-shimmer",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "adds tiny noise to a series many times and lists which features wobble as unstable"
+},
+{
+"name": "heredoc-promoter",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Finds repeated snippets typed across sessions by comparing structure, clusters them and shows each cluster to "
+},
+{
+"name": "heritability",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "C",
+"why": "splits variation in results into configuration, environment, interaction and noise with a two-way variance ana"
+},
+{
+"name": "historian-eye",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "Dates every claim in a text from its years and date words and flags undated or stale claims."
+},
+{
+"name": "hl9-rules",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "P",
+"why": "lints a report against fifteen mechanical rules and prints every rule's status so none is skipped silently"
+},
+{
+"name": "hmm-regimes",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Infers hidden states such as calm versus turbulent from a series using a hidden Markov model with sticky switc"
+},
+{
+"name": "homeostasis",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "AUDIENCE",
+"stages": [],
+"flags": "A",
+"why": "holds a target value against disturbance with a feedback controller whose integral term erases steady offset"
+},
+{
+"name": "hook-preflight",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "Checks an automatic guard script's configuration before it goes live, then runs it on harmless and violating e"
+},
+{
+"name": "horizon-line",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER"
+],
+"flags": "",
+"why": "separates plan steps that fall within the next decision horizon from those beyond it by parsing time words"
+},
+{
+"name": "horizontal-transfer",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "Lifts one self-contained function from one module into an unrelated one only after confirming the host provide"
+},
+{
+"name": "hostile-caller-pass",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "reads an interface the way a cheating caller would, looking for known attack patterns like substring id matche"
+},
+{
+"name": "hot-hand-runs",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Tests whether hits and misses come independently or in streaks by counting runs against their exact expected m"
+},
+{
+"name": "hr-diagram",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "plots items on two properties, fits their normal band and flags those far above or below it"
+},
+{
+"name": "hurst",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "Estimates whether a series tends to continue, reverse or wander randomly by measuring how its range grows with"
+},
+{
+"name": "hyperloglog",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "estimates how many distinct items a huge stream contains using a few kilobytes, with duplicates never inflatin"
+},
+{
+"name": "hysteresis",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Latches on above a high threshold and off below a lower one so a noisy value near a boundary cannot flip-flop."
+},
+{
+"name": "ic-decay",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "measures how well a signal ranks later outcomes at each lag and reads its peak and half-life"
+},
+{
+"name": "immune-memory",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Learns a normal range, flags outliers as foreign, and remembers seen outliers so repeats are recognized rather"
+},
+{
+"name": "incubation-card",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "parks a stuck problem as a dated, hashed card with fresh-eyes questions built from its own open points for lat"
+},
+{
+"name": "indicator-parity",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Aligns a re-implemented calculation with a reference export bar by bar and issues a certificate of maximum dif"
+},
+{
+"name": "inflate",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "expands each because-step into its reason, conclusion and the unstated bridging premise"
+},
+{
+"name": "influence-lens",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Finds the few observations a result rests on by recomputing the statistic with each removed and measuring leve"
+},
+{
+"name": "infrared",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "ranks items by recency-weighted activity heat and shows where heat and raw frequency disagree"
+},
+{
+"name": "init",
+"source": "built-in",
+"tool": false,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Create or refresh the project's CLAUDE.md from the codebase"
+},
+{
+"name": "inner-child",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "P",
+"why": "Reframes a plan or checklist as a game with rules, points, a win condition and a lose condition."
+},
+{
+"name": "inner-critic",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "writes the sharpest question aimed at each claim's weakest spot"
+},
+{
+"name": "inside-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Builds a bottom-up time estimate by summing step estimates with their uncertainty and naming the steps driving"
+},
+{
+"name": "intact",
+"source": "custom",
+"tool": false,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [
+"CONDUCT"
+],
+"flags": "CP",
+"why": "Intact - CODE type 6 of 16. Its work - get outside data in correctly - APIs, downloads, feeds, parsers, harves"
+},
+{
+"name": "interval-merge",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "C",
+"why": "Merges overlapping ranges, intersects range lists, and finds peak overlap, gaps and covered length."
+},
+{
+"name": "intrusive-thought",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "finds phrases recurring across the most separate sections and when each first and last appeared"
+},
+{
+"name": "isotonic-calibration",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Maps raw scores to honest outcome rates using a monotone step function fitted to past results and reports impr"
+},
+{
+"name": "iteration-finder",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "P",
+"why": "groups drafts into document families, reads each version from name or heading, and flags where newest by numbe"
+},
+{
+"name": "johari-sort",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "Sorts claims by stated confidence versus verified evidence to expose blind spots where confidence outruns proo"
+},
+{
+"name": "jury-of-twelve",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "has twelve fixed-weight reviewers vote on each claim from its evidence features and flags hung votes"
+},
+{
+"name": "juvenile-form",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Steps back through history to find the oldest version that still passes today's checks."
+},
+{
+"name": "k-means",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "partitions points into a chosen number of clusters around centroids and scans to pick the cluster count"
+},
+{
+"name": "kalman-filter",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Estimates a hidden value from noisy readings by blending each new reading according to how uncertain the estim"
+},
+{
+"name": "keelwright",
+"source": "custom",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "CP",
+"why": "Keelwright - CODE type 1 of 16. Its work - strategic, long-lived code that many things will stand on - core li"
+},
+{
+"name": "keep-going-latency",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "timestamps each nudge to continue, measures the idle gap before it and classifies why work stopped"
+},
+{
+"name": "kelly-sizing",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Computes the growth-optimal bet size from odds and win chance, zero if no edge, and shows why oversizing ruins"
+},
+{
+"name": "key-hit-triage",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "C",
+"why": "decides for each key-shaped string in files whether it is a real secret or a fixture, without ever printing it"
+},
+{
+"name": "keybindings-help",
+"source": "built-in",
+"tool": false,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Customise keyboard shortcuts, rebind keys, chord bindings, ~/.claude/keybindings.json"
+},
+{
+"name": "keys-in-process",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Loads secret credentials from the system's stored settings into one process only, without ever printing or typ"
+},
+{
+"name": "keystone-find",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "finds the nodes whose removal splits a network into disconnected pieces"
+},
+{
+"name": "kin-selection",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Ranks code modules for improvement by how many others depend on them and share content, weighing benefit again"
+},
+{
+"name": "kingdom-sweep",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "P",
+"why": "mines a concept for ideas by asking structured questions across every domain from living things to stars and s"
+},
+{
+"name": "knuth-plass-split",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Cuts a long text file into reader-sized chunks by dynamic programming over break penalties, minimising total d"
+},
+{
+"name": "kruskal-count",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "",
+"why": "follows a one-next-item map to find the cycles every walk falls into"
+},
+{
+"name": "label-blind",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "Drops item names, clusters on numeric attributes alone, and scores how well the given labels agree with the cl"
+},
+{
+"name": "lace-cycle",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "runs a repeating build cycle that turns records and requests into one proven, connected, tested piece of work "
+},
+{
+"name": "lag-audit",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Measures how many steps a smoothed signal runs behind real events and whether that delay is worth the smoothin"
+},
+{
+"name": "lagrange-points",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "finds the resting points of a small dynamical system and classifies whether each is stable"
+},
+{
+"name": "land-a-change",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "CP",
+"why": "A fixed ritual that tests, lints, checks, commits, pushes and updates pointers so a change lands cleanly and r"
+},
+{
+"name": "landing-inbox",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"VERIFY"
+],
+"flags": "C",
+"why": "turns many landing requests into one ordered queue, showing the newest head per branch and its current state a"
+},
+{
+"name": "lane-resurrection",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Rechecks which ruled-out ideas have grown stale because data, tests or known errors changed since the verdict,"
+},
+{
+"name": "last-one-standing",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "eliminates items round by round on their weakest criterion and records the survival order"
+},
+{
+"name": "legacy-view",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Lists what an author leaves behind after leaving, such as artifacts, docs and debts like hard-coded paths and "
+},
+{
+"name": "leitner-recheck",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "re-verifies standing claims on a spaced schedule, moving passes to longer gaps and failures back to tomorrow"
+},
+{
+"name": "lens-carousel",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Runs a fixed cycle of sibling viewpoints on one subject and diffs their findings, showing unique findings and "
+},
+{
+"name": "lens-coverage",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "counts which viewpoints a review used, groups them and names the viewpoint families never tried"
+},
+{
+"name": "lens-flare",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Scores each sentence for glare from superlatives and outsized numbers and finds the dazzling element and the c"
+},
+{
+"name": "levy-flight",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "searches with mostly short steps and rare long jumps to cover more ground and escape local traps"
+},
+{
+"name": "library-vitals",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reports a skill collection's overall health in one call: counts, failures, routing accuracy, births and deaths"
+},
+{
+"name": "life-stage",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "classifies an idea as egg, larva, pupa or adult from counted maturity markers and lists what is missing"
+},
+{
+"name": "light-cone",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Proves a value only used information available by its time by rewriting the future and requiring earlier outpu"
+},
+{
+"name": "liminal-view",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "treats in-between items such as half-done or blocked as their own category and counts them with oldest age"
+},
+{
+"name": "lindy",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Estimates how much longer a non-perishable thing will last from how long it has already survived."
+},
+{
+"name": "lineage-ledger",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "keeps an append-only birth record of each item's parents, the operation that made it and its trigger"
+},
+{
+"name": "linkage-map",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Mines history for files that change together and reports co-change counts, conditional odds and clusters of st"
+},
+{
+"name": "list-position-bias",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "tests whether supposedly free choices were really decided by their position in the list shown"
+},
+{
+"name": "literal-execution",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reads a request as a contract and checks it was done with the exact verb, object, order and quantity asked."
+},
+{
+"name": "live-only-edge",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "catches bugs that only show against real-world conditions using thin adapters, fake-clock tests and one short "
+},
+{
+"name": "live-root-pollution-guard",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Snapshots live records before and after a test or script and fails on any change, running scripts against a fr"
+},
+{
+"name": "living-prompt",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "turns a request into an editable versioned file, runs it several ways at once, lets each run rewrite it and br"
+},
+{
+"name": "local-contrast",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Flags points that stand out from their local neighborhood using a sliding window, catching anomalies a global "
+},
+{
+"name": "lock-preflight",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [],
+"flags": "CP",
+"why": "Before any action that cannot be undone - locking a CONFIRM card, pushing a pre-registration, appending to a c"
+},
+{
+"name": "log-lens",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "tests on a log scale whether changes are additive or multiplicative"
+},
+{
+"name": "logistic-growth",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Models growth that levels off at a ceiling, estimates the ceiling from a few points, and says which phase a va"
+},
+{
+"name": "long-check-economy",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "Never pay for a long check twice - before a 20-to-75-minute project check, run its cheap gates first (ruff, my"
+},
+{
+"name": "long-exposure",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "accumulates a series or ranking over a whole window to show where it dwelt, how far it traveled and net travel"
+},
+{
+"name": "long-job",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Starts, watches and distinguishes a slow job from a stuck one using CPU-time movement, and predicts finish tim"
+},
+{
+"name": "long-now",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "compounds a tiny per-step rate over many steps to show where it becomes a doubling, halving or near-certainty"
+},
+{
+"name": "loomwright",
+"source": "custom",
+"tool": false,
+"score": 7,
+"verdict": "PROTOCOL",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"WEIGH"
+],
+"flags": "CP",
+"why": "Loomwright - CODE type 16 of 16. Its work - skills, prompts and the agent harness - code that shapes how Claud"
+},
+{
+"name": "loop",
+"source": "built-in",
+"tool": false,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Run a prompt or slash command on a recurring interval, or let the model self-pace; for polling, recurring chec"
+},
+{
+"name": "lot-acceptance",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "Computes how many items to spot-check so a batch with some bad ones is caught at set confidence, then bounds t"
+},
+{
+"name": "lru-cache",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "keeps a bounded store that evicts the least recently used entry with optional expiry and hit statistics"
+},
+{
+"name": "lsystem-grow-structure",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "Grows a folder-scaffold plan by repeatedly applying rewrite rules to a tiny starting string."
+},
+{
+"name": "lysogen-guard",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "plants dormant checks beside a pipeline that stay quiet until their trigger appears then go red"
+},
+{
+"name": "machine-eye",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Reads text as a parser would, counting tokens, sentence-split disagreements and ambiguous references taken lit"
+},
+{
+"name": "macro-lens",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "profiles one item on every numeric attribute as a percentile of the population and flags where it is extreme"
+},
+{
+"name": "magicians-force",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "Audits whether a supposedly random selection is really free or secretly steered by testing it under many seeds"
+},
+{
+"name": "mailbox-post",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "posts a note to a shared channel only after checking its header fields and that it contains no secret"
+},
+{
+"name": "maintainer-eye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Scores each function from a future maintainer's seat using magic numbers, length, nesting and hardcoded paths."
+},
+{
+"name": "map-generalize",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "simplifies a curve by keeping only vertices that deviate beyond a tolerance and reports the major swing legs"
+},
+{
+"name": "map-vs-territory",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Compares numbers that comments and docstrings claim with what the code actually measures and lists drifted cla"
+},
+{
+"name": "marginal-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "switches from levels to step differences and lists where the two views disagree"
+},
+{
+"name": "mark-recapture",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "C",
+"why": "Estimates how many items exist that no searcher found from the overlap between independent searchers' lists."
+},
+{
+"name": "market-impact",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "prices a trade's true cost from spread, fees and size-based impact, nets it against edge, and solves for the c"
+},
+{
+"name": "markov-chain",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Fits state-to-state transition probabilities to a sequence and derives steady state, multi-step odds and expec"
+},
+{
+"name": "marvey",
+"source": "custom",
+"tool": false,
+"score": 2,
+"verdict": "CONTEXT",
+"stages": [],
+"flags": "CP",
+"why": "Marvey - CODE type 12 of 16. Its work - read, understand or audit code without changing it."
+},
+{
+"name": "matched-filter",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "C",
+"why": "slides a known template along a noisy signal and reports where it fits best and whether it beats the threshold"
+},
+{
+"name": "mate-choice-ranker",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "Ranks candidates by the hardest test each passes in an ordered ladder of tests, stopping each at first failure"
+},
+{
+"name": "matrix-lite",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "does small dense linear algebra in plain code including inversion, solving, factorization and eigen decomposit"
+},
+{
+"name": "max-inbox",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "Harvests every item waiting on one person from ledgers, plans and mailboxes, drops answered ones, merges dupli"
+},
+{
+"name": "max-lexicon",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "learns a person's own vocabulary and maps their special words to precise meanings with examples"
+},
+{
+"name": "mda-importance",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "ranks input features by how much out-of-sample accuracy drops when each is shuffled, with probe features for c"
+},
+{
+"name": "meaning-drift",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Applies small word mutations one at a time and tracks wording drift against actual meaning flips from negation"
+},
+{
+"name": "means-ends-swap",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "links plan steps by shared nouns then flips means and ends to find steps serving nothing or unmotivated"
+},
+{
+"name": "measure-first",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Measures where time or data actually is before optimizing, and looks for bulk or batch routes before fetching "
+},
+{
+"name": "memory-gate",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "holds a heavy job until free memory suffices, then fires it automatically and passes its exit code"
+},
+{
+"name": "memory-prune",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "CP",
+"why": "Reviews a memory folder and index to list what should be forgotten, with a reason per item, such as dead links"
+},
+{
+"name": "merge-cloud-branch",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "C",
+"why": "evaluates work produced elsewhere and either lands it or hands it back with reasons"
+},
+{
+"name": "merkle-tree",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "Builds a hash tree over data blocks to get one fingerprint, prove a block's membership cheaply and find which "
+},
+{
+"name": "metamorphic-test",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "A",
+"why": "tests a function with no known right answer by transforming the input and checking how the output must relate"
+},
+{
+"name": "metamorphose",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "Moves an artifact through ordered lifecycle stages keeping its identity, refusing skipped or reversed steps."
+},
+{
+"name": "metaphor-questions",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "asks a codebase biological-style questions and answers each with a count or measurement"
+},
+{
+"name": "metaphor-to-algorithm",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Reduces a metaphor-named idea to the plain algorithm it stands for and checks whether the library already has "
+},
+{
+"name": "microscope",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "expands the single densest sentence or most extreme point into its parts, numbers, qualifiers and causal links"
+},
+{
+"name": "mimicry-trust-guard",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "CP",
+"why": "Scans a peer's message for sentences that borrow authority, such as a named approval or a decision id, and dem"
+},
+{
+"name": "minhash",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "P",
+"why": "estimates set overlap from small signatures and finds near-duplicate pairs without comparing every pair"
+},
+{
+"name": "minimal-genome",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "Computes the smallest set of tools that still serves every stated need using a greedy set-cover."
+},
+{
+"name": "minimax-regret",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "chooses among actions when the future scenario is unknown by comparing regret, worst-case and expected rules s"
+},
+{
+"name": "mirror-image",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Negates each claim in a text and flags claims whose opposite the text gives no evidence against."
+},
+{
+"name": "mise-en-place",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "CP",
+"why": "runs a script under an audit hook and lists every resource it reached versus what was declared"
+},
+{
+"name": "model-confidence-set",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Returns the set of models not significantly worse than the best, with p-values, using a block bootstrap on a l"
+},
+{
+"name": "module-rent",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "P",
+"why": "charges each check or guard rent in catches over use periods and labels it paying, expiring, or evict-worthy"
+},
+{
+"name": "mohs-scratch",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Orders tests by hardness from which planted bugs each catches, flagging dead tests that kill nothing and tests"
+},
+{
+"name": "moire",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "finds the slow hidden beat produced by overlaying two near-periodic cycles"
+},
+{
+"name": "momentum",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "Saves and restores a train of thought across restarts using a thread file and a packet cut from the transcript"
+},
+{
+"name": "monte-carlo-paths",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "resamples a return history into thousands of possible paths and reports spread of end wealth, drawdown, ruin a"
+},
+{
+"name": "mood-lens",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"WEIGH"
+],
+"flags": "",
+"why": "Rereads each claim under optimistic and pessimistic priors and lists conclusions whose verdict flips with the "
+},
+{
+"name": "mullers-ratchet",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "simulates lineages that irreversibly accumulate defects without recombination and shows mixing repairs them"
+},
+{
+"name": "mutation-audit",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "plants small bugs in a tool in memory and reruns its own tests to report which mutants survive and where tests"
+},
+{
+"name": "mutation-forge",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Evolves a configuration by mutation and selection, keeping a child only if fitter, with a guard against overfi"
+},
+{
+"name": "mx-atlas-row",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "keeps an append-only atlas of concepts where each row is bound to a task and a check, refusing duplicates"
+},
+{
+"name": "negative-capability",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"WEIGH"
+],
+"flags": "",
+"why": "Holds two contradictory hypotheses open and lists the statistics and extra data that would separate them."
+},
+{
+"name": "negative-space",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "diffs a text against a domain checklist and lists the items it never mentions"
+},
+{
+"name": "negotiation-table",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Extracts each party's position, interest and fallback from text and computes the zone of agreement when numeri"
+},
+{
+"name": "nelder-mead",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "finds the lowest point of a function with no gradient by reshaping a simplex of trial points"
+},
+{
+"name": "night-shift-tripwire",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "C",
+"why": "Counts failed actions during unattended runs and, when errors cluster, pauses once and presents a triage table"
+},
+{
+"name": "night-vision",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "stabilizes faint small-sample rates by shrinking them toward a pooled rate and shows how ranks move"
+},
+{
+"name": "nightly-catchup-eta",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Fits seconds per item from past runs and multiplies by the remaining backlog to project when a nightly job wil"
+},
+{
+"name": "nightwatch",
+"source": "custom",
+"tool": false,
+"score": 2,
+"verdict": "CONTEXT",
+"stages": [],
+"flags": "CP",
+"why": "Nightwatch - CODE type 15 of 16. Its work - unattended code - schedulers, long jobs, pollers, restarts, monito"
+},
+{
+"name": "noise-pick-force",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "tests whether a selection procedure favours certain options even on pure noise"
+},
+{
+"name": "novelty-meter",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "C",
+"why": "Measures whether a generator has run dry by scoring each new candidate's similarity to all earlier ones and tr"
+},
+{
+"name": "novice-operator",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "P",
+"why": "checks whether a step list can be followed literally by someone with no context, flagging vague verbs and dang"
+},
+{
+"name": "null-calibration-certificate",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "Gives a test method a stored certificate of its false-positive rate on no-effect data, keyed to its code hash "
+},
+{
+"name": "numbers-pass",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "P",
+"why": "Checks that every number in a report appears in the output or receipt it supposedly came from."
+},
+{
+"name": "occultation-gaps",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "tells one shared outage hiding many series apart from separate private gaps on a common time grid"
+},
+{
+"name": "omniscient-narrator",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Tabulates which actor knows which item after each step of a plan and flags steps that use knowledge the actor "
+},
+{
+"name": "omori-aftershock",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "fits a decaying aftershock rate law to the stream of errors following an incident"
+},
+{
+"name": "one-ahead-claims",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "P",
+"why": "Finds outcome claims written before any evidence for them existed in the same turn by scanning transcripts."
+},
+{
+"name": "open-steps-sweep",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "Never let the user be the one who remembers what is left. Before you list remaining steps, say anything is don"
+},
+{
+"name": "opponent-lawyer",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "finds exploitable ambiguity in a rule or contract and writes the hostile reading for each clause"
+},
+{
+"name": "options-iv",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Prices contracts with a closed-form model, computes sensitivities, and backs out the market's implied uncertai"
+},
+{
+"name": "order-of-magnitude",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "rounds every number to its power of ten and lists distinctions that vanish or survive"
+},
+{
+"name": "oscillatory-stack",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "P",
+"why": "Runs and audits a multi-stage research protocol through a cycle log, checking locks, rejection sets, penalties"
+},
+{
+"name": "osmosis",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "balances a quantity across compartments until concentrations equalize while conserving the total exactly"
+},
+{
+"name": "ouroboros",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "Builds a dependency graph from text, plan or code and finds circular loops and self-referential definitions."
+},
+{
+"name": "outside-in",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "views a module only through its public functions and lists behaviour a caller cannot see or control"
+},
+{
+"name": "outside-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Pulls a case estimate toward its reference-class average according to how well past estimates predicted outcom"
+},
+{
+"name": "outsider-council",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "scores a subject against concern lists from unrelated trades to find what each outsider would find missing"
+},
+{
+"name": "over-the-shoulder",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Reads an output as a stranger with no context and lists undefined acronyms, jargon, dangling references and un"
+},
+{
+"name": "own-writes-guard",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "C",
+"why": "Build test-isolation guards that record only THIS test process's writes at the single write chokepoint (wrap t"
+},
+{
+"name": "pair-trade-vet",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Runs a combined check on two series for a shared long-run link, spread reversion speed and whether reversion e"
+},
+{
+"name": "panorama",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "C",
+"why": "stitches adjacent windows or paragraphs into one wide view and scores the seams where neighbors fail to join"
+},
+{
+"name": "paper-only",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Enforces a hard boundary that code never places real orders or exposes secrets, with going live a separate exp"
+},
+{
+"name": "parallax",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "estimates a hidden object's position from two viewpoints a known distance apart"
+},
+{
+"name": "pareidolia-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Counts apparent patterns in a series and in shuffled copies to give each detector's false-pattern rate."
+},
+{
+"name": "pass-anatomy",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "P",
+"why": "gives each apparent success the same ablations as matched no-effect runs and measures what share of fake succe"
+},
+{
+"name": "past-self",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Compares a current statement with an older one on the same subject and measures changes of stance, dropped top"
+},
+{
+"name": "paste-receipt",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "reports first what arrived in a paste: size, first and last line, short hash, and any sign of truncation"
+},
+{
+"name": "pbo-overfit",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Estimates the chance the best-performing option in a past test lands below median on fresh data by resampling "
+},
+{
+"name": "peacock-tail",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "audits whether each skill's claims about functions, counts and capabilities match what its code actually offer"
+},
+{
+"name": "peer-handoff",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "Procedure for working alongside another session on the same repository without overwriting each other's work."
+},
+{
+"name": "peer-verify",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "re-derives another worker's numbers and green claims from commands before acting on them"
+},
+{
+"name": "pen-run",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "CP",
+"why": "Runs one command only while holding an exclusive write lock, releasing it on every exit path and printing a re"
+},
+{
+"name": "per-capita",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "divides each column by every other as a denominator and reports how rankings and the leader change"
+},
+{
+"name": "peripheral-vision",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Lists what sits at the margins of a text, such as parentheticals, footnotes and last lines, that a center-firs"
+},
+{
+"name": "periscope",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "finds each blocker in a text and ranks the cheapest probe that would see past it"
+},
+{
+"name": "petrie-seriation",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"VERIFY"
+],
+"flags": "C",
+"why": "Orders undated versions by shared-content similarity so the most likely sequence emerges."
+},
+{
+"name": "phase-fold",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "folds a series on a candidate period and overlays cycles to get the average cycle shape and variance explained"
+},
+{
+"name": "phase-lock",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Measures whether two oscillating series keep a constant timing relationship, near one when locked and near zer"
+},
+{
+"name": "phonotactic-check",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "tests whether a new name sounds like the vocabulary it joins using a letter-pair model"
+},
+{
+"name": "physarum",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "designs a network by growing flow-carrying links and letting unused ones wither, as slime mold does"
+},
+{
+"name": "pinhole",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "C",
+"why": "Peeks through many tiny random windows of a subject and measures how stable the impression is across peeks."
+},
+{
+"name": "plain-terms",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "CP",
+"why": "rewrites text so each insider term gets a short plain gloss or is replaced"
+},
+{
+"name": "plant-ledger",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "Keeps planted-fault specs as a durable manifest and sweeps each in a temp copy of the repo to see which the te"
+},
+{
+"name": "plant-the-bug",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "plants bugs one at a time in code to prove the tests can actually go red"
+},
+{
+"name": "playbook-from-results",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Turns research findings into a ranked, fully specified list of actions with evidence level, data source and co"
+},
+{
+"name": "plugin-authoring",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "Make a mod: a change to Claude's own interface or behaviour, a panel, status line, toast, slash command or hoo"
+},
+{
+"name": "polarity-flip",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "flips every evaluative word to its antonym and reports the valence balance before and after"
+},
+{
+"name": "pollinator-routing",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"CONSIDER"
+],
+"flags": "",
+"why": "Picks which two items to cross next by complementarity, favoring pairs with different jobs but shared neighbor"
+},
+{
+"name": "polyploid",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "runs a computation in several redundant copies and combines them by median or majority so one wrong copy canno"
+},
+{
+"name": "position-sizer",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Combines volatility target, edge and tail risk into one recommended size from a return history."
+},
+{
+"name": "pov-core",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "supplies the shared loader, helpers, result record and probe corpus that a family of viewpoint tools all use"
+},
+{
+"name": "powers-of-ten",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Re-expresses each quantity at several time scales and marks where it crosses from negligible to material."
+},
+{
+"name": "pre-register",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "freezes a hypothesis, pass bars and scoring code in the permanent record before any result exists"
+},
+{
+"name": "precision-domain",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "Finds the magnitude at which floating-point arithmetic stops matching exact integer math for an operation."
+},
+{
+"name": "precommit-bundle",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "CP",
+"why": "runs one fast gate over staged files only, checking for conflict markers, missing test registrations, lint and"
+},
+{
+"name": "precursor-scan",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "Starts from the biggest outcomes and looks back to see which signals fired more often beforehand, after removi"
+},
+{
+"name": "predict-then-run",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "writes down expected result, confidence and timing before running a check, then compares"
+},
+{
+"name": "prereg-everywhere",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "P",
+"why": "Puts a gate in front of every scoring run that refuses to start unless a prior registered plan exists."
+},
+{
+"name": "pressure-marker",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "finds urgency words, exclamation runs and capitals per sentence and shows where pressure falls on a decision"
+},
+{
+"name": "presupposition-scan",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Extracts words that take background claims for granted and states the claim each one assumes."
+},
+{
+"name": "priming-detector",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "measures how far early-mentioned concepts carry into later sentences versus a same-frequency baseline"
+},
+{
+"name": "prion-guard",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Scans for a bad pattern and raises an outbreak alarm only when it has spread across several files."
+},
+{
+"name": "prism",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "splits one aggregate number into the contribution of each component with shares and effective contributor coun"
+},
+{
+"name": "probe-kit",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Probes a module's edge cases from one spec, such as empty, tied, NaN or huge inputs, and prints a table of wha"
+},
+{
+"name": "process-owner-map",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "lists running processes and attributes each to an owner by walking up its parent chain"
+},
+{
+"name": "projection-check",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Finds claims about what others want or believe and marks each as evidenced by a quote or projected by the writ"
+},
+{
+"name": "projection-shift",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "builds the same composite score under several normalizations and measures how much the ranking and leader chan"
+},
+{
+"name": "promise-ledger",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "CP",
+"why": "Lists every commitment made in a transcript and grades each against evidence that it was kept."
+},
+{
+"name": "prompt-genealogy",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "traces a theme through a person's past requests as a dated timeline of mentions"
+},
+{
+"name": "prove-the-read",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "proves a newcomer read all required context in full by logging each chunk's line range, hash and gist, then ch"
+},
+{
+"name": "pruner",
+"source": "custom",
+"tool": false,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "Pruner - CODE type 10 of 16. Its work - remove or simplify without changing behaviour - dead code, duplication"
+},
+{
+"name": "pulsar-timing",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Fits a scheduled job's period from run times and reads the residuals for missed ticks, jumps and drift."
+},
+{
+"name": "question-not-ruling",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "labels each spoken clause as order, question, preference, delegation or fact before recording it as a rule"
+},
+{
+"name": "quiet-window",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "CP",
+"why": "Computes whether a heavy job can run now by modelling when scheduled firings keep the machine busy."
+},
+{
+"name": "quind",
+"source": "custom",
+"tool": false,
+"score": 2,
+"verdict": "CONTEXT",
+"stages": [],
+"flags": "CP",
+"why": "Quind - CODE type 2 of 16. Its work - small, clear code that should be finished fast - a one-off script, a sma"
+},
+{
+"name": "quorum-sense",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "P",
+"why": "triggers an action only when enough independent voices agree, abstaining below the threshold and on empty vote"
+},
+{
+"name": "quota-prompt",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Delivers requests of the form N of each kind exactly, counting each category against its required quantity."
+},
+{
+"name": "raci-view",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "extracts who decides, does, is consulted and informed per step and flags missing or doubled owners"
+},
+{
+"name": "rack-focus",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Re-reads the same sentences focusing on one subject then another and lists which claims stay, drop or appear."
+},
+{
+"name": "random-lens",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "draws viewpoint lenses at random with a seed, runs them on one subject, and keeps the most surprising finding "
+},
+{
+"name": "rank-lens",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "Replaces values by ranks and checks whether each conclusion survives without the raw magnitudes."
+},
+{
+"name": "rank-stats",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "computes tie-aware ranks and correlations, returning nothing where the answer is undefined"
+},
+{
+"name": "rashomon",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Lines up several accounts of one event as slot-value facts and tabulates where the accounts conflict."
+},
+{
+"name": "ratchet",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "allows a value to move only one direction, accepting advances and counting rejected regressions against a high"
+},
+{
+"name": "read-as-brief",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "C",
+"why": "Reads a request as a creative brief, leading with the goal while keeping every hard limit written in it bindin"
+},
+{
+"name": "read-as-code",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "reads a request like a compiler: each clause a statement with exact verbs, numbers and scope, nothing inferred"
+},
+{
+"name": "read-as-human",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reads a message for the purpose behind the words and emotional cues the way a good colleague would."
+},
+{
+"name": "read-as-spec",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "reads a request with explicit constraints binding to the letter, using intent only to fill gaps and stating ev"
+},
+{
+"name": "reading-dial",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Lets the requester choose how literally each prompt is read through four modes from strictly literal to loosel"
+},
+{
+"name": "readonly-open-proof",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "Prove that a \"read-only\" SQLite reader really wrote nothing, sidecar files included - run it against a copy sw"
+},
+{
+"name": "rear-view-mirror",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "judges a series from only its latest N events at several N and finds where the verdict flips"
+},
+{
+"name": "reassort",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "Generates every combination of swapping interchangeable modules between two variants and picks the best by a s"
+},
+{
+"name": "rebalance-bands",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "compares portfolio rebalancing policies such as never, calendar and tolerance bands on turnover, cost and drif"
+},
+{
+"name": "receipt-report",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "CP",
+"why": "Writes a final report answer-first, with a single ledger of done, running, blocked and not-started, every numb"
+},
+{
+"name": "receipt-vault",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "seals the exact inputs a published number used with hashes and copies so it can be verified later"
+},
+{
+"name": "recent-writes",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Lists every file written under a root since a time, skipping caches and personal paths."
+},
+{
+"name": "record-row-append",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "appends one numbered ledger row with the next free number, shape-checked and pen-verified, with a dry run"
+},
+{
+"name": "red-queen",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Coevolves two competing populations, such as strategies and adversarial tests, with a hall of past champions t"
+},
+{
+"name": "redaction",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "blacks out every number and counts which claims collapse versus still stand"
+},
+{
+"name": "refraction",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Computes how a ray bends at a boundary between two media, the critical angle and total internal reflection."
+},
+{
+"name": "regen",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "regrows a whole from a fragment by applying derivation rules until nothing more can be derived and reports unr"
+},
+{
+"name": "regime-split",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "Evaluates results separately within each market state, with per-state statistics, intervals and a permutation "
+},
+{
+"name": "regression-view",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "predicts follow-ups to extreme points by shrinking toward the mean using lag-one correlation and scores it"
+},
+{
+"name": "regulator-eye",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Finds claims that would trip compliance language such as guarantees or unlabelled hypotheticals and rates seve"
+},
+{
+"name": "remove-the-hero",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "extracts cause and effect claims, deletes the most-cited cause, and tests whether outcomes still have another "
+},
+{
+"name": "replay-recorder",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "Records calls to outside services into cassettes and replays them so tests run deterministically offline."
+},
+{
+"name": "report-replay",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "CP",
+"why": "re-runs the commands behind a helper's report to check the claimed counts, files and passes"
+},
+{
+"name": "reproduce-before-rejudge",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Re-judges a saved result with a new method only after first proving the original method still reproduces the s"
+},
+{
+"name": "reproductive-strategy",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "P",
+"why": "decides how to generate candidates (clone, cross, broadcast many, refine few) by simulating each against a mov"
+},
+{
+"name": "research-spine",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"WEIGH"
+],
+"flags": "P",
+"why": "Composes findings into believable ones through a ground-truth store, a broad candidate generator, a precision "
+},
+{
+"name": "reservoir-sample",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "draws a fair random sample of fixed size from a stream of unknown length in one pass"
+},
+{
+"name": "resonance",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Finds the dominant repeating period of a series through autocorrelation and says whether the rhythm is real."
+},
+{
+"name": "restriction-matrix",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "before acting on a request, ranks its possible readings by work needed, burns cheap ones, and builds the most "
+},
+{
+"name": "retire-a-rule",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "Removes or replaces a rule everywhere it lives by listing every reference first and sorting each into delete, "
+},
+{
+"name": "reverse-stress-test",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "starts from a fixed disaster level and resamples many paths to describe those that reach it"
+},
+{
+"name": "reverse-telescope",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Shrinks a worry by sizing one item against several larger wholes it belongs to, as shares and ranks."
+},
+{
+"name": "rewind",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "plays a series backwards and tests whether it rises slowly and falls fast or the reverse, against a shuffle nu"
+},
+{
+"name": "rhythm-sense",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Measures a text's sentence-length cadence, its variation, longest monotone run and alternation rate."
+},
+{
+"name": "riffle-check",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "verifies a merged append-only file keeps every source's lines in order with nothing dropped"
+},
+{
+"name": "riffle-order",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Shuffles a test suite's order repeatedly and classifies each test as stable, victim of another, or polluter."
+},
+{
+"name": "ring-buffer",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "keeps a fixed-size circular window and updates rolling sum, mean, variance, minimum and maximum in constant ti"
+},
+{
+"name": "rising-sequences",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Audits a shuffle routine against a uniform shuffle on position uniformity and other exact facts."
+},
+{
+"name": "risk-parity",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "computes portfolio weights so every asset contributes equal risk, from a covariance matrix"
+},
+{
+"name": "role-rotation",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"WEIGH"
+],
+"flags": "",
+"why": "Cycles each actor through each role in Latin-square rotations and lists pairs that break and irreplaceable act"
+},
+{
+"name": "rootmend",
+"source": "custom",
+"tool": false,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [
+"VERIFY"
+],
+"flags": "CP",
+"why": "Rootmend - CODE type 3 of 16. Its work - make broken behaviour correct - a bug, a crash, a wrong result."
+},
+{
+"name": "rot-alarm-latency",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "estimates how long after a real effect disappears a monitor would raise the alarm, by simulating its death at "
+},
+{
+"name": "route-audit",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Tests a search router against itself by querying each item's own pitch and reporting top-1 and top-3 accuracy "
+},
+{
+"name": "rule-conflict",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "reads a set of standing rules and reports where they collide or reference retired rules"
+},
+{
+"name": "rule-miner",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "CP",
+"why": "Extracts rule-shaped sentences from many conversations, merges repeats, and counts how often each standing rul"
+},
+{
+"name": "rule-text-locator",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "P",
+"why": "Find the rule-like text inside plans and docs - every line with a binding modal (must, shall, required, forbid"
+},
+{
+"name": "rules-binding-audit",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "audits rule files rule by rule for who each binds, what enforces it, whether it can be overridden, and duplica"
+},
+{
+"name": "run",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Launch and drive this project's app to see a change working: run, start, screenshot, confirm a change works in"
+},
+{
+"name": "running-guard",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Before replacing or stopping a scheduled task or service, checks whether it is currently running and refuses u"
+},
+{
+"name": "saccade-scan",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "builds a scanpath by jumping to the points of largest change and dwelling there"
+},
+{
+"name": "safe-bulk-edit",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "Rules ensuring any scripted change affecting many places cannot corrupt code or spread to unrelated files."
+},
+{
+"name": "sandpile",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "models self-organized criticality by adding grains one at a time and watching avalanches of unpredictable size"
+},
+{
+"name": "scar-to-rule",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Turns the record of past mistakes into rules with mechanisms, counting failure classes and finding mistakes fi"
+},
+{
+"name": "schedule",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "Create, update, list, or run scheduled cloud agents (routines) that execute on a cron schedule"
+},
+{
+"name": "scheduled-run-forensics",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "CP",
+"why": "answers did the scheduled job run and if not why, by reading task state, last result and time limits"
+},
+{
+"name": "schema-contract",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "Declares a data contract with types, ranges, allowed values and uniqueness, then enforces it against rows."
+},
+{
+"name": "scope-creep-check",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "CP",
+"why": "compares what was asked with what was done, classifying each action as asked, implied, unasked or forbidden"
+},
+{
+"name": "scorched-earth",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"CONSIDER"
+],
+"flags": "",
+"why": "Assumes everything is gone and ranks rebuild order by how many other things each item unblocks, flagging cycle"
+},
+{
+"name": "scratch-clean",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "deletes only files the session itself created using one scoped command"
+},
+{
+"name": "scratch-landing-audit",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "C",
+"why": "Lists temporary workspace files whose content never reached any permanent repository by comparing content hash"
+},
+{
+"name": "screener-ask",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "A",
+"why": "maps a question about screens, layouts, stock groupings or crypto to the right command and how to read its ver"
+},
+{
+"name": "season-cycle",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Labels each point of a series as growth, peak, decline or trough from smoothed slope and level, with phase dur"
+},
+{
+"name": "seasonality-test",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "tests whether results differ by calendar bucket with an F test and permutation p-values"
+},
+{
+"name": "second-person-mirror",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Rewrites each sentence as a direct instruction to the reader and scores whether someone could act on it."
+},
+{
+"name": "second-source",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "cross-checks a data source against an independent one and names each disagreement pattern like split, bad prin"
+},
+{
+"name": "security-review",
+"source": "built-in",
+"tool": false,
+"score": 0,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Security review of the current changes: injection, secrets, auth, unsafe deserialisation, path traversal"
+},
+{
+"name": "sediment",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Keeps an append-only layered record where depth encodes age and detects gaps in history between layers."
+},
+{
+"name": "seed-crystal-playbook",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Grows one template play into a whole family by every combination of its parameter axes, each with a stable id "
+},
+{
+"name": "self-attacking-referee",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "P",
+"why": "makes any judge measure its own false-alarm rate and power on fake data shaped like the real case before its v"
+},
+{
+"name": "semantic-fingerprint",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Hashes a module symbol by symbol on its meaning, ignoring comments and whitespace, so a cache key changes only"
+},
+{
+"name": "sequel-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "walks past a plan's last step to list second-order consequences and unused products"
+},
+{
+"name": "serial-check-land-queue",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "One queue for \"check projects P1..Pn one at a time, then land each one whose check passed\" on the 4 GB PC - wa"
+},
+{
+"name": "session-inspiration-packet",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "P",
+"why": "Distills a finished session into a few ideas, each tied to the real moment it came from with a lesson and code"
+},
+{
+"name": "session-ledger",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "C",
+"why": "keeps a record of prompts, results and a resume page so a long session survives restarts or a second worker"
+},
+{
+"name": "session-roster",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "AC",
+"why": "Lists running assistant sessions with id, name, folder, last activity status and the exact command to resume e"
+},
+{
+"name": "shadow-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "lists topics a text dismisses and weighs how much the rest still leans on them"
+},
+{
+"name": "shapley-potluck",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Splits a total result fairly among its components by averaging each component's contribution over every on-off"
+},
+{
+"name": "shapley-tests",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "gives each test credit for catching planted bugs by its fair marginal contribution and finds a small covering "
+},
+{
+"name": "share-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Converts columns to percent of total and measures how concentrated the total is among a few items."
+},
+{
+"name": "sharpe-diff",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "tests whether one return-to-risk ratio is really higher than another's on the same dates, using their correlat"
+},
+{
+"name": "shibboleth",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "Verifies another copy holds the same file by challenging it to hash random byte ranges with a fresh nonce, wit"
+},
+{
+"name": "shin-devig",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "turns bookmaker odds or market prices into fair probabilities by removing the built-in margin with an insider "
+},
+{
+"name": "ship-of-theseus",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Tracks what fraction of a file's original lines survive through its history, following renames."
+},
+{
+"name": "shortest-path",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "finds the cheapest route through a weighted network and the nodes along it"
+},
+{
+"name": "signal-fusion",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"WEIGH"
+],
+"flags": "",
+"why": "Crosses two signals into a combined one and keeps it only if it beats both parents."
+},
+{
+"name": "signal-nulls",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "gives a signal an honest significance verdict with autocorrelation-robust statistics, multiplicity bars, cost "
+},
+{
+"name": "signal-vetting",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "Vets candidate predictors against future outcomes with correlation by horizon, an overlap-corrected t-statisti"
+},
+{
+"name": "significance-budget",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "keeps a ledger of how much false-alarm allowance each family of tests has spent"
+},
+{
+"name": "silence-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Finds sources whose activity dropped to zero after being active and gives the chance that such a gap is random"
+},
+{
+"name": "simhash",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "P",
+"why": "fingerprints text so similar texts get fingerprints a few bits apart, with an index to find near matches quick"
+},
+{
+"name": "simplify",
+"source": "built-in",
+"tool": false,
+"score": 1,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Review the changed code for reuse, simplification, efficiency and altitude cleanups, then apply the fixes; qua"
+},
+{
+"name": "skeptic-eye",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "Grades each claim's strength from evidence markers versus hedges and lists the most confident claims with the "
+},
+{
+"name": "skill-compose",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "CP",
+"why": "builds a pipeline of modules by type-checking that every input is produced by an earlier step or source"
+},
+{
+"name": "skill-finder",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "ACP",
+"why": "Matches a need described in plain words against a library and returns the best-matching tools ranked."
+},
+{
+"name": "skill-foundry",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "P",
+"why": "takes a seed idea through ordered gates of validity, novelty, overlap and sourcing before admitting it into th"
+},
+{
+"name": "skill-graph",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Builds the link network among skills to show which are leaned on, what breaks if one is removed, and which are"
+},
+{
+"name": "skill-health",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [],
+"flags": "",
+"why": "runs every tool's self-test and checks naming and portability rules across the whole library"
+},
+{
+"name": "skill-maestro",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "SELF",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "Chooses, reads and applies the best combination of tools from a large library to a task laid out as understand"
+},
+{
+"name": "skill-retire",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "removes one item safely by folding it into a host, archiving the old, moving its tools and repointing referenc"
+},
+{
+"name": "skill-sync-audit",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Compares multiple copies of a skill library by name and content hash, listing missing, drifted and identical c"
+},
+{
+"name": "skills-index",
+"source": "custom",
+"tool": true,
+"score": 9,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "generates a grouped catalog of every item with a one-line reach-for-this-when"
+},
+{
+"name": "skills-land",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "Mirrors a source folder into a repository copy, removing vanished folders, staging, and refusing if secrets ar"
+},
+{
+"name": "skip-reason-ledger",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "counts reasons tests were skipped across runs and flags tests skipped every time and never passed"
+},
+{
+"name": "slip-detector",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Finds typos, doubled words and self-corrections and ranks sentences where slips cluster as rushed or loaded."
+},
+{
+"name": "slow-motion",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "upsamples around the biggest event and splits it into onset, peak and decay with timings"
+},
+{
+"name": "small-multiples",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Splits a series into consecutive panels and counts how many agree with the whole-sample direction and level."
+},
+{
+"name": "smell-test",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "flags too-good-to-be-true markers in a claim such as perfect win rates or huge ratios, with points and the usu"
+},
+{
+"name": "smuggled-premise",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Before calling a text self-contradictory, names the exact sentence supplying the hidden assumption that create"
+},
+{
+"name": "sonify",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "maps a series to musical pitches and writes a sound file so the data can be heard"
+},
+{
+"name": "source-labels",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Tags each claim by origin as observed with source, imagined design or deliberate fabrication."
+},
+{
+"name": "spatch",
+"source": "custom",
+"tool": false,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "CP",
+"why": "Spatch - CODE type 11 of 16. Its work - a throwaway prototype to see whether an idea has legs."
+},
+{
+"name": "speciation",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "measures how isolated two branches have become by commits apart, days diverged, shared touched files and trial"
+},
+{
+"name": "speed-proof",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "A",
+"why": "Makes code faster without changing any answer by declaring the benchmark first, finding where time goes, and p"
+},
+{
+"name": "splicer",
+"source": "custom",
+"tool": false,
+"score": 3,
+"verdict": "CONTEXT",
+"stages": [
+"CONDUCT"
+],
+"flags": "CP",
+"why": "Splicer - CODE type 9 of 16. Its work - connect existing pieces and land them - merges, wiring, registration, "
+},
+{
+"name": "spore-handoff",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "C",
+"why": "seals notes and needed files into one portable hashed package for another worker to resume from"
+},
+{
+"name": "spotlight",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "Ranks items by one attribute, shows the lit top few and measures how much total weight remains in the dark bel"
+},
+{
+"name": "sprt-sequential",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "P",
+"why": "decides whether an effect is real as results arrive one by one using fixed accept and reject boundaries, with "
+},
+{
+"name": "squash",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Compresses text to a word budget by keeping the highest-weight content words and reports which sentences and n"
+},
+{
+"name": "squint",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "blurs a series heavily and names its big shape as up, down, U, cap or flat"
+},
+{
+"name": "staged-secret-scan",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "Scans exactly what is about to leave the machine for key shapes and secret patterns before pushing."
+},
+{
+"name": "steelman",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Extracts an opposing text's claims, strips strawman and overreach, and rebuilds the strongest version from the"
+},
+{
+"name": "stigmergy",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "ranks things by use where each use adds a trace and everything fades over time"
+},
+{
+"name": "stream-quantiles",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "Estimates running medians and percentiles over a stream without storing it, with a mergeable bounded histogram"
+},
+{
+"name": "stretch-axis",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "redraws a series under tight, zero-based and padded axes and measures how visual slope and drawdown height cha"
+},
+{
+"name": "strip-adjectives",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Removes adjectives and adverbs from a text and reports the factual content left per sentence and the most deco"
+},
+{
+"name": "subagent-preamble",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "C",
+"why": "gives every helper the session's learned rules in one standard block before its task"
+},
+{
+"name": "submodule-since-last-look",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Keeps the last seen position per repository and prints only newer changes across all of them without altering "
+},
+{
+"name": "subtext",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "maps indirect requests and politeness forms to the plain directive each implies"
+},
+{
+"name": "sunk-cost-check",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"WEIGH"
+],
+"flags": "",
+"why": "Judges open work only on remaining cost versus expected remaining value, ignoring effort already spent, and fl"
+},
+{
+"name": "supernova-seed-priors",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "turns every killed or surviving candidate trait into a prior probability for the next generation"
+},
+{
+"name": "superposition",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "Finds the minimal set of out-of-order lines in an append-only log by removing the complement of the longest no"
+},
+{
+"name": "supersaturation",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "detects a quantity held past its stable threshold and signals imminent release only when excess and a trigger "
+},
+{
+"name": "survivorship-view",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY",
+"WEIGH"
+],
+"flags": "",
+"why": "Estimates the unseen part of a sample cut off below a threshold using a truncated normal and reports the bias "
+},
+{
+"name": "swap-cause-effect",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "writes the reversed arrow for each cause-effect claim and grades whether the reversal is plausible"
+},
+{
+"name": "swiss-cheese",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Takes a faults-by-gates catch matrix and lists faults no gate catches, redundant coverage and the leanest gate"
+},
+{
+"name": "swiss-pairing",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "runs a Swiss tournament pairing similar-scoring candidates each round without rematches to rank many options c"
+},
+{
+"name": "symbiosis",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "Before coupling two components, measures who benefits and classifies the relationship as mutualism, commensali"
+},
+{
+"name": "symmetry-break",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "picks exactly one of tied options deterministically, order-independently and fairly across seeds"
+},
+{
+"name": "symmetry-variants",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Creates swapped, flipped and tense-shifted versions of each sentence and reports which are unchanged and which"
+},
+{
+"name": "synesthesia",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "maps numbers to quantile words and sentences to numeric feature vectors, reporting a word melody and standout "
+},
+{
+"name": "tacit-knowledge",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Finds actions repeated in a log that no written rule mentions and ranks them as unwritten habits."
+},
+{
+"name": "telephoto-compression",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"WEIGH"
+],
+"flags": "",
+"why": "bins a series by geometric age to show how distance in time squashes differences between far items"
+},
+{
+"name": "telescope",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reduces a long text or series to its top few coarse features seen from far away."
+},
+{
+"name": "tense-sort",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "sorts sentences into past fact, present state or future forecast and flags tense confusion like future certain"
+},
+{
+"name": "terminal-copy-paste",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "AC",
+"why": "Find out how copy and paste ACTUALLY work in the window this Claude Code session runs in on Windows, then tell"
+},
+{
+"name": "terms-gate",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "P",
+"why": "Makes a data source's recorded terms verdict binding in code, requiring a matching saved terms hash before the"
+},
+{
+"name": "terms-reader",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "reads several vendors' terms in parallel against one stated use and holds each reading to a checked format"
+},
+{
+"name": "test-a-condition",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "A disciplined procedure for testing whether a stated rule or indicator condition truly works across many items"
+},
+{
+"name": "test-expectation-oracle",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "derives a test's expected value independently of the code under test and flags magic numbers, tautologies and "
+},
+{
+"name": "tests-json-registrar",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Registers, renames, lists stale and retires test ids in a registry the safe way through the existing registrat"
+},
+{
+"name": "textbook-handshake",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "trusts a numeric tool only after it reproduces published reference values"
+},
+{
+"name": "texture-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "Measures how rough versus smooth a series is per window and labels each window."
+},
+{
+"name": "tilt-meter",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "measures whether the next decision changes in size after a loss versus a win, with a permutation test"
+},
+{
+"name": "tilt-shift",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"WEIGH"
+],
+"flags": "",
+"why": "Keeps the middle of a series sharp, trims or blurs both ends, and tests whether the conclusion depends on the "
+},
+{
+"name": "time-lapse",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "compresses a long series into a few frames of averages to show the trend hidden in noise"
+},
+{
+"name": "time-loop-self-consistency",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Reruns a frozen method on today's data for dates already logged and compares regenerated predictions with the "
+},
+{
+"name": "time-semantics-contract",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "pins down what every time field means before code stamps it and lints for string compares, naive times and unc"
+},
+{
+"name": "timeframe-ladder",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Reruns a signal at several coarser time resolutions and scores how consistently it agrees across scales."
+},
+{
+"name": "tip-of-tongue",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "finds vague placeholders such as that thing or somehow and suggests what each leaves unnamed"
+},
+{
+"name": "titration",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Finds the input level where a rising response crosses a target by binary search, rejecting targets that are no"
+},
+{
+"name": "toctou-append-audit",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "finds check-then-append races, stale lock files and name-pattern kills in code that writes to append-only reco"
+},
+{
+"name": "token-bucket",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Rate-limits actions with a steady refill plus burst capacity, reporting exact wait times without sleeping."
+},
+{
+"name": "token-thrift",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"LEARN"
+],
+"flags": "",
+"why": "spends nothing not needed: answer first, check data can answer, drop unrequested actions"
+},
+{
+"name": "tolerance-edge",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Locates where a threshold test really flips by scanning and bisecting to adjacent numbers and compares with th"
+},
+{
+"name": "topo-sort",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT"
+],
+"flags": "",
+"why": "orders a dependency graph into a valid sequence, parallel waves and critical path, naming the cycle if impossi"
+},
+{
+"name": "traffic-light",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "Colours items red, amber or green by threshold rules per column and writes a status board with colour counts."
+},
+{
+"name": "transcript-grep",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"LEARN"
+],
+"flags": "C",
+"why": "searches huge session logs by pattern, streamed per channel, printing matches with context"
+},
+{
+"name": "transcript-miner",
+"source": "custom",
+"tool": true,
+"score": 10,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Reads every past conversation in full through digests and fresh readers to audit completeness, recover lost as"
+},
+{
+"name": "transform-fed-prompts",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "splits a fed document into items, collapses duplicates, and ranks candidates by concreteness, action and novel"
+},
+{
+"name": "transit-search",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Finds a small repeating dip hidden in a noisy series by scanning candidate periods and durations for the best "
+},
+{
+"name": "trap-street",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "CP",
+"why": "plants fake rows in a copy of a dataset so any later copy can be proven derived from it"
+},
+{
+"name": "trapsetter",
+"source": "custom",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "CP",
+"why": "Trapsetter - CODE type 5 of 16. Its work - tests and checks whose job is to fail when something is wrong."
+},
+{
+"name": "tree-status",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Prints one read-only table of branch, ahead-behind, changes and pointer match for a project and all its sub-re"
+},
+{
+"name": "triage",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"WEIGH"
+],
+"flags": "",
+"why": "treats the highest-priority cases first under a hard capacity cutoff and defers the rest"
+},
+{
+"name": "triangle-taste",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "Tests whether two samples are distinguishable by shuffling them into disjoint triads and counting how often th"
+},
+{
+"name": "tribe-view",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "counts we versus they language per sentence with the sentiment attached to each side"
+},
+{
+"name": "trie-search",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Builds a prefix tree over strings for fast autocomplete, exact lookup and ranked completions."
+},
+{
+"name": "triple-barrier",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "labels each trade by whichever of profit target, stop-loss or time limit is hit first, scaled to recent volati"
+},
+{
+"name": "trompe-l-oeil",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Detects results that only look like success, such as constant outputs, placeholder values, echoed inputs, stub"
+},
+{
+"name": "tropism",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "combines several weighted directional drives into one net direction where dominant ones win"
+},
+{
+"name": "tunnel-vision-check",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "P",
+"why": "Measures how concentrated a text is on one concept and lists the standard topics it never mentions."
+},
+{
+"name": "typesafe:typesafe-ai",
+"source": "plugin typesafe",
+"tool": false,
+"score": 0,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": ">"
+},
+{
+"name": "ultraviolet",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "C",
+"why": "finds marks invisible in normal reading such as zero-width characters, lookalike letters and mixed whitespace "
+},
+{
+"name": "uncommitted-record-sentinel",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Compares the lines of append-only records on disk with the saved history and labels each file same, ahead, beh"
+},
+{
+"name": "union-find",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "P",
+"why": "groups items into connected sets by merging same-as pairs and answering which set each belongs to"
+},
+{
+"name": "unit-swap",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Finds numbers with units in a text and converts them into time, money or other units to make them felt."
+},
+{
+"name": "unobservables",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "",
+"why": "separates claims no available data can answer such as future, intentions or universals from observable ones"
+},
+{
+"name": "update-config",
+"source": "built-in",
+"tool": false,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "C",
+"why": "Configure the Claude Code harness via settings.json: hooks for automated behaviours, permissions, env vars, ho"
+},
+{
+"name": "upstream-view",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"LEARN"
+],
+"flags": "",
+"why": "Traces what feeds a function or plan step back several levels to its sources and inputs."
+},
+{
+"name": "vacuous-success-audit",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "catches a command that reports success after doing no work by feeding it empty or missing inputs"
+},
+{
+"name": "vanishing-point",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"WEIGH"
+],
+"flags": "",
+"why": "Finds the single dependency every end step in a plan converges on and every bottleneck step."
+},
+{
+"name": "vantage-rotation",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "rotates a subject through six standpoints such as goal, assumption, opponent and past and reports which are em"
+},
+{
+"name": "veil-of-ignorance",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"UNDERSTAND",
+"WEIGH"
+],
+"flags": "",
+"why": "Scores each option without knowing which position you will hold, reporting the fairest worst-case choice and w"
+},
+{
+"name": "venture-kill-clock",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [],
+"flags": "",
+"why": "parses each project's test and kill clauses into deadlines and lists those overdue with no verdict"
+},
+{
+"name": "vestigial",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"VERIFY"
+],
+"flags": "",
+"why": "Finds structure that still exists but has not been used within a recent window as removal candidates."
+},
+{
+"name": "view-from-the-end",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "",
+"why": "starts from a plan's goal and back-chains the preconditions each earlier step must supply, listing unmet and o"
+},
+{
+"name": "view-from-zero",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "Lists everything a plan or text presupposes already exists, as if starting from nothing."
+},
+{
+"name": "view-saturation",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "tracks the new findings each extra viewpoint adds and stops when the yield flattens"
+},
+{
+"name": "viewfinder",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN",
+"UNDERSTAND",
+"VERIFY"
+],
+"flags": "",
+"why": "States the frame of an analysis, what filters and date ranges kept inside and what was cropped out before it b"
+},
+{
+"name": "vol-targeting",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "scales a position so realized volatility lands near a target, using only past data with leverage cap and turno"
+},
+{
+"name": "walk-forward-split",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "AUDIENCE",
+"stages": [
+"CONDUCT"
+],
+"flags": "AC",
+"why": "Builds train and test splits for time-ordered data that cannot leak the future, using rolling windows with gap"
+},
+{
+"name": "wardsmith",
+"source": "custom",
+"tool": false,
+"score": 6,
+"verdict": "PROTOCOL",
+"stages": [
+"CONDUCT",
+"VERIFY"
+],
+"flags": "CP",
+"why": "Wardsmith - CODE type 8 of 16. Its work - safety code that blocks bad actions - hooks, guards, permission gate"
+},
+{
+"name": "warmup-sufficiency",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [
+"WEIGH"
+],
+"flags": "C",
+"why": "Before a screener or forward config ships a `bars =` setting for a long-memory indicator (ADX, RSI, EMA, ATR -"
+},
+{
+"name": "watershed",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"CONSIDER"
+],
+"flags": "",
+"why": "splits a series into basins separated by its valleys"
+},
+{
+"name": "wave-yield",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Compares two library snapshots and reports births, deaths and merges to show what survived a culling wave."
+},
+{
+"name": "weak-assert-scan",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "scans test files for checks that can never fail or can pass for the wrong reason"
+},
+{
+"name": "weak-signal",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "Finds rarely used terms whose rate rose in the recent window against the baseline window, with a smoothed rate"
+},
+{
+"name": "welford-stats",
+"source": "custom",
+"tool": true,
+"score": 2,
+"verdict": "NONE",
+"stages": [],
+"flags": "",
+"why": "computes exact running count, mean, variance and extremes in one stable pass and merges partial results"
+},
+{
+"name": "whetstone",
+"source": "custom",
+"tool": false,
+"score": 2,
+"verdict": "CONTEXT",
+"stages": [],
+"flags": "CP",
+"why": "Whetstone - CODE type 4 of 16. Its work - make existing code faster or cheaper without changing its answers."
+},
+{
+"name": "windows-bypass-fixtures",
+"source": "custom",
+"tool": true,
+"score": 6,
+"verdict": "MELD",
+"stages": [
+"VERIFY"
+],
+"flags": "C",
+"why": "Attacks a path, host or human check with platform-specific spoofed inputs to find ways around it."
+},
+{
+"name": "windows-gotchas",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"CONSIDER"
+],
+"flags": "C",
+"why": "collects hard-won platform hazards and lints commands for them, running a command only when it is safe"
+},
+{
+"name": "windows-port-audit",
+"source": "custom",
+"tool": true,
+"score": 8,
+"verdict": "MELD",
+"stages": [
+"CONSIDER",
+"VERIFY"
+],
+"flags": "C",
+"why": "Finds platform-specific failures in code written elsewhere, such as encodings, line endings and path handling,"
+},
+{
+"name": "winners-curse",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"WEIGH"
+],
+"flags": "",
+"why": "estimates the real spread among candidates and shrinks each toward the average to say what the winner will kee"
+},
+{
+"name": "word-sex",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT",
+"CONSIDER",
+"LEARN"
+],
+"flags": "",
+"why": "Breeds two words by crossing them at vowel seams and keeps only pronounceable new offspring."
+},
+{
+"name": "workflow-authoring",
+"source": "built-in",
+"tool": false,
+"score": 2,
+"verdict": "NONE",
+"stages": [
+"LEARN",
+"UNDERSTAND"
+],
+"flags": "",
+"why": "Reference for writing a Workflow tool script that orchestrates many subagents deterministically: script API, r"
+},
+{
+"name": "worms-eye",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "starts from the lowest step or leaf functions and lists upward what each must assume about everything above it"
+},
+{
+"name": "write-ahead-log",
+"source": "custom",
+"tool": true,
+"score": 5,
+"verdict": "CANDIDATE",
+"stages": [
+"LEARN"
+],
+"flags": "A",
+"why": "Keeps crash-safe state in an append-only log with sequence numbers and checksums, replaying cleanly up to any "
+},
+{
+"name": "write-only-log",
+"source": "custom",
+"tool": true,
+"score": 4,
+"verdict": "CANDIDATE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "scans code for every file written to and flags logs that nothing ever reads"
+},
+{
+"name": "writer-pen",
+"source": "custom",
+"tool": true,
+"score": 7,
+"verdict": "MELD",
+"stages": [
+"CONDUCT"
+],
+"flags": "CP",
+"why": "A one-writer lock for a shared repository: claim it, gate landings on the claim, release promptly and never fo"
+},
+{
+"name": "x-ray",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "shows a text as a claim tree linking each claim to its supports and lists top claims left unsupported"
+},
+{
+"name": "zealot-eye",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"VERIFY"
+],
+"flags": "",
+"why": "Rewrites each claim into its absolutist form and reports where the exaggerated claim breaks against counter-ev"
+},
+{
+"name": "zoom-ladder",
+"source": "custom",
+"tool": true,
+"score": 3,
+"verdict": "NONE",
+"stages": [
+"UNDERSTAND"
+],
+"flags": "",
+"why": "views a series at doubling resolutions and lists which features appear or vanish at each level"
+}
+]

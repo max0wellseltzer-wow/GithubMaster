@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-layout-guard
+expected_outcome: |
+  Finds no copies, reports zero in the repo with no faults, and installs nothing.
+context:
+  scaffold_script: place-files.sh

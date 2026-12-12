@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: choose-project
+expected_outcome: |
+  Picks project with the reason tied to the growth answer, and creates nothing.
+context:
+  scaffold_script: place-files.sh

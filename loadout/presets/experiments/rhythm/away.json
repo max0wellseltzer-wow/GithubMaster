@@ -1,0 +1,31 @@
+{
+  "name": "away",
+  "for": "Work run while Max is away: headless `claude -p` or a scheduled task, capped, undoable, ending in a note. Deep Work's 'rest right': the run works while he does not.",
+  "pieces": [
+    "deny.base",
+    "trim.pointer",
+    "cache.keep",
+    "goal.line",
+    "shutdown.stub+ask",
+    "budget.fresh",
+    "packet.state",
+    "packet.handbrief",
+    "compact.window",
+    "compact.seal"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "8000",
+    "GHM_SEAL_AT": "200000"
+  },
+  "settings": {
+    "promptCacheTtl": "5m"
+  },
+  "workflow": [
+    "PRESET away (whole; do not mix with another preset's steps). Session type: away. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+    "1. The prompt says: the goal and its done command; what may change; what must not; the caps (--max-turns, --max-budget-usd); where the result goes.",
+    "2. Only what can be undone: no push to master, no deletes, no settings changes. Max's decisions go on the OPEN list.",
+    "3. Commit on a branch at each checked step, so a stopped run leaves work, not a mess.",
+    "4. End: RESULT / FILES / OPEN / Next. The shutdown stub carries it to the next `deep` session."
+  ],
+  "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
+}

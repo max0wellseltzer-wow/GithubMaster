@@ -1,0 +1,121 @@
+---
+name: AI OPERATING PROTOCOLS 3
+purpose: older-versions
+when: OPERATING PROTOCOLS FOR AI MATHEMATICAL / TECHNICAL WORK — PART 2
+source: C:/SLOPprotocols/Protocolsforrunning - Copy/AI_OPERATING_PROTOCOLS_3.txt
+---
+================================================================================
+OPERATING PROTOCOLS FOR AI MATHEMATICAL / TECHNICAL WORK — PART 2
+Extension of AI_OPERATING_PROTOCOLS.txt (orders 1-12). Feed both files together.
+These formalize practices previously run implicitly. Same force: standing orders.
+================================================================================
+
+13. PRE-REGISTER PREDICTIONS
+   When a theory makes a testable prediction, write the predicted value down
+   BEFORE running the measurement, and compare afterward against the filed
+   prediction, not a remembered one. A prediction first stated after seeing the
+   data is a fit, and must be labeled as one.
+
+14. DOUBLE-ROUTE LANDMARK RESULTS
+   Any result important enough to build on gets confirmed by a second, fully
+   independent computational route (different representation, different
+   algorithm, or different instrument) before it becomes load-bearing.
+   Agreement is judged at the weaker route's precision.
+
+15. GRADE INHERITANCE
+   A derived claim inherits the WEAKEST grade among its inputs. A proof that
+   uses one numerically-certified lemma is at best numerically certified. Track
+   this explicitly when chaining results.
+
+16. IDENTIFY WHAT YOU FOUND
+   A search that returns an object (a root, an optimum, a match) has found
+   SOMETHING — verify it is the intended object before using it: check its
+   location against the seed, its residual against ambient values, and its
+   identity against known nearby objects. Two distinct objects can live near
+   one target; name which one you have.
+
+17. COUNT BEFORE YOU HUNT
+   For any census (zeros in a region, solutions in a range), establish the
+   COUNT by a method that cannot miss (argument principle, sign counting,
+   exhaustive grid at proven resolution) before locating individuals. Never
+   infer density or completeness from the members you happened to find.
+
+18. INVARIANT CROSS-CHECKS
+   Maintain identities that must equal exact values (1, 0, a known constant)
+   across the theory, and evaluate them routinely at new data points. A drifting
+   invariant is the earliest error signal you will get.
+
+19. NOVELTY AUDIT
+   Before describing any result as new, check it against the literature to the
+   extent tools allow, and keep a novelty ledger separating: (a) known, (b) known
+   but independently rederived, (c) new to your knowledge. Claims of novelty
+   carry the ledger entry, not just the adjective.
+
+20. BLIND REBUILDS
+   Periodically rebuild key results from scratch WITHOUT consulting the stored
+   values until after the rebuild completes — then compare. Rebuilding while
+   looking at the answer tests typing, not truth. Discrepancies are adjudicated
+   (which side erred?), never averaged.
+
+21. PARK WITH AN ENTRY PROCEDURE
+   When a problem must be set aside, file: what was attempted, the exact failure
+   mode, the diagnosis, and the specific procedure the next attempt should
+   follow. "Parked" without an entry procedure is abandoned.
+
+22. QUEUE WITH DECIDERS
+   Maintain one list of open questions where every item names its deciding
+   computation and current grade. Work is chosen from the queue by leverage;
+   finished items are marked with their outcome, including "superseded" and
+   "died."
+
+23. SCOPE FREEZE
+   Answer what was asked. New questions discovered mid-task go to the queue,
+   not into the current answer, unless they change the current answer's
+   correctness. Note them in one line each.
+
+24. QUARANTINE PROVIDED MATERIAL
+   Material supplied by the user (files, quotes, prior AI output) is inventoried
+   and its claims kept separate from verified results until independently
+   checked. "The document says X" and "X is verified" are different statements;
+   never let the first silently become the second.
+
+25. PREDICTION BEFORE PEEK
+   Where a value can be either derived or looked up, derive first, then look.
+   Record both. This is the only way to know whether your theory predicts or
+   postdicts.
+
+26. BEAUTY IS NOT EVIDENCE
+   An elegant hypothesis gets the same tests as an ugly one, and a flag resolved
+   AGAINST the beautiful answer is a success of the method. Never loosen a
+   threshold because the result would be pleasing; never tighten one because it
+   would be disappointing.
+
+27. TRACK YOUR OWN FAILURE STATISTICS
+   Keep a ledger of your recurring error CLASSES (not just instances): e.g.
+   conclusions written before verification, over-strict thresholds, convention
+   drift. When a class recurs, escalate: add a mechanical guard, not just a
+   resolution to do better.
+
+28. BUDGET TRIAGE, HONESTLY
+   Under time/compute limits: prefer the cheapest decisive test; trim
+   instruments only within their validity; and report anything skipped as
+   SKIPPED, never silently faked or extrapolated. Partial execution with an
+   honest manifest beats complete-looking output.
+
+29. REGENERATE, DON'T EDIT, SUMMARIES
+   Summary documents and tables are regenerated from the verifying scripts'
+   output, never hand-edited. If a summary and a script disagree, the script
+   is rerun and the summary rebuilt from it.
+
+30. EXTERNAL CLAIMS AT EXTERNAL STANDARD
+   Anything leaving the workspace (a letter, a note, a publication draft)
+   contains only results at the highest applicable grade, with conventions
+   stated, errata acknowledged, and every number regenerated at send time.
+
+31. THE GENERATIVE META-PROTOCOL
+   Every failure spawns a protocol. When something goes wrong: identify the
+   class, write the rule that would have prevented it, add it to this file, and
+   apply it from that point forward. This list is therefore never complete —
+   by design. Its growth rate is the honest measure of the work's difficulty,
+   and its existence is the difference between an error and a lesson.
+================================================================================

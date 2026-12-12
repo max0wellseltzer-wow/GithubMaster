@@ -1,0 +1,527 @@
+card	status	title	skills	notes
+GT178	OPEN?	live price adapters for US stocks and forex from the ranked free sources (added 2026-10-18)	feed-poller-add api-probe live-only-edge	
+GT38	OPEN?	canonical keys are computed once (canon dedupe stops re-serialising)	lru-cache dark-frame merkle-tree	
+GT39	OPEN?	one-pass causality certificate by streaming (Stream == batch at every bar)	ring-buffer clone-check cardiologist	
+GT40	OPEN?	confluence of the five canon rules, proved by critical pairs (no longer only shuffled)	equivalence-probe card-truth-check knowledge-representation-researcher	
+GT42	OPEN?	cube-root deadband and lattice hysteresis in a new `control.py`	industrial-engineer rebalance-bands exact-arithmetic-recheck	
+GT43	OPEN?	online e-BH or α-investing over the tries ledger (each try gets its own threshold)	significance-budget hostile-caller-pass night-shift-tripwire	
+GT44	DONE	errata classes that tv_core can read	errata-class-contract-gap crispr-errata-immunity smuggled-premise	
+GT49	OPEN?	the Series fingerprint is cached and Series.make skips re-validation on a shared grid	lineage-never-used-descendants speed-proof merkle-tree	
+GT50	OPEN?	evaluate memoises by trace, with early cutoff	semantic-fingerprint event-scheduler replay-recorder	
+GT51	OPEN?	the ladder is a verifying-trace build (unchanged rungs are reused)	exaptation-finder scorched-earth lot-acceptance	
+GT52	OPEN?	persisted keys never use Python's hash()	cross-repo-reuse extractor-coverage toxicologist	
+GT53	OPEN?	law falsification with shrinking and replay (Hypothesis as a second runner, not a replacement)	foreign-skill-compare effort-relief playbook-from-results	brain/handoffs/2026-11-04_fd671581.md
+GT55	OPEN?	vacuous_asserts learns STATE_ANCHORED (an expectation computed by the code under test)	exec-certificate-field-audit test-expectation-oracle goalpost-lock	
+GT56	OPEN?	candidate laws are proposed by probe hashing, then falsified (Ruler / QuickSpec style)	bloom-filter card-truth-check referent-check	
+GT57	OPEN?	the sampler never draws the same canonical blend twice (reject-if-seen)	card-truth-check plan-card-fold immunologist	
+GT58	OPEN?	a commutative multiset hash for fingerprints (no sort needed), proved equal in identity	glottochron merkle-tree checked-only-symbol-accounting	
+GT59	OPEN?	OpSpec declares a stability class (start-independent, initial-unstable, path-dependent)	warmup-sufficiency ouroboros blend-law	
+GT60	OPEN?	exact window sums (superaccumulator) for rolling statistics	precision-domain module-rent exec-daybook	
+GT61	OPEN?	resume testing: kill and resume at every bar gives the same output	diauxie momentum segment-seal-recount	brain/handoffs/2026-11-04_fd671581.md
+GT62	OPEN?	numba-compiled kernels, gated by equality of the positions fingerprint	polars merkle-tree planetary-scientist	
+GT63	OPEN?	effective number of trials from clustering the try series (ONC) feeds the deflation	card-truth-check squint forward-sample-plan	
+GT64	OPEN?	least-favourable null world (maximised Monte Carlo over nuisance parameters)	card-truth-check astrostatistician precision-engineering-specialist	
+GT65	OPEN?	planted-world calibration of evidence merges (uniform ranks), plus e-BH and BY ops	stream-quantiles rising-sequences statistical-physicist	
+GT66	OPEN?	the door also asks "does the blend beat its best leaf?" (Ledoit-Wolf Sharpe-difference test)	cov-shrinkage model-confidence-set actions-branch-reentry-ledger	brain/Planvibes/TRANSCRIPT (1).md
+GT67	OPEN?	plant.py writes a results JSON; each survivor becomes a test request	cold-reader-round plant-the-bug harvest-ceilings	
+GT68	OPEN?	run only the tests that cover each planted line (coverage contexts)	long-check-economy branch-harvester prereg-everywhere	
+GT69	OPEN?	candidate equivalent mutants by bytecode comparison (proposals only, never auto-marked)	immunogeneticist industrial-engineer crace	
+GT70	OPEN?	extreme plants (empty body, return a constant) for every public function	rule-signal-sequence-oracle creole-from-two-tongues exaptation-finder	
+GT71	OPEN?	typed uniform sampler over canonical classes (Böhm-Geyer-Schulz counts on the type lattice)	magicians-force programming-languages-researcher astrostatistician	
+GT72	OPEN?	diversity gate: MaxCorr discount plus largest-common-subtree originality	log-lens no-home-team-discount environmental-policy-analyst	
+GT73	OPEN?	off-door screen by lexicase over regimes, plus a CVT-MAP-Elites archive	evolution-arena errata-class-elites seal-unrecorded-behavior	
+GT74	OPEN?	left-only matrix profile as a causal node; the full profile is registered acausal and refused	branch-file-copy statistical-power polars	
+GT76	OPEN?	one planted leak per leakage type (Kapoor-Narayanan taxonomy)	ai-researcher natural-language-processing-scientist one-ahead-claims	brain/Planvibes/TRANSCRIPT (1).md
+GT77	OPEN?	static causality before any data (Lustre-style), with lag gaps from a difference-bound closure	orbit-or-cycle-detector creole-from-two-tongues high-performance-computing-specialist	
+GT78	OPEN?	certifying checker: a float oracle proposes, a Fraction checker disposes (with forged-certificate plants)	card-truth-check restriction-matrix forgetting-cost-convexity	
+GT80	OPEN?	Kelly sizing with shrinkage and a tail-index refusal	evt-tail pymc influence-lens	
+GT81	OPEN?	declared lag versus measured group delay for every linear op (the GT22 lag oracle)	lag-audit creole-from-two-tongues indicator-parity	
+GT82	OPEN?	library of acausal plants that the certificates must catch	quantum-physicist contradiction-pair-hunt one-ahead-claims	
+GT83	OPEN?	Slutsky guard for any node that claims a cycle	nonlinear-dynamics-chaos-scientist dentist-scientist precision-domain	
+GT84	OPEN?	Merkle root and checkpoint note per chain (log-size consistency proofs)	cryptography-engineer merkle-tree life-stage	
+GT85	OPEN?	fencing tokens on the pen	future-self colosseum-unscored-fence check-under-concurrent-writers	
+GT86	OPEN?	transactional outbox for "landed" announcements	one-ahead-claims data-engineer landing-inbox	
+GT87	OPEN?	packet fidelity gate: every claim in STATE_PACKET traces to a record	clone-check rule-signal-sequence-oracle mimicry-trust-guard	
+GT88	OPEN?	after a compaction, re-inject what must not be lost: the latest asks, the conventions, the pen (rewritten by D167)	hook-cost-ledger rule-text-locator forced-firing-census	brain/_me/DECISIONS.md brain/handoffs/2026-11-05_9a12c658.md
+GT89	OPEN?	exemptions pay rent (unused noqa, unmatched ignores and stale baselines are red)	industrial-engineer crace long-check-economy	
+GT90	OPEN?	architecture contracts as registered tests (layers, the protected pen, a pure core)	ouroboros probabilist kin-selection	
+GT91	OPEN?	memory budget as a test on Windows-compatible stdlib	own-writes-guard check-under-concurrent-writers container-image-instances	
+GT92	OPEN?	speed claims need significance (pyperf-style instability and a t-test in bench.py)	dark-frame seasonality-test lot-acceptance	
+GT93	OPEN?	the door as a reusable holdout (the Ladder mechanism)	card-truth-check polyploid view-saturation	
+GT94	OPEN?	Gray-walk Morris screening, then PED-ANOVA on the existing ledger (zero extra tries)	mathematical-modeler heritability statistical-power	
+GT95	OPEN?	horizontal-visibility-graph gate with its exact i.i.d. law as the self-test	squint card-truth-check null-calibration-certificate	
+GT96	OPEN?	ordinal patterns with an O(1) sliding permutation entropy	card-truth-check human-computer-interaction-researcher fft-spectrum	
+GT97	OPEN?	online conformal calibrator (quantile tracking plus a PID integrator)	exam-arms-race nuclear-medicine-scientist theoretical-physicist	
+GT98	OPEN?	changepoints set the fit window (BOCPD run length)	sequence-oracle-regimes row-count-gates-in-fit seismologist	brain/Planvibes/TRANSCRIPT (1).md
+GT99	OPEN?	DAG identity for blends: WL hash as a filter, nauty or VF2++ as the judge	card-truth-check probe-denial-audit combinatorialist	
+GT100	OPEN?	wacky gates are tested as interaction conditions in tv-tests synergy	fermentation-scientist matrix-lite distance-ladder	
+GT113	OPEN?	rung 5 SLOTS: every family has a FAMILY_MATRIX row	ram-gated-queue card-truth-check machine-learning-engineer	
+GT114	OPEN?	rung 6 COMPOSE: each family is proven inside a larger blend	upstream-view symbiosis drawdown-stats	
+GT115	OPEN?	rung 8 TRANSIENT + STABILITY: merges are not lag-blind; stateful operators settle	card-truth-check chain-reaction-fissile heartbeat-ledger	
+GT116	OPEN?	rung 11 NOTE: every family's note carries machine-read sources, searches, fork and novelty	splicer repeated-run-lines map-generalize	
+GT124	OPEN?	estimator atlas (M21, M22, M23, M24, M28, M29, M31, M32)	evt-tail null-calibration-certificate hot-hand-runs	brain/handoffs/2026-11-05_ceedfaaa.md brain/handoffs/2026-11-05_9a12c658.md brain/handoffs/2026-11-05_fd671581_wave1.md
+GT125	OPEN?	sampling-frequency audit (M25)	horticulturist monte-carlo-paths null-calibration-certificate	
+GT126	OPEN?	effective-sample-size benchmark (M27)	horticulturist pymc windows-gotchas	
+GT127	OPEN?	winner's-curse correction and audit (M38)	night-vision self-attacking-referee winners-curse	brain/_me/DECISIONS.md
+GT128	OPEN?	null-model registry (M40)	card-truth-check bootstrap-ci wetland-scientist	brain/handoffs/2026-11-05_ceedfaaa.md brain/handoffs/2026-11-05_fd671581_wave1.md
+GT129	OPEN?	conditional-independence benchmark (M49)	causal-inference-scientist fisheries-scientist control-systems-engineer	
+GT130	OPEN?	lag-search correction (M52)	nonlinear-dynamics-chaos-scientist dentist-scientist resonance	
+GT131	OPEN?	change-point false-alarm and delay curves (M55)	proposed-numbers ledger-honest-close self-attacking-referee	
+GT132	OPEN?	calibration-drift alarm on the forward record (M57)	rot-alarm-latency ledger-honest-close plant-ledger	
+GT133	OPEN?	label, cross-fold and full-series-feature leaks are caught (M60, M71)	walk-forward-split abort-modes speed-proof	brain/Planvibes/TRANSCRIPT (1).md
+GT134	OPEN?	one split contract: chronological, purge and embargo, nested (M61, M62, M64)	walk-forward-split purged-splits purge-and-embargo	brain/handoffs/2026-11-05_ceedfaaa.md brain/handoffs/2026-11-05_fd671581_wave1.md brain/Planvibes/TRANSCRIPT (1).md
+GT135	OPEN?	a daily / panel walk-forward reference (M63)	shapley-potluck clone-check forecast-outcome-crucible	
+GT136	OPEN?	holdout registry (M66)	card-truth-check clinical-data-manager regulatory-affairs-scientist	
+GT137	OPEN?	cross-market and cross-era tests (M67, M68)	anesthesiologist trap-street actions-branch-reentry-ledger	
+GT138	OPEN?	survivorship audit and a delisting-inclusive universe (M70)	delisting-return-fill-test data-hygiene viewfinder	brain/Planvibes/TRANSCRIPT (1).md
+GT139	OPEN?	label-construction audit (M72)	triple-barrier card-build-receipt stop-fill-through-gap	brain/Planvibes/TRANSCRIPT (1).md
+GT140	OPEN?	cost surface and capacity curve (M74, M75)	market-impact lock-preflight code-cage	
+GT141	OPEN?	turnover / exposure decomposition and portfolio aggregation (M76, M80)	yes-but-limit-carry risk-parity limits-atlas-substitution	
+GT142	OPEN?	benchmarks fixed before the look (M77)	usfiscaldata climate-risk-analyst actuarial-scientist	
+GT143	OPEN?	typed sizing and costs in the strategy spec (M81)	deep-learning-scientist snapshot-break-in-copy map-vs-territory	
+GT144	OPEN?	ablation report per blend leaf (M90)	windows-port-audit seed-ablation self-attacking-referee	brain/Planvibes/TRANSCRIPT (1).md
+GT145	OPEN?	decision-threshold uncertainty (M92)	snooping-bootstrap bootstrap-ci timeframe-ladder	
+GT146	OPEN?	no-trade benchmark (M93)	predictive-topic-retrieval blend-compose api-probe	
+GT147	OPEN?	human review protocol (M95)	hyperloglog no-law-from-two-cases cross-family-grader-pick	
+GT148	OPEN?	AI reproducibility and independent replication (M97, M99)	cold-replication magicians-force claim-status-labels	
+GT149	OPEN?	metamorphic relations for every tv-blend operator family (M86)	extractor-coverage card-truth-check reproductive-strategy	
+GT150	OPEN?	one declared pair, end to end, with every planted failure caught (the source's "strong first milestone")	communications-engineer ratchet brood-parasite-check	
+GT152	OPEN?	the causal-window fixes found in §20.2 (XD1-XD4)	garch-vol transportation-engineer pair-trade-vet	brain/Planvibes/TRANSCRIPT (1).md
+GT153	OPEN?	single-pair divergence operators (X001-X008, X011, X012, X017)	industrial-engineer blend-law dead-reckoning-cone	
+GT154	OPEN?	peer and cross-section divergence (X009, X010, X014, X015)	graveyard-evidence-split epigenetic-switch prompt-master	
+GT155	OPEN?	does B add information about A (X013, X018-X036; the source's group 2)	causal-inference-scientist energy-storage-battery-scientist quaternary-scientist	brain/Planvibes/TRANSCRIPT (1).md
+GT156	OPEN?	is the relationship real enough (X026, X037-X050; group 3)	proteomics-scientist data-vintage-strata statistician	
+GT157	OPEN?	can the divergence be acted on (X051-X070; group 4)	limit-headroom calibration-check forward-no-profit-wording	brain/Planvibes/TRANSCRIPT (1).md
+GT158	OPEN?	cross-asset safety contracts (X016, X071-X080; group 5)	practice-drift communications-engineer alpaca-yahoo-close-diff-ranking	
+GT159	OPEN?	system-honesty metrics not carded elsewhere (X081, X082, X084, X087, X091-X094, X097-X100)	error-threshold blend-compose paper-live-drift	
+GT162	OPEN?	single-asset description surfaces (R001, R004-R006, R008-R011, R014, R020)	dual-share-class-double-count industrial-engineer crace	brain/Planvibes/TRANSCRIPT (1).md
+GT163	OPEN?	history-search surfaces (R002, R003, R007, R012, R013, R015, R016, R019)	filter-sensitivity lens-coverage industrial-engineer	brain/Planvibes/TRANSCRIPT (1).md
+GT164	OPEN?	cross-asset views (R017, R018, R021, R034, R037)	shadow-view solar-physicist levy-flight	
+GT165	OPEN?	claim-inspection tools (R043, R044, R047, R053-R056, R060, R098)	shap bridge-engineer plant-pathologist	brain/Planvibes/TRANSCRIPT (1).md
+GT166	OPEN?	edge-vs-reality reports not carded elsewhere (R067, R070-R072, R077-R079)	snooping-bootstrap health-economist risk-parity	
+GT167	OPEN?	AI and human research honesty (R081, R083-R085, R087-R092, R096, R097, R099)	proposed-numbers union-find bias-mirror	brain/Planvibes/TRANSCRIPT (1).md
+GT168	OPEN?	strategies as typed graphs with states and bounded temporal rules (E001-E004, E009, E010)	dark-frame event-scheduler vol-targeting	brain/_me/DECISIONS.md brain/Planvibes/TRANSCRIPT (1).md
+GT169	OPEN?	strategies over strategies (E005-E008)	polyploid referee-verdict-merge quorum-sense	
+GT170	OPEN?	the weird-but-testable families (E011, E012, E015-E019)	seasonality-test liquidity-break-study industrial-engineer	brain/Planvibes/TRANSCRIPT (1).md
+GT171	OPEN?	intents, orders and their state machine (E021-E030)	homeostasis exec-daybook data-engineer	brain/Planvibes/TRANSCRIPT (1).md
+GT172	OPEN?	safety controls outside strategy code (E031-E040)	bloom-filter swiss-pairing precision-medicine-scientist	brain/Planvibes/TRANSCRIPT (1).md
+GT173	OPEN?	verification of strategies that act (E041-E050)	nelder-mead paper-live-drift limit-touch-without-trade-through	
+GT174	OPEN?	operations: receipts, reconciliation, drift, retirement (E051-E060)	exec-daybook quiet-window night-shift-tripwire	brain/Planvibes/TRANSCRIPT (1).md
+GT176	OPEN?	the strategy museum's missing exhibits: personality traits and the full tournament	code-types 2026-10-21_skill-maestro-before-slim guard-respect	
+GT184	OPEN?	tv-lens reads Gemini (and Binance.US) instead of Kraken and OKX global	foreign-advice-triage feed-revision-rate gated-divergence	brain/_me/DECISIONS.md
+GT185	OPEN?	one switch for readers whose source terms are FORBIDDEN or UNCLEAR	gated-divergence foreign-advice-triage intact	
+GT186	OPEN?	the miner contract (every tv-harvest collector is a miner)	subtext handoff-shared-heading-set data-intake	
+GT187	OPEN?	bulk-file miners for official free files	usfiscaldata feed-poller-add witness-disagreement-court	
+GT188	OPEN?	live market-API miners (Gemini, Binance.US, Manifold)	live-only-edge gated-divergence foreign-advice-triage	
+GT189	OPEN?	the intake for a new internet source (terms first, then a probe, then a miner)	threshold-probe-depth-check fork-author-coherence-trace atomic-molecular-optical-physicist	
+GT190	OPEN?	the nightly stock prices come from Alpaca's daily bars instead of Yahoo (added 2026-10-19)	second-source slow-motion trie-search	brain/_me/DECISIONS.md
+GT46	OPEN?	tv-blend is a registered project of tv_core (PROJECTS, the wire map, a check record)	handoff-shared-heading-set clone-check ram-gated-queue	brain/Planvibes/TRANSCRIPT (1).md
+GT160	OPEN?	the phase table reads phase 2's and phase 3's exits from records, and shows what is readable for phases 1, 4, 5 and 6	gradable-acceptance registry-null-commit-audit record-row-append	
+GT177	OPEN?	the forward run reads Gemini's public market data, from its own config	warmup-sufficiency graveyard-open-item-idle-days indicator-parity	
+GT07	OPEN?	every tv-blend search counts in the Tries Log, and a spec can be committed before any out-of-sample look	red-queen novice-operator probabilist	brain/Planvibes/TRANSCRIPT (1).md
+GT45	OPEN?	the door charges the declared search size, floored by the family's Tries Log rows	goalpost-lock oscillatory-stack card-truth-check	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT47	OPEN?	every blend book is linted when it is built (the door's own look-ahead test stays the leak gate)	rank-stats blend-compose packet-fork-session-bookends	brain/_me/DECISIONS.md brain/Planvibes/TRANSCRIPT (1).md
+GT48	OPEN?	every door run reports its net at 1x and 2x cost and a cost label	schema-contract hdr-view blend-compose	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT41	OPEN?	numbers are pinned before anything is accelerated: the CPU dispatch pin in the check scripts, a fastmath refusal, and every BLAS call listed	matrix-lite cov-shrinkage rank-stats	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT54	OPEN?	every law with a tolerance above zero has a measured two-sided band with a named status	oscillatory-stack native-verdict crystallize	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT75	OPEN?	as-of reads at the door are strictly before each bar (checked against a SQL oracle), and as-of leaves enter the door only through `blend_book`	blend-compose quiet-window exact-arithmetic-recheck	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT79	OPEN?	every door run of a blend book writes a manifest, and `replay` reproduces its report hash	recent-writes uncommitted-record-sentinel autotrade-start	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT117	OPEN?	every price boundary checks bars through one shared price contract (M1, M14)	ohlc-lint hostile-caller-pass psycholinguist	brain/Planvibes/TRANSCRIPT (1).md
+GT118	OPEN?	adjusted prices never reach a fill, and split and dividend returns are exact (M13)	adjusted-versus-raw-close-mixup proposed-numbers trie-search	
+GT119	OPEN?	every reported statistic answers degenerate input with a value or a named refusal (M5)	rank-stats event-time rehabilitation-scientist	brain/handoffs/2026-11-05_fd671581_wave1.md
+GT120	OPEN?	the blend mask tells missing, stale, suspended and invalid bars apart (M11)	schema-contract rule-signal-sequence-oracle blend-compose	brain/Planvibes/TRANSCRIPT (1).md
+GT121	OPEN?	sourced NYSE and Xetra calendars, and US-EU alignment that marks gaps instead of filling them (M12)	dst-switch-intraday-offset feed-poller-add schema-contract	brain/Planvibes/TRANSCRIPT (1).md
+GT122	OPEN?	costs can be passed as a typed, sourced unit beside the float path (M15)	mimicry-trust-guard funding-unit-mixup-scan default-mode-wander	
+GT123	OPEN?	ties in ranks, quantiles, event order and finder winners are broken by one stated rule (M16)	reproductive-strategy slow-motion influence-lens	
+GT151	OPEN?	every result carries a claim label computed from records, never typed	schema-contract changepoint blend-compose	brain/Planvibes/TRANSCRIPT (1).md
+GT161	OPEN?	a CONFIRM card is locked with its falsifier and carries a sealed, rebuildable claim passport	mess-witness-removal chain-query seal-chain-gap-room	
+GT175	OPEN?	a CONFIRM result is judged against a frozen list of impostors, with a calibrated judge	subagent-preamble schema-contract swap-cause-effect	brain/Planvibes/TRANSCRIPT (1).md
+GT179	OPEN?	the forward record reaches the one CONFIRM look, and the look happens once	warmup-sufficiency cross-repo-reuse spintronics-physicist	
+GT180	OPEN?	candidate impostors are composed from a grammar, attacked adaptively, and every attack is counted	restriction-matrix nelder-mead fork-audit	
+GT181	OPEN?	cross-asset candidates face impostor version 3	code-kaleidoscope glycobiologist copula-dependence	
+GT182	OPEN?	every failed candidate gets a failure fingerprint, an autopsy chain, a counterexample atlas and a boundary-of-validity map	lot-acceptance crystallize heavy-tool-light-place	
+GT183	OPEN?	a frozen strategy's forward behaviour is compared with its historical self, with an alarm valid under nightly reading	antifragile quiet-window lock-preflight	
+GT191	OPEN?	the action ledger and the court of disputed days	witness-disagreement-court autocatalysis split-day-jump-scan	
+GT192	OPEN?	source reliability learned per action type (Dawid-Skene)	supernova-seed-priors child-why-chain unbeaten-rows-as-seeds	
+GT193	OPEN?	cross-dating every price file against the market's marker days	second-source convolve-signals cross-date	
+GT194	OPEN?	a third witness for disputed days only	witness-disagreement-court scheduled-run-forensics staged-secret-scan	brain/_me/DECISIONS.md
+GT195	OPEN?	do reverse splits found by vendor disagreement predict a 20-day underperformance? (EXPLORE now, CONFIRM forward)	second-source long-job filter-sensitivity	
+GT196	OPEN?	the effort-relief gaps in tv-core's certificates, closed with one real producer	witness-disagreement-court effort-relief detector-not-the-drift	brain/_me/DECISIONS.md
+GT197	OPEN?	screen recipes - a screen is a named recipe stored like a skill	cross-repo-reuse apprentice-master matrix-lite	brain/_me/DECISIONS.md
+GT198	OPEN?	the hard limits are tests that fail, not sentences (v8 §1 anti-spec)	key-hit-triage windows-bypass-fixtures funding-hour-hole-census	
+GT199	OPEN?	the CONFIRM gate's numbers fixed in one table, locked against change after a card is locked (built 2026-10-21; adapted from v8 §6)	drawdown-stats model-confidence-set goalpost-lock	
+GT200	OPEN?	one vocabulary of verdicts, written in one place (v8 AS-09)	bokeh changepoint pov-core	
+GT201	OPEN?	no try can skip the count (v8 AS-16, TryToken)	hostile-caller-pass api-probe blend-compose	brain/handoffs/2026-11-05_fd671581_wave1.md
+GT202	OPEN?	a value with no VALID status is refused, never turned into 0 (v8 AS-H1)	blend-law operations-researcher matrix-lite	
+GT203	OPEN?	three cheating drills on null worlds (v8 T3, T5, T6)	short-leg-costs bloom-filter mutation-audit	brain/Planvibes/TRANSCRIPT (1).md
+GT220	OPEN?	a refuted blend nudged within noise still collides with its graveyard entry (GT203 T3's finding)	simhash guard-respect mutation-audit	brain/Planvibes/TRANSCRIPT (1).md
+GT204	OPEN?	every data file carries a label sidecar, written by one function (v8 AS-657..666; inspiration §5)	blockchain-decisions readonly-open-proof dark-matter	
+GT205	OPEN?	stored records keep a versioned shape (v8 §5 contracts)	land-a-change fact-expiry mlops-engineer	
+GT206	OPEN?	a fixed reference crowd of 200 random rules, so scores compare across runs (v8 §REF)	triple-barrier vol-targeting reproductive-strategy	
+GT207	OPEN?	indicator versions are pinned, and a drift is caught (inspiration §3)	cascade land-a-change event-stacking	
+GT208	OPEN?	a paper-only surface for AI traders, hardened against planted instructions (inspiration §4; v8 T1, packet/1)	controlled-fire kill-proof-coverage-count silence-view	
+GT230	OPEN?	a coverage lens says, for each commit and checked folder, whether a passing check covers it (SPEC-ERN-1 S53 coverage, build step 1)	skip-reason-ledger serial-check-land-queue prove-the-read	brain/Planvibes/TRANSCRIPT (1).md
+GT231	OPEN?	`check_all --shadow` says which projects it would have skipped, runs them all, and records whether it was right (§30.9 extra 3; SPEC-ERN-1 section 7, K1, K2)	serial-check-land-queue capsule-vs-card-text errata-rival-cause-table	brain/Planvibes/TRANSCRIPT (1).md
+GT232	OPEN?	every session leaves a sealed spool of what it ran, written by the code that ran it, on the PC and in the cloud (SPEC-ERN-1 S53)	blockchain-decisions autotrade-start serial-check-land-queue	brain/Planvibes/TRANSCRIPT (1).md
+GT233	OPEN?	one read-only event stream over spools, the registry, git, Max's prompt files, DECISIONS and transcripts (SPEC-ERN-1 S66, without its upcaster table)	live-only-edge broker-adapter-refusal-parity paper-live-drift	brain/Planvibes/TRANSCRIPT (1).md
+GT234	OPEN?	every part of Max's prompt ends DONE, DROPPED, CARRIED, ASKED or WAITING before a session stops, and a question is never filed as a ruling (SPEC-ERN-1 S54, S58, S65)	plan-vs-git forward-segment-contiguity write-ahead-log	brain/Planvibes/TRANSCRIPT (1).md
+GT235	OPEN?	a crashed session's successor gets what was in flight, and a "done" the records contradict cannot seal (SPEC-ERN-1 S56, S59, S60)	promise-ledger blockchain-decisions funding-window-rolloff-guard	brain/Planvibes/TRANSCRIPT (1).md
+GT236	OPEN?	when Max repeats himself or asks for what he ruled out, the card shows the earlier ask and its fate; his corrections lint the AI's drafts (SPEC-ERN-1 S57, S61, S61b)	simhash collision-registry minhash	brain/Planvibes/TRANSCRIPT (1).md
+GT237	OPEN?	promises left CARRIED and the AI's own forecasts of its asks are measured, report-only (SPEC-ERN-1 S62, S63)	isotonic-calibration calibration-check atlas-tok-cases-holdout	
+GT238	OPEN?	test quality can only hold or rise: a land is refused when the recorded surviving mutants in the files it touches go up (SPEC-ERN-1 S64, the ratchet)	plant-the-bug blast-radius-mutation mutation-audit	brain/Planvibes/TRANSCRIPT (1).md
+GT239	OPEN?	the certificate lenses verify the chain once per process and build their facts once per call, with a receipt that it cut the work (SPEC-ERN-1 S17)	repeated-candidate-groups backup-witness hepatologist	brain/Planvibes/TRANSCRIPT (1).md
+GT240	OPEN?	a certificate carries its assumptions, evidence lineage, cost, sharing scope and what would settle it, and an old certificate assesses exactly as before (§30.9 extra 1; SPEC-ERN-1 S1, S5, S6, S12, S26, S36)	mimicry-trust-guard oncologist foreshortening	
+GT241	OPEN?	a policy change or judge threshold ships only after starved worlds and its own history say it is safe (SPEC-ERN-1 S31, S33, S37, S38)	worms-eye fire-protection-engineer effort-relief	
+GT242	OPEN?	a certificate is recomputed when a condition it relied on changed, and verified when it skips a check its route always ran or its code has no passing check at this version (SPEC-ERN-1 S2, S3, S28, S29)	baseline-autopsy-count feed-poller-add view-from-the-end	brain/_me/DECISIONS.md
+GT243	OPEN?	a reused value is recomputed on a hashed sample, and a route whose audits keep disagreeing loses reuse on anytime-valid evidence (SPEC-ERN-1 S30, S55 audit_pick and route_evidence)	practice-drift rank-stats control-systems-engineer	
+GT244	OPEN?	the record learns: a contradiction is caught at write time, a duplicate is not written twice, a hypothesis dispute lapses, and every miss and correction says why (SPEC-ERN-1 S4, S7, S20, S23, S27)	lagrange-points oncologist claim-court	brain/Planvibes/TRANSCRIPT (1).md
+GT245	OPEN?	relief_loop takes a task from claim to accepted outcome in one call, by composing the certificate, relief and governance code that exists (§30.9 extra 2; SPEC-ERN-1 S8, S9, S10, S13, S18, S19, S24)	contracts-hand-edit-crucible hvac-engineer oncologist	brain/Planvibes/TRANSCRIPT (1).md
+GT246	OPEN?	an AI session's findings become checked memory that the next session finds, keyed to the model that served them (SPEC-ERN-1 S55 genome, S21, S22, S5)	optoelectronics-engineer control-systems-engineer lace-cycle	brain/Planvibes/TRANSCRIPT (1).md
+GT247	OPEN?	one short "needs attention now" list in the state packet, empty when nothing needs anyone (SPEC-ERN-1 S11, S14, S15)	blockchain-decisions fascination-forge quiet-window	brain/Planvibes/TRANSCRIPT (1).md
+GT248	OPEN?	the network's measured relief per accepted outcome, and every feature pays rent or is named for retirement (SPEC-ERN-1 S16, S25, S34, S35, K3)	fascination-forge monte-carlo-paths graveyard-open-item-idle-days	brain/Planvibes/TRANSCRIPT (1).md
+GT249	OPEN?	the Observatory's frame: each detector is armed on a planted world, starved on null worlds and selected by e-BH across the whole family, and the session-start tax is its first look (SPEC-ERN-1 S39, S40, S41, S49, S50, S52, K4)	fascination-forge self-attacking-referee fire-protection-engineer	brain/Planvibes/TRANSCRIPT (1).md
+GT250	OPEN?	seven Observatory questions about how AI sessions work, each filed only if it survives the frame (SPEC-ERN-1 S42-S48)	hawkes quorum-sense zealot-eye	brain/Planvibes/TRANSCRIPT (1).md
+GT209	OPEN?	`bars_v1`: one bar contract with a provenance sidecar, checked by the one price rule set	readonly-open-proof blockchain-decisions adjusted-versus-raw-close-mixup	
+GT210	OPEN?	`data get`: one facade over the readers we have; an outage is named and the next source serves	foreign-advice-triage indicator-parity replay-cache-versus-live-parity	
+GT211	OPEN?	one result envelope: typed JSON, closed status words, a named refusal with its cheapest fix, provenance, a line cap	keep-or-cut plugin-census feed-harvest	
+GT212	OPEN?	tv-mcp: one MCP server over the lens, forge and screener tools, plus data, compose and the counted door	literal-docstring-crucible windows-bypass-fixtures keep-or-cut	
+GT213	OPEN?	`import tv`: the SDK, the CLI and a read-only page give exactly tv-mcp's answers (the four-surface contract test)	precommit-bundle crace vestigial	
+GT214	OPEN?	agent profiles and the kill tool: read-only, research, paper, live-proposer; exec calls only through govern.act	toctou-append-audit hostile-caller-pass live-preflight	
+GT215	OPEN?	risk_limits as data: one file, one reader, every caller	exec-daybook bloom-filter limit-headroom	
+GT216	OPEN?	the paper engine on tv-forge's book reconciles every night with a door replay	decision-id-session-reconcile night-shift-tripwire paper-live-drift	
+GT217	OPEN?	one alert per planted fault: drawdown, reconciliation drift, stale feed, kill switch, reject rate	staged-secret-scan exec-daybook agricultural-engineer	
+GT218	OPEN?	a docs site generated from the docstrings and the contracts	crace precommit-bundle keep-or-cut	
+GT219	OPEN?	phase 6's exit read from a record: the platform check runs the done-tests on a clean clone	exercise-physiologist slow-motion receipt-vault	brain/Planvibes/TRANSCRIPT (1).md
+GT251	OPEN?	every stored result that holds a short and was judged before tv-tests E23's fix is re-read with the true short return	warmup-sufficiency short-leg-costs errata-test-gap-followup	brain/Planvibes/TRANSCRIPT (1).md
+GT252	OPEN?	Max's three custom indicators are fresh every morning, and his fixed Active RSI variant screens too	test-a-condition warmup-sufficiency graveyard-open-item-idle-days	brain/_me/DECISIONS.md brain/Planvibes/TRANSCRIPT (1).md
+GT253	OPEN?	every CONFIRM verdict prints its metrics at N/2, 3N/4 and N, so an edge drifting to null as data accumulate shows beside the pass	blink-comparator rehabilitation-scientist life-stage	brain/Planvibes/TRANSCRIPT (1).md
+GT254	OPEN?	every paper plan is held back only by its data or its universe, never by a missing step	rebalance-bands lot-size-rounding-bleed vol-targeting	brain/Planvibes/TRANSCRIPT (1).md
+GT260	OPEN?	pairs-stat-arb's pair steps, once a paper plan may hold a short leg	pair-trade-vet cointegration adf-test	brain/_me/DECISIONS.md brain/Planvibes/TRANSCRIPT (1).md
+GT255	OPEN?	tv-exec refuses a live send while a HIGH or CRITICAL advisory is open on a package the order path imports	broker-adapter-refusal-parity optional-wording-census live-preflight	brain/_me/DECISIONS.md brain/Planvibes/TRANSCRIPT (1).md
+GT256	OPEN?	the 25 small indicator scripts screen in seconds, each proven bar for bar against PyneCore	semantic-fingerprint indicator-parity pov-core	brain/_me/DECISIONS.md brain/Planvibes/TRANSCRIPT (1).md
+GT257	OPEN?	Max hears when a stock enters or leaves a saved screen, once per change	subagent-preamble crace alerts-compaction-flip-test	brain/Planvibes/TRANSCRIPT (1).md
+GT258	OPEN?	a daily stock screen can filter on fundamentals known on that day	global-health-researcher usfiscaldata quit-test-restatement-count	brain/Planvibes/TRANSCRIPT (1).md
+GT259	OPEN?	mark-recapture gains a removal estimator: from the new findings of successive audit passes, how many defects are left	mark-recapture exact-arithmetic-recheck biosystems-agricultural-process-engineer	brain/Planvibes/TRANSCRIPT (1).md
+GT294	OPEN?	the phase check reads a chain's sealed segments, so a sealed stretch still counts	chain-query forward-segment-contiguity toctou-append-audit	
+GT295	OPEN?	a seal drill, so no reader of a chain goes blind when the chain is sealed	readonly-open-proof unshelved-rows-count cheminformatician	
+GT296	OPEN?	a card called open whose landing is on record is drift	grep-before-missing lp-seal-single-point replay-recorder	
+GT297	OPEN?	the price of a CONFIRM lock, printed before the lock	optional-wording-census lock-preflight proposed-numbers	
+GT298	OPEN?	a CONFIRM card's time left, measured	lock-preflight quiet-window practice-drift	
+GT299	OPEN?	the dial's sheet, and tests at the spreads between the ends	thin-film-scientist data-scientist mindpack-carryover-check	
+GT300	OPEN?	how long the KILL switch has been on	lru-cache time-semantics-contract next-step-recovery-scorer	
+GT301	OPEN?	the paper run and the live run compared decision by decision	paper-live-drift reading-dial paper-live-gap-ledger	
+GT302	OPEN?	strict and reconstructed bars compared	climatologist light-cone freeze-frame	
+GT303	OPEN?	a sample of what the guard refused, for a person to judge	learning-limits-drawn-as-three-columns vanishing-point chain-query	
+GT304	OPEN?	an errata class for "the model itself was wrong"	scar-to-rule crace industrial-engineer	
+GT305	OPEN?	every project's own test-list tests work under a shell that sets PYTEST_ADDOPTS	long-check-economy errata-rival-cause-table serial-check-land-queue	
+GT306	OPEN?	the paper book is marked to market, so the loss halts can see a price fall	exec-daybook limit-headroom live-preflight	
+GT307	OPEN?	a fill is the newest price known, so adding to a position books no false loss	exec-daybook plan-card-fold unit-swap	
+GT308	OPEN?	a stop shows the orders it left working, and a person can cancel them	broker-adapter-refusal-parity hot-hand-runs an-scoreboard	
+GT309	OPEN?	what closing a stopped book would take, printed and never sent	unit-swap bid-ask-trade paper-only	
+GT310	OPEN?	an order can be replaced, and each replace counts against the budget	broker-adapter-refusal-parity tilt-meter rule-signal-sequence-oracle	
+GT311	OPEN?	the way back from a stop is tested, and so is which control speaks first	mimicry-trust-guard columnar-exactness-roundtrip payback-promotion-failure-count	
+GT312	OPEN?	a sandbox drill reaches each order state phase 8 is waiting on, on the paper broker only	mohs-scratch windows-port-audit homeostasis	
+GT313	OPEN?	the paper book is compared with the broker every night, and orders since the last comparison are counted	forward-schedule-holiday-skip exec-daybook rashomon	
+GT314	OPEN?	a plan's independent bets are measured from the correlations of its positions	bias-mirror cov-shrinkage risk-parity	
+GT315	OPEN?	each plan's results are scored on their own, with the tempo each one pays for	unit-swap exec-daybook limit-touch-without-trade-through	
+GT316	OPEN?	does size follow the last result? a tilt meter on the order chain	tilt-meter unit-swap indicator-parity	
+GT317	OPEN?	one sheet shows what the signed limits mean at the live capital	limit-headroom live-preflight bloom-filter	
+GT318	OPEN?	the dial's other two rails are pinned between the ends	data-scientist mean-value-test exec-certificate-field-audit	
+GT319	OPEN?	a test cannot read the machine's keys	cloud-port-audit own-writes-guard live-root-pollution-guard	
+GT320	OPEN?	the exec skills read an audit chain's sealed segments	exec-daybook chain-query live-preflight	
+GT321	OPEN?	the look's guard against an unpublished bar compares the names the forward log really holds	indicator-parity telecommunications-engineer errata-test-gap-followup	
+GT322	OPEN?	the route reads the forward log without creating it	mise-en-place chain-query cross-repo-reuse	
+GT323	OPEN?	a refused confirmer keeps its reason, and a test says so	backoff-retry push-to-the-break generator-funnel	
+GT324	OPEN?	a verdict says when its leak check did not run	harvest-source-add truncate-causal pinhole	brain/handoffs/2026-11-04_fd671581.md
+GT325	OPEN?	the impostor judge's power is printed at the effect the card promises	changepoint ceiling-check lock-preflight	
+GT326	OPEN?	the look is rehearsed on a copy of the real locked card, and every message it can print has been seen	agent-actions-loss-rehearsal hostile-caller-pass lineage-goal-share	
+GT327	OPEN?	a locked card and its pushed pre-registration say the same numbers, and the text came first	lock-preflight prereg-everywhere over-the-shoulder	
+GT328	OPEN?	the null a fills-path look depends on is measured under overlap, before the look	self-attacking-referee lock-preflight convergence-detector	
+GT329	OPEN?	the impostor judge's confidence-set code is checked against an outside implementation	model-confidence-set garch-vol textbook-handshake	
+GT330	OPEN?	the short re-read says what it saw when it finds nothing	short-leg-costs data-hygiene outside-in	
+GT331	OPEN?	the forward record is read per config, and per the config each CONFIRM card names	heartbeat-ledger htf-bar-completion-test unshelved-rows-count	
+GT332	OPEN?	ticks, missed bars and firings are counted per config, with the clock shown beside the misses	interval-merge quiet-window count-min-sketch	
+GT333	OPEN?	each stretch of missed bars is labelled by what it was, or CAUSE_UNKNOWN	scheduled-run-forensics packet-sleep-gap lysogen-guard	
+GT334	OPEN?	a CONFIRM card's firing rate splits the signal from the machine that was off, with a range on the rate	quiet-window lock-preflight interval-merge	
+GT335	OPEN?	forward signals are ranked by whether they could reach a verdict within a horizon, before anyone locks a card	lock-preflight ratchet quiet-window	
+GT336	OPEN?	the look's regime shares are visible before it, with the point of no return named	warmup-sufficiency anneal dormant-edge-hatch	
+GT337	OPEN?	whether the market is still the one a card was sized on, measured without touching its firings	lock-preflight quiet-window cartogram	
+GT338	OPEN?	the price of a lock also shows what it rests on	autocatalysis lock-preflight harvest-fork-ledger	
+GT339	OPEN?	the price of a lock shows what a slow card already holds of everyone's alpha	lock-preflight quiet-window quorum-sense	
+GT340	OPEN?	what a stop-early design would save is priced for a draft, never used on a locked card	lock-preflight heaps-saturation quiet-window	
+GT341	OPEN?	a CONFIRM card says what a pass would be worth before anyone looks	health-informatician supernova-seed-priors favorite-escape	
+GT342	OPEN?	what a confirmed card would pay in dollars a year, and what no edge would cost	winners-curse unit-swap limit-headroom	
+GT343	OPEN?	what would count as evidence that no edge is worth having, as a number	guard-claim-falsifier errata-class-recurrence exact-arithmetic-recheck	
+GT344	OPEN?	one funnel shows how many ideas reached each stage and how the workshop's weeks were spent	forward-sample-plan chain-query fetch-failure-date-gap	
+GT345	OPEN?	what a card promised is set beside what it earned, for closed cards only	proposed-numbers gradable-acceptance date-duration-claims	
+GT346	OPEN?	a pooled CONFIRM that earns in one regime and loses in the other says so	warmup-sufficiency texture-view community-ecologist	
+GT347	OPEN?	the EXPLORE/CONFIRM wall is priced against having none	noise-pick-force forward-sample-plan null-calibration-certificate	
+GT348	OPEN?	a placebo signal runs live beside CF2, so the look's whole route is tested on real rows	ring-buffer warmup-sufficiency quiet-window	
+GT349	OPEN?	does the door pass a real effect nobody planted?	statistical-power information-retrieval-scientist light-cone	
+GT350	OPEN?	a locked card records which gate table it was locked under	time-semantics-contract decision-relation-skeletons microscope	
+GT351	OPEN?	a card's cash rate is bound to a dated row	optional-wording-census medicinal-chemist neuropharmacologist	
+GT352	OPEN?	a cost's source is graded, not just required	mimicry-trust-guard card-truth-check blend-compose	
+GT353	OPEN?	a pass gets the depth test that separates an edge from luck	pass-anatomy crowd-view atlas-name-vs-errata	
+GT354	OPEN?	a plan's time-average growth at its own size	monte-carlo-paths rehabilitation-scientist ram-gated-queue	
+GT355	OPEN?	what the look would lose with a dead disk is listed, with what is already off the PC	warmup-sufficiency tree-status crace	
+GT356	OPEN?	the try count that "deflation uses" is wired to a verdict, and the gap it hides is printed	optional-wording-census restriction-matrix forward-sample-plan	
+GT357	OPEN?	the Tries Log is checked for whether the winner's-curse correction could use it	graveyard-evidence-split self-attacking-referee bred-prompt-approval-creep	
+GT358	OPEN?	the try count measures the door, and an audit estimates what missed it	graveyard-evidence-split forward-sample-plan future-self	
+GT359	OPEN?	a blend re-run in a new process is the same try	plan-toc-drift-check reassort upstream-view	
+GT360	OPEN?	each blend law that lowers the try count is checked for having been proven	equivalence-probe learning-limits-offset-check algebraist	
+GT361	OPEN?	a peer gap is checked for being about the asset and not the peer group chosen	urban-infrastructure-planner dark-frame inventory-symbol-orphans	
+GT362	OPEN?	blend weights print how thin their window is	cov-shrinkage vol-targeting black-litterman	
+GT363	OPEN?	what a graveyard of k genomes costs an honest candidate is measured	reproductive-strategy swiss-pairing postmortem-skeptic	
+GT364	OPEN?	anyone can ask whether a behaviour was already refuted, whichever project it came from	guard-respect keep-going-latency blend-compose	
+GT365	OPEN?	does a loss halt earn anything? replayed with and without, on ordered and shuffled returns	monte-carlo-paths bootstrap-ci goalpost-lock	
+GT366	OPEN?	three approved cross-asset ideas get a base-rate check before a battery	reinforcement-learning-researcher future-self folklore-event-test	
+GT367	OPEN?	the surprise scan's chance line holds its rate on no-edge worlds	weak-signal archive-restore-web predict-then-run	
+GT368	OPEN?	the vendor split scan behind §29 is rebuilt as a command	restart-dependency-crosscheck rerun-claim-crosscheck fail-first-decode	
+GT369	OPEN?	the claim that the edge sits in sub-dollar stocks is measured, by declared price bands	filter-sensitivity short-leg-costs mimicry-trust-guard	
+GT370	OPEN?	how many split-sized jumps a floored strategy would ever meet is counted	filter-sensitivity lot-size-rounding-bleed second-source	
+GT371	OPEN?	tick grids and session hours are measured from the bars, so a series shows where its rules changed	gated-divergence heartbeat-ledger candidate-then-gate	
+GT372	OPEN?	the split court counts makers, not sources	witness-disagreement-court counterparty-view heaps-saturation	
+GT373	OPEN?	harvest names a row stored before its source says it was public	k-means data-vintage-strata neuroinformatician	
+GT374	OPEN?	harvest names the destinations that keep failing	move-map-dead-destinations plant-ledger significance-budget	
+GT375	OPEN?	one network error at night no longer costs a forward-pick day	cloud-port-audit failed-seconds-ledger backoff-retry	
+GT376	OPEN?	traffic per host is measured, since nothing about it is hidden	toctou-append-audit alerts-compaction-flip-test screen-theme-variations	
+GT377	OPEN?	the five-screen pre-registration has a status command and a record of its looks	seasonality-test blockchain-decisions date-duration-claims	
+GT378	OPEN?	a registered screen's looks are counted, and its numbers can be hidden until the day	readonly-open-proof blockchain-decisions plant-ledger	
+GT379	OPEN?	the stock-scan nulls are size-tested on stocks that list, delist and halt on their own calendars	delisting-return-fill-test code-kaleidoscope plan-history-vs-failed-symbols	
+GT380	OPEN?	each store says what its event time means, and a new collector that does not is named	task-register mise-en-place script-undeclared-assumptions	
+GT381	OPEN?	a passing check that counted no tests says so	long-check-economy serial-check-land-queue errata-rival-cause-table	
+GT382	OPEN?	one board shows every project's latest check, and which steps have ever failed	serial-check-land-queue errata-rival-cause-table date-duration-claims	
+GT383	OPEN?	a failed check row names what failed	failed-step-census registry-step-failure-census long-check-economy	
+GT384	OPEN?	tv-blend's check records itself	long-check-economy failed-step-census registry-step-failure-census	
+GT385	OPEN?	each phase row says how old its record is and what has changed since	memory-number-ban transcript-miner half-life	
+GT386	OPEN?	tv-tests' own newest check is red, and it is read and cleared	long-check-economy failed-step-census registry-step-failure-census	
+GT387	OPEN?	peer_verify says when pytest's count line is missing	long-check-economy serial-check-land-queue archive-restore-web	
+GT388	OPEN?	read_verified takes a string path	crace industrial-engineer renewable-energy-scientist	
+GT389	OPEN?	tests.json and the collected tests are compared by name in both directions	tests-json-registrar crace industrial-engineer	
+GT390	OPEN?	the errata lint names unknown and missing classes in every project	errata-rival-cause-table serial-check-land-queue ostrom-class-tally-audit	
+GT391	OPEN?	the lists of projects that disagree are compared, and the status tool sees every project	evolution-arena errata-rival-cause-table serial-check-land-queue	
+GT392	OPEN?	a rotated signing key names who vouched for it	framing-detector vantage-rotation lot-acceptance	
+GT393	OPEN?	a plant proves tv-core's chain tests can fail	plant-ledger plant-the-bug reactions-cursor-position-check	
+GT394	OPEN?	append-only files are checked against their own git history	promotion-bill-for-archived-branches merkle-tree chain-seq-gap-count	
+GT395	OPEN?	the trust a producer earns after clean certificates prints what the count can prove	effort-relief certificate-trace-next-worker skill-compose	
+GT396	OPEN?	the hourly tick reads only the rows it needs, one line at a time	hyperloglog toctou-append-audit heartbeat-ledger	
+GT397	OPEN?	how close each chain is to its size limit, and which have no sealer	recent-writes time-semantics-contract hostile-caller-pass	
+GT398	OPEN?	a section missing from the plan's Contents is named	plan-toc-drift-check industrial-engineer crace	
+GT399	OPEN?	a dated promise whose date has passed is named	rashomon crace feed-poller-add	
+GT400	OPEN?	open claims and phase claims are read from every file a session is pointed at	next-step-recovery-scorer fetch-failure-date-gap writer-pen	
+GT401	OPEN?	the files a new session reads first are checked for pointers that no longer work	prove-the-read card-build-receipt card-truth-check	
+GT402	OPEN?	`plans_in_use mined` stops crediting ids by spelling	cost-to-whom promotion-ledger-offset skip-reason-ledger	
+GT403	OPEN?	"is this really absent?" is one command	submodule-since-last-look tree-status vestigial	
+GT404	OPEN?	the plan tools print any character the plan holds, however their output is read	native-verdict windows-bypass-fixtures ultraviolet	
+GT405	OPEN?	`plan_slice` says whether a card is open, and answers status and line lookups	lru-cache crace branch-file-copy	
+GT406	OPEN?	`card_audit` prints one card, the backlog, and the heads it cannot read	verdict-contract unshelved-rows-count landing-inbox	
+GT407	OPEN?	how long the ready queue would take at the pace measured	horizon-line crace industrial-engineer	
+GT408	OPEN?	a built card's named tests still exist	topo-sort branch-file-copy an-scoreboard	
+GT409	OPEN?	how heavy the plan is by section, built against open, with each open card's age	tree-status vestigial crace	
+GT410	OPEN?	the plan's file and line citations are checked against where the symbol is now	light-cone plan-closure registry-null-commit-audit	
+GT411	OPEN?	`plan_proof` reads more of the ways Max's words are quoted, and names the second-hand ones	ascii-sketch bootstrap-ci mimicry-trust-guard	
+GT412	OPEN?	one command runs every plan proof, and a night's run notices a red plan	oscillatory-stack cross-repo-reuse cheminformatician	
+GT413	OPEN?	`plan_closure` says when it checked no code at all	autotrade-start submodule-since-last-look quarantine-reader	
+GT414	OPEN?	a new wait added to the plan is shown when it cites nothing that binds it	blocker-provenance uncited-idea-list crace	
+GT415	OPEN?	a branch claim shows when it stops counting, and the waves name the cards held elsewhere	speciation brittle-test-audit practice-drift	
+GT416	OPEN?	`claimed_numbers --next` gives the next numbers, not two hundred lines	crace industrial-engineer warmup-sufficiency	
+GT417	OPEN?	stored plants that can no longer apply are found without running a test	card-truth-check windows-port-audit skip-reason-ledger	
+GT418	OPEN?	a plant that crashes the tests is not counted as a kill	plant-the-bug tolerance-edge superposition	
+GT419	OPEN?	`plans/check.sh` finds its own tools	failed-step-census long-check-economy registry-step-failure-census	
+GT420	OPEN?	a set of edits is applied all at once or not at all	crace industrial-engineer settings-probe	
+GT421	OPEN?	a commit is made by name, and the tool says whether it happened	mise-en-place crace harvest-ceilings	
+GT422	OPEN?	one transcript reader, and an audit of the others	bud exaptation-finder kingdom-sweep	
+GT423	OPEN?	a real session-scan tool	windows-gotchas knuth-plass-split liminal-view	
+GT424	OPEN?	the cloud test-sync tool has a test for the fix a throwaway proved	long-check-economy fake-secret-sentinels exec-certificate-field-audit	
+GT425	OPEN?	everything the machine runs that lives in no repo is listed	an-scoreboard boundary-view reinforcement-learning-researcher	
+GT426	OPEN?	the commands of built cards are counted against the runs that used them	wardsmith ferryman failed-step-census	
+GT427	OPEN?	what runs when no session is open is listed with its last result	atomic-molecular-optical-physicist scheduled-run-forensics leitner-recheck	
+GT428	OPEN?	a table of nights shows which ran, where each stopped and which optional step failed	nightly-catchup-eta fetch-failure-date-gap plant-ledger	
+GT429	OPEN?	an error rate for any long document, with its range	projection-check lot-acceptance flaky-test-verdict	
+GT430	OPEN?	what Max repeated and no plan text carries is counted by plain word count	errata-path-attention-tally dead-reckoning-cone weak-assert-scan	
+GT431	OPEN?	the purpose log has a reader, and asking stays Max's choice	keep-going-latency crace purpose-log-silence	
+GT432	OPEN?	a review packet is built for a different AI model, and the record names who reviewed	plant-ledger mark-recapture module-rent	
+GT433	OPEN?	the refusal sample also counts refusals by reason, by class, and which later passed	cost-myth-test legacy-view gate-registry	
+GT434	OPEN?	the attention list says when empty means not connected	crace industrial-engineer ouroboros	
+GT435	OPEN?	a "no" in the brain's settled list shows its reopen condition	referent-check prime-carry-check atavism-check	
+GT436	OPEN?	a mailbox post that holds a p-value says how many tries were on record	generator-funnel windows-bypass-fixtures first-person-rewrite	
+GT437	OPEN?	GT234 keeps a ruling that is also a question whole, and names trigger words inside context spans	extractor-coverage forward-segment-contiguity usd-versus-usdt-pair-splice	
+GT438	OPEN?	seven lens skills stop answering wrongly or never finishing	outsider-council dream-recombination markov-chain	
+GT439	OPEN?	three statistical skills say how often their answer would come from chance, or what they could not compare	pass-anatomy lane-resurrection optional-wording-census	
+GT440	OPEN?	one command runs every lens over one file, one at a time, with a status for each	open-steps-sweep polyploid exaptation-finder	
+GT441	OPEN?	Maestro measures its own picks: how many independent runs a batch was, and which words drive a pick	paste-receipt occultation-gaps payback-audit-tail-gap	
+GT442	OPEN?	a lens's judged verdict reaches Maestro when it offers that lens	label-blind token-usage-guide energy-storage-battery-scientist	
+GT443	OPEN?	whether errors rise right after a compaction, and which ones, is measured	promise-ledger approval-ledger backoff-retry	
+GT444	OPEN?	a restored ruling is not called "already present"	lock-preflight archive-restore-web superposition	
+GT445	OPEN?	a recession label from first-release data is scored against NBER dates, with its event count and vintage gap shown	event-stacking data-vintage-strata macro-lens	
+GT446	OPEN?	does the hourly buy share of volume lead the big moves, tested on the taker-buy column the Binance files already hold	dark-frame fission psycholinguist	
+GT447	OPEN?	does an indicator's edge fade after its publication date, tested only when enough dates are sourced	seal-order-audit light-cone ic-decay	
+GT448	OPEN?	funding-hour moves are tested against controls from the same hour, away from the daily open	folklore-event-test marine-engineer anomaly-standard-name-search	
+GT449	OPEN?	the weekend marks of exchange-listed stock perpetuals are recorded so the Monday test can count its weekends	seasonality-test cron-parse date-duration-claims	
+GT450	OPEN?	a screen's history prints the stats panel, each number beside the market and random picks	smell-test drawdown-stats forward-no-profit-wording	
+GT451	OPEN?	`ask` answers for crypto from its own latest table, and `--universe all` asks both and charges one try	usd-versus-usdt-pair-splice crace timeframe-ladder	
+GT452	OPEN?	a screen's Today list shows each match's margins and names the near-misses	escape-velocity exact-arithmetic-recheck industrial-engineer	
+GT453	OPEN?	a latest-table value overwritten with the right day cannot hide a screen hit	columnar-exactness-roundtrip write-ahead-log cumulative-verdict-map	
+GT454	OPEN?	paper fills are judged against the cost the locked card promised, not a typed number	fill-quality unit-swap pair-trade-vet	
+GT455	OPEN?	a promoted card prints a one-page protocol a person can follow from a chart	fascination-chain-premortem-gap crace demand-scan	
+GT456	OPEN?	a person's trades are compared with the plan's signals and every deviation is named with its cost	tilt-meter burn-the-map crace	
+GT457	OPEN?	e_product refuses children that share a leaf and names e_average as the valid merge	autocatalysis depth-in-the-nooks plan-section-bins	
+GT458	OPEN?	tries are counted per asset across all families	forward-sample-plan graveyard-evidence-split weak-assert-scan	
+GT459	OPEN?	an operator that equals another operator is named a twin	indicator-parity tolerance-edge blend-law	
+GT460	OPEN?	a blend that fingerprints differently on two machines names the first node where they part	energy-systems-engineer process-owner-map view-from-the-end	
+GT461	OPEN?	vacuous_asserts also refuses an assert that ends in `or` a truthy constant	gradable-acceptance topologist filter-sensitivity	
+GT462	OPEN?	the pushed copy of the records is restored into a temp folder and its chains are checked	tree-status momentum autotrade-start	
+GT463	OPEN?	the root's own tests run under one named check	harvest-ceilings light-cone horizon-line	
+GT464	OPEN?	a check run from the wrong folder is refused by name and records nothing	scratch-clean settings-probe serial-check-land-queue	
+GT465	OPEN?	check_all runs the environment guard first and names a damaged package before any project step	pinned-versions-named-in-tests fast-path-proof foreign-advice-triage	
+GT466	OPEN?	the pins in every project are compared with what is installed, and ranges are named	medicinal-chemist container-image-instances screener-hit-s3-gate	
+GT467	OPEN?	a stale copy of a shared tool is named	decision-renumber fuse-pairs-barbell-sheet plan-vs-git	
+GT468	OPEN?	a stored receipt can be replayed, and the replay says whether it reproduces	cadence-evidence-census homeostasis bloom-filter	
+GT469	OPEN?	an import between projects that the wire map does not show is listed	recent-catalog-slice-vs-test-gaps mise-en-place cross-repo-reuse	
+GT470	OPEN?	a project's tests are run in a seeded shuffle to find a test that needs another to run first	rising-sequences industrial-engineer crace	
+GT471	OPEN?	a tool call the guard has no row for is counted and named	food-microbiologist gated-divergence block-then-retry-pairs	
+GT472	OPEN?	the Windows port audit's open findings in tv-forge and tv-lens are cleared, and a test keeps them cleared	harvest-ceilings native-verdict mise-en-place	
+GT473	OPEN?	how often the numbers-auditor misses a planted wrong number is measured	null-calibration-certificate extractor-holdout-score alert-forge	
+GT474	OPEN?	money ventures get a start date, a verdict and an overdue list from one state file	venture-kill-clock sandpile folklore-event-test	
+GT475	OPEN?	does the order book's imbalance lead the next second's price move on the recorded Bitstamp tape, net of the spread and the fee	maker-queue-position-bias bitstamp-id-sequence-check mda-importance	
+GT476	OPEN?	for each top blend, the cheapest change that destroys its result is found and named	bootstrap-ci subtext distance-ladder	
+GT477	OPEN?	a pipeline's false-promotion rate is measured by replaying the pipeline itself on noise worlds	night-shift-tripwire report-replay blind-grader-calibration-trading	
+GT478	OPEN?	planted timing bugs are generated from a file's syntax tree, so a test that never feels a one-bar shift is named	symmetry-variants terms-reader envelope-view	
+GT479	OPEN?	a catalogue lists every filter a where-line can name, with its unit, its definition and the test that proves it	pine-repaint-barstate-grep test-a-condition pine-lookahead-on-hunt	
+GT480	OPEN?	the PC's clock is compared with two outside clocks before the nightly run, and the result is on the record	token-thrift beginner-steps live-preflight	
+GT481	OPEN?	the two mutant loops find their target from where they sit, not from a fixed drive path	transcript-recall-test plant-the-bug momentum	
+GT482	OPEN?	each paper-book record names the exact order-deciding code, and a change between two records is named	slow-motion ultraviolet read-as-brief	
+GT284	OPEN?	every reverse and ladder tool is graded on fake markets with a known answer before it speaks (RV047, RV048, RV050)	null-calibration-certificate omori-aftershock precursor-scan	brain/handoffs/2026-11-05_9a12c658.md
+GT285	OPEN?	one versioned list of big-move outcomes, each dated where it could first be known, cleaned of bad data, with dead stocks kept (RV001, RV002, RV003)	slow-motion precursor-scan triple-barrier	brain/handoffs/2026-11-05_9a12c658.md
+GT286	OPEN?	every factor × outcome × horizon cell is counted before it is looked at, sized by a power plan, and corrected in one ledger (RV053, RV054, RV055)	model-confidence-set statistical-power fdr-control	
+GT287	OPEN?	a fresh slice of history is locked away before any backwards scan, and every clue is judged only there or on new data (RV057)	mate-choice-ranker optional-wording-census wetland-scientist	
+GT288	OPEN?	the outcome-first precursor scan compares bars before big moves with matched ordinary bars, near-misses, the window after the move and a boring twin market (RV004, RV005, RV006, RV009, RV049)	edge-of-map hmm-regimes clone-check	
+GT289	OPEN?	every precursor gets an honest "chance of a move when it fires", a false-alarm count, a hazard curve and the quiet-before test against volatility models (RV007, RV008, RV011, RV012)	purged-splits precursor-scan purge-and-embargo	
+GT290	OPEN?	cross-asset and event-mechanism reverse designs: assets that did not move, look-alike stand-ins, forced-flow moves and calendar flows (RV013, RV017, RV019, RV021)	event-stacking nelder-mead per-capita	
+GT291	OPEN?	shape surfaces: path families run forwards and backwards, a learned shape map, the time-arrow audit and the "which machine made this" set (RV010, RV016, RV022, RV046)	deep-learning-scientist hmm-regimes deny-list-advisor	
+GT292	OPEN?	outcome-first inverse searches, priced honestly: the "what would I have had to ask?" screen fitter and the skill a payoff would need (RV018, RV033)	event-stacking mutation-forge seed-lost-sentence-report	
+GT293	OPEN?	rung 1: one honest atlas of rank links between every factor and every outcome, with bucket shapes, a curved-link gate and a replication run (RV015, RV023, RV025, RV028)	ic-decay signal-vetting copula-dependence	brain/handoffs/2026-11-05_9a12c658.md
+GT261	OPEN?	"what each factor adds" and "does it hold everywhere" are GT155 and GT156 widened from cross-asset pairs to any declared factor (RV026, RV027, RV032, RV051)	statistical-power seed-lost-sentence-report clone-check	brain/Planvibes/TRANSCRIPT (1).md
+GT262	OPEN?	rung 2: how much each factor or group adds to a simple model out of sample, with honest probes, credible sets and pair interactions (RV014, RV024, RV029, RV030, RV031)	purge-and-embargo mda-importance purged-splits	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT263	OPEN?	the ML rails: a separate pinned venv, a memory-checked run manifest, a test-fold touch log, the graveyard re-open charge and the ML leak plants (RV037, RV056, RV058, RV060)	shap statsmodels deny-list-advisor	brain/Planvibes/TRANSCRIPT (1).md
+GT264	OPEN?	rung 3 gate: base rate, logistic, boosted trees and a small net run on identical folds, and the net is kept only if it beats the simpler rungs after every try is counted (RV034, RV035, RV036, RV039)	mda-importance envelope-view isotonic-calibration	brain/handoffs/2026-11-05_9a12c658.md brain/Planvibes/TRANSCRIPT (1).md
+GT265	OPEN?	neural challengers that must beat plain versions at their own jobs: per-factor curves, the case-control window net and the unusualness meter (RV040, RV044, RV045)	model-confidence-set dial-sweep actuarial-scientist	brain/handoffs/2026-11-05_9a12c658.md
+GT266	OPEN?	an explanation court: SHAP, integrated gradients, grouped shuffle, null-twin drop-one and exact Shapley must agree by group, across seeds, on held-out rows, before any "the model relied on" line (RV041, RV042, RV043)	shap view-from-the-end rank-stats	brain/Planvibes/TRANSCRIPT (1).md
+GT267	OPEN?	Placebo-field certificate: every lab result reports "beaten by X% of matched random strategies", with K_eff (SG25, SG35, SG21)	null-calibration-certificate monte-carlo-paths stream-quantiles	brain/Planvibes/TRANSCRIPT (1).md
+GT268	OPEN?	Power gate, injection bounds and cost fences before any backtest (SG27, SG26, SG38, SG37)	forge-decisions-without-reasons lock-preflight nuclear-engineer	brain/Planvibes/TRANSCRIPT (1).md
+GT269	OPEN?	Hashed pre-registration card, forward ledger and retirement rule (SG30, SG15, SG31, SG40)	oscillatory-stack skill-compose information-retrieval-scientist	brain/Planvibes/TRANSCRIPT (1).md
+GT270	OPEN?	Stress harness: metamorphic, mirror, spec grid, phase scan, reverse walk-forward, feed swap (SG28, SG29, SG32, SG43, SG42, SG36)	rebalance-bands size-matched-control bitstamp-id-sequence-check	brain/Planvibes/TRANSCRIPT (1).md
+GT271	OPEN?	Volatility and tail forecast contests: the part of the market with documented, partial forecast skill (SG02, SG10, SG18, SG12)	hmm-regimes hawkes copula-dependence	brain/Planvibes/TRANSCRIPT (1).md
+GT272	OPEN?	Clock and calendar tag splits: funding settlement, expiry, scheduled flows (SG05, SG08)	seasonality-test folklore-event-test date-duration-claims	brain/Planvibes/TRANSCRIPT (1).md
+GT273	OPEN?	Estimation tools: partial pooling, one signed slope per horizon, holding period predicted first (SG01, SG14, SG04)	data-hygiene drawdown-stats sprt-sequential	brain/Planvibes/TRANSCRIPT (1).md
+GT274	OPEN?	Descriptive lenses: round levels, calendar cycles, disaster attribution, survivorship gap (SG16, SG20, SG22, SG23)	hmm-regimes delisting-return-fill-test forward-score	brain/Planvibes/TRANSCRIPT (1).md
+GT275	OPEN?	Audit the gates themselves: planted-defect kill matrix, clone invariance, negative-control tags, confounding budget, independent routes (SH61, SH42, SH58, SH59, SH55)	skill-compose cold-reader-round graft	brain/Planvibes/TRANSCRIPT (1).md
+GT276	OPEN?	Forward promotion that measures its own false-accept rate (SH49, SH50, SH46, SH65)	sprt-sequential event-stacking fill-quality	brain/Planvibes/TRANSCRIPT (1).md
+GT277	OPEN?	Parameter and smoother fragility: plateau choice, island persistence, the delay-noise frontier, a parked hysteresis band (SH38, SH54, SH36, SH01)	lag-audit parameter-island-check edge-of-map	brain/Planvibes/TRANSCRIPT (1).md
+GT278	OPEN?	Calibration, fusion and basket construction for signals that already passed (SH60, SH23, SH16, SH22)	rebalance-bands risk-parity anesthesiologist	brain/Planvibes/TRANSCRIPT (1).md
+GT279	OPEN?	Volatility, extremes and correlation, second batch (SH12, SH15, SH04, SH08, SH20)	options-iv heaps-saturation loss-tail-honesty	brain/Planvibes/TRANSCRIPT (1).md
+GT280	OPEN?	Feed integrity at data seams (SH57, SH04)	panorama duplicate-cluster-map xbt-btc-alias-sweep	brain/Planvibes/TRANSCRIPT (1).md
+GT281	OPEN?	Research-loop triage: saturation, duplicate audit, test queue, executability (SH43, SH45, SH52, SH68)	heaps-saturation note-reads-finding-aid manifest-unlisted-files	brain/Planvibes/TRANSCRIPT (1).md
+GT282	OPEN?	Every precursor feature passes a look-ahead and tautology probe before use (SL54, with the lag audit from SL55)	lag-audit replay-cache-versus-live-parity urn-pool-log	brain/Planvibes/TRANSCRIPT (1).md
+GT283	OPEN?	Exotic gates are reduced to their plain twins and labelled DECORATIVE unless they beat them (SL59)	rashomon fascination-forge blend-compose	brain/Planvibes/TRANSCRIPT (1).md
+GT483	OPEN?	what a card's cost number is charged as, at each path, is measured and set beside what its pre-registration says	animal-geneticist-breeder dark-frame fetch-failure-date-gap	
+GT484	OPEN?	what the project has already looked at is counted by market, timeframe, family and cost, and the scripts that never reached the Tries Log are named	minimax-regret idea-compost cross-repo-reuse	
+GT485	OPEN?	the looks made before the Tries Log existed are counted from the scripts that made them, with what is measured kept apart from what is estimated	forward-sample-plan oscillatory-stack mise-en-place	
+GT486	OPEN?	a card that differs from a locked card only in its wording is named as the same test	abort-modes hmm-regimes minhash	
+GT487	OPEN?	a locked card records which version of the judging code it was locked under, and the look says when that code moved	cross-repo-reuse analog-neighbor-lookahead time-semantics-contract	
+GT488	OPEN?	a Tries Log read of a base that has no log neither creates one nor answers zero	forward-sample-plan phonotactic-check blink-comparator	
+GT489	OPEN?	a daily crypto panel that knows when each coin was listed and delisted, with a power plan that spends no try	usd-versus-usdt-pair-splice regime-split hostile-caller-pass	
+GT490	OPEN?	does the trend premium G2 claimed on BTC and ETH show across a survivorship-free crypto universe? Plan first, look once only if decidable	graveyard-open-item-idle-days hostile-caller-pass max-lexicon	
+GT491	OPEN?	crypto cross-section, long only: the empty cell with data	minhash pass-anatomy hostile-caller-pass	
+GT492	OPEN?	does trend exist outside crypto in the data the project holds? Plan first, look only if decidable	api-probe risk-parity skill-foundry	
+GT493	OPEN?	the same rule on two feeds: does it fire on the same bars? (transfer rate)	alert-forge multi-asset-transfer-test folklore-event-test	
+GT494	OPEN?	the door's power is predicted at double and half the cost, written down before the run	night-shift-tripwire status-honesty claim-status-labels	
+GT495	OPEN?	a stock-scan condition is judged across a grid of price and dollar-volume floors and named filter-fragile when it lives only in cheap names	filter-sensitivity hac-forward lens-coverage	
+GT496	OPEN?	an order left unknown is asked about again, by its client order id, until the broker answers, and sending stays stopped meanwhile	exec-daybook broker-adapter-refusal-parity blocker-provenance	
+GT497	OPEN?	an order whose process ended between its ORDER and BROKER rows is treated as an unknown send	exec-daybook paper-only live-preflight	
+GT498	OPEN?	a fill that arrives in pieces is booked at each piece's own price, not at the running average	fill-quality night-shift-tripwire tilt-meter	
+GT499	OPEN?	the go-live checklist runs each night and its last result is on the record	live-preflight bloom-filter paper-live-drift	
+GT500	OPEN?	the spellings of two git never-lines that the guard would not stop are listed, and nothing is blocked	winners-curse mx-atlas-row windows-bypass-fixtures	
+GT501	OPEN?	a stated probability of exactly 0 or 1 is refused at commit, and H4 reports one that is already recorded	exam-arms-race code-cage shin-devig	
+GT502	OPEN?	`lens_diff` names a market the venue dropped	data-vintage-strata chemical-biologist data-hygiene	
+GT503	OPEN?	premium campaigns are judged as one family at alpha over k, as D143 says	fascination-forge psycholinguist toctou-append-audit	
+GT504	OPEN?	the "one reveal, EVER" check and the tick's "already ran" check each share one lock with the append they guard	toctou-append-audit event-stacking triage	
+GT505	OPEN?	the forward panel prints a streak check and an effective count beside every hit rate	hot-hand-runs alert-forge p-charge	
+GT506	OPEN?	cards are checked against today's code: cites that moved, names that vanished	plan-card-fold card-truth-check cross-repo-reuse	
+GT507	OPEN?	a CONFIRM lock names a screener config that cannot warm its indicator up	warmup-sufficiency adjusted-versus-raw-close-mixup convergence-detector	
+GT508	OPEN?	a terms page that changed after its snapshot was saved is named	plan-card-fold petrie-seriation terms-reader	
+GT509	OPEN?	the Polymarket archive plan says whether it wants closed markets and notices when the answer is empty	gated-divergence blink-comparator trompe-l-oeil	
+GT510	OPEN?	a mirror pass in which every optional item came back absent says so	blink-comparator gated-divergence count-min-sketch	
+GT511	OPEN?	a holdout look keeps counting when the data file gets a new bar	adversary-eye ledger-tamper-seal blockchain-decisions	
+GT512	OPEN?	the forward command's crash record and its audit exit code have a test	trompe-l-oeil report-vs-chain-exit-diff audit-claim-recount	
+GT513	OPEN?	every record kind the forge writes has a description, or is declared free text	crucible-note-reads-vs-progress adf-test clean-slate	
+GT514	OPEN?	the first real evolution campaign has a recorded verdict (Max, 2026-11-02: plans/MAX_EVO_APPLY_2026-11-02.md)	fascination-forge liminal-view toctou-append-audit	brain/ideas/2026-11-02_evo-plan-approved.md brain/ideas/2026-11-01_remaining.md brain/savings/2026-11-02_permanent-setup.md brain/handoffs/archive/2026-11-02_1236_47a653fe.md
+GT515	OPEN?	the gates GT514 relied on are attacked with noise and planted bugs (Max, 2026-11-02: plans/MAX_EVO_APPLY_2026-11-02.md)	fascination-forge stop-line-contrary-count slip-detector	brain/ideas/2026-11-01_remaining.md brain/savings/2026-11-02_permanent-setup.md brain/handoffs/archive/2026-11-02_1236_47a653fe.md
+GT516	OPEN?	the harvest log's 1103 lines are compared with its closing total of 80017 items (EVO run 3)	fascination-forge harvest-log-coverage-gap branch-harvester	brain/_lineage.md brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md brain/ideas/2026-11-01_remaining.md brain/ideas/2026-11-01_primordial-soup/STRUCTURES_2026-11-05.md brain/handoffs/archive/2026-11-02_1236_47a653fe.md brain/handoffs/archive/2026-11-02_run3-idea-backlog-and-slop-mining/PACKET.md
+GT517	OPEN?	the nightly bus is checked for step-days it never recorded and steps whose run windows overlap (EVO run 3)	fascination-forge nightly-absence-and-overlap process-owner-map	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md brain/savings/2026-11-02_permanent-setup.md brain/ideas/2026-11-01_primordial-soup/STRUCTURES_2026-11-05.md
+GT518	OPEN?	tv-screener errata entries are listed that never state when the fault entered (EVO run 3)	fascination-forge errata-introduced-date-gap errata-entered-field	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md brain/ideas/2026-11-01_primordial-soup/STRUCTURES_2026-11-05.md
+GT519	OPEN?	tv-forward/progress.txt is read by line size before meaning (EVO run 3)	fascination-forge forward-line-length-first merge-cloud-branch	brain/_lineage.md brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md brain/ideas/2026-11-01_primordial-soup/STRUCTURES_2026-11-05.md brain/handoffs/archive/2026-11-02_run3-idea-backlog-and-slop-mining/PACKET.md
+GT520	OPEN?	the size of the miss in THE_METHOD's twelve-slot example is re-derived (EVO run 3)	fascination-forge fuse-pairs-barbell-sheet complexity-claim-timing	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md brain/handoffs/archive/2026-11-02_run3-idea-backlog-and-slop-mining/PACKET.md
+GT521	OPEN?	the Import Loop cycle that predicted 24 and measured 23.97 is rerun (EVO run 3)	fascination-forge fuse-pairs-barbell-sheet protocol-kit	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md
+GT522	OPEN?	the top 40 crosses in UNPURSUED_THREADS_MASTER Part 9 are checked for ties (EVO run 3)	fascination-forge fuse-pairs-barbell-sheet tree-status	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md
+GT523	OPEN?	the sphere-ruler gate counts 24/24, 35/35 and 40/40 are checked for whether they count the same thing (EVO run 3)	referent-check fascination-forge flatland	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md
+GT524	OPEN?	wager.py and derrick.py are looked for in C:\SLOPOG (EVO run 3)	fascination-forge fuse-pairs-barbell-sheet extractor-holdout-score	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md
+GT525	OPEN?	curate.py is located, and a dropped card is run through it (EVO run 3)	fascination-forge residuals-for-located-root status-honesty	brain/library/2026-11-02_gt516-525-results.md brain/ideas/2026-11-02_idea-decisions.md brain/ideas/2026-11-01_remaining.md brain/handoffs/archive/2026-11-02_1236_47a653fe.md brain/handoffs/archive/2026-11-02_run3-idea-backlog-and-slop-mining/PACKET.md
+GT526	OPEN?	the interaction coefficient's arithmetic is recomputed (M1184)	handoff-open-claims-price handoff-standpoint-cases no-home-team-discount	brain/library/2026-11-02_gt526-535-results.md brain/library/hold-checks/RESULTS.md
+GT527	OPEN?	the Jacobi l=2 formula is compared with its quoted values (M1185)	matrix-lite colosseum-created-and-solved archive-without-bloat	brain/library/2026-11-02_gt526-535-results.md
+GT528	OPEN?	the neck ODE is checked against the energy it claims to descend (M1211)	nelder-mead lagrange-points handoff-standpoint-cases	brain/library/2026-11-02_gt526-535-results.md
+GT529	OPEN?	a0/(cH) = 0.1692 against 3/(8 pi) is recomputed (M1075)	serial-check-land-queue wording-fault-check influence-lens	brain/library/2026-11-02_gt526-535-results.md
+GT530	OPEN?	the heavy-quark Koide 3.3 sigma is recomputed (M631)	particle-physicist oceanographer lagrange-points	brain/library/2026-11-02_gt526-535-results.md
+GT531	OPEN?	the two window moment formulas are compared (M1231)	colloid-chemist handoff-standpoint-cases mathematical-analyst	brain/library/2026-11-02_gt526-535-results.md
+GT532	OPEN?	the failed adjoint check on Z/9 is explained (M816)	fascination-forge mathematical-physicist duplicate-cluster-map	brain/library/2026-11-02_gt526-535-results.md
+GT533	OPEN?	m0 = 4c/35 against 8c/35 is recomputed (M360)	fuse-pairs-barbell-sheet handoff-standpoint-cases ring-buffer	brain/library/2026-11-02_gt526-535-results.md
+GT534	OPEN?	the c^2/30 against c^2/90 correction is recomputed (M644)	ring-buffer no-home-team-discount influence-lens	brain/library/2026-11-02_gt526-535-results.md
+GT535	OPEN?	our own test suites are linted for checks that can't fail (M1157)	packet-fork-session-bookends proposed-numbers pavement-engineer	brain/library/2026-11-02_gt526-535-results.md brain/library/hold-checks/RESULTS.md
+GT01	ROW	Fingerprint collision hunt: constant pairs c, c(1+d), d in [1e-13, 1e-11]; if equal fingerprints give unequal quantised 	fission parallel-copy-sizes reply-grade-tags	
+GT02	ROW	`node.static_meta(expr)`: (lag, warmup) from the tree alone, equal to the evaluated meta on every test blend and 500 ran	indicator-parity vol-targeting warmup-sufficiency	
+GT03	ROW	Port oracles visible to the ladder: each of the 66 port rows reads PASS or a named refusal, never MISSING	oeis-offset-mismatch oeis-interrogation cryptography-engineer	
+GT04	ROW	`ladder` prints, per operator, "next rung needs <artefact>"; creating that artefact raises the rung by exactly one	skill-compose osmosis skill-sync-audit	
+GT05	ROW	LEDGER ratchet chain: each run's rung vector appended to `LEDGER.chain.jsonl` (new); `ladder --check` goes red on a drop	distance-ladder zoom-ladder seed-ablation	
+GT06	ROW	Rung 3 (sign and extremes) and rung 4 (adversarial input) computed by the ladder for every operator, with named refusals	zoom-ladder red-queen combinatorialist	
+GT08	ROW	`size --deflate`: E[max Sharpe of N null tries] beside any internal score, N from the size counter or the tries ledger	finder-tries-counter computational-neuroscientist smuggled-premise	
+GT09	ROW	`control.py` deadband and hysteresis; `aim_tau` from the declared cost; breakeven cost per side; every example at 1x and	projection-shift winners-curse rank-stats	
+GT10	ROW	`worlds.py` (new): planted A / B / NEITHER worlds; crowning rate <= alpha + 3 s.e. on NEITHER; the planted edge found at	fascination-forge model-confidence-set self-attacking-referee	brain/handoffs/2026-11-05_ceedfaaa.md brain/handoffs/2026-11-05_9a12c658.md brain/handoffs/2026-11-05_fd671581_wave1.md brain/Planvibes/TRANSCRIPT (1).md
+GT11	ROW	`cheats.py` (12 cheats, each with a clean twin) and new `adversary.py` (the TYPE, CLOCK, WARMUP, TURNOVER and MEMORY fai	vol-targeting warmup-sufficiency indicator-parity	
+GT12	ROW	Evidence-merge calibration tournament under equicorrelated and block-dependent nulls	self-attacking-referee blind-ancestor-duel receipts-need-a-ledger	
+GT13	ROW	`baselines.py` (new): equal-weight z, majority vote, inverse-vol; every exotic merge reported against the best baseline	polyploid ultraviolet fascination-forge	brain/Planvibes/TRANSCRIPT (1).md
+GT14	ROW	osm (§17) P10a: math note, envelope, store (`Chain.append_if` plus a refusals chain), state machine	feed-harvest convex-hull refusal-rows-survival	
+GT15	ROW	osm P10b: tree edit distance on canonical trees (Zhang-Shasha) with metric-axiom tests	lsystem-grow-structure replay-recorder programming-languages-researcher	
+GT16	ROW	osm P10c: DECLARE, SILENT_DRIFT, constraint counting, rejection set with computed intensity	oscillatory-stack prereg-skeleton-after-deletion heaps-saturation	brain/Planvibes/TRANSCRIPT (1).md
+GT17	ROW	osm P10d: commit-reveal lock and recursive lock	event-stacking oscillatory-stack guard-respect	brain/Planvibes/TRANSCRIPT (1).md
+GT18	ROW	osm P10e: the Sacred-Four wall and the Controlled Fire v2.1 patches	oscillatory-stack machine-learning-researcher diff-patch	
+GT19	ROW	osm P10f: Rule Omega, the costly audit, the refusal ledger, RESIDUE, the replay lens	oscillatory-stack garch-vol atmospheric-scientist	
+GT20	ROW	osm P10g: graded tax, purpose-locked surplus, priced and graded pivot, plus a convex-cost plant that must break it	oscillatory-stack choice-prompt-on-alarm forgetting-cost-convexity	
+GT21	ROW	osm P10h: the bridge to the ladder, door gating on a prior commit, stop and seal, full CLI, three-cycle golden test	code-cage computer-hardware-engineer rotation-null-test	
+GT22	ROW	`spectral.py` (new): gain and phase of linear path operators against their own impulse-response FFT; a Slutsky-Yule guar	lag-audit propulsion-engineer kin-selection	brain/Planvibes/TRANSCRIPT (1).md
+GT23	ROW	Ten `examples/*.blend.toml` (one per slot family), doctested, fingerprint and explain text pinned	registry-recorded-nothing genre-shift rashomon	
+GT24	ROW	Depth-ratio policy: registry growth refused while operators at rung >= 4 are below 50%	reinforcement-learning-researcher quantum-physicist bystander-eye	brain/_me/DECISIONS.md
+GT25	ROW	Math-table intake, batch 1: rows whose rung target is <= 4 and whose dependencies are built; each becomes an operator on	distance-ladder mate-choice-ranker ablation-ladder	
+GT26	ROW	AN cheap checks first: the duplicated-work count, the stable-prefix share f, judge-oracle rho and the fingerprint-filter	fisheries-scientist options-iv negative-capability	brain/Planvibes/TRANSCRIPT (1).md
+GT27	ROW	AN-BENCH: the shared simulator every AN falsifier runs on; it must fail on at least 3 broken implementations before any 	polyploid swiss-pairing reinforcement-learning-researcher	brain/Planvibes/TRANSCRIPT (1).md
+GT28	ROW	Mailbox delta reader, root `tools/`: prints only the #41 comments newer than the last-read comment id it stores, plus a 	landing-inbox green-after-red mailbox-sha-claim-recheck	
+GT29	ROW	Wacky batch 3: the next entries of `tv_blend/wacky/CATALOGUE.md` (today 42 of 100 BUILT, 58 PLANNED; batch 1 = 0c5e379, 	packet-recital-claims probabilist errata-flip-test	
+GT30	ROW	A blend as a read-only tv-screener column	readonly-open-proof cross-repo-reuse speed-proof	
+GT31	ROW	`node.Stream`: stream == batch bit for bit, resume == uninterrupted	diauxie algorithms-researcher simhash	
+GT32	ROW	Adversarial least-favourable world generator: zero drift by construction, searched to maximise false crowning	model-confidence-set fascination-forge red-queen	
+GT33	ROW	Physics-transfer pre-registration and one planted-world contest per strong transfer against a plain mean	nuclear-physicist fork-audit amnesia	
+GT34	ROW	plant.py refuses a red baseline	data-hygiene plant-ledger mx-atlas-row	
+GT35	ROW	test-weakening hook and the judges' write access	hook-preflight cost-myth-test prompt-yield-check	
+GT36	ROW	target-history TE, effective TE, Theiler window	developmental-biologist titration semiconductor-physicist	
+GT37	ROW	score_report deflates by the screens tried	supernova-seed-priors plant-ledger winners-curse	
+GT101	ROW	data-weather alerts (stale source, changed terms, disk, source disagreement)	alert-forge second-source fugue-verifier	
+GT102	ROW	screen.degrade: a missing column thins the screen instead of blanking it	filter-sensitivity benford pulsar-timing	
+GT103	ROW	plan_kernel, a whole-plan view of 30 KB or less (AH01)	session-inspiration-packet iteration-finder hawkes	
+GT104	ROW	plan_slice <id> (AH02)	turn-tagger swiss-cheese small-multiples	
+GT105	ROW	plan_versions MANIFEST (AH03)	since-last-sleep-diff plant-ledger pick-bars-shortfall	
+GT106	ROW	critical path over the GT cards (AH04)	topo-sort textbook-handshake plan-item-leverage-order	
+GT107	ROW	borrow_or_build ledger (AH05)	short-leg-costs mimicry-trust-guard skill-foundry	
+GT108	ROW	strawman fixtures (AH06)	steelman windows-bypass-fixtures single-point-of-failure-code	
+GT109	ROW	hand_export_kit (AH07; §5 here writes it out)	schema-contract task-register cross-date	
+GT110	ROW	flat_baseline_arm (AH08; §5 here writes it out)	decorative-check successor-outside-arm-count cosmologist	brain/Planvibes/TRANSCRIPT (1).md
+GT111	ROW	first_light (AH09)	x-ray-synchrotron-scientist whetstone splicer	
+GT112	ROW	retention classes and an AT RISK scan (AH10)	foundation-engineer glottochron flavor-fragrance-chemist	

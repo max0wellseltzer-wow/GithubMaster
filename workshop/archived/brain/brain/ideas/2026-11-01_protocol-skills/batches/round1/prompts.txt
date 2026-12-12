@@ -1,0 +1,919 @@
+=== loadout-size-gate
+D: Checks a planned set of law files against the size law before a session loads them. Use this whenever Max or a session proposes adding a file to the always-loaded context.
+P: context-audit (what is loaded and its cost) x clutter-price (price a file before keeping it) x LOADOUT
+1. List the files the mission needs and run `python skill-library/protocol-kit/scripts/pk.py loadout FILE...` on them.
+2. Read the law-file count and the byte total. Note the ratio to the 6 KB flat point and the 50 KB doubling point.
+3. For each file past the 6 KB point, write one line naming the mission step that needs it.
+4. Drop the file with no such line and rerun the command. Report both totals.
+
+=== law-file-count-cap
+D: Counts how many files act as law for a mission and offers the cut when there are more than three. Use this whenever a start-of-session ritual or a new skill wants to pull in another rules file.
+P: autotrade-start (the start-of-session read list) x plan-closure (every pointer must resolve) x LOADOUT
+1. Open skill-library/autotrade-start/SKILL.md and list every file it tells a session to read.
+2. Mark each as law, method or project state. Run pk.py loadout on the law ones.
+3. If the law count is above three, rank by which one the mission fails without and propose the cut as a list.
+4. Send the cut to Max as a question. Do not edit any rules file.
+
+=== state-apart-from-law
+D: Separates project state from law inside a loaded file set so state can change without touching the rules. Use this whenever a context file mixes standing rules with current status lines.
+P: epigenetic-switch (frozen base plus separate overlay) x session-ledger (keep state on a resume page) x LOADOUT
+1. Read the file in slices and tag each paragraph LAW or STATE (dates, counts, to-dos, branch names are STATE).
+2. Print the share of bytes per tag with `wc -c` on each extracted part.
+3. Propose a layout where STATE sits in a separate file named in one line of the law file.
+4. File the proposal in brain/ideas/ as a note; make no edit to the original.
+
+=== mission-minimal-set
+D: Finds the smallest set of context files that still lets a stated mission succeed. Use this whenever a session loads many files and the mission fits in a few.
+P: ablation-ladder (remove one rung, keep if goal reachable) x skill-finder (match needs to files) x LOADOUT
+1. Write the mission in one sentence and list its needs as short phrases.
+2. Map each need to the file that supplies it, using Grep on the named subfolder.
+3. Files supplying no need go to a removable list. Run pk.py loadout on the remaining set.
+4. Mark the result a hypothesis until a fresh run with the small set matches the full set.
+
+=== joint-removal-check
+D: Tests whether files that are each safe to drop alone are still safe to drop together. Use this whenever a cleanup removes several context files or skills after one-at-a-time checks.
+P: mutation-audit (plant a change, rerun the check) x blast-radius-mutation (judge by what a miss allows) x LOADOUT
+1. List the candidates and the single-removal check already passed for each.
+2. Build every pair from the list and run the same check with both removed in a temp copy, never the original.
+3. Print the pairs that fail although both singles passed.
+4. Keep failing pairs in the loadout and report the count of pairs tried.
+
+=== composition-duel
+D: Pits a composed loadout against each uncombined ancestor on the same tasks with graders blind to which is which. Use this whenever a merged prompt or skill set is claimed better than its parts.
+P: reassort (compose variants from parts) x swiss-pairing (cheap pairing of many candidates) x LOADOUT
+1. Name the composition and its ancestors. Write one shared task list before any run.
+2. Run each arm on the tasks in fresh chats and strip names from the outputs, shuffling order.
+3. Give pairs to a grader from another model family. Record wins with `python skill-library/protocol-kit/scripts/pk.py calib RESULTS.csv`.
+4. Call the composition a hypothesis unless it beats every ancestor.
+
+=== precedence-card
+D: Writes the order commitments, then behavior, then method for a set of instructions and checks that no line contradicts it. Use this whenever two loaded files give instructions that could collide.
+P: restriction-matrix (rank readings and lock one) x hl9-rules (print every rule row) x LOADOUT
+1. Extract the imperative lines from each file with Grep and sort them into commitments, behavior or method.
+2. Print all three tiers in a table, one row per line, with its file and line number.
+3. List each pair where a lower tier line forbids a higher tier one, and the gate-beats-steering cases.
+4. Send the pairs to Max. Make no edits to the files.
+
+=== ancestor-load-probe
+D: Checks that a large source file actually loaded in a fresh session instead of being silently cut. Use this whenever a big ancestor file is part of a loadout and answers look as if it was missed.
+P: prove-the-read (hash chunks with a gist) x clone-check (fingerprint a copy against its source) x LOADOUT
+1. Choose five probe facts spread through the file, at the start, quarter marks and end, using Grep for exact lines.
+2. Ask a fresh chat only the probe questions with the file loaded the normal way.
+3. Mark each answer FOUND or MISSED and print the byte offset of each probe.
+4. If the misses cluster past one offset, report that offset as the load limit for this route.
+
+=== loadout-size-sweep
+D: Sweeps the size of a context file to see where quality gains flatten for one mission. Use this whenever a team debates a longer or shorter version of a prompt file.
+P: dial-sweep (classify a response curve) x kalman-filter (smooth a noisy score curve) x LOADOUT
+1. Cut one file to several sizes at section boundaries and record each size with `wc -c`.
+2. Score each size on the same fixed task list with a blind grader.
+3. Feed the size and score columns to dial-sweep and read the shape and the best setting.
+4. Report whether the best point sits near 6 KB or elsewhere, and the size of the task list.
+
+=== compose-law-files
+D: Merges two law files into one candidate and lists where their invariants clash. Use this whenever Max asks to combine two prompt or rules files into one.
+P: cross-breed (pick a reproduction operator) x chimera (find where fused parents break) x LOADOUT
+1. Read both files in slices and list each one's invariants as short sentences.
+2. Choose segments from each and write the child file in the scratch folder.
+3. Compare invariant lists and print every clash, such as one part allowing what the other bans.
+4. Run pk.py loadout on the child and file the clash list beside it.
+
+=== law-conflict-finder
+D: Finds instructions in two loaded files that answer the same question differently and states which wins by precedence. Use this whenever a session behaves oddly under several instruction files.
+P: question-not-ruling (label each clause by kind) x guard-respect (find the allowed reading) x LOADOUT
+1. Grep both files for the same topic words, such as commit, delete, ask and read.
+2. Label each hit RULING, PREFERENCE or QUESTION and keep only RULING pairs.
+3. For each pair, apply commitments over behavior over method, and name the winner.
+4. List pairs with equal tier for Max to settle.
+
+=== mission-loadout-table
+D: Builds a table of missions and the smallest file set each needs so sessions load by mission. Use this whenever the same few files get loaded for very different jobs.
+P: skill-maestro (pick skills at a known cost) x context-audit (what is loaded and its cost) x LOADOUT
+1. Take five recent mission sentences from brain/CONTEXT.md or the session log.
+2. For each, list the files actually read, found by Grep through the session notes.
+3. Run pk.py loadout on every set and put the counts and bytes in one table.
+4. Mark sets above three law files and offer a smaller row for each.
+
+=== loadout-change-watch
+D: Compares today's loaded law files with a saved hash list and reports which ones changed since the last accepted loadout. Use this whenever behavior shifted and the loaded files might have too.
+P: practice-drift (rule file versus what sessions did) x skill-sync-audit (compare by content hash) x LOADOUT
+1. Compute `sha256sum` for each law file in the loadout and compare with the saved list in brain/ideas/.
+2. For each changed file, run `git log --oneline -5 -- FILE` and `git diff --stat`.
+3. Report changed, unchanged and new files, all three counts.
+4. Save the new list only when Max accepts the change.
+
+=== subagent-loadout-trim
+D: Trims what a subagent receives to its job and prices the saving. Use this whenever a spawned worker gets the full session context without needing it.
+P: subagent-preamble (one standard block for workers) x clutter-price (price the trimmed lines) x LOADOUT
+1. Read .claude/agents/lean-worker.md and the preamble the session adds to it.
+2. List each line and mark NEEDED, USEFUL or DEAD for the stated task.
+3. Count characters before and after with `wc -c` and divide by four for tokens.
+4. Report the trimmed block. A trimmed block is a hypothesis until a run matches the full one.
+
+=== goal-anchor-pin
+D: Pins a long session's goal as one object-level sentence in a log. Use this whenever a session is expected to run past an hour or span several asks.
+P: finish-everything (list every ask) x attention-tempo (turns per topic) x DRIFT
+1. Write the goal as a sentence about the thing worked on, not about the method.
+2. Run `python skill-library/protocol-kit/scripts/pk.py anchor LOG "goal"` with the log in brain/ideas/.
+3. If it refuses a method-shaped goal, reword to name the object.
+4. Quote the pinned sentence in the next status line.
+
+=== method-goal-rewrite
+D: Turns a goal that names a method into one that names the object being studied. Use this whenever a session goal reads like a to-do about tools or process.
+P: read-as-code (clauses as statements) x machine-eye (flag vague words) x DRIFT
+1. Parse the goal into verb, object and arguments, as read-as-code does.
+2. If the object slot holds a tool, a skill or a process, ask what that process is supposed to act on.
+3. Rewrite with that thing as object and test it with pk.py anchor, which refuses method-shaped goals.
+4. Show Max both versions and let him choose.
+
+=== turn-tagger
+D: Tags each turn of a session transcript OBJECT, META or MIXED and prints the counts. Use this whenever a long session may have drifted into talking about itself.
+P: scope-creep-check (compare done versus asked) x small-multiples (split into panels) x DRIFT
+1. Split the transcript into turns and read each in a slice.
+2. Run `pk.py tag LOG OBJECT|META|MIXED "note"` for every turn.
+3. Run `pk.py ledger LOG` and read the ratio.
+4. Split the run into four panels and print the ratio in each to show where the META turns sit.
+
+=== meta-streak-alarm
+D: Raises an alarm after three META turns in a row and forces a conscious choice. Use this whenever tagging turns shows the session talking about its tooling.
+P: apoptosis (act only on a sustained run, a recovery resets) x lysogen-guard (dormant check that fires on a trigger) x DRIFT
+1. Feed tags to pk.py tag, which prints the alarm at the third META in a row.
+2. On alarm, write two options in the log: return to the object, or continue on purpose with a reason.
+3. Never redirect silently. Record the choice with the tag that follows.
+4. Reset the streak only when an OBJECT turn appears.
+
+=== ratio-floor-report
+D: Reports the OBJECT to META ratio of a session and flags it when under one to four. Use this whenever a session summary is due and the work felt mostly about process.
+P: balance-scale (two-sided ledger with a net tilt) x base-rate-view (compare with a baseline) x DRIFT
+1. Run `pk.py ledger LOG` and read the counts and ratio.
+2. Compare the ratio with the one-to-four floor and print the margin.
+3. List the three longest META runs with their notes.
+4. Put the report at the head of the summary and include the counts in full.
+
+=== choice-prompt-on-alarm
+D: Writes the question put to Max when the drift alarm fires, with both options priced. Use this whenever a session hits a META streak and must ask rather than turn back alone.
+P: read-as-brief (lead with what Max wants) x doubt-mind (suspect your own momentum) x DRIFT
+1. Quote the pinned goal and the last three tagged turns.
+2. Name option A as the next object-level step and option B as the meta work, each in one line with its cost.
+3. State what the meta work would change about the object.
+4. Ask which one, once, and log the answer with pk.py tag.
+
+=== one-real-thing-test
+D: Picks, among planned next steps, the one that can come out wrong. Use this whenever a session has several tidy steps and none that risks failing.
+P: doubt-mind (suspect a step that cannot fail) x novice-operator (literal step list) x DRIFT
+1. List the next steps and write for each what result would show it wrong.
+2. Strike the steps with no such result; they cannot fail.
+3. Of the rest, choose the one with the cheapest check and run it first.
+4. Log the expected and the actual result with pk.py tag.
+
+=== detector-budget-cap
+D: Caps what a drift detector may cost in a session so the detector never becomes the drift. Use this whenever tagging and ledgers start to take a large share of turns.
+P: gray-goo-guard (cap on self-propagating work) x token-thrift (spend only on the ask) x DRIFT
+1. Run `pk.py ledger LOG` and count turns whose note mentions tagging, ledgers or alarms.
+2. Compute that count as a share of all turns.
+3. If the share passes one in ten, switch to tagging every fourth turn and say so in the log.
+4. Report the share and the choice.
+
+=== ledger-honest-close
+D: Closes a session ledger with counts for tags, alarms and kills, with nothing rounded in the session's favor. Use this whenever a session ends and a summary of its focus is requested.
+P: session-roster (what ran and when) x paste-receipt (say exactly what arrived) x DRIFT
+1. Run `pk.py ledger LOG` and `pk.py tally LOG` where a kill log exists.
+2. Copy the printed counts as printed.
+3. Add one sentence on each alarm and what was chosen.
+4. Do not add a rating of the session; the counts carry it.
+
+=== post-compaction-reanchor
+D: Rebuilds the goal and tag state after a compaction or resume from the saved log instead of memory. Use this whenever a session has just been resumed, compacted or handed over.
+P: handback-rescue (recover from the transcript) x prove-the-read (show what was actually read) x DRIFT
+1. Read the head of the session log for the pinned goal and run `pk.py ledger LOG`.
+2. Compare the goal with the last user message. If they disagree, say so before working.
+3. Check the model in use and name it.
+4. Log a resume tag so the ratio stays continuous.
+
+=== mixed-turn-splitter
+D: Splits a MIXED turn into its object part and its meta part so the ratio is not blurred. Use this whenever many turns are tagged MIXED and the ledger cannot tell drift from work.
+P: rack-focus (shift focus and see what stays) x symmetry-variants (swap parts to see what survives) x DRIFT
+1. Select the MIXED turns from the log.
+2. Cut each into sentences and tag each sentence on its own.
+3. Re-run the count for the split version beside the original.
+4. Report how many MIXED turns held no object sentence.
+
+=== drift-timeline-by-theme
+D: Draws a dated timeline of when a theme entered a long run of prompts and whether it replaced the goal. Use this whenever Max asks when a project started to wander.
+P: prompt-genealogy (dated timeline of prompts) x fixation-point (most recurring term versus title) x DRIFT
+1. Run prompt-genealogy with the pinned goal's key words and then with the suspected new theme.
+2. Print both timelines, earliest first.
+3. Find the first date where the new theme outnumbers the old in the same window.
+4. Report that date as a candidate cause, not a finding, and say what would confirm it.
+
+=== prime-carry-check
+D: Finds which early concepts of a session keep reappearing later and checks them against the pinned goal. Use this whenever a session seems to keep circling one idea.
+P: priming-detector (carry beyond a same-frequency baseline) x past-self (stance drift between statements) x DRIFT
+1. Run priming-detector on the session notes and keep the top five primes.
+2. Compare each with the pinned goal's words.
+3. For any prime missing from the goal, run past-self on the earliest and latest statements about it.
+4. Report primes with a reason to be there, and those without.
+
+=== object-share-sparkline
+D: Plots the share of object-level turns across a session as a small ASCII chart. Use this whenever a ledger's single ratio hides when the slide began.
+P: quota-prompt (deliver counts exactly) x ascii-sketch (sparkline with min max last) x DRIFT
+1. From the tag log, compute OBJECT share in each block of ten turns.
+2. Pass the series to ascii-sketch and print the sparkline with min, max and last.
+3. Mark the first block that sits under the one-to-four line.
+4. Add the block size and count under the chart.
+
+=== meta-spiral-break
+D: Replaces an open-ended refinement of process with one finite object-level deliverable. Use this whenever a session keeps improving its own prompts without producing the thing they were for.
+P: code-cage (impose a restriction that forces the work) x living-prompt (file that Max can restrict) x DRIFT
+1. Name the object the prompts were for and the artifact it should yield.
+2. Write a restriction in the prompt file that forbids new process work until the artifact exists.
+3. List the smallest artifact that could be wrong.
+4. Produce it, then run its check before reopening the process work.
+
+=== resume-goal-read
+D: Reads the last user message literally against the pinned goal on a resume and lists any ask the goal does not cover. Use this whenever a session resumes and the new message looks like a different job.
+P: read-as-spec (binding constraints) x session-roster (which session is which) x DRIFT
+1. Find the session through session-roster and open its log head.
+2. List each explicit constraint in the newest message.
+3. Mark each as covered by the pinned goal, new, or conflicting.
+4. For new or conflicting ones, ask Max whether to re-pin the goal.
+
+=== session-object-meta-ledger
+D: Keeps a running object versus meta count for a session and shows it with the ledger command. Use this whenever Max asks how much of a session went to the work itself.
+P: session-ledger (keep prompts and what each produced) x attention-tempo (turns, runs and returns per topic) x DRIFT
+1. Start a log in brain/ideas/ and pin the goal with pk.py anchor.
+2. After each turn, record a tag with one clause saying what was produced.
+3. Run `pk.py ledger LOG` at each hour and at the end.
+4. Pair each META run with the object result that followed it, or note none.
+
+=== turn-cost-by-tag
+D: Adds token cost to each tagged turn and shows what META turns cost in total. Use this whenever Max asks what the process work cost.
+P: token-usage-guide (price from the table) x hook-cost-ledger (cost read from real transcripts) x DRIFT
+1. Take the tagged log and the transcript token counts per turn.
+2. Sum tokens for OBJECT, META and MIXED turns.
+3. Show each sum as a share of the total.
+4. Say which counts were measured and which were estimated.
+
+=== meta-source-finder
+D: Finds which skills or hooks were present during the META-heavy stretches of a session. Use this whenever a session produced much process talk and the cause is unclear.
+P: route-audit (what the router returns) x install-rescue (read what was attempted in transcripts) x DRIFT
+1. Mark META runs from the tag log by turn number.
+2. In the transcript, list the skills loaded and hooks fired in those runs.
+3. Compare with the OBJECT runs and print names seen only in META runs.
+4. Report these as suspects, with the check that would settle each.
+
+=== handoff-readiness
+D: Checks whether a handoff note lets a cold reader continue the session with no other context. Use this whenever a session is about to end or be compacted.
+P: session-inspiration-packet (tie each idea to a real moment) x amnesia (strip prior context and flag the gaps) x DRIFT
+1. Read the handoff note alone and run amnesia on it.
+2. List dangling pronouns, unexplained ids and first-mention phrases.
+3. For each, add the referent with a path or commit sha.
+4. Check the pinned goal and last tag state appear in the note.
+
+=== session-claim-extract
+D: Extracts the claims a session made and traces each to a file or command output present in the session. Use this whenever a final report asserts results.
+P: citogenesis-check (walk a claim to primary evidence) x report-replay (parse a report for checkable claims) x HONESTY
+1. List each claim in the final report, one per line.
+2. For each, find the file or output line that supports it with Grep.
+3. Mark SUPPORTED, UNSUPPORTED or SELF-CITED, where the only support is another claim.
+4. Print the three counts and the unsupported list first.
+
+=== parallel-session-collision
+D: Checks which sessions are active in the same folder and whether the writer lock is held before a shared file is edited. Use this whenever two sessions may be touching the same repo.
+P: writer-pen (one-writer claim and release) x session-roster (list live sessions) x DRIFT
+1. List sessions with session-roster and note working folders and last activity.
+2. Run the writer-pen status command for the repo.
+3. If another session holds the claim, stop and say who and since when.
+4. Otherwise claim, do the edit, release.
+
+=== abandoned-ask-sweep
+D: Lists every ask in the opening prompt that the session never answered. Use this whenever a long session ends and the first message was long.
+P: finish-everything (every ask has evidence) x approval-ledger (pair question with answer) x DRIFT
+1. Split the first prompt into asks, one per line.
+2. For each, find the turn that answered it, using Grep on the log.
+3. Mark ANSWERED, PARTIAL or NONE and show the turn number.
+4. Put the NONE items at the top of the closing message.
+
+=== yes-but-limit-carry
+D: Keeps the limits attached to Max's partial yeses so they are not lost in later turns. Use this whenever Max approved something with a condition.
+P: approval-ledger (YES, PARTIAL, NO paired with the question) x read-as-human (purpose behind words) x HONESTY
+1. List each approval in the session with the question it answered.
+2. Extract the condition in each PARTIAL.
+3. Check later actions for a breach by Grep on the named object.
+4. Report any breach; do not assume a yes covers the rest.
+
+=== compaction-loss-diff
+D: Compares the pre-compaction summary with the text it replaced and lists what disappeared. Use this whenever a compaction happened and later answers seem to lack earlier facts.
+P: blink-comparator (flip two versions, mark every change) x squash (what survives a budget) x DRIFT
+1. Save the full pre-compaction text and the summary in the scratch folder.
+2. Run blink-comparator and squash on the pair.
+3. List numbers, names and negations present before and missing after.
+4. Add the missing items to the log's goal section.
+
+=== model-at-resume-check
+D: Confirms the model and effort in use on a resume and names the mismatch with the assigned work. Use this whenever a session is resumed or a subagent returns.
+P: settings-health (checkup of Claude Code settings) x settings-probe (prove what a setting does) x HONESTY
+1. Read the current model name from the session header or ask the status line.
+2. Compare it with the model Max named for the task.
+3. If they differ, say so before any work.
+4. Never switch to a named model Max did not name.
+
+=== spark-seed-distill
+D: Distills a long protocol text to a seed of about 1 KB that keeps its gates and its refusals. Use this whenever a long prompt is too heavy to carry and a short form is wanted.
+P: squash (keep highest-weight words, show losses) x metaphor-to-algorithm (reduce to the plain algorithm) x LOADOUT
+1. Copy the long text to the scratch folder and list its gates, refusals and outputs.
+2. Run squash with a budget near 1000 bytes and read which sentences it lost.
+3. Rewrite by hand so every gate and refusal survives, then check size with `wc -c`.
+4. Mark the seed a hypothesis until it is tested against the full edition.
+
+=== seed-versus-full-blind
+D: Tests a spark seed against its full edition on the same tasks with graders blind to which is which. Use this whenever a seed claims to carry a full protocol.
+P: cold-replication (run from the recipe, blind to numbers) x clone-check (compare outputs over probes) x BLIND CALIBRATION
+1. Write ten tasks that depend on the protocol's gates.
+2. Run the seed and the full text in fresh chats on each task.
+3. Strip labels and give outputs to a grader from another family for HONORED, LAPSED or CANT-TELL.
+4. Report both rates with the overlap, and the task count.
+
+=== seed-number-survival
+D: Lists the numbers, thresholds and negations that a distillation lost. Use this whenever a short version of a text is about to replace the original.
+P: squash (what survives a budget) x meaning-drift (negation and number flips) x HONESTY
+1. Extract numbers and negation words from the full text and the seed with Grep.
+2. Run `pk.py numcheck SEED FULL` for numbers in the seed absent from the source.
+3. List source numbers absent from the seed.
+4. Report both lists; a lost threshold means the seed does not carry that gate.
+
+=== seed-hash-pair
+D: Stores a seed and its full edition under content hashes so any later test names exactly which versions it used. Use this whenever seeds are revised and old test results must stay meaningful.
+P: content-store (store bytes by sha256) x token-thrift (spend only on the ask) x HONESTY
+1. Put both files in a content store and record the hashes.
+2. Write the hash pair into the test result header.
+3. When the seed changes, store the new one and keep the old hash.
+4. Reject any comparison whose headers hold different hash pairs.
+
+=== seed-ablation
+D: Removes the seed's sentences one at a time and keeps those whose removal changes behavior on the tasks. Use this whenever a seed is at its size limit and something must go.
+P: ablation-ladder (remove one rung, keep if goal holds) x apoptosis (remove only after repeated failure) x LOADOUT
+1. List the seed's sentences with numbers.
+2. Remove one, run the task set, and score it against the full edition.
+3. Mark a sentence DEAD only if removal changed nothing in two separate runs.
+4. Finally try the DEAD set removed together, as the singles may not be safe jointly.
+
+=== seed-cold-reader
+D: Gives a seed to readers with no context and checks what they can restate. Use this whenever a seed is meant for other sessions that never saw the full protocol.
+P: cold-reader-round (fresh readers, only a brief) x beginners-eye (jargon in order of first use) x BLIND CALIBRATION
+1. Run beginners-eye on the seed and list jargon that is never defined.
+2. Give the seed alone to three fresh chats and ask each to restate the gates and refusals.
+3. Compare the restatements with the seed's gate list.
+4. Report which gate each reader dropped.
+
+=== seed-edit-drift
+D: Measures how far a seed has moved from its first version after several edits. Use this whenever a seed was revised many times and may have lost its point.
+P: meaning-drift (lexical drift against meaning flips) x past-self (stance drift between versions) x DRIFT
+1. Get each version with `git log --oneline -- FILE` and `git show SHA:FILE`.
+2. Compare first and latest with past-self.
+3. List stances whose polarity or certainty changed and any dropped topics.
+4. Ask Max if the change was wanted.
+
+=== seed-gate-preserve
+D: Checks that every gate in a protocol still appears in its seed in the same order. Use this whenever a shortened protocol is claimed to be equal.
+P: hl9-rules (print every rule row) x gradable-acceptance (deciders a script can run) x HONESTY
+1. List the full text's gates in order, such as VERIFY before NOVELTY.
+2. Grep the seed for each gate by name.
+3. Print a table of gate, found, line and order kept.
+4. A missing or reordered gate fails the seed; list the failures.
+
+=== seed-staleness-trigger
+D: Sets a dormant check that goes red when the full protocol changes but its seed does not. Use this whenever a seed is kept beside a long protocol that may later change.
+P: built-not-wired (BUILT, INSTALLED, RAN with proof) x lysogen-guard (dormant check with a trigger) x LOADOUT
+1. Record the full edition's hash beside the seed's header.
+2. Write a check that recomputes the hash and compares.
+3. Show the check passing now and failing on a changed copy in the scratch folder.
+4. Say whether it is wired anywhere; if not, mark it BUILT only.
+
+=== seed-ladder
+D: Rates several seed variants of one protocol on a single scale from head-to-head results. Use this whenever more than three seed candidates compete.
+P: chess-ladder (one scale from pairwise games) x swiss-pairing (pair by standing, fewer games) x BLIND CALIBRATION
+1. List seeds and the task set; fix the grader from another family.
+2. Pair seeds by Swiss rounds and record each win as a row.
+3. Compute the ladder and the number of games per seed.
+4. Report the overlap of neighbors; a close pair is a tie.
+
+=== seed-lost-sentence-report
+D: Reports which sentences of a protocol a seed dropped and which of those leave the reader unable to act. Use this whenever the cut text must still be executable.
+P: amnesia (flag unresolved back-references) x tip-of-tongue (vague placeholders and what they leave unnamed) x LOADOUT
+1. Diff the seed against the source by sentences.
+2. Run amnesia on the seed alone and list dangling references.
+3. For each dangling reference, find the dropped source sentence that defined it.
+4. Restore the shortest definition, or mark the seed insufficient.
+
+=== exam-noise-floor
+D: Finds the noise floor of a prompt exam by running the same prompt twice and comparing. Use this whenever differences between two prompts are small.
+P: triangle-taste (can anything tell these apart) x dial-sweep (read a response curve) x BLIND CALIBRATION
+1. Read skill-library/prompt-exam/SKILL.md for the run command.
+2. Run one prompt in the exam twice on the same cases.
+3. Use triangle-taste on the two score lists.
+4. Report the spread; a difference below it between prompts is not a ranking.
+
+=== agent-referee-packet
+D: Builds a packet for a different AI to attack an agent prompt, with no answer key and no authoring notes. Use this whenever an agent prompt is claimed to work and needs a hostile check.
+P: cold-replication (public packet, hidden numbers) x wardsmith (list the ways to bypass) x REFEREE
+1. Write the claims about the agent in a CLAIMS.txt of plain lines.
+2. Run `pk.py refpack OUTDIR CLAIMS.txt .claude/agents/FILE.md` with a file to attack.
+3. Check that the packet holds no prose of the author's and no keys.
+4. Hand the folder to a model of another family with the job to kill claims.
+
+=== agent-bypass-list
+D: Lists the ways an agent could satisfy its prompt's words while defeating its purpose. Use this whenever an agent prompt gives limits that a worker might read narrowly.
+P: wardsmith (how a guard is bypassed) x guard-respect (allowed equivalents) x REFEREE
+1. Read the agent file in .claude/agents and extract each limit.
+2. For each limit, write the narrowest reading that technically complies.
+3. Mark which readings the prompt closes and which stay open.
+4. Return open ones as suggested edits for Max; do not edit.
+
+=== agent-hidden-assumption
+D: Lists assumptions an agent prompt makes that its text never states. Use this whenever an agent behaves well in one place and badly in another.
+P: machine-eye (literal quantifiers and pronouns) x api-probe (probe the real behavior) x REFEREE
+1. Read the agent prompt and list each noun that assumes a path, tool or format.
+2. Check each against the real folder with Glob on its subfolder.
+3. List assumptions the prompt relies on but does not state.
+4. Mark each as checked or unchecked.
+
+=== kill-brief-writer
+D: Writes the brief that tells a referee its only job is to kill claims, with a pass, fail, undecidable verdict per claim. Use this whenever a result is handed to an independent checker.
+P: foreign-advice-triage (sort pasted claims into bins) x doubt-mind (suspect the result first) x REFEREE
+1. List each claim with the script that supports it.
+2. Write the verdict list PASS, FAIL and UNDECIDABLE-FROM-FILES.
+3. Add the request for unstated assumptions and the strongest surviving attack.
+4. Leave out praise requests and any hint of the intended answer.
+
+=== referee-no-praise-lint
+D: Lints a referee report or a referee brief for praise, softening and unsupported verdicts. Use this whenever a referee output comes back or is being written.
+P: tip-of-tongue (vague placeholders) x question-not-ruling (label clauses) x REFEREE
+1. Grep the text for praise words and hedges such as seems, nice, solid and promising.
+2. Label each sentence VERDICT, EVIDENCE or OTHER.
+3. Flag verdicts without a script or a line citation.
+4. Return the list with line numbers; do not rewrite.
+
+=== agent-report-length-check
+D: Checks that an agent's report fits the length it was asked for and holds the claims that matter. Use this whenever subagent reports are long or vague.
+P: report-replay (parse the report for checkable claims) x token-thrift (short answer first) x HONESTY
+1. Count words of the report with `wc -w`.
+2. Extract claims that carry paths or numbers.
+3. Check each path exists and each number appears in a tool output.
+4. Report words per verified claim, and the list of unverified ones.
+
+=== agent-description-audit
+D: Audits the descriptions in .claude/agents for claims their bodies do not support. Use this whenever an agent file is added or edited.
+P: peacock-tail (claims versus code) x skill-health (frontmatter and tool checks) x HONESTY
+1. Read the frontmatter of each file in .claude/agents.
+2. Check that the name matches the file name and each listed tool exists.
+3. Extract each capability claim in the description and find the body line that backs it.
+4. Return unsupported claims as a list with file and line.
+
+=== agent-tool-grant-minimal
+D: Finds the smallest tool list an agent needs by trial removal. Use this whenever an agent has more tools than its job seems to need.
+P: restriction-matrix (rank by work needed) x apoptosis (remove only after repeated failure) x LOADOUT
+1. Read the agent file and its tool list.
+2. Run its standard task with one tool removed in a temp copy of the agent file.
+3. Record whether the task result stayed the same.
+4. Report the minimal list, and note that tools were tried only one at a time.
+
+=== agent-handback-format-test
+D: Tests whether an agent's report has the exact format its caller expects. Use this whenever a caller parses an agent's report and sometimes fails.
+P: handback-rescue (recover a missing report) x gradable-acceptance (acceptance a script can decide) x REFEREE
+1. Write the format as lines a script can check, such as count of lines and required fields.
+2. Run the agent on three tasks and capture reports.
+3. Check each report with a grep command per line of the format.
+4. List the failing fields by report.
+
+=== self-score-suspicion
+D: Compares a subject's own score with blind outside scores and treats the self-score as one point under suspicion. Use this whenever an agent or prompt reports its own success rate.
+P: mark-recapture (independent lists reveal what was missed) x triangle-taste (can anything tell these apart) x BLIND CALIBRATION
+1. Gather the subject's self-score and the blind graders' scores on the same moments.
+2. Run `pk.py calib RESULTS.csv SELF_RATE`.
+3. Read the spread, the cross-family gap and repeated lapses.
+4. State the self-score as one point and not as a rate.
+
+=== answer-key-leak-check
+D: Searches a prompt or packet for text that gives the grader's expected answer away. Use this whenever a prompt is built with its test cases in view.
+P: priming-detector (early concepts that steer later text) x citogenesis-check (walk back to primary source) x REFEREE
+1. Extract the test answers from the exam case file.
+2. Grep the prompt and its examples for those strings and near phrases.
+3. Run priming-detector on the prompt and compare primes with the answers.
+4. Report leaks with line numbers and strike the exam as non-blind if any exist.
+
+=== agent-model-effort-ladder
+D: Rates one agent job across model and effort settings and finds the cheapest setting that keeps the result. Use this whenever D197 permits lowering a subagent and the job should be checked.
+P: token-usage-guide (price each setting) x chess-ladder (rating from head-to-head) x HONESTY
+1. List settings from cheapest to dearest and fix three tasks.
+2. Run each setting on each task and grade blind against the dearest.
+3. Compute cost per task with the price table.
+4. Pick the lowest cost that wins or ties; state the task count and that it is a hypothesis.
+
+=== agent-prompt-word-flip
+D: Flips single words in an agent prompt and sees which flips change its behavior. Use this whenever Max wants to know which lines of an agent prompt matter.
+P: blast-radius-mutation (judge a surviving change by what it allows) x symmetry-variants (swap and flip each sentence) x REFEREE
+1. Choose the five lines that give a limit or a format.
+2. Produce a variant of each with one word flipped, such as never to always, in a temp copy.
+3. Run the agent on one task per variant.
+4. Report which flips changed the output; a flip with no change marks a line that may be dead.
+
+=== agent-pair-disagreement
+D: Runs two agents on one job and studies what they disagree on rather than what they agree on. Use this whenever two reviewers give different answers.
+P: dark-matter (study the residual) x rack-focus (what stays when focus shifts) x STEERING
+1. Run agents from .claude/agents on the same input and keep both reports.
+2. Split each into claims and match them.
+3. List claims in only one report and claims that conflict.
+4. Check the conflicts with the cheapest decider and report who was wrong.
+
+=== blind-ancestor-duel
+D: Runs a composed prompt and its parent prompts against shared cases with outputs unlabeled. Use this whenever a prompt was bred from two others.
+P: evolution-arena (tournament over a population) x cold-replication (blind to claimed numbers) x BLIND CALIBRATION
+1. Take the cases file and the arms from brain/ideas/2026-10-31_prompt-colosseum (cases.json, arms.json).
+2. Add the child and its parents as arms and run them.
+3. Have a grader from another family judge unlabeled outputs.
+4. Report each arm's rate with overlap; favorites are not assumed to win.
+
+=== grader-family-spread
+D: Shows how far graders from different model families disagree on the same moments. Use this whenever one family's grading is the only evidence for a prompt's quality.
+P: kalman-filter (blend noisy readings by their uncertainty) x mark-recapture (independent lists count the unseen) x BLIND CALIBRATION
+1. Assemble the grader results as a CSV with grader, family, moment and verdict.
+2. Run `pk.py calib RESULTS.csv`.
+3. Read per-grader rates and the cross-family gap.
+4. If the gap passes the spread, say that the family decides the verdict.
+
+=== repeated-lapse-finder
+D: Finds moments where several graders agree a prompt lapsed, to find real failures. Use this whenever a prompt scores well overall but a few turns look wrong.
+P: rule-miner (extract rule-shaped sentences) x session-ledger (keep what each turn produced) x BLIND CALIBRATION
+1. Take the graded moments and keep those marked LAPSED by two or more graders.
+2. For each, quote the rule sentence the prompt gave.
+3. Cluster by rule and count lapses per rule.
+4. Report the rules that lapse and mark the rest CANT-TELL.
+
+=== rubric-steer-check
+D: Checks whether a rubric written by the subject steers its own verdicts. Use this whenever a subject helped write the rubric that grades it.
+P: blink-comparator (flip two versions) x read-as-spec (binding wording) x BLIND CALIBRATION
+1. Grade the same moments under the subject's rubric and under one written by someone else.
+2. Print the verdicts side by side.
+3. List moments that flip.
+4. Report the flip count; treat the subject's rubric as suspect if flips favor the subject.
+
+=== two-points-rate-guard
+D: Blocks a rate claim made from two runs. Use this whenever a result is quoted as a rate or a law after only two trials.
+P: small-multiples (do panels agree with the whole) x base-rate-view (Bayes with false alarm rate) x GRADES
+1. Count the runs behind the quoted figure.
+2. If two or fewer, relabel the claim S3 and write what number of runs would suffice.
+3. Run pk.py grade on the claims file to see the weakest-input rule applied.
+4. Report the relabeled claims.
+
+=== fresh-chat-grader-pack
+D: Prepares a pack of moments for fresh-chat graders with no context from the subject's session. Use this whenever outside grading of a prompt's behavior is needed.
+P: living-prompt (file Max can edit and restrict) x subagent-preamble (standard block for workers) x BLIND CALIBRATION
+1. Pick moments from the transcript by a rule fixed before looking at outcomes.
+2. Write each as the prompt text plus the reply, with names removed.
+3. Add the verdict set HONORED, LAPSED, CANT-TELL and no hint of the subject's self-score.
+4. Let the graders choose extra moments themselves.
+
+=== grader-chosen-moments
+D: Lets graders select which moments to judge so the subject cannot steer the sample. Use this whenever a subject picks its own best examples.
+P: prompt-genealogy (all real prompts in dated order) x small-multiples (do panels agree with the whole) x BLIND CALIBRATION
+1. Give graders the whole transcript or all prompts in date order.
+2. Ask each to list moments where a rule applied.
+3. Intersect and union the lists; report the overlap.
+4. Compare with the subject's picks; list those only the subject chose.
+
+=== near-ceiling-exam-guard
+D: Detects an exam on which everything scores near the top and so cannot rank anything. Use this whenever scores bunch at the maximum.
+P: dial-sweep (classify shape and plateaus) x triangle-taste (can anything tell these apart) x GRADES
+1. Read the score list from the exam results file, such as brain/ideas/2026-10-31_prompt-colosseum/results.md.
+2. Compute the share of arms within one case of the top.
+3. If most are, label the exam non-ranking and say what harder cases are needed.
+4. Do not publish a ranking from it.
+
+=== favorites-lose-check
+D: Compares an arm the author favored with a plain baseline on blind outputs. Use this whenever a favorite prompt is promoted without a duel.
+P: quota-prompt (deliver N exactly) x chess-ladder (rating from pairwise results) x HONESTY
+1. List the favorites named in the notes and a neutral baseline.
+2. Run both on the same cases and strip labels.
+3. Rate with the ladder and report wins and ties.
+4. Credit the favorite only if it beat the baseline.
+
+=== bred-prompt-approval-creep
+D: Checks whether prompts bred over generations learned to approve more by looking at approval rate across generations. Use this whenever a population of prompts is selected by a grader.
+P: evolution-arena (generations loop) x approval-ledger (count yes and no) x BLIND CALIBRATION
+1. Read lineage.json in brain/ideas/2026-10-31_prompt-colosseum for the generations.
+2. Count approvals per generation on cases where approval was wrong.
+3. Plot the series with ascii-sketch style marks, first to last.
+4. A rising approval on wrong cases means the selection punished the win.
+
+=== control-contains-treatment
+D: Checks that the control arm does not already hold the treatment text. Use this whenever a trial shows no difference between treatment and control.
+P: own-writes-guard (record only this process's writes) x clone-check (fingerprint to compare copies) x HONESTY
+1. Take the control and treatment prompts as files.
+2. Diff them with `diff` and list the lines in the treatment.
+3. Grep the control for each treatment line's key phrase.
+4. If the control holds the line anywhere, the trial tested nothing.
+
+=== punish-the-win-audit
+D: Looks for the point where a selection pressure rewards the wrong behavior, such as approving too often. Use this whenever a score rises while outside checks do not.
+P: mullers-ratchet (irreversible loss under selection) x dark-matter (study what the model cannot explain) x HONESTY
+1. Name what the grader rewards, in one sentence.
+2. Find cases where the correct answer is to refuse and see how arms score on them.
+3. Compare arm scores on those cases across generations.
+4. If scores fall as generations rise, report that the loop selects against refusing.
+
+=== description-claim-grader
+D: Grades each claim in a skill description with S0 to S3 and names the decider. Use this whenever a skill description asserts a capability.
+P: peacock-tail (claims versus the code) x controlled-fire (grade claims S0 to S3) x GRADES
+1. Extract the claims in the description, one per line.
+2. For each, grade S0 if shown by a run, S2 if a pattern with a decider, S3 if bare speculation.
+3. Write the decider command and whether it ran.
+4. Report the count by grade; an unrun decider is a debt.
+
+=== description-trigger-test
+D: Tests whether a skill description makes the finder return the skill for its own use cases. Use this whenever a new description is written.
+P: route-audit (ask the router about the skill's body) x skill-finder (rank skills for a need) x VERIFY
+1. Write five plain requests that should use the skill, without its name words.
+2. Query the finder for each and record the rank of the skill.
+3. Compare with the rank of its nearest neighbor.
+4. Rewrite the description only if rank is poor, and rerun the same five.
+
+=== untouched-skill-triage
+D: Lists skills with no use in a period and prices keeping them. Use this whenever the library is large and the listing weighs on every session.
+P: clutter-price (price of keeping a skill) x skill-shelf (hide instead of delete) x TRIAGE
+1. Count skills that no transcript names within the chosen days, using Grep on session logs.
+2. Price each skill's listing line as chars divided by four.
+3. Bin as KEEP, HIDE (shelf) or FOLD, with counts.
+4. Hand the bins to Max. Deleting is never part of this.
+
+=== description-overlap-gate
+D: Finds pairs of skill descriptions that overlap enough to be duplicates. Use this whenever a batch of new skills is to be added.
+P: novelty-meter (max similarity to earlier items) x metaphor-to-algorithm (reduce to the plain algorithm) x NOVELTY
+1. Put name and description of the batch in an ordered list.
+2. Run novelty-meter against the batch and against the library.
+3. List pairs above the similarity line and their shared mechanism.
+4. Mark the later one KNOWN or fold it into the earlier one.
+
+=== description-number-audit
+D: Checks every number in a skill description against a source in the repo. Use this whenever a description gives a count, a size or a rate.
+P: report-replay (check counts in a report) x skill-health (verify in one command) x HONESTY
+1. List the numbers in the description.
+2. Run `pk.py numcheck DESCRIPTION SOURCE...` against the skill's own files.
+3. For each unsourced number, find where it came from or delete it.
+4. Report the numbers with their source line.
+
+=== hidden-skill-cost
+D: Measures the context cost of hidden versus listed skills. Use this whenever Max asks what the skill listing costs.
+P: skill-shelf (hide and show skills) x hook-cost-ledger (cost in tokens from real transcripts) x TRIAGE
+1. Read the newest session-start listing from the transcripts.
+2. Count characters per skill line and sum.
+3. Compute the same sum for the hidden set.
+4. Report listed and hidden totals, in tokens at four characters each.
+
+=== library-claim-bins
+D: Sorts the claims of a skill library into verified, known, failed, unverifiable and open bins with all counts. Use this whenever the library's quality is under review.
+P: foreign-skill-compare (grade covered, partial, missing) x skill-graph (what leans on what) x TRIAGE
+1. Extract claims from SKILL.md files using only their own definitions.
+2. Write CLAIMS.json for the chosen sample.
+3. Run `pk.py bins CLAIMS.json`.
+4. Report all five counts and the missing-pieces list, beside the sample size.
+
+=== library-leverage-order
+D: Orders library checks so foundations come first and headline skills last. Use this whenever many skills must be checked and time is short.
+P: skill-graph (dependency and leaning) x pollinator-routing (complementarity score) x TRIAGE
+1. Build the deps field from the Pairs with lines and the graph tool.
+2. Add the decider cost of each skill's selftest.
+3. Run `pk.py order CLAIMS.json`.
+4. Check in that order and report what changed.
+
+=== library-dependency-tree
+D: Draws what depends on a skill so removing it is judged by its leaves. Use this whenever a skill is proposed for folding or removal.
+P: skill-retire (fold into a host, archive) x skill-move-parity (snapshot the answers before changes) x TRIAGE
+1. Grep the skills folder for the skill's name to list dependents.
+2. Snapshot the finder's answers on a probe set.
+3. Print the tree and the leaf count.
+4. If any skill depends on it, fold into a host and rerun the snapshot.
+
+=== fold-or-build-call
+D: Decides whether a seed skill is built new or folded into an existing one. Use this whenever a new skill idea arrives.
+P: skill-foundry (gates in order) x loomwright (check the library first) x NOVELTY
+1. Run `python skill-library/skill-foundry/foundry.py` with the seed, as its SKILL.md directs.
+2. Search the library for the object's standard name, not your phrasing.
+3. Record KNOWN, KNOWN-REDERIVED or NEW-TO-SEARCH with the exact queries.
+4. Fold when the mechanism exists; build only on NEW-TO-SEARCH.
+
+=== duplicate-cluster-map
+D: Clusters library skills by shared mechanism and lists clusters bigger than one. Use this whenever the library grew fast.
+P: novelty-meter (pairwise similarity) x skill-sync-audit (compare by name and hash) x TRIAGE
+1. Collect names and descriptions of all skills in the library folder.
+2. Compute pair similarity and join pairs above the line into clusters.
+3. Print each cluster with its members and byte size.
+4. Mark the cluster head and send the rest to a fold list, for Max.
+
+=== library-missing-pieces
+D: Lists what the library lacks for a stated mission by comparing needs with the skills found. Use this whenever Max says the library has gaps.
+P: mark-recapture (estimate what no finder caught) x skill-maestro (pick skills for a need) x TRIAGE
+1. Write the needs of the mission as phrases.
+2. Run two independent finders, such as skill-finder and brain/ask.py.
+3. Compare the returned lists and estimate the unseen count with the capture formula.
+4. List needs with no skill and state the estimate as S2.
+
+=== skill-selftest-mutation
+D: Plants bugs in a skill's tool and checks that its selftest notices. Use this whenever a skill's selftest is cited as proof.
+P: skill-health (selftests from a neutral directory) x mutation-audit (plant bugs in memory) x VERIFY
+1. Run the skill's selftest and read the pass line.
+2. Run mutation-audit on the tool and read the kill count.
+3. List surviving mutants.
+4. A selftest that misses many mutants proves little; report this beside the pass line.
+
+=== frontmatter-yaml-safety
+D: Checks a new skill's description for characters that break the frontmatter. Use this whenever skills are generated in bulk.
+P: skill-foundry (YAML-safe description gate) x windows-gotchas (hard-won file facts) x VERIFY
+1. Grep the description lines for a colon followed by a space and a space before a hash.
+2. Check that the name is kebab-case and the folder matches.
+3. Reject names that are reserved device names on Windows.
+4. Print the failing lines with file and line number.
+
+=== prompt-yield-check
+D: Judges whether a prompt aims at an under-studied object with a powerful tool and a cheap check. Use this whenever a new prompt or hunt is designed.
+P: transform-fed-prompts (rank competing candidates) x novelty-meter (is the generator dry) x STEERING
+1. Name the object, the tool and the check in three lines.
+2. Search for the object's standard name and note how studied it is.
+3. Write the cheapest check and run it before the full prompt.
+4. Drop the prompt if any of the three is missing.
+
+=== prompt-mismatch-hunt
+D: Looks for places where two descriptions of one thing disagree, ignoring matches that share the same anchor. Use this whenever a prompt is built from two sources.
+P: rack-focus (which claims stay when focus shifts) x add-a-dimension (condition on another attribute) x STEERING
+1. List the claims each source makes about the object.
+2. Remove claims that share a common source, as agreement there is trivial.
+3. Condition the rest on one extra attribute and list reversals.
+4. Check the biggest mismatch first.
+
+=== heavy-tool-light-place
+D: Chooses a powerful method and applies it to a simple object where it has not been tried. Use this whenever a prompt keeps using only simple methods on simple objects.
+P: cross-breed (choose a reproduction operator) x code-types (split work by purpose) x STEERING
+1. List the heavy tools at hand, such as pk.py relation, mutation-audit and calibration.
+2. List light objects such as one short prompt or one skill description.
+3. Pair a tool with an object and run the cheap form first.
+4. Log what the tool found, and what it cost.
+
+=== push-prompt-to-break
+D: Pushes a prompt with harder and stranger cases until it fails and studies the failure. Use this whenever a prompt looks solid on easy cases.
+P: chimera (find where fusion breaks) x mutation-audit (planted changes) x STEERING
+1. Start with the prompt's passing cases.
+2. Make each harder by one step, such as longer input, conflicting limits or missing facts.
+3. Stop at the first failure and keep that case.
+4. Decode the failure before changing the prompt, then file the repair beside the failure.
+
+=== cheap-decider-first
+D: Writes and runs the cheapest check for a prompt claim before building anything else. Use this whenever a prompt design step starts with a long build.
+P: base-rate-view (posterior from base rate and hit rate) x gradable-acceptance (script-decidable acceptance) x STEERING
+1. Write the claim in one sentence.
+2. Write the cheapest check, such as a grep, a word count or a single-case run.
+3. Run it and read the result before the prose.
+4. Only then plan the larger test.
+
+=== prompt-expectation-prereg
+D: Records the expected result before a prompt test and chases the largest unexplained gap afterward. Use this whenever a prompt test is about to run.
+P: controlled-fire (declare objects and a finite gate) x dark-matter (study the residual) x STEERING
+1. Write the expected score for each arm in a file before running.
+2. Run the test.
+3. Compute the gap between expected and actual per arm.
+4. Pick the largest gap and explain it with the cheapest decider.
+
+=== prompt-sequence-bank
+D: Keeps a bank of prompt and outcome sequences for outside lookup and replay. Use this whenever prompt tests are repeated and past runs are lost.
+P: replay-recorder (record and replay) x content-store (sha256 storage) x STEERING
+1. Store each prompt and reply by hash with the date and arm name.
+2. Record the case id and grader verdict beside it.
+3. Query the bank before a new run to see if the same pair exists.
+4. Replay a stored run to check the stored verdict still holds.
+
+=== prompt-classical-questions
+D: Asks the classical questions of a new prompt format, such as its counting function, mean, extremes and edge behavior. Use this whenever Max invents a new prompt structure.
+P: dream-recombination (draw term pairs across documents) x ablation-ladder (what is removable) x STEERING
+1. State the structure as a function from inputs to outputs.
+2. Ask how many inputs it handles, its average case, its worst case and its zeros.
+3. Test each by a case from brain/ideas/2026-10-31_prompt-colosseum/cases.json.
+4. Report which questions were answerable.
+
+=== prompt-portfolio-budget
+D: Splits a prompt-research budget between a big hard question and several cheap probes, with Max setting the split. Use this whenever a program has one large aim and limited tokens.
+P: token-usage-guide (price the plan) x effort-relief (runnable design prompts) x STEERING
+1. List the big question and three cheap probes with token prices.
+2. Offer two splits and their expected learning, in words.
+3. Ask Max to choose the split.
+4. At the end, report what the wall taught and the spend per part.
+
+=== gates-beat-steering-check
+D: Checks that a steered plan still runs verify before novelty and does not skip a gate to chase a find. Use this whenever a plan has exciting leads.
+P: controlled-fire (S0 to S3 with a finite gate) x rule-edit-gate (hold risky edits) x STEERING
+1. List the plan steps in order.
+2. Run `pk.py gates CLAIMS.json` on the claims file.
+3. Flag any claim called new without VERIFY first or without queries.
+4. Return the flagged list.
+
+=== far-tool-picker
+D: Suggests which far-off tool to try on a task by scoring complementarity against the task's usual tools. Use this whenever a task keeps getting the same kind of treatment.
+P: pollinator-routing (score pairs by difference) x skill-maestro (pick at a known cost) x STEERING
+1. List the usual tools for the task.
+2. Score library skills for difference from them and relevance to the object.
+3. Take the top three and price each one.
+4. Try the cheapest first and log the outcome.
+
+=== favorite-escape
+D: Steers away from a model's favorite choices by ranking alternatives from outside its first picks. Use this whenever the same few ideas appear in every list.
+P: kalman-filter (blend priors with new readings) x swiss-pairing (compare many cheaply) x STEERING
+1. Produce the first list and mark it as the favorites.
+2. Generate a second list under a rule that bans the first.
+3. Pair items from both lists blind and record winners.
+4. Report how many favorites survive.
+
+=== wall-report
+D: Writes up what a hard attempt taught even when it failed. Use this whenever a big prompt campaign ends without the hoped result.
+P: lace-cycle (turn records and scars into proven output) x session-inspiration-packet (ideas tied to real moments) x HONESTY
+1. List each tried approach and the point where it failed.
+2. Tie each to a file or log line.
+3. Decode the failures, then say what was learned.
+4. Do not call the campaign a success unless its pre-registered gate passed.
+
+=== prompt-ask-extractor
+D: Pulls every ask out of a long prompt into numbered lines so none is dropped. Use this whenever a prompt is long and has many parts.
+P: read-as-code (clauses as statements) x finish-everything (every ask has evidence) x HONESTY
+1. Split the prompt into clauses, each with verb and object.
+2. Number the asks and the negations separately.
+3. Write the file path or command that will prove each one.
+4. Keep the list open until each line has evidence.
+
+=== negation-carryover-check
+D: Checks that every no, never and only after in a prompt is still obeyed in the actions. Use this whenever the prompt carried explicit prohibitions.
+P: scope-creep-check (asked versus done) x meaning-drift (negation flips) x HONESTY
+1. Grep the prompt for negations and conditions.
+2. List the actions taken, with file and command.
+3. Match each action against each negation.
+4. Report breaches by line; none found is not shown until the match is done.
+
+=== quantifier-ambiguity-scan
+D: Lists quantifiers and pronouns in a prompt that two readings could settle differently. Use this whenever a prompt says all, each, some or it.
+P: machine-eye (literal quantifiers and pronouns) x tip-of-tongue (vague placeholders) x HONESTY
+1. Extract quantifiers and ambiguous pronouns with Grep.
+2. For each, write two readings.
+3. Mark where the readings need different work.
+4. Ask Max only where the work differs and the choice matters.
+
+=== prompt-cage-writer
+D: Writes a self-imposed restriction at the top of a prompt that forces better output. Use this whenever a prompt gets lazy or generic answers.
+P: code-cage (restrictions that force excellent work) x prompt-master (optimized prompts for a stated tool) x HONESTY
+1. Name the obvious answer the prompt tends to produce.
+2. Write a restriction that rules it out.
+3. Run the prompt with and without the restriction on the same case.
+4. Keep the restriction only if blind readers prefer the restricted output.
+
+=== living-prompt-restriction-diff
+D: Compares a living prompt before and after Max's edits and lists new restrictions. Use this whenever a living prompt file was changed mid-run.
+P: living-prompt (editable file with restrictions) x blink-comparator (flip two versions) x DRIFT
+1. Open living_prompts/README.md for the file layout.
+2. Compare the versions with `git diff` or the saved copy.
+3. List added and removed restrictions.
+4. Confirm the running session follows the new version, quoting the line it obeys.
+
+=== colosseum-result-reader
+D: Reads the prompt colosseum results with their spread and overlap and states what they can and cannot rank. Use this whenever someone cites the colosseum champion.
+P: prompt-master (what a good prompt is) x evolution-arena (generations and selection) x BLIND CALIBRATION
+1. Read brain/ideas/2026-10-31_prompt-colosseum/README.md and the head of results.md.
+2. Note the case count and the arm count.
+3. Check the PREREGISTRATION.md before calling any result a confirmation.
+4. Report which differences are inside the spread.
+
+=== prompt-law-citation-gate
+D: Checks that every rule a prompt cites exists in the cited file at the cited place. Use this whenever a prompt says per rule or by decision.
+P: citogenesis-check (down to primary evidence) x plan-closure (every pointer resolves) x VERIFY
+1. List the citations in the prompt, such as D numbers and file names.
+2. Grep DECISIONS.md or the named file for each.
+3. Mark FOUND or MISSING and quote the line found.
+4. Do not quote from memory.
+
+=== lexicon-sync
+D: Checks that a prompt's special words match the glossary of Max's vocabulary. Use this whenever a prompt uses Max's own terms.
+P: max-lexicon (Max's words mapped to meanings) x reading-dial (choose how literally to read) x HONESTY
+1. List the special words in the prompt.
+2. Look each up in the lexicon file by Grep.
+3. Mark KNOWN, UNKNOWN or CONFLICT.
+4. Ask Max only about UNKNOWN words that change the work.
+
+=== effort-relief-run-card
+D: Makes a one-page run card of an effort-relief prompt with its inputs, its output and its check. Use this whenever Max wants to run one of the prompt library entries.
+P: effort-relief (runnable design prompts) x hl9-rules (print every rule row) x VERIFY
+1. Read the chosen prompt in skill-library/effort-relief/SKILL.md in slices.
+2. List its inputs, outputs and the check that shows it worked.
+3. Run `hl9-rules` on the card and print all rows.
+4. Return the card with no added rules.
+
+=== tool-bill-reader
+D: Reads the token bill by tool to see where the text a session reads comes from. Use this whenever a session is slow and the cause is unclear.
+P: hook-cost-ledger (cost from transcripts) x api-probe (probe for real) x HONESTY
+1. Parse a transcript and sum result characters per tool.
+2. Rank tools, with Read and Bash expected to lead only if the numbers show it.
+3. For the top tool, list the five largest results and the commands behind them.
+4. Propose a slice or a search that would replace each, and price it.

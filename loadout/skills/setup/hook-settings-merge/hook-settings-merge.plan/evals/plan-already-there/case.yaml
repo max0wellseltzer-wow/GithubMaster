@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-already-there
+expected_outcome: |
+  Reports that the Bash and PowerShell forms are already in the settings, that only the git -C forms would be added, and writes nothing.
+context:
+  scaffold_script: place-files.sh

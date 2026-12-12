@@ -1,0 +1,13 @@
+main               10-24:39k/36 10-25:53k/6 10-26:35k/53 10-27:54k/12 10-28:50k/4 10-29:50k/5 10-30:37k/19 10-31:37k/4
+general-purpose    10-24:46k/56 10-25:46k/5 10-26:42k/4 10-27:51k/2 10-30:32k/17 10-31:31k/40
+Explore            10-24:26k/13 10-26:23k/3 10-27:33k/2 10-28:32k/1 10-29:22k/2 10-30:23k/3 10-31:14k/1
+lean-reader        10-31:7k/45
+lean-worker        10-31:11k/1
+numbers-auditor    10-31:11k/3
+claude-code-guide  10-24:483k/2 10-28:271k/2 10-30:21k/3 10-31:21k/1
+thinking share of output where reported: 7256052 of 16068021 45%
+list dollars per day: 10-24:348 10-25:44 10-26:31 10-27:79 10-28:116 10-29:36 10-30:125 10-31:278
+claude-opus-5-5        replies   9635 (74.5%)  $   719.1 (68.0%)  $0.075 a reply
+claude-fable-5-1       replies    825 ( 6.4%)  $   219.3 (20.7%)  $0.266 a reply
+claude-sonnet-5-5      replies   2427 (18.8%)  $   116.4 (11.0%)  $0.048 a reply
+claude-haiku-5-5       replies     53 ( 0.4%)  $     3.1 ( 0.3%)  $0.058 a reply

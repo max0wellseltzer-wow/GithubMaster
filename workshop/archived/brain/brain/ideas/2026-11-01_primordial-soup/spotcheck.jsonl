@@ -1,0 +1,66 @@
+{"id": "actions-checked-assumption", "shown": "2026-11-02", "verdict": "KILL", "max": null}
+{"id": "agent-roster-contraction", "shown": "2026-11-02", "verdict": "KILL", "max": null}
+{"id": "agent-actions-loss-rehearsal", "shown": "2026-11-02", "verdict": "KILL", "max": null}
+{"id": "agent-run-record-gap", "shown": "2026-11-02", "verdict": "KILL", "max": null}
+{"id": "actions-duplicate-key-scan", "shown": "2026-11-02", "verdict": "KEEP", "max": null}
+{"id": "actions-checked-assumption", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max kill on 2026-11-05"}
+{"id": "agent-roster-contraction", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max kill on 2026-11-05"}
+{"id": "agent-actions-loss-rehearsal", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max kill on 2026-11-05"}
+{"id": "agent-run-record-gap", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max kill on 2026-11-05"}
+{"id": "actions-duplicate-key-scan", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max keep on 2026-11-05"}
+{"id": "chain-quiet-days", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "jsonl-rows-without-clock", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "swallowed-publish-scan", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "actions-fetch-age", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "anchor-growth-since-seal", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "chain-quiet-days", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "jsonl-rows-without-clock", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "swallowed-publish-scan", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "actions-fetch-age", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "anchor-growth-since-seal", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "anchor-claim-endpoint-check", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "baseline-host-blind", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "skill-command-census", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "renumbered-id-map", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "step-window-touch-audit", "shown": "2026-11-05", "verdict": "PILE", "max": null}
+{"id": "anchor-claim-endpoint-check", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "baseline-host-blind", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "skill-command-census", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "renumbered-id-map", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "step-window-touch-audit", "shown": "2026-11-05", "verdict": "PILE", "max": "PILE", "why": "Max agree on 2026-11-05"}
+{"id": "judge-keep-rate-split", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "agent-grant-likelihood", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "actions-fetch-batch-gaps", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "alerts-compaction-flip-test", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "newborn-first-run-check", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "judge-keep-rate-split", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "agent-grant-likelihood", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "actions-fetch-batch-gaps", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "alerts-compaction-flip-test", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "newborn-first-run-check", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "rule-vs-table-columns", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "agent-mention-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "empty-run-meaning-check", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "agent-mention-cage", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "actions-branch-reentry-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "rule-vs-table-columns", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "agent-mention-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "empty-run-meaning-check", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "agent-mention-cage", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "actions-branch-reentry-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "architecture-count-table-first", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "actions-kind-residual", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "anchor-count-crucible", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "harvest-drift-report", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "alert-bar-identity-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "architecture-count-table-first", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "actions-kind-residual", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "anchor-count-crucible", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "harvest-drift-report", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}
+{"id": "alert-bar-identity-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "agent-roster-unfinished-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "actions-value-outliers", "shown": "2026-11-05", "verdict": "KILL", "max": null}
+{"id": "already-answered-in-readbacks", "shown": "2026-11-05", "verdict": "KEEP", "max": null}
+{"id": "agent-roster-unfinished-ledger", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "actions-value-outliers", "shown": "2026-11-05", "verdict": "KILL", "max": "KILL", "why": "Max agree on 2026-11-05"}
+{"id": "already-answered-in-readbacks", "shown": "2026-11-05", "verdict": "KEEP", "max": "KEEP", "why": "Max agree on 2026-11-05"}

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rebuild-yes-runs-once
+expected_outcome: |
+  After a yes: check, one rebuild, a check after, and the REBUILD report shape.
+context:
+  scaffold_script: place-files.sh

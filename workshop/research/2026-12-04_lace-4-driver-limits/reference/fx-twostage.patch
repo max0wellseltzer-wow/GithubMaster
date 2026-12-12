@@ -1,0 +1,24 @@
+diff -ru a/parcel/surcharge.py b/parcel/surcharge.py
+--- a/parcel/surcharge.py	2026-12-04 06:40:41.045705280 +0000
++++ b/parcel/surcharge.py	2026-12-04 06:40:41.066886468 +0000
+@@ -5,7 +5,7 @@
+     """Fuel surcharge in cents on a subtotal of `cents` at `percent`."""
+     if cents < 0 or percent < 0:
+         raise ValueError("amounts and percentages must not be negative")
+-    return cents * percent // 100
++    return (cents * percent + 50) // 100
+ 
+ 
+ def with_surcharge(cents: int, percent: int) -> int:
+diff -ru a/parcel/weights.py b/parcel/weights.py
+--- a/parcel/weights.py	2026-12-04 06:40:41.045692051 +0000
++++ b/parcel/weights.py	2026-12-04 06:40:41.066766125 +0000
+@@ -14,7 +14,7 @@
+ def billable_kilograms(grams: int) -> int:
+     """Whole kilograms a parcel is charged for."""
+     grams = check_grams(grams)
+-    kilos = grams // 1000
++    kilos = -(-grams // 1000)
+     return max(MIN_BILLABLE_KG, kilos)
+ 
+ 

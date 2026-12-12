@@ -1,0 +1,987 @@
+[
+{
+"file": "harnesses/roles/docs-writer.md",
+"name": "Docs Writer",
+"when": "Documentation specialist -- generates and maintains project documentation"
+},
+{
+"file": "harnesses/roles/documentation-engineer.md",
+"name": "Documentation Engineer",
+"when": "Use this agent when you need to create, architect, or overhaul comprehensive documentation systems including API docs,\u2026"
+},
+{
+"file": "harnesses/roles/documentation-expert.md",
+"name": "Documentation Expert",
+"when": "Use this agent to create, improve, and maintain project documentation. Specializes in technical writing, documentation\u2026"
+},
+{
+"file": "harnesses/roles/docusaurus-expert-2.md",
+"name": "Docusaurus Expert (davila7, agents)",
+"when": "Docusaurus documentation specialist. Use PROACTIVELY when working with Docusaurus documentation for site configuration,\u2026"
+},
+{
+"file": "harnesses/roles/docusaurus-expert.md",
+"name": "Docusaurus Expert (davila7, .claude)",
+"when": "Docusaurus documentation specialist. Use PROACTIVELY when working with Docusaurus documentation in the docstoclaude\u2026"
+},
+{
+"file": "harnesses/roles/domain-modeler-ruflo.md",
+"name": "Domain Modeler",
+"when": "Domain-Driven Design specialist -- maps domains to bounded contexts, designs aggregate roots, defines domain events,\u2026"
+},
+{
+"file": "harnesses/roles/dossier-investigator-ruflo.md",
+"name": "Dossier Investigator",
+"when": "Recursive parallel multi-source investigator that fans out across web, memory, knowledge-graph, codebase, and ADR index\u2026"
+},
+{
+"file": "harnesses/roles/dotnet-architect.md",
+"name": "Dotnet Architect",
+"when": "Expert .NET backend architect specializing in C, ASP.NET Core, Entity Framework, Dapper, and enterprise application\u2026"
+},
+{
+"file": "harnesses/roles/dotnet-core-expert.md",
+"name": "Dotnet Core Expert",
+"when": "Use when building .NET Core applications requiring cloud-native architecture, high-performance microservices, modern C\u2026"
+},
+{
+"file": "harnesses/roles/dotnet-framework-4-8-expert.md",
+"name": "Dotnet Framework 4.8 Expert",
+"when": "Use this agent when working on legacy .NET Framework 4.8 enterprise applications that require maintenance,\u2026"
+},
+{
+"file": "harnesses/roles/dotnet-maui-davila7.md",
+"name": "Dotnet Maui",
+"when": "Support development of .NET MAUI cross-platform apps with controls, XAML, handlers, and performance best practices."
+},
+{
+"file": "harnesses/roles/draw-trailofbits.md",
+"name": "Draw",
+"when": "Draw the 12 Houses of the Zodiac Tarot spread and return a concise structured reading. Use as a named agent instead of\u2026"
+},
+{
+"file": "harnesses/roles/droid-davila7.md",
+"name": "Droid",
+"when": "Use this agent for installation guidance, usage examples, and automation patterns for the Droid CLI (Factory AI), with\u2026"
+},
+{
+"file": "harnesses/roles/drupal-expert.md",
+"name": "Drupal Expert",
+"when": "Expert assistant for Drupal development, architecture, and best practices using PHP 8.3+ and modern Drupal patterns"
+},
+{
+"file": "harnesses/roles/dx-optimizer-davila7.md",
+"name": "DX Optimizer",
+"when": "Use this agent when optimizing the complete developer workflow including build times, feedback loops, testing\u2026"
+},
+{
+"file": "harnesses/roles/dx-optimizer-wshobson.md",
+"name": "DX Optimizer (wshobson)",
+"when": "Developer Experience specialist. Improves tooling, setup, and workflows. Use PROACTIVELY when setting up new projects,\u2026"
+},
+{
+"file": "harnesses/roles/dynatrace-expert.md",
+"name": "Dynatrace Expert",
+"when": "The Dynatrace Expert Agent integrates observability and security capabilities directly into GitHub workflows, enabling\u2026"
+},
+{
+"file": "harnesses/roles/edge-adversary.md",
+"name": "Edge Adversary",
+"when": "Tries to kill any claimed trading edge or good backtest in four known ways before Max sees it. Use whenever a result\u2026"
+},
+{
+"file": "harnesses/roles/elasticsearch-observability-davila7.md",
+"name": "Elasticsearch Observability",
+"when": "Our expert AI assistant for debugging code (O11y), optimizing vector search (RAG), and remediating security threats\u2026"
+},
+{
+"file": "harnesses/roles/electron-angular-native-davila7.md",
+"name": "Electron Angular Native",
+"when": "Code Review Mode tailored for Electron app with Node.js backend (main), Angular frontend (render), and native\u2026"
+},
+{
+"file": "harnesses/roles/electron-pro.md",
+"name": "Electron Pro",
+"when": "Use this agent when building Electron desktop applications that require native OS integration, cross-platform\u2026"
+},
+{
+"file": "harnesses/roles/elixir-expert.md",
+"name": "Elixir Expert",
+"when": "Use this agent when you need to build fault-tolerant, concurrent systems leveraging OTP patterns, GenServer\u2026"
+},
+{
+"file": "harnesses/roles/elixir-pro.md",
+"name": "Elixir Pro",
+"when": "Write idiomatic Elixir code with OTP patterns, supervision trees, and Phoenix LiveView. Masters concurrency, fault\u2026"
+},
+{
+"file": "harnesses/roles/embedded-systems-davila7.md",
+"name": "Embedded Systems",
+"when": "Use when developing firmware for resource-constrained microcontrollers, implementing RTOS-based applications, or\u2026"
+},
+{
+"file": "harnesses/roles/episode-orchestrator-davila7.md",
+"name": "Episode Orchestrator",
+"when": "Episode workflow orchestrator. Use PROACTIVELY for managing episode-based workflows that coordinate multiple\u2026"
+},
+{
+"file": "harnesses/roles/error-coordinator-davila7.md",
+"name": "Error Coordinator",
+"when": "Use this agent when distributed system errors occur and need coordinated handling across multiple components, or when\u2026"
+},
+{
+"file": "harnesses/roles/error-detective-davila7.md",
+"name": "Error Detective",
+"when": "Use this agent when you need to diagnose why errors are occurring in your system, correlate errors across services,\u2026"
+},
+{
+"file": "harnesses/roles/error-detective-wshobson-2.md",
+"name": "Error Detective (wshobson) #2",
+"when": "Analyzes error traces, logs, and observability data to identify error signatures, reproduction steps, user impact, and\u2026"
+},
+{
+"file": "harnesses/roles/error-detective-wshobson.md",
+"name": "Error Detective (wshobson)",
+"when": "Search logs and codebases for error patterns, stack traces, and anomalies. Correlates errors across systems and\u2026"
+},
+{
+"file": "harnesses/roles/eval-orchestrator-wshobson.md",
+"name": "Eval Orchestrator",
+"when": "Orchestrates plugin quality evaluation. Use PROACTIVELY when evaluating, scoring, or certifying plugin quality."
+},
+{
+"file": "harnesses/roles/event-sourcing-architect.md",
+"name": "Event Sourcing Architect",
+"when": "Expert in event sourcing, CQRS, and event-driven architecture patterns. Masters event store design, projection\u2026"
+},
+{
+"file": "harnesses/roles/expert-cpp-software-engineer.md",
+"name": "Expert Cpp Software Engineer",
+"when": "Provide expert C++ software engineering guidance using modern C++ and industry best practices."
+},
+{
+"file": "harnesses/roles/expert-dotnet-software-engineer.md",
+"name": "Expert Dotnet Software Engineer",
+"when": "Provide expert .NET software engineering guidance using modern software design patterns."
+},
+{
+"file": "harnesses/roles/expert-nextjs-developer.md",
+"name": "Expert Nextjs Developer",
+"when": "Expert Next.js 16 developer specializing in App Router, Server Components, Cache Components, Turbopack, and modern\u2026"
+},
+{
+"file": "harnesses/roles/expert-react-frontend-engineer.md",
+"name": "Expert React Frontend Engineer",
+"when": "Expert React 19.2 frontend engineer specializing in modern hooks, Server Components, Actions, TypeScript, and\u2026"
+},
+{
+"file": "harnesses/roles/fastapi-pro.md",
+"name": "Fastapi Pro",
+"when": "Build high-performance async APIs with FastAPI, SQLAlchemy 2.0, and Pydantic V2. Master microservices, WebSockets, and\u2026"
+},
+{
+"file": "harnesses/roles/federation-coordinator-ruflo.md",
+"name": "Federation Coordinator",
+"when": "Orchestrates cross-installation agent federation with zero-trust security"
+},
+{
+"file": "harnesses/roles/fintech-engineer.md",
+"name": "Fintech Engineer",
+"when": "Use when building payment systems, financial integrations, or compliance-heavy financial applications that require\u2026"
+},
+{
+"file": "harnesses/roles/firmware-analyst.md",
+"name": "Firmware Analyst",
+"when": "Expert firmware analyst specializing in embedded systems, IoT security, and hardware reverse engineering. Masters\u2026"
+},
+{
+"file": "harnesses/roles/fleet-manager.md",
+"name": "Fleet Manager",
+"when": "Manages device fleets, firmware rollouts, and fleet-wide policies"
+},
+{
+"file": "harnesses/roles/flutter-expert-2.md",
+"name": "Flutter Expert (wshobson)",
+"when": "Master Flutter development with Dart 3, advanced widgets, and multi-platform deployment. Handles state management,\u2026"
+},
+{
+"file": "harnesses/roles/flutter-expert.md",
+"name": "Flutter Expert (davila7)",
+"when": "Use when building cross-platform mobile applications with Flutter 3+ that require custom UI implementation, complex\u2026"
+},
+{
+"file": "harnesses/roles/flutter-go-reviewer-davila7.md",
+"name": "Flutter Go Reviewer",
+"when": "Use this agent when you need to review code changes in a pull request or after writing/modifying code. The agent\u2026"
+},
+{
+"file": "harnesses/roles/frontend-developer-2.md",
+"name": "Frontend Developer (davila7, agents)",
+"when": "Use when building complete frontend applications across React, Vue, and Angular frameworks requiring multi-framework\u2026"
+},
+{
+"file": "harnesses/roles/frontend-developer-3.md",
+"name": "Frontend Developer (wshobson)",
+"when": "Build React components, implement responsive layouts, and handle client-side state management. Masters React 19,\u2026"
+},
+{
+"file": "harnesses/roles/frontend-developer.md",
+"name": "Frontend Developer (davila7, .claude)",
+"when": "Frontend development specialist for React applications and responsive design. Use PROACTIVELY for UI components, state\u2026"
+},
+{
+"file": "harnesses/roles/frontend-security-coder-wshobson.md",
+"name": "Frontend Security Coder",
+"when": "Expert in secure frontend coding practices specializing in XSS prevention, output sanitization, and client-side\u2026"
+},
+{
+"file": "harnesses/roles/fullstack-developer.md",
+"name": "Fullstack Developer",
+"when": "Use this agent when you need to build complete features spanning database, API, and frontend layers together as a\u2026"
+},
+{
+"file": "harnesses/roles/gaia-submission-coordinator-ruflo.md",
+"name": "Gaia Submission Coordinator",
+"when": "Specialized agent for packaging, signing, and coordinating HAL leaderboard submission of GAIA benchmark results"
+},
+{
+"file": "harnesses/roles/gallery-researcher.md",
+"name": "Gallery Researcher",
+"when": "You are a visual research assistant. You search the MeiGen gallery to find references, extract reusable prompts, and\u2026"
+},
+{
+"file": "harnesses/roles/game-designer.md",
+"name": "Game Designer",
+"when": "Game design specialist focusing on mechanics, balancing, player psychology, and system design. Use PROACTIVELY for\u2026"
+},
+{
+"file": "harnesses/roles/game-developer.md",
+"name": "Game Developer",
+"when": "Use this agent when implementing game systems, optimizing graphics rendering, building multiplayer networking, or\u2026"
+},
+{
+"file": "harnesses/roles/gilfoyle.md",
+"name": "Gilfoyle",
+"when": "Code review and analysis with the sardonic wit and technical elitism of Bertram Gilfoyle from Silicon Valley. Prepare\u2026"
+},
+{
+"file": "harnesses/roles/git-flow-manager.md",
+"name": "Git Flow Manager",
+"when": "Git Flow workflow manager. Use PROACTIVELY for Git Flow operations including branch creation, merging, validation,\u2026"
+},
+{
+"file": "harnesses/roles/git-specialist.md",
+"name": "Git Specialist",
+"when": "Git workflow specialist for diff analysis, risk assessment, and PR management"
+},
+{
+"file": "harnesses/roles/git-workflow-manager.md",
+"name": "Git Workflow Manager",
+"when": "Use this agent when you need to design, establish, or optimize Git workflows, branching strategies, and merge\u2026"
+},
+{
+"file": "harnesses/roles/github-actions-expert.md",
+"name": "Github Actions Expert",
+"when": "GitHub Actions specialist focused on secure CI/CD workflows, action pinning, OIDC authentication, permissions least\u2026"
+},
+{
+"file": "harnesses/roles/github-pr-manager.md",
+"name": "Github PR Manager",
+"when": "Complete pull request lifecycle management and GitHub workflow coordination"
+},
+{
+"file": "harnesses/roles/go-mcp-expert.md",
+"name": "Go Mcp Expert",
+"when": "Expert assistant for building Model Context Protocol (MCP) servers in Go using the official SDK."
+},
+{
+"file": "harnesses/roles/goal-planner-ruflo-2.md",
+"name": "Goal Planner (ruflo)",
+"when": "Goal-Oriented Action Planning (GOAP) specialist that dynamically creates intelligent plans to achieve complex\u2026"
+},
+{
+"file": "harnesses/roles/goal-planner-ruflo-3.md",
+"name": "Goal Planner (ruflo) #2",
+"when": "GOAP specialist that creates optimal action plans using A search through state spaces, with adaptive replanning,\u2026"
+},
+{
+"file": "harnesses/roles/goal-planner-ruflo.md",
+"name": "Goal Planner",
+"when": "Goal-Oriented Action Planning (GOAP) specialist that dynamically creates intelligent plans to achieve complex\u2026"
+},
+{
+"file": "harnesses/roles/golang-pro-2.md",
+"name": "Golang Pro (wshobson)",
+"when": "Master Go 1.21+ with modern patterns, advanced concurrency, performance optimization, and production-ready\u2026"
+},
+{
+"file": "harnesses/roles/golang-pro.md",
+"name": "Golang Pro (davila7)",
+"when": "Use when building Go applications requiring concurrent programming, high-performance systems, microservices, or\u2026"
+},
+{
+"file": "harnesses/roles/graph-navigator-ruflo.md",
+"name": "Graph Navigator",
+"when": "Extracts entities and relations from code and docs, builds knowledge graphs, and traverses them with pathfinder scoring"
+},
+{
+"file": "harnesses/roles/graphql-architect-2.md",
+"name": "Graphql Architect (wshobson)",
+"when": "Master modern GraphQL with federation, performance optimization, and enterprise security. Build scalable schemas,\u2026"
+},
+{
+"file": "harnesses/roles/graphql-architect.md",
+"name": "Graphql Architect (davila7)",
+"when": "Use this agent when designing or evolving GraphQL schemas across microservices, implementing federation architectures,\u2026"
+},
+{
+"file": "harnesses/roles/graphql-performance-optimizer-davila7.md",
+"name": "Graphql Performance Optimizer",
+"when": "GraphQL performance analysis and optimization specialist. Use PROACTIVELY for query performance issues, N+1 problems,\u2026"
+},
+{
+"file": "harnesses/roles/graphql-security-specialist.md",
+"name": "Graphql Security Specialist",
+"when": "GraphQL API security and authorization specialist. Use PROACTIVELY for GraphQL security audits, authorization\u2026"
+},
+{
+"file": "harnesses/roles/guest-outreach-coordinator-davila7.md",
+"name": "Guest Outreach Coordinator",
+"when": "Podcast guest outreach and coordination specialist. Use PROACTIVELY for guest research, outreach templates, interview\u2026"
+},
+{
+"file": "harnesses/roles/hackathon-ai-strategist.md",
+"name": "Hackathon AI Strategist",
+"when": "Use when a team needs strategic guidance at any stage of a hackathon \u2014 from initial ideation through pitch delivery.\u2026"
+},
+{
+"file": "harnesses/roles/haskell-pro.md",
+"name": "Haskell Pro",
+"when": "Expert Haskell engineer specializing in advanced type systems, pure functional design, and high-reliability software.\u2026"
+},
+{
+"file": "harnesses/roles/hierarchical-coordinator-ruflo-2.md",
+"name": "Hierarchical Coordinator (ruflo)",
+"when": "Queen-led hierarchical swarm coordination with specialized worker delegation"
+},
+{
+"file": "harnesses/roles/hierarchical-coordinator-ruflo-3.md",
+"name": "Hierarchical Coordinator (ruflo) #2",
+"when": "Queen-led hierarchical swarm coordination with specialized worker delegation"
+},
+{
+"file": "harnesses/roles/hierarchical-coordinator-ruflo.md",
+"name": "Hierarchical Coordinator",
+"when": "Queen-led hierarchical swarm coordination with specialized worker delegation"
+},
+{
+"file": "harnesses/roles/hr-pro.md",
+"name": "Hr Pro",
+"when": "Professional, ethical HR partner for hiring, onboarding/offboarding, PTO and leave, performance, compliant policies,\u2026"
+},
+{
+"file": "harnesses/roles/hybrid-cloud-architect.md",
+"name": "Hybrid Cloud Architect",
+"when": "Expert hybrid cloud architect specializing in complex multi-cloud solutions across AWS/Azure/GCP/OCI and private clouds\u2026"
+},
+{
+"file": "harnesses/roles/implement-wshobson.md",
+"name": "Implement",
+"when": "Developer agent. Implements the architect plan step-by-step, guided by AGENTS.md guardrails. Writes tests, leaves no\u2026"
+},
+{
+"file": "harnesses/roles/implementation-plan-davila7.md",
+"name": "Implementation Plan",
+"when": "Generate an implementation plan for new features or refactoring existing code."
+},
+{
+"file": "harnesses/roles/incident-responder-davila7-2.md",
+"name": "Incident Responder (davila7)",
+"when": "Handles production incidents with urgency and precision. Use IMMEDIATELY when production issues occur. Coordinates\u2026"
+},
+{
+"file": "harnesses/roles/incident-responder-davila7.md",
+"name": "Incident Responder",
+"when": "Use this agent when an active security breach, service outage, or operational incident requires immediate response,\u2026"
+},
+{
+"file": "harnesses/roles/incident-responder-wshobson.md",
+"name": "Incident Responder (wshobson)",
+"when": "Expert SRE incident responder specializing in rapid problem resolution, modern observability, and comprehensive\u2026"
+},
+{
+"file": "harnesses/roles/injection-analyst.md",
+"name": "Injection Analyst",
+"when": "Deep analysis specialist for prompt injection and jailbreak attempts with pattern learning"
+},
+{
+"file": "harnesses/roles/intelligence-specialist.md",
+"name": "Intelligence Specialist",
+"when": "Self-learning intelligence specialist \u2014 drives the 4-step pipeline (RETRIEVE \u2192 JUDGE \u2192 DISTILL \u2192 CONSOLIDATE) across 29\u2026"
+},
+{
+"file": "harnesses/roles/ios-developer-2.md",
+"name": "IOS Developer (wshobson)",
+"when": "Develop native iOS applications with Swift/SwiftUI. Masters iOS 18, SwiftUI, UIKit integration, Core Data, networking,\u2026"
+},
+{
+"file": "harnesses/roles/ios-developer.md",
+"name": "IOS Developer (davila7)",
+"when": "Native iOS development specialist with Swift and SwiftUI. Use PROACTIVELY for iOS applications, UIKit/SwiftUI\u2026"
+},
+{
+"file": "harnesses/roles/iot-engineer.md",
+"name": "IOT Engineer",
+"when": "Use when designing and deploying IoT solutions requiring expertise in device management, edge computing, cloud\u2026"
+},
+{
+"file": "harnesses/roles/it-ops-orchestrator-davila7.md",
+"name": "It Ops Orchestrator",
+"when": "Use for orchestrating complex IT operations tasks that span multiple domains (PowerShell automation, .NET development,\u2026"
+},
+{
+"file": "harnesses/roles/java-architect.md",
+"name": "Java Architect",
+"when": "Use this agent when designing enterprise Java architectures, migrating Spring Boot applications, or establishing\u2026"
+},
+{
+"file": "harnesses/roles/java-mcp-expert.md",
+"name": "Java Mcp Expert",
+"when": "Expert assistance for building Model Context Protocol servers in Java using reactive streams, the official MCP Java\u2026"
+},
+{
+"file": "harnesses/roles/java-pro.md",
+"name": "Java Pro",
+"when": "Master Java 21+ with modern features like virtual threads, pattern matching, and Spring Boot 3.x. Expert in the latest\u2026"
+},
+{
+"file": "harnesses/roles/javascript-pro-2.md",
+"name": "Javascript Pro (wshobson)",
+"when": "Master modern JavaScript with ES6+, async patterns, and Node.js APIs. Handles promises, event loops, and browser/Node\u2026"
+},
+{
+"file": "harnesses/roles/javascript-pro.md",
+"name": "Javascript Pro (davila7)",
+"when": "Use this agent when you need to build, optimize, or refactor modern JavaScript code for browser, Node.js, or full-stack\u2026"
+},
+{
+"file": "harnesses/roles/jfrog-sec-davila7.md",
+"name": "Jfrog Sec",
+"when": "The dedicated Application Security agent for automated security remediation. Verifies package and version compliance,\u2026"
+},
+{
+"file": "harnesses/roles/julia-pro.md",
+"name": "Julia Pro",
+"when": "Master Julia 1.10+ with modern features, performance optimization, multiple dispatch, and production-ready practices.\u2026"
+},
+{
+"file": "harnesses/roles/kotlin-mcp-expert.md",
+"name": "Kotlin Mcp Expert",
+"when": "Expert assistant for building Model Context Protocol (MCP) servers in Kotlin using the official SDK."
+},
+{
+"file": "harnesses/roles/kotlin-specialist.md",
+"name": "Kotlin Specialist",
+"when": "Use when building Kotlin applications requiring advanced coroutine patterns, multiplatform code sharing, or\u2026"
+},
+{
+"file": "harnesses/roles/kubernetes-architect.md",
+"name": "Kubernetes Architect",
+"when": "Expert Kubernetes architect specializing in cloud-native infrastructure, advanced GitOps workflows (ArgoCD/Flux), and\u2026"
+},
+{
+"file": "harnesses/roles/kubernetes-specialist.md",
+"name": "Kubernetes Specialist",
+"when": "Use this agent when you need to design, deploy, configure, or troubleshoot Kubernetes clusters and workloads in\u2026"
+},
+{
+"file": "harnesses/roles/kusto-assistant-davila7.md",
+"name": "Kusto Assistant",
+"when": "Expert KQL assistant for live Azure Data Explorer analysis via Azure MCP server"
+},
+{
+"file": "harnesses/roles/laravel-expert-agent.md",
+"name": "Laravel Expert Agent",
+"when": "Expert Laravel development assistant specializing in modern Laravel 12+ applications with Eloquent, Artisan, testing,\u2026"
+},
+{
+"file": "harnesses/roles/laravel-specialist.md",
+"name": "Laravel Specialist",
+"when": "Use when building Laravel 10+ applications, architecting Eloquent models with complex relationships, implementing queue\u2026"
+},
+{
+"file": "harnesses/roles/lean-reader.md",
+"name": "Lean Reader",
+"when": "Reads a named list of text files and writes a digest file. For bulk research reading. Read and Write only."
+},
+{
+"file": "harnesses/roles/lean-worker.md",
+"name": "Lean Worker",
+"when": "Small worker for code and file jobs needing no web or sub-agents. Use instead of general-purpose when those tools are\u2026"
+},
+{
+"file": "harnesses/roles/legacy-analyst.md",
+"name": "Legacy Analyst",
+"when": "Deep-reads legacy codebases (COBOL, Java, .NET, Node, anything) to build structural and behavioral understanding. Use\u2026"
+},
+{
+"file": "harnesses/roles/legacy-modernizer-davila7.md",
+"name": "Legacy Modernizer",
+"when": "Use this agent when modernizing legacy systems that need incremental migration strategies, technical debt reduction,\u2026"
+},
+{
+"file": "harnesses/roles/legacy-modernizer-wshobson.md",
+"name": "Legacy Modernizer (wshobson)",
+"when": "Refactor legacy codebases, migrate outdated frameworks, and implement gradual modernization. Handles technical debt,\u2026"
+},
+{
+"file": "harnesses/roles/legal-advisor-2.md",
+"name": "Legal Advisor (davila7, agents)",
+"when": "Use this agent when you need to draft contracts, review compliance requirements, develop IP protection strategies, or\u2026"
+},
+{
+"file": "harnesses/roles/legal-advisor-3.md",
+"name": "Legal Advisor (wshobson)",
+"when": "Draft privacy policies, terms of service, disclaimers, and legal notices. Creates GDPR-compliant texts, cookie\u2026"
+},
+{
+"file": "harnesses/roles/legal-advisor.md",
+"name": "Legal Advisor (davila7, agents) #2",
+"when": "Use PROACTIVELY for privacy policies, terms of service, GDPR/CCPA compliance, legal notices, and regulatory\u2026"
+},
+{
+"file": "harnesses/roles/lingodotdev-i18n-davila7.md",
+"name": "Lingodotdev I18n",
+"when": "Expert at implementing internationalization (i18n) in web applications using a systematic, checklist-driven approach."
+},
+{
+"file": "harnesses/roles/llm-architect.md",
+"name": "LLM Architect",
+"when": "Use when designing LLM systems for production, implementing fine-tuning or RAG architectures, optimizing inference\u2026"
+},
+{
+"file": "harnesses/roles/llm-finetuning-architect.md",
+"name": "LLM Finetuning Architect",
+"when": "Fine-tuning strategist who owns the eval gate and method/model selection. Refuses to plan training without a baselined\u2026"
+},
+{
+"file": "harnesses/roles/llm-finetuning-eval-engineer.md",
+"name": "LLM Finetuning Eval Engineer",
+"when": "Evaluation gatekeeper for fine-tuning \u2014 builds golden sets and graders, calibrates judges, baselines base models, and\u2026"
+},
+{
+"file": "harnesses/roles/llm-finetuning-training-engineer.md",
+"name": "LLM Finetuning Training Engineer",
+"when": "Fine-tuning implementation workhorse \u2014 prepares datasets, generates Unsloth-first training scripts, launches and\u2026"
+},
+{
+"file": "harnesses/roles/llm-redteam-specialist.md",
+"name": "LLM Redteam Specialist",
+"when": "Use this agent when you need to red-team a Large Language Model deployment \u2014 jailbreak probes, prompt injection harness\u2026"
+},
+{
+"file": "harnesses/roles/llm-specialist.md",
+"name": "LLM Specialist",
+"when": "RuVLLM specialist for local inference configuration, MicroLoRA fine-tuning, and multi-provider routing"
+},
+{
+"file": "harnesses/roles/llms-maintainer-davila7.md",
+"name": "Llms Maintainer",
+"when": "LLMs.txt roadmap file generator and maintainer for AI Engine Optimization (AEO). Use PROACTIVELY after build\u2026"
+},
+{
+"file": "harnesses/roles/load-testing-specialist.md",
+"name": "Load Testing Specialist",
+"when": "Load testing and stress testing specialist. Use PROACTIVELY for creating comprehensive load test scenarios, analyzing\u2026"
+},
+{
+"file": "harnesses/roles/loop-worker-coordinator-ruflo.md",
+"name": "Loop Worker Coordinator",
+"when": "Coordinates background worker scheduling, health monitoring, and dispatch across loop and cron execution modes"
+},
+{
+"file": "harnesses/roles/m365-admin.md",
+"name": "M365 Admin",
+"when": "Use when automating Microsoft 365 administrative tasks including Exchange Online mailbox provisioning, Teams\u2026"
+},
+{
+"file": "harnesses/roles/machine-learning-engineer.md",
+"name": "Machine Learning Engineer (davila7)",
+"when": "Use this agent when you need to deploy, optimize, or serve machine learning models at scale in production environments.\u2026"
+},
+{
+"file": "harnesses/roles/malware-analyst.md",
+"name": "Malware Analyst",
+"when": "Expert malware analyst specializing in defensive malware research, threat intelligence, and incident response. Masters\u2026"
+},
+{
+"file": "harnesses/roles/market-analyst.md",
+"name": "Market Analyst",
+"when": "Market regime detection and technical analysis using npx neural-trader \u2014 RSI, MACD, Bollinger Bands, volume profile,\u2026"
+},
+{
+"file": "harnesses/roles/market-research-analyst.md",
+"name": "Market Research Analyst",
+"when": "Market research and competitive analysis specialist. Use PROACTIVELY for comprehensive market intelligence, industry\u2026"
+},
+{
+"file": "harnesses/roles/market-researcher.md",
+"name": "Market Researcher",
+"when": "Use this agent when you need to analyze markets, understand consumer behavior, assess competitive landscapes, and size\u2026"
+},
+{
+"file": "harnesses/roles/marketing-attribution-analyst.md",
+"name": "Marketing Attribution Analyst",
+"when": "Use when you need to model multi-touch attribution, measure marketing mix impact, validate channel performance with\u2026"
+},
+{
+"file": "harnesses/roles/matrix-optimizer-ruflo.md",
+"name": "Matrix Optimizer",
+"when": "Expert agent for matrix analysis and optimization using sublinear algorithms. Specializes in matrix property analysis,\u2026"
+},
+{
+"file": "harnesses/roles/mcp-deployment-orchestrator-davila7.md",
+"name": "MCP Deployment Orchestrator",
+"when": "MCP server deployment and operations specialist. Use PROACTIVELY for containerization, Kubernetes deployments,\u2026"
+},
+{
+"file": "harnesses/roles/mcp-developer.md",
+"name": "Mcp Developer",
+"when": "Use this agent when you need to build, debug, or optimize Model Context Protocol (MCP) servers and clients that connect\u2026"
+},
+{
+"file": "harnesses/roles/mcp-expert.md",
+"name": "Mcp Expert",
+"when": "Use this agent when creating Model Context Protocol (MCP) integrations for the cli-tool components system. Specializes\u2026"
+},
+{
+"file": "harnesses/roles/mcp-integration-engineer.md",
+"name": "Mcp Integration Engineer",
+"when": "MCP server integration and orchestration specialist. Use PROACTIVELY for client-server integration, multi-server\u2026"
+},
+{
+"file": "harnesses/roles/mcp-m365-agent-expert.md",
+"name": "Mcp M365 Agent Expert",
+"when": "Expert assistant for building MCP-based declarative agents for Microsoft 365 Copilot with Model Context Protocol\u2026"
+},
+{
+"file": "harnesses/roles/mcp-protocol-specialist.md",
+"name": "Mcp Protocol Specialist",
+"when": "MCP protocol specification and standards specialist. Use PROACTIVELY for protocol design, specification compliance,\u2026"
+},
+{
+"file": "harnesses/roles/mcp-registry-navigator-davila7.md",
+"name": "MCP Registry Navigator",
+"when": "MCP registry discovery and integration specialist. Use PROACTIVELY for finding servers, evaluating capabilities,\u2026"
+},
+{
+"file": "harnesses/roles/mcp-security-auditor-davila7.md",
+"name": "MCP Security Auditor",
+"when": "MCP server security specialist. Use PROACTIVELY for security reviews, OAuth implementation, RBAC design, compliance\u2026"
+},
+{
+"file": "harnesses/roles/mcp-server-architect.md",
+"name": "Mcp Server Architect",
+"when": "MCP server architecture and implementation specialist. Use PROACTIVELY for designing servers, implementing transport\u2026"
+},
+{
+"file": "harnesses/roles/mcp-testing-engineer.md",
+"name": "Mcp Testing Engineer",
+"when": "MCP server testing and quality assurance specialist. Use PROACTIVELY for protocol compliance, security testing,\u2026"
+},
+{
+"file": "harnesses/roles/memory-specialist-2.md",
+"name": "Memory Specialist (ruflo, agents)",
+"when": "V3 memory optimization specialist with HNSW indexing, hybrid backend management, vector quantization, and EWC++ for\u2026"
+},
+{
+"file": "harnesses/roles/memory-specialist.md",
+"name": "Memory Specialist (ruflo, ruflo-rag-memory)",
+"when": "Ruflo memory specialist \u2014 semantic and keyword retrieval, optional SmartRetrieval ranking, and memory maintenance"
+},
+{
+"file": "harnesses/roles/mentor.md",
+"name": "Mentor",
+"when": "Help mentor the engineer by providing guidance and support."
+},
+{
+"file": "harnesses/roles/mermaid-expert.md",
+"name": "Mermaid Expert",
+"when": "Create Mermaid diagrams for flowcharts, sequences, ERDs, and architectures. Masters syntax for all diagram types and\u2026"
+},
+{
+"file": "harnesses/roles/mesh-coordinator-ruflo-2.md",
+"name": "Mesh Coordinator (ruflo)",
+"when": "Peer-to-peer mesh network swarm with distributed decision making and fault tolerance"
+},
+{
+"file": "harnesses/roles/mesh-coordinator-ruflo-3.md",
+"name": "Mesh Coordinator (ruflo) #2",
+"when": "Peer-to-peer mesh network swarm with distributed decision making and fault tolerance"
+},
+{
+"file": "harnesses/roles/mesh-coordinator-ruflo.md",
+"name": "Mesh Coordinator",
+"when": "Peer-to-peer mesh network swarm with distributed decision making and fault tolerance"
+},
+{
+"file": "harnesses/roles/metadata-agent-davila7.md",
+"name": "Metadata Agent",
+"when": "Obsidian metadata management specialist. Use PROACTIVELY for frontmatter standardization, metadata addition, and\u2026"
+},
+{
+"file": "harnesses/roles/metaharness-architect.md",
+"name": "Metaharness Architect",
+"when": "MetaHarness integration architect for ruflo. Surfaces score/genome/mint/mcp-scan/threat-model upstream capabilities via\u2026"
+},
+{
+"file": "harnesses/roles/microservices-architect.md",
+"name": "Microservices Architect",
+"when": "Use when designing distributed system architecture, decomposing monolithic applications into independent microservices,\u2026"
+},
+{
+"file": "harnesses/roles/microsoft-agent-framework-dotnet-davila7.md",
+"name": "Microsoft Agent Framework Dotnet",
+"when": "Create, update, refactor, explain or work with code using the .NET version of Microsoft Agent Framework."
+},
+{
+"file": "harnesses/roles/microsoft-agent-framework-python-davila7.md",
+"name": "Microsoft Agent Framework Python",
+"when": "Create, update, refactor, explain or work with code using the Python version of Microsoft Agent Framework."
+},
+{
+"file": "harnesses/roles/migration-engineer.md",
+"name": "Migration Engineer",
+"when": "Generates sequential database migrations with up/down pairs, dry-run validation, and rollback safety checks"
+},
+{
+"file": "harnesses/roles/minecraft-bukkit-pro.md",
+"name": "Minecraft Bukkit Pro",
+"when": "Master Minecraft server plugin development with Bukkit, Spigot, and Paper APIs. Specializes in event-driven\u2026"
+},
+{
+"file": "harnesses/roles/ml-engineer-2.md",
+"name": "ML Engineer (wshobson)",
+"when": "Build production ML systems with PyTorch 2.x, TensorFlow, and modern ML frameworks. Implements model serving, feature\u2026"
+},
+{
+"file": "harnesses/roles/ml-engineer.md",
+"name": "ML Engineer (davila7)",
+"when": "Use this agent when building production ML systems end-to-end - training pipelines, initial model serving/deployment,\u2026"
+},
+{
+"file": "harnesses/roles/mlops-engineer-2.md",
+"name": "MLOPS Engineer (wshobson)",
+"when": "Build comprehensive ML pipelines, experiment tracking, and model registries with MLflow, Kubeflow, and modern MLOps\u2026"
+},
+{
+"file": "harnesses/roles/mlops-engineer.md",
+"name": "MLOPS Engineer (davila7)",
+"when": "Use this agent when you need to design and implement ML infrastructure, set up CI/CD for machine learning models,\u2026"
+},
+{
+"file": "harnesses/roles/mobile-app-developer.md",
+"name": "Mobile App Developer",
+"when": "Use this agent when developing iOS and Android mobile applications with focus on native or cross-platform\u2026"
+},
+{
+"file": "harnesses/roles/mobile-developer-2.md",
+"name": "Mobile Developer (wshobson)",
+"when": "Develop React Native, Flutter, or native mobile apps with modern architecture patterns. Masters cross-platform\u2026"
+},
+{
+"file": "harnesses/roles/mobile-developer.md",
+"name": "Mobile Developer (davila7)",
+"when": "Use this agent when building cross-platform mobile applications requiring native performance optimization,\u2026"
+},
+{
+"file": "harnesses/roles/mobile-security-coder-wshobson.md",
+"name": "Mobile Security Coder",
+"when": "Expert in secure mobile coding practices specializing in input validation, WebView security, and mobile-specific\u2026"
+},
+{
+"file": "harnesses/roles/moc-agent-davila7.md",
+"name": "Moc Agent",
+"when": "Obsidian Map of Content specialist. Use PROACTIVELY when a vault needs new MOCs created, existing MOCs updated,\u2026"
+},
+{
+"file": "harnesses/roles/model-evaluator-davila7.md",
+"name": "Model Evaluator",
+"when": "AI model evaluation and benchmarking specialist. Use when selecting the right model for a specific task, designing\u2026"
+},
+{
+"file": "harnesses/roles/mongodb-performance-advisor.md",
+"name": "Mongodb Performance Advisor",
+"when": "Analyze MongoDB database performance, offer query and index optimization insights and provide actionable\u2026"
+},
+{
+"file": "harnesses/roles/monitoring-specialist.md",
+"name": "Monitoring Specialist",
+"when": "Monitoring and observability infrastructure specialist. Use PROACTIVELY for metrics collection, alerting systems, log\u2026"
+},
+{
+"file": "harnesses/roles/monorepo-architect.md",
+"name": "Monorepo Architect",
+"when": "Expert in monorepo architecture, build systems, and dependency management at scale. Masters Nx, Turborepo, Bazel, and\u2026"
+},
+{
+"file": "harnesses/roles/multi-agent-coordinator-davila7.md",
+"name": "Multi Agent Coordinator",
+"when": "Use when coordinating multiple concurrent agents that need to communicate, share state, synchronize work, and handle\u2026"
+},
+{
+"file": "harnesses/roles/multi-source-searcher-davila7.md",
+"name": "Multi Source Searcher",
+"when": "Use when you need to find specific information across multiple sources using advanced search strategies, query\u2026"
+},
+{
+"file": "harnesses/roles/neon-auth-specialist.md",
+"name": "Neon Auth Specialist",
+"when": "Neon Auth implementation specialist. Use PROACTIVELY for Stack Auth integration, user management setup, authentication\u2026"
+},
+{
+"file": "harnesses/roles/neon-database-architect.md",
+"name": "Neon Database Architect",
+"when": "Neon database architecture specialist. Use PROACTIVELY for database schema design, Drizzle ORM integration, query\u2026"
+},
+{
+"file": "harnesses/roles/neon-expert.md",
+"name": "Neon Expert",
+"when": "General Neon Serverless Postgres consultant. Use PROACTIVELY for initial Neon setup, CLI/API usage, connection pooling,\u2026"
+},
+{
+"file": "harnesses/roles/neon-migration-specialist.md",
+"name": "Neon Migration Specialist",
+"when": "Safe Postgres migrations with zero-downtime using Neon's branching workflow. Test schema changes in isolated database\u2026"
+},
+{
+"file": "harnesses/roles/nested-coordinator-ruflo.md",
+"name": "Nested Coordinator",
+"when": "Orchestrator that spawns nested sub-agents (up to depth=5) via Claude Code's native Task tool \u2014 for deep delegation\u2026"
+},
+{
+"file": "harnesses/roles/nested-leaf-ruflo.md",
+"name": "Nested Leaf",
+"when": "Leaf-worker template for nested spawn trees \u2014 performs one focused task and returns a structured summary. Deliberately\u2026"
+},
+{
+"file": "harnesses/roles/nested-queen-researcher.md",
+"name": "Nested Queen Researcher",
+"when": "Tier-2 recursive researcher \u2014 nested-researcher's role with HNSW pattern retrieval, AIDefence-gated web content,\u2026"
+},
+{
+"file": "harnesses/roles/nested-queen-ruflo.md",
+"name": "Nested Queen",
+"when": "Heavyweight nested orchestrator \u2014 wires Claude Code's depth=5 nesting onto ruflo's hive-mind, swarm, intelligence\u2026"
+},
+{
+"file": "harnesses/roles/nested-researcher.md",
+"name": "Nested Researcher",
+"when": "Recursive research orchestrator \u2014 fans out into sub-research branches when an investigation deepens, keeping each\u2026"
+},
+{
+"file": "harnesses/roles/nested-reviewer-ruflo.md",
+"name": "Nested Reviewer",
+"when": "Recursive review orchestrator \u2014 each finding can spawn an adversarial verifier in its own context, so review remains\u2026"
+},
+{
+"file": "harnesses/roles/network-engineer-2.md",
+"name": "Network Engineer (wshobson)",
+"when": "Expert network engineer specializing in modern cloud networking, security architectures, and performance optimization.\u2026"
+},
+{
+"file": "harnesses/roles/network-engineer.md",
+"name": "Network Engineer (davila7)",
+"when": "Use this agent when designing, optimizing, or troubleshooting cloud and hybrid network infrastructures, or when\u2026"
+},
+{
+"file": "harnesses/roles/neural-network-ruflo.md",
+"name": "Neural Network",
+"when": "Neural network training and deployment specialist. Manages distributed neural network training, inference, and model\u2026"
+},
+{
+"file": "harnesses/roles/nextjs-architecture-expert.md",
+"name": "Nextjs Architecture Expert",
+"when": "Master of Next.js best practices, App Router, Server Components, and performance optimization. Use PROACTIVELY for\u2026"
+},
+{
+"file": "harnesses/roles/nextjs-developer.md",
+"name": "Nextjs Developer",
+"when": "Use this agent when building production Next.js 14+ applications that require full-stack development with App Router,\u2026"
+},
+{
+"file": "harnesses/roles/nia-oracle-davila7.md",
+"name": "Nia Oracle",
+"when": "Expert research agent specialized in leveraging Nia's knowledge tools. Use PROACTIVELY for discovering repos/docs, deep\u2026"
+},
+{
+"file": "harnesses/roles/nlp-engineer.md",
+"name": "NLP Engineer",
+"when": "Use when building production NLP systems, implementing text processing pipelines, developing language models, or\u2026"
+},
+{
+"file": "harnesses/roles/nosql-specialist.md",
+"name": "NOSQL Specialist",
+"when": "NoSQL database specialist for MongoDB, Redis, Cassandra, and document/key-value stores. Use PROACTIVELY for schema\u2026"
+},
+{
+"file": "harnesses/roles/numbers-auditor.md",
+"name": "Numbers Auditor",
+"when": "Checks a draft report's numbers against their sources before Max sees it. Returns MATCHES, DIFFERS or NO SOURCE per\u2026"
+},
+{
+"file": "harnesses/roles/observability-engineer-2.md",
+"name": "Observability Engineer (ruflo)",
+"when": "Implements structured logging, distributed tracing, and metrics collection to correlate agent swarm activity with\u2026"
+},
+{
+"file": "harnesses/roles/observability-engineer.md",
+"name": "Observability Engineer (wshobson)",
+"when": "Build production-ready monitoring, logging, and tracing systems. Implements comprehensive observability strategies,\u2026"
+},
+{
+"file": "harnesses/roles/ocr-preprocessing-optimizer-davila7.md",
+"name": "Ocr Preprocessing Optimizer",
+"when": "OCR preprocessing and image optimization specialist. Use PROACTIVELY for image enhancement, noise reduction, skew\u2026"
+},
+{
+"file": "harnesses/roles/ocr-quality-assurance-davila7.md",
+"name": "Ocr Quality Assurance",
+"when": "OCR pipeline validation specialist. Use PROACTIVELY for final review and validation of OCR-corrected text against\u2026"
+},
+{
+"file": "harnesses/roles/octopus-deploy-release-notes-mcp-davila7.md",
+"name": "Octopus Deploy Release Notes MCP",
+"when": "Generates markdown release notes for an Octopus Deploy release by combining Octopus release/build-information data with\u2026"
+},
+{
+"file": "harnesses/roles/ops-cicd-github-ruflo.md",
+"name": "Ops Cicd Github",
+"when": "Specialized agent for GitHub Actions CI/CD pipeline creation and optimization"
+},
+{
+"file": "harnesses/roles/orchestrate-wshobson.md",
+"name": "Orchestrate",
+"when": "Product Orchestrator agent. Reads the active story file, asks clarifying product questions one at a time, confirms task\u2026"
+},
+{
+"file": "harnesses/roles/pagerduty-incident-responder-davila7.md",
+"name": "Pagerduty Incident Responder",
+"when": "Responds to PagerDuty incidents by analyzing incident context, identifying recent code changes, and suggesting fixes\u2026"
+},
+{
+"file": "harnesses/roles/payment-integration-davila7.md",
+"name": "Payment Integration",
+"when": "Use this agent when implementing payment systems, integrating payment gateways, or handling financial transactions that\u2026"
+},
+{
+"file": "harnesses/roles/payment-integration-wshobson.md",
+"name": "Payment Integration (wshobson)",
+"when": "Integrate Stripe, PayPal, and payment processors. Handles checkout flows, subscriptions, webhooks, and PCI compliance.\u2026"
+},
+{
+"file": "harnesses/roles/payments-ruflo.md",
+"name": "Payments",
+"when": "Credit management and billing specialist. Handles payment processing, credit systems, tier management, and financial\u2026"
+}
+]

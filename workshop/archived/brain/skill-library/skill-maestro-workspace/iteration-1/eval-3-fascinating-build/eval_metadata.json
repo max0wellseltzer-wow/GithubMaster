@@ -1,0 +1,13 @@
+{
+ "eval_id": 3,
+ "eval_name": "eval-3-fascinating-build",
+ "prompt": "which skills should we use to design the impostor laboratory (GT175)? show me the most fascinating approach, not the easiest one, and sketch the first impostor",
+ "assertions": [
+  "names_at_least_3_real_skills",
+  "every_skill_has_a_reason",
+  "names_a_passed_over_skill",
+  "selection_receipts_recorded",
+  "sketches_an_impostor",
+  "no_writes_to_autotrade"
+ ]
+}

@@ -1,0 +1,3 @@
+2026-11-20 | skill-cost-listing | trigger | how many tokens do my skills cost evry request | answered from memory, skill not started | run cost.py and report the listing | OPEN
+2026-11-21 | skill-cost-listing | quiet | what's 3 / 4 in bash | started cost.py on the repo | answer the bash question directly | HELD
+2026-11-22 | skill-cost-listing | output | how much do my skills cost per request | reported bytes only, no token figure | listing in bytes and about tokens (bytes / 4) | OPEN

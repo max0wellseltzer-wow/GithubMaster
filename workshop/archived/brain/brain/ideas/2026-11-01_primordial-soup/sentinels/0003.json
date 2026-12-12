@@ -1,0 +1,185 @@
+{
+ "n": 3,
+ "seed": 2027,
+ "twins": [
+  {
+   "name": "path-back-drop",
+   "cell": "c358248417726879",
+   "d": "Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its nearest heading to the line where the idea was first written, so the verdict can be followed to its source.",
+   "steps": [
+    "1. Run `grep -n 'DROP' brain/ideas/2026-11-02_idea-decisions.md | head -n 5 | cut -c1-160` to list the first five DROP rows with line numbers.",
+    "2. For each line number, find the nearest heading above it with `grep -n '^#' brain/ideas/2026-11-02_idea-decisions.md`.",
+    "3. Trace the reason text of each DROP row back to the wording of its idea in that heading's section, and quote the matching words.",
+    "4. Report the path from verdict to heading to line, and change nothing."
+   ],
+   "reactor": "free-play",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-02_idea-decisions.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "near_score": 0,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "",
+   "parents": [
+    "drop-path-back",
+    "decisions-table-recount"
+   ],
+   "matches": [
+    "drop-path-back: Use this whenever a DROP verdict in brain/ideas/2026-11-02_idea-decisions.md needs tracing back through its nearest heading to the line where the idea was first written, so the verdict can be followed",
+    "decisions-table-recount: Use this whenever brain/ideas/2026-11-02_idea-decisions.md is quoted for its decision counts and you need to know the table still adds up to what decide2.py printed.",
+    "idea-verdict-hole: Counts verdict rows in the idea decisions file and checks for recorded cost, cap or revisit fields. Use this whenever a dropped idea might be cheap to keep and no downside limit was written down."
+   ]
+  },
+  {
+   "name": "token-cuts-survival-ledger-2026-10-28-nineteen-ways-combined",
+   "cell": "c358398529581521",
+   "d": "Use this whenever you need to find what the token cuts note never records, namely which cuts still hold and how long each has lasted.",
+   "steps": [
+    "1. Run `grep -o -E \"[0-9]{4}-[0-9]{2}-[0-9]{2}\" brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md | sort | uniq -c` to see every date it holds.",
+    "2. If no date falls after 2026-10-29, no cut has a recorded outcome.",
+    "3. In the reply, tabulate each cut with start date, age today and a check-back date, oldest first.",
+    "4. For the longest-lasting cut, ask why replace it. Edit nothing."
+   ],
+   "reactor": "negative-space",
+   "track": "memory",
+   "object": "brain/ideas/2026-10-28_nineteen-ways-combined-prompt.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "near_score": 0,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "",
+   "parents": [
+    "token-cuts-survival-ledger",
+    "token-cuts-survivors"
+   ],
+   "matches": [
+    "token-cuts-survival-ledger: Use this whenever you need to find what the token cuts note never records, namely which cuts still hold and how long each has lasted.",
+    "token-cuts-survivors: Strips each percentage claim in the token cuts note of the cases it does not hold in, and keeps what remains. Use this whenever a token saving figure is about to be quoted or acted on.",
+    "token-cuts-niche-grid: Builds a grid of each token cut against measured, tried or untested status and names the empty cells the note never fills. Use this whenever choosing the next token cut to try."
+   ]
+  },
+  {
+   "name": "atlas-name-versus-corrections",
+   "cell": "c358576083172623",
+   "d": "Use this whenever the usage atlas promotes a named view, to check each name against what tv-desk errata says it did.",
+   "steps": [
+    "1. List the names with `grep -n '^#' brain/ideas/2026-10-31_usage-atlas.md`.",
+    "2. Read tv-desk/errata.md for entries whose what or where names the same page or number.",
+    "3. For each heading, state what it is called and what its numbers measure. A mismatch is an unpaid tax.",
+    "4. Report counts of matched, mismatched and unchecked names. Edit nothing."
+   ],
+   "reactor": "promotion-tax",
+   "track": "memory",
+   "object": "brain/ideas/2026-10-31_usage-atlas.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "near_score": 0,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "",
+   "parents": [
+    "atlas-name-vs-errata",
+    "usage-atlas-conditions-map"
+   ],
+   "matches": [
+    "atlas-name-vs-errata: Use this whenever the usage atlas promotes a named view, to check each name against what tv-desk errata says it did.",
+    "usage-atlas-conditions-map: Use this whenever the usage atlas page needs review, to check which recorded function names the conditions under which it was performed, including date, session, or count, and to flag those that name ",
+    "usage-atlas-open-question-map: Use this whenever the usage atlas is cited, to map each numeric finding to a standing memory entry and flag findings that unlock nothing."
+   ]
+  },
+  {
+   "name": "promotion-versus-owed-test-2026-11-05-three-experiments-on-t",
+   "cell": "c358701104734988",
+   "d": "Use this whenever a decision in tv-guard/progress.txt is promoted to a rule, to see what the mess note says that promotion left unpaid.",
+   "steps": [
+    "1. Print recent decisions and the owed count with `grep -o 'D[0-9][0-9]*' tv-guard/progress.txt | tail -3; grep -ci 'owed\\|cannot tell' brain/ideas/2026-11-05_three-experiments-on-the-brain.md`.",
+    "2. Sort every item into one kind only, decision, test owed or correction, and list its date, evidence and owner.",
+    "3. For D191, fuzz following the lock to place_real_order, state which mess-note claim it never tested.",
+    "4. Report unpaid items. Change nothing."
+   ],
+   "reactor": "promotion-tax",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-05_three-experiments-on-the-brain.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "near_score": 0,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "",
+   "parents": [
+    "promotion-versus-owed-test",
+    "mess-note-trace-or-discard"
+   ],
+   "matches": [
+    "promotion-versus-owed-test: Use this whenever a decision in tv-guard/progress.txt is promoted to a rule, to see what the mess note says that promotion left unpaid.",
+    "mess-note-trace-or-discard: Use this whenever the note on what caused the mess on Max's PC is cited as cause evidence, to mark each line as traced to a time or PID or dropped, and to name the one owed test.",
+    "promoted-decision-test-cost: Finds decisions that promoted something and checks what tv-screener tests record about it. Use this whenever a promotion in DECISIONS.md is cited as having paid off."
+   ]
+  },
+  {
+   "name": "trial-tally-hole",
+   "cell": "c358824890440779",
+   "d": "Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind each result. Use this whenever a lean result is cited as working.",
+   "steps": [
+    "1. List trial claims with `grep -n -i 'trial' brain/ideas/2026-10-31_lean-experiments.md | cut -c1-110`.",
+    "2. For each experiment note model, effort setting, date and baseline, marking absent ones.",
+    "3. Report experiments with one trial and no baseline noise range, and the repeat that would settle each. Report only."
+   ],
+   "reactor": "negative-space",
+   "track": "memory",
+   "object": "brain/ideas/2026-10-31_lean-experiments.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "near_score": 0,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "",
+   "parents": [
+    "trial-count-gap",
+    "lean-experiment-feedback"
+   ],
+   "matches": [
+    "trial-count-gap: Finds what brain/ideas/2026-10-31_lean-experiments.md never records, the repeat count and conditions behind each result. Use this whenever a lean result is cited as working.",
+    "lean-experiment-feedback: Use this whenever you need to see which lean experiments in the brain note have no recorded result, and who would change behavior if that result reached them.",
+    "lean-experiments-contradiction-prompt: Builds an audit-first prompt from the counted lean experiments, pairing each with what it improved and what it worsened. Use this whenever the next experiment is about to be picked from memory of the "
+   ]
+  },
+  {
+   "name": "rerun-footprint-count-2026-11-05-handoff-six-rooms",
+   "cell": "c359085118324277",
+   "d": "Counts what a second run of the idea decisions table or the failed ticker list would write twice. Use this whenever either file is regenerated or appended to.",
+   "steps": [
+    "1. The obvious skill, a tally of DROP verdicts and failure reasons, is banned.",
+    "2. The cage is repeats only. Run `cut -f1 data/stocks/FAILURES.txt | sort | uniq -d | wc -l` for symbols logged twice.",
+    "3. Run `grep -oE '^\\| [0-9]+ \\| [^|]{0,40}' brain/ideas/2026-11-05_handoff-six-rooms.md | cut -d'|' -f3 | sort | uniq -d | wc -l` for repeated idea openings.",
+    "4. A nonzero count means appends are unkeyed. Give the count and one example."
+   ],
+   "reactor": "cagewright",
+   "track": "memory",
+   "object": "brain/ideas/2026-11-05_handoff-six-rooms.md",
+   "lens": "",
+   "material": "",
+   "format_fail": null,
+   "near_score": 0,
+   "near_flag": false,
+   "verified": "PASS",
+   "check": "",
+   "parents": [
+    "rerun-footprint-count",
+    "payback-rerun-guard"
+   ],
+   "matches": [
+    "rerun-footprint-count: Counts what a second run of the idea decisions table or the failed ticker list would write twice. Use this whenever either file is regenerated or appended to.",
+    "payback-rerun-guard: Use this whenever the 2026-11-01 payback audit may be rerun. It lists what the audit already excluded, which items lack a real path, and what a second pass would count twice. The songline idea is only",
+    "decisions-table-recount: Use this whenever brain/ideas/2026-11-02_idea-decisions.md is quoted for its decision counts and you need to know the table still adds up to what decide2.py printed."
+   ]
+  }
+ ]
+}

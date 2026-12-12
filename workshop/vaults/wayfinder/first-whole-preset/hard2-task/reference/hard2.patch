@@ -1,0 +1,121 @@
+diff --git a/loadout/checks/conflict/conflict.markers/conflict_markers.py b/loadout/checks/conflict/conflict.markers/conflict_markers.py
+index 5b9f28a3..59de7c35 100644
+--- a/loadout/checks/conflict/conflict.markers/conflict_markers.py
++++ b/loadout/checks/conflict/conflict.markers/conflict_markers.py
+@@ -1,15 +1,19 @@
+-"""Check: no git-tracked text file holds a merge-conflict marker. Exit 1 names each file:line.
++"""Check: no git-tracked text file holds a merge-conflict marker. Exit 1 names each file:start-end.
+ 
+-    python -S -B .claude/hooks/conflict_markers.py [folder]      run from the repo root by the gate
++    python -S -B .claude/hooks/conflict_markers.py [folder] [--skip PATTERN]... [--max N] [--json]
+     python conflict_markers.py --selftest
+ 
+ A marker is the three-line shape at the start of a line: a line of seven "<", a line of seven "=" alone, a
+ line of seven ">" later on. A line that merely looks like one (a heading underline, a lone "=======") is not
+-flagged. Binary files (a NUL in the first 8 KB) are skipped. The file:line named is the opening line.
++flagged. Binary files (a NUL anywhere in the file) are skipped. The file:start-end named is the opening and
++closing line. --skip PATTERN leaves out tracked files matching the pattern (fnmatch, as git lists the path);
++--max N names at most N conflicts on the human line (default 20); --json prints one JSON array instead.
+ """
+ 
+ from __future__ import annotations
+ 
++import fnmatch
++import json
+ import sys
+ from pathlib import Path
+ 
+@@ -20,8 +24,12 @@ import hookkit as kit  # noqa: E402
+ OPEN, MID, CLOSE = "<" * 7, "=" * 7, ">" * 7
+ 
+ 
+-def markers(text: str) -> list:
+-    """Line numbers where a complete open/mid/close conflict starts."""
++class Refused(Exception):
++    """A command line the check does not take: said on stderr, exit 2."""
++
++
++def spans(text: str) -> list:
++    """(opening line, closing line) of each complete open/mid/close conflict, in order."""
+     found, start, seen = [], 0, False
+     for n, line in enumerate(text.splitlines(), 1):
+         if line.startswith(OPEN + " ") or line == OPEN:
+@@ -29,22 +37,71 @@ def markers(text: str) -> list:
+         elif start and line == MID:
+             seen = True
+         elif start and seen and (line.startswith(CLOSE + " ") or line == CLOSE):
+-            found.append(start)
++            found.append((start, n))
+             start = 0
+     return found
+ 
+ 
++def markers(text: str) -> list:
++    """Line numbers where a complete open/mid/close conflict starts."""
++    return [start for start, _ in spans(text)]
++
++
++def options(argv: list) -> dict:
++    opt = {"folders": [], "skip": [], "max": 20, "json": False}
++    i = 0
++    while i < len(argv):
++        arg = argv[i]
++        if arg == "--json":
++            opt["json"] = True
++        elif arg in ("--skip", "--max"):
++            if i + 1 >= len(argv):
++                raise Refused(f"{arg} needs a value")
++            value = argv[i + 1]
++            i += 1
++            if arg == "--skip":
++                opt["skip"].append(value)
++            elif value.isascii() and value.isdigit() and int(value) >= 1:
++                opt["max"] = int(value)
++            else:
++                raise Refused(f"--max takes a whole number of 1 or more, not {value!r}")
++        elif arg.startswith("--"):
++            raise Refused(f"unknown option {arg}")
++        else:
++            opt["folders"].append(arg)
++        i += 1
++    if len(opt["folders"]) > 1:
++        raise Refused("one folder at most, not " + " and ".join(opt["folders"]))
++    return opt
++
++
+ def main(argv: list) -> int:
+-    top, hits = Path(argv[0] if argv else ".").resolve(), []
++    try:
++        opt = options(argv)
++    except Refused as error:
++        print(f"conflict.markers: {error}", file=sys.stderr)
++        return 2
++    folder = opt["folders"][0] if opt["folders"] else "."
++    top = Path(folder).resolve()
++    if not top.is_dir() or kit.git(top, "rev-parse", "--is-inside-work-tree").strip() != "true":
++        print(f"conflict.markers: not a git folder: {folder}", file=sys.stderr)
++        return 2
++    hits = []
+     for name in kit.git(top, "ls-files", "-z").split("\0"):
++        if not name or any(fnmatch.fnmatchcase(name, pattern) for pattern in opt["skip"]):
++            continue
+         try:
+-            data = (top / name).read_bytes() if name else b""
++            data = (top / name).read_bytes()
+         except OSError:
+             continue
+-        if data and b"\0" not in data[:8000]:
+-            hits += [f"{name}:{n}" for n in markers(data.decode("utf-8", "replace"))]
+-    if hits:
+-        print("conflict.markers: merge-conflict markers left in: " + ", ".join(hits[:20]) + " ... resolve them, then save.")
++        if data and b"\0" not in data:
++            hits += [(name, start, end) for start, end in spans(data.decode("utf-8", "replace"))]
++    if opt["json"]:
++        print(json.dumps([{"file": name, "line": start} for name, start, _ in hits]))
++    elif hits:
++        names = [f"{name}:{start}-{end}" for name, start, end in hits]
++        print("conflict.markers: merge-conflict markers left in: " + ", ".join(names[:opt["max"]])
++              + " ... resolve them, then save.")
+     return 1 if hits else 0
+ 
+ 

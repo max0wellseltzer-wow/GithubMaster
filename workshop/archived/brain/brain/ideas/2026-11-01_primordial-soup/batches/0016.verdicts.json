@@ -1,0 +1,75 @@
+{
+ "_judge": "living session 012R3Cndb3FBPYzzrDQ2nzoS, read in the conversation",
+ "stop-hook-letthrough-tally": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "lists every exit that lets a turn end in a fail-open Stop hook and shows no running total of let-throughs survives"
+ },
+ "baseline-declared-vs-run-counts": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "declared repeat count against runs held in a timing receipt, with a failure timed as a run named as its own species"
+ },
+ "agent-ladder-reachability": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "shows which agents cannot write the reports the autonomy ladder counts, so the ladder is unreachable for them"
+ },
+ "exchange-places-on-a-receipt": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "step 3 stands alone: cpu-versus-wall rank flips across 21 command pairs of a receipt, a start-up-time check"
+ },
+ "deck-split-two-counts": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "two records of the same 80-card deck split it differently; stop at the first group sum that fails"
+ },
+ "scratch-landed-means-stored": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "a blob found by cat-file may be deleted or unreachable, so landed may mean stored; three guesses each with its test"
+ },
+ "slopog-request-grid": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "a grid drawn by hand over one request; only the seed count is checkable"
+ },
+ "validator-method-elo-duel": {
+  "fate": "dead",
+  "use": 0,
+  "fas": 1,
+  "why": "Elo over the methods of a trashed script"
+ },
+ "quotes-redo-count": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "finds quote entries that are prefixes of a later entry from the same message, a redo count for the quote record"
+ },
+ "anti-plan-inversion-record": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 1,
+  "why": "tests the anti-plan's inversion as a one-to-one map and finds two tags used twice"
+ },
+ "lens-sweep-ledger-miner": {
+  "fate": "dead",
+  "use": 1,
+  "fas": 1,
+  "why": "a one-time count with its verdicts hardcoded"
+ },
+ "proof-gate-vs-refusing-certificate": {
+  "fate": "kept",
+  "use": 2,
+  "fas": 2,
+  "why": "a rule that gates only suggest and a test where a certificate refuses cannot both hold; the question is written"
+ }
+}

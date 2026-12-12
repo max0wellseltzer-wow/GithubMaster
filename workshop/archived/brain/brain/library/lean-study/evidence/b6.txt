@@ -1,0 +1,43 @@
+A. RE-LEARNING: main sessions with 11+ replies. Started from a handoff note: n=1; others: n=47
+  context at replies 1, 5, 10 and growth a reply. handoff: 50092 53516 57210 790   others: 40647 63210 74656 2851
+B. WHAT FILLS A RESTART (167 restarts; estimated tokens a restart, by chars/4)
+  reminder                        7598
+  att:file                        5823
+  att:invoked_skills              4907
+  att:instructions                2766
+  user                             939
+  att:hook_success                 921
+  att:plan_file_reference          814
+  att:session_context              506
+  Read                             473
+C. COSTLIEST SHELL COMMANDS (estimated tokens entering context)
+  sed -n                         0.92M  13.6%  n   922  avg    995
+  for s                          0.57M   8.4%  n   223  avg   2539
+  grep -n                        0.41M   6.0%  n   816  avg    496
+  python -I                      0.39M   5.8%  n   540  avg    720
+  echo                           0.19M   2.7%  n   187  avg    992
+  export PYTHONDONTWRITEBYTE     0.15M   2.2%  n   386  avg    386
+  for f                          0.14M   2.0%  n   108  avg   1277
+  ls -la                         0.09M   1.4%  n   141  avg    654
+  python -B                      0.09M   1.4%  n   263  avg    349
+  Set-Location C:\Autotrade;     0.08M   1.1%  n   121  avg    635
+  git grep                       0.07M   1.0%  n   119  avg    580
+  $s=                            0.07M   1.0%  n   114  avg    599
+  wc -l                          0.07M   1.0%  n   110  avg    603
+  python -                       0.06M   0.9%  n   170  avg    358
+D. OUTPUT CAP: outputs cut 35, tokens it says it cut 66464; follow-ups: NOCAP commands 349, reads of saved output 20
+E. WRITE REWRITES in main sessions: 556; at least 70% same lines: 510 (1.75M of 1.92M chars)
+F. READS: read back a file this session wrote: 169, 0.15M tok; same path read again with no edit between (any range): 2032, 2.72M tok
+G. HOOK TEXT INJECTED (estimated tokens)
+  SessionStart:AFTER COMPACTION  the user               189k  n   139
+  PreToolUse:permissionallow                            154k  n   740
+  PreToolUse:                                           139k  n   754
+  SessionStart:GENOME     SAMEHEARTBEAT                 106k  n   130
+  SessionStart:HANDOFFS    open Only if M                67k  n   111
+  UserPromptSubmit:Compaction in  turns kk               45k  n   309
+  UserPromptSubmit:WHISPER s FULL a task wort            43k  n    78
+  PostToolUse:Contents of CUsersMaxAppDa                 42k  n     1
+  UserPromptSubmit:TOPIC SWITCH CHECK this pr            38k  n    96
+  PostToolUse:                                           31k  n   217
+H. SKILLS RE-INJECTED after compaction: [('skill-maestro', 55), ('decision-menu', 54), ('living-prompt', 50), ('librarian', 34), ('artifact-capabilities', 31), ('ruflo-core:ruflo-doctor', 26), ('open-steps-sweep', 26), ('artifact-design', 10)]
+I. ALL TOOL RESULTS by tool (M tok est): [('Read', 8.35), ('Bash', 5.16), ('PowerShell', 1.6), ('WebFetch', 0.79), ('Grep', 0.73), ('Edit', 0.25), ('WebSearch', 0.2), ('Write', 0.12), ('mcp__claude-in-chrome__browser_batch', 0.12)]

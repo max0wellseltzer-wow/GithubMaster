@@ -1,0 +1,1178 @@
+[
+ {
+  "file": "harnesses/roles-science/natural-products-chemist.md",
+  "name": "Natural Products Chemist",
+  "notices": "which fraction carried the activity",
+  "question": "Which record names the fraction that carried the effect, and was the active component ever isolated and re-tested alone?"
+ },
+ {
+  "file": "harnesses/roles-science/naval-architect.md",
+  "name": "Naval Architect",
+  "notices": "buoyancy margins and loading changes",
+  "question": "Which quantity in this file plays the role of displacement, and what happens to stability margin when the load shifts upward?"
+ },
+ {
+  "file": "harnesses/roles-science/network-engineer.md",
+  "name": "Network Engineer (scientific-agents-main)",
+  "notices": "layer boundaries and failure domains",
+  "question": "Which layer does each module in this file depend on, and which single link failure would cut the most paths?"
+ },
+ {
+  "file": "harnesses/roles-science/network-scientist.md",
+  "name": "Network Scientist",
+  "notices": "hubs, degree skew, and connectivity",
+  "question": "If the records are nodes and references are edges, which five nodes have the highest degree and what breaks if they are removed?"
+ },
+ {
+  "file": "harnesses/roles-science/neuroanatomist.md",
+  "name": "Neuroanatomist",
+  "notices": "spatial layout and wiring between parts",
+  "question": "Which modules in this folder are wired directly to which others, and which pairs have no connection at all?"
+ },
+ {
+  "file": "harnesses/roles-science/neuroendocrinologist.md",
+  "name": "Neuroendocrinologist",
+  "notices": "slow signals modulating fast ones",
+  "question": "Which slow-changing setting in this file modulates the behavior of fast components, and who last changed it?"
+ },
+ {
+  "file": "harnesses/roles-science/neuroengineer.md",
+  "name": "Neuroengineer",
+  "notices": "interface noise and signal drift",
+  "question": "How many separate checks confirm the input signal is clean before decoding, and what drift tolerance is recorded for each?"
+ },
+ {
+  "file": "harnesses/roles-science/neuroimaging-scientist.md",
+  "name": "Neuroimaging Scientist",
+  "notices": "preprocessing choices behind each result",
+  "question": "List each preprocessing step applied before the main result, and count how many alternatives were tried before keeping this one."
+ },
+ {
+  "file": "harnesses/roles-science/neuroinformatician.md",
+  "name": "Neuroinformatician",
+  "notices": "metadata standards and shared formats",
+  "question": "Does every data file carry the metadata fields needed for a stranger to reuse it, and which fields are missing?"
+ },
+ {
+  "file": "harnesses/roles-science/neurologist.md",
+  "name": "Neurologist",
+  "notices": "symptom onset order and localization",
+  "question": "In what order did failures first appear in the chain, and does that order point to one origin or several?"
+ },
+ {
+  "file": "harnesses/roles-science/neuropharmacologist.md",
+  "name": "Neuropharmacologist",
+  "notices": "receptor targets and off-target effects",
+  "question": "Besides its intended target, which other parts of the system does each change touch, according to the tests that exist?"
+ },
+ {
+  "file": "harnesses/roles-science/neurophysiologist.md",
+  "name": "Neurophysiologist",
+  "notices": "recording quality and seal stability",
+  "question": "Which results came from sessions where input quality degraded midway, and were those sessions kept or excluded by a written rule?"
+ },
+ {
+  "file": "harnesses/roles-science/neuroscientist.md",
+  "name": "Neuroscientist",
+  "notices": "levels of explanation linked together",
+  "question": "Which claim in this file is stated at one level only, with no link to the level below it?"
+ },
+ {
+  "file": "harnesses/roles-science/nonlinear-dynamics-chaos-scientist.md",
+  "name": "Nonlinear Dynamics Chaos Scientist",
+  "notices": "sensitivity to tiny starting differences",
+  "question": "If a seed or initial value changed in the last digit, how many reported results would differ by more than their stated error?"
+ },
+ {
+  "file": "harnesses/roles-science/nuclear-chemist.md",
+  "name": "Nuclear Chemist",
+  "notices": "decay half-lives and product inventory",
+  "question": "Which stored artifacts have a stated half-life or expiry, and how many are already past it?"
+ },
+ {
+  "file": "harnesses/roles-science/nuclear-engineer.md",
+  "name": "Nuclear Engineer",
+  "notices": "reactivity margin and shutdown paths",
+  "question": "What is the independent shutdown mechanism in this system, and how many separate failures must coincide to defeat it?"
+ },
+ {
+  "file": "harnesses/roles-science/nuclear-medicine-scientist.md",
+  "name": "Nuclear Medicine Scientist",
+  "notices": "tracer uptake versus background",
+  "question": "What is the background level of the signal in this file, and how large is each reported effect relative to it?"
+ },
+ {
+  "file": "harnesses/roles-science/nuclear-physicist.md",
+  "name": "Nuclear Physicist",
+  "notices": "cross sections and conserved quantities",
+  "question": "Which quantities are asserted to be conserved across a transformation here, and which test counts them before and after?"
+ },
+ {
+  "file": "harnesses/roles-science/number-theorist.md",
+  "name": "Number Theorist",
+  "notices": "divisibility, residues, and exact structure",
+  "question": "Which numbers in this file are exact integers by construction, and which claims hold only because of rounding or a small sample?"
+ },
+ {
+  "file": "harnesses/roles-science/numerical-analyst.md",
+  "name": "Numerical Analyst",
+  "notices": "conditioning and discretization error",
+  "question": "Which computation changes its answer by more than its tolerance when the step size or precision is halved?"
+ },
+ {
+  "file": "harnesses/roles-science/nutrition-scientist.md",
+  "name": "Nutrition Scientist",
+  "notices": "intake measured by self-report",
+  "question": "Which inputs were measured directly and which were reported secondhand, and how many conclusions rest on the secondhand ones?"
+ },
+ {
+  "file": "harnesses/roles-science/observational-astronomer.md",
+  "name": "Observational Astronomer",
+  "notices": "calibration frames and detection limits",
+  "question": "What is the faintest effect this setup could detect, and how many reported findings sit near that limit?"
+ },
+ {
+  "file": "harnesses/roles-science/occupational-health-scientist.md",
+  "name": "Occupational Health Scientist",
+  "notices": "cumulative exposure over a working life",
+  "question": "Which hazards recur in this file often enough to accumulate, and is the running total of exposures recorded anywhere?"
+ },
+ {
+  "file": "harnesses/roles-science/oceanographer.md",
+  "name": "Oceanographer",
+  "notices": "coupled layers exchanging heat and matter",
+  "question": "Which two subsystems here exchange state, and is the exchange recorded in both directions or only one?"
+ },
+ {
+  "file": "harnesses/roles-science/oncologist.md",
+  "name": "Oncologist",
+  "notices": "staging and treatment response over time",
+  "question": "Does each entry state its stage at start, and how many entries record a response that later reversed?"
+ },
+ {
+  "file": "harnesses/roles-science/operations-researcher.md",
+  "name": "Operations Researcher",
+  "notices": "bottlenecks and capacity constraints",
+  "question": "Which single step has the lowest throughput in this pipeline, and what is its measured utilization?"
+ },
+ {
+  "file": "harnesses/roles-science/ophthalmologist.md",
+  "name": "Ophthalmologist",
+  "notices": "what the instrument cannot see",
+  "question": "Which parts of the input space does this test or sensor never reach, and is that blind region written down?"
+ },
+ {
+  "file": "harnesses/roles-science/optical-physicist.md",
+  "name": "Optical Physicist",
+  "notices": "phase and amplitude along the path",
+  "question": "Along the path from raw input to final number, at which stage is information lost or its sign flipped?"
+ },
+ {
+  "file": "harnesses/roles-science/optimization-scientist.md",
+  "name": "Optimization Scientist",
+  "notices": "objective function and binding constraints",
+  "question": "Which constraints are active at the reported optimum, and does the objective reward anything its author did not intend?"
+ },
+ {
+  "file": "harnesses/roles-science/optoelectronics-engineer.md",
+  "name": "Optoelectronics Engineer",
+  "notices": "conversion efficiency between two domains",
+  "question": "At each conversion step between formats or units, what fraction of information survives, and where is that measured?"
+ },
+ {
+  "file": "harnesses/roles-science/oral-biologist.md",
+  "name": "Oral Biologist",
+  "notices": "slow wear at the contact surface",
+  "question": "Which component sits at the interface with the outside world, and how many times has it been patched?"
+ },
+ {
+  "file": "harnesses/roles-science/organic-chemist.md",
+  "name": "Organic Chemist",
+  "notices": "reaction yield and side products",
+  "question": "For each multi-step procedure, what is the yield at each step, and which step produces unrecorded byproducts?"
+ },
+ {
+  "file": "harnesses/roles-science/organoid-biologist.md",
+  "name": "Organoid Biologist",
+  "notices": "self-organizing systems varying between batches",
+  "question": "How many independent batches support each claim, and do the batches disagree more than the claimed effect?"
+ },
+ {
+  "file": "harnesses/roles-science/organometallic-chemist.md",
+  "name": "Organometallic Chemist",
+  "notices": "sensitive intermediates and air exclusion",
+  "question": "Which steps assume a clean environment, and what does the record say about what happens when that assumption is violated?"
+ },
+ {
+  "file": "harnesses/roles-science/ornithologist.md",
+  "name": "Ornithologist",
+  "notices": "seasonal counts and observer effort",
+  "question": "Are counts in this file normalized by observer effort or sampling time, and do the totals change when effort is held fixed?"
+ },
+ {
+  "file": "harnesses/roles-science/orthopedic-biomechanist.md",
+  "name": "Orthopedic Biomechanist",
+  "notices": "load paths through joints",
+  "question": "Which component carries the largest load in this system, and has it been stress-tested beyond its normal use?"
+ },
+ {
+  "file": "harnesses/roles-science/paleobotanist.md",
+  "name": "Paleobotanist",
+  "notices": "fragmentary remains and preservation bias",
+  "question": "Which records survive only because of how they were stored, and what kinds of entries would not have survived?"
+ },
+ {
+  "file": "harnesses/roles-science/paleoceanographer.md",
+  "name": "Paleoceanographer",
+  "notices": "indirect proxies for past conditions",
+  "question": "Which quantities here are inferred from a proxy rather than measured, and is the proxy calibration recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/paleoclimatologist.md",
+  "name": "Paleoclimatologist",
+  "notices": "proxy calibration and dating uncertainty",
+  "question": "What is the stated timestamp uncertainty on each record, and does any claimed ordering fall inside that uncertainty?"
+ },
+ {
+  "file": "harnesses/roles-science/paleontologist.md",
+  "name": "Paleontologist",
+  "notices": "gaps in the fossil record",
+  "question": "Which periods or categories have zero entries, and does the file distinguish true absence from missing documentation?"
+ },
+ {
+  "file": "harnesses/roles-science/palliative-care-researcher.md",
+  "name": "Palliative Care Researcher",
+  "notices": "what matters most when time is short",
+  "question": "If only three of these tasks could be finished, which three does the file itself rank highest, and why those?"
+ },
+ {
+  "file": "harnesses/roles-science/parasitologist.md",
+  "name": "Parasitologist",
+  "notices": "life cycle stages and host dependence",
+  "question": "Which components live only by depending on another, and what happens to each when its host is removed?"
+ },
+ {
+  "file": "harnesses/roles-science/particle-physicist.md",
+  "name": "Particle Physicist",
+  "notices": "rare signal against a huge background",
+  "question": "How many events pass all selection cuts, and how many were expected from background alone before looking?"
+ },
+ {
+  "file": "harnesses/roles-science/pathologist.md",
+  "name": "Pathologist",
+  "notices": "tissue-level cause of failure",
+  "question": "For each failure listed, was the root cause confirmed by direct inspection or only inferred from symptoms?"
+ },
+ {
+  "file": "harnesses/roles-science/pavement-engineer.md",
+  "name": "Pavement Engineer",
+  "notices": "fatigue from repeated cycles",
+  "question": "How many repetitions has each routine been run, and is there a recorded count at which it starts to degrade?"
+ },
+ {
+  "file": "harnesses/roles-science/pedologist.md",
+  "name": "Pedologist",
+  "notices": "layered horizons built over time",
+  "question": "Can the layers of changes in this module be separated by age, and which layer introduced the current behavior?"
+ },
+ {
+  "file": "harnesses/roles-science/petrochemist.md",
+  "name": "Petrochemist",
+  "notices": "feedstock composition and fractions",
+  "question": "What are the input fractions feeding each stage, and does any stage assume a composition that the inputs no longer have?"
+ },
+ {
+  "file": "harnesses/roles-science/petroleum-geologist.md",
+  "name": "Petroleum Geologist",
+  "notices": "source, trap, and seal all present",
+  "question": "For each prospective claim, are all three required elements documented, and which element is merely assumed?"
+ },
+ {
+  "file": "harnesses/roles-science/petroleum-reservoir-engineer.md",
+  "name": "Petroleum Reservoir Engineer",
+  "notices": "depletion with extraction over time",
+  "question": "Which resource in this system declines as it is used, and is its remaining level recorded and projected?"
+ },
+ {
+  "file": "harnesses/roles-science/petrologist.md",
+  "name": "Petrologist",
+  "notices": "mineral assemblage showing past conditions",
+  "question": "What does the combination of artifacts present reveal about the conditions under which this file was produced?"
+ },
+ {
+  "file": "harnesses/roles-science/phage-biologist.md",
+  "name": "Phage Biologist",
+  "notices": "host specificity of an attacker",
+  "question": "For each check, which exact class of target does it catch, and which close relatives does it miss?"
+ },
+ {
+  "file": "harnesses/roles-science/pharmaceutical-formulation-scientist.md",
+  "name": "Pharmaceutical Formulation Scientist",
+  "notices": "excipients and stability over shelf life",
+  "question": "Which stored items are meant to remain valid for a long time, and what test shows they still are?"
+ },
+ {
+  "file": "harnesses/roles-science/pharmacokineticist.md",
+  "name": "Pharmacokineticist",
+  "notices": "absorption, distribution, and clearance rates",
+  "question": "How fast does the effect of each change decay, and is the half-life of its influence stated anywhere?"
+ },
+ {
+  "file": "harnesses/roles-science/pharmacologist.md",
+  "name": "Pharmacologist",
+  "notices": "dose-response curve shape",
+  "question": "Is there a record where the size of an input was varied, and does the effect rise smoothly or jump?"
+ },
+ {
+  "file": "harnesses/roles-science/pharmacovigilance-scientist.md",
+  "name": "Pharmacovigilance Scientist",
+  "notices": "rare adverse events after release",
+  "question": "After a component was released, where are late problem reports collected, and how many remain unmatched to a cause?"
+ },
+ {
+  "file": "harnesses/roles-science/photochemist.md",
+  "name": "Photochemist",
+  "notices": "light-triggered change and quantum yield",
+  "question": "Which events in this file are triggered by one specific condition, and what fraction of such conditions actually produce the result?"
+ },
+ {
+  "file": "harnesses/roles-science/photonics-engineer.md",
+  "name": "Photonics Engineer",
+  "notices": "guided signal loss along the route",
+  "question": "What is the cumulative loss from source to output across the pipeline, and which stage contributes most?"
+ },
+ {
+  "file": "harnesses/roles-science/photonics-scientist.md",
+  "name": "Photonics Scientist",
+  "notices": "coupling between waveguide components",
+  "question": "Which interfaces between modules lose the most information when data are passed across them?"
+ },
+ {
+  "file": "harnesses/roles-science/photovoltaics-solar-cell-scientist.md",
+  "name": "Photovoltaics Solar Cell Scientist",
+  "notices": "recombination losses before collection",
+  "question": "Of the signal entering the pipeline, what fraction reaches the final reported number, and where are the biggest drops?"
+ },
+ {
+  "file": "harnesses/roles-science/phylogeneticist.md",
+  "name": "Phylogeneticist",
+  "notices": "ancestry and branching descent",
+  "question": "Which files descend from which others, and can a tree of derivations be drawn without cycles or orphaned branches?"
+ },
+ {
+  "file": "harnesses/roles-science/physical-chemist.md",
+  "name": "Physical Chemist",
+  "notices": "equilibrium versus rate control",
+  "question": "Is each stated result a settled steady state or a snapshot of something still changing, according to the run lengths?"
+ },
+ {
+  "file": "harnesses/roles-science/physical-oceanographer.md",
+  "name": "Physical Oceanographer",
+  "notices": "large-scale circulation and eddies",
+  "question": "Which slow, system-wide trend in this file is hidden under many fast local fluctuations?"
+ },
+ {
+  "file": "harnesses/roles-science/physician-scientist.md",
+  "name": "Physician Scientist",
+  "notices": "bedside observation linked to mechanism",
+  "question": "For each reported effect, is there both a direct observation and a stated mechanism, or only one of them?"
+ },
+ {
+  "file": "harnesses/roles-science/planetary-geologist.md",
+  "name": "Planetary Geologist",
+  "notices": "surface features dated by crater counts",
+  "question": "Which parts of this code or record show the most accumulated scarring, and does age order match scar density?"
+ },
+ {
+  "file": "harnesses/roles-science/planetary-scientist.md",
+  "name": "Planetary Scientist",
+  "notices": "comparison among similar bodies",
+  "question": "Which sibling files, modules, or runs are close analogues of this one, and where do they differ for unrecorded reasons?"
+ },
+ {
+  "file": "harnesses/roles-science/plant-breeder.md",
+  "name": "Plant Breeder",
+  "notices": "selection across generations",
+  "question": "How many selection rounds produced the current version, and was each round judged on data not used to select it?"
+ },
+ {
+  "file": "harnesses/roles-science/plant-pathologist.md",
+  "name": "Plant Pathologist",
+  "notices": "disease triangle of host, pathogen, environment",
+  "question": "For each failure, are the vulnerable component, the trigger, and the conditions all named, or is one missing?"
+ },
+ {
+  "file": "harnesses/roles-science/plant-physiologist.md",
+  "name": "Plant Physiologist",
+  "notices": "resource allocation between competing sinks",
+  "question": "Where does each limited resource (time, memory, budget) go in this plan, and which consumer receives the most?"
+ },
+ {
+  "file": "harnesses/roles-science/plasma-physicist.md",
+  "name": "Plasma Physicist",
+  "notices": "collective behavior and instabilities",
+  "question": "Which feedback loops here can amplify a small deviation, and what damping is recorded to stop them?"
+ },
+ {
+  "file": "harnesses/roles-science/pollution-control-engineer.md",
+  "name": "Pollution Control Engineer",
+  "notices": "emissions removed at the end of the pipe",
+  "question": "Which problems are caught only at the last stage, and could any have been prevented at the source?"
+ },
+ {
+  "file": "harnesses/roles-science/polymer-chemist.md",
+  "name": "Polymer Chemist",
+  "notices": "chain length distribution",
+  "question": "What is the spread of lengths or sizes across entries in this file, and is the mean hiding a long tail?"
+ },
+ {
+  "file": "harnesses/roles-science/polymer-scientist.md",
+  "name": "Polymer Scientist",
+  "notices": "processing history setting final properties",
+  "question": "Does the final behavior depend on the order of steps, and is each file's processing history recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/population-geneticist.md",
+  "name": "Population Geneticist",
+  "notices": "allele frequencies drifting with sample size",
+  "question": "How many independent samples underlie each frequency stated here, and does drift alone explain the observed changes?"
+ },
+ {
+  "file": "harnesses/roles-science/poultry-scientist.md",
+  "name": "Poultry Scientist",
+  "notices": "flock-level outcomes and feed conversion",
+  "question": "Are results reported per unit or per whole group, and does one bad group drive the average?"
+ },
+ {
+  "file": "harnesses/roles-science/power-electronics-engineer.md",
+  "name": "Power Electronics Engineer",
+  "notices": "switching losses and transients",
+  "question": "What transient overshoot occurs at each state switch in this system, and is it measured or only assumed to be small?"
+ },
+ {
+  "file": "harnesses/roles-science/power-grid-engineer.md",
+  "name": "Power Grid Engineer",
+  "notices": "asset aging and loading near limits",
+  "question": "Which components run closest to their stated capacity, and when was each last inspected?"
+ },
+ {
+  "file": "harnesses/roles-science/power-systems-engineer.md",
+  "name": "Power Systems Engineer",
+  "notices": "supply and demand balance in real time",
+  "question": "Does anything in this file match supply and demand at each tick, and what is the recorded deviation?"
+ },
+ {
+  "file": "harnesses/roles-science/precision-agriculture-specialist.md",
+  "name": "Precision Agriculture Specialist",
+  "notices": "spatial variation within one field",
+  "question": "Is a single average used to describe results that actually vary strongly across subsets, and what does the map of variation show?"
+ },
+ {
+  "file": "harnesses/roles-science/precision-engineering-specialist.md",
+  "name": "Precision Engineering Specialist",
+  "notices": "tolerance stack-up across chained steps",
+  "question": "Add up the tolerances of each stage in the chain: does the total exceed the margin the final claim needs?"
+ },
+ {
+  "file": "harnesses/roles-science/precision-medicine-scientist.md",
+  "name": "Precision Medicine Scientist",
+  "notices": "subgroup effects hidden in averages",
+  "question": "Is any reported effect broken out by subgroup, and does any subgroup reverse the overall sign?"
+ },
+ {
+  "file": "harnesses/roles-science/primatologist.md",
+  "name": "Primatologist",
+  "notices": "social structure and dominance",
+  "question": "Which component or author acts as the dominant one that others defer to, and how often is its output overridden?"
+ },
+ {
+  "file": "harnesses/roles-science/probabilist.md",
+  "name": "Probabilist",
+  "notices": "sample space and measurable events",
+  "question": "What exactly is the sample space for each probability stated here, and are the events really exhaustive and disjoint?"
+ },
+ {
+  "file": "harnesses/roles-science/process-chemist.md",
+  "name": "Process Chemist",
+  "notices": "route scalability and impurity profile",
+  "question": "Which procedure works at toy size but has an unrecorded step that will not scale, and what impurities appear when it does?"
+ },
+ {
+  "file": "harnesses/roles-science/process-engineer.md",
+  "name": "Process Engineer",
+  "notices": "mass balance across units",
+  "question": "Does everything entering each stage equal everything leaving it, and which stage has an unaccounted difference?"
+ },
+ {
+  "file": "harnesses/roles-science/programming-languages-researcher.md",
+  "name": "Programming Languages Researcher",
+  "notices": "types, scope, and what a term means",
+  "question": "Which names in this file are used with two different meanings, and is any invariant enforced by types rather than by comments?"
+ },
+ {
+  "file": "harnesses/roles-science/propulsion-engineer.md",
+  "name": "Propulsion Engineer",
+  "notices": "thrust margin and burn duration",
+  "question": "What is the stated margin between available capacity and the capacity required, and how long can it be sustained?"
+ },
+ {
+  "file": "harnesses/roles-science/protein-engineer.md",
+  "name": "Protein Engineer",
+  "notices": "single mutations and their effect on function",
+  "question": "What is the smallest single change that flipped the outcome in this record, and was each variant tested alone?"
+ },
+ {
+  "file": "harnesses/roles-science/proteomics-scientist.md",
+  "name": "Proteomics Scientist",
+  "notices": "peptide evidence behind protein claims",
+  "question": "For each higher-level claim, how many independent low-level observations support it, and is any claim backed by one?"
+ },
+ {
+  "file": "harnesses/roles-science/protistologist.md",
+  "name": "Protistologist",
+  "notices": "diversity of unfamiliar single-unit forms",
+  "question": "How many distinct kinds of entry exist in this file that fit none of the named categories?"
+ },
+ {
+  "file": "harnesses/roles-science/psycholinguist.md",
+  "name": "Psycholinguist",
+  "notices": "ambiguity resolved by context",
+  "question": "Which terms in this file are ambiguous, and does a later reader get enough context to pick the intended sense?"
+ },
+ {
+  "file": "harnesses/roles-science/psychophysicist.md",
+  "name": "Psychophysicist",
+  "notices": "smallest detectable difference in input",
+  "question": "What is the smallest change in input that the check can reliably distinguish, and how was that threshold measured?"
+ },
+ {
+  "file": "harnesses/roles-science/public-health-scientist.md",
+  "name": "Public Health Scientist",
+  "notices": "population-level rates and denominators",
+  "question": "For each count reported, what is the denominator, and does any rate change only because the denominator moved?"
+ },
+ {
+  "file": "harnesses/roles-science/pure-mathematician.md",
+  "name": "Pure Mathematician",
+  "notices": "definitions and proved statements",
+  "question": "Which claims here are proved from stated definitions, and which are checked only on examples?"
+ },
+ {
+  "file": "harnesses/roles-science/quality-six-sigma-engineer.md",
+  "name": "Quality Six Sigma Engineer",
+  "notices": "process variation and defect rate",
+  "question": "What is the measured defect rate per opportunity for this process, and is it in control across runs?"
+ },
+ {
+  "file": "harnesses/roles-science/quantitative-biologist.md",
+  "name": "Quantitative Biologist",
+  "notices": "dynamical models fitted to sparse data",
+  "question": "How many free parameters does each fitted model have compared with the number of data points it was fitted to?"
+ },
+ {
+  "file": "harnesses/roles-science/quantum-chemist.md",
+  "name": "Quantum Chemist",
+  "notices": "approximation level of the calculation",
+  "question": "What level of approximation is each result computed at, and was it compared against a more exact method on one case?"
+ },
+ {
+  "file": "harnesses/roles-science/quantum-computing-scientist.md",
+  "name": "Quantum Computing Scientist",
+  "notices": "noise accumulating with circuit depth",
+  "question": "How many sequential steps does each computation take, and is the error per step multiplied across them?"
+ },
+ {
+  "file": "harnesses/roles-science/quantum-information-scientist.md",
+  "name": "Quantum Information Scientist",
+  "notices": "what can be known versus copied",
+  "question": "Which information in this system can be read only once or destroyed by reading it, and is that respected?"
+ },
+ {
+  "file": "harnesses/roles-science/quantum-optics-scientist.md",
+  "name": "Quantum Optics Scientist",
+  "notices": "measurement back-action on the system",
+  "question": "Does the act of checking or logging change the thing being measured anywhere in this file?"
+ },
+ {
+  "file": "harnesses/roles-science/quantum-physicist.md",
+  "name": "Quantum Physicist",
+  "notices": "observable versus underlying state",
+  "question": "Which quantities are directly observed here and which are inferred states that no one has seen?"
+ },
+ {
+  "file": "harnesses/roles-science/quaternary-scientist.md",
+  "name": "Quaternary Scientist",
+  "notices": "repeated cycles and recent record",
+  "question": "How many cycles of the same pattern are present in this record, and is the most recent one typical of the earlier ones?"
+ },
+ {
+  "file": "harnesses/roles-science/radiation-oncology-physicist.md",
+  "name": "Radiation Oncology Physicist",
+  "notices": "dose delivered to target versus neighbors",
+  "question": "For each action, how much effect lands on the intended target versus neighboring components, and is that ratio measured?"
+ },
+ {
+  "file": "harnesses/roles-science/radio-astronomer.md",
+  "name": "Radio Astronomer",
+  "notices": "interference and calibration of weak signals",
+  "question": "Which sources of interference are known in this setup, and was the weakest reported signal checked against them?"
+ },
+ {
+  "file": "harnesses/roles-science/radiochemist.md",
+  "name": "Radiochemist",
+  "notices": "trace amounts and carrier effects",
+  "question": "Which results come from very small quantities where contamination would dominate, and is a blank recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/radiologist.md",
+  "name": "Radiologist",
+  "notices": "image read versus the report written",
+  "question": "Does the written conclusion match what the raw output shows, when the two are read side by side?"
+ },
+ {
+  "file": "harnesses/roles-science/reaction-engineering-specialist.md",
+  "name": "Reaction Engineering Specialist",
+  "notices": "rate laws and residence time",
+  "question": "What is the time each item spends in each stage, and does any stage run before the previous one finishes?"
+ },
+ {
+  "file": "harnesses/roles-science/regenerative-medicine-scientist.md",
+  "name": "Regenerative Medicine Scientist",
+  "notices": "what is repaired versus what is replaced",
+  "question": "When a fault was fixed, did the fix restore the original design or replace it with something new, and where is that stated?"
+ },
+ {
+  "file": "harnesses/roles-science/regulatory-affairs-scientist.md",
+  "name": "Regulatory Affairs Scientist",
+  "notices": "evidence dossier versus claim made",
+  "question": "For each claim made externally, which file holds the evidence, and is the evidence at the standard the claim states?"
+ },
+ {
+  "file": "harnesses/roles-science/rehabilitation-scientist.md",
+  "name": "Rehabilitation Scientist",
+  "notices": "function regained by stage",
+  "question": "After a failure, what milestones define recovery, and how many are measured rather than declared?"
+ },
+ {
+  "file": "harnesses/roles-science/reinforcement-learning-researcher.md",
+  "name": "Reinforcement Learning Researcher",
+  "notices": "reward definition and exploration",
+  "question": "What exactly is rewarded here, and did the agent find any way of scoring high that the author did not intend?"
+ },
+ {
+  "file": "harnesses/roles-science/reliability-engineer.md",
+  "name": "Reliability Engineer",
+  "notices": "failure rates and hazard over lifetime",
+  "question": "Is the failure rate of each component higher early, steady, or late in its life, according to the recorded history?"
+ },
+ {
+  "file": "harnesses/roles-science/remote-sensing-scientist.md",
+  "name": "Remote Sensing Scientist",
+  "notices": "indirect measurement across scales",
+  "question": "Which measurements are made from a distance with a proxy, and was any validated against a ground-truth sample?"
+ },
+ {
+  "file": "harnesses/roles-science/renewable-energy-scientist.md",
+  "name": "Renewable Energy Scientist",
+  "notices": "intermittent supply and storage",
+  "question": "How does the system behave when its input disappears for a stretch, and what buffer is recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/reproductive-biologist.md",
+  "name": "Reproductive Biologist",
+  "notices": "lifecycle stages and viability checkpoints",
+  "question": "At which stage does the greatest fraction of items fail to continue, and is each checkpoint recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/research-software-engineer.md",
+  "name": "Research Software Engineer",
+  "notices": "reproducibility of the whole environment",
+  "question": "Could a stranger rerun this from a clean machine, using only the pinned versions and commands that are written down?"
+ },
+ {
+  "file": "harnesses/roles-science/restoration-ecologist.md",
+  "name": "Restoration Ecologist",
+  "notices": "reference state to restore toward",
+  "question": "Which earlier known-good state is this file trying to return to, and is that reference state recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/rf-microwave-engineer.md",
+  "name": "Rf Microwave Engineer",
+  "notices": "impedance mismatch at interfaces",
+  "question": "At which interface between components is the format or contract mismatched, and how much is reflected as errors?"
+ },
+ {
+  "file": "harnesses/roles-science/rna-biologist.md",
+  "name": "Rna Biologist",
+  "notices": "short-lived messages and regulated turnover",
+  "question": "Which values in this file are transient and regenerated, and does anything treat one of them as permanent?"
+ },
+ {
+  "file": "harnesses/roles-science/robotics-engineer.md",
+  "name": "Robotics Engineer",
+  "notices": "sensing, planning, and actuation loop",
+  "question": "Where in this pipeline does sensing end and action begin, and what is the measured latency between them?"
+ },
+ {
+  "file": "harnesses/roles-science/robotics-scientist.md",
+  "name": "Robotics Scientist",
+  "notices": "closed loop under uncertainty",
+  "question": "When the world differs from the model, which component notices, and how many steps pass before it corrects?"
+ },
+ {
+  "file": "harnesses/roles-science/sedimentologist.md",
+  "name": "Sedimentologist",
+  "notices": "layers deposited by successive events",
+  "question": "Can each layer of change be tied to a single dated event, or have several events been mixed into one?"
+ },
+ {
+  "file": "harnesses/roles-science/seismologist.md",
+  "name": "Seismologist",
+  "notices": "rare large events versus frequent small ones",
+  "question": "What is the relationship between size and frequency of failures recorded here, and what is the largest one seen?"
+ },
+ {
+  "file": "harnesses/roles-science/semiconductor-device-engineer.md",
+  "name": "Semiconductor Device Engineer",
+  "notices": "leakage and thresholds",
+  "question": "Which tests sit very near their pass threshold, and how much do results leak across the threshold between runs?"
+ },
+ {
+  "file": "harnesses/roles-science/semiconductor-materials-scientist.md",
+  "name": "Semiconductor Materials Scientist",
+  "notices": "defects and impurities in the base material",
+  "question": "Which upstream data inputs carry defects, and how far downstream does each defect propagate before it is caught?"
+ },
+ {
+  "file": "harnesses/roles-science/semiconductor-physicist.md",
+  "name": "Semiconductor Physicist",
+  "notices": "allowed and forbidden energy gaps",
+  "question": "Which states or values are forbidden by design in this file, and does any record sit inside a forbidden region?"
+ },
+ {
+  "file": "harnesses/roles-science/sensor-engineer.md",
+  "name": "Sensor Engineer",
+  "notices": "drift, bias, and calibration schedule",
+  "question": "When was each measuring instrument last calibrated, and does the drift since then exceed the effect being reported?"
+ },
+ {
+  "file": "harnesses/roles-science/separation-processes-engineer.md",
+  "name": "Separation Processes Engineer",
+  "notices": "purity versus recovery tradeoff",
+  "question": "Does a filter in this file gain precision only by discarding real cases, and how many cases does it discard?"
+ },
+ {
+  "file": "harnesses/roles-science/signal-processing-engineer.md",
+  "name": "Signal Processing Engineer",
+  "notices": "sampling rate and aliasing",
+  "question": "Is the sampling interval fine enough for the fastest pattern claimed, and could a slower sampling produce the same picture?"
+ },
+ {
+  "file": "harnesses/roles-science/single-cell-biologist.md",
+  "name": "Single Cell Biologist",
+  "notices": "individual variation hidden by pooling",
+  "question": "Where are results pooled across units, and how many individual units behave unlike the pooled summary?"
+ },
+ {
+  "file": "harnesses/roles-science/sleep-scientist.md",
+  "name": "Sleep Scientist",
+  "notices": "rhythm and timing of cycles",
+  "question": "Do events in this record follow a daily or weekly rhythm, and does the claimed effect disappear when the time of day is accounted for?"
+ },
+ {
+  "file": "harnesses/roles-science/soft-matter-physicist.md",
+  "name": "Soft Matter Physicist",
+  "notices": "slow flow and history-dependent response",
+  "question": "Does the result depend on how the state was reached rather than on the state itself, and is the history recorded?"
+ },
+ {
+  "file": "harnesses/roles-science/soil-ecologist.md",
+  "name": "Soil Ecologist",
+  "notices": "hidden community beneath the surface",
+  "question": "Which components operate out of sight below the interface, and which tests exercise them directly?"
+ },
+ {
+  "file": "harnesses/roles-science/soil-fertility-scientist.md",
+  "name": "Soil Fertility Scientist",
+  "notices": "the first limiting resource",
+  "question": "Which single resource is the first to run out in this plan, and what does everything else wait for?"
+ },
+ {
+  "file": "harnesses/roles-science/soil-scientist.md",
+  "name": "Soil Scientist",
+  "notices": "slow properties that constrain fast ones",
+  "question": "Which long-lived structural property in this file limits what the fast-changing parts can achieve?"
+ },
+ {
+  "file": "harnesses/roles-science/solar-physicist.md",
+  "name": "Solar Physicist",
+  "notices": "cyclic activity with sudden flares",
+  "question": "Is there a regular cycle in the activity recorded here, and how many outbursts exceed ten times the typical size?"
+ },
+ {
+  "file": "harnesses/roles-science/space-weather-scientist.md",
+  "name": "Space Weather Scientist",
+  "notices": "upstream warnings and lead time",
+  "question": "What early warning signal exists for each failure type, and how much lead time does it actually give?"
+ },
+ {
+  "file": "harnesses/roles-science/spectroscopist.md",
+  "name": "Spectroscopist",
+  "notices": "characteristic lines identifying components",
+  "question": "Which fingerprint, such as a hash or signature, identifies each component, and could two different things share one?"
+ },
+ {
+  "file": "harnesses/roles-science/spintronics-physicist.md",
+  "name": "Spintronics Physicist",
+  "notices": "a hidden second property carried along",
+  "question": "What extra attribute travels with each record besides its stated value, and does any step silently drop it?"
+ },
+ {
+  "file": "harnesses/roles-science/sports-scientist.md",
+  "name": "Sports Scientist",
+  "notices": "training load versus injury risk",
+  "question": "Is there a recorded workload per period, and do failures cluster after sudden increases in load?"
+ },
+ {
+  "file": "harnesses/roles-science/statistical-physicist.md",
+  "name": "Statistical Physicist",
+  "notices": "emergent behavior of many small parts",
+  "question": "Which system-wide pattern arises from many simple rules repeated, and is it stable if the number of parts doubles?"
+ },
+ {
+  "file": "harnesses/roles-science/statistician.md",
+  "name": "Statistician",
+  "notices": "sampling uncertainty on each estimate",
+  "question": "Does each reported number carry an interval, and how many comparisons were made to find the ones highlighted?"
+ },
+ {
+  "file": "harnesses/roles-science/stellar-astrophysicist.md",
+  "name": "Stellar Astrophysicist",
+  "notices": "lifecycle stage from observable output",
+  "question": "From its outputs alone, which stage of its life is each component in: growing, stable, or declining?"
+ },
+ {
+  "file": "harnesses/roles-science/stem-cell-biologist.md",
+  "name": "Stem Cell Biologist",
+  "notices": "potential that narrows with each step",
+  "question": "At which step does each pathway lose options, and is any irreversible commitment made without a recorded check?"
+ },
+ {
+  "file": "harnesses/roles-science/stratigrapher.md",
+  "name": "Stratigrapher",
+  "notices": "order of deposition and correlation",
+  "question": "Can entries in different files be placed in one agreed time order, and where do two sequences conflict?"
+ },
+ {
+  "file": "harnesses/roles-science/string-theorist.md",
+  "name": "String Theorist",
+  "notices": "unification with an untested consistency",
+  "question": "Which claims in this file hold together only internally, with no external test that could contradict them?"
+ },
+ {
+  "file": "harnesses/roles-science/structural-biologist.md",
+  "name": "Structural Biologist",
+  "notices": "fold and shape determining function",
+  "question": "Which parts of the structure of this module are load-bearing, and does a change to the shape alter the function?"
+ },
+ {
+  "file": "harnesses/roles-science/structural-engineer.md",
+  "name": "Structural Engineer",
+  "notices": "load path and safety factor",
+  "question": "What is the safety factor stated for each critical component, and what is the heaviest load actually applied?"
+ },
+ {
+  "file": "harnesses/roles-science/structural-geologist.md",
+  "name": "Structural Geologist",
+  "notices": "accumulated strain and fracture lines",
+  "question": "Where are the fault lines in this codebase, meaning the places where changes keep breaking along the same seam?"
+ },
+ {
+  "file": "harnesses/roles-science/superconductivity-scientist.md",
+  "name": "Superconductivity Scientist",
+  "notices": "sharp transition at a critical value",
+  "question": "At what value does behavior flip sharply in this file, and how many records lie within ten percent of it?"
+ },
+ {
+  "file": "harnesses/roles-science/supramolecular-chemist.md",
+  "name": "Supramolecular Chemist",
+  "notices": "weak bonds assembling a whole",
+  "question": "Which components are held together only by convention or naming, and what happens if one convention changes?"
+ },
+ {
+  "file": "harnesses/roles-science/surface-chemist.md",
+  "name": "Surface Chemist",
+  "notices": "what binds at the boundary",
+  "question": "Which inputs enter through the outer boundary and stick to the system, and are they cleaned before use?"
+ },
+ {
+  "file": "harnesses/roles-science/surface-engineering-specialist.md",
+  "name": "Surface Engineering Specialist",
+  "notices": "coating adhesion and wear",
+  "question": "Which thin layer of protection here sits over a weak base, and has it been tested with the layer removed?"
+ },
+ {
+  "file": "harnesses/roles-science/surface-physicist.md",
+  "name": "Surface Physicist",
+  "notices": "boundary conditions changing local behavior",
+  "question": "Does behavior at the edges of the input range differ from the middle, and is the edge ever tested?"
+ },
+ {
+  "file": "harnesses/roles-science/surgeon-scientist.md",
+  "name": "Surgeon Scientist",
+  "notices": "operative risk versus expected benefit",
+  "question": "For each invasive change proposed, what are the stated risk, the benefit, and the rollback if it goes wrong?"
+ },
+ {
+  "file": "harnesses/roles-science/surveyor-geomatics-engineer.md",
+  "name": "Surveyor Geomatics Engineer",
+  "notices": "reference frame and closure error",
+  "question": "Do all coordinates, indices, or dates share one reference frame, and does a loop of references close back to its start?"
+ },
+ {
+  "file": "harnesses/roles-science/sustainability-scientist.md",
+  "name": "Sustainability Scientist",
+  "notices": "long-term costs shifted to elsewhere",
+  "question": "Which costs of this design are paid later or by another component, and are they listed anywhere?"
+ },
+ {
+  "file": "harnesses/roles-science/synthetic-biologist.md",
+  "name": "Synthetic Biologist",
+  "notices": "standard parts and context dependence",
+  "question": "Which reusable parts here behave differently once placed in a new context, and is each reuse tested in place?"
+ },
+ {
+  "file": "harnesses/roles-science/systems-biologist.md",
+  "name": "Systems Biologist",
+  "notices": "feedback loops and network motifs",
+  "question": "Which feedback loops, positive or negative, connect the components in this file, and which have no damping?"
+ },
+ {
+  "file": "harnesses/roles-science/systems-engineer.md",
+  "name": "Systems Engineer",
+  "notices": "requirements traced to verification",
+  "question": "For each stated requirement, which test verifies it, and how many requirements have none?"
+ },
+ {
+  "file": "harnesses/roles-science/systems-neuroscientist.md",
+  "name": "Systems Neuroscientist",
+  "notices": "distributed activity across regions",
+  "question": "Which result depends on several modules acting together, and can any single module be removed while keeping it?"
+ },
+ {
+  "file": "harnesses/roles-science/taxonomist-systematist.md",
+  "name": "Taxonomist Systematist",
+  "notices": "naming consistency and synonyms",
+  "question": "Are the same things called by different names in this file, and is there a list of which names are synonyms?"
+ },
+ {
+  "file": "harnesses/roles-science/telecommunications-engineer.md",
+  "name": "Telecommunications Engineer",
+  "notices": "link budget and retransmission",
+  "question": "What is the capacity of each handoff between parts, and how often are messages repeated or lost?"
+ },
+ {
+  "file": "harnesses/roles-science/theoretical-chemist.md",
+  "name": "Theoretical Chemist",
+  "notices": "model approximations behind numbers",
+  "question": "Which simplifying assumption in the model produces each number, and has any been checked against a harder calculation?"
+ },
+ {
+  "file": "harnesses/roles-science/theoretical-computer-scientist.md",
+  "name": "Theoretical Computer Scientist",
+  "notices": "complexity class and worst case",
+  "question": "What is the worst-case cost of each routine as input grows, and does any test reach that case?"
+ },
+ {
+  "file": "harnesses/roles-science/theoretical-physicist.md",
+  "name": "Theoretical Physicist",
+  "notices": "symmetries and conservation laws",
+  "question": "Which transformation of the inputs should leave the answer unchanged, and does a test apply that transformation?"
+ },
+ {
+  "file": "harnesses/roles-science/thermodynamics-engineer.md",
+  "name": "Thermodynamics Engineer",
+  "notices": "energy accounting and irreversibility",
+  "question": "Where is effort irrecoverably lost in this process, and does total input equal useful output plus recorded losses?"
+ },
+ {
+  "file": "harnesses/roles-science/thin-film-scientist.md",
+  "name": "Thin Film Scientist",
+  "notices": "thickness uniformity and interfaces",
+  "question": "Is each layer of this pipeline of uniform quality across its range, and what happens at the seam between layers?"
+ },
+ {
+  "file": "harnesses/roles-science/tissue-engineer.md",
+  "name": "Tissue Engineer",
+  "notices": "scaffold support while new structure grows",
+  "question": "Which temporary scaffolding exists in this code, and what is the condition for removing it?"
+ },
+ {
+  "file": "harnesses/roles-science/topologist.md",
+  "name": "Topologist",
+  "notices": "properties preserved under continuous deformation",
+  "question": "Which properties of the results stay the same if the inputs are stretched or relabeled, and does a test check this?"
+ },
+ {
+  "file": "harnesses/roles-science/toxicologist.md",
+  "name": "Toxicologist",
+  "notices": "dose threshold and exposure route",
+  "question": "What is the largest amount or rate of each input before it causes harm, and by which route does it enter?"
+ },
+ {
+  "file": "harnesses/roles-science/traffic-engineer.md",
+  "name": "Traffic Engineer",
+  "notices": "queues and signal timing",
+  "question": "Where do requests queue up in this system, and how long is the longest recorded wait?"
+ },
+ {
+  "file": "harnesses/roles-science/translational-researcher.md",
+  "name": "Translational Researcher",
+  "notices": "bench result to real-world setting gap",
+  "question": "Which results come from a controlled setting, and has any been repeated in the messier setting it was meant for?"
+ },
+ {
+  "file": "harnesses/roles-science/transportation-engineer.md",
+  "name": "Transportation Engineer",
+  "notices": "demand forecast versus observed use",
+  "question": "What usage was forecast for this component, and what usage was observed afterward?"
+ },
+ {
+  "file": "harnesses/roles-science/tribologist.md",
+  "name": "Tribologist",
+  "notices": "friction and wear at contact points",
+  "question": "Which two components rub against each other most often, and how many fixes have accumulated at that contact?"
+ },
+ {
+  "file": "harnesses/roles-science/tunnel-underground-engineer.md",
+  "name": "Tunnel Underground Engineer",
+  "notices": "ground conditions unknown before excavation",
+  "question": "What was assumed about the unseen conditions before work began, and which assumptions were later found wrong?"
+ },
+ {
+  "file": "harnesses/roles-science/turbomachinery-engineer.md",
+  "name": "Turbomachinery Engineer",
+  "notices": "rotating stages and stall margin",
+  "question": "How close to its stall point does each stage run, and what is the recorded margin before it stalls?"
+ },
+ {
+  "file": "harnesses/roles-science/urban-infrastructure-planner.md",
+  "name": "Urban Infrastructure Planner",
+  "notices": "shared networks serving growth",
+  "question": "Which shared services will be used by more consumers next year, and is the capacity planned accordingly?"
+ },
+ {
+  "file": "harnesses/roles-science/vaccinologist.md",
+  "name": "Vaccinologist",
+  "notices": "prior exposure preparing a response",
+  "question": "Which past failures were converted into a guard that would now catch them, and how many have no such guard?"
+ },
+ {
+  "file": "harnesses/roles-science/vacuum-science-technology-engineer.md",
+  "name": "Vacuum Science Technology Engineer",
+  "notices": "leaks and outgassing",
+  "question": "Where could unintended inflow enter a sealed component, and what test shows the seal holds?"
+ },
+ {
+  "file": "harnesses/roles-science/veterinarian.md",
+  "name": "Veterinarian",
+  "notices": "patients who cannot report symptoms",
+  "question": "Which components cannot tell you what is wrong, and which indirect signs are checked on their behalf?"
+ },
+ {
+  "file": "harnesses/roles-science/veterinary-epidemiologist.md",
+  "name": "Veterinary Epidemiologist",
+  "notices": "herd-level spread and contacts",
+  "question": "If one item is faulty, which others share its source, and how many contacts are recorded between them?"
+ },
+ {
+  "file": "harnesses/roles-science/veterinary-microbiologist.md",
+  "name": "Veterinary Microbiologist",
+  "notices": "isolating and culturing the specific culprit",
+  "question": "For each failure, was the specific culprit reproduced in isolation, or only seen in the full system?"
+ },
+ {
+  "file": "harnesses/roles-science/vibration-dynamics-engineer.md",
+  "name": "Vibration Dynamics Engineer",
+  "notices": "resonance at natural frequencies",
+  "question": "Which loops or cycles in this system repeat at fixed periods, and could two of them line up and amplify?"
+ },
+ {
+  "file": "harnesses/roles-science/virologist.md",
+  "name": "Virologist",
+  "notices": "small copyable core that adapts quickly",
+  "question": "What small snippet is copied into many places in this repository, and have the copies drifted apart?"
+ },
+ {
+  "file": "harnesses/roles-science/viticulturist-enologist.md",
+  "name": "Viticulturist Enologist",
+  "notices": "vintage variation and timing of harvest",
+  "question": "Does the outcome vary by year or batch, and was the decision to finalize taken at a recorded point?"
+ },
+ {
+  "file": "harnesses/roles-science/vlsi-chip-design-engineer.md",
+  "name": "Vlsi Chip Design Engineer",
+  "notices": "timing closure and verification coverage",
+  "question": "What fraction of the design is exercised by tests, and which paths are slowest from input to output?"
+ },
+ {
+  "file": "harnesses/roles-science/volcanologist.md",
+  "name": "Volcanologist",
+  "notices": "quiet periods preceding sudden eruption",
+  "question": "What precursor signs appeared before the largest past failure, and are the same signs visible now?"
+ },
+ {
+  "file": "harnesses/roles-science/water-resources-engineer.md",
+  "name": "Water Resources Engineer",
+  "notices": "storage, inflow, and peak flow",
+  "question": "What is the maximum inflow rate recorded, and does the buffer hold that peak without overflowing?"
+ },
+ {
+  "file": "harnesses/roles-science/water-resources-scientist.md",
+  "name": "Water Resources Scientist",
+  "notices": "shared supply drawn by many users",
+  "question": "Which shared resource do several consumers draw on, and is the total claimed larger than the supply?"
+ },
+ {
+  "file": "harnesses/roles-science/weed-scientist.md",
+  "name": "Weed Scientist",
+  "notices": "resistant survivors of repeated control",
+  "question": "Which problem keeps returning after being removed, and does repeated use of the same fix select for stronger versions?"
+ },
+ {
+  "file": "harnesses/roles-science/welding-joining-engineer.md",
+  "name": "Welding Joining Engineer",
+  "notices": "joint integrity at the heat-affected zone",
+  "question": "Which joins between modules are patched rather than designed, and has the area around each join been retested?"
+ },
+ {
+  "file": "harnesses/roles-science/wetland-scientist.md",
+  "name": "Wetland Scientist",
+  "notices": "boundaries between wet and dry",
+  "question": "Where is the line between in-scope and out-of-scope for this file, and which items sit on the line?"
+ },
+ {
+  "file": "harnesses/roles-science/wildlife-biologist.md",
+  "name": "Wildlife Biologist",
+  "notices": "detection probability and mark-recapture",
+  "question": "How many things exist that were never observed, estimated by how often known ones were seen twice?"
+ },
+ {
+  "file": "harnesses/roles-science/wind-engineering-specialist.md",
+  "name": "Wind Engineering Specialist",
+  "notices": "gust loads from rare strong events",
+  "question": "What is the strongest external shock this system has been tested against, and what is the strongest it has seen?"
+ },
+ {
+  "file": "harnesses/roles-science/x-ray-synchrotron-scientist.md",
+  "name": "X Ray Synchrotron Scientist",
+  "notices": "beam time scarcity and sample damage",
+  "question": "Which expensive resource is rationed here, and does repeated measurement damage the thing being measured?"
+ },
+ {
+  "file": "harnesses/roles-science/zoologist.md",
+  "name": "Zoologist",
+  "notices": "comparative traits across related forms",
+  "question": "Which similar modules share an ancestor but differ in traits, and are the differences adaptations or accidents?"
+ }
+]

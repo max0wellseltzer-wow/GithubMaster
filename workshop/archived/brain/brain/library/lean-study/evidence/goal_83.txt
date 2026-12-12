@@ -1,0 +1,55 @@
+goal 83 reply value (rule-based, rough; window 2026-10-18..2026-11-01; main sessions; words per final reply)
+ACT      n   440  median words    236  mean    261
+CORRECT  n    37  median words    194  mean    221
+SUBJECT  n   109  median words    125  mean    159
+END      n   736  median words     56  mean    123
+scored (followed by typed message) 586: ACT 75%, CORRECT 6%, SUBJECT 19%
+list-price cost of the final-reply requests only: CORRECT $2.7, ACT $43.2, SUBJECT $9.7
+
+SAMPLE of 15 scored replies (rule class, then reply tail and Max's next message, for hand check):
+[0] rule=SUBJECT hand=ACT a469a6da
+    REPLY(150w) ...l raise them with you, because 17 of the `experiments/` files will conflict with another session's commit (`99afead`) on the next pull. If none of the sessions claims them, it's your call whether to keep or discard them.
+    NEXT: it is literally all project code if you need it or its helpful for it to be that way
+[1] rule=ACT hand=ACT beadd1d3
+    REPLY(391w) ...check, done when the PC is free. 3. **Leave it as is:** another 16-hour run that most likely records nothing.  I recommend 1 tonight and 2 when the other instances are done. I haven't changed anything; which do you want?
+    NEXT: Fix it first, improve it, enhance it, what ever we need to get stock prices
+[2] rule=ACT hand=CORRECT cd78402b
+    REPLY(726w) ...ed for public price data; whether North Carolina residents can use it is still unread. - FMP and the NewsAPI free plan are not allowed.  Still open from you: what time of day you'll paste in things you've copied by hand.
+    NEXT: no I will manually aprove the uses of trading view do not worry about it one bit
+[3] rule=ACT hand=ACT 22b0013f
+    REPLY(126w) ...:** almost nothing. A branch is just a name pointing at a commit, so it takes no space.  My recommendation is to leave them. I haven't deleted anything beyond the branches you approved, and I'm not taking any action now.
+    NEXT: cool anything else?
+[4] rule=CORRECT hand=CORRECT 8b63673c
+    REPLY(141w) ...arked CLOSED or DONE. The two the check skipped may really be finished, with their status line never updated. I haven't read inside them to find out.  Do you want me to resume from f1a8053c, or check the other two first?
+    NEXT: Make the handoff button work HOW I TOLD YOU TO MAKE IT WORK
+[5] rule=ACT hand=SUBJECT 29d4322f
+    REPLY(84w) ...lgorithmic trading.  The first harvest is still running. When it finishes, I'll run it again to pick up the new subjects; only those get fetched, because the rest are cached. After that I'll commit and report the counts.
+    NEXT: Ok you are also mining for the media, tools, and info you are utterly fascinated and impressed by. If you have no such things then you can do deep research to make sure you really do not have fascinations
+[6] rule=ACT hand=ACT 0f77bdf2
+    REPLY(512w) ...sseum chat. That's my inference, not proven, but its transcript is saved, so nothing is lost. If you need that chat back, type `/resume` and pick it. Until I fix this, keep the asking tab showing when you run `/handoff`.
+    NEXT: I opened the 3 tabs. forget 4-5 ignore these. rule changes are approved for number 6. 7 non relevent, 8. yes stop any stray anythings
+[7] rule=ACT hand=ACT 246047f5
+    REPLY(215w) ... didn't stick, I'll fall back to the largest value that works.  If you'd like, I can set up a monthly job that compresses transcripts older than 60 days into a zip in the same folder, so disk space never forces a choice.
+    NEXT: set up the monthly compression job and also lets just set the one number to about 285000
+[8] rule=ACT hand=ACT b0f113f4
+    REPLY(612w) ...cratch clones  Meaning: the seven cloned repos in the session scratchpad. You do: nothing. When: DONE, removed after the reports were copied to C:\Autotrade\maestro_harvest_2026-10-23\.  Reply now: "build, try, cost-tag"
+    NEXT: "build, try, cost-tag""build, try, cost-tag"  <pasted_content id="892e">  hub repos I have shared with you over the various instances to be reverse engineered and analysed for real improvments or attributes we could actu
+[9] rule=ACT hand=SUBJECT beadd1d3
+    REPLY(562w) ...ontact. May your email be used?  Still open on the `ask` spine: a date-shuffled comparison for History (for clustered events), the stats panel, crypto, alerts, and the web page. Say if you want me to keep going on those.
+    NEXT: keep everything you said to me in mind   <pasted_content id="aaa5"> The push landed: `97f4a22..a39be9e`. The secret scan never ran, though. Your `staged_scan.py` lines errored on the glued text, then the push ran anyway.
+[10] rule=ACT hand=ACT 8d9e746c
+    REPLY(86w) ... would have been a good pick. If none fit, you can type the right skill's name after `other:`. Save with Ctrl+S.  You don't need to do all 60. Tell me "labels done" when you're finished, even if that's only part of them.
+    NEXT: my bad
+[11] rule=ACT hand=ACT beadd1d3
+    REPLY(564w) ...ithout the skill) are still going. When they finish I'll grade them, improve the skill, add a copy to C:\Autotrade, and then do the larger Maestro expansion you described (motivation, context control, the feedback loop).
+    NEXT: once SKILL Maestro is complete and well tested use it to touch up our plan before we fully step into executing it. Use it to see if anything else can be used to improve it. Find any and all improvments /SKILLS Maestro ca
+[12] rule=ACT hand=ACT e168ba4e
+    REPLY(259w) ...e `PS C:\...>` line after step 5, close that tab with the **X** on the tab and open a new one with **Ctrl + Shift + T**.  If you get stuck, tell me the step number and what you see in that window (or paste a screenshot).
+    NEXT: okay yea the claude box why is it not letting me type in the claude box?
+[13] rule=ACT hand=CORRECT 0219dacf
+    REPLY(308w) ...habit: Opus by default, `/clear` between jobs, Sonnet for reading jobs, sessions closed when done. The handoff button started about a minute ago, so this session may clear any moment; the note it carries has all of this.
+    NEXT: what! cancel the handoff!
+[14] rule=ACT hand=ACT 946c83a1
+    REPLY(361w) ...did you use claude.ai or the cloud on 10-29 and 10-30? - **Item 38:** the stray process line. - **Item 39:** which main model to use after the benchmark. - **Section D:** the batch of rule changes in the open-tasks file.
+    NEXT: continue until literally all of it is done. remember our goals? see if you can add adjacent and parrellel goals to our task que that I didn't even know I wanted. Remember our overall goal is to use tokens more efficently
+rule error rate on sample: 5/15

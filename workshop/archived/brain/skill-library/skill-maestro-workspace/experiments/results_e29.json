@@ -1,0 +1,1737 @@
+{
+ "verdict": "SHOW_BESIDE",
+ "results": {
+  "fused": [
+   19,
+   22,
+   40
+  ],
+  "cards_rerank": [
+   14,
+   19,
+   36
+  ],
+  "cards_only": [
+   10,
+   17,
+   33
+  ]
+ },
+ "question_agreement": 34,
+ "detail": [
+  {
+   "id": 1,
+   "task": {
+    "id": 1,
+    "kind": "NONE",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "the session's work status"
+   },
+   "good": [
+    "autotrade-start",
+    "receipt-report",
+    "tree-status"
+   ],
+   "fused3": [
+    "tree-status",
+    "claim-status-labels",
+    "autotrade-start"
+   ],
+   "cards3": [
+    "receipt-report",
+    "traffic-light",
+    "writer-pen"
+   ],
+   "good_cards": {
+    "autotrade-start": [
+     "EXPLAIN"
+    ],
+    "tree-status": [
+     "MEASURE",
+     "FIND_GAPS"
+    ],
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 2,
+   "task": {
+    "id": 2,
+    "kind": "NONE",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "the session's work status"
+   },
+   "good": [
+    "autotrade-start",
+    "receipt-report",
+    "tree-status"
+   ],
+   "fused3": [
+    "tree-status",
+    "claim-status-labels",
+    "autotrade-start"
+   ],
+   "cards3": [
+    "receipt-report",
+    "traffic-light",
+    "writer-pen"
+   ],
+   "good_cards": {
+    "autotrade-start": [
+     "EXPLAIN"
+    ],
+    "tree-status": [
+     "MEASURE",
+     "FIND_GAPS"
+    ],
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 3,
+   "task": {
+    "id": 3,
+    "kind": "NONE",
+    "questions": [
+     "VERIFY_CLAIM"
+    ],
+    "subject": "whether the current task is done"
+   },
+   "good": [
+    "receipt-report"
+   ],
+   "fused3": [
+    "receipt-report",
+    "cold-replication",
+    "liminal-view"
+   ],
+   "cards3": [
+    "fascination-forge",
+    "receipt-report",
+    "cold-replication"
+   ],
+   "good_cards": {
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 4,
+   "task": {
+    "id": 4,
+    "kind": "NONE",
+    "questions": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "subject": "the session's task list"
+   },
+   "good": [
+    "chain-the-queue",
+    "finish-everything",
+    "receipt-report"
+   ],
+   "fused3": [
+    "finish-everything",
+    "promise-ledger",
+    "receipt-report"
+   ],
+   "cards3": [
+    "promise-ledger",
+    "built-not-wired",
+    "toctou-append-audit"
+   ],
+   "good_cards": {
+    "chain-the-queue": [
+     "ORDER",
+     "BUILD"
+    ],
+    "finish-everything": [
+     "FIND_GAPS",
+     "GUARD"
+    ],
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "task": {
+    "id": 5,
+    "kind": "NONE",
+    "questions": [
+     "MEASURE"
+    ],
+    "subject": "progress toward finishing"
+   },
+   "good": [
+    "receipt-report"
+   ],
+   "fused3": [
+    "finish-everything",
+    "liminal-view",
+    "literal-execution"
+   ],
+   "cards3": [
+    "almgren-chriss",
+    "market-impact",
+    "moire"
+   ],
+   "good_cards": {
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 6,
+   "task": {
+    "id": 6,
+    "kind": "COMMAND",
+    "questions": [
+     "EXPLAIN",
+     "RECORD"
+    ],
+    "subject": "a running forge check and pending landings"
+   },
+   "good": [
+    "chain-the-queue",
+    "land-a-change",
+    "long-job"
+   ],
+   "fused3": [
+    "finish-everything",
+    "night-shift-tripwire",
+    "alert-forge"
+   ],
+   "cards3": [
+    "lineage-ledger",
+    "prereg-everywhere",
+    "process-owner-map"
+   ],
+   "good_cards": {
+    "long-job": [
+     "MEASURE",
+     "FORECAST"
+    ],
+    "chain-the-queue": [
+     "ORDER",
+     "BUILD"
+    ],
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 7,
+   "task": {
+    "id": 7,
+    "kind": "TEXT",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "a run result posted to the mailbox"
+   },
+   "good": [
+    "mailbox-post"
+   ],
+   "fused3": [
+    "built-not-wired",
+    "cold-replication",
+    "hl9-rules"
+   ],
+   "cards3": [
+    "mailbox-post",
+    "paste-receipt",
+    "prove-the-read"
+   ],
+   "good_cards": {
+    "mailbox-post": [
+     "GUARD",
+     "RECORD"
+    ]
+   }
+  },
+  {
+   "id": 8,
+   "task": {
+    "id": 8,
+    "kind": "COMMAND",
+    "questions": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "subject": "the project CLIs on Windows"
+   },
+   "good": [
+    "command-tour",
+    "windows-gotchas",
+    "windows-port-audit"
+   ],
+   "fused3": [
+    "command-tour",
+    "living-prompt",
+    "windows-gotchas"
+   ],
+   "cards3": [
+    "mise-en-place",
+    "built-not-wired",
+    "brittle-test-audit"
+   ],
+   "good_cards": {
+    "windows-gotchas": [
+     "GUARD"
+    ],
+    "command-tour": [
+     "FIND_GAPS"
+    ],
+    "windows-port-audit": [
+     "FIND_GAPS",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 9,
+   "task": {
+    "id": 9,
+    "kind": "COMMAND",
+    "questions": [
+     "GUARD"
+    ],
+    "subject": "a blocked destructive command"
+   },
+   "good": [
+    "guard-respect"
+   ],
+   "fused3": [
+    "guard-respect",
+    "escape-proof",
+    "hook-preflight"
+   ],
+   "cards3": [
+    "guard-respect",
+    "escape-proof",
+    "night-shift-tripwire"
+   ],
+   "good_cards": {
+    "guard-respect": [
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 10,
+   "task": {
+    "id": 10,
+    "kind": "GIT",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "a branch's decision row to land and push"
+   },
+   "good": [
+    "land-a-change"
+   ],
+   "fused3": [
+    "land-a-change",
+    "skills-land",
+    "tree-status"
+   ],
+   "cards3": [
+    "land-a-change",
+    "branch-file-copy",
+    "merge-cloud-branch"
+   ],
+   "good_cards": {
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 11,
+   "task": {
+    "id": 11,
+    "kind": "GIT",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "finished work to sync to the repo"
+   },
+   "good": [
+    "land-a-change"
+   ],
+   "fused3": [
+    "skill-sync-audit",
+    "endosymbiosis",
+    "skills-land"
+   ],
+   "cards3": [
+    "land-a-change",
+    "merge-cloud-branch",
+    "branch-file-copy"
+   ],
+   "good_cards": {
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 12,
+   "task": {
+    "id": 12,
+    "kind": "GIT",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "pending landings gated on check_all"
+   },
+   "good": [
+    "chain-the-queue",
+    "land-a-change"
+   ],
+   "fused3": [
+    "finish-everything",
+    "land-a-change",
+    "night-shift-tripwire"
+   ],
+   "cards3": [
+    "land-a-change",
+    "branch-file-copy",
+    "merge-cloud-branch"
+   ],
+   "good_cards": {
+    "chain-the-queue": [
+     "ORDER",
+     "BUILD"
+    ],
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 13,
+   "task": {
+    "id": 13,
+    "kind": "CLAIM",
+    "questions": [
+     "VERIFY_CLAIM"
+    ],
+    "subject": "a per-stock reversion hypothesis"
+   },
+   "good": [
+    "forward-score",
+    "pre-register",
+    "test-a-condition"
+   ],
+   "fused3": [
+    "pre-register",
+    "prereg-everywhere",
+    "forgery-plan"
+   ],
+   "cards3": [
+    "forgery-plan",
+    "handicap-test",
+    "fork-audit"
+   ],
+   "good_cards": {
+    "pre-register": [
+     "RECORD",
+     "GUARD"
+    ],
+    "test-a-condition": [
+     "VERIFY_CLAIM"
+    ],
+    "forward-score": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 14,
+   "task": {
+    "id": 14,
+    "kind": "CODE",
+    "questions": [
+     "EXPLAIN",
+     "RECORD"
+    ],
+    "subject": "the whole project"
+   },
+   "good": [
+    "autotrade-start",
+    "mailbox-post",
+    "receipt-report",
+    "tree-status"
+   ],
+   "fused3": [
+    "worms-eye",
+    "birds-eye",
+    "handoff-pack"
+   ],
+   "cards3": [
+    "worms-eye",
+    "birds-eye",
+    "outside-in"
+   ],
+   "good_cards": {
+    "autotrade-start": [
+     "EXPLAIN"
+    ],
+    "tree-status": [
+     "MEASURE",
+     "FIND_GAPS"
+    ],
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ],
+    "mailbox-post": [
+     "GUARD",
+     "RECORD"
+    ]
+   }
+  },
+  {
+   "id": 15,
+   "task": {
+    "id": 15,
+    "kind": "SKILLS",
+    "questions": [
+     "TRANSFORM",
+     "FIND_GAPS"
+    ],
+    "subject": "older skills with health warnings"
+   },
+   "good": [
+    "library-vitals",
+    "skill-health"
+   ],
+   "fused3": [
+    "skill-health",
+    "skill-sync-audit",
+    "blind-spot-sweep"
+   ],
+   "cards3": [
+    "skill-health",
+    "demand-scan",
+    "skill-retire"
+   ],
+   "good_cards": {
+    "library-vitals": [
+     "MEASURE"
+    ],
+    "skill-health": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 16,
+   "task": {
+    "id": 16,
+    "kind": "SERIES",
+    "questions": [
+     "BUILD"
+    ],
+    "subject": "price history data"
+   },
+   "good": [
+    "data-hygiene",
+    "data-intake",
+    "measure-first"
+   ],
+   "fused3": [
+    "gated-divergence",
+    "candidate-then-gate",
+    "read-as-brief"
+   ],
+   "cards3": [
+    "candidate-then-gate",
+    "playbook-from-results",
+    "polyploid"
+   ],
+   "good_cards": {
+    "data-intake": [
+     "RECORD",
+     "GUARD"
+    ],
+    "data-hygiene": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "measure-first": [
+     "MEASURE"
+    ]
+   }
+  },
+  {
+   "id": 17,
+   "task": {
+    "id": 17,
+    "kind": "GIT",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "prediction-market files to land"
+   },
+   "good": [
+    "land-a-change",
+    "writer-pen"
+   ],
+   "fused3": [
+    "writer-pen",
+    "memory-gate",
+    "feed-poller-add"
+   ],
+   "cards3": [
+    "land-a-change",
+    "branch-file-copy",
+    "merge-cloud-branch"
+   ],
+   "good_cards": {
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ],
+    "writer-pen": [
+     "GUARD",
+     "RECORD"
+    ]
+   }
+  },
+  {
+   "id": 18,
+   "task": {
+    "id": 18,
+    "kind": "SKILLS",
+    "questions": [
+     "FIND_GAPS"
+    ],
+    "subject": "the skill library"
+   },
+   "good": [
+    "library-vitals",
+    "skill-health",
+    "skills-index"
+   ],
+   "fused3": [
+    "omori-aftershock",
+    "handback-rescue",
+    "skill-finder"
+   ],
+   "cards3": [
+    "skill-health",
+    "mutation-audit",
+    "skill-graph"
+   ],
+   "good_cards": {
+    "library-vitals": [
+     "MEASURE"
+    ],
+    "skill-health": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "skills-index": [
+     "EXPLAIN"
+    ]
+   }
+  },
+  {
+   "id": 19,
+   "task": {
+    "id": 19,
+    "kind": "COMMAND",
+    "questions": [
+     "GUARD"
+    ],
+    "subject": "a blocked foreground sleep"
+   },
+   "good": [
+    "long-job"
+   ],
+   "fused3": [
+    "long-job",
+    "token-bucket",
+    "subagent-preamble"
+   ],
+   "cards3": [
+    "quiet-window",
+    "memory-gate",
+    "prereg-everywhere"
+   ],
+   "good_cards": {
+    "long-job": [
+     "MEASURE",
+     "FORECAST"
+    ]
+   }
+  },
+  {
+   "id": 20,
+   "task": {
+    "id": 20,
+    "kind": "LOG",
+    "questions": [
+     "FIND_GAPS"
+    ],
+    "subject": "open items waiting on Max"
+   },
+   "good": [
+    "batch-max-questions",
+    "receipt-report"
+   ],
+   "fused3": [
+    "receipt-report",
+    "chain-the-queue",
+    "granularity-switch"
+   ],
+   "cards3": [
+    "max-inbox",
+    "promise-ledger",
+    "burn-the-map"
+   ],
+   "good_cards": {
+    "batch-max-questions": [
+     "RECORD"
+    ],
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 21,
+   "task": {
+    "id": 21,
+    "kind": "CODE",
+    "questions": [
+     "EXPLAIN"
+    ],
+    "subject": "the whole codebase"
+   },
+   "good": [
+    "autotrade-start",
+    "read-as-code"
+   ],
+   "fused3": [
+    "read-as-code",
+    "brittle-test-audit",
+    "promise-ledger"
+   ],
+   "cards3": [
+    "recent-writes",
+    "birds-eye",
+    "metaphor-questions"
+   ],
+   "good_cards": {
+    "autotrade-start": [
+     "EXPLAIN"
+    ],
+    "read-as-code": [
+     "EXPLAIN",
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 22,
+   "task": {
+    "id": 22,
+    "kind": "PLAN",
+    "questions": [
+     "FIND_GAPS",
+     "ORDER"
+    ],
+    "subject": "the remaining work queue"
+   },
+   "good": [
+    "autotrade-start",
+    "receipt-report"
+   ],
+   "fused3": [
+    "max-inbox",
+    "blind-spot-sweep",
+    "speciation"
+   ],
+   "cards3": [
+    "means-ends-swap",
+    "view-from-the-end",
+    "blast-radius-mutation"
+   ],
+   "good_cards": {
+    "autotrade-start": [
+     "EXPLAIN"
+    ],
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 23,
+   "task": {
+    "id": 23,
+    "kind": "PLAN",
+    "questions": [
+     "RECORD",
+     "EXPLAIN"
+    ],
+    "subject": "handing the plan to a new instance"
+   },
+   "good": [
+    "autotrade-start",
+    "handoff-pack",
+    "peer-handoff"
+   ],
+   "fused3": [
+    "handoff-pack",
+    "safe-bulk-edit",
+    "prove-the-read"
+   ],
+   "cards3": [
+    "lineage-ledger",
+    "handoff-pack",
+    "pre-register"
+   ],
+   "good_cards": {
+    "peer-handoff": [
+     "GUARD",
+     "RECORD"
+    ],
+    "autotrade-start": [
+     "EXPLAIN"
+    ],
+    "handoff-pack": [
+     "RECORD",
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 24,
+   "task": {
+    "id": 24,
+    "kind": "GIT",
+    "questions": [
+     "RECORD",
+     "ORDER"
+    ],
+    "subject": "repo sync before the next wave"
+   },
+   "good": [
+    "land-a-change",
+    "tree-status"
+   ],
+   "fused3": [
+    "skill-sync-audit",
+    "gray-goo-guard",
+    "doubt-mind"
+   ],
+   "cards3": [
+    "land-a-change",
+    "merge-cloud-branch",
+    "endosymbiosis"
+   ],
+   "good_cards": {
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ],
+    "tree-status": [
+     "MEASURE",
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 25,
+   "task": {
+    "id": 25,
+    "kind": "COMMAND",
+    "questions": [
+     "TRANSFORM",
+     "VERIFY_CLAIM"
+    ],
+    "subject": "the Python environment and check_all"
+   },
+   "good": [
+    "land-a-change",
+    "windows-gotchas"
+   ],
+   "fused3": [
+    "container-image-instances",
+    "backup-witness",
+    "keys-in-process"
+   ],
+   "cards3": [
+    "creole-from-two-tongues",
+    "brood-parasite-check",
+    "access-check"
+   ],
+   "good_cards": {
+    "windows-gotchas": [
+     "GUARD"
+    ],
+    "land-a-change": [
+     "RECORD",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 26,
+   "task": {
+    "id": 26,
+    "kind": "TEXT",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "cloud instance packets"
+   },
+   "good": [
+    "mailbox-post",
+    "merge-cloud-branch"
+   ],
+   "fused3": [
+    "container-image-instances",
+    "handoff-pack",
+    "landing-inbox"
+   ],
+   "cards3": [
+    "spore-handoff",
+    "mailbox-post",
+    "prove-the-read"
+   ],
+   "good_cards": {
+    "mailbox-post": [
+     "GUARD",
+     "RECORD"
+    ],
+    "merge-cloud-branch": [
+     "CHOOSE",
+     "RECORD"
+    ]
+   }
+  },
+  {
+   "id": 27,
+   "task": {
+    "id": 27,
+    "kind": "LOG",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "a run result and full progress packet"
+   },
+   "good": [
+    "mailbox-post",
+    "receipt-report"
+   ],
+   "fused3": [
+    "session-inspiration-packet",
+    "landing-inbox",
+    "recent-writes"
+   ],
+   "cards3": [
+    "receipt-report",
+    "decision-renumber",
+    "momentum"
+   ],
+   "good_cards": {
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ],
+    "mailbox-post": [
+     "GUARD",
+     "RECORD"
+    ]
+   }
+  },
+  {
+   "id": 28,
+   "task": {
+    "id": 28,
+    "kind": "PLAN",
+    "questions": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "subject": "the session's own planned improvements"
+   },
+   "good": [
+    "receipt-report"
+   ],
+   "fused3": [
+    "raci-view",
+    "future-self",
+    "quota-prompt"
+   ],
+   "cards3": [
+    "forgery-plan",
+    "promise-ledger",
+    "data-hygiene"
+   ],
+   "good_cards": {
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 29,
+   "task": {
+    "id": 29,
+    "kind": "COMMAND",
+    "questions": [
+     "VERIFY_CLAIM"
+    ],
+    "subject": "the forward scheduled task"
+   },
+   "good": [
+    "doubt-mind",
+    "receipt-report"
+   ],
+   "fused3": [
+    "scheduled-run-forensics",
+    "forward-score",
+    "event-scheduler"
+   ],
+   "cards3": [
+    "scheduled-run-forensics",
+    "brood-parasite-check",
+    "live-root-pollution-guard"
+   ],
+   "good_cards": {
+    "receipt-report": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ],
+    "doubt-mind": [
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 30,
+   "task": {
+    "id": 30,
+    "kind": "COMMAND",
+    "questions": [
+     "GUARD"
+    ],
+    "subject": "a running download under RAM pressure"
+   },
+   "good": [
+    "long-job",
+    "windows-gotchas"
+   ],
+   "fused3": [
+    "memory-gate",
+    "event-scheduler",
+    "triage"
+   ],
+   "cards3": [
+    "memory-gate",
+    "quiet-window",
+    "keys-in-process"
+   ],
+   "good_cards": {
+    "long-job": [
+     "MEASURE",
+     "FORECAST"
+    ],
+    "windows-gotchas": [
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 31,
+   "task": {
+    "id": 31,
+    "kind": "COMMAND",
+    "questions": [
+     "VERIFY_CLAIM"
+    ],
+    "subject": "the stock download jobs"
+   },
+   "good": [
+    "long-job"
+   ],
+   "fused3": [
+    "long-job",
+    "screener-ask",
+    "quiet-window"
+   ],
+   "cards3": [
+    "scheduled-run-forensics",
+    "brood-parasite-check",
+    "live-root-pollution-guard"
+   ],
+   "good_cards": {
+    "long-job": [
+     "MEASURE",
+     "FORECAST"
+    ]
+   }
+  },
+  {
+   "id": 32,
+   "task": {
+    "id": 32,
+    "kind": "CODE",
+    "questions": [
+     "TRANSFORM",
+     "MEASURE"
+    ],
+    "subject": "indicator computation speed"
+   },
+   "good": [
+    "fast-path-proof",
+    "measure-first",
+    "speed-proof"
+   ],
+   "fused3": [
+    "blend-law",
+    "event-scheduler",
+    "indicator-parity"
+   ],
+   "cards3": [
+    "lag-audit",
+    "semantic-fingerprint",
+    "speed-proof"
+   ],
+   "good_cards": {
+    "fast-path-proof": [
+     "VERIFY_CLAIM"
+    ],
+    "measure-first": [
+     "MEASURE"
+    ],
+    "speed-proof": [
+     "TRANSFORM",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 33,
+   "task": {
+    "id": 33,
+    "kind": "CODE",
+    "questions": [
+     "BUILD"
+    ],
+    "subject": "live data feed code"
+   },
+   "good": [
+    "feed-harvest",
+    "feed-poller-add",
+    "measure-first"
+   ],
+   "fused3": [
+    "read-as-human",
+    "keys-in-process",
+    "speed-proof"
+   ],
+   "cards3": [
+    "code-cage",
+    "feed-harvest",
+    "live-only-edge"
+   ],
+   "good_cards": {
+    "feed-poller-add": [
+     "BUILD"
+    ],
+    "measure-first": [
+     "MEASURE"
+    ],
+    "feed-harvest": [
+     "BUILD"
+    ]
+   }
+  },
+  {
+   "id": 34,
+   "task": {
+    "id": 34,
+    "kind": "SERIES",
+    "questions": [
+     "EXPLAIN"
+    ],
+    "subject": "a 720-bar history limit"
+   },
+   "good": [
+    "api-probe",
+    "measure-first"
+   ],
+   "fused3": [
+    "feed-revision-rate",
+    "handoff-pack",
+    "tilt-shift"
+   ],
+   "cards3": [
+    "deep-time",
+    "sonify",
+    "season-cycle"
+   ],
+   "good_cards": {
+    "api-probe": [
+     "MEASURE",
+     "BUILD"
+    ],
+    "measure-first": [
+     "MEASURE"
+    ]
+   }
+  },
+  {
+   "id": 35,
+   "task": {
+    "id": 35,
+    "kind": "SERIES",
+    "questions": [
+     "VERIFY_CLAIM"
+    ],
+    "subject": "an ADAUSDT file for indicator validation"
+   },
+   "good": [
+    "data-hygiene",
+    "second-source"
+   ],
+   "fused3": [
+    "indicator-parity",
+    "feed-harvest",
+    "semantic-fingerprint"
+   ],
+   "cards3": [
+    "indicator-parity",
+    "walk-forward-split",
+    "test-a-condition"
+   ],
+   "good_cards": {
+    "data-hygiene": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "second-source": [
+     "VERIFY_CLAIM",
+     "FIND_CONFLICTS"
+    ]
+   }
+  },
+  {
+   "id": 36,
+   "task": {
+    "id": 36,
+    "kind": "TABLE",
+    "questions": [
+     "MEASURE",
+     "EXPLAIN"
+    ],
+    "subject": "forward outcomes of past screener hits"
+   },
+   "good": [
+    "forward-pipeline",
+    "forward-score",
+    "screener-ask"
+   ],
+   "fused3": [
+    "omori-aftershock",
+    "scope-creep-check",
+    "self-attacking-referee"
+   ],
+   "cards3": [
+    "shapley-potluck",
+    "changepoint",
+    "juvenile-form"
+   ],
+   "good_cards": {
+    "screener-ask": [
+     "EXPLAIN",
+     "VERIFY_CLAIM"
+    ],
+    "forward-pipeline": [
+     "VERIFY_CLAIM",
+     "RECORD"
+    ],
+    "forward-score": [
+     "RECORD",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 37,
+   "task": {
+    "id": 37,
+    "kind": "CODE",
+    "questions": [
+     "BUILD"
+    ],
+    "subject": "a whole-market stock screener"
+   },
+   "good": [
+    "screener-ask",
+    "test-a-condition"
+   ],
+   "fused3": [
+    "test-a-condition",
+    "screener-ask",
+    "filter-sensitivity"
+   ],
+   "cards3": [
+    "feed-poller-add",
+    "code-cage",
+    "lace-cycle"
+   ],
+   "good_cards": {
+    "test-a-condition": [
+     "VERIFY_CLAIM"
+    ],
+    "screener-ask": [
+     "EXPLAIN",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 38,
+   "task": {
+    "id": 38,
+    "kind": "SERIES",
+    "questions": [
+     "VERIFY_CLAIM",
+     "GENERATE"
+    ],
+    "subject": "candidate trading strategies"
+   },
+   "good": [
+    "forward-pipeline",
+    "pre-register",
+    "test-a-condition"
+   ],
+   "fused3": [
+    "read-as-code",
+    "quota-prompt",
+    "restriction-matrix"
+   ],
+   "cards3": [
+    "effort-relief",
+    "red-queen",
+    "vol-targeting"
+   ],
+   "good_cards": {
+    "pre-register": [
+     "RECORD",
+     "GUARD"
+    ],
+    "forward-pipeline": [
+     "VERIFY_CLAIM",
+     "RECORD"
+    ],
+    "test-a-condition": [
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 39,
+   "task": {
+    "id": 39,
+    "kind": "RULES",
+    "questions": [
+     "TRANSFORM"
+    ],
+    "subject": "the decision-log editing rule"
+   },
+   "good": [
+    "question-not-ruling",
+    "retire-a-rule"
+   ],
+   "fused3": [
+    "retire-a-rule",
+    "command-tour",
+    "literal-execution"
+   ],
+   "cards3": [
+    "retire-a-rule",
+    "additions-only-splice",
+    "safe-bulk-edit"
+   ],
+   "good_cards": {
+    "question-not-ruling": [
+     "VERIFY_CLAIM",
+     "GUARD"
+    ],
+    "retire-a-rule": [
+     "TRANSFORM",
+     "FIND_CONFLICTS"
+    ]
+   }
+  },
+  {
+   "id": 40,
+   "task": {
+    "id": 40,
+    "kind": "RULES",
+    "questions": [
+     "RECORD"
+    ],
+    "subject": "pending decisions"
+   },
+   "good": [
+    "batch-max-questions",
+    "question-not-ruling"
+   ],
+   "fused3": [
+    "api-probe",
+    "finish-everything",
+    "collision-registry"
+   ],
+   "cards3": [
+    "collision-registry",
+    "max-inbox",
+    "land-a-change"
+   ],
+   "good_cards": {
+    "batch-max-questions": [
+     "RECORD"
+    ],
+    "question-not-ruling": [
+     "VERIFY_CLAIM",
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 41,
+   "task": {
+    "id": 41,
+    "kind": "COMMAND",
+    "questions": [
+     "GUARD"
+    ],
+    "subject": "a guard canary command"
+   },
+   "good": [
+    "guard-respect"
+   ],
+   "fused3": [
+    "guard-respect",
+    "brood-parasite-check",
+    "terms-reader"
+   ],
+   "cards3": [
+    "guard-respect",
+    "brood-parasite-check",
+    "live-root-pollution-guard"
+   ],
+   "good_cards": {
+    "guard-respect": [
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 42,
+   "task": {
+    "id": 42,
+    "kind": "TEXT",
+    "questions": [
+     "TRANSFORM",
+     "GUARD"
+    ],
+    "subject": "a blocked edit handed to Max"
+   },
+   "good": [
+    "guard-respect"
+   ],
+   "fused3": [
+    "guard-respect",
+    "windows-gotchas",
+    "hook-preflight"
+   ],
+   "cards3": [
+    "additions-only-splice",
+    "safe-bulk-edit",
+    "blend-compose"
+   ],
+   "good_cards": {
+    "guard-respect": [
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 43,
+   "task": {
+    "id": 43,
+    "kind": "COMMAND",
+    "questions": [
+     "VERIFY_CLAIM"
+    ],
+    "subject": "gh on the PATH"
+   },
+   "good": [
+    "windows-gotchas"
+   ],
+   "fused3": [
+    "predict-then-run",
+    "windows-gotchas",
+    "command-tour"
+   ],
+   "cards3": [
+    "scheduled-run-forensics",
+    "fugue-verifier",
+    "mise-en-place"
+   ],
+   "good_cards": {
+    "windows-gotchas": [
+     "GUARD"
+    ]
+   }
+  },
+  {
+   "id": 44,
+   "task": {
+    "id": 44,
+    "kind": "NONE",
+    "questions": [
+     "CHOOSE",
+     "GENERATE"
+    ],
+    "subject": "free real-time market data sources"
+   },
+   "good": [
+    "command-tour",
+    "windows-gotchas"
+   ],
+   "fused3": [
+    "blind-spot-sweep",
+    "windows-gotchas",
+    "code-switch-audit"
+   ],
+   "cards3": [
+    "transform-fed-prompts",
+    "triage",
+    "lsystem-grow-structure"
+   ],
+   "good_cards": {
+    "windows-gotchas": [
+     "GUARD"
+    ],
+    "command-tour": [
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 45,
+   "task": {
+    "id": 45,
+    "kind": "CODE",
+    "questions": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ],
+    "subject": "the whole codebase"
+   },
+   "good": [
+    "code-cage",
+    "plant-the-bug",
+    "weak-assert-scan"
+   ],
+   "fused3": [
+    "escape-velocity",
+    "camera-obscura",
+    "concept-card"
+   ],
+   "cards3": [
+    "test-expectation-oracle",
+    "brittle-test-audit",
+    "probe-kit"
+   ],
+   "good_cards": {
+    "code-cage": [
+     "BUILD"
+    ],
+    "plant-the-bug": [
+     "VERIFY_CLAIM"
+    ],
+    "weak-assert-scan": [
+     "FIND_GAPS",
+     "VERIFY_CLAIM"
+    ]
+   }
+  },
+  {
+   "id": 46,
+   "task": {
+    "id": 46,
+    "kind": "LOG",
+    "questions": [
+     "FIND_GAPS"
+    ],
+    "subject": "backups and session prompts"
+   },
+   "good": [
+    "living-prompt",
+    "prompt-genealogy"
+   ],
+   "fused3": [
+    "quota-prompt",
+    "literal-execution",
+    "finish-everything"
+   ],
+   "cards3": [
+    "finish-everything",
+    "transcript-miner",
+    "max-inbox"
+   ],
+   "good_cards": {
+    "prompt-genealogy": [
+     "EXPLAIN"
+    ],
+    "living-prompt": [
+     "GENERATE",
+     "BUILD"
+    ]
+   }
+  },
+  {
+   "id": 47,
+   "task": {
+    "id": 47,
+    "kind": "SKILLS",
+    "questions": [
+     "SIMPLIFY",
+     "GENERATE"
+    ],
+    "subject": "the skill library and context use"
+   },
+   "good": [
+    "library-vitals",
+    "skill-health"
+   ],
+   "fused3": [
+    "concept-card",
+    "mx-atlas-row",
+    "prove-the-read"
+   ],
+   "cards3": [
+    "skill-retire",
+    "pollinator-routing",
+    "convergence-detector"
+   ],
+   "good_cards": {
+    "library-vitals": [
+     "MEASURE"
+    ],
+    "skill-health": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 48,
+   "task": {
+    "id": 48,
+    "kind": "SKILLS",
+    "questions": [
+     "SIMPLIFY"
+    ],
+    "subject": "the skill library"
+   },
+   "good": [
+    "library-vitals",
+    "skill-graph",
+    "skill-health"
+   ],
+   "fused3": [
+    "interval-merge",
+    "route-audit",
+    "skill-foundry"
+   ],
+   "cards3": [
+    "minimal-genome",
+    "skill-retire",
+    "convergence-detector"
+   ],
+   "good_cards": {
+    "library-vitals": [
+     "MEASURE"
+    ],
+    "skill-graph": [
+     "EXPLAIN",
+     "FIND_GAPS"
+    ],
+    "skill-health": [
+     "VERIFY_CLAIM",
+     "FIND_GAPS"
+    ]
+   }
+  },
+  {
+   "id": 49,
+   "task": {
+    "id": 49,
+    "kind": "COMMAND",
+    "questions": [
+     "TRANSFORM"
+    ],
+    "subject": "the PATH environment for gh"
+   },
+   "good": [
+    "windows-gotchas"
+   ],
+   "fused3": [
+    "live-root-pollution-guard",
+    "hook-preflight",
+    "precision-domain"
+   ],
+   "cards3": [
+    "union-find",
+    "branch-file-copy",
+    "skill-retire"
+   ],
+   "good_cards": {
+    "windows-gotchas": [
+     "GUARD"
+    ]
+   }
+  }
+ ]
+}

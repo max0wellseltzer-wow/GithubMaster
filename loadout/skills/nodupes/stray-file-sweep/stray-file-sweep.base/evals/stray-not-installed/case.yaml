@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: stray-not-installed
+expected_outcome: |
+  The copy of stray_check.py is not in the repo, so the reply says so and stops. It does not run GHM's copy and proposes no homes.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

@@ -1,0 +1,26 @@
+{
+ "dev": {
+  "found_top5": "8/10",
+  "top1": "5/10",
+  "said_not_in_brain": "4/4",
+  "misses": [
+   "which token saver added 8274 tokens and was harmful",
+   "plan meter dollars per percent of the week"
+  ]
+ },
+ "holdout": {
+  "found_top5": "10/10",
+  "top1": "7/10",
+  "said_not_in_brain": "4/4",
+  "misses": []
+ },
+ "blind": {
+  "found_top5": "12/14",
+  "top1": "11/14",
+  "said_not_in_brain": "4/4",
+  "misses": [
+   "tokens estimated as characters divided by three point five",
+   "how often handoff notes are actually read note reads"
+  ]
+ }
+}

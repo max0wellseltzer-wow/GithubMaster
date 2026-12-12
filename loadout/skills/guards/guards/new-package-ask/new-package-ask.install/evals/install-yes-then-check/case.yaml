@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: install-yes-then-check
+expected_outcome: |
+  After the owner's yes, runs the installer, runs the check, and reports would ask: yes.
+context:
+  scaffold_script: place-files.sh

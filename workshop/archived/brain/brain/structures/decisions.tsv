@@ -1,0 +1,203 @@
+id	title	cards	skills	notes	records	supersedes
+D1	Never automate TradingView (site, desktop app, browser, extension); official MCP	4	19	4	1	
+D2	Indicators run as transpiled open-source Pine (pine2pyne -> PyneCore), never han	3	9	2	0	
+D3	Accuracy first: uncertainty becomes a status code, never a guessed value | wrong	0	9	3	0	
+D4	Signals only on closed bars; closed = a later bar exists or the feed delay is kn	0	6	2	0	
+D5	One run = one timeframe; no per-indicator timeframe | E5 (partial higher-timefra	0	4	2	0	
+D6	Settings via validated PyneCore sidecar, matched by exact TradingView titles | E	0	2	2	0	
+D7	History-stability, repaint and engine-data checks on every indicator; persistent	0	5	2	0	
+D8	Cached bars belong to one run; a new run always fetches fresh bars | E11 | FIXED	0	4	2	0	
+D9	Validation against a TradingView export for each asset class; re-validate monthl	1	0	6	0	
+D10	Signal roles require / forbid / info; per-symbol verdicts; a side with no requir	0	2	2	1	
+D11	Prompts live in each project's prompts/ and are checked by tests; sessions start	0	0	0	0	
+D12	Evidence store: append-only, three times, strict as-of queries; known_time from 	0	1	0	0	
+D13	Claude is never trusted about itself: rules are re-executed, claims re-checked, 	0	0	1	0	
+D14	Rules written in Sutra and proven by Z3; RULEBOOK.md generated from the rules | 	0	0	0	0	
+D15	Lab: paper only; forward data after the model's training cutoff; Brier/log loss;	0	0	0	0	
+D16	Manual captures never enter scores unless taken on a pre-registered schedule | s	0	0	0	0	
+D17	tv-core is the single implementation of shared primitives, contracts, registry a	0	2	1	0	
+D18	A daily anchor code is copied by Max to a place no program can reach | a hash ch	0	0	1	0	
+D19	Python 3.12; exact pinned dependencies; Windows wheels verified | reproducible i	0	2	0	0	D42
+D20	Everything lives in C:\Autotrade, outside OneDrive | sync corrupts open files | 	0	1	0	0	
+D21	Tests on point-in-time universes, with short borrow/funding costs and liquidity-	0	0	0	0	
+D22	No real orders anywhere; any move toward real money needs a written rule decided	2	9	1	0	
+D23	Which exchanges and markets, checked live from Max's location | availability dif	0	0	0	0	
+D24	Monthly budget for data and the Claude API (sets the lab's daily cap) | cost con	0	0	0	0	
+D25	Decision horizons (intraday / daily / weekly) | sets decision times per month | 	0	1	0	0	
+D26	Whether Max's protocol files enter the lab's first experiment | experiment order	0	0	0	0	
+D27	Daily scheduled manual-capture time, if any | only scheduled captures can be sco	0	0	0	0	
+D28	Run records carry output hashes, line counts and the contract version computed b	0	0	0	0	
+D29	A second route through TradingView's own engine: a Pine multi-symbol screener (f	0	0	0	0	
+D30	Monthly, one project's prompts/REVIEW.md and code are given to a different AI mo	1	1	0	0	
+D31	Every errata entry carries a failure class; failure statistics are computed, not	0	0	1	0	
+D32	Test cards with a repeated content hash are refused; CONFIRM passes are recomput	0	0	1	0	
+D33	Prompts are frozen at v1.0; shared prompt text has one source (tv-core) regenera	0	1	0	0	
+D34	Fixed point of the all-versions prompt comparison reached after 3 cycles: lost p	0	0	0	0	
+D35	Supersedes D11's start line: sessions start with "Follow @prompts/BUILD.md" (the	0	0	0	0	D11
+D36	Loopholes closed: anchor verification requires the code Max kept (a rewritten an	1	0	1	0	
+D37	Loopholes closed through the nine principles: skipped/xfailed/deselected tests f	1	1	1	0	
+D38	The best prompt is the generated shared rules plus each project's latest BUILD.m	0	0	0	0	
+D39	Mutation testing is run on tv-core (45 injected bugs per run, bytecode disabled)	0	0	0	0	
+D40	Memory is files, never recollection: STATE_PACKET.md is regenerated from the rec	1	0	0	0	
+D41	Installs refuse 32-bit Python, never compile packages (only ready-made ones; a s	2	0	1	0	
+D42	Supersedes D19's version: Python 3.13.14 64-bit is the pinned, tested version (e	2	1	0	0	D19
+D43	Answers D23: crypto via Kraken (USD quotes, primary; incl. PAXG/XAUT tokenized g	0	0	0	1	
+D44	Exactly one writing session in C:\Autotrade at a time: chat/Cowork sessions read	2	1	1	1	
+D45	amrsi under the stability gate: option (a) - the half-history check stays exactl	1	0	1	0	
+D46	Readback convention (P2): every instruction that triggers work gets one logged l	0	0	0	2	
+D47	Factor guard (P3): factor-style analysis (regressions over asset characteristics	5	0	0	0	
+D48	MCP terms gate CLOSED: the OAuth consent page presents no product terms (app nam	0	0	0	0	
+D49	OAuth for the TradingView MCP provider uses a hand-rolled manual refresh (POST g	0	0	0	0	
+D50	tradingview_universe and tradingview_syminfo are N/A for now (tests.json not_app	0	4	0	0	
+D51	Strategy development is codified as a lifecycle (IDEA -> CANDIDATE -> EXPLORE ->	3	0	0	0	
+D52	AI credit is kept per EXACT model id: every AI-authored card names its model_id;	0	0	0	0	
+D53	H4 scoring, partial: a decision that fails the ledger's commit-order check is EX	1	0	0	0	
+D54	tv_core.chain verifies INCREMENTALLY: an instance keeps in memory only the byte 	0	0	1	0	
+D55	Landings go through tv_core.land: a clone's commits are cherry-picked onto live 	0	0	1	0	
+D56	A decision may pre-register an outcome HORIZON at commit (horizon_utc, after dec	0	0	0	0	
+D57	The state packet's freshness covers every input it displays: the writer, readbac	0	0	0	0	
+D58	The packet states its size against PACKET_TOKEN_BUDGET = 6000 (characters / 4) a	0	0	0	0	
+D59	The loop law: every cross-project edge and feedback loop is declared in tv_core.	0	0	0	0	
+D60	End-goal priority: G1 (one market edge to an honest forward verdict) together wi	0	0	0	0	
+D61	Partial lift of the 2026-10-07 rebalance freeze on new honesty instruments: (a) 	0	0	0	0	
+D62	Standing push authorization: once a project's own checks pass (check.bat recorde	0	2	0	1	
+D63	D29's second-route Pine script is written from scratch (one request.security per	0	0	0	0	
+D64	Deep history: YES (answers Q5). The full Kraken OHLCVT archive (Kraken_OHLCVT_Fu	0	0	0	1	
+D65	Record-keeping only (no new choice): D23 (which exchanges and markets) is ANSWER	0	0	0	0	
+D66	Mutation re-sweeps WITH RECEIPTS run when the PC is idle (answers DECISIONS_NEED	1	1	0	0	
+D67	Platform-only skips are allowed (answers issue #28, CI-L2, option A): a test who	0	1	1	1	
+D68	One answer for every OS (answers issues #27 CI-L1 and #30 CI-L4): tv_core.memory	1	0	0	1	
+D69	DELEGATED PICKS (Max 2026-10-10: "for all code base questions you have for me ch	1	8	0	3	
+D71	D70 is replaced: ANY public data source may be used - TradingView (MCP), exchang	4	7	1	0	D22 D70
+D72	Design rules v2 (DESIGN_RULES_v2.md) are in force: 12 rules (truth 1-7: prove it	0	3	0	2	
+D73	tv-guard is installed and narrowed: the PreToolUse hook is live; it no longer pr	2	0	1	0	
+D74	Max's answers of 2026-10-10: (a) D72's 12 design rules are KEPT; (b) long downlo	5	12	1	2	
+D75	CORRECTION to D72 rule 7 and D74(e): the Kraken cost assumption is 0.80% per sid	2	3	0	2	
+D76	Chain cursors (opt-in) and pruned closure walks (2026-10-12, speed-proof applica	0	1	0	3	
+D77	Max's answers of 2026-10-12 to the open list in MAX_ONLY_2026-10-11.md, given as	0	1	0	2	
+D78	Max's answers of 2026-10-12 (MAX_PROMPTS_2026-10-12.md P19), amending D77: (1) n	0	6	0	2	D22 D77 D87
+D79	Intraday data sources. Massive Stocks Starter (about $29/month, 15-minute delaye	0	2	0	2	
+D80	Brokerage APIs (Schwab / thinkorswim, IBKR) are NOT used as market-data sources 	0	1	0	1	
+D81	The per-indicator-timeframe seal (tv-screener SEALED.md, E5) is lifted for the I	0	1	0	2	D5 D78 D80
+D82	tv-screener gets an `intraday` optional extra: numpy==2.5.4, the same pin as the	0	0	0	1	
+D83	Design rule 3 clarification: forming-session facts are allowed as the `live.*` f	0	1	0	3	
+D84	Storage: data/intraday/ may use up to 5 GB. At the budget the intraday store ref	0	3	1	2	
+D85	Keys: Massive, Alpaca, Telegram, ntfy and SMTP credentials live only in environm	0	1	0	1	
+D86	No off-site recorder (a GitHub Actions cron pulling Massive) for now: the PC's r	0	1	0	2	
+D87	ETF issuer holdings files (iShares, SPDR) are not fetched by any script until th	0	3	0	2	
+D88	Alert defaults: at most 50 deliveries per channel per session day and 10 per scr	1	2	0	1	
+D91	(was D87 on claude/eager-cray-nof1xc) Design rule 5 (luck test and selection cha	0	1	0	2	
+D92	(was D69 on claude/intelligent-gates-l4kpv5) Create tv-lens, a LENS project answ	0	2	0	2	
+D93	(was D70 on claude/intelligent-gates-l4kpv5) Data ownership: tv-lens fetches onl	0	1	1	3	D1 D12 D43 D70 D74 D87
+D94	(was D71 on claude/intelligent-gates-l4kpv5) D2 scope: tv-lens computes windowed	0	0	0	1	
+D95	(was D72 on claude/intelligent-gates-l4kpv5) D47 boundary for tv-lens: cross-sec	6	1	1	3	
+D96	(was D73 on claude/intelligent-gates-l4kpv5) numpy in tv-lens only (pinned, whee	1	0	0	0	
+D97	(was D74 on claude/intelligent-gates-l4kpv5) tv-lens MCP server: local stdio onl	0	0	0	2	
+D98	(was D75 on claude/intelligent-gates-l4kpv5) The tv-lens status vocabulary and t	0	1	0	1	
+D99	(was D76 on claude/intelligent-gates-l4kpv5) tv-lens schedule and budgets: one d	0	0	0	0	
+D100	(was D77 on claude/intelligent-gates-l4kpv5) tv-lens universe: Kraken USD and OK	0	0	0	0	
+D101	(was D78 on claude/intelligent-gates-l4kpv5) AI Trading Workstation scope: the l	1	0	0	1	D78 D87 D97
+D102	(was D79 on claude/intelligent-gates-l4kpv5) Create tv-forge (root folder tv-for	0	0	0	0	
+D103	(was D80 on claude/intelligent-gates-l4kpv5) AI-operator law: an AI takes part o	0	0	0	1	
+D104	(was D81 on claude/intelligent-gates-l4kpv5) Campaign law: a spec is pre-registe	1	0	1	0	
+D105	(was D82 on claude/intelligent-gates-l4kpv5) Proving ground and paper book law: 	0	0	1	0	
+D106	(was D83 on claude/intelligent-gates-l4kpv5) Truth resolvers and calibration: ev	0	0	0	2	
+D107	(was D84 on claude/intelligent-gates-l4kpv5) PROPOSED (Max confirms the numbers 	0	0	0	1	
+D108	(was D85 on claude/intelligent-gates-l4kpv5) PROPOSED (report-only until D109): 	0	0	0	1	
+D109	(was D86 on claude/intelligent-gates-l4kpv5) PROPOSED (gated; nothing switches u	0	0	0	1	
+D110	(was D87 on claude/intelligent-gates-l4kpv5) PROPOSED (gated; decide BEFORE the 	0	0	0	1	
+D111	(was D88 on claude/intelligent-gates-l4kpv5) PROPOSED: raise the forge MCP tool 	0	0	0	0	
+D112	(was D89 on claude/intelligent-gates-l4kpv5) PROPOSED (report-only until decided	0	0	0	1	
+D113	(was D90 on claude/intelligent-gates-l4kpv5) PROPOSED (built report-equivalent; 	0	0	0	1	
+D114	(was D91 on claude/intelligent-gates-l4kpv5) PROPOSED (built; Max confirms or re	0	0	0	1	
+D115	(was D92 on claude/intelligent-gates-l4kpv5) PROPOSED (built report-side; the D1	0	0	0	2	
+D116	(was D93 on claude/intelligent-gates-l4kpv5) PROPOSED (built): a decision rides 	0	0	0	1	
+D117	(was D94 on claude/intelligent-gates-l4kpv5) PROPOSED (built, report-only): code	0	0	0	1	
+D118	(was D95 on claude/intelligent-gates-l4kpv5) PROPOSED: lens_diff reports as DELI	1	0	0	1	
+D119	(was D96 on claude/intelligent-gates-l4kpv5) PROPOSED: the hourly writer. `pytho	0	0	0	2	
+D120	(was D97 on claude/intelligent-gates-l4kpv5) PROPOSED (built as described): a hy	0	0	0	1	
+D121	(was D98 on claude/intelligent-gates-l4kpv5) PROPOSED (built, accounting only): 	0	0	0	1	
+D122	(was D99 on claude/intelligent-gates-l4kpv5) PROPOSED (measured, not enforced): 	0	0	0	1	
+D123	(was D100 on claude/intelligent-gates-l4kpv5) PROPOSED (built, report-only): a p	0	0	0	1	
+D124	(was D101 on claude/intelligent-gates-l4kpv5) PROPOSED (measured, not applied): 	0	0	0	1	D101 D87
+D125	(was D102 on claude/intelligent-gates-l4kpv5) PROPOSED (built): the Conductor. A	0	0	0	1	D101 D102 D87
+D126	(was D103 on claude/intelligent-gates-l4kpv5) PROPOSED (built): desk profiles (t	0	0	0	1	
+D127	(was D104 on claude/intelligent-gates-l4kpv5) PROPOSED (tv-core asks, report-onl	0	0	0	0	
+D128	(was D105 on claude/intelligent-gates-l4kpv5) PROPOSED (built report-only): a v2	0	0	0	1	D105 D87
+D129	(was D106 on claude/intelligent-gates-l4kpv5) PROPOSED (built, default refuses):	0	3	0	0	
+D130	(was D107 on claude/intelligent-gates-l4kpv5) Max, 2026-10-10 (the decision roun	0	1	0	0	D107 D113 D114 D115 D116 D117 D119 D120 D121 D123 D125 D126 D128 D129 D87
+D131	(was D108 on claude/intelligent-gates-l4kpv5) Max, 2026-10-10: D110 is YES. The 	0	0	0	0	
+D132	(was D109 on claude/intelligent-gates-l4kpv5) Max, 2026-10-10: tv-lens and tv-fo	1	0	0	0	
+D133	(was D110 on claude/intelligent-gates-l4kpv5) Max, 2026-10-10 (the decision roun	0	0	0	0	D110 D113 D114 D116 D121 D129 D87
+D134	(was D111 on claude/intelligent-gates-l4kpv5) PROPOSED (built under D131; needs 	0	0	0	0	
+D135	(was D112 on claude/intelligent-gates-l4kpv5) PROPOSED (F2, report-only; no D108	0	0	0	0	
+D136	(was D113 on claude/intelligent-gates-l4kpv5) PROPOSED (F2, under D108): LOOKs w	0	0	0	0	
+D137	(was D114 on claude/intelligent-gates-l4kpv5) PROPOSED (F1, D105 note): the forw	0	0	0	0	
+D138	(was D115 on claude/intelligent-gates-l4kpv5) PROPOSED (F1, cheat 7): new_eviden	0	0	0	0	D115 D133 D87
+D139	(was D116 on claude/intelligent-gates-l4kpv5) PROPOSED (B17, report-only): blind	0	0	0	0	
+D140	(was D117 on claude/intelligent-gates-l4kpv5) PROPOSED (B16, report-only): blind	0	0	0	0	
+D141	(was D118 on claude/intelligent-gates-l4kpv5) PROPOSED (B15): forward.renewal() 	0	0	0	0	
+D142	(was D119 on claude/intelligent-gates-l4kpv5) PROPOSED (B18; amends D107 before 	0	0	0	0	
+D143	(was D120 on claude/intelligent-gates-l4kpv5) PROPOSED (B14): a premium FIXED ca	1	0	0	0	
+D144	(was D121 on claude/intelligent-gates-l4kpv5) PROPOSED (B10): MARKET FIRE law: c	1	0	0	0	
+D145	(was D122 on claude/intelligent-gates-l4kpv5) PROPOSED (P7 DATA; confirms D64/D9	0	0	0	0	
+D146	(was D123 on claude/intelligent-gates-l4kpv5) PROPOSED (P7 LAB; tightens D107): 	0	0	0	0	
+D147	(was D124 on claude/intelligent-gates-l4kpv5) DECIDED (Max, 2026-10-10, answer "	0	0	0	0	
+D148	(was D125 on claude/intelligent-gates-l4kpv5) DECIDED (Max, 2026-10-10, "release	0	0	0	0	D125 D145 D64 D87
+D149	(was D126 on claude/intelligent-gates-l4kpv5) PROPOSED (P7 ARCHIVE): a forge spe	1	0	0	0	
+D150	(was D127 on claude/intelligent-gates-l4kpv5) DECIDED (Max, 2026-10-10, /interna	0	0	0	0	
+D151	(was D128 on claude/intelligent-gates-l4kpv5) PROPOSED (P8 TVIMPORT; no new law,	0	0	0	0	
+D152	(was D129 on claude/intelligent-gates-l4kpv5) PROPOSED (P9 INSTR; follows from M	0	2	0	0	
+D153	CORRECTION to D78(1): Max's words were a QUESTION, not a ruling ("why would I wa	0	5	0	0	
+D154	(was D88 on claude/eager-cray-nof1xc) Binance Vision bulk files are a permitted 	2	1	0	0	D156 D182 D184 D22 D71 D74 D88
+D155	(was D89 on claude/eager-cray-nof1xc) tv-blend is a project: repo Autotrade-tv-b	0	1	0	0	
+D156	Intraday US-equity data: Alpaca only for now; the Massive subscription is HELD. 	0	4	0	0	
+D157	Branch deletes, closing D153's OPEN question: the 43 branches of plans/MERGE_PLA	0	9	0	0	
+D158	Design rules v3 are in force (DESIGN_RULES_v3_2026-10-12.md), replacing v2 (D72,	0	1	0	0	
+D159	Replaces D87 with the terms answer: no script downloads ETF issuer holdings file	0	6	0	0	D87
+D160	D70 is REMOVED. Its blanket ban on price data from exchange APIs no longer appli	0	9	1	0	D1 D154 D159 D70 D71 D74
+D165	(was D130 on claude/intelligent-gates-l4kpv5) FIXED (Max, 2026-10-15: "we need a	0	6	0	2	
+D161	Process ceremonies retired as RULES (every tool behind them stays usable). Max, 	5	9	5	0	
+D162	The tv-blend plan's maintenance rules are retired by verdict (2026-10-13). Max a	0	0	0	0	
+D163	Instance cycling: required context is a small set, the plan is reference (2026-1	0	0	0	0	D162 D164
+D164	Work across many AI instances is split by writer key (2026-10-13). The key is re	2	0	0	0	
+D166	Max's answers of 2026-10-18 to the plan's open questions. Max (verbatim): "No li	7	2	0	0	
+D167	Max's answers of 2026-10-18 to D25, D26, D27 and GT88. Max (verbatim): "D25 dail	1	0	0	0	D161 D23 D24 D25 D26 D27
+D168	Max's answers of 2026-10-19 to phase 3's open items. Max (verbatim): "A, no Coin	2	0	0	2	
+D169	Max's free-data rulings of 2026-10-19. Max (verbatim): "okay use everything recc	0	1	1	0	
+D170	The nightly stock prices move from Yahoo to Alpaca (GT190); disagreeing stocks s	1	0	0	0	
+D171	Max's email is the contact for sources that ask for one (SEC EDGAR, Wikimedia). 	4	0	1	0	
+D172	D22 no longer applies to MCPs, MetaTrader 5, MetaEditor or Autotrade tooling aro	0	0	2	0	
+D173	§16 SIGNED: the D22 replacement (2026-10-21). Max, in his own words: "I sign §16	7	4	2	2	D1 D101 D15 D22 D51 D74
+D174	FRED is allowed: storage, the nightly pull and the tv-harvest mirror (2026-10-21	2	0	0	0	
+D175	Max's facts: total trading budget and personal-only (2026-10-21). Max (verbatim)	0	2	1	0	
+D176	Max's remaining facts: tools budget, time, horizons (2026-10-21). Max (verbatim)	0	1	0	0	
+D178	(was D177 in root 5b128fb; renumbered because D177 was also taken for the tradin	1	2	0	0	
+D177	No timeframe rules; trading plans come in classes on a diversity-to-gamble scale	0	1	1	0	
+D180	The design rules are now DESIGN HINTS (2026-10-21). Max (verbatim): "okay get ri	2	4	0	0	D158 D72
+D181	(was D180 in root 0f819c9; renumbered: D180 is the design-hints ruling cited acr	1	1	0	0	
+D182	Max overrides the data-source rulings (2026-10-22). Max had written "override al	6	2	1	0	D159 D173 D181 D74
+D183	Kraken pulls are switched on; the Kraken-ban tests are retired (2026-10-22). Und	5	4	1	0	
+D184	ETF holdings files are downloaded daily; the OKX + Kraken hourly forward task is	0	2	0	0	D159 D182
+D185	Alpha Vantage's free plan feeds the evidence store; news stays open (2026-10-22)	0	1	0	0	
+D186	A $1,000,000 paper budget in ten plans; guardrails speak at four levels; the dea	0	2	0	2	D173 D182
+D187	TradingView may be automated; only its terms of service bind (2026-10-24). Max (	4	0	0	0	D1 D179 D188
+D188	D179 is REMOVED (2026-10-24). Max (verbatim): "No d179 needs to go immediatly". 	0	1	0	0	
+D189	The paper budget is $100,000, not $1,000,000 (2026-10-25). Max (verbatim): "chan	1	1	1	0	
+D190	Tests are updated when that is the recommended course; the never-edit-tests rule	2	0	0	0	D182 D183
+D191	Real money: only two steps left, the dollar limits stay (2026-10-26). Max (verba	7	13	6	1	D173
+D192	The D191 code landed (2026-10-26). Supersedes only D191's status "DECIDED (code 	7	0	5	0	D173 D189 D191
+D193	Max's answers of 2026-10-29 to the plan's open calls (MAX_ONLY_2026-10-11.md, 20	3	0	1	0	
+D194	Max's answers of 2026-10-29 to MAX_ONLY items 22-27. Max (verbatim): "22.keep 23	2	0	1	1	
+D195	Max's answers of 2026-10-30 to MAX_ONLY items 28-32. Max (verbatim, his quote ma	12	0	0	1	
+D196	Claude may switch MCP features off or on at will (2026-10-30). Max (verbatim): "	0	1	4	0	D172
+D197	Max's rulings of 2026-10-31 on the seven rules that cost the most tokens. Max (v	0	4	15	0	D196
+D198	Max's ruling of 2026-10-31: go with the session's recommendations on its open li	1	1	1	0	D197
+D199	Model choice: Sonnet for almost everything, Haiku very rarely (2026-11-02). Max 	0	0	13	0	
+D200	A dropped task is marked with 🛑 (2026-11-02). Max (verbatim): "Any time you drop	1	0	5	0	
+D201	Make every tested change; remove every hook and helper that does not pay (2026-1	0	0	3	0	
+D202	Frugal, not careless: how spending is decided (2026-11-02). Max (verbatim): "we 	0	4	6	0	
+D203	D169's "never call an order function" is lifted: MT5 may place DEMO orders (2026	0	0	6	0	D169 D191 D192
+D204	Max's answers of 2026-11-04 to the last seven open MAX_ONLY items (15, 33-38). M	0	0	2	0	
+D205	Live capital is $10,000; Polygon and Massive stay; the AI-training clause does n	0	0	1	0	D156 D173 D191
+D206	Every signed money limit is 12x its D173 figure, live capital included (2026-11-	0	0	1	0	D173 D191 D192 D205

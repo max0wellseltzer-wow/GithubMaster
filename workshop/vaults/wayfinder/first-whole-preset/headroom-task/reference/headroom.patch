@@ -1,0 +1,340 @@
+diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
+index 4a8ba0f..48e5455 100644
+--- a/loadout/usageGHM.py
++++ b/loadout/usageGHM.py
+@@ -41,7 +41,8 @@ import os
+ import re
+ import subprocess
+ import sys
+-from datetime import datetime, timedelta
++from datetime import date, datetime, timedelta, timezone
++from decimal import ROUND_HALF_UP, Decimal
+ from pathlib import Path
+ 
+ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+@@ -52,6 +53,8 @@ FLOOR = 20_000          # a cold call smaller than this is not worth naming (cac
+ TTL_1H, TTL_5M = 3600, 300
+ WRITE_5M, WRITE_1H = 1.25, 2.0
+ GOAL = re.compile(r"\A\s*goal\s*:", re.I)
++PRICES = {"opus": (5, 25), "sonnet": (3, 15), "haiku": (1, 5)}    # dollars per million tokens: in, out
++DAY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+ 
+ 
+ def project_dirs(repo: Path) -> list[Path]:
+@@ -115,29 +118,70 @@ def message_text(content) -> str:
+     return ""
+ 
+ 
++def whole(usage: dict, key: str) -> int:
++    """A token count: only a JSON whole number of 0 or more counts; anything else there is 0."""
++    value = usage.get(key)
++    return value if type(value) is int and value >= 0 else 0
++
++
++def written(usage: dict) -> tuple[int, int]:
++    """The tokens a call wrote to the cache, and how many of them went to the 1-hour cache."""
++    split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
++    return whole(usage, "cache_creation_input_tokens"), whole(split, "ephemeral_1h_input_tokens")
++
++
++def cold_calls(lines: list[dict]) -> list[dict]:
++    """Each cold call of a transcript, in the order made: a call after a gap longer than the life of the cache the
++    call before it wrote to, that wrote FLOOR or more tokens. The one place the rule lives."""
++    found, before = [], None
++    for at, usage, model in calls(lines):
++        wrote, hour = written(usage)
++        if before and at and before[0]:
++            life = TTL_1H if before[1] else TTL_5M
++            gap = (at - before[0]).total_seconds()
++            if gap > life and wrote >= FLOOR:
++                found.append({"at": at, "gap_s": int(gap), "wrote": wrote, "life": life, "model": model})
++        before = (at, hour > 0)
++    return found
++
++
++def nano(usage: dict, model: str) -> int:
++    """One call's list price in billionths of a dollar, exact: every price times every rate is a whole number of them."""
++    price = next((PRICES[word] for word in PRICES if word in model), None)
++    if price is None:
++        return 0
++    wrote, hour = written(usage)
++    return (price[0] * (1000 * whole(usage, "input_tokens") + 1250 * (wrote - hour) + 2000 * hour
++                        + 100 * whole(usage, "cache_read_input_tokens")) + price[1] * 1000 * whole(usage, "output_tokens"))
++
++
++def cost_of(usage: dict, model: str) -> float:
++    """One call's dollars at list price (PRICES); nothing for a model PRICES does not name."""
++    return nano(usage, model) / 1e9
++
++
++def helpers_of(path: Path) -> list[Path]:
++    return sorted((path.parent / path.stem / "subagents").glob("*.jsonl"))
++
++
+ def session_row(path: Path, done_stubs: set[str]) -> dict:
+     lines, bad = read_jsonl(path)
+     row = {"session": path.stem[:8], "began": None, "calls": 0, "in": 0, "write": 0, "read": 0, "out": 0,
+            "cold": 0, "rewritten": 0, "weight_write": 0.0, "weight_read": 0.0, "helpers": 0, "helper_tokens": 0,
+            "goals": 0, "stub": path.stem[:8] in done_stubs, "back": 0, "hooks": 0, "results": 0, "skills": 0,
+-           "unread": bad}
+-    before = None
++           "unread": bad, "cost": 0.0, "nano": 0, "unpriced": 0, "lines": lines, "helper_lines": {}}
++    cold = cold_calls(lines)
++    row["cold"], row["rewritten"] = len(cold), sum(call["wrote"] for call in cold)
+     for at, usage, model in calls(lines):
+-        get = lambda key: int(usage.get(key) or 0)      # noqa: E731
+-        wrote = get("cache_creation_input_tokens")
+-        split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+-        hour = int(split.get("ephemeral_1h_input_tokens") or 0)
++        get = lambda key: whole(usage, key)      # noqa: E731
++        wrote, hour = written(usage)
++        row["nano"] += nano(usage, model)
++        row["unpriced"] += not any(word in model for word in PRICES)
+         row["calls"] += 1
+         row["in"], row["write"], row["read"], row["out"] = (row["in"] + get("input_tokens"), row["write"] + wrote,
+                                                            row["read"] + get("cache_read_input_tokens"), row["out"] + get("output_tokens"))
+         row["weight_write"] += WRITE_1H * hour + WRITE_5M * (wrote - hour)
+         row["weight_read"] += (0.05 if "5-5" in model else 0.1) * get("cache_read_input_tokens")
+-        if before and at and before[0]:
+-            life = TTL_1H if before[1] else TTL_5M
+-            if (at - before[0]).total_seconds() > life and wrote >= FLOOR:
+-                row["cold"] += 1
+-                row["rewritten"] += wrote
+-        before = (at, hour > 0)
+         row["began"] = row["began"] or at
+     for item in lines:
+         kind, message = item.get("type"), item.get("message") if isinstance(item.get("message"), dict) else {}
+@@ -158,11 +202,15 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+             said = item["attachment"]
+             if str(said.get("type", "")).startswith("hook"):
+                 row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
+-    for helper in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
++    for helper in helpers_of(path):
+         row["helpers"] += 1
+-        for _, usage, _ in calls(read_jsonl(helper)[0]):
+-            row["helper_tokens"] += sum(int(usage.get(key) or 0) for key in
++        row["helper_lines"][helper.stem] = read_jsonl(helper)[0]
++        for _, usage, model in calls(row["helper_lines"][helper.stem]):
++            row["nano"] += nano(usage, model)
++            row["unpriced"] += not any(word in model for word in PRICES)
++            row["helper_tokens"] += sum(whole(usage, key) for key in
+                                         ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"))
++    row["cost"] = row["nano"] / 1e9
+     return row
+ 
+ 
+@@ -182,7 +230,29 @@ def share(row: dict) -> str:
+     return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
+ 
+ 
+-COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cold", "rewritten", "w%", "helpers", "goals",
++def dollars(billionths: int) -> str:
++    """$12.35 from an exact sum: half a cent rounds up; above zero but under half a cent is <$0.01."""
++    cents = (billionths + 5_000_000) // 10_000_000
++    return "<$0.01" if billionths > 0 and cents == 0 else f"${cents // 100}.{cents % 100:02d}"
++
++
++def utc_day(at: datetime | None) -> date | None:
++    return None if at is None else at.astimezone(timezone.utc).date() if at.tzinfo else at.date()
++
++
++def stamp(at: datetime | None) -> str | None:
++    return None if at is None else (at.astimezone(timezone.utc) if at.tzinfo else at).strftime("%Y-%m-%dT%H:%M:%SZ")
++
++
++def between(rows: list[dict], since: date | None = None, until: date | None = None) -> list[dict]:
++    """The rows whose session began on a UTC day from `since` to `until`, both included; undated ones only with neither."""
++    if since is None and until is None:
++        return list(rows)
++    return [row for row in rows if row["began"] and (since is None or since <= utc_day(row["began"]))
++            and (until is None or utc_day(row["began"]) <= until)]
++
++
++COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cost", "cold", "rewritten", "w%", "helpers", "goals",
+            "stub", "back", "hooks", "results", "skills")
+ 
+ 
+@@ -191,25 +261,77 @@ def table(rows: list[dict], label: str) -> list[str]:
+     for row in rows:
+         cells = [row["began"].strftime("%Y-%m-%d %H:%M") if label == "session" and row["began"] else row.get("label", "?"),
+                  row["session"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
+-                 str(row["cold"]), k(row["rewritten"]), share(row), f"{row['helpers']} ({k(row['helper_tokens'])})",
+-                 str(row["goals"]), ("yes" if row["stub"] else "no") if label == "session" else str(row["stub"]),
++                 dollars(row["nano"]), str(row["cold"]), k(row["rewritten"]), share(row), f"{row['helpers']} ({k(row['helper_tokens'])})",
++                 str(row["goals"]), ("yes" if row["stub"] else "no") if label == "session" else f"{row['stub']}/{row['count']}",
+                  str(row["back"]), k(row["hooks"]) + "B", k(row["results"]) + "B", str(row["skills"])]
+         out.append("| " + " | ".join(cells) + " |")
+     return out
+ 
+ 
+-def by_week(rows: list[dict]) -> list[dict]:
+-    weeks: dict[str, dict] = {}
++def by_span(rows: list[dict], span: str) -> list[dict]:
++    """One row per UTC day or per UTC week (it starts on Monday), oldest first, the undated one last."""
++    spans: dict[str, dict] = {}
+     for row in rows:
+-        began = row["began"]
+-        label = (began - timedelta(days=began.weekday())).strftime("week of %Y-%m-%d") if began else "undated"
+-        week = weeks.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": began})
++        day = utc_day(row["began"])
++        label = ("undated" if day is None else day.strftime("%Y-%m-%d") if span == "day"
++                 else (day - timedelta(days=day.weekday())).strftime("week of %Y-%m-%d"))
++        one = spans.setdefault(label, {key: 0 for key in row} | {"label": label, "session": "", "began": row["began"]})
+         for key, value in row.items():
+             if isinstance(value, (int, float)) and key != "began":
+-                week[key] += value
+-        week["count"] = week.get("count", 0) + 1
+-        week["session"] = f"{week['count']} sessions"
+-    return list(weeks.values())
++                one[key] += value
++        one["count"] = one.get("count", 0) + 1
++        one["session"] = "1 session" if one["count"] == 1 else f"{one['count']} sessions"
++        one["cost"] = one["nano"] / 1e9
++    return sorted(spans.values(), key=lambda one: (one["label"] == "undated", one["label"]))
++
++
++def by_week(rows: list[dict]) -> list[dict]:
++    return by_span(rows, "week")
++
++
++def colds(rows: list[dict]) -> list[dict]:
++    """Every cold call of these sessions and of their helpers, largest first, then earliest."""
++    found = []
++    for row in rows:
++        for name, lines in [(row["session"], row["lines"])] + [(f"{row['session']}/{stem}", held) for stem, held in row["helper_lines"].items()]:
++            found += [{"session": name, **call} for call in cold_calls(lines)]
++    return sorted(found, key=lambda call: (-call["wrote"], call["at"].timestamp()))
++
++
++MODEL_COLUMNS = ("model", "calls", "in", "write", "read", "out", "cost", "cold")
++
++
++def by_model(rows: list[dict]) -> list[dict]:
++    """One row per model over these sessions and their helpers, by cost (highest first), then by name."""
++    models: dict[str, dict] = {}
++    for session in rows:
++        for lines in [session["lines"], *session["helper_lines"].values()]:
++            for _, usage, model in calls(lines):
++                row = models.setdefault(model or "?", {key: 0 for key in MODEL_COLUMNS} | {"model": model or "?", "nano": 0})
++                row["calls"] += 1
++                row["in"] += whole(usage, "input_tokens")
++                row["write"] += written(usage)[0]
++                row["read"] += whole(usage, "cache_read_input_tokens")
++                row["out"] += whole(usage, "output_tokens")
++                row["nano"] += nano(usage, model)
++                row["cost"] = row["nano"] / 1e9
++            for call in cold_calls(lines):
++                models[call["model"] or "?"]["cold"] += 1
++    return sorted(models.values(), key=lambda row: (-row["nano"], row["model"]))
++
++
++def as_json(rows: list[dict], label: str) -> list[dict]:
++    """The table's rows with nothing shortened, keyed by the table's columns."""
++    out = []
++    for row in rows:
++        spent = row["weight_write"] + row["weight_read"]
++        out.append({"when": stamp(row["began"]) if label == "session" else row["label"], "session": row["session"],
++                    **{key: int(row[key]) for key in ("calls", "in", "write", "read", "out")}, "cost": round(row["cost"], 4),
++                    "cold": row["cold"], "rewritten": row["rewritten"], "w%": round(100 * row["weight_write"] / spent, 1) if spent else None,
++                    "helpers": {"count": row["helpers"], "tokens": row["helper_tokens"]}, "goals": row["goals"],
++                    "stub": bool(row["stub"]) if label == "session" else int(row["stub"]), "back": row["back"],
++                    "hooks": row["hooks"], "results": row["results"], "skills": row["skills"]})
++    return out
+ 
+ 
+ def scoreboard(rows: list[dict]) -> list[str]:
+@@ -221,6 +343,7 @@ def scoreboard(rows: list[dict]) -> list[str]:
+     many = sum(1 for row in rows if row["goals"] > 1)
+     stubbed = sum(1 for row in rows if row["stub"])
+     spent = total["weight_write"] + total["weight_read"]
++    unpriced = sum(row["unpriced"] for row in rows)
+     return [f"Scoreboard over {len(rows)} sessions (lead measures; {settings_merge.owner()} sets any line to hold them to):",
+             f"  one goal (a fenced block):       {100 * one // n}% of sessions; more than one goal: {100 * many // n}%",
+             f"  ended with a shutdown stub:      {100 * stubbed // n}%",
+@@ -229,7 +352,9 @@ def scoreboard(rows: list[dict]) -> list[str]:
+             "  cache writes' share of cache:    -",
+             f"  sent back by a Stop hook:        {total['back']}",
+             f"  helpers:                         {total['helpers']}, {k(total['helper_tokens'])} tokens",
+-            f"  put in context: hook output {k(total['hooks'])}B, tool results {k(total['results'])}B; skills invoked: {total['skills']}"]
++            f"  put in context: hook output {k(total['hooks'])}B, tool results {k(total['results'])}B; skills invoked: {total['skills']}",
++            f"  list price:                      {dollars(sum(row['nano'] for row in rows))}"
++            + (f" ({unpriced} calls unpriced)" if unpriced else "")]
+ 
+ 
+ def selftest() -> int:
+@@ -263,7 +388,7 @@ def selftest() -> int:
+         if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
+             problems.append(f"the cache writes' share came out {share(row)}, not 99%")
+         rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
+-        for want in ("2026-11-20 08:00", "week of 2026-11-16", "one goal (a fenced block):       100%", "1 sessions"):
++        for want in ("2026-11-20 08:00", "week of 2026-11-16", "one goal (a fenced block):       100%", "| 1 session |"):
+             if want not in rendered:
+                 problems.append(f"the report does not say {want!r}")
+     for line in problems:
+@@ -280,18 +405,63 @@ def main() -> int:
+     ap.add_argument("repo")
+     ap.add_argument("--last", type=int, default=15, help="sessions shown (default 15)")
+     ap.add_argument("--week", action="store_true", help="one row per week")
++    ap.add_argument("--day", action="store_true", help="one row per day")
++    ap.add_argument("--cold", action="store_true", help="one line per cold call instead of the tables")
++    ap.add_argument("--since", help="only sessions that began on this UTC day (YYYY-MM-DD) or later")
++    ap.add_argument("--until", help="only sessions that began on this UTC day (YYYY-MM-DD) or earlier")
++    ap.add_argument("--json", action="store_true", help="the rows as JSON, nothing shortened; no scoreboard")
++    ap.add_argument("--by-model", action="store_true", help="one row per model instead of per session")
+     a = ap.parse_args()
++    days = {}
++    for name in ("since", "until"):
++        said = getattr(a, name)
++        try:
++            days[name] = None if said is None else date.fromisoformat(said) if DAY.match(said) else int("")
++        except ValueError:
++            print(f"REFUSED: --{name} {said} is not a date (YYYY-MM-DD)", file=sys.stderr)
++            return 2
++    refusal = (f"--last {a.last} is below 0" if a.last < 0 else
++               f"--since {a.since} is after --until {a.until}" if days["since"] and days["until"] and days["since"] > days["until"] else
++               "--day and --week are two tables: give one" if a.day and a.week else
++               "--by-model goes with none of --week, --day, --cold" if a.by_model and (a.week or a.day or a.cold) else "")
++    if refusal:
++        print("REFUSED: " + refusal, file=sys.stderr)
++        return 2
+     repo = Path(a.repo).resolve()
+     rows = rows_for(repo)
+     if not rows:
+         print(f"No Claude Code transcripts found for {repo.as_posix()} or its worktrees.")
+         return 0
+-    shown = rows[-a.last:]
+-    print("\n".join(table(by_week(rows), "week") if a.week else table(shown, "session")))
+     unread = sum(row["unread"] for row in rows)
++    rows = between(rows, days["since"], days["until"])
++    shown = rows[-a.last:] if a.last else []
++    span = "week" if a.week else "day" if a.day else ""
++    if a.cold:
++        found = colds(shown)
++        if a.json:
++            print(json.dumps([{"session": call["session"], "at": stamp(call["at"]), "gap_s": call["gap_s"],
++                               "wrote": call["wrote"], "life": call["life"]} for call in found]))
++        else:
++            print("\n".join([f"{call['session']} {call['at'].strftime('%Y-%m-%d %H:%M')} gap {call['gap_s'] // 60} min wrote "
++                             f"{k(call['wrote'])} life {'1h' if call['life'] == TTL_1H else '5m'}" for call in found]
++                            + [f"{len(found)} cold calls, {k(sum(call['wrote'] for call in found))} written again"]))
++        return 0
++    models = by_model(rows) if a.by_model else []
++    if a.json:
++        print(json.dumps([{key: round(row[key], 4) if key == "cost" else row[key] for key in MODEL_COLUMNS} for row in models] if a.by_model
++                         else as_json(by_span(rows, span), span) if span else as_json(shown, "session")))
++        if unread:
++            print(f"{unread} transcript lines could not be read (the format may have changed); they are left out.", file=sys.stderr)
++        return 0
++    if a.by_model:
++        print("\n".join(["| " + " | ".join(MODEL_COLUMNS) + " |", "|" + "---|" * len(MODEL_COLUMNS)] + [
++            "| " + " | ".join([row["model"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
++                               dollars(row["nano"]), str(row["cold"])]) + " |" for row in models]))
++    else:
++        print("\n".join(table(by_span(rows, span), span) if span else table(shown, "session")))
+     if unread:
+         print(f"\n{unread} transcript lines could not be read (the format may have changed); they are left out.")
+-    print("\n" + "\n".join(scoreboard(rows if a.week else shown)))
++    print("\n" + "\n".join(scoreboard(rows if span or a.by_model else shown)))
+     return 0
+ 
+ 

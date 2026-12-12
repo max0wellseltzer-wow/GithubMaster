@@ -1,0 +1,474 @@
+"""spellGHM, Max's word-math made into spells (GHM marks a tool that lives in GithubMaster).
+
+Word-math: `a-b-c` multiplies words, left to right, into one new meaning: (a-b) first, then that times c. Order matters.
+Six symbols do the rest; each is typed the same in chat and here, in single quotes (`ghm spell '<expression>'`): a
+shell turns an unquoted ~ into the home folder and ? into file names, and bash reads ! inside double quotes.
+
+    =   name it       river-clock = flowtime              save the chain's meaning under a word (a spell)
+    >   breed         guard-memory-sleep > piece          a brief for a new GithubMaster piece: the pieces each word
+                                                          names, in order; `= nightguard` after it saves the result
+    ~   shrink        deepcheck ~ review, test, falsify   a word that stands in for a long prompt; tokens saved per use
+    !   law           fast-honest-cheap = trustline !checked   the word is a rule held at a strength: refused, built,
+                                                          checked, told (the constitution's); above told it needs a
+                                                          holder (--holder <file>) or it is listed as NEEDS HOLDER
+    ^   family        wavewant^                           the tree of saved words it was built from, all the way down
+    %   drift         flowtime% --reading "<how it was just used>"   word overlap of that use with the saved meaning
+    ?   find          ?-clock = flowtime, river-clock = ?   one unknown, anywhere: spells in the book that fit
+
+A spell's parts: meaning (one line; Claude works it out in the session, Max confirms it), button (optional: a ghm button
+the word runs, made through chainGHM, same fence), proof (told = saved; checked = a blind reader got the meaning from
+the chain alone; missed = it did not), law, holder, stands (the long prompt of a ~ word), drift (the last % score).
+
+    ghm spell '<expression>' [--meaning "<one line>"] [--button "<label>: <step>, then <step>"] [--holder <file>]
+    ghm spell list | laws | shrink           every spell; the laws and their holders; the ~ words and their savings
+    ghm spell show <word> | echo <word> | run <word> [<folder>]
+    ghm spell prove <word> --verdict match|miss [--reading "<what the blind reader said>"]
+    python <GithubMaster>/loadout/spellGHM.py --selftest
+
+A chain with no symbol is read: saved words in it are swapped for their meanings, and spells it matches are listed.
+The book is a markdown table, one row a spell: `--book <file>`; default <folder>/.claude/skills/word-math/dictionary.md
+(--folder, default here). Only a saving expression (=, ~), prove and % write it; every line outside the table is kept.
+A spell's word is a-z and 0-9, no hyphen (a hyphen is word-math); a chain's words may also hold ' (don't). A chain is
+2 or more words, except before > (one word may breed). A law is the last thing typed: ` !checked` at the very end.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+LOADOUT = Path(__file__).resolve().parent
+BOOK = Path(".claude") / "skills" / "word-math" / "dictionary.md"
+WORD = re.compile(r"[a-z][a-z0-9]{0,39}")
+PART = re.compile(r"[a-z][a-z0-9']{0,39}|\?")
+LAWS = ("refused", "built", "checked", "told")          # strongest first, as CONSTITUTION.md holds its articles
+KINDS = {"guard": "guards", "check": "checks", "kit": "kits"}
+COLUMNS = ("date", "chain", "word", "meaning", "button", "proof", "law", "holder", "stands", "drift")
+ACTS = ("list", "laws", "shrink", "show", "echo", "run", "prove")
+SMALL = set("a an the and or of to in on at for with by is it its be as that this from then than but not no".split())
+HEAD = ("# word-math spell book (Max's coined words)\n\n"
+        "One row a spell. Written by `ghm spell` (GithubMaster loadout/spellGHM.py); ask Max before adding.\n"
+        "proof: told = saved, unproven; checked = a blind reader got it from the chain alone; missed = it did not.\n"
+        "law: the strength the word is held at (refused, built, checked, told); holder: what holds it.\n\n")
+
+
+# ---------------------------------------------------------------- the book
+
+def cell(text: str) -> str:
+    return " ".join(str(text).replace("|", "/").split())
+
+
+def read(book: Path) -> list[dict]:
+    """Rows of the book's table. Rows with fewer columns (the 4-column first book) are read too."""
+    if not book.is_file():
+        return []
+    rows = []
+    for line in book.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.lstrip().startswith("|") else []
+        if len(cells) < 4 or cells[0] in ("date", "") or set(cells[0]) <= set("-: "):
+            continue
+        row = dict(zip(COLUMNS, cells + [""] * (len(COLUMNS) - len(cells))))
+        row["word"] = row["word"].lstrip("= ").strip()
+        row["proof"] = row["proof"] or "told"
+        rows.append(row)
+    return rows
+
+
+def write(book: Path, rows: list[dict]) -> None:
+    """The table rewritten; every line before it and after it kept as it was (a new book gets HEAD)."""
+    book.parent.mkdir(parents=True, exist_ok=True)
+    lines = book.read_text(encoding="utf-8").splitlines(keepends=True) if book.is_file() else []
+    table = [i for i, text in enumerate(lines) if text.lstrip().startswith("|")]
+    before, after = (lines[:table[0]], lines[table[-1] + 1:]) if table else (lines, [])
+    if not "".join(before).strip():
+        before = [HEAD]
+    if not before[-1].endswith("\n"):
+        before[-1] += "\n"
+    head = "| " + " | ".join(COLUMNS) + " |\n|" + "---|" * len(COLUMNS) + "\n"
+    body = "".join("| " + " | ".join(cell(row.get(c, "")) for c in COLUMNS) + " |\n" for row in rows)
+    book.write_text("".join(before) + head + body + "".join(after), encoding="utf-8")
+
+
+def find(rows: list[dict], word: str) -> dict:
+    for row in rows:
+        if row["word"] == word:
+            return row
+    raise SystemExit(f"NOT IN THE BOOK: {word!r}. `ghm spell list` shows every spell.")
+
+
+# ---------------------------------------------------------------- the words
+
+def chain_of(text: str) -> list:
+    parts = [p.strip().lower() for p in text.split("-")]
+    if not all(PART.fullmatch(p) for p in parts):
+        raise SystemExit(f"REFUSED: a chain is words joined by -, like river-clock-hunger; not {text.strip()!r}")
+    return parts
+
+
+def parse(text: str) -> dict:
+    """One expression as its parts: what (name, breed, shrink, family, drift, read), chain, target, word, law, stands."""
+    text = " ".join(text.split())
+    held = re.search(r"\s*!(\w+)\s*$", text)
+    law = held.group(1).lower() if held else ""
+    if held:
+        text = text[:held.start()].strip()
+        if law not in LAWS:
+            raise SystemExit(f"REFUSED: a law is held at one of {', '.join('!' + l for l in LAWS)}; not !{law}")
+    if "~" in text:
+        word, _, stands = (s.strip() for s in text.partition("~"))
+        if not WORD.fullmatch(word.lower()) or not stands:
+            raise SystemExit('REFUSED: a shrink is  <word> ~ <the long prompt it stands for>')
+        return {"what": "shrink", "chain": [], "target": "", "word": word.lower(), "law": law, "stands": stands}
+    for mark, what in (("^", "family"), ("%", "drift")):
+        if text.endswith(mark):
+            word = text[:-1].strip().lower()
+            if not WORD.fullmatch(word):
+                raise SystemExit(f"REFUSED: {mark} goes after one saved word, like flowtime{mark}")
+            if law:
+                raise SystemExit(f"REFUSED: a law goes on a saved spell, not on {mark}")
+            return {"what": what, "chain": [], "target": "", "word": word, "law": "", "stands": ""}
+    left, eq, word = (s.strip() for s in text.partition("="))
+    left, gt, target = (s.strip() for s in left.partition(">"))
+    chain = chain_of(left)
+    word = word.lower()
+    if word and word != "?" and not WORD.fullmatch(word):
+        raise SystemExit(f"REFUSED: a spell's word is a-z and 0-9, no hyphen (a hyphen is word-math); not {word!r}")
+    if eq and not word:
+        raise SystemExit("REFUSED: = needs a word after it (or ? to find one)")
+    if gt and not WORD.fullmatch(target.lower()):
+        raise SystemExit("REFUSED: > is followed by what to breed, like  > piece")
+    if len(chain) < 2 and not gt:
+        raise SystemExit(f"REFUSED: a chain is 2 or more words joined by -, like river-clock; not {left!r}")
+    unknowns = chain.count("?") + (word == "?")
+    if unknowns > 1:
+        raise SystemExit("REFUSED: one ? at a time")
+    if law and (unknowns or not word):
+        raise SystemExit("REFUSED: a law needs a named spell:  a-b-c = word !checked")
+    what = "find" if unknowns else "breed" if gt else "name" if word else "read"
+    return {"what": what, "chain": chain, "target": target.lower(), "word": word, "law": law, "stands": ""}
+
+
+def chain_text(spell: dict) -> str:
+    return "-".join(spell["chain"]) + (f" > {spell['target']}" if spell["target"] else "")
+
+
+def add(book: Path, text: str, meaning: str = "", button: str = "", holder: str = "",
+        data: Path | None = None, today: str = "") -> dict:
+    """Save a spell: `a-b-c = word [!law]`, `a-b-c > piece = word [!law]`, or `word ~ long prompt`."""
+    spell = parse(text)
+    if spell["what"] not in ("name", "shrink") and not (spell["what"] == "breed" and spell["word"]):
+        raise SystemExit('REFUSED: to save, name it:  "river-clock = flowtime"  or  "deepcheck ~ <long prompt>"')
+    meaning = meaning.strip() or spell["stands"]
+    if not meaning:
+        raise SystemExit("REFUSED: a spell needs its meaning, one line (--meaning)")
+    if holder and not Path(holder).exists():
+        raise SystemExit(f"REFUSED: the holder {holder!r} is not a file here; a law is held by something that exists")
+    word, rows = spell["word"], read(book)
+    if any(row["word"] == word for row in rows):
+        raise SystemExit(f"REFUSED: {word!r} is in the book already; `ghm spell show {word}`")
+    if button:
+        chain = chains()
+        if word in chain.every(data or ghm_data()):
+            raise SystemExit(f"REFUSED: a button named {word!r} exists already; `ghm chain list` shows it")
+        _, label, steps = chain.compiled(button)
+        chain.save(data or ghm_data(), word, label, steps)         # the fence holds every step, or nothing is written
+    row = {"date": today or datetime.date.today().isoformat(), "chain": chain_text(spell), "word": word,
+           "meaning": meaning, "button": word if button else "", "proof": "told", "law": spell["law"],
+           "holder": holder, "stands": spell["stands"], "drift": ""}
+    write(book, rows + [row])
+    return row
+
+
+def solve(rows: list[dict], text: str) -> list[dict]:
+    """Spells that fit a pattern: one ? in the chain (any one word) or as the word; no ? lists the exact chain."""
+    spell = parse(text)
+    parts, word = spell["chain"], spell["word"]
+    def fits(row):
+        have = row["chain"].split(" > ")[0].split("-")
+        return (len(have) == len(parts) and all(p in ("?", h) for p, h in zip(parts, have))
+                and (word in ("", "?") or word == row["word"]))
+    return [row for row in rows if fits(row)]
+
+
+def expand(rows: list[dict], text: str) -> str:
+    known = {row["word"]: row["meaning"] for row in rows}
+    return " - ".join(f"{p} ({known[p]})" if p in known else p for p in chain_of(text))
+
+
+def family(rows: list[dict], word: str, depth: int = 0, seen: tuple = ()) -> list[str]:
+    """The tree of saved words a spell was built from: each part of its chain that is itself a spell, all the way down."""
+    row = find(rows, word)
+    lines = [f"{'    ' * depth}{word} = {row['chain'] or '~'}: {row['meaning']}"]
+    known = {r["word"] for r in rows}
+    for part in row["chain"].split(" > ")[0].split("-") if row["chain"] else []:
+        if part in known and part not in seen + (word,):
+            lines += family(rows, part, depth + 1, seen + (word,))
+    return lines
+
+
+def content(text: str) -> set:
+    return {w for w in re.findall(r"[a-z][a-z']+", text.lower()) if w not in SMALL}
+
+
+def drift(book: Path, word: str, reading: str) -> tuple[float, dict]:
+    """How far one use of a word sits from its saved meaning: 1 - word overlap (Jaccard) of their content words.
+    Rough on purpose: 0 = the same words, 1 = none shared. Kept in the book's drift column as the last score."""
+    rows = read(book)
+    row = find(rows, word)
+    said, saved = content(reading), content(row["meaning"])
+    if not said:
+        raise SystemExit(f"REFUSED: say how {word} was just used:  ghm spell '{word}%' --reading \"<the sentence>\"")
+    score = round(1 - len(said & saved) / len(said | saved), 2)
+    row["drift"] = f"{score} {datetime.date.today().isoformat()}"
+    write(book, rows)
+    return score, row
+
+
+def pieces(word: str) -> list[tuple[str, str]]:
+    """GithubMaster pieces a word names: a kind (guard, check, kit) or any piece whose path holds the word."""
+    found = []
+    for install in sorted(p for kind in KINDS.values() for p in (LOADOUT / kind).rglob("install.py")):
+        path = install.parent.relative_to(LOADOUT).as_posix()
+        kind_hit = KINDS.get(word.rstrip("s")) == path.split("/")[0]
+        names = re.split(r"[./_-]", path.split("/", 1)[1])
+        if kind_hit or word in names or (len(word) >= 4 and any(name.startswith(word) for name in names)):
+            doc = install.read_text(encoding="utf-8", errors="replace").split('"""')
+            first = doc[1].strip().splitlines()[0] if len(doc) > 1 and doc[1].strip() else ""
+            found.append((path, first.split(":", 1)[-1].strip()[:110]))
+    return found
+
+
+def breed(text: str, most: int = 4) -> str:
+    """The brief for a new piece: the chain in order, and for each word the pieces it names (at most `most` shown)."""
+    spell = parse(text)
+    if spell["what"] != "breed":
+        raise SystemExit("REFUSED: breed is  a-b-c > piece")
+    out = [f"BREED {chain_text(spell)}  (order matters: each word bends the one before it)"]
+    for part in spell["chain"]:
+        found = pieces(part)
+        out.append(f"  {part}: {len(found)} piece{'s' * (len(found) != 1)}" + ("" if found else " (an idea, not a piece)"))
+        out += [f"      {path}: {what}" for path, what in found[:most]]
+    out.append(f"Next: multiply the chain in the session into one {spell['target']}: what it does, its hook or check, what it"
+               f" costs a session. Then save it:  ghm spell '{chain_text(spell)} = <word>' --meaning \"<one line>\"")
+    return "\n".join(out)
+
+
+def echo(row: dict) -> str:
+    return ("Word-math: a-b-c multiplies words left to right into one NEW meaning, made from what the words share and "
+            "what lies between them: (a-b) first, then that times c. Order matters.\n"
+            f"Multiply this chain. Show each step in one line, then the meaning in one line:\n  {row['chain']}")
+
+
+def prove(book: Path, word: str, verdict: str, reading: str = "") -> dict:
+    if verdict not in ("match", "miss"):
+        raise SystemExit("REFUSED: --verdict match or miss")
+    rows = read(book)
+    row = find(rows, word)
+    row["proof"] = "checked" if verdict == "match" else "missed" + (f": {reading}" if reading else "")
+    write(book, rows)
+    return row
+
+
+def tokens(text: str) -> int:
+    return max(1, round(len(text) / 4))          # about 4 characters a token: an estimate, said as one
+
+
+# ---------------------------------------------------------------- the rest of ghm
+
+def chains():
+    sys.path.insert(0, str(LOADOUT))
+    import chainGHM
+    return chainGHM
+
+
+def ghm_data() -> Path:
+    sys.path.insert(0, str(LOADOUT))
+    import ghmGHM
+    return ghmGHM.DATA
+
+
+def line(row: dict) -> str:
+    marks = " ".join(x for x in (row["proof"].split(":")[0], f"!{row['law']}" if row["law"] else "",
+                                 f"button {row['button']}" if row["button"] else "",
+                                 f"drift {row['drift'].split()[0]}" if row["drift"] else "") if x)
+    return f"  {row['word']:<16}{(row['chain'] or '~ ' + row['stands'])[:40]:<42}{marks}"
+
+
+def main(argv: list | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--selftest"]:
+        return selftest()
+    if argv[:1] == ["spell"]:
+        argv = argv[1:]
+    if argv and argv[0] in ("add", "solve", "expand"):          # the first words; the expression says it all now
+        argv = argv[1:]
+    parser = argparse.ArgumentParser(prog="ghm spell", description=__doc__.split("\n\n")[1],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("words", nargs="*")
+    for flag in ("--meaning", "--button", "--holder", "--verdict", "--reading", "--book"):
+        parser.add_argument(flag, default="")
+    parser.add_argument("--folder", default=".")
+    args = parser.parse_args(argv)
+    args.what, args.word, args.where = (args.words + ["", "", ""])[:3] if args.words else ("list", "", "")
+    book = Path(args.book) if args.book else Path(args.folder) / BOOK
+    rows = read(book)
+    act = args.what if args.what in ACTS else "say"
+    if act in ("show", "echo", "run", "prove") and not args.word:
+        raise SystemExit(f"REFUSED: ghm spell {act} <word>")
+    if act == "list":
+        print("".join(line(row) + "\n" for row in rows) or f"NO SPELLS YET in {book}\n", end="")
+    elif act == "laws":
+        laws = sorted((r for r in rows if r["law"]), key=lambda r: LAWS.index(r["law"]) if r["law"] in LAWS else len(LAWS))
+        print("".join(f"  {r['word']:<16}!{r['law']:<9}{r['holder'] or ('NEEDS HOLDER' if r['law'] != 'told' else 'told: Claude follows it')}"
+                      f"\n      {r['meaning']}\n" for r in laws) or "NO LAWS YET\n", end="")
+        return 1 if any(r["law"] != "told" and not r["holder"] for r in laws) else 0
+    elif act == "shrink":
+        small = [r for r in rows if r["stands"]]
+        print("".join(f"  {r['word']:<16}~{tokens(r['stands']) - tokens(r['word']):>5} tokens saved a use (estimate)\n"
+                      for r in sorted(small, key=lambda r: -len(r["stands"]))) or "NO ~ WORDS YET\n", end="")
+    elif act == "show":
+        row = find(rows, args.word)
+        print("\n".join(f"{c:<8}{row[c]}" for c in COLUMNS if row[c]))
+    elif act == "echo":
+        print(echo(find(rows, args.word)))
+    elif act == "prove":
+        row = prove(book, args.word, args.verdict, args.reading)
+        print(f"PROOF {row['word']}: {row['proof']}")
+    elif act == "run":
+        row = find(rows, args.word)
+        if not row["button"]:
+            raise SystemExit(f"REFUSED: {row['word']!r} has no button")
+        return chains().main(["chain", "run", row["button"], args.where or "."], ghm_data())
+    else:
+        text = " ".join(args.words)
+        spell = parse(text)
+        if spell["what"] in ("name", "shrink") or (spell["what"] == "breed" and spell["word"]):
+            row = add(book, text, args.meaning, args.button, args.holder)
+            print(f"SAVED {row['word']} = {row['chain'] or '~'}: {row['meaning']}"
+                  + "".join(f" ({x})" for x in (f"button {row['button']}" if row["button"] else "",
+                                                f"!{row['law']}" if row["law"] else "") if x))
+        elif spell["what"] == "breed":
+            print(breed(text))
+        elif spell["what"] == "family":
+            print("\n".join(family(rows, spell["word"])))
+        elif spell["what"] == "drift":
+            score, row = drift(book, spell["word"], args.reading)
+            print(f"DRIFT {row['word']}: {score} (0 = same words as its meaning, 1 = none shared; rough)")
+        else:
+            hits = solve(rows, text)
+            if spell["what"] == "read":
+                print(f"READ {expand(rows, '-'.join(spell['chain']))}")
+            print("".join(line(row) + f"\n      {row['meaning']}\n" for row in hits)
+                  or "NOT IN THE BOOK: multiply it in the session; save it with = if Max says yes\n", end="")
+            return 0 if hits or spell["what"] == "read" else 1
+    return 0
+
+
+# ---------------------------------------------------------------- selftest
+
+def selftest() -> int:
+    import contextlib, io
+    fails = []
+    def expect(name, got, want):
+        if got != want:
+            fails.append(f"{name}: got {got!r}, want {want!r}")
+    def refused(name, call):
+        try:
+            call()
+            fails.append(f"{name}: not refused")
+        except SystemExit:
+            pass
+    with tempfile.TemporaryDirectory() as tmp:
+        book, data = Path(tmp) / "book.md", Path(tmp) / "data"
+        book.write_text("# my book\nA note Max wrote.\n\n| date | chain | = word | meaning |\n|---|---|---|---|\n"
+                        "| 2026-12-04 | river-clock | = flowtime | time that moves on its own |\n", encoding="utf-8")
+        expect("old 4-column row read", [(r["word"], r["proof"]) for r in read(book)], [("flowtime", "told")])
+        # = name it
+        add(book, "hunger-river-clock = wavewant", "want that comes in timed waves", today="2026-12-04")
+        expect("add keeps the old row", [r["word"] for r in read(book)], ["flowtime", "wavewant"])
+        refused("same word twice", lambda: add(book, "a-b = flowtime", "x"))
+        refused("hyphen in the word", lambda: add(book, "a-b = flow-time", "x"))
+        refused("one word is no chain", lambda: add(book, "river = x", "x"))
+        refused("no meaning", lambda: add(book, "a-b = c", " "))
+        refused("? in add", lambda: add(book, "?-b = c", "x"))
+        refused("= with nothing after", lambda: parse("a-b ="))
+        # ? find
+        refused("two ?", lambda: solve(read(book), "?-? = flowtime"))
+        rows = read(book)
+        expect("find the first word", [r["word"] for r in solve(rows, "?-clock = flowtime")], ["flowtime"])
+        expect("find the word", [r["word"] for r in solve(rows, "river-clock = ?")], ["flowtime"])
+        expect("find a middle word", [r["word"] for r in solve(rows, "hunger-?-clock")], ["wavewant"])
+        expect("order matters", solve(rows, "clock-river = ?"), [])
+        expect("read swaps saved words", expand(rows, "flowtime-hunger"), "flowtime (time that moves on its own) - hunger")
+        # ^ family
+        add(book, "flowtime-wavewant = tidehunger", "time that keeps bringing the want back", today="2026-12-04")
+        tree = family(read(book), "tidehunger")
+        expect("family goes down both parents", [t.split(" =")[0] for t in tree], ["tidehunger", "    flowtime", "    wavewant"])
+        expect("^ parses", parse("tidehunger^")["what"], "family")
+        # ! law
+        add(book, "fast-honest-cheap = trustline !checked", "say what is true, quickly, for little", today="2026-12-04")
+        expect("law kept", find(read(book), "trustline")["law"], "checked")
+        refused("unknown law", lambda: parse("a-b = c !maybe"))
+        refused("law without a word", lambda: parse("a-b !checked"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            expect("laws exit 1 while a law needs a holder", main(["laws", "--book", str(book)]), 1)
+        # ~ shrink
+        add(book, "deepcheck ~ review the diff, run the tests, name a falsifier, then say what broke", today="2026-12-04")
+        row = find(read(book), "deepcheck")
+        expect("shrink keeps the long prompt", (row["chain"], row["stands"][:10], row["meaning"][:10]), ("", "review the", "review the"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            expect("shrink lists", main(["shrink", "--book", str(book)]), 0)
+        add(book, "loud ~ say it twice! then stop !told", today="2026-12-04")
+        expect("! inside a prompt stays, the last one is the law", (find(read(book), "loud")["stands"], find(read(book), "loud")["law"]),
+               ("say it twice! then stop", "told"))
+        refused("holder that is not there", lambda: add(book, "q-r = held !built", "x", holder=str(Path(tmp) / "nope")))
+        refused("shrink needs a prompt", lambda: parse("deepcheck ~ "))
+        # % drift
+        score, _ = drift(book, "flowtime", "time that moves on its own")
+        expect("same words drift 0", score, 0.0)
+        score, _ = drift(book, "flowtime", "a cheap lunch")
+        expect("other words drift 1", score, 1.0)
+        expect("drift kept on disk", find(read(book), "flowtime")["drift"].split()[0], "1.0")
+        # > breed
+        brief = breed("guard-memory-sleep > piece")
+        expect("breed names guard pieces", "\n      guards/" in brief, True)
+        expect("breed keeps the order", brief.splitlines()[0].startswith("BREED guard-memory-sleep > piece"), True)
+        add(book, "guard-memory-sleep > piece = nightguard !checked", "a guard that replays what it blocked overnight",
+            holder=str(book), today="2026-12-04")
+        expect("bred spell saved with its target", find(read(book), "nightguard")["chain"], "guard-memory-sleep > piece")
+        expect("one letter names no piece", "a: 0 pieces" in breed("a-b > piece"), True)
+        refused("> needs what to breed", lambda: parse("a-b >"))
+        # the book and proof
+        blind = echo(find(read(book), "wavewant"))
+        expect("echo hides word and meaning", ("wavewant" in blind, "waves" in blind, "hunger-river-clock" in blind),
+               (False, False, True))
+        expect("prove match", prove(book, "flowtime", "match")["proof"], "checked")
+        expect("prove miss", prove(book, "wavewant", "miss", "a flood")["proof"], "missed: a flood")
+        refused("bad verdict", lambda: prove(book, "flowtime", "maybe"))
+        expect("prose kept", book.read_text(encoding="utf-8").startswith("# my book\nA note Max wrote.\n\n| date"), True)
+        # buttons
+        add(book, "health-spend = weekcheck", "health then cost", button="Week check: doctor {ws}, then usage {ws}", data=data)
+        expect("button saved under the word", "[weekcheck]" in (data / "chains.txt").read_text(encoding="utf-8"), True)
+        chains().save(data, "taken", "Mine", [["doctor", "{ws}"]])
+        refused("button name taken", lambda: add(book, "c-d = taken", "x", button="X: doctor {ws}", data=data))
+        refused("button outside the fence", lambda: add(book, "a-b = evil", "x", button="Evil: rm -rf /", data=data))
+        expect("refused button wrote no row", "evil" in [r["word"] for r in read(book)], False)
+        # the command line, quietly
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            expect("cli list", main(["list", "--book", str(book)]), 0)
+            expect("cli find", main(["?-clock = flowtime", "--book", str(book)]), 0)
+            expect("cli read", main(["flowtime-hunger", "--book", str(book)]), 0)
+            expect("cli family", main(["tidehunger^", "--book", str(book)]), 0)
+            expect("cli unquoted words join", main(["river-clock", "=", "?", "--book", str(book)]), 0)
+            expect("cli old words still work", main(["solve", "river-clock = ?", "--book", str(book)]), 0)
+        expect("cli family prints the tree", "    wavewant" in said.getvalue(), True)
+    print("\n".join(fails) or "spellGHM selftest OK")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

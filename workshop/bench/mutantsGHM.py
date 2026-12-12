@@ -1,0 +1,497 @@
+"""mutants - does a piece's selftest fail when the piece is wrong? Plants one small bug at a time in a throwaway copy
+of a piece, runs the piece's own selftest on each copy, and lists every bug the selftest still passes. Such a bug
+is a SURVIVOR: a wrong piece the selftest does not see. It says what survived, and claims nothing more: a survivor
+can be an equivalent mutant (the same behaviour), which only a person can judge.
+
+    python -B workshop/bench/mutantsGHM.py <piece folder, file, or name>     # e.g. lift.decider
+        [--sample N] [--seed S] [--json FILE]     # N=0 tries every site; default N=25
+    python -B workshop/bench/mutantsGHM.py --all [--sample 25] [--seed 1] [--budget SECONDS] [--jobs 4] [--json FILE]
+                                                  # every piece that has a selftest; one table
+    python -B workshop/bench/mutantsGHM.py --selftest
+
+Mutants (ast finds each site; the source text is changed at the site's own position, so the rest of the file is
+byte-identical):
+    cmp      a comparison flipped:  < <=   > >=   == !=
+    not      a `not` dropped
+    num      an int or float literal changed by one
+    andor    `and` swapped with `or` (one per operator)
+    retnone  a `return` value replaced by None
+    cond     an if / elif / while / ternary test forced to True, and to False
+    stmt     a simple statement (assign, augmented, annotated with a value, expression, return, assert, raise)
+             replaced by `pass`
+Not planted: docstrings and bare string statements, the `if __name__ == "__main__"` block, any function named
+selftest (in any file), annotations, and f-strings. A mutant that does not compile is dropped and another drawn.
+
+Runs: each piece's selftest files (every .py with `def selftest(`) are run as `python -B <file> --selftest` in the
+copy. A mutant is CAUGHT when any of them exits non-zero (a timeout counts as caught and is counted apart). The
+copy holds the piece, `loadout/settings_merge.py` and the pieces the piece names by string (found with
+settings_merge.find_piece). Nothing in the repo is written. A piece whose selftest fails before any mutant is
+planted is reported as BASELINE FAILS, with no score. A selftest over 60 seconds is SKIPPED.
+
+Why: three reviews of new pieces found bugs by reading that their selftests missed (ticket 19, "Corrections").
+A selftest that passes proves nothing until a planted bug makes it fail. Standard library only, and
+settings_merge.find_piece for a name.
+
+Cost: a piece costs one selftest run per mutant (0.1 to 5 seconds each here). `--all` with the default sample is
+about 25 runs a piece; four workers run pieces side by side, and `--budget` ends the run early and says which
+pieces were cut.
+
+Measured: see the ticket 29 table. Not measured: what a survivor means (equivalent or a real hole), and whether
+the planted bugs are the kind that happen. Parallel pieces share the machine's temp folder, so a selftest that
+writes a fixed file there could fail or pass by accident; a surprising score is rerun with --jobs 1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LOADOUT = HERE.parents[1] / "loadout"            # GithubMaster/workshop/bench -> GithubMaster/loadout
+sys.path.insert(0, str(LOADOUT))
+import settings_merge  # noqa: E402  (find_piece: a piece by its name, at any depth)
+
+CUT = 60                                          # a selftest over this many seconds is skipped
+ENV = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}   # as benchGHM runs them
+CMP = {ast.Lt: "<", ast.LtE: "<=", ast.Gt: ">", ast.GtE: ">=", ast.Eq: "==", ast.NotEq: "!="}
+FLIP = {"<": "<=", "<=": "<", ">": ">=", ">=": ">", "==": "!=", "!=": "=="}
+OPTEXT = re.compile(r"<=|>=|==|!=|<|>")
+JOIN = re.compile(r"\b(?:and|or)\b")
+NOT = re.compile(r"not[ \t]*")
+SIMPLE = (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.Return, ast.Assert, ast.Raise)
+KINDS = ("cmp", "not", "num", "andor", "retnone", "cond", "stmt")
+
+
+def is_main_guard(node: ast.If) -> bool:
+    test = node.test
+    return isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "__name__"
+
+
+class Sites(ast.NodeVisitor):
+    """Every site one file offers, as (start, end, kind, replacement) character offsets into the text."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.lines = re.findall(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+\Z", text)   # the line ends ast counts
+        self.starts = [0]
+        for line in self.lines:
+            self.starts.append(self.starts[-1] + len(line))
+        self.found: list[tuple[int, int, str, str]] = []
+
+    def at(self, line: int, col: int) -> int:
+        """An ast position (line, column in UTF-8 bytes) as a character offset."""
+        return self.starts[line - 1] + len(self.lines[line - 1].encode("utf-8")[:col].decode("utf-8", "ignore"))
+
+    def span(self, node: ast.AST, kind: str, repl: str) -> None:
+        self.found.append((self.at(node.lineno, node.col_offset), self.at(node.end_lineno, node.end_col_offset), kind, repl))
+
+    def cond(self, test: ast.expr) -> None:
+        if not isinstance(test, ast.Constant):
+            self.span(test, "cond", "True")
+            self.span(test, "cond", "False")
+
+    def visit(self, node):
+        if isinstance(node, SIMPLE) and not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)):
+            if not (isinstance(node, ast.AnnAssign) and node.value is None):
+                self.span(node, "stmt", "pass")
+        return super().visit(node)
+
+    def visit_FunctionDef(self, node):
+        if node.name == "selftest":
+            return
+        for child in [*node.decorator_list, *node.args.defaults, *(d for d in node.args.kw_defaults if d), *node.body]:
+            self.visit(child)
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_ClassDef(self, node):
+        for child in [*node.decorator_list, *node.body]:
+            self.visit(child)
+
+    def visit_AnnAssign(self, node):
+        self.visit(node.target)
+        if node.value is not None:
+            self.visit(node.value)
+
+    def visit_If(self, node):
+        if is_main_guard(node):
+            return
+        self.cond(node.test)
+        self.generic_visit(node)
+
+    def visit_While(self, node):
+        self.cond(node.test)
+        self.generic_visit(node)
+
+    def visit_IfExp(self, node):
+        self.cond(node.test)
+        self.generic_visit(node)
+
+    def visit_JoinedStr(self, node):
+        return
+
+    def visit_Constant(self, node):
+        if type(node.value) in (int, float):              # bool is not planted
+            self.span(node, "num", repr(node.value + 1))
+
+    def visit_Compare(self, node):
+        left = node.left
+        for op, right in zip(node.ops, node.comparators):
+            if type(op) in CMP:
+                a = self.at(left.end_lineno, left.end_col_offset)
+                b = self.at(right.lineno, right.col_offset)
+                m = OPTEXT.search(self.text, a, b)        # the gap holds only this operator and parentheses
+                if m:
+                    self.found.append((m.start(), m.end(), "cmp", FLIP[m.group()]))
+            left = right
+        self.generic_visit(node)
+
+    def visit_BoolOp(self, node):
+        for left, right in zip(node.values, node.values[1:]):
+            m = JOIN.search(self.text, self.at(left.end_lineno, left.end_col_offset), self.at(right.lineno, right.col_offset))
+            if m:
+                self.found.append((m.start(), m.end(), "andor", "or" if m.group() == "and" else "and"))
+        self.generic_visit(node)
+
+    def visit_UnaryOp(self, node):
+        if isinstance(node.op, ast.Not):
+            a = self.at(node.lineno, node.col_offset)
+            m = NOT.match(self.text, a)
+            if m:
+                self.found.append((a, m.end(), "not", ""))
+        self.generic_visit(node)
+
+    def visit_Return(self, node):
+        if node.value is not None and not (isinstance(node.value, ast.Constant) and node.value.value is None):
+            self.span(node.value, "retnone", "None")
+        self.generic_visit(node)
+
+    def visit_arg(self, node):
+        return                                            # annotations are not planted
+
+
+def sites_of(text: str) -> list[tuple[int, int, str, str]]:
+    walker = Sites(text)
+    walker.visit(ast.parse(text))
+    return sorted(set(walker.found))
+
+
+def unit_of(path: Path) -> Path:
+    """The unit a file belongs to: a top-level tool is its own unit; any other file, its folder (the piece)."""
+    return path if path.parent == LOADOUT else path.parent
+
+
+def rel_of(path: Path) -> str:
+    try:
+        return path.relative_to(LOADOUT).as_posix()
+    except ValueError:
+        return path.name
+
+
+def py_files(unit: Path) -> list[Path]:
+    files = [unit] if unit.is_file() else sorted(unit.rglob("*.py"))
+    return [p for p in files if "__pycache__" not in p.parts]
+
+
+def has_selftest(path: Path) -> bool:
+    return "def selftest(" in path.read_text(encoding="utf-8", errors="replace")
+
+
+def stage(unit: Path, root: Path) -> list[Path]:
+    """Copy into root (a `loadout` folder) what a unit's selftest needs; returns the copy of the unit, first. A unit
+    under loadout/ gets all of loadout/ (about 4 MB): pieces read the files beside them (stacks, presets, the
+    settings_merge library), and a copy of the piece alone fails for those. Only the unit's files are ever planted.
+    A unit outside loadout/ (the selftest's own fixture) is copied alone, with settings_merge."""
+    if unit.resolve().is_relative_to(LOADOUT.resolve()):
+        shutil.copytree(LOADOUT, root, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
+        return [root / rel_of(unit)]
+    shutil.copy2(LOADOUT / "settings_merge.py", root / "settings_merge.py")
+    dest = root / rel_of(unit)
+    if unit.is_file():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(unit, dest)
+    else:
+        shutil.copytree(unit, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
+    return [dest]
+
+
+def run_selftest(files: list[Path], timeout: float) -> tuple[str, float, str]:
+    """Run each selftest file. Returns (pass | fail | timeout, seconds, the last line of its error output)."""
+    began, why = time.time(), ""
+    for path in files:
+        try:
+            done = subprocess.run([sys.executable, "-B", str(path), "--selftest"], cwd=str(path.parent), capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", timeout=timeout, env=ENV)
+        except subprocess.TimeoutExpired:
+            return "timeout", time.time() - began, f"{path.name} ran past {timeout:.0f} s"
+        if done.returncode:
+            why = f"{path.name} exit {done.returncode}: " + (done.stderr.strip().splitlines() or ["no output"])[-1][:120]
+            return "fail", time.time() - began, why
+    return "pass", time.time() - began, why
+
+
+def shown(text: str, limit: int = 60) -> str:
+    first = text.split("\n")[0].strip()
+    return (first[:limit] + "...") if len(first) > limit else first
+
+
+def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> dict:
+    """Plant mutants in a copy of one unit and run its selftests on each. See the docstring."""
+    name = rel_of(unit)
+    result = {"piece": name, "status": "scored", "tried": 0, "caught": 0, "timeouts": 0, "invalid": 0, "sites": 0,
+              "partial": False, "base_secs": 0.0, "survivors": [], "mutants": []}
+    tmp = Path(tempfile.mkdtemp(prefix="mutants-"))
+    try:
+        root = tmp / "loadout"
+        root.mkdir()
+        copies = stage(unit, root)
+        mine = copies[0]
+        own = [p for p in py_files(unit)]
+        copy_of = {p: (mine / p.relative_to(unit)) if unit.is_dir() else mine for p in own}
+        defs = [copy_of[p] for p in own if has_selftest(p)]
+        if not defs:
+            return {**result, "status": "no selftest"}
+        status, secs, why = run_selftest(defs, timeout=120)
+        result["base_secs"] = round(secs, 2)
+        if status == "timeout" or secs > CUT:
+            return {**result, "status": f"skipped: selftest over {CUT} s"}
+        if status != "pass":
+            return {**result, "status": "baseline fails in the copy: " + why}
+        texts = {copy_of[p]: p.read_text(encoding="utf-8", errors="strict") for p in own}
+        pool = []
+        for path in sorted(texts, key=lambda q: q.as_posix()):
+            for a, b, kind, repl in sites_of(texts[path]):
+                pool.append((path, a, b, kind, repl))
+        result["sites"] = len(pool)
+        order = random.Random(f"{seed}/{name}").sample(pool, len(pool))   # the same seed gives the same draw
+        chosen = []
+        for path, a, b, kind, repl in order:
+            if sample and len(chosen) >= sample:
+                break
+            new = texts[path][:a] + repl + texts[path][b:]
+            try:
+                ast.parse(new)
+            except SyntaxError:
+                result["invalid"] += 1
+                continue
+            chosen.append((path, a, b, kind, repl, new))
+        limit = min(CUT, max(10.0, 4 * secs + 2))
+        for path, a, b, kind, repl, new in chosen:
+            if deadline is not None and time.time() > deadline:
+                result["partial"] = True
+                break
+            original = texts[path]
+            path.write_text(new, encoding="utf-8", newline="")
+            verdict, took, _ = run_selftest(defs, timeout=limit)
+            path.write_text(original, encoding="utf-8", newline="")
+            caught = verdict != "pass"
+            line = original.count("\n", 0, a) + 1
+            where = (("loadout/" if unit.is_dir() or unit.parent == LOADOUT else "") + path.relative_to(root).as_posix())
+            mutant = {"file": where, "line": line, "kind": kind, "orig": shown(original[a:b]) or "(nothing)",
+                      "mutant": shown(repl) if repl else "(deleted)", "before": original.split("\n")[line - 1].rstrip("\r"),
+                      "after": new.split("\n")[line - 1].rstrip("\r"), "verdict": verdict, "caught": caught,
+                      "secs": round(took, 2)}
+            result["mutants"].append(mutant)
+            result["tried"] += 1
+            result["caught"] += caught
+            result["timeouts"] += verdict == "timeout"
+            if not caught:
+                result["survivors"].append(mutant)
+        result["share"] = round(result["caught"] / result["tried"], 3) if result["tried"] else None
+        return result
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def units_with_selftest(root: Path = LOADOUT) -> list[Path]:
+    found = {unit_of(p) for p in root.rglob("*.py") if "__pycache__" not in p.parts and has_selftest(p)}
+    return sorted(found, key=rel_of)
+
+
+def resolve(arg: str) -> Path:
+    path = Path(arg)
+    if path.exists():
+        path = path.resolve()
+        return path if path.is_dir() else unit_of(path)
+    return settings_merge.find_piece(arg)
+
+
+def report(res: dict) -> None:
+    print(f"piece: {res['piece']}  ({res['status']}; selftest {res['base_secs']} s)")
+    if res["status"] != "scored":
+        return
+    share = "n/a" if res["share"] is None else "{:.0%}".format(res["share"])
+    print(f"sites: {res['sites']}   tried: {res['tried']}   caught: {res['caught']} ({share}; "
+          f"timeouts counted caught: {res['timeouts']})   dropped as not compiling: {res['invalid']}"
+          + ("   BUDGET: partial" if res["partial"] else ""))
+    if not res["survivors"]:
+        print("no survivors")
+    for s in res["survivors"]:
+        print(f"  SURVIVED {s['file']}:{s['line']}  {s['kind']}  {s['orig']!r} -> {s['mutant']!r}")
+        print(f"      before: {s['before'].strip()}")
+        print(f"      after:  {s['after'].strip()}")
+
+
+def table(results: list[dict]) -> None:
+    scored = [r for r in results if r["status"] == "scored"]
+    print(f"{'piece':52} {'tried':>5} {'caught':>6} {'share':>6} {'surv':>4}  status")
+    for r in sorted(results, key=lambda r: r["piece"]):
+        share = "" if r.get("share") is None else "{:.0%}".format(r["share"])
+        print(f"{r['piece']:52} {r['tried']:>5} {r['caught']:>6} {share:>6} {len(r['survivors']):>4}  "
+              f"{'' if r['status'] == 'scored' else r['status']}")
+    tried = sum(r["tried"] for r in scored)
+    caught = sum(r["caught"] for r in scored)
+    if tried:
+        print(f"\n{len(scored)} pieces scored, {tried} mutants, {caught} caught ({caught / tried:.0%} pooled)")
+    else:
+        print("\nnothing scored")
+
+
+def score_every_piece(sample: int, seed: int, budget: float, jobs: int) -> list[dict]:
+    units = units_with_selftest()
+    deadline = time.time() + budget
+
+    def one(unit: Path) -> dict:
+        if time.time() > deadline:
+            return {"piece": rel_of(unit), "status": "not run: budget used up", "tried": 0, "caught": 0,
+                    "survivors": [], "mutants": []}
+        try:
+            return score(unit, sample, seed, deadline)
+        except Exception as err:                          # one broken piece is a row, not the end of the run
+            return {"piece": rel_of(unit), "status": f"error: {type(err).__name__}: {err}", "tried": 0, "caught": 0,
+                    "survivors": [], "mutants": []}
+
+    with ThreadPoolExecutor(jobs) as pool:
+        return list(pool.map(one, units))
+
+
+# --- the tool's own selftest -------------------------------------------------------------------------------------
+# The made-up piece. good() is checked on every branch by selftest(); loose() is never called, so every mutant in it
+# must survive. selftest() itself is never planted.
+FIXTURE = '''"""A made-up piece for mutantsGHM's selftest: good() is checked, loose() is never called."""
+import sys
+
+
+def good(x, y):
+    if x < y:
+        return y - x
+    if not y:
+        return 0
+    return x * 2 + 1 if x > 0 else -y
+
+
+def loose(x):
+    if x == 0 and x != 1:
+        return "zero"
+    return "big" if x > 10 or x < -10 else "small"
+
+
+def selftest() -> int:
+    cases = [((1, 2), 1), ((3, 3), 7), ((5, 0), 0), ((0, -3), 3), ((3, 2), 7),
+             ((-1, -2), 2), ((2, 5), 3), ((4, 4), 9), ((1, -1), 3)]
+    bad = [args for args, want in cases if good(*args) != want]
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+'''
+
+
+def selftest() -> int:
+    problems = []
+    tmp = Path(tempfile.mkdtemp(prefix="mutants-selftest-"))
+    try:
+        piece = tmp / "fixpiece"
+        piece.mkdir()
+        (piece / "install.py").write_text(FIXTURE, encoding="utf-8", newline="\n")
+        spans = {n.name: (n.lineno, n.end_lineno) for n in ast.walk(ast.parse(FIXTURE)) if isinstance(n, ast.FunctionDef)}
+        inside = lambda line, name: spans[name][0] <= line <= spans[name][1]   # noqa: E731
+        res = score(piece, sample=0, seed=1)
+        if res["status"] != "scored":
+            problems.append(f"fixture not scored: {res['status']}")
+        else:
+            good_m = [m for m in res["mutants"] if inside(m["line"], "good")]
+            loose_m = [m for m in res["mutants"] if inside(m["line"], "loose")]
+            other = [m for m in res["mutants"] if not inside(m["line"], "good") and not inside(m["line"], "loose")]
+            if other:
+                problems.append(f"mutants outside good and loose: {other[:2]}")
+            if not good_m or not loose_m:
+                problems.append(f"too few mutants: good {len(good_m)}, loose {len(loose_m)}")
+            missed = [m for m in good_m if not m["caught"]]
+            if missed:
+                problems.append(f"good() survived {len(missed)}: {missed[:3]}")
+            if any(m["caught"] for m in loose_m):
+                problems.append("a mutant of loose() was caught, but no test calls loose()")
+            if len(res["survivors"]) != len(loose_m):
+                problems.append("the survivors are not exactly the loose() mutants")
+            if {m["kind"] for m in res["mutants"]} != set(KINDS):
+                problems.append(f"kinds planted: {sorted({m['kind'] for m in res['mutants']})}")
+            if any(m["line"] >= spans["selftest"][0] and m["line"] <= spans["selftest"][1] for m in res["mutants"]):
+                problems.append("a mutant landed inside selftest()")
+            for m in res["mutants"]:
+                if m["kind"] == "cmp" and m["orig"] not in CMP.values() and m["orig"] not in FLIP:
+                    problems.append(f"cmp site text {m['orig']!r}")
+        five = [(m["file"], m["line"], m["kind"], m["mutant"]) for m in score(piece, sample=5, seed=3)["mutants"]]
+        again = [(m["file"], m["line"], m["kind"], m["mutant"]) for m in score(piece, sample=5, seed=3)["mutants"]]
+        if len(five) != 5 or five != again:
+            problems.append("a sample of 5 is not the same twice for one seed")
+        if (piece / "install.py").read_text(encoding="utf-8") != FIXTURE:
+            problems.append("the fixture file was changed")
+        print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for p in problems:
+        print("FAIL:", p)
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Plant bugs in a piece and see which its selftest misses.")
+    ap.add_argument("piece", nargs="?", help="a piece's folder, a file, or its name (lift.decider)")
+    ap.add_argument("--all", action="store_true", help="every piece that has a selftest")
+    ap.add_argument("--sample", type=int, default=25, help="mutants per piece; 0 tries every site")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--budget", type=float, default=1500, help="--all: seconds for the whole run")
+    ap.add_argument("--jobs", type=int, default=4, help="--all: pieces run at once")
+    ap.add_argument("--json", help="write every result, with every mutant, to this file")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args(argv)
+    if a.selftest:
+        return selftest()
+    if a.all:
+        results = score_every_piece(a.sample, a.seed, a.budget, a.jobs)
+        table(results)
+    elif a.piece:
+        try:
+            unit = resolve(a.piece)
+        except LookupError as err:
+            print(err)
+            return 2
+        results = [score(unit, a.sample, a.seed)]
+        report(results[0])
+        if results[0]["status"] != "scored":
+            return 1
+    else:
+        ap.print_help()
+        return 2
+    if a.json:
+        Path(a.json).write_text(json.dumps(results, indent=1), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -8,3 +8,7 @@ python -S -B loadout/checks/rebuild/rebuild.island/island_check.py --strict
 python -B workshop/bench/benchGHM.py --selftests
 # The pre-commit hook is switched on in this clone (git config core.hooksPath .githooks).
 git config --get core.hooksPath
+
+# The build tools (makeGHM, lookGHM) still pass their own selftests.
+python -B workshop/build/makeGHM.py --selftest
+python -B workshop/build/lookGHM.py --selftest

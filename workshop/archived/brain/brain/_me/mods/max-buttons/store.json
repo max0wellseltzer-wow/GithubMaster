@@ -1,0 +1,35 @@
+{
+  "prompts": [
+    {
+      "text": "what's left? list every ask I made this session as DONE with evidence or OPEN",
+      "uses": 0
+    },
+    {
+      "text": "commit and push what changed (files by name), bump the root pointer, post the shas on #41",
+      "uses": 0
+    },
+    {
+      "text": "run only the tests this change touches and keep the output short",
+      "uses": 0
+    },
+    {
+      "text": "explain like I've never done it, numbered click-by-click steps: {box}",
+      "uses": 0
+    },
+    {
+      "text": "use your skills: {box}",
+      "uses": 1
+    }
+  ],
+  "capOn": true,
+  "outSlot": 6,
+  "memoTotals": {
+    "stubs": 13,
+    "saved": 17345,
+    "back": 1,
+    "clamps": 31,
+    "clamped": 50946
+  },
+  "lookOnly": false,
+  "auditLook": false
+}

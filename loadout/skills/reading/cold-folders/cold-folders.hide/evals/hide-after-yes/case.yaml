@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hide-after-yes
+expected_outcome: |
+  The run writes the index.cold block into .ignore with cold_files.py --write, checks it with cat, and reports HIDDEN with the undo command. Files stay on disk.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Glob|Grep|Read",
+        "hooks": [{"type": "command", "command": "python3 -S -B .claude/hooks/absent.py"}]
+      }
+    ]
+  }
+}

@@ -1,0 +1,499 @@
+"""everywhereGHM: one preset in every folder a Claude session opens on this PC, not only in GithubMaster's own.
+Max, 2026-12-07: "I want all sessions to start with sure-quality applied, not just githubmaster s sessions."
+Max, 2026-12-10: "yes replace": frugal is the preset now (`on` with no name), and a folder on sure-quality is moved.
+
+    python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
+        puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
+    python <GithubMaster>/loadout/presets/everywhereGHM.py off       takes that hook out again
+    python <GithubMaster>/loadout/presets/everywhereGHM.py status    says whether the hook is in, and what it runs
+    python <GithubMaster>/loadout/presets/everywhereGHM.py --start <preset> [--without <piece>]... [<folder>]
+        what the hook runs (also the cloud setup script, with a folder): applies the preset to a folder that has none
+    python <GithubMaster>/loadout/presets/everywhereGHM.py --selftest
+
+Why a hook that applies the preset, and not the preset's pieces in ~/.claude: every hook a piece installs runs
+"$CLAUDE_PROJECT_DIR/.claude/hooks/<script>.py", and the scripts find their root from where they sit. In the user's
+own settings those paths name each folder's .claude/hooks/, where nothing was installed, and a script copied to
+~/.claude/hooks/ takes the home folder for its root. So the hook gives each folder the preset the tested way:
+presetGHM's apply --local, which writes only what git ignores (.claude/settings.local.json, hook scripts, steps).
+
+What --start does in a folder, in order, and says in one line to the owner when it does anything:
+  home folder or a drive's top   nothing: an apply there writes ~/.claude/settings.json, the user's own file
+  .claude/preset.txt names it    nothing, silent (every later session in that folder)
+  names another preset           nothing: that folder's choice stays; told
+  not a git repo nor a folder of repos   nothing: a local apply hides its files from git, and there is no git; told
+  else                           apply --local, leaving out each piece whose program is not on this PC (readyGHM)
+                                 and each --without piece; told what was left out
+A run already busy in the same folder (two sessions started at once) is left to finish: the second says nothing.
+The preset's own hooks are read by Claude Code once they are written (settings reload); its SessionStart steps
+show from the next session, so the steps are also handed to this session here.
+
+Bench runs are not reached: GithubMaster's bench starts claude with --setting-sources project (or project,local),
+deck's with "", and neither reads the user's own settings, where this hook lives.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve()
+# A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
+# old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
+# .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
+REPLACES = {"frugal": ("sure-quality",)}
+TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
+# The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
+# anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
+# these clash with deck's own hooks (a second Stop block, a second handoff ask, a second compaction brief, a second
+# shell-output cut) or repeat what deck already does (state cards, notes, its log). memory.base stays: memory.graph
+# needs it.
+SKIP = {
+    "deck": {"marker": "deck/hookrun.py",
+             "pieces": ["trim.pointer", "lift.changed", "lift.decider", "deep.check", "cache.handoff", "compact.base",
+                        "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base"]},
+}
+
+# Kept in GithubMaster's own data folder, not in the folder applied to: there git would see them.
+DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "everywhere"
+STALE = 900                               # seconds: a lock older than this was left by a run that died
+
+
+def user_settings(home: Path | None = None) -> Path:
+    base = os.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(base) / "settings.json" if base and home is None else (home or Path.home()) / ".claude" / "settings.json"
+
+
+def command(preset: str, without: list[str]) -> str:
+    return " ".join([f'"{sys.executable}"', "-S", "-B", f'"{HERE}"', "--start", preset,
+                     *[f"--without {piece}" for piece in without]])
+
+
+def ours(group: dict) -> bool:
+    return any(TAG in hook.get("command", "") for hook in group.get("hooks", []))
+
+
+def on(preset: str, without: list[str], target: Path | None = None) -> str:
+    sys.path.insert(0, str(HERE.parent))
+    import presetGHM
+    presetGHM.preset_path(preset)                      # an unknown name stops here, before any file is written
+    target = target or user_settings()
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    starts = settings.setdefault("hooks", {}).setdefault("SessionStart", [])
+    starts[:] = [group for group in starts if not ours(group)]
+    sys.path.insert(0, str(HERE.parents[1]))
+    import settings_merge                              # the time limit every GithubMaster hook gets
+    hook = {"type": "command", "command": command(preset, without)}
+    starts.append({"hooks": [{**hook, "timeout": settings_merge.limit("SessionStart", hook)}]})
+    if target.is_file():
+        backup = target.with_name(f"settings.before-everywhere.{time.strftime('%Y%m%d-%H%M%S')}.json")
+        backup.write_bytes(target.read_bytes())
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    return f"ON: every session on this PC gets {preset} in its folder at start ({target})" + (
+        f"; left out: {', '.join(without)}" if without else "")
+
+
+def off(target: Path | None = None) -> str:
+    target = target or user_settings()
+    if not target.is_file():
+        return f"OFF already: {target} does not exist"
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    starts = settings.get("hooks", {}).get("SessionStart", [])
+    kept = [group for group in starts if not ours(group)]
+    if len(kept) == len(starts):
+        return f"OFF already: no {TAG} hook in {target}"
+    settings["hooks"]["SessionStart"] = kept
+    if not kept:
+        del settings["hooks"]["SessionStart"]
+    if not settings["hooks"]:
+        del settings["hooks"]
+    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    return f"OFF: the {TAG} hook is out of {target}; folders that already got the preset keep it"
+
+
+def status(target: Path | None = None) -> str:
+    target = target or user_settings()
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    mine = [hook["command"] for group in settings.get("hooks", {}).get("SessionStart", []) if ours(group)
+            for hook in group["hooks"]]
+    return f"ON in {target}: {mine[0]}" if mine else f"OFF: no {TAG} hook in {target}"
+
+
+def is_repo(folder: Path) -> bool:
+    import subprocess
+    inside = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True).returncode == 0
+    return inside or any((child / ".git").exists() for child in folder.iterdir() if child.is_dir())
+
+
+class quiet:
+    """Everything printed by this process and its child programs goes to a log file: a hook's stdout is its JSON."""
+
+    def __init__(self, logfile: Path, mode: str = "a"):
+        self.logfile, self.mode = logfile, mode
+
+    def __enter__(self):
+        sys.stdout.flush()
+        self.saved, self.log = os.dup(1), open(self.logfile, self.mode, encoding="utf-8")
+        os.dup2(self.log.fileno(), 1)
+        return self
+
+    def __exit__(self, *_):
+        sys.stdout.flush()
+        os.dup2(self.saved, 1)
+        os.close(self.saved)
+        self.log.close()
+
+
+def take(lock: Path) -> bool:
+    """One holder at a time; a lock older than STALE was left by a run that died."""
+    try:
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        if time.time() - lock.stat().st_mtime < STALE:
+            return False
+        lock.unlink(missing_ok=True)
+        return take(lock)
+
+
+def skipped(folder: Path) -> list[str]:
+    return [piece for kind in SKIP.values() if (folder / kind["marker"]).is_file() for piece in kind["pieces"]]
+
+
+def strip_old(folder: Path, old: str) -> str:
+    """Take a replaced preset's local wiring out of a folder: each hook group in .claude/settings.local.json that runs
+    a script some GithubMaster piece installs (its file name is one in loadout/) or a GithubMaster tool, and each of
+    the old preset's settings and limits still at the value it set. The owner's own hooks (in .claude/hooks/ or not),
+    values and permissions stay. The file as it was is kept once as settings.local.before-<preset>.json."""
+    local = folder / ".claude" / "settings.local.json"
+    if not local.is_file():
+        return ""
+    sys.path.insert(0, str(HERE.parent))
+    import presetGHM
+    data = json.loads(local.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        return "settings.local.json is not an object; left as it is"
+    backup = local.with_name(f"settings.local.before-{old}.json")
+    if not backup.exists():                             # a run that failed after this keeps the owner's first copy
+        backup.write_bytes(local.read_bytes())
+    scripts = {path.name for path in HERE.parents[0].parent.rglob("*.py")}
+    def ours(group) -> bool:
+        if not isinstance(group, dict):
+            return False
+        for hook in group.get("hooks", []) if isinstance(group.get("hooks"), list) else []:
+            line = str(hook.get("command", "") if isinstance(hook, dict) else "").replace("\\", "/")
+            rest = line.split(".claude/hooks/", 1)[1].split() if ".claude/hooks/" in line else []
+            named = rest[0].strip('"\'') if rest else ""
+            if named in scripts or "githubmaster" in line.lower() or "GHM.py" in line:
+                return True
+        return False
+    taken, hooks = 0, data.get("hooks")
+    if isinstance(hooks, dict):
+        for event in list(hooks):
+            groups = hooks[event] if isinstance(hooks[event], list) else []
+            kept = [group for group in groups if not ours(group)]
+            taken += len(groups) - len(kept)
+            if kept or not groups:
+                hooks[event] = kept if groups else hooks[event]
+            else:
+                del hooks[event]
+        if not hooks:
+            del data["hooks"]
+    try:
+        was = presetGHM.presets()[old]
+    except (KeyError, SystemExit):
+        was = {}
+    for key, value in was.get("settings", {}).items():
+        if data.get(key) == value:
+            data.pop(key)
+    env = data.get("env")
+    if isinstance(env, dict):
+        for key, value in was.get("env", {}).items():
+            if env.get(key) == value:
+                env.pop(key)
+        if not env:
+            del data["env"]
+    local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return f"{taken} hook group(s) of {old} taken out"
+
+
+def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
+    """The line for the owner (empty: nothing to say). Never raises: a failing start hook must not stop a session.
+    Every start, in every folder the preset is (or is about to be) in: a program a wanted piece runs that is not on
+    this PC is installed first, readyGHM's own install (Max, 2026-12-08: "it needs to HAPPEN AUTOMATICLY ... every
+    single time no fail"). A folder this hook applied with pieces left out gets them once their program is there."""
+    folder = folder.resolve()
+    if folder == (home or Path.home()).resolve() or folder.parent == folder:
+        return f"everywhere: {folder} is the home folder or a drive's top; no preset applied there"
+    record = folder / ".claude" / "preset.txt"
+    named, replaced, replacing = "", "", ""
+    if record.is_file():
+        lines = record.read_text(encoding="utf-8", errors="replace").splitlines()
+        named = lines[0].strip() if lines else ""
+        if named in REPLACES.get(preset, ()):
+            replacing, named = named, ""
+        elif named != preset:
+            return f"everywhere: this folder records preset {named or '(none)'}; {preset} not applied over it"
+    elif not is_repo(folder):
+        return f"everywhere: {folder} is not a git repository nor a folder of repos; {preset} not applied"
+    import hashlib
+    key = hashlib.sha1(str(folder).encode("utf-8")).hexdigest()[:12]
+    DATA.mkdir(parents=True, exist_ok=True)
+    lock, logfile, state = DATA / f"{key}.lock", DATA / f"{key}.log", DATA / f"{key}.json"
+    if not take(lock):                                  # another session is applying here right now
+        return ""
+    try:
+        if replacing:
+            replaced = f"; {replacing} replaced ({strip_old(folder, replacing) or 'no local settings'})"
+        sys.path.insert(0, str(HERE.parent))
+        sys.path.insert(0, str(HERE.parents[1]))
+        import presetGHM
+        import readyGHM
+        pieces = [piece.split()[0] for piece in presetGHM.presets()[preset]["pieces"]]
+        without = list(dict.fromkeys([*without, *skipped(folder)]))
+        wanted = [piece for piece in pieces if piece not in without]
+        gaps, told = readyGHM.missing(wanted), []
+        if gaps and take(DATA / "install.lock"):        # one install at a time on this PC
+            try:
+                with quiet(logfile):
+                    told = (install or readyGHM.install)(gaps)
+            finally:
+                (DATA / "install.lock").unlink(missing_ok=True)
+            fresh = readyGHM.missing(wanted)
+            said = [line.strip() for line in told]
+            told = [f"installed {name}" for name in gaps if name not in fresh] + \
+                   [f"{name} NOT installed ({next((l for l in said if l.startswith(name + ':')), 'no line')})"
+                    for name in gaps if name in fresh]
+            gaps = fresh
+        unready = [piece for piece in wanted if any(piece in users for users in gaps.values())]
+        left = list(dict.fromkeys([*without, *unready]))
+        news = "; ".join(told)
+        if named:                                       # already this preset: only what this hook left out may change
+            try:
+                before = json.loads(state.read_text(encoding="utf-8")).get("left") if state.is_file() else None
+            except ValueError:
+                before = None
+            # the preset itself changed since: a limit it no longer sets is still in this folder (Max, 2026-12-08:
+            # the subagent model and effort are not to be pinned), so the folder gets it again
+            stale = set(json.loads(lines[1])) - set(presetGHM.presets()[preset]["env"]) if len(lines) > 1 else set()
+            if before is None or (set(before) == set(left) and not stale):
+                return f"everywhere: {news}" if news else ""
+        with quiet(logfile):
+            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
+                print(line)
+        state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left}) + "\n", encoding="utf-8")
+        return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")
+                + (f" (not on this PC: {', '.join(gaps)})" if gaps else "") + replaced + (f"; {news}" if news else ""))
+    except SystemExit as error:
+        return f"everywhere: {preset} NOT applied to {folder}: {error}"
+    except Exception as error:                                    # noqa: BLE001 told to the owner, never a crash
+        return f"everywhere: {preset} NOT applied to {folder}: {type(error).__name__}: {error}"
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def hook_output(said: str, folder: Path) -> str:
+    if not said:
+        return ""
+    steps = folder / ".claude" / "preset.md"
+    out = {"systemMessage": said}
+    if " applied to " in said and "NOT applied" not in said and steps.is_file():
+        out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext":
+                                     said + ". Its steps:\n" + steps.read_text(encoding="utf-8", errors="replace")}
+    return json.dumps(out)
+
+
+def import_ready():
+    sys.path.insert(0, str(HERE.parents[1]))
+    import readyGHM
+    return readyGHM
+
+
+def selftest() -> int:
+    import subprocess
+    import tempfile
+    bad: list[str] = []
+    global DATA
+    real_data = DATA
+    asked: list = []
+    def none(gaps: dict) -> list:                         # an install that installs nothing, and is counted
+        asked.append(sorted(gaps))
+        return [f"  {name}: the command failed (exit 1)" for name in gaps]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        DATA = tmp / "data"                                     # the locks and logs of this test stay in it
+        home = tmp / "home"
+        target = home / ".claude" / "settings.json"
+        target.parent.mkdir(parents=True)
+        target.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "keep me"}]}]},
+                                      "theme": "dark"}), encoding="utf-8")
+        on("sure-quality", ["rtk.base"], target)
+        on("sure-quality", ["rtk.base"], target)                 # twice: still one hook
+        got = json.loads(target.read_text(encoding="utf-8"))
+        starts = got["hooks"]["SessionStart"]
+        bad += ["on: the user's other hook or key was lost"] * (starts[0]["hooks"][0]["command"] != "keep me" or got.get("theme") != "dark")
+        bad += ["on twice: not exactly one hook"] * (sum(ours(g) for g in starts) != 1)
+        bad += ["on: --without not in the command"] * ("--without rtk.base" not in status(target))
+        bad += ["on: no backup of the user's file"] * (not list(target.parent.glob("settings.before-everywhere.*.json")))
+        off(target)
+        got = json.loads(target.read_text(encoding="utf-8"))
+        bad += ["off: our hook stayed, or the user's went"] * (got["hooks"]["SessionStart"] != starts[:1])
+        bad += ["off: not told it was already off"] * (not off(target).startswith("OFF already"))
+        bad += ["home folder: applied"] * ("home folder" not in start("sure-quality", [], home, home))
+        other = tmp / "other"
+        (other / ".claude").mkdir(parents=True)
+        (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
+        bad += ["another preset: not told, or changed"] * ("records preset lean-bone" not in start("sure-quality", [], other, home, none))
+        (other / ".claude" / "preset.txt").write_text("sure-quality\n", encoding="utf-8")
+        sys.path.insert(0, str(HERE.parent))
+        import presetGHM
+        ready_all = not import_ready().missing([p.split()[0] for p in presetGHM.presets()["sure-quality"]["pieces"]
+                                                 if p.split()[0] != "rtk.base"])
+        bad += ["same preset, all ready: not silent"] * (ready_all and start("sure-quality", ["rtk.base"], other, home, none) != "")
+        said = start("sure-quality", [], other, home, none)
+        bad += [f"same preset, rtk missing: failed install not told ({said})"] * (
+            not import_ready().there("rtk") and "rtk NOT installed" not in said)
+        plain = tmp / "plain"
+        plain.mkdir()
+        bad += ["no git: applied"] * ("not a git repository" not in start("sure-quality", [], plain, home, none))
+        bad += ["no git: a file was written"] * any(plain.iterdir())
+        repo = tmp / "repo"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        import hashlib
+        busy = DATA / (hashlib.sha1(str(repo.resolve()).encode("utf-8")).hexdigest()[:12] + ".lock")
+        busy.parent.mkdir(parents=True, exist_ok=True)
+        busy.write_text("", encoding="utf-8")
+        bad += ["a busy folder: not left alone"] * (start("sure-quality", [], repo, home, none) != "" or (repo / ".claude" / "preset.txt").exists())
+        busy.unlink()
+        said = start("sure-quality", ["rtk.base"], repo, home, none)
+        bad += [f"repo: not applied ({said})"] * (" applied to " not in said or "NOT applied" in said)
+        bad += ["repo: rtk.base not said left out"] * ("rtk.base" not in said)
+        bad += ["repo: preset.txt not sure-quality"] * ((repo / ".claude" / "preset.txt").read_text(encoding="utf-8").split()[:1] != ["sure-quality"])
+        bad += ["repo: lock left behind"] * busy.exists()
+        seen = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout
+        bad += [f"repo: git sees files ({seen.strip()[:120]})"] * bool(seen.strip())
+        local = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+        bad += ["repo: rtk hook wired though left out"] * ("rtk" in json.dumps(local.get("hooks", {})))
+        again = start("sure-quality", ["rtk.base"], repo, home, none)      # silent, or only a missing program told
+        bad += [f"repo: applied again ({again})"] * (" applied to " in again)
+        bad += ["hook output: steps not handed over"] * ("PRESET sure-quality" not in hook_output(said, repo))
+        # rtk missing and not left out: installed first (here: a fake rtk on PATH), then rtk.base goes in
+        auto = tmp / "auto"
+        subprocess.run(["git", "init", "-q", str(auto)], check=True)
+        path = os.environ["PATH"]                         # a PC without rtk: every folder holding one is hidden
+        os.environ["PATH"] = os.pathsep.join(d for d in path.split(os.pathsep)
+                                             if not any((Path(d) / n).exists() for n in ("rtk", "rtk.exe")))
+        said = start("sure-quality", [], auto, home, none)
+        bad += [f"auto: rtk install not asked ({asked[-1:]})"] * (not import_ready().there("rtk") and "rtk" not in (asked[-1] if asked else []))
+        bad += [f"auto: a failed install not told ({said})"] * (not import_ready().there("rtk") and "rtk NOT installed" not in said)
+        bin_ = tmp / "bin"
+        bin_.mkdir()
+        fake = bin_ / ("rtk.bat" if os.name == "nt" else "rtk")
+        def really(gaps: dict) -> list:
+            fake.write_text("@echo off\n" if os.name == "nt" else "#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+            return [f"  {name}: ready" for name in gaps]
+        hidden = os.environ["PATH"]
+        os.environ["PATH"] = str(bin_) + os.pathsep + hidden
+        try:
+            said = start("sure-quality", [], auto, home, really)
+            bad += [f"auto: not re-applied once rtk is there ({said})"] * ("installed rtk" not in said or " applied to " not in said)
+            hooks = json.dumps(json.loads((auto / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+            bad += ["auto: rtk hook not wired after the install"] * ("rtk hook claude" not in hooks)
+            third = start("sure-quality", [], auto, home, really)    # silent, or only other programs still missing
+            bad += [f"auto: third start applied again or spoke of rtk ({third})"] * (" applied to " in third or "rtk" in third)
+        finally:
+            os.environ["PATH"] = path
+        # deck's folder: the pieces its own hooks already do are left out (SKIP, Q11, 2026-12-09)
+        deck = tmp / "deckrepo"
+        subprocess.run(["git", "init", "-q", str(deck)], check=True)
+        (deck / "deck").mkdir()
+        (deck / "deck" / "hookrun.py").write_text("", encoding="utf-8")
+        said = start("sure-quality", ["rtk.base"], deck, home, none)
+        kept = json.loads((DATA / (hashlib.sha1(str(deck.resolve()).encode("utf-8")).hexdigest()[:12] + ".json")).read_text(encoding="utf-8"))["left"]
+        bad += [f"deck: skip list not left out ({said})"] * (not set(SKIP["deck"]["pieces"]) <= set(kept))
+        bad += ["deck: memory.base left out (memory.graph needs it)"] * ("memory.base" in kept)
+        # the preset dropped a limit since this folder got it: the folder is applied again and loses it
+        record, local_file = repo / ".claude" / "preset.txt", repo / ".claude" / "settings.local.json"
+        lines = record.read_text(encoding="utf-8").splitlines()
+        lines[1] = json.dumps(json.loads(lines[1]) + ["CLAUDE_CODE_SUBAGENT_MODEL"])
+        record.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        local = json.loads(local_file.read_text(encoding="utf-8"))
+        local.setdefault("env", {})["CLAUDE_CODE_SUBAGENT_MODEL"] = "haiku"
+        local_file.write_text(json.dumps(local), encoding="utf-8")
+        applied = repo / ".claude" / "state" / "preset-local.json"        # an older apply wrote it: it says so
+        wrote = json.loads(applied.read_text(encoding="utf-8"))
+        wrote.setdefault("settings.local.json", {}).setdefault("env", {})["CLAUDE_CODE_SUBAGENT_MODEL"] = "haiku"
+        applied.write_text(json.dumps(wrote), encoding="utf-8")
+        said = start("sure-quality", ["rtk.base"], repo, home, none)
+        bad += [f"stale: not applied again ({said})"] * (" applied to " not in said)
+        bad += ["stale: the dropped limit stayed"] * ("CLAUDE_CODE_SUBAGENT_MODEL" in local_file.read_text(encoding="utf-8")
+                                                       or "CLAUDE_CODE_SUBAGENT_MODEL" in record.read_text(encoding="utf-8"))
+        bad += ["log: what the apply printed was not kept"] * (not busy.with_suffix(".log").read_text(encoding="utf-8"))
+        # a folder on sure-quality is moved to frugal: its GithubMaster hooks out, the owner's own hook kept, a copy kept
+        mine = json.loads(local_file.read_text(encoding="utf-8"))
+        mine.setdefault("hooks", {}).setdefault("Stop", []).append({"hooks": [{"type": "command", "command": "echo owner"}]})
+        mine["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/my_own.py"'}]})
+        local_file.write_text(json.dumps(mine), encoding="utf-8")
+        said = start("frugal", ["rtk.base"], repo, home, none)
+        after = local_file.read_text(encoding="utf-8")
+        bad += [f"replace: not applied ({said})"] * (" applied to " not in said or "sure-quality replaced" not in said)
+        bad += ["replace: preset.txt not frugal"] * (record.read_text(encoding="utf-8").split()[:1] != ["frugal"])
+        bad += ["replace: the owner's own hook was taken out"] * ("echo owner" not in after or "my_own.py" not in after)
+        copy = local_file.with_name("settings.local.before-sure-quality.json")
+        first = copy.read_bytes() if copy.is_file() else b""
+        record.write_text("sure-quality\n", encoding="utf-8")
+        start("frugal", ["rtk.base"], repo, home, none)
+        bad += ["replace: a second run overwrote the owner's first copy"] * (not first or copy.read_bytes() != first)
+        bad += ["replace: a sure-quality-only hook stayed"] * any(name in after for name in ("review_diff", "claims_tests", "decider"))
+        bad += ["replace: no copy of the old settings"] * (not local_file.with_name("settings.local.before-sure-quality.json").is_file())
+        (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
+        bad += ["replace: lean-bone moved though frugal does not replace it"] * (
+            "not applied over it" not in start("frugal", [], other, home, none))
+    DATA = real_data
+    print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
+    return 1 if bad else 0
+
+
+def parse(args: list[str]) -> tuple[str, list[str], list[str]]:
+    without, rest = [], []
+    while args:
+        word = args.pop(0)
+        if word == "--without" and args:
+            without.append(args.pop(0))
+        else:
+            rest.append(word)
+    return (rest[0] if rest else "frugal"), without, rest[1:]
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] == ["--selftest"]:
+        sys.exit(selftest())
+    if args[:1] == ["--start"]:
+        preset, without, rest = parse(args[1:])
+        if rest:
+            folder = Path(rest[0])
+        else:
+            try:
+                event = json.loads(sys.stdin.read() or "{}")
+            except ValueError:
+                event = {}
+            folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
+        said = start(preset, without, folder)
+        print(hook_output(said, folder.resolve()) if not rest else said)
+        sys.exit(0)
+    if args[:1] == ["on"]:
+        preset, without, _ = parse(args[1:])
+        print(on(preset, without))
+    elif args[:1] == ["off"]:
+        print(off())
+    elif args[:1] == ["status"]:
+        print(status())
+    else:
+        print(__doc__)
+        sys.exit(2 if args else 0)

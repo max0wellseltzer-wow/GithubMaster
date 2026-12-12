@@ -1,0 +1,92 @@
+{
+  "name": "z-fuse",
+  "for": "Experiment 2026-11-28: lean-bone (best measured base) plus every s22 saver that is not a subagent piece. Question: do the s22 savers stack on the bone? An experiment, not for use.",
+  "pieces": [
+    "deny.base",
+    "tools.lean",
+    "tools.core --no-agents",
+    "rtk.base",
+    "plugins.lean",
+    "graphify.base",
+    "graphify.nomcp",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "packet.state",
+    "compact.window",
+    "cache.keep",
+    "compact.base",
+    "skills.skeleton",
+    "tools.unused",
+    "tools.connectors --cloud-unused",
+    "cache.lint",
+    "trim.predict",
+    "tests.autotest",
+    "tests.syntax",
+    "recall.absent",
+    "trim.echo",
+    "trim.install",
+    "trim.blob",
+    "trim.novel",
+    "trim.paths",
+    "reads.search",
+    "recall.again",
+    "memory.errors",
+    "memory.decay",
+    "glossary.compile",
+    "cache.freeze",
+    "compact.drop",
+    "compact.rejected",
+    "budget.price",
+    "budget.window"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Skeleton",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.03
+  },
+  "judged": {
+    "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
+    "outputStyle": "Skeleton (skills.skeleton): fewer turns (3.6 -> 2.5 on recall); replaces Concise",
+    "promptCacheTtl": "1h: a pause under an hour does not rebuild the cache (real sessions: 116 cache rebuilds after 60 minutes idle or more)",
+    "left out: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70": "compacting earlier means more compactions, and each one rebuilds the cache, the largest cost line (51-62% in task 3)",
+    "skillListingBudgetFraction": "the skill listing held to 3% of the context, as in Max's own settings; the librarian finds the rest",
+    "left out: CAVEMAN_DEFAULT_MODE": "measured 2026-11-24: caveman off beat every caveman mode in ticket 20's finals (36 runs), and on replies a person reads every caveman mode cost more once its load was counted (ticket 21-e3; ultracave +10%, inside noise, and it dropped the must-say fact more often)"
+  },
+  "workflow": [
+    "PRESET z-fuse (whole; fewest tokens, no subagents)",
+    "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
+    "2. Fewer turns: batch independent reads and commands into one message. Every turn re-reads the whole prefix.",
+    "3. Wide reading: cards first (`fractal.py find`), then line ranges. No subagents here. Library docs through context7.",
+    "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
+    "6. Skills: `librarian/find.py <words>`; read the one named.",
+    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (or C:/brain on the PC), read the one SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68); found on demand, -47%.",
+    "7. End: three lines (RESULT / FILES / OPEN)."
+  ],
+  "outside": [
+    {
+      "needs": "plugin:context7@claude-plugins-official",
+      "how": "claude plugin install context7@claude-plugins-official (step 3)"
+    },
+    {
+      "needs": "plugin:caveman@caveman",
+      "how": "claude plugin marketplace add JuliusBrussee/caveman, then claude plugin install caveman@caveman"
+    },
+    {
+      "needs": "hand:a conversation that must carry over",
+      "how": "type /mattpocock-skills:handoff yourself before /clear or a new session: Claude may not start that skill"
+    }
+  ],
+  "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost); subagents (Agent/Task denied)"
+}

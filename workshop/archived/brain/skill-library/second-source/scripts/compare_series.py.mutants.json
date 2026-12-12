@@ -1,0 +1,11 @@
+[
+ ["if abs(ratio / n - 1) <= FACTOR_TOL:", "if abs(ratio / n - 1) < FACTOR_TOL / 4:"],
+ ["if abs(ratio * n - 1) <= FACTOR_TOL:\n            return -n", "if False:\n            return -n"],
+ ["if out and days.index(out[-1][-1]) == i - 1:", "if out:"],
+ ["if len(factors) == 1 and None not in factors:", "if None not in factors:"],
+ ["if len(run) == 1:\n        return \"one-day\"", "if False:\n        return \"one-day\""],
+ ["and max(ratios) - min(ratios) < 0.01", ""],
+ ["if d in b and a[d] > 0 and b[d] > 0", "if d in b"],
+ ["100 * abs(a[d] - b[d]) / b[d] > tol", "100 * abs(a[d] - b[d]) / b[d] >= tol * 10"],
+ ["found = date_col or next(", "found = next("]
+]

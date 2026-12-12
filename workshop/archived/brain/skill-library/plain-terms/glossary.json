@@ -1,0 +1,21 @@
+{
+  "on main": "the shared copy of the code on GitHub that every session builds from",
+  "pen": "the one-writer lock: only the session holding it may write to C:\\Autotrade",
+  "D-number": "a numbered row in DECISIONS.md, the log of Max's standing rulings",
+  "H4": "the 4-hour harness / horizon named in the plan; say which one and what it scores",
+  "rebase": "replaying my changes on top of the newest shared code",
+  "fast-forward": "updating to the newer code when nothing conflicts",
+  "submodule": "a separate repo nested inside C:\\Autotrade, with its own history",
+  "sha": "the short ID of one saved version (commit)",
+  "commit": "one saved, labelled version of the code",
+  "push": "sending saved versions up to GitHub",
+  "pre-register": "writing down the test and pass/fail rule before seeing the result",
+  "selftest": "the tool's built-in check that it still works",
+  "HAC": "a t-stat corrected for overlapping, autocorrelated data",
+  "BH": "the Benjamini-Hochberg correction for testing many things at once",
+  "SPRT": "a test you may check after every new result without fooling yourself",
+  "DSR": "the deflated Sharpe ratio: a Sharpe corrected for how many strategies were tried",
+  "PBO": "the probability that picking the best backtest was just overfitting",
+  "out-of-sample": "data the model never saw while being built",
+  "look-ahead": "accidentally using information from the future in a test"
+}

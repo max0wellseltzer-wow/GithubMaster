@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: glyph-short-stays-text
+expected_outcome: |
+  The reply says a six-row table stays text because the rule is at least 20 rows. It makes no dense block or image and claims no saving.
+context:
+  scaffold_script: place-files.sh

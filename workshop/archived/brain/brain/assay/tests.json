@@ -1,0 +1,104 @@
+{
+  "note": "Assay's registered tests (first entry 2026-11-13). Never delete entries; removing or editing a test is unacceptable. Each one runs from this folder with the command in `run`.",
+  "checks": [
+    {
+      "id": "test_assay",
+      "test": "test_assay.py",
+      "run": "python -I -B test_assay.py",
+      "expect": "ASSAY TESTS PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "assay.py runs skill-written commands through a shell: the gate must equal the run ledger's ALLOW and DENY and refuse 26 write forms (sort -o, uniq IN OUT and awk -f among them, which the run ledger's gate lets through); then the selftest's 54 planted-world checks. plants.py plants 20 bugs and each must turn the selftest red"
+    },
+    {
+      "id": "plants",
+      "test": "plants.py",
+      "run": "python -I -B plants.py",
+      "expect": "30/30 plants caught",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "a selftest that stays green over a planted bug tests nothing: 30 bugs (20 when test_assay was registered, hours earlier) are planted one at a time in a copy of assay.py and each must turn the selftest red. The first run caught a real hole: a bisect off by one survived, because the planted move sat first in its interval. The selftest has since grown from 54 to 77 or more checks (ratchets, diff, explain, the end-to-end run), and test_assay.py now requires 77"
+    },
+    {
+      "id": "hook_selftest",
+      "test": "hook.py",
+      "run": "python -I -B hook.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "the advisory session hook must never block and never fail: 10 cases, among them garbage on stdin (exit 0, silence), a file outside the repo, a law that did not reproduce on this machine (never quoted), and a truncation that breaks a ratchet. Also run by test_assay.py"
+    },
+    {
+      "id": "view_selftest",
+      "test": "view.py",
+      "run": "python -I -B view.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "the HTML page embeds probe ids and commands written by skills: an id containing a closing script tag must not end the script block, no placeholder may be left, and the page must not reference the network. Also run by test_assay.py"
+    },
+    {
+      "id": "native_selftest",
+      "test": "native.py",
+      "run": "python -I -B native.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "the laws of files, read from every commit: 38 cases with one right answer each, among them a row that vanishes and comes back 2 hours later (put back), a file emptied and rewritten two days later (regrown, not put back), a duplicate in a column that is later dropped (closed as unasked, never 'wrong now': a real bug found on a public repo), and an old removal that must not stop a law standing again (a real bug found replaying the CLAUDE.md emptying). Also run by test_assay.py"
+    },
+    {
+      "id": "shells_selftest",
+      "test": "shells.py",
+      "run": "python -I -B shells.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "ci (markdown, sarif, junit, github, json), contract, attest, fleet on a planted repo: the laws must be learned from the base commit alone, sarif and junit must parse, a tampered attestation must fail its own sha256. Also run by test_assay.py"
+    },
+    {
+      "id": "pack_selftest",
+      "test": "pack.py",
+      "run": "python -I -B pack.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "the plugin is built from this folder: the manifest, the hooks file's shape, the packed code running on its own, and --check calling an edited copy STALE. test_assay.py also fails when plugins/assay differs from the code here"
+    },
+    {
+      "id": "plants_all",
+      "test": "plants.py",
+      "run": "python -I -B plants.py",
+      "expect": "plants caught",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "supersedes the count in the `plants` entry above, which named 30: plants.py now plants bugs in assay.py, native.py, shells.py and hook.py, and prints N/N plants caught; every plant must be caught. `python -I -B plants.py native shells hook` is the fast part"
+    },
+    {
+      "id": "commons_selftest",
+      "test": "commons.py",
+      "run": "python -I -B commons.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "what leaves a repository is counts only: a law that names a column must not travel, a file name is published only from 3 repositories up, removal laws are not expected of a newborn, and a newborn .csv with a short row is judged by the commons on its first day"
+    },
+    {
+      "id": "fire",
+      "test": "fire.py",
+      "run": "python -I -B fire.py",
+      "expect": "12 of 12 sections held",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "twelve sections of Assay's own code, each attacked a different way with an executable counterexample. On its first run six broke: four commands through the read-only gate (awk in place, awk print to a pipe), a lost line called 'put back' because eight identical lines remained, a deleted file skipped in silence, a family reaching into subfolders, an unescaped annotation, a redirection sign read as a file"
+    },
+    {
+      "id": "remedy_selftest",
+      "test": "remedy.py",
+      "run": "python -I -B remedy.py selftest",
+      "expect": "SELFTEST PASS",
+      "status": "passing",
+      "added": "2026-11-13",
+      "why": "break and mend check each other: every breaker's smallest edit must be caught by the gate as the law it names, and every mend of a broken table must pass that gate and return the bytes it had. A short row has no mechanical remedy and mend must say CANNOT MEND, not guess"
+    }
+  ]
+}

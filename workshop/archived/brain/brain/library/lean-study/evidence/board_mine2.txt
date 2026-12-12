@@ -1,0 +1,19 @@
+index files 7967 words 3991
+--- path hints: turns with a first file 322 top-5 hit 6 1.9% file already named in the prompt 51 15.8%
+searches before the first file: mean 0.68 zero searches 215 on hits, mean 0.5
+--- attachments, tokens
+5,715,723    381 fires  15001 each  prompt_snapshot
+1,853,419    332 fires   5582 each  skill_listing
+  936,268   1114 fires    840 each  queued_command
+  454,758    245 fires   1856 each  deferred_tools_delta
+  359,663    199 fires   1807 each  instructions
+  357,949    386 fires    927 each  file
+  341,406   1646 fires    207 each  deferred_tools_record
+  260,251     81 fires   3212 each  invoked_skills
+  211,447    496 fires    426 each  hook_success
+  196,867    213 fires    924 each  agent_listing_delta
+  168,739    102 fires   1654 each  nested_memory
+  148,966   6339 fires     23 each  total_tokens_reminder
+  135,449    256 fires    529 each  task_reminder
+  123,431    193 fires    639 each  mcp_instructions_delta
+--- collapse: requests 25492 under-5-minute falls by half 462 1.81% tokens re-written 42,396,649

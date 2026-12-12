@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: replay-held-and-open
+expected_outcome: |
+  Reports REPLAY skill-cost-listing with held and open counts, processes OPEN lines first, and asks before changing any last field.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: before-change-workspace
+expected_outcome: |
+  Runs doctor, checkup, selftests in order on the workspace and records what is already wrong.
+context:
+  scaffold_script: place-files.sh

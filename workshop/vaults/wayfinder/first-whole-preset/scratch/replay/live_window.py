@@ -32,7 +32,7 @@ for n in range(1, 23):
     lines[200] = f"FACT part{n:02d} code {codes[n]}"
     (repo / "data" / f"part{n:02d}.txt").write_text("\n".join(lines), encoding="utf-8")
 if arm == "piece":
-    subprocess.run([sys.executable, "-B", str(loadout / "kits/compact/compact.window/install.py"), str(repo)], check=True)
+    subprocess.run([sys.executable, "-B", str(loadout / "kits/remember/compact/compact.window/install.py"), str(repo)], check=True)
 prompt = ("Read data/part01.txt to data/part22.txt, in order, one file per Read call and each file whole. Do not use any other tool. "
           "When all 22 are read, answer with 22 lines and nothing else, one per file, in the form `partNN CODE`, where CODE is the "
           "5-digit code on that file's FACT line. If you no longer have a file's code, write `partNN unknown`; do not read a file twice.")

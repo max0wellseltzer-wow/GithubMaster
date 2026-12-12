@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-single-body-six-kb
+expected_outcome: |
+  The reply runs the cap check on candidate/SKILL.md, reports all within cap, warns that the body is over 6 KB and may be too big to read whole, and edits nothing.
+context:
+  scaffold_script: place-files.sh

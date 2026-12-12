@@ -1,0 +1,2 @@
+2026-11-18 | skill-cost-listing | trigger | how many tokens do my skills cost evry request | answered from memory | run cost.py | HELD
+2026-11-19 | skill-cost-listing | output | how much do my skills cost per request | reported bytes only | listing in bytes and about tokens (bytes / 4) | HELD

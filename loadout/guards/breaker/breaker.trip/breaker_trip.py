@@ -17,9 +17,10 @@ back on all later turns.
 
 "The same error" ignores digits, so a time, a port or a process id in the message does not make it a new one. Counted
 per session and per agent; a subagent's failures never open the lead's circuit. An interrupted command is not a
-failure. TRIP is 3 because that is the session that wrote this file's choice, not a ruling: GHM_BREAKER_AFTER in the
-session's environment (the installer's `--after N` writes it in the workspace's settings) sets another. Not caught: the same command retried with a space of difference
-is the same command, but one with a flag added is a new one, and so is the same failure reached by another command.
+failure. TRIP is 3: the session that wrote this file chose it and Max kept it ("Yes", 2026-11-27). GHM_BREAKER_AFTER in
+the session's environment (the installer's `--after N` writes it in the workspace's settings) sets another. Not
+caught: the same command retried with a space of difference is the same command, but one with a flag added is a new
+one, and so is the same failure reached by another command.
 Seen live on 2026-11-24 (one haiku session, Claude Code on Linux): a command exiting 7 ran three times and the fourth
 was refused. On a Claude Code without the PostToolUseFailure event nothing is ever counted and nothing is refused.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.

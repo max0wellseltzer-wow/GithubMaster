@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: first-run-all-new
+expected_outcome: |
+  No record exists for nightly-index, so every file is listed as new. The run lists them by folder with counts, and marks nothing.
+context:
+  scaffold_script: place-files.sh
