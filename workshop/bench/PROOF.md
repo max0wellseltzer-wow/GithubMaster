@@ -17,8 +17,12 @@ vs bare 1.8x; cache-read share 94%; 421k tokens per RIGHT; 0.6 re-reads a row. A
 tokens. Hook meter (`benchGHM.py --meter .`, throwaway worktree, no graph yet): SessionStart graph_fresh 20 s,
 graph_map 6.2 s, doctorGHM 2.9 s; start text from fractal 2.0 KB, readyGHM 1.9 KB, graph_map 0.9 KB.
 
-Found in the rows: `frugal`, the everywhere preset since 2026-12-10, is WRONG in 4 of 4 long-cloud runs (8/10 checks
-each; bare and lean-deep 10/10). The soup rules it out on quality. Not changed here: Max's call.
+Found in the rows: `frugal`, the everywhere preset since 2026-12-10, is WRONG in 5 of 5 long-cloud runs (sonnet,
+8/10 checks each; 4 of the 5 on today's pieces_sha 5020db1859e0). Every one fails the same check:
+`benchGHM.py --selftests` no longer passes after the session's edits. Bare passes 21 of 26 runs 10/10, lean-deep 6 of 6,
+lean-long 39 of 44. Applying frugal to a clean worktree does NOT break them (374 selftests OK before and after), so the
+sessions' own edits break them. Likely, unproven: frugal leaves out the checkers that send a session back
+(claims.tests and others, its `leaves_out`). The transcripts are gone with their container. Not changed here: Max's call.
 
 The soup: 150 genes priced (within-cell ridge on log cost and RIGHT, 40-draw cluster bootstrap), 6 islands bred from
 229 seeds, predictions anchored on the nearest benched arm (at most 3 genes away). Champion: deny.base + plugins.lean +
@@ -26,8 +30,12 @@ effortLevel low (presets/experiments/soup/soup-champion.json). The contest that 
 today (a restart cut it at 4 and 3 runs): soup-champion 3/4 RIGHT, median $0.110 a run, $0.162 a RIGHT; bare 3/3,
 $0.204, $0.216; on file x-apex 8/8, $0.084, $0.087 and lean-long 16/18, $0.145, $0.167. So: cheaper than bare per run,
 level with lean-long, NOT better than x-apex: the additive model under-prices x-apex as a whole (its workflow is not a
-gene). Open: one more round each (`benchGHM.py --exam . --questions <headroom-exam.toml> --model haiku --arm
-soup-champion --arm bare`); workflow lines as genes; x-apex in the contest field by default.
+gene). Fixed the same day: workflow lines are genes now (`wf:<line>`, numbers off; 264 genes instead of 150), and
+x-apex is always in the contest field. Rerun: x-apex is priced 0.54x bare's cost and +7.2 RIGHT points, still behind the
+bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 300000 + shutdown.stub, predicted 0.32x
+bare. It is NOT written over soup-champion.json, so the benched champion keeps its rows; `soup --write` writes it.
+Open: one more round each (`benchGHM.py --exam . --questions <headroom-exam.toml> --model haiku --arm soup-champion
+--arm bare`); the new winner benched against x-apex.
 
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 

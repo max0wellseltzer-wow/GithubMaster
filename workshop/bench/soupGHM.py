@@ -13,7 +13,7 @@ in six weeks; 3 pieces hold a RECEIPT. This puts numbers on that, and lets the b
 
 The soup, in four steps. No model runs; it reads usage.txt (9k+ graded rows) and the presets.
   1. GENES   a preset is a set of genes: its pieces (short names), its env values (`env:K=V`), its settings
-             (`set:K=V`). Every bench arm is a genome: `bare` is empty, `<preset>~<piece>` drops a gene,
+             (`set:K=V`), its workflow lines (`wf:<line>`, number taken off). Every bench arm is a genome: `bare` is empty, `<preset>~<piece>` drops a gene,
              `<preset>@K=V` swaps one env value.
   2. PRICE   one ridge fit, within each cell (sheet, model, question, phase), of log cost and of RIGHT on the genes
              present: each gene's breeding value. A cluster bootstrap over cells (B draws) gives each its spread.
@@ -82,6 +82,7 @@ def genes_of(preset: dict) -> set[str]:
     out = {str(p).split()[0] for p in preset.get("pieces") or [] if PIECE.match(str(p).split()[0])}
     out |= {f"env:{k}={v}" for k, v in (preset.get("env") or {}).items()}
     out |= {f"set:{k}={json.dumps(v, sort_keys=True)}" for k, v in (preset.get("settings") or {}).items()}
+    out |= {f"wf:{line}" for line in map(workflow_line, preset.get("workflow") or []) if line}
     return out
 
 
@@ -120,6 +121,13 @@ def needs() -> dict[str, set[str]]:
             dep = {d.strip().strip("`") for d in cells[3].split(",") if d.strip() and "folder" not in d}
             out[cells[1].strip("`").rsplit("/", 1)[-1]] = dep
     return out
+
+
+def workflow_line(line: str) -> str:
+    """A workflow instruction as a gene: its number taken off, so one rule counts the same in every preset. The
+    `PRESET <name>` header says only which preset it is, and is no gene."""
+    line = re.sub(r"^\s*\d+[.)]\s*", "", str(line)).strip()
+    return "" if line.startswith("PRESET") else line
 
 
 def gene_key(gene: str) -> str:
@@ -352,7 +360,7 @@ def soup(islands: int = 6, gens: int = 60, size: int = 60, write: bool = False, 
         out.append(f"  island {i + 1}: fitness {trail[0]:+.3f} -> {trail[-1]:+.3f}, {len(best)} genes")
     ranked = sorted(seeds, key=lambda n: world.fitness(seeds[n]), reverse=True)
     field = {**champs, **{n: seeds[n] for n in ranked[:6]}}
-    for must in ("frugal", "lean-long", "bare"):
+    for must in ("frugal", "lean-long", "x-apex", "bare"):
         field.setdefault(must, seeds[must])
     wins = {n: 0 for n in field}
     table = {n: world.score_draws(g) for n, g in field.items()}
@@ -395,7 +403,7 @@ def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, dra
             specs.setdefault(str(spec).split()[0], {}).setdefault(str(spec), 0)
             specs[str(spec).split()[0]][str(spec)] += 1
     pieces = sorted(max(specs[g], key=lambda s: (specs[g][s], s)) if g in specs else g
-                    for g in genome if not g.startswith(("env:", "set:")))
+                    for g in genome if not g.startswith(("env:", "set:", "wf:")))
     env = dict(sorted(g[4:].split("=", 1) for g in genome if g.startswith("env:")))
     settings = {k: json.loads(v) for k, v in sorted(g[4:].split("=", 1) for g in genome if g.startswith("set:"))}
     return {"name": "soup-champion",
@@ -403,10 +411,7 @@ def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, dra
                    "bench's own rows (additive gene prices, 25th-percentile fitness, quality first). Not benched as a "
                    "whole yet: experiments/ until its own rows say it pays.",
             "pieces": pieces, "env": env, "settings": settings,
-            "workflow": ["PRESET soup-champion", "1. One task per session.",
-                         "2. Find before you open: one search, then read by line range.",
-                         "3. Batch independent calls in one reply.",
-                         "4. Claim only what a line you read or a command you ran shows."],
+            "workflow": ["PRESET soup-champion"] + sorted(g[3:] for g in genome if g.startswith("wf:")),
             "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"}
 
 
@@ -613,6 +618,8 @@ def selftest() -> int:
     check("genome of a preset", genome_of("p", presets) == {"a", "b", "env:K=1"})
     check("a leave-one-out arm drops the gene", genome_of("p~b", presets) == {"a", "env:K=1"})
     check("an env swap replaces the value", genome_of("p@K=2", presets) == {"a", "b", "env:K=2"})
+    check("workflow lines are genes, numbers and header off",
+          genes_of({"workflow": ["PRESET x (exp)", "2. Batch calls.", "End: RESULT."]}) == {"wf:Batch calls.", "wf:End: RESULT."})
     check("bare is empty, a gone preset is None", genome_of("bare", presets) == frozenset() and genome_of("zz", presets) is None)
     # a world where gene b halves cost, gene a costs 10% more, and c loses RIGHT answers
     rows, rng = [], random.Random(1)
