@@ -182,6 +182,11 @@ TRANSCRIPTS = {
     "old4": (line(type="user", message={"content": "write a poem about autumn leaves falling softly"})
              + said("A poem.", "2026-05-01T00:00:00Z")),
     "old5": line(type="user", message={"content": ASK}) + line(type="user", message={"content": "more"}),
+    # a compaction's summary before any typed prompt is no first prompt: old6 must not match ASK on either side
+    "old6": (line(type="user", isCompactSummary=True, isVisibleInTranscriptOnly=True,
+                  message={"content": "This session is being continued from a previous conversation. " + ASK})
+             + line(type="user", message={"content": "paint the garden fence a darker shade of green"})
+             + said("Summary read as a prompt.", "2026-07-01T00:00:00Z")),
     "bad": "not json \"user\"\n[1, 2]\n" + line(type="user", message="") + line(type="user", message={"content": 5}),
     "cur": line(type="user", message={"content": ASK}) + said("current session, skipped"),
 }

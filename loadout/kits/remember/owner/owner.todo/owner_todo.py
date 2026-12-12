@@ -50,6 +50,8 @@ def last_reply(ev: dict) -> str:
             continue
         msg = (entry.get("message") or {}) if isinstance(entry, dict) else {}
         content = msg.get("content")
+        if entry.get("isCompactSummary"):     # the summary a compaction writes: a user line nobody typed
+            continue
         if msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta"):
             break
         if msg.get("role") == "assistant" and isinstance(content, list):
@@ -155,6 +157,14 @@ def selftest() -> int:
     bad += ["empty list not said"] * ("nothing is waiting" not in str(say("what's left for me")))
     bad += ["session start spoke with nothing open"] * (start("s3") is not None)
     bad += ["no transcript raised"] * (reply({"cwd": str(top), "hook_event_name": "Stop"}) is not None)
+    # a compaction mid-turn writes its summary as a user line: the turn's reply does not start there
+    summary = json.dumps({"isCompactSummary": True, "isVisibleInTranscriptOnly": True, "message": {
+        "role": "user", "content": "This session is being continued from a previous conversation. 👉 YOU: not an item"}})
+    path.write_text("\n".join([entry("user", "go"), entry("assistant", [{"type": "text", "text": "👉 YOU: rotate the key"}]),
+                               summary, entry("assistant", [{"type": "text", "text": "Carrying on."}])]), encoding="utf-8")
+    stop()
+    kept = [i["text"] for i in kit.load(top, STATE)["items"] if not i.get("done")]
+    bad += [f"an item said before a compaction's summary was not kept: {kept}"] * (kept != ["👉 YOU: rotate the key"])
     return kit.report("OWNER.TODO", bad)
 
 

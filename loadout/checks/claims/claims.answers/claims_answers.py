@@ -35,8 +35,8 @@ def human(entry: dict) -> str:
     if entry.get("type") == "attachment" and att.get("type") == "queued_command":
         return str(att.get("prompt") or "") if (att.get("origin") or {}).get("kind", "human") == "human" else ""
     msg = entry.get("message") or {}
-    if entry.get("type") != "user" or entry.get("isMeta") or msg.get("role") != "user":
-        return ""
+    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isCompactSummary") or msg.get("role") != "user":
+        return ""                       # isCompactSummary: the summary a compaction writes, a user line nobody typed
     content = msg.get("content")
     if isinstance(content, list):
         content = " ".join(str(p.get("text") or "") for p in content if isinstance(p, dict) and p.get("type") == "text")
@@ -97,6 +97,9 @@ def selftest() -> int:
     says = lambda t: json.dumps({"type": "assistant", "message": {"role": "assistant",  # noqa: E731
                                                                   "content": [{"type": "text", "text": t}]}})
     tool = json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result"}]}})
+    summary = json.dumps({"type": "user", "isCompactSummary": True, "isVisibleInTranscriptOnly": True, "message": {
+        "role": "user", "content": "This session is being continued from a previous conversation. The user asked: "
+                                   "should billing move to postgres? Pending: none."}})
     cases = {"answered": ([user("Do I merge PR 87 now?"), says("Yes, merge it.")], False),
              "mid-turn question missed": ([user("build it"), queued("do I merge PR 87?"), tool,
                                            says("Built the plugins.")], True),
@@ -104,7 +107,11 @@ def selftest() -> int:
              "greeting, some text": ([user("hello?"), says("Hi.")], False),
              "greeting, no text": ([user("hello?"), tool], True),
              "old turn ignored": ([user("what about graphs?"), says("x"), user("fix the bug"), says("Fixed.")], False),
-             "no question": ([user("fix the bug"), says("Done.")], False)}
+             "no question": ([user("fix the bug"), says("Done.")], False),
+             "summary's question is not the owner's": ([user("Do I merge PR 87 now?"), says("Yes, merge it."), summary,
+                                                        says("Carrying on.")], False),
+             "question before a summary still asked": ([user("Do I merge PR 87 now?"), tool, summary,
+                                                        says("Built the plugins.")], True)}
     for name, (lines, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")
@@ -113,6 +120,9 @@ def selftest() -> int:
         bad += [f"{name}: blocked twice"] * (reply({"transcript_path": str(path), "stop_hook_active": True}) is not None)
     path.write_text("\n".join([user("go"), queued("do I merge PR 87?"), says("Built.")]), encoding="utf-8")
     bad += ["question not quoted"] * ("merge PR 87" not in str(reply({"transcript_path": str(path)})))
+    path.write_text("\n".join([user("do I merge PR 87?"), tool, summary, says("Built.")]), encoding="utf-8")
+    got = str(reply({"transcript_path": str(path)}))
+    bad += [f"a summary's question sent back, or the owner's lost: {got}"] * ("merge PR 87" not in got or "postgres" in got)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.ANSWERS", bad)
 

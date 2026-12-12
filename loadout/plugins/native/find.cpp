@@ -647,8 +647,8 @@ std::string again_first_prompt(const fs::path& path) {            // price_tag.f
             }
             content = Json(kit::join(texts, " "));
         }
-        if (content.is_str() && !fd_strip(content.str).empty() && !event["isMeta"].truthy() &&
-            fd_strip(content.str, true, false).rfind("<", 0) != 0)
+        if (event["isMeta"].truthy() || event["isCompactSummary"].truthy()) continue;   // a compaction's summary: nobody typed it
+        if (content.is_str() && !fd_strip(content.str).empty() && fd_strip(content.str, true, false).rfind("<", 0) != 0)
             return fd_strip(content.str);
     }
     return "";

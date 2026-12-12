@@ -266,6 +266,8 @@ def anatomy(path: Path, high: int = HIGH) -> dict:
                     size, name = len(message_text(part.get("content", ""))), names.get(part.get("tool_use_id"), "?")
                     results[name] = results.get(name, 0) + size
                     biggest.append((size, name, asked.get(part.get("tool_use_id"), "")))
+        elif kind == "user" and isinstance(content, str) and item.get("isCompactSummary"):
+            pass                            # the summary a compaction writes: a user line, typed or sent by nobody
         elif kind == "user" and isinstance(content, str) and not item.get("isMeta") and not item.get("isSidechain"):
             sent.setdefault(content, 1)
         elif kind == "attachment" and isinstance(item.get("attachment"), dict) and str(item["attachment"].get("type", "")).startswith("hook"):
@@ -381,6 +383,9 @@ def selftest() -> int:
                  {"type": "queue-operation", "operation": "enqueue", "content": "q" * 50},       # ... delivered again by a restart
                  {"type": "queue-operation", "operation": "remove", "content": "q" * 50},
                  {"type": "user", "message": {"content": "Stop hook feedback: a check failed"}},
+                 # the summary a compaction writes is a user line nobody typed: not in "typed or sent"
+                 {"type": "user", "isCompactSummary": True, "isVisibleInTranscriptOnly": True,
+                  "message": {"role": "user", "content": "This session is being continued from a previous conversation " + "s" * 900}},
                  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill"}]}},
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": "y" * 120}},
                  {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["lift.decider: " + "z" * 16]}},

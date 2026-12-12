@@ -49,7 +49,8 @@ def last_spoken(path: Path) -> float:
         spoke = (msg.get("role") == "assistant" and isinstance(content, list)
                  and any(isinstance(p, dict) and p.get("type") == "text" and str(p.get("text") or "").strip()
                          for p in content))
-        spoke = spoke or (msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta"))
+        spoke = spoke or (msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta")
+                          and not entry.get("isCompactSummary"))     # a compaction's summary: nobody spoke
         spoke = spoke or (entry.get("attachment") or {}).get("type") == "queued_command"
         if spoke and stamp(str(entry.get("timestamp"))):
             return stamp(str(entry["timestamp"]))
@@ -95,6 +96,10 @@ def selftest() -> int:
     path.write_text("\n".join([says(t0), tool(t0 + 100), says(t0 + 700)]), encoding="utf-8")
     bad += ["nudged right after the session spoke"] * (reply({**ev, "session_id": "t"}, t0 + 760) is not None)
     bad += ["no transcript spoke"] * (reply({"cwd": str(top)}) is not None)
+    summary = json.dumps({"timestamp": iso(t0 + 350), "isCompactSummary": True, "isVisibleInTranscriptOnly": True, "message": {
+        "role": "user", "content": "This session is being continued from a previous conversation"}})
+    path.write_text("\n".join([says(t0), tool(t0 + 100), summary, tool(t0 + 390)]), encoding="utf-8")
+    bad += ["a compaction's summary was heard as the owner speaking"] * (reply({**ev, "session_id": "u"}, t0 + 400) is None)
     return kit.report("WATCH.SILENCE", bad)
 
 

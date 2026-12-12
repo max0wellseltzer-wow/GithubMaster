@@ -72,6 +72,8 @@ def said_in(item: dict) -> str:
 
 def last_request(msgs: list[dict]) -> str:
     for item in reversed(msgs):
+        if item.get("isCompactSummary"):        # the summary a compaction writes: a user line, nobody's request
+            continue
         if item["type"] == "user" and not item.get("isMeta") and not any(p.get("type") == "tool_result" for p in parts(item)):
             text = said_in(item).strip()
             if text and not text.startswith("<"):
@@ -242,6 +244,9 @@ def selftest() -> int:
         cases.append(("answered tool_use is not cut", names([use("a", "Bash", command="ls"), res("a"), say("ok")]) == []))
         lim = autopsy(write(t / "l.jsonl", [ask, say("You have hit your usage limit")]), repo)
         cases.append(("limit quotes the last request", len(lim) == 1 and lim[0].startswith("limit") and "fix the parser" in lim[0]))
+        summary = line("user", "This session is being continued from a previous conversation", isCompactSummary=True)
+        lim = autopsy(write(t / "k.jsonl", [ask, use("a", "Bash", command="ls"), res("a"), summary, say("API Error: overloaded")]), repo)
+        cases.append(("a compaction's summary is not the last request", len(lim) == 1 and "fix the parser" in lim[0] and "continued" not in lim[0]))
         cases.append(("api error flag is a limit", names([line("assistant", [{"type": "text", "text": "x"}], isApiErrorMessage=True)]) == ["limit"]))
         fail = [x for i in "abc" for x in (use(i, "Bash", command=i), res(i, "boom\nmore", True))]
         got = autopsy(write(t / "f.jsonl", [ask] + fail), repo)

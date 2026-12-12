@@ -59,7 +59,9 @@ def first_prompt(path: Path) -> str:
                 content = (event.get("message") or {}).get("content") if event.get("type") == "user" else None
                 if isinstance(content, list):
                     content = " ".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
-                if isinstance(content, str) and content.strip() and not event.get("isMeta") and not content.lstrip().startswith("<"):
+                if event.get("isMeta") or event.get("isCompactSummary"):      # a compaction's summary: nobody typed it
+                    continue
+                if isinstance(content, str) and content.strip() and not content.lstrip().startswith("<"):
                     return content.strip()
     except OSError:
         pass
@@ -222,6 +224,14 @@ def selftest() -> int:
     said = ask("rename the billing helper for postgres invoices", "now6", (usage_window.time.time() - 60, 9_500_000.0, 10_000_000.0))
     bad += ["a cheap task past what the window has left was not told"] * ("resets at" not in said)
     bad += ["a cheap task with room was priced"] * bool(ask("rename the billing helper for postgres invoices", "now7"))
+    # a session continued after a compaction can hold the summary before any typed prompt: it is no prompt
+    (folder / "cont.jsonl").write_text(
+        json.dumps({"type": "user", "message": {"role": "user", "content": "<command-name>/compact</command-name>"}}) + "\n"
+        + json.dumps({"type": "user", "isCompactSummary": True, "isVisibleInTranscriptOnly": True, "message": {
+            "role": "user", "content": "This session is being continued from a previous conversation: billing invoices postgres"}}) + "\n"
+        + json.dumps({"type": "user", "message": {"role": "user", "content": "draw a lighthouse"}}) + "\n", encoding="utf-8")
+    got = first_prompt(folder / "cont.jsonl")
+    bad += [f"a compaction's summary was read as the first prompt: {got[:40]!r}"] * (got != "draw a lighthouse")
     for item in bad:
         print("  " + item)
     print("PRICE TAG FAILED" if bad else "PRICE TAG OK")
