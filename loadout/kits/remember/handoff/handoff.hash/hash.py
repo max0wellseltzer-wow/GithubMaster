@@ -33,7 +33,7 @@ def stamp_text(text: str, base: Path) -> str:
     return STAMPED.sub(mark, text)
 
 
-def changed_names(text: str, base: Path) -> list:
+def stale_names(text: str, base: Path) -> list:
     out = []
     for found in STAMPED.finditer(text):
         name, old = found.group(1), found.group(2)
@@ -51,12 +51,12 @@ def selftest() -> int:
     once = stamp_text(handoff, base)
     bad += ["an unchanged stamp is not stable"] * (stamp_text(once, base) != once)
     bad += ["nothing was stamped"] * ("sha:" not in once)
-    bad += ["an untouched file was flagged right after stamping"] * (changed_names(once, base) != [])
+    bad += ["an untouched file was flagged right after stamping"] * (stale_names(once, base) != [])
     (base / "edited.py").write_text("edited.py v2\n", encoding="utf-8")
-    bad += ["an edited file was not flagged"] * (changed_names(once, base) != ["edited.py"])
+    bad += ["an edited file was not flagged"] * (stale_names(once, base) != ["edited.py"])
     (base / "edited.py").unlink()
-    bad += ["a deleted stamped file was not flagged"] * ("edited.py" not in changed_names(once, base))
-    bad += ["a line with no stamp was checked"] * (changed_names("Read `same.py` now.", base) != [])
+    bad += ["a deleted stamped file was not flagged"] * ("edited.py" not in stale_names(once, base))
+    bad += ["a line with no stamp was checked"] * (stale_names("Read `same.py` now.", base) != [])
     for item in bad:
         print("  " + item)
     print("handoff.hash FAILED" if bad else "handoff.hash OK")
@@ -73,5 +73,5 @@ if __name__ == "__main__":
     if sys.argv[1] == "stamp":
         target.write_text(stamp_text(text, base), encoding="utf-8")
     else:
-        for name in changed_names(text, base):
+        for name in stale_names(text, base):
             print(f"changed: {name}")
