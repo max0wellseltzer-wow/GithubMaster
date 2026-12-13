@@ -2,8 +2,8 @@
 Max, 2026-12-07: "I want all sessions to start with sure-quality applied, not just githubmaster s sessions."
 Max, 2026-12-10: "yes replace": frugal is the preset now (`on` with no name), and a folder on sure-quality is moved.
 Max, 2026-12-12: "make it fully done": spark-long is the preset now (`on` with no name); frugal and sure-quality folders move.
-Max, 2026-12-13: "save the winner as default": soup-champion is the preset now; spark-long, frugal and sure-quality
-folders move.
+Max, 2026-12-13: "save the winner as default": soup-champion is the preset now; frugal and sure-quality folders
+move. A folder on spark-long (long projects, GithubMaster itself) keeps it: that is a choice, not an old default.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -47,7 +47,7 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"soup-champion": ("spark-long", "frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
+REPLACES = {"soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
             "frugal": ("sure-quality",)}
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one

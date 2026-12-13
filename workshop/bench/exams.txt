@@ -1412,3 +1412,10 @@
 2026-12-12T10:50 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 5,504,728 tokens | 3163 s | $0.16 | hard-cloud-exam.toml b5fe6efdc853 | arm spark-noether
 2026-12-12T11:01 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 5,741,117 tokens | 3914 s | $0.17 | hard-cloud-exam.toml b5fe6efdc853 | arm bare
 2026-12-12T11:38 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 5,133,495 tokens | 2618 s | $0.14 | hard-cloud-exam.toml b5fe6efdc853 | arm spark-telephoto
+2026-12-13T07:17 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 2,757,827 tokens | 490 s | $0.11 | headroom-exam.toml d0d6ea331103 | arm soup-winner-2
+2026-12-13T07:25 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 2,424,112 tokens | 450 s | $0.09 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-12-13T07:37 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,033,699 tokens | 727 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm spark-long
+2026-12-13T07:51 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 2,618,489 tokens | 520 s | $0.11 | headroom-exam.toml d0d6ea331103 | arm soup-winner-2
+2026-12-13T08:11 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,060,493 tokens | 1183 s | $0.16 | headroom-exam.toml d0d6ea331103 | arm spark-long
+2026-12-13T08:24 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,562,948 tokens | 680 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm soup-winner-2
+2026-12-13T08:54 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 5,048,120 tokens | 1818 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm spark-long

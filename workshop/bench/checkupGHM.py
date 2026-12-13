@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 32 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 33 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,7 +6,7 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+  Whole   stacks, order, copies, map, proof, default, incidents, kinds, readme, guards, checklist, root, text, backup,
           windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
@@ -305,6 +305,17 @@ def proof() -> list:
     out = [f"stack {name} has no row in STACKS.md: run the bench" for name in STACKS
            if name != "project" and f"**stack {name}**" not in proven]
     return out + [f"STACKS.md records a failure: {line[:90]}" for line in proven.splitlines() if "✗" in line]
+
+
+def default() -> list:
+    """The preset every session gets (everywhereGHM's DEFAULT) beats bare on the bench's own rows: 6+ runs beside bare,
+    cheaper, RIGHT share no more than a point under (soupGHM.proven). A default is a claim; rows back it or it is not one."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    name = soupGHM.everywhere_default()
+    ok, m = soupGHM.proven(name)
+    return [] if ok else [f"the default preset {name or '(none)'} is not proven by bench rows {m}: bench it beside bare "
+                          f"(soupGHM.py proven {name})"]
 
 
 def incidents() -> list:
@@ -656,7 +667,7 @@ def constitution_selftest() -> bool:
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, installed, native_prompt, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          stacks, order, copies, installed, native_prompt, map_, proof, default, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, constitution, windows, contract, hooks]
 
 

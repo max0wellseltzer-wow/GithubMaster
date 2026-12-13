@@ -29,8 +29,8 @@ bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 
 bare, saved as presets/experiments/soup/soup-winner-2.json (its `for` line holds the bench command). `soup --write`
 now writes experiments/soup/soup-next.json, never over a benched preset.
 2026-12-13, Max: "save the winner as default": soup-champion is everywhereGHM's DEFAULT. It stays in experiments/soup: names are frozen
-without Max's yes in config/renames.txt, and spark-long was the default from experiments/drafts the same way (spark-long,
-frugal and sure-quality folders move to it). The contest field always holds soup-champion and spark-long now.
+without Max's yes in config/renames.txt, and spark-long was the default from experiments/drafts the same way (frugal and
+sure-quality folders move to it; a spark-long folder, GithubMaster's own included, keeps spark-long). The contest field always holds soup-champion and spark-long now.
 Built from this round's ideas: `soup --sheet WORDS` / `genes --sheet WORDS` price genes on one kind of task only.
 Already there, not rebuilt: ranking benched arms by measured price per RIGHT is yieldGHM.py / nextGHM.judge;
 `metrics --save --live` saves T22 (live start tokens).
