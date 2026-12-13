@@ -435,7 +435,10 @@ def find(db, query: str, budget: int = 1500) -> str:
     return "\n".join(out) if len(out) > 1 else f"find: {query}\nnothing. The index holds names, not file text: try a symbol or folder name, or grep."
 
 
-HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
+# Code names go to graphify first (the preset's step 2, benched in frugal); this said "BEFORE any grep, run fractal",
+# so one hook told a session two different first tools. The card bought no saving on lookups (lace-2, 2026-12-04:
+# 11/12 right vs bare 12/12), so it is offered for what the graph does not hold: folders, files and notes.
+HELP = "Card index for folders, files and notes (code names: graphify first). Before ls, find or Glob, run:\n" \
        "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
@@ -489,7 +492,7 @@ def hook() -> int:
     told_file, sid = repo / TOLD, str(told.get("session_id") or "")
     shown = told_file.read_text(encoding="utf-8").split() if told_file.is_file() else []
     if db and sid and told.get("source") == "resume" and sid in shown:
-        print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` before any grep)")
+        print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` for folders and files)")
         return 0
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
