@@ -161,6 +161,40 @@ def predict_events(t: Path) -> list:
     return out
 
 
+SWEEP = "checks/sweep/sweep.pycache/sweep_pycache.py"
+TREE = ["a/__pycache__/x.cpython-312.pyc", "a/b/__pycache__/y.pyc", "venv/lib/__pycache__/z.pyc",
+        "keep/__pycache__/notes.txt", "keep/__pycache__/x.pyc", ".git/__pycache__/q.pyc", "env2/pyvenv.cfg",
+        "env2/__pycache__/w.pyc", "node_modules/m/__pycache__/n.pyc", ".tox/__pycache__/t.pyc", "c/__pycache__/.pyc",
+        "d/__pycache__/x.pyc.bak", "e/__pycache__/sub/x.pyc", "f/__pycache__/a.PYC", "g/h/i/j/__pycache__/deep.pyc",
+        "café/__pycache__/u.pyc", "sp ace/__pycache__/s.pyc", "site-packages/__pycache__/s.pyc", "k/x.pyc"]
+
+
+def plant(t: Path) -> None:
+    for rel in TREE:
+        (t / rel).parent.mkdir(parents=True, exist_ok=True)
+        (t / rel).write_text("x", encoding="utf-8")
+    (t / "empty/__pycache__").mkdir(parents=True, exist_ok=True)
+
+
+def tree(t: Path, k: int) -> None:
+    """What is left after event k, written where parity compares state (.git/*.json, compared at the end)."""
+    left = sorted(p.relative_to(t).as_posix() for p in t.rglob("*") if ".git" not in p.relative_to(t).parts[:1])
+    (t / ".git" / f"tree-{k:02}.json").write_text(json.dumps(left), encoding="utf-8")
+
+
+def sweep_events(t: Path) -> list:
+    out = []
+    for k, command in enumerate(("ls -la", "echo pyproject", "npm test", "pythonic", "mypy x", "pypy x.py", "./python", "pip-compile",
+                    "python3.12x", "echo python;", "py\u00a0x", "grep python README.md", "(python x)", "cat a|pip list",
+                    "C:/Python312/python.exe a.py", "python3.exe", "pip3.11 install x", "python3.exe.exe",
+                    "PYTHON x", "x=1&&pytest -q", "py -3 x.py", "python\u0663 x", "", None, 5, ["python"])):
+        out += [lambda: plant(t), {"hook_event_name": "PostToolUse", "tool_name": "Bash",
+                                   "tool_input": {"command": command}}, lambda k=k: tree(t, k)]
+    out += [lambda: plant(t), {"hook_event_name": "PostToolUse", "tool_input": "python x"}, lambda: tree(t, 90),
+            {"hook_event_name": "PostToolUse", "tool_input": {"command": "python -m pytest"}}, lambda: tree(t, 91)]
+    return out
+
+
 CASES = {
     "watch_silence": (SILENCE, [], plain, silence_steps, {}),
     "watch_silence (2 minutes)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "2"}),
@@ -169,4 +203,5 @@ CASES = {
     "watch_silence (word)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "soon"}),
     "watch_silence (empty)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": ""}),
     "trim_predict": (PREDICT, [], plain, predict_events, {}),
+    "sweep_pycache": (SWEEP, [], plain, sweep_events, {}),
 }

@@ -4,6 +4,7 @@
 // Ported first: the hooks that run on every tool call, where Python's ~40 ms start is paid most often.
 //   watch_silence  PostToolUse, every tool: a session silent to the owner for 5 minutes is told to say one line.
 //   trim_predict   PostToolUse on Bash: a command that ends `# expect: X` and prints X gets one line, not its output.
+//   sweep_pycache  PostToolUse on Bash: after a command that ran Python, its __pycache__ folders (only .pyc) go.
 
 #include "hookkit.hpp"
 
@@ -13,6 +14,7 @@
 #include <ctime>
 #include <fstream>
 #include <iostream>
+#include <set>
 
 using kit::Json;
 
@@ -346,4 +348,88 @@ GHM_HOOK(trim_predict) {
     Json answer = Json::object();
     answer.set("hookSpecificOutput", inner);
     return answer;
+}
+
+// ---- checks/sweep/sweep.pycache ------------------------------------------------------------------------------
+namespace {
+
+// PYTHON = r"(?:^|[\s;&|(/])(?:python[\d.]*|py|pytest|pip[\d.]*)(?:\.exe)?(?=\s|$)", searched
+bool runs_python(const std::string& command) {
+    py::Cps c = py::decode(command);
+    const size_t n = c.size();
+    auto at = [&](size_t i, const char* w) {
+        for (size_t k = 0; w[k]; ++k) if (i + k >= n || c[i + k] != w[k]) return false;
+        return true;
+    };
+    auto ends = [&](size_t i) { return i == n || py::space(c[i]); };          // (?=\s|$)
+    auto tail = [&](size_t i) { return ends(i) || (at(i, ".exe") && ends(i + 4)); };
+    auto run = [&](size_t i, size_t len) {                                     // name[\d.]*, any length backed off to
+        size_t k = i + len;
+        while (k < n && (c[k] == '.' || py::digit(c[k]))) ++k;
+        for (size_t e = k + 1; e-- > i + len;) if (tail(e)) return true;
+        return false;
+    };
+    for (size_t i = 0; i < n; ++i) {
+        bool start = i == 0;
+        if (i > 0) {
+            int32_t p = c[i - 1];
+            start = py::space(p) || p == ';' || p == '&' || p == '|' || p == '(' || p == '/';
+        }
+        if (!start) continue;
+        if ((at(i, "python") && run(i, 6)) || (at(i, "pip") && run(i, 3)) || (at(i, "pytest") && tail(i + 6)) ||
+            (at(i, "py") && tail(i + 2)))
+            return true;
+    }
+    return false;
+}
+
+bool only_pyc(const fs::path& dir) {                              // every entry a file (or a link to one) named *.pyc
+    std::error_code e;
+    for (fs::directory_iterator it(dir, e), end; !e && it != end; it.increment(e)) {
+        std::string name = it->path().filename().string();
+        size_t dot = name.rfind('.');
+        std::string suffix = dot != std::string::npos && dot > 0 && dot < name.size() - 1 ? name.substr(dot) : "";
+        std::error_code f;
+        if (!fs::is_regular_file(it->path(), f) || suffix != ".pyc") return false;
+    }
+    if (e) throw fs::filesystem_error("iterdir", dir, e);
+    return true;
+}
+
+}  // namespace
+
+GHM_HOOK(sweep_pycache) {
+    if (!args.empty() && args[0] == "--selftest") return Json();
+    if (!runs_python(kit::command(ev))) return Json();
+    static const std::set<std::string> skip = {".git", "node_modules", ".venv", "venv", "env", "site-packages",
+                                               ".tox", ".nox"};
+    auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    std::vector<fs::path> stack = {kit::root(ev)};
+    while (!stack.empty() && std::chrono::steady_clock::now() < end) {
+        fs::path here = stack.back();
+        stack.pop_back();
+        std::vector<fs::path> kids;
+        std::error_code e;
+        for (fs::directory_iterator it(here, e), stop; !e && it != stop; it.increment(e)) {
+            std::error_code f;
+            if (fs::is_directory(it->path(), f) && !fs::is_symlink(it->path(), f)) kids.push_back(it->path());
+        }
+        if (e) continue;
+        for (auto& kid : kids) {
+            std::string name = kid.filename().string();
+            if (name == "__pycache__") {
+                try {
+                    if (only_pyc(kid)) {
+                        std::error_code r;
+                        fs::remove_all(kid, r);
+                    }
+                } catch (...) {
+                }
+            } else {
+                std::error_code x;
+                if (!skip.count(name) && !fs::exists(kid / "pyvenv.cfg", x)) stack.push_back(kid);
+            }
+        }
+    }
+    return Json();
 }
