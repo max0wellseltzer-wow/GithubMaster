@@ -255,7 +255,7 @@ def reply(ev: dict) -> dict | None:
         kit.save(top, STATE, {})                 # the split is done: the bursts may start
         return None
     where = (top / PLAN).as_posix()               # the full path: a session in a subfolder or worktree writes it there
-    astray = [str(t) for t in targets if Path(str(t)).as_posix().endswith(PLAN.as_posix())]
+    astray = [Path(str(t)).as_posix() for t in targets if Path(str(t)).as_posix().endswith(PLAN.as_posix())]
     note = f" A plan at {astray[0]} does not count: only {where} is read." if astray else ""
     return kit.deny("[flow.split] Split first: write " + where + " before any other work. Still missing: "
                     + "; ".join(missing[:6]) + "." + note + " (`noflow` from the owner skips this.)")
@@ -515,13 +515,17 @@ def selftest() -> int:
     bad += ["a work write was let through"] * (not got or "no .flow/plan.md" not in str(got))
     bad += ["a shell write was let through"] * (reply(ev("PreToolUse", tool_name="Bash", tool_input={"command": "echo x > a.py"})) is None)
     bad += ["a helper was let through"] * (reply(ev("PreToolUse", tool_name="Agent", tool_input={"prompt": "go"})) is None)
-    got = str(reply(write("sub/.flow/plan.md")))             # live run 2026-12-13: a plan in a subfolder, refused with no where
-    full = {(top / PLAN).as_posix(), (top.resolve() / PLAN).as_posix(), (kit.root({"cwd": str(top)}) / PLAN).as_posix()}
+    got = ((reply(write("sub/.flow/plan.md")) or {}).get("hookSpecificOutput") or {}).get("permissionDecisionReason", "")
+    # live run 2026-12-13: a plan in a subfolder was refused with no where. Its shape, not one spelling of the path:
+    # Windows names a temp folder long or short (RUNNER~1) and git says long (Windows CI, 2026-12-13); a temp
+    # folder's name may hold a space (the bench's "tmp dir ")
+    told = re.search(r"write (.+?)/\.flow/plan\.md before .* A plan at (.+?) does not count: only \1/\.flow/plan\.md is read", got)
     bad += ["the split is not told a judge runs the check writing nothing"] * ("may write nothing" not in ASK)
     bad += ["a burst is not told to run one plain command at a time"] * ("no pipe" not in RULES)   # live run 2026-12-13
     bad += ["the judge is not told how to check without making a file"] * ("make none" not in JUDGE)   # live run 2026-12-13
     bad += ["the judge is not told to run one plain command at a time"] * ("no pipe" not in JUDGE)   # live run 2026-12-13
-    bad += ["a misplaced plan was not told where the plan goes"] * (not any(f in got for f in full) or "sub/.flow/plan.md" not in got)
+    bad += ["a misplaced plan was not told where the plan goes"] * (not told or "\\" in got
+                                                                     or not told.group(2).endswith("sub/.flow/plan.md"))
     (top / PLAN).write_text(GOOD.replace("effort: low\n## B3", "effort: medium\n## B3"), encoding="utf-8")
     got = reply(write("a.py"))
     bad += ["a bad effort was not named"] * (not got or "B2 effort" not in str(got))
