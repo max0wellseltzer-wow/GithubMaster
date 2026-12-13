@@ -1419,3 +1419,5 @@
 2026-12-13T08:11 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,060,493 tokens | 1183 s | $0.16 | headroom-exam.toml d0d6ea331103 | arm spark-long
 2026-12-13T08:24 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,562,948 tokens | 680 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm soup-winner-2
 2026-12-13T08:54 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 5,048,120 tokens | 1818 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm spark-long
+2026-12-13T11:18 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 5,010,688 tokens | 1303 s | $0.26 | headroom-exam.toml d0d6ea331103 | arm spark-long
+2026-12-13T11:31 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,735,836 tokens | 745 s | $0.15 | headroom-exam.toml d0d6ea331103 | arm soup-champion
