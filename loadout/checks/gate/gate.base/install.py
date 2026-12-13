@@ -4,10 +4,12 @@
 
 --check adds a command to the list, for example the repo's own tests.
 --commits also makes git run the list before every commit (.githooks/pre-commit, core.hooksPath), so a
-commit made by any route, by a session or by hand, meets the same checks. It refuses a repo that
-already uses another hooks folder, and one that already has a pre-commit hook of its own. Hooks another
-piece put in git's own folder (graphify's rebuild) are copied into .githooks, because git runs one hooks
-folder and would silently stop running them.
+commit made by any route, by a session or by hand, meets the same checks. A pre-commit hook the repo
+already had is kept and run after the checks pass (as pre-commit.theirs). A repo that runs its hooks from
+another folder (husky) or is not a git repo gets the gate at Stop only, and is told how to add the rest. Hooks
+another piece put in git's own folder (graphify's rebuild) are copied into .githooks, because git runs one hooks
+folder and would silently stop running them. The stacks guarded and safe install it with --commits (2026-12-12:
+a real session committed past a failing check twice where the checks ran only at Stop).
 Stacks on anything. Safe to run again; it only adds.
 
 Every other check piece is installed through add() below, so each one is: a script copied into
@@ -30,7 +32,9 @@ import settings_merge  # noqa: E402
 HOOKS = ".claude/hooks/"
 FILE = HOOKS + "check_gate.py"
 HOOK = f'python -S -B "$CLAUDE_PROJECT_DIR/{FILE}"'
-PRE_COMMIT = f'#!/bin/sh\n# Installed by gate.base --commits. The list is config/checks.txt.\nexec python -S -B "{FILE}" --run\n'
+MARK = "# Installed by gate.base --commits."
+PRE_COMMIT = (f'#!/bin/sh\n{MARK} The list is config/checks.txt; a hook the repo had before runs after it.\n'
+              f'python -S -B "{FILE}" --run || exit 1\n[ -x "$0.theirs" ] && exec "$0.theirs" "$@"\nexit 0\n')
 
 
 def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gate.base") -> None:
@@ -41,29 +45,37 @@ def install(repo: Path, checks: list = (), commits: bool = False, by: str = "gat
     settings_merge.check(repo, list(checks), by)
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]},
                          [f"Edit({FILE})", f"Write({FILE})"])
+    git = subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=repo, capture_output=True, text=True)
+    have = subprocess.run(["git", "config", "core.hooksPath"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    if commits and (git.returncode or have not in ("", ".githooks")):     # told, not stopped: a stack goes on
+        print(f"NOTE: commits are not gated here ({'not a git repo' if git.returncode else 'git runs its hooks from ' + have}"
+              f"); the checks run at Stop. To gate commits too, add to its pre-commit: python -S -B {FILE} --run")
+        commits = False
     if commits:
-        have = subprocess.run(["git", "config", "core.hooksPath"], cwd=repo, capture_output=True, text=True).stdout.strip()
-        if have not in ("", ".githooks"):
-            raise SystemExit(f"REFUSED: {repo} already runs its git hooks from {have}.")
         hook = repo / ".githooks" / "pre-commit"
-        was = repo / subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=repo, capture_output=True,
-                                    text=True).stdout.strip()
-        theirs = [old for old in (was / "pre-commit", hook) if old.is_file()
-                  and old.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != PRE_COMMIT]
-        if theirs:                 # the one hook the gate cannot carry: git runs one pre-commit, and this would be it
-            raise SystemExit(f"REFUSED: {repo} already has a pre-commit hook ({theirs[0]}). --commits would replace it.")
+        was = repo / git.stdout.strip()
+        for name in ("pre-commit", "pre-merge-commit"):      # a hook the repo had runs after the checks pass
+            for old in (was / name, hook.with_name(name)):
+                if old.is_file() and MARK not in old.read_text(encoding="utf-8", errors="replace"):
+                    hook.parent.mkdir(exist_ok=True)
+                    keep = hook.with_name(name + ".theirs")
+                    shutil.copy(old, keep)
+                    if old.parent == hook.parent:
+                        old.unlink()
         hook.parent.mkdir(exist_ok=True)
         settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": HOOK + " --guard"}]}]},
-                             [f"{t}(.githooks/{n})" for t in ("Edit", "Write") for n in ("pre-commit", "pre-merge-commit")])
+                             [f"{t}(.githooks/{n})" for t in ("Edit", "Write") for n in ("pre-commit", "pre-merge-commit",
+                                                                            "pre-commit.theirs", "pre-merge-commit.theirs")])
         # The same gate before a merge commit: git runs pre-commit for a commit only, so a merge slipped through
         # (2026-11-24: a merged fix broke two selftests and was pushed). And executable: on Linux and Mac git skips a
         # hook without the x bit, so a 644 hook was a gate that never ran there.
         for gate in (hook, hook.with_name("pre-merge-commit")):
-            if not gate.is_file() or gate.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") == PRE_COMMIT:
+            if not gate.is_file() or MARK in gate.read_text(encoding="utf-8", errors="replace"):
                 gate.write_text(PRE_COMMIT, encoding="utf-8", newline="\n")
                 gate.chmod(0o755)
         for other in was.glob("*") if was != hook.parent else []:   # git is about to stop running these: carry them
-            if other.is_file() and other.suffix != ".sample" and not (hook.parent / other.name).exists():
+            if other.is_file() and other.suffix != ".sample" and other.name not in ("pre-commit", "pre-merge-commit") \
+                    and not (hook.parent / other.name).exists():
                 shutil.copy(other, hook.parent / other.name)      # copy, not copyfile: a hook that loses its x bit never runs
         subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
         settings_merge.append_lines(repo / ".gitattributes", [".githooks/* text eol=lf"])   # CRLF breaks a sh hook
@@ -115,15 +127,34 @@ def selftest() -> int:
         if not armed:
             print("  the gate's pre-commit or pre-merge-commit hook is missing or not executable")
             ok = False
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # and it refuses to replace a pre-commit
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # a pre-commit the repo had runs after the checks
         repo = Path(tmp)
         fresh(repo)
-        (repo / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
-        try:
-            install(repo, commits=True)
-            refused = False
-        except SystemExit:
-            refused = not (repo / ".githooks" / "pre-commit").exists()
+        (repo / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\necho x >> theirs.txt\n", encoding="utf-8", newline="\n")
+        (repo / ".git" / "hooks" / "pre-commit").chmod(0o755)
+        install(repo, ["python -c \"import os,sys;sys.exit(os.path.exists('bad'))\""], commits=True)
+        commit = lambda: subprocess.run(["git", "commit", "-qm", "t"], cwd=repo, capture_output=True).returncode  # noqa: E731
+        (repo / "a.txt").write_text("a", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        passed = commit() == 0 and (repo / "theirs.txt").is_file()
+        (repo / "bad").write_text("x", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        before = (repo / "theirs.txt").read_text(encoding="utf-8") if passed else ""
+        held = commit() != 0 and (repo / "theirs.txt").read_text(encoding="utf-8") == before
+        install(repo, commits=True)                                       # again: theirs is not wrapped twice
+        kept = MARK not in (repo / ".githooks" / "pre-commit.theirs").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # husky, or no git: Stop gate, told, not stopped
+        repo = Path(tmp)
+        install(repo, commits=True)
+        (repo / "h").mkdir()
+        fresh(repo / "h")
+        subprocess.run(["git", "config", "core.hooksPath", ".husky"], cwd=repo / "h", check=True)
+        install(repo / "h", commits=True)
+        told = (repo / FILE).is_file() and (repo / "h" / FILE).is_file() and not (repo / "h" / ".githooks").exists()
+    refused = passed and held and kept and told
+    if not refused:
+        print("  a hook the repo had:", "ran" if passed else "NOT run after a pass", "held" if held else "NOT held on a fail",
+              "kept" if kept else "wrapped twice", "told" if told else "a husky or non-git repo was stopped")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # the installed gate: --run, --list, the Stop hook
         repo = Path(tmp)
         fresh(repo)
@@ -179,7 +210,7 @@ def selftest() -> int:
     if wrong or not wired:
         print("  the commit guard:", wrong, "wired" if wired else "NOT wired")
     ok = ok and not wrong and wired
-    print("GATE INSTALL " + ("OK" if ok and refused else "FAILED: " + ("a pre-commit hook of another piece was replaced"
+    print("GATE INSTALL " + ("OK" if ok and refused else "FAILED: " + ("a hook the repo had was not carried"
                                                                          if ok else "a hook git ran before --commits no longer runs")))
     return 0 if ok and refused else 1
 
