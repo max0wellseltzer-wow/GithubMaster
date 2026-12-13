@@ -96,7 +96,8 @@ B1, then B2, ..., one subject at a time.
 RULES = """How to work this burst:
 - This block only. The others are someone else's burst; the map is there so you know where yours sits.
 - Hold this one subject whole. Look at it from every side before you make it, and make it all the way through.
-- Make the block's out. Run its check: it must pass, and if it cannot pass, say exactly why.
+- Make the block's out. Run its check: it must pass, and if it cannot pass, say exactly why. Run each command alone:
+  no pipe, `&&`, `;`, redirect or quoted `python -c` (unattended, such a command waits for an approval nobody gives).
 - End your reply with the hand-back, these five lines (a burst that ends without them is sent back once):
   HAND-BACK:
   made: <paths, or what changed>
@@ -517,6 +518,7 @@ def selftest() -> int:
     got = str(reply(write("sub/.flow/plan.md")))             # live run 2026-12-13: a plan in a subfolder, refused with no where
     full = {(top / PLAN).as_posix(), (top.resolve() / PLAN).as_posix(), (kit.root({"cwd": str(top)}) / PLAN).as_posix()}
     bad += ["the split is not told a judge runs the check writing nothing"] * ("may write nothing" not in ASK)
+    bad += ["a burst is not told to run one plain command at a time"] * ("no pipe" not in RULES)   # live run 2026-12-13
     bad += ["the judge is not told how to check without making a file"] * ("make none" not in JUDGE)   # live run 2026-12-13
     bad += ["the judge is not told to run one plain command at a time"] * ("no pipe" not in JUDGE)   # live run 2026-12-13
     bad += ["a misplaced plan was not told where the plan goes"] * (not any(f in got for f in full) or "sub/.flow/plan.md" not in got)
