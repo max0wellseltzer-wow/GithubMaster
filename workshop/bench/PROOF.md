@@ -37,6 +37,36 @@ counts only runs after 2026-12-13T07:00.
 - Outside systems never measured as arms: claude-mem, mem0, token-optimizer (vendor claims only).
 - Clinic findings in other repos, kept per repo: workshop/vaults/repos/ (brain and longhaul: hook copies out of date).
 
+## Round 2026-12-12 (session_012R3CndYwzsx4RpLp65gFBp, branch claude/cool-carson-9abvhc): the scoreboard and the soup
+
+Asked by Max: "githubmaster has added too much too fast": 7 quality and 7 token metrics, 39 more, where we stand, then
+primordial-soup breeding and contests of stackables. Tool: `soupGHM.py` (`metrics`, `genes`, `soup`); baseline in soup.txt.
+
+Where it stands (core 4 of 14 on target): RECEIPT 1.3% of 240 pieces; never run 60%; in no stack or preset 29%;
+selftests 100%; front-doc dead paths 0 (one README line made clear); net +22.5k live code/doc lines a day over 14 days
+(81 commits a day); CLAUDE.md 3,049 bytes; 11 hooks on every tool call, 13 at SessionStart; median $/RIGHT multiplier
+vs bare 1.8x; cache-read share 94%; 421k tokens per RIGHT; 0.6 re-reads a row. A live haiku turn here starts at 14,132
+tokens. Hook meter (`benchGHM.py --meter .`, throwaway worktree, no graph yet): SessionStart graph_fresh 20 s,
+graph_map 6.2 s, doctorGHM 2.9 s; start text from fractal 2.0 KB, readyGHM 1.9 KB, graph_map 0.9 KB.
+
+The soup: 150 genes priced (within-cell ridge on log cost and RIGHT, 40-draw cluster bootstrap), 6 islands bred from
+229 seeds, predictions anchored on the nearest benched arm (at most 3 genes away). Champion: deny.base + plugins.lean +
+effortLevel low (presets/experiments/soup/soup-champion.json). The contest that counts, headroom-exam on haiku, run
+today over 3 rounds: soup-champion 5/6 RIGHT, median $0.118 a run, $0.153 a RIGHT; bare 5/5,
+$0.222, $0.223 (all bare on file: 14/20, $0.386 a RIGHT); on file x-apex 8/8, $0.084, $0.087 and lean-long 16/18, $0.145, $0.167. So: cheaper than bare per run,
+level with lean-long, NOT better than x-apex: the additive model under-prices x-apex as a whole (its workflow is not a
+gene). Fixed the same day: workflow lines are genes now (`wf:<line>`, numbers off; 264 genes instead of 150), and
+x-apex is always in the contest field. Rerun: x-apex is priced 0.54x bare's cost and +7.2 RIGHT points, still behind the
+bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 300000 + shutdown.stub, predicted 0.32x
+bare, saved as presets/experiments/soup/soup-winner-2.json (its `for` line holds the bench command). `soup --write`
+now writes experiments/soup/soup-next.json, never over a benched preset.
+Not made the default (owner, on porting this round): the champion's own rows do not beat x-apex, so everywhereGHM's DEFAULT stays spark-long. The contest field always holds soup-champion and spark-long.
+Built from this round's ideas: `soup --sheet WORDS` / `genes --sheet WORDS` price genes on one kind of task only.
+Already there, not rebuilt: ranking benched arms by measured price per RIGHT is yieldGHM.py / nextGHM.judge;
+`metrics --save --live` saves T22 (live start tokens).
+Lesson: a claim about a preset needs its own rows AND a clean-worktree repeat before it is written here.
+Open: soup-winner-2 against x-apex and spark-long (running 2026-12-13).
+
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
 Asked by Max: "measure, prove, play with and use everything that has not been THOROUGHLY tested", then "poke real

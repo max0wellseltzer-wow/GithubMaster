@@ -2260,17 +2260,38 @@ def armer_selftest() -> bool:
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
+def model_skills(repo: Path) -> dict[str, str]:
+    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
+    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
+    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
+    try:
+        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
+    except (OSError, ValueError, AttributeError):
+        overrides = {}
+    seen = {}
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        lines = head.group(1).splitlines() if head else []
+        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
+        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
+            continue
+        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
+            continue
+        seen[page.parent.name] = "\n".join(lines)
+    return seen
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
-    SessionStart hooks print, the name and description line of each of its skills, its rules that have no `paths:`
+    SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
+    with `disable-model-invocation: true` or marked `user-invocable-only` is not listed, so costs nothing at start;
+    counted since 2026-12-13, all skills before), its rules that have no `paths:`
     (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
     definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
     16), the system prompt, plugins and connectors."""
     hooks = run_hooks(repo, "SessionStart")[1]
-    skills = 0
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
-        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else []) if line.startswith(("name:", "description:")))
+    skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
+                 if line.startswith(("name:", "description:")))
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
@@ -2353,15 +2374,18 @@ def startgate_selftest() -> bool:
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp)
         for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
+                           (".claude/skills/hid/SKILL.md", '---\nname: hid\ndescription: "user only, never listed"\ndisable-model-invocation: true\n---\nz'),
+                           (".claude/skills/off/SKILL.md", '---\nname: off\ndescription: "overridden to user only"\n---\nz'),
                            (".claude/rules/always.md", "z" * 40), (".claude/rules/scoped.md", '---\npaths:\n  - "src/**"\n---\n' + "w" * 400), ("CLAUDE.md", "q" * 7)):
             (repo / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).write_text(text, encoding="utf-8")
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
-        parts = start_bytes(repo)
+            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]},
+            "skillOverrides": {"off": "user-invocable-only"}}), encoding="utf-8")
+        parts, listed = start_bytes(repo), sorted(model_skills(repo))
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183}
+    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
