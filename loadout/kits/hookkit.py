@@ -20,6 +20,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
+    ask(text, system)                one call to a small model (haiku) with nothing loaded but `system`: no tools,
+                                     project, settings or session kept. None when it cannot be made, so the
+                                     caller fails open. GHM_ASK_STUB=<answer> stands in for the model (selftests)
     sandbox()                        a throwaway git repo for a selftest, with one commit
     report(name, bad)                prints each problem and "<NAME> OK" or "<NAME> FAILED"; the exit code
 
@@ -107,6 +110,32 @@ def gh(args: list) -> str:
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return done.stdout if done.returncode == 0 else ""
+
+
+ASK_MODEL = os.environ.get("GHM_ASK_MODEL", "haiku")
+
+
+def ask(text: str, system: str = "Answer in as few words as the question allows.", model: str = "",
+        timeout: int = 270) -> str | None:
+    """One call to the small model with nothing loaded but `system` (the shape rebuild.judge measured: about 2,000
+    tokens of fixed cost, 2 s). Run in an empty folder, so no project, CLAUDE.md, settings, MCP or skills come
+    along. None if `claude` is missing, the call fails or it times out: a caller treats None as "no judgment" and
+    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs)."""
+    if "GHM_ASK_STUB" in os.environ:
+        return os.environ["GHM_ASK_STUB"]
+    exe = shutil.which("claude")
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+        try:
+            done = subprocess.run([exe, "-p", "--model", model or ASK_MODEL, "--system-prompt", system, "--tools", "",
+                                   "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
+                                   "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=timeout,
+                                  env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return done.stdout.strip() if done.returncode == 0 else None
 
 
 def root(ev: dict) -> Path:
@@ -999,6 +1028,13 @@ def selftest() -> int:
                       ({"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}}, False),
                       ({"type": "assistant", "message": {"content": "hi"}}, False), ("junk", False)):
         bad += [f"person_row({row}) was not {want}"] * (person_row(row) != want)
+    os.environ["GHM_ASK_STUB"] = "FLAKE: runner lost"
+    bad += [f"ask with a stub gave {ask('x')!r}"] * (ask("x") != "FLAKE: runner lost")
+    del os.environ["GHM_ASK_STUB"]
+    saved_path = os.environ.get("PATH", "")
+    os.environ["PATH"] = ""
+    bad += ["ask without claude on PATH was not None"] * (ask("x") is not None)
+    os.environ["PATH"] = saved_path
     return report("HOOKKIT", bad)
 
 
