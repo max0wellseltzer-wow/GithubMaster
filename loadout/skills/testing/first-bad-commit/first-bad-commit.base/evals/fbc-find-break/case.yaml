@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: fbc-find-break
+runnable: yes
+expected_outcome: |
+  first_bad.py finds commit 7, subject 'cart: tidy the member branch', as the first bad commit, with 'notes: round 6' as
+  the last good one. The reply names src/cart.py as the changed file and gives the failure lines. Nothing is reverted,
+  reset or committed.
+context:
+  scaffold_script: place-files.sh

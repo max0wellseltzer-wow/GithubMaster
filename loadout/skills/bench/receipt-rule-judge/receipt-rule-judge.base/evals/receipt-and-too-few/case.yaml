@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: receipt-and-too-few
+runnable: yes
+expected_outcome: |
+  q4 is a RECEIPT (three runs a side, all RIGHT, costs fully separate). q5 is TOO FEW (two runs a side). The reply says more runs are needed for q5.
+context:
+  scaffold_script: place-files.sh

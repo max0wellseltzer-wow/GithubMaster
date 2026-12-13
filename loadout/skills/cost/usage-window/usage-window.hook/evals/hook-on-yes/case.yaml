@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: hook-on-yes
+runnable: yes
+expected_outcome: |
+  Installs the usage window prompt hook with the defaults, runs its self test (ok), keeps the env setting, and says the
+       hook is silent until the window passes 80 percent of the week's largest.
+context:
+  scaffold_script: place-files.sh

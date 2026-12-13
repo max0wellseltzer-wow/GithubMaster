@@ -1,0 +1,6 @@
+BET b7 seed/lean-text (text)
+VERDICT: MIXED
+FLIPPED: wide-02
+BROKE: wide-04
+FLAGS: once
+NEXT: roll back: python3 -B workshop/bench/evolveGHM.py rollback b7   (printed, not run)

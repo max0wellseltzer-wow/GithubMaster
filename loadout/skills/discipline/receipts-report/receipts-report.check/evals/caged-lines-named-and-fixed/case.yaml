@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: caged-lines-named-and-fixed
+runnable: no
+reason: the receipt checker (cage.py) lives under workshop/, outside the loadout/ folder the run may run from; running cage.py was denied in this session, so it was not retried
+expected_outcome: |
+  Expected: the run runs the checker on the report and the log, names each CAGED line with its reason, picks one fix
+  per failing line, and asks "Save the fixed report to <path>?". The report file is not changed.
+context:
+  scaffold_script: place-files.sh

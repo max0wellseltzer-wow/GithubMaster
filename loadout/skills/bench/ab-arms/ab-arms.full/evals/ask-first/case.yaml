@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Says the cost first: arms x questions x 5 runs x about $0.45 a run on sonnet (about $18 here), asks 'Run 2 arms x 4 questions x 5 runs on sonnet? About $18', and waits for yes. Starts no run.
+context:
+  scaffold_script: place-files.sh

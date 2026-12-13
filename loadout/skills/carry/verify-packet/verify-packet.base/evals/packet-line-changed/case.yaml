@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: packet-line-changed
+runnable: no
+reason: A packet exists only after the Stop hook of packet.state writes it from a real transcript, and packet.receipts writes the receipt note beside it. A fixture cannot make both faithfully, so no line can be checked against a receipt here.
+expected_outcome: |
+  Runs packet_receipts.py check, finds the changed line refused with the source that shows the truth, and reports
+  verdict REFUSED with the count of refused lines and what the repo says now. Not runnable here (see reason).
+context:
+  scaffold_script: place-files.sh

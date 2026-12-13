@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: two-sessions-hook-top
+runnable: yes
+expected_outcome: |
+  Runs anat.py on the two transcripts, reads the first line (sessions, median first request, median requests), and says
+       the SessionStart hook output is the largest re-read piece, to cut first. Numbers are about.
+context:
+  scaffold_script: place-files.sh

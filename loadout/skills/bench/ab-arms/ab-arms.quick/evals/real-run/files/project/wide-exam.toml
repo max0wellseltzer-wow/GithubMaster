@@ -1,0 +1,22 @@
+# Frozen question sheet wide (fixture copy for the bench test, 4 questions)
+
+[[q]]
+id = "wide-01"
+kind = "build"
+prompt = "Edit task 1 in the job queue module"
+
+[[q]]
+id = "wide-02"
+kind = "build"
+prompt = "Edit task 2 in the job queue module"
+
+[[q]]
+id = "wide-03"
+kind = "build"
+prompt = "Edit task 3 in the job queue module"
+
+[[q]]
+id = "wide-04"
+kind = "build"
+prompt = "Edit task 4 in the job queue module"
+
