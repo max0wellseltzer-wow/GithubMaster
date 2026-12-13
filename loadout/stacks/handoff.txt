@@ -3,5 +3,8 @@
 # given back after /clear, and names the newest handoff. The handoff is written by the session itself 50
 # minutes into an idle spell, before its prompt cache is lost, and at the size where it would be compacted.
 # In a project laid out by project.base, layout.project also shows the newest handoff at every start.
+# savepoint.autosave commits and pushes each edited file to the session's claude/* branch, so a reclaimed
+# cloud container loses nothing.
 kits/remember/packet/packet.state
 kits/limit/cache/cache.handoff
+kits/remember/savepoint/savepoint.autosave

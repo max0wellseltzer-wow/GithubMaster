@@ -122,6 +122,24 @@ def home(top) -> Path:
     return Path(found) if found else Path(top) / ".claude"
 
 
+KEEP_LIST = "info/keep-uncommitted"
+
+
+def kept(top) -> list:
+    """Paths (relative to the checkout, / separators) a session listed as left uncommitted on purpose, in the clone's
+    own <git dir>/info/keep-uncommitted: one per line, '#' starts a comment. Never committed. sweep.hookfiles
+    writes it (`keep`, `unkeep`) and hides each path from git status; savepoint.autosave never commits one."""
+    where = git(top, "rev-parse", "--git-path", KEEP_LIST).strip()
+    if not where:
+        return []
+    path = Path(where) if Path(where).is_absolute() else Path(top) / where
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    except OSError:
+        return []
+    return [p for p in (x.split("#")[0].strip().lstrip("/") for x in lines) if p]
+
+
 def exclude(top, rel: str) -> None:
     """List rel (a path in the checkout, a folder ending in /) once in the clone's own .git/info/exclude, unless
     git already ignores it. For state a hook keeps in the checkout: no .gitignore line (a change to commit) and no

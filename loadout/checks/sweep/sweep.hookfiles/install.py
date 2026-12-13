@@ -5,7 +5,10 @@
 Copies sweep_hookfiles.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop and a SessionStart hook.
 Untracked hook files directly in .claude/ (error-atlas.jsonl, prompts.log, *-state.json, names in GHM_HOOKFILES)
 go to .git/info/exclude: this clone's own ignore list, never committed. Tracked files are never touched. One line
-of context per file, once. Stacks on anything. Safe to run again.
+of context per file, once. Files a session leaves uncommitted on purpose: `python .claude/hooks/sweep_hookfiles.py
+keep PATH...` lists them in <git dir>/info/keep-uncommitted and hides them from git status (untracked: exclude;
+tracked: skip-worktree), so no Stop check sends the session back for them; `unkeep` undoes it.
+Stacks on anything. Safe to run again.
 """
 
 import sys
