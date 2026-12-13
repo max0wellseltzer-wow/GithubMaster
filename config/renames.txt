@@ -26,3 +26,8 @@ loadout/guards/junk/junk.sweep/install.py -> (deleted)
 loadout/guards/junk/junk.sweep/junk_sweep.py -> (deleted)
 # 2026-12-13, Max (session hdtESZis): "Q2 yes and you can please do it for me this one time" (spark-long is the everywhere default)
 loadout/presets/experiments/drafts/spark-long.json -> loadout/presets/use/spark-long.json
+# 2026-12-13, Max (session 012R3CnaCiFGaT2sTVigTB7V): approved "Approve renames" - ':' (and one stray '/') in grader names broke Windows checkout, checkup and uv build
+loadout/skills/cost/cache-cost-advisor/cache-cost-advisor.pause/evals/pause-30-minutes-long-session/graders/05-the-reply-writes-nothing:-no-file-in.md -> loadout/skills/cost/cache-cost-advisor/cache-cost-advisor.pause/evals/pause-30-minutes-long-session/graders/05-the-reply-writes-nothing-no-file-in.md
+loadout/skills/cost/price-before-task/price-before-task.base/evals/no-similar-history/graders/02-the-reply-says-no-comparison:-no-earlier.md -> loadout/skills/cost/price-before-task/price-before-task.base/evals/no-similar-history/graders/02-the-reply-says-no-comparison-no-earlier.md
+loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-the-repo's-claude/settingsjson-is-unchanged:-no-deny.md -> loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-the-repo's-claude-settingsjson-is-unchanged-no-deny.md
+loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question:.md -> loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question.md
