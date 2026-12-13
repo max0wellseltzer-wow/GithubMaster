@@ -485,7 +485,7 @@ def selftest() -> int:
         except SystemExit:
             if any(out.iterdir()):
                 problems.append("an install wrote through a .claude link out of the repo")
-        for line in ("/etc", "../../x", "kits/../../x"):
+        for line in ("/etc", "\\\\etc", "C:/x", "C:\\x", "C:x", "../../x", "kits/../../x"):   # rooted as Windows reads it, on every OS
             (STACKS / "zz-selftest.txt").write_text(line + "\n", encoding="utf-8")
             try:
                 read_stack("zz-selftest")

@@ -3,6 +3,10 @@
 // read_outline stays Python: it outlines Python files with Python's own parser (ast).
 
 #include <cstdlib>
+#ifndef _WIN32
+#include <pwd.h>
+#include <unistd.h>
+#endif
 #include "hookkit.hpp"
 
 #include <chrono>
@@ -813,7 +817,8 @@ GHM_HOOK(again) {          // prints plain text, not JSON, as again.py does
 #ifdef _WIN32
     const char* user_home = std::getenv("USERPROFILE");
 #else
-    const char* user_home = std::getenv("HOME");
+    const char* user_home = std::getenv("HOME");     // unset: the account's home, as Python's Path.home() reads it
+    if (!user_home) { const struct passwd* pw = getpwuid(getuid()); user_home = pw ? pw->pw_dir : nullptr; }
 #endif
     fs::path claude_dir = user_home && *user_home ? fs::path(user_home) / ".claude" : fs::path();
     fs::path home = (!claude_dir.empty() && fs::is_directory(claude_dir, e) ? claude_dir : kit::temp_dir()) / "ghm-again";
