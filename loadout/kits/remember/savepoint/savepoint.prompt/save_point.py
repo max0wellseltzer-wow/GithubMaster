@@ -20,6 +20,7 @@ back every file the savepoint had; a file made since is left where it is and nam
 One `git add` into the side index per prompt (git re-hashes only files whose size or time changed); no tokens ever.
 Needs a git repo; outside one it does nothing. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -102,7 +103,8 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     bad += ["a folder that is not a repo got a savepoint"] * (take(repo, "x") != 0)
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")   # 2026-12-04: no machine template hooks in the fixture
+    git(repo, "config", "core.autocrlf", "false"), git(repo, "config", "core.safecrlf", "false"), git(repo, "config", "core.hooksPath", os.devnull)
     (repo / ".gitignore").write_text("secret.env\n", encoding="utf-8")
     (repo / "a.py").write_text("one\n", encoding="utf-8")
     bad += ["a repo with no commit yet was not saved"] * (take(repo, "first prompt") != 1)

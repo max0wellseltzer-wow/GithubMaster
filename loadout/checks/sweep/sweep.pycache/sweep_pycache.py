@@ -62,6 +62,12 @@ def selftest() -> int:
         (top / rel).write_text("x", encoding="utf-8")
     reply({"tool_input": {"command": "ls -la"}, "cwd": str(top)})
     bad += ["swept after a command with no Python"] * (not (top / "a/__pycache__").exists())
+    (top / "plain.txt").write_text("x", encoding="utf-8")       # a file beside the folders: not walked as one
+    gone = sweep(top)
+    bad += ["sweep returned no removed folders"] * (sorted(p.relative_to(top).as_posix() for p in gone) != ["a/__pycache__", "a/b/__pycache__"])
+    for rel in ("a/__pycache__/x.cpython-312.pyc", "a/b/__pycache__/y.pyc"):      # put them back for the hook's own run
+        (top / rel).parent.mkdir(parents=True, exist_ok=True)
+        (top / rel).write_text("x", encoding="utf-8")
     reply({"tool_input": {"command": "cd x && python3 -m pytest -q"}, "cwd": str(top)})
     for rel, kept in (("a/__pycache__", False), ("a/b/__pycache__", False), ("venv/lib/__pycache__", True),
                       ("keep/__pycache__", True), (".git/__pycache__", True), ("env2/__pycache__", True)):

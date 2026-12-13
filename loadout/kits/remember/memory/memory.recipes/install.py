@@ -24,7 +24,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/recipes.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     if recipes.selftest():                                   # a hook that fails its own test is never installed
         raise SystemExit("memory.recipes: its selftest failed; nothing installed")
     dest = repo / ".claude" / "hooks" / "recipes.py"
@@ -36,5 +36,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("memory.recipes installed")

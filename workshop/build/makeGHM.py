@@ -48,6 +48,7 @@ sys.path.insert(0, str(GM / "loadout"))
 import settings_merge  # noqa: E402   find_piece: one piece by its name, at any depth
 sys.path.insert(0, str(HERE))
 import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs are filled
+import opsGHM  # noqa: E402   the operator compiler: every composition must pass flowGHM
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
@@ -100,7 +101,7 @@ STEPS = {
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
      One piece a line, a name then its arguments. `stack <other>` pulls in another stack's pieces first.
      Names: python -B loadout/applyGHM.py   or   workshop/maps/PIECES.md
-  2. python -B workshop/bench/benchGHM.py --stacks                 every stack file is proven; writes STACKS.md
+  2. python -B workshop/bench/benchGHM.py --stacks --only <name>   proves just your stack, swaps only its row in STACKS.md
      (checkup's `proof` check needs your **stack <name>** row there; the bench writes it, never by hand)
   3. python -B workshop/bench/checkupGHM.py                        no fault
   4. Add one row to the Stack table in README.md ("| `<name>` | <pick it when> |").
@@ -149,6 +150,9 @@ STEPS = {
   7. Change a piece only after a bet:    evolveGHM.py bet, then settle      recipes/bet-then-settle.md
   8. Promote what pays:                  makeGHM.py steps promote
   9. Leave a handoff that outlives you:  recipes/handoff-note.md
+  SAVE POINTS, every step: when a step ends, commit and push it before the next begins. After step 5 and step 8,
+  get the PR merged and cut the next step's branch from the default. A step that will not fit one PR is two steps.
+  The breath.ladder piece (on every stack) tells, then holds, a session that piles up unsaved or unmerged work.
   (A multi-agent Workflow-tool script is a different thing: makeGHM.py steps flow)""",
     "flow": """A NEW WORKFLOW SCRIPT (.claude/workflows/<name>.js, run by the Workflow tool: many agents in a fixed shape):
   Fastest: let the designer do it. Workflow {name: "githubmaster", args: {ramble: "<the idea>"}}; read its plan;
@@ -157,15 +161,20 @@ STEPS = {
   1. Ramble, then answer: the outcome; what the output looks like; what counts as done (a check you can run);
      what is good enough; the ONE thing it must do well.        recipes/design-a-workflow.md
   2. Look first: python -B workshop/build/flowGHM.py list      (a saved workflow may do it, or be composed)
-  3. makeGHM.py flow <name> "<what it does>" [--pattern <shape>]   then fill every TODO in the file
+  3. Fastest: write a spec of operators (python -B workshop/build/opsGHM.py ops; example
+     templates/ops-spec.example.json), `opsGHM.py search <spec>` for the 0-token cost table, then
+     `opsGHM.py compile <spec>`: script + fixture, already chaos-clean. Or by hand:
+     makeGHM.py flow <name> "<what it does>" [--pattern <shape>]   then fill every TODO in the file
      Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; each with a fixture
-     Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
+     Walk the 21-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
   4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
      Dry-run each path: args that stop at the gate, args with go, an empty list.
      Save the args (and --stubs where schema stubs stop it early) as .claude/workflows/<name>.fixture.json
      ({"args": ..., "stubs": ...}): check then uses it, and --selftest makes it reach every phase.
   5. Run it once small (a canary: one item, or plan mode), read what came back, then at full size.
-  6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.""",
+  6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.
+  SAVE POINTS: a script that edits returns `savepoint` (checklist item 21); the main session commits on it at once,
+  before running anything else. Commit after each step above, and merge before starting a second workflow.""",
 }
 
 
@@ -753,6 +762,7 @@ def selftest() -> int:
         bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
         with contextlib.redirect_stdout(io.StringIO()):
             bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (flowGHM.selftest() != 0)
+            bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (opsGHM.selftest() != 0)
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")

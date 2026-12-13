@@ -20,3 +20,5 @@ Make a map, its tickets and see its frontier with `python -B workshop/build/make
 | Map | Ends at |
 |---|---|
 | `first-whole-preset/` | the spec of one whole workflow preset, with the usage it saves measured |
+| `neural-lace/` | a lace of strands that take recurring model work out of sessions, each kept on a measured saving net of its rent |
+| `neural-lace/` | a lace of proven strands that take recurring model work out of Claude sessions, each merged on measured savings net of its rent |

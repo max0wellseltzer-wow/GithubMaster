@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: when-does-it-reset
+runnable: no
+reason: Live clock and this PC's live transcripts; not runnable from a fixture.
+expected_outcome: |
+  Would run usage_window.py now and report the reset time in the owner's local time. Not runnable here.
+context:
+  scaffold_script: place-files.sh

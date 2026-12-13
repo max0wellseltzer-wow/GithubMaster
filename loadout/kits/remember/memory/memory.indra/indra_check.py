@@ -11,6 +11,7 @@ with `index:` naming the L2 sections; every name there has a section and every s
 before the first [id] section; every @id points at an id that exists; no L2 section runs past 40 lines without a file
 of its own. Standard library only. No model.
 """
+from __future__ import annotations
 
 import re
 import sys

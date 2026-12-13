@@ -18,6 +18,7 @@ Line endings are ignored. Not caught: a loop over two files where neither return
 versions differ by one character each round.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

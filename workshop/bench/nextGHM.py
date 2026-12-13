@@ -52,7 +52,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from armsGHM import cost  # noqa: E402  the one definition of a run's whole cost (lead plus helpers)
+from armsGHM import cost, whole_sessions  # noqa: E402  the one definition of a run's whole cost (lead plus helpers), and of a run
 from evolveGHM import qname  # noqa: E402  a question with its phase, as the bets name it
 
 GM = HERE.parents[1]
@@ -110,9 +110,12 @@ def presets_now() -> tuple[set, object]:
 
 
 def arms_of(rows: list[dict]) -> dict[str, dict]:
-    """arm -> {"sha", "cells": {question: (right, wrong, [costs])}}: each arm's newest pieces_sha only."""
+    """arm -> {"sha", "cells": {question: (right, wrong, [costs])}}: each arm's newest pieces_sha only.
+    A run is a whole session (whole_sessions): a task of six turns writes six rows, all RIGHT or all WRONG together and
+    dear or cheap together, so until 2026-12-04 five sessions with four right read "24/30 right", each turn drew its own
+    chance of RIGHT and its own cost, and the price range came out narrower than five runs allow."""
     by = defaultdict(lambda: defaultdict(list))
-    for row in rows:
+    for row in whole_sessions(rows):
         by[row["arm"]][row.get("pieces_sha") or ""].append(row)
     out = {}
     for arm, versions in by.items():

@@ -11,7 +11,7 @@ One JSON row per session to workshop/bench/usage.txt, sheet `chain <both sheets'
 --live (2026-12-03, from ticket 22-cave): one `claude -p --input-format stream-json` process per session, fed the
 turns one by one, as a person's open session is. Without it every turn is a new `--resume` process, and a resume
 fires SessionStart again: every start hook (a preset's packet, a caveman plugin's whole ruleset) is put in once
-more on every turn, a load a real session pays once. Rows from --live carry "live": true.
+more on every turn (measured 2026-12-04: within 3% of --live, page 36). Rows from --live carry "live": true.
 """
 
 import argparse

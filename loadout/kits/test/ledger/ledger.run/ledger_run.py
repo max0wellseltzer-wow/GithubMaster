@@ -63,6 +63,19 @@ def selftest() -> int:
         p.wait()
     rows = [line for line in ledger_file.read_text(encoding="utf-8").splitlines() if "|run|" in line.replace(" ", "") or "| run |" in line]
     bad += [f"30 racing adds gave {len(rows)} run rows, not 31"] * (len(rows) != 31)
+    plain = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve())], capture_output=True, text=True)
+    bad += [f"no verb: exit {plain.returncode}"] * (plain.returncode != 2 or "ledger_run.py add" not in plain.stdout)
+    short = subprocess.run([*me[:4], "--file", str(tmp / "short.md"), "--arm", "a", "--verdict", "RIGHT"], capture_output=True, text=True)
+    bad += [f"a run with no task or model was written: exit {short.returncode}"] * (short.returncode == 0 or (tmp / "short.md").is_file())
+    far = tmp / "reason.md"
+    one = subprocess.run([*me[:4], "--file", str(far), "--task", "t", "--model", "m", "--arm", "a", "--verdict", "WRONG",
+                          "--decided", "drop", "--because", "too slow"], capture_output=True, text=True)
+    text2 = far.read_text(encoding="utf-8") if far.is_file() else ""
+    bad += [f"a decision with its reason: exit {one.returncode} {one.stderr[-100:]}"] * (one.returncode != 0 or "drop" not in text2 or "too slow" not in text2)
+    bad += ["the WRONG verdict was not kept"] * ("WRONG" not in text2)
+    redo = subprocess.run([*me[:4], "--file", str(far), "--task", "t", "--model", "m", "--arm", "a", "--verdict", "WRONG",
+                           "--decided", "keep"], capture_output=True, text=True)
+    bad += [f"a changed decision with no reason was accepted: exit {redo.returncode}"] * (redo.returncode == 0)
     print("\n".join("  " + b for b in bad))
     print("LEDGER RUN FAILED" if bad else "LEDGER RUN OK")
     return 1 if bad else 0

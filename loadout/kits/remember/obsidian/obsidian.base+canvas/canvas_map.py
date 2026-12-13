@@ -1,7 +1,7 @@
 """SessionStart hook: draw the repo for Obsidian as architecture.canvas, from graphify's graph. One box per code
 file with what its docstring says it is, grouped by folder, and an arrow where one file uses another; the MOST
 most connected files. Installed by obsidian.base+canvas as .claude/hooks/canvas_map.py. Prints nothing, so it
-costs a session no tokens. It reads the same graph, and skips the same folders, as graph_map.py.
+costs a session no tokens. `canvas_map.py <repo>` draws another repo by hand. It reads the same graph, and skips the same folders, as graph_map.py.
 draw() is the one canvas writer here: the bench draws GithubMaster's own pieces with it.
 """
 
@@ -57,8 +57,11 @@ def build(graph_file: Path, skip: tuple) -> dict:
 
 
 if __name__ == "__main__":
+    # As a hook: no arguments, the repo is the one this copy is installed in. By hand: `canvas_map.py <repo>` draws
+    # that repo, so running GithubMaster's own copy never writes the picture into GithubMaster instead.
+    root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 and Path(sys.argv[1]).is_dir() else graph_map.ROOT
     try:
-        (graph_map.ROOT / "architecture.canvas").write_text(
-            json.dumps(build(graph_map.GRAPH, graph_map.SKIP), indent=1), encoding="utf-8")
+        (root / "architecture.canvas").write_text(
+            json.dumps(build(root / "graphify-out" / "graph.json", graph_map.SKIP), indent=1), encoding="utf-8")
     except Exception:                               # a picture that cannot be drawn must never stop a session
         pass

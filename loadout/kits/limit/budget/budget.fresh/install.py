@@ -48,7 +48,7 @@ def drop_old(repo: Path) -> None:
 
 
 def install(repo: Path, handoff: int | None = None, reread: int | None = None) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "fresh_start.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "fresh_start.py", dest)

@@ -23,11 +23,17 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 
+def far_zone() -> str:
+    """A time zone this machine is not in: on a machine already set to the first, that one would change nothing
+    and a TZ dependence would pass unseen (found 2026-12-04)."""
+    return "Pacific/Pago_Pago" if os.environ.get("TZ") == "Pacific/Kiritimati" else "Pacific/Kiritimati"
+
+
 def shake(command: str, repo: Path) -> dict:
     """{perturbation: exit code}, 'normal' first."""
     base = {**os.environ, "REPO": str(repo)}
     seed = str(random.randint(1, 4294967295))
-    cases = {"normal": ({}, repo), "TZ=Pacific/Kiritimati": ({"TZ": "Pacific/Kiritimati"}, repo),
+    cases = {"normal": ({}, repo), f"TZ={far_zone()}": ({"TZ": far_zone()}, repo),
              "LANG=C LC_ALL=C": ({"LANG": "C", "LC_ALL": "C"}, repo),
              f"PYTHONHASHSEED={seed}": ({"PYTHONHASHSEED": seed}, repo),
              "cwd=empty temp folder": ({}, None), "HOME=empty temp folder": ({"HOME": None}, repo)}
@@ -48,8 +54,8 @@ def shake(command: str, repo: Path) -> dict:
 def selftest() -> int:
     top = kit.sandbox()
     py = f'"{sys.executable}" -S -B -c'
-    tz = shake(f"{py} \"import os,sys; sys.exit(os.environ.get('TZ')=='Pacific/Kiritimati')\"", top)
-    bad = ["TZ dependence not found"] * (tz["TZ=Pacific/Kiritimati"] != 1 or tz["normal"] != 0)
+    tz = shake(f"{py} \"import os,sys; sys.exit(os.environ.get('TZ')=='{far_zone()}')\"", top)
+    bad = ["TZ dependence not found"] * (tz[f"TZ={far_zone()}"] != 1 or tz["normal"] != 0)
     bad += ["innocent perturbation flagged"] * (tz["LANG=C LC_ALL=C"] != 0 or tz["HOME=empty temp folder"] != 0)
     cwd = shake(f"{py} \"import os,sys; sys.exit(not os.path.isfile('README.md'))\"", top)
     bad += ["cwd dependence not found"] * (cwd["cwd=empty temp folder"] != 1 or cwd["normal"] != 0)
@@ -57,6 +63,34 @@ def selftest() -> int:
     bad += ["REPO not given"] * (set(fixed.values()) != {0})
     home = shake(f"{py} \"import os,sys; sys.exit(os.listdir(os.path.expanduser('~'))!=[])\"", top)
     bad += ["HOME not emptied"] * (home["HOME=empty temp folder"] != 0)
+    (top / "tz.py").write_text(f"import os, sys\nsys.exit(os.environ.get('TZ') == '{far_zone()}')\n", encoding="utf-8")
+    was = os.environ.get("TZ")
+    try:
+        os.environ["TZ"] = "Pacific/Kiritimati"
+        bad += ["far_zone kept the machine's own zone"] * (far_zone() != "Pacific/Pago_Pago")
+        os.environ["TZ"] = "UTC"
+        bad += ["far_zone is not Kiritimati away from it"] * (far_zone() != "Pacific/Kiritimati")
+    finally:
+        os.environ.pop("TZ", None) if was is None else os.environ.__setitem__("TZ", was)
+    if os.name == "posix":      # Windows keeps its own USERPROFILE: only where it is unset does the empty one show
+        (top / "up.py").write_text("import os, sys\nsys.exit(os.environ.get('USERPROFILE') is not None)\n", encoding="utf-8")
+        profile = shake(f'"{sys.executable}" -S -B up.py', top)
+        bad += ["USERPROFILE was not emptied with HOME"] * (profile["HOME=empty temp folder"] != 1 or profile["normal"] != 0)
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+    none = subprocess.run(me, capture_output=True, text=True, cwd=top)
+    bad += ["no command: not exit 2 with a usage line"] * (none.returncode != 2 or "usage: chaos_env.py" not in none.stdout)
+    quiet = subprocess.run([*me, "--", sys.executable, "-c", "pass"], capture_output=True, text=True, cwd=top)
+    bad += ["agreeing command: not exit 0 and the all-clear line"] * (quiet.returncode != 0 or "no perturbation changed the exit code" not in quiet.stdout)
+    loud = subprocess.run([*me, "--", f'"{sys.executable}"', f'"{top / "tz.py"}"'], capture_output=True, text=True, cwd=top)
+    bad += [f"a time-zone dependence: not exit 1 naming it: {loud.stdout[-160:]!r}"] * (
+        loud.returncode != 1 or f"changes the exit code: TZ={far_zone()}" not in loud.stdout or "<- differs from normal" not in loud.stdout)
+    bad += ["the second line named more than the TZ run"] * (loud.stdout.count("<- differs from normal") != 1)
+    home = HERE / "install.py"       # in GithubMaster: install copies the tool and hookkit
+    if home.is_file():
+        import tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("chaos_env.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
     return kit.report("CHAOS ENV", bad)
 
 

@@ -110,13 +110,27 @@ def selftest() -> int:
         {"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "r3", "name": "Read", "input": {"file_path": "C:\\repo\\data.py"}}]}},
         {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "r3", "content": "w" * 10}]}},
         {"message": {"role": "assistant", "content": [{"type": "text", "text": "the new data.py is fine"}]}},
+        {"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "r4", "name": "Read", "input": {"file_path": "/w/c.py"}}]}},
+        {"message": {"role": "user", "content": ["a stray string block", {"type": "tool_result", "tool_use_id": "r4", "content": [{"type": "text", "text": "v" * 20}]}]}},
+        {"message": "not a message"},
+        {"message": {"role": "system", "content": [{"type": "tool_result", "tool_use_id": "r4", "content": "only user lines carry results"}]}},
+        {"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "e1", "name": "Edit", "input": {"file_path": "/w/c.py"}}]}},
+        {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "e1"}]}},
+        {"message": {"role": "assistant", "content": ["a stray string", {"type": "tool_use", "id": "r5", "name": "Read", "input": {"file_path": "/w/d.py"}}]}},
+        {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "r5", "content": "u" * 30}]}},
+        {"message": {"role": "assistant", "content": [{"type": "thinking", "text": "d.py, outside any text block"}]}},
+        {"message": {"role": "assistant", "content": [{"type": "text", "text": "end"}]}},
     ]
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "s.jsonl"
         f.write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
         got = meter([f])
-    want = {"turns": 7, "reads": 3, "dead_reads": 1, "read_bytes": 310, "dead_bytes": 100, "byte_turns": 600,
-            "dead_files": ["/w/a.py"]}
+    # c.py is named again only in a later tool input (the Edit), so it is live; d.py only in a thinking block, so it
+    # is dead, carried 2 turns. A non-dict block and a non-dict message are skipped, not a crash; an Edit's
+    # result is no read; a result's text may be a list of blocks or absent; a
+    # tool_result outside a user line is not a read.
+    want = {"turns": 12, "reads": 5, "dead_reads": 2, "read_bytes": 360, "dead_bytes": 130,
+            "byte_turns": 100 * 11 + 30 * 2, "dead_files": ["/w/a.py", "/w/d.py"]}
     for key, value in want.items():
         bad += [f"{key} is {got[key]}, want {value}"] * (got[key] != value)
     for line in bad:

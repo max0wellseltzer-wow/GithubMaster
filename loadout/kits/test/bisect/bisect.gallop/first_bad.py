@@ -22,6 +22,7 @@ worktree holds only what git tracks: a command that needs an ignored file (a vir
 output) fails in every commit, and that is said. Standard library only.
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -119,7 +120,9 @@ def selftest() -> int:
             if got[:2] != want or len(asked) != len(set(asked)) or got[2] != len(asked) or got[2] > 2 * count.bit_length() + 2:
                 bad.append(f"{count} commits, broken {broke} back: got {got} after {len(asked)} runs, wanted {want}")
     repo = Path(tempfile.mkdtemp())
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")
+    for key, val in (("core.hooksPath", os.devnull), ("core.autocrlf", "false"), ("core.safecrlf", "false"), ("commit.gpgsign", "false")):
+        git(repo, "config", key, val)                        # 2026-12-04: the fixture takes nothing from the machine's git config
     for turn in range(1, 13):                                # commit 8 breaks it; four more commits follow
         (repo / "value.txt").write_text("broken\n" if turn >= 8 else "fine\n", encoding="utf-8")
         (repo / "part.py").write_text(f"OK = {int(turn < 8)}\n", encoding="utf-8")      # same size in every commit: a stale .pyc fits

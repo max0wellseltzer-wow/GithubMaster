@@ -22,16 +22,27 @@ files it had read, to learn what it knew. This keeps the knowing in a file, by c
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
+sys.path[:0] = [str(HERE.parent)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
 ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
+_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
+    ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 LIMIT = 40          # files given back after a compaction; past this they are counted
+KEPT_DAYS = 30      # a session's ledger is deleted when a new session starts one and it is older than this
 EDITS = 10          # with --edits: files edited since the last compaction, at most this many
 MARK = "#forgot"    # a line the ledger gets at each compaction, /clear or resume
+LEDGERS = ".claude/ledger/"
+
+
 SHELL_READ = re.compile(r"(?:^|[;&|]\s*)(?:cat|nl|head(?:\s+-n?\s*\d+)?|tail(?:\s+-n?\s*\d+)?|sed\s+-n\s+'?\"?(\d+),(\d+)p'?\"?)\s+([^\s;&|<>]+)")
 
 
@@ -56,7 +67,17 @@ def record(root: Path, event: dict) -> int:
     found = entries(event)
     if found:
         target = ledger(root, event.get("session_id", ""))
+        if not target.parent.is_dir():
+            kit.exclude(root, LEDGERS)
         target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():                      # a new session: ledgers of sessions untouched for KEPT_DAYS go (one file per session, forever)
+            import time
+            for old in target.parent.glob("*.tsv"):
+                try:
+                    if old.stat().st_mtime < time.time() - KEPT_DAYS * 86400:
+                        old.unlink()
+                except OSError:
+                    pass
         with target.open("a", encoding="utf-8") as out:
             out.writelines(f"{path}\t{what}\n" for path, what in found)
     return len(found)
@@ -121,6 +142,13 @@ def selftest() -> int:
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)
         bad += ["another session's ledger was given back"] * (recall(root, "s2") != "")
+        import time
+        stale = ledger(root, "ancient")
+        stale.write_text("old.py\tread whole\n", encoding="utf-8")
+        os.utime(stale, (time.time() - 90 * 86400,) * 2)
+        record(root, {"tool_name": "Read", "tool_input": {"file_path": "n.py"}, "session_id": "s9"})
+        bad += ["a ledger 90 days old was kept"] * stale.exists()
+        bad += ["a recent session's ledger was deleted"] * (not ledger(root, "s1").exists())
         short = recall_edits(root, "s1")
         bad += [f"--edits gave {short!r}"] * ("a.py" not in short or "b.py" in short or "c.md" in short)
         mark(root, "s1")
@@ -128,6 +156,16 @@ def selftest() -> int:
         record(root, {"tool_name": "Write", "tool_input": {"file_path": "d.py"}, "session_id": "s1"})
         bad += ["--edits missed an edit after the mark"] * ("d.py" not in recall_edits(root, "s1"))
         bad += ["the mark broke the full recall"] * ("#forgot" in recall(root, "s1") or "a.py" not in recall(root, "s1"))
+    with tempfile.TemporaryDirectory() as tmp:
+        clone = Path(tmp)
+        subprocess.run(["git", "init", "-q", str(clone)], capture_output=True)
+        for name in ("a.py", "b.py"):
+            record(clone, {"tool_name": "Edit", "tool_input": {"file_path": name}, "session_id": "s1"})
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone,
+                                capture_output=True, text=True).stdout
+        bad += [f"the ledger is not kept out of git: {status!r}"] * ("ledger" in status or not ledger(clone, "s1").is_file())
+        excluded = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8")
+        bad += ["the exclude line is there more than once"] * (excluded.count(LEDGERS) != 1)
     for line in bad:
         print("  " + line)
     print("READ LEDGER FAILED" if bad else "READ LEDGER OK")

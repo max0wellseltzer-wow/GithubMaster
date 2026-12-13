@@ -69,5 +69,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__, flags=()))      # this piece has no options
     print("deny.tools installed")

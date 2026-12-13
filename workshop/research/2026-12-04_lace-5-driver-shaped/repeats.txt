@@ -1,0 +1,13 @@
+201 inline scripts; 38 in 14 repeat clusters (3 clusters span more than one transcript)
+- x10 in 6 transcripts: mkdir -p /tmp/claude-0/empty_dir_probe && cd /home/user/brain && timeout 300 claude -p "say ok" --model haiku --output-format json > /tmp/claude-0/bra
+- x3 in 1 transcripts: sed -i 's| out = \[f"{len(rows)} transcripts| if not find:\n return f"{len(rows)} transcripts, no find calls"\n out = [f"{len(rows)} transcripts|' sha
+- x3 in 3 transcripts: cd /home/user && python3 -I -B -c " import json d=json.load(open('/home/user/.claude.json')) p=d.get('projects',{}).get('/home/user/GithubMaster',{}) 
+- x2 in 1 transcripts: cd /home/user/GithubMaster/workshop/research/2026-12-04_lace-0-self-autopsy; python3 - <<'EOF' p='roundtrips.py'; s=open(p).read() s=s.replace(r'|-i\b
+- x2 in 1 transcripts: cd /home/user/GithubMaster/workshop/research/2026-12-04_lace-0-self-autopsy; python3 - <<'EOF' p='roundtrips.py'; s=open(p).read() s=s.replace(' # her
+- x2 in 1 transcripts: tail -3 /tmp/claude-0/s/667418254141/scratchpad/commit2.log; cd /root/.claude/projects/-home-user/115c2bf7-f32a-5547-bede-6d0bd0420598/subagents/workf
+- x2 in 1 transcripts: cd /home/user/GithubMaster; python3 - <<'EOF' p='workshop/bench/checkupGHM.py'; s=open(p).read() old=''' if "skeleton" not in p.parts]''' assert s.cou
+- x2 in 1 transcripts: python3 -I -c " import json d=json.loads(open('/tmp/claude-0/-home-user/115c2bf7-f32a-5547-bede-6d0bd0420598/tasks/w6cyaju8t.output').read()) r=d['res
+- x2 in 1 transcripts: cd /home/user/GithubMaster; python3 - <<'EOF' p='.claude/workflows/neural-lace.js'; s=open(p).read() def rep(old,new): global s assert s.count(old)==1
+- x2 in 1 transcripts: cd /home/user/GithubMaster/workshop/research/2026-12-04_lace-5-driver-shaped && python3 -I -B -c " import sys,collections; sys.argv=['x']; import shap
+- x2 in 1 transcripts: D=/root/.claude/projects/-home-user/115c2bf7-f32a-5547-bede-6d0bd0420598/subagents/workflows/wf_f45de7dc-3bd; timeout 300 python -I -B /home/user/Gith
+- x2 in 1 transcripts: cd /home/user/GithubMaster/workshop/bench && python3 -I -B -c " import json,collections rows=[] for l in open('usage.txt',encoding='utf-8',errors='rep

@@ -9,6 +9,7 @@ program on PATH, and runs `graphify.serve` on the workspace's graph with this pr
 which is how an MCP server talks. With no graphify installed it says so on stderr and ends with 1; the session
 then starts without the graph tools, as it did before. Standard library only.
 """
+from __future__ import annotations
 
 import os
 import shutil

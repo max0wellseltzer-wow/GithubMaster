@@ -17,6 +17,7 @@ the lines seen twice, cuts nothing); delta: here any command, and the cut is lin
 new line is never taken for an old one. trim.diff does it for the Read tool. Cost every session: no tokens unless it
 acts, and then fewer. State: one JSON per session in the system temp folder, at most CAP hashes. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

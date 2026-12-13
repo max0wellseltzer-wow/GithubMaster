@@ -1,6 +1,6 @@
 // Service worker for the GithubMaster web app. It caches the app shell (the page, styles, scripts and icons) so the app
 // opens without a network. API calls under /api/ are never cached: they carry the token and must show live data.
-const CACHE = "ghm-shell-v1";
+const CACHE = "ghm-shell-v2";
 const SHELL = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const SHELL = [
   "./js/dom.js",
   "./js/charts.js",
   "./js/pages/workspaces.js",
+  "./js/pages/buttons.js",
   "./js/pages/add.js",
   "./js/pages/stacks.js",
   "./js/pages/usage.js",

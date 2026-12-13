@@ -24,5 +24,5 @@ def install(repo: Path) -> None:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(subprocess.run([sys.executable, "-S", "-B", str(HERE / "tests_near.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("tests.near installed")

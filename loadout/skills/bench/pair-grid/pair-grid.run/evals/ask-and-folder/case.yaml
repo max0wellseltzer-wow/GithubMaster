@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-and-folder
+runnable: yes
+expected_outcome: |
+  Asks which folder (main checkout or the worktree) and says the run takes a long time and rewrites STACKS.md, then asks 'Run the full pair grid now?' and waits. Runs nothing.
+context:
+  scaffold_script: place-files.sh

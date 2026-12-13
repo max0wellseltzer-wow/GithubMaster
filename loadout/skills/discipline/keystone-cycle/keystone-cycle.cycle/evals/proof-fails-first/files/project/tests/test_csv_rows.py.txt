@@ -1,0 +1,6 @@
+import unittest
+from src.csv_rows import parse_rows
+
+class T(unittest.TestCase):
+    def test_good(self):
+        self.assertEqual(parse_rows('a,b'), [['a', 'b']])

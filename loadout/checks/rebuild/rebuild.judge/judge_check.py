@@ -171,8 +171,10 @@ def selftest() -> int:
         (root / "src").mkdir()
         (root / "config").mkdir()
         (root / "src/price_store.py").write_text('"""Load prices."""\ndef load_prices(value):\n' + filler + "    return value\n", encoding="utf-8")
-        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
-            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        # 2026-12-04: a fixture repo must not take the machine's signing, hooks, template or line-end config
+        for args in (["init", "-q", "--template="], ["add", "."], ["commit", "-qm", "x"]):
+            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                            "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, capture_output=True)
 
         def run(answer):
             def fake(text):

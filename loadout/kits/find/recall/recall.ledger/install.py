@@ -3,9 +3,10 @@
     python <GithubMaster>/loadout/kits/find/recall/recall.ledger/install.py <repo> [--edits]
     python install.py --selftest
 
-Copies read_ledger.py to .claude/hooks/ and adds it as a PostToolUse hook on Read, Bash, PowerShell, Edit, Write and
+Copies read_ledger.py and kits/hookkit.py to .claude/hooks/ and adds it as a PostToolUse hook on Read, Bash, PowerShell, Edit, Write and
 MultiEdit, and as a SessionStart hook (it speaks only for source compact, clear or resume). The ledger lives in
-.claude/ledger/, one file a session, ignored by git. Why: REPAY (ticket 25), what a session pays again after it
+.claude/ledger/, one file a session; the hook lists it once in the clone's own .git/info/exclude (no .gitignore
+line, so it runs from a plugin too). Why: REPAY (ticket 25), what a session pays again after it
 forgets; in ticket 20's long task the sessions printed 853 files through the shell and read 212 with Read, and a
 compaction keeps only a summary of them. nearest: packet.state (a state packet of git, tests and open lines, written
 by code at Stop and PreCompact); delta: the reads, file by file with their ranges, which no packet holds. nearest:
@@ -31,10 +32,11 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py"'
 
 def install(repo: Path, edits: bool = False) -> None:
     """Installed again with the other mode, the SessionStart hook is swapped, not doubled."""
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "read_ledger.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "read_ledger.py", dest)
+    settings_merge.place(G / "kits", repo, "hookkit.py")     # the hook keeps its state out of git with it
     start, other = (HOOK + " --edits", HOOK) if edits else (HOOK, HOOK + " --edits")
     target = repo / ".claude" / "settings.json"
     if target.is_file():                                       # drop the other mode's start hook, if an earlier run left it
@@ -48,13 +50,13 @@ def install(repo: Path, edits: bool = False) -> None:
     settings_merge.merge(repo, {
         "PostToolUse": [{"matcher": "Read|Bash|PowerShell|Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": HOOK}]}],
         "SessionStart": [{"hooks": [{"type": "command", "command": start}]}]})
-    settings_merge.ignore(repo, [".claude/ledger/"], "recall.ledger")
 
 
 def selftest() -> int:
     import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
     install(repo)
     install(repo)
     hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
@@ -66,13 +68,17 @@ def selftest() -> int:
     bad += ["a fresh start was told something"] * (run({"hook_event_name": "SessionStart", "source": "startup", "session_id": "s"}) != "")
     said = run({"hook_event_name": "SessionStart", "source": "compact", "session_id": "s"})
     bad += ["after a compaction the read was not given back"] * ("x.py: read whole" not in said)
-    bad += ["the ledger is not ignored by git"] * (".claude/ledger/" not in (repo / ".gitignore").read_text(encoding="utf-8"))
+    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True,
+                            text=True).stdout
+    bad += [f"the ledger is not kept out of git: {status!r}"] * (".claude/ledger" in status)
+    bad += ["the installer wrote a .gitignore"] * (repo / ".gitignore").exists()
     install(repo, edits=True)
     starts = [h["command"] for g in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
               for h in g["hooks"]]
     bad += [f"--edits left start hooks {starts}"] * (starts != [HOOK + " --edits"])
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "read_ledger.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("RECALL LEDGER FAILED" if bad else "RECALL LEDGER OK")
@@ -82,5 +88,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]), edits="--edits" in sys.argv[2:])
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__), edits="--edits" in sys.argv[2:])
     print("recall.ledger installed" + (" (--edits)" if "--edits" in sys.argv[2:] else ""))

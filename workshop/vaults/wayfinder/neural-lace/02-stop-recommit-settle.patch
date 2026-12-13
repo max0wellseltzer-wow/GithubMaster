@@ -1,0 +1,410 @@
+diff --git a/loadout/checks/gate/gate.base/check_gate.py b/loadout/checks/gate/gate.base/check_gate.py
+index 2eef704c..abb8cf5c 100644
+--- a/loadout/checks/gate/gate.base/check_gate.py
++++ b/loadout/checks/gate/gate.base/check_gate.py
+@@ -1,15 +1,33 @@
+ """The gate: every command in config/checks.txt must pass. Installed by gate.base as
+ .claude/hooks/check_gate.py. Standard library only.
+ 
+-    Stop hook     runs the list when there is work to check (uncommitted changes, or commits not yet
+-                  pushed). A failure sends the session back with the last lines of the check's output
+-                  (exit 2), up to LIMIT times in one turn. If a check still fails after that, the
+-                  response is shut down there and Max is shown why (`continue: false`). Every message
+-                  says how many times the session has been sent back and what happens at the limit.
++    Stop hook     first asks about git state, with the four messages of ~/.claude/stop-hook-git-check.sh
++                  (uncommitted, untracked, Unverified commits, unpushed). Silent while a git command that
++                  writes to this checkout is running (found in /proc: Linux only). Otherwise it asks once per
++                  state per session: an unchanged state is noted in notice-ledger.jsonl, not sent again
++                  (gate-commit-sent.json). Then the list runs: a failure sends the session back with the last
++                  lines of the check's output (exit 2), up to LIMIT times in one turn. If a check still fails
++                  after that, the response is shut down there and Max is shown why (`continue: false`). Every
++                  message says how many times the session has been sent back and what happens at the limit.
+     --run         runs the whole list now, whatever the state, and reports each line. Exit 1 on a
+                   failure. This is what a git pre-commit hook calls, so a commit made by any route
+                   meets the same list.
+     --list        prints the commands.
++    --selftest    four cases on a throwaway repo: a clean tree is silent; a new dirty state is sent once; the
++                  same state again is silent and noticed; a git commit running in the repo is silent and noticed.
++
++Status: MVP, branch lace-stop-recommit-settle. It changes nothing in a live session until Max repoints the Stop
++hook: the git messages come today from ~/.claude/stop-hook-git-check.sh, which /root/.claude/launcher-settings.json
++wires as Stop. Pointing Stop at this gate, or retiring that script, is Max's decision.
++Cost per Stop with a dirty or unpushed tree: one /proc scan and a few git calls. Not measured.
++Replaces: three Stop asks in one transcript (its rows 117, 274 and 410, three separate turn-ends) about a state a
++background git commit was probably still settling. That is inferred from the model's next polling command, not
++proven. Tokens not counted: up to three model replies in that session.
++Not reproduced from the shell script: its ls-remote refinement of the unpushed count (a github.com https origin;
++it needs the network). A branch with no remote-tracking ref can therefore get one extra "unpushed" ask, once.
++Unpushed is counted as the shell counts it (origin/<branch>, else origin/HEAD), where this file used to read @{u}.
++A commit that ends after the last silent Stop is not asked about: nothing is recorded, so the next Stop judges
++the state again. With no next Stop, the only trace is the notice-ledger.jsonl line written at the silent Stop.
+ 
+ A guard refuses an action; a check gives a verdict. Each check is one command that exits 0 or does not.
+ The list is one command per line, run from the repo root, `#` for comments. Only an installer adds a
+@@ -19,8 +37,12 @@ because a session that can delete a failing check will.
+ 
+ from __future__ import annotations
+ 
++import contextlib
++import hashlib
++import io
+ import json
+ import os
++import re
+ import subprocess
+ import sys
+ import time
+@@ -33,6 +55,15 @@ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner i
+ CHECKS = "config/checks.txt"
+ TAIL = 30
+ LIMIT = 8        # Max, 2026-11-16: keep 8. It is also Claude Code's own cap on a Stop hook sending a session back.
++PROC = Path("/proc")                                    # Linux only: where the running commands are. Absent elsewhere.
++WRITERS = ("commit", "push", "add", "merge", "rebase", "cherry-pick", "revert", "stash")
++NOREPLY = "noreply@anthropic.com"
++SIGNED = re.compile(r"gpgsig(-sha256)? ")               # the header line of a signed commit, as the shell script reads it
++ASKS = "gate-commit-sent.json"                          # per session: the fingerprint of the state last asked about
++UNCOMMITTED = "There are uncommitted changes in the repository. Please commit and push these changes to the remote branch."
++UNTRACKED = "There are untracked files in the repository. Please commit and push these changes to the remote branch."
++UNVERIFIED_FIX = "Please run 'git config user.email noreply@anthropic.com && git config user.name Claude', then "
++RESET = "git commit --amend --no-edit --reset-author"
+ 
+ 
+ def commands() -> list[str]:
+@@ -46,6 +77,11 @@ def git(*args: str) -> str:
+     return done.stdout.strip() if done.returncode == 0 else ""
+ 
+ 
++def ok(*args: str) -> bool:
++    """True when git exits 0. `git diff --quiet` exits 1 for a difference: that is the answer, not an error."""
++    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode == 0
++
++
+ def run(command: str) -> tuple[bool, str]:
+     """Run one check without the variables git lends a commit's hook. With them, a check that runs git in
+     another folder (a selftest's throwaway repo) writes into this commit's index and the commit fails."""
+@@ -60,9 +96,9 @@ def run(command: str) -> tuple[bool, str]:
+ def run_all() -> int:
+     failed = 0
+     for command in commands():
+-        ok, tail = run(command)
+-        print(("ok      " if ok else "FAILED  ") + command)
+-        if not ok:
++        passed, tail = run(command)
++        print(("ok      " if passed else "FAILED  ") + command)
++        if not passed:
+             failed += 1
+             print("\n".join("    " + line for line in tail.splitlines()))
+     print(f"GATE {'FAILED' if failed else 'OK'} ({len(commands())} checks)")
+@@ -82,6 +118,15 @@ def git_folder() -> Path | None:
+         return None
+ 
+ 
++def ledger(what: str) -> None:
++    """One line in notice-ledger.jsonl. rebuild.notice shows it to Max before his next message."""
++    try:
++        with open((git_folder() or Path(os.devnull)) / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
++            handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "gate.base", "what": what}) + "\n")
++    except OSError:
++        pass
++
++
+ def sent_back(event: dict) -> int:
+     """How many times in a row this turn has been sent back, counting this one. Kept per session in the
+     checkout's git folder; a stop that is not a continuation starts the count again."""
+@@ -100,26 +145,199 @@ def sent_back(event: dict) -> int:
+     return before + 1
+ 
+ 
++def settling() -> bool:
++    """True while a git command that writes to this checkout runs in it: its cwd is the checkout, and its argv has
++    git followed by commit, push, add, merge, rebase, cherry-pick, revert or stash (options such as -C are skipped).
++    Read from /proc. Where there is no /proc this is False, and the gate behaves as it did before."""
++    if not PROC.is_dir():
++        return False
++    here = str(ROOT.resolve())
++    for entry in PROC.iterdir():
++        if not entry.name.isdigit() or int(entry.name) == os.getpid():
++            continue
++        try:
++            if os.readlink(entry / "cwd") != here:
++                continue
++            argv = [part.decode("utf-8", "replace") for part in (entry / "cmdline").read_bytes().split(b"\0") if part]
++        except OSError:
++            continue
++        words = [word for arg in argv for word in arg.split()]
++        for i, word in enumerate(words):
++            if Path(word).name != "git":
++                continue
++            rest = words[i + 1:]
++            j = 0
++            while j < len(rest) and rest[j].startswith("-"):
++                j += 2 if rest[j] in ("-C", "-c") else 1
++            if j < len(rest) and rest[j] in WRITERS:
++                return True
++    return False
++
++
++def upstream_of(branch: str) -> str:
++    return f"origin/{branch}" if ok("rev-parse", "-q", "--verify", f"origin/{branch}") else "origin/HEAD"
++
++
++def count(*args: str) -> int | None:
++    """rev-list --count over the given revisions; None when git cannot count them."""
++    out = git("rev-list", "--count", *args, "--")
++    return int(out) if out.isdigit() else None
++
++
++def unpushed_commits(branch: str) -> int:
++    """Commits not yet on the remote, counted as ~/.claude/stop-hook-git-check.sh counts them, without its ls-remote step."""
++    if not branch:
++        return 0
++    upstream = upstream_of(branch)
++    behind = count(f"{upstream}..HEAD") or 0
++    if behind and upstream == "origin/HEAD":
++        recount = count(f"{upstream}..HEAD", "--not", "--remotes=origin")
++        behind = behind if recount is None else recount
++    return behind
++
++
++def branch_moved() -> bool:
++    """The shell script's branch_moved_under_checkout. HEAD moved with no reflog message, nothing unpushed, no merge,
++    revert or cherry-pick under way, and the staged diff is empty against the commit HEAD moved from. Such staged
++    content is not this session's to commit, so it is not asked about."""
++    head = git("rev-parse", "-q", "--verify", "HEAD")
++    if not head:
++        return False
++    ref = git("symbolic-ref", "-q", "HEAD") or "HEAD"
++    sha, _, subject = git("log", "-g", "-n", "1", "--format=%H %gs", ref, "--").partition(" ")
++    if sha != head or subject:
++        return False
++    if any(git("rev-parse", "-q", "--verify", name) for name in ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD")):
++        return False
++    if git("rev-list", "-n", "1", "HEAD", "--not", "--remotes", "--"):
++        return False
++    for line in git("log", "-g", "-n", "50", "--format=%H %gs", "HEAD", "--").splitlines():
++        sha, _, subject = line.partition(" ")
++        if subject:            # the first entry with a reflog message decides, as the shell's `read` loop does
++            return ok("merge-base", "--is-ancestor", sha, head) and ok("diff", "--no-ext-diff", "--cached", "--quiet", sha)
++    return False
++
++
++def unverified(upstream: str) -> list[str]:
++    """Commits not yet on the remote that GitHub will show as Unverified: no signature, or not noreply@anthropic.com."""
++    found = []
++    for line in git("log", "--format=%H %ce", "HEAD", "--not", "--remotes", upstream, "--").splitlines():
++        sha, _, email = line.partition(" ")
++        header = git("cat-file", "commit", sha).split("\n\n", 1)[0].splitlines()
++        signed = any(SIGNED.match(row) for row in header)
++        if email != NOREPLY or not signed:
++            found.append(f"{sha[:7]} {email}")
++    return found
++
++
++def unverified_message(branch: str, found: list[str], upstream: str, local: int) -> str:
++    oldest = (git("rev-list", "HEAD", "--not", "--remotes", upstream, "--").splitlines() or [""])[-1]
++    if oldest and ok("rev-parse", "-q", "--verify", oldest + "^"):
++        onto = oldest + "^"
++        ranged = count(f"{onto}..HEAD")
++    else:
++        onto = "--root"
++        ranged = count("HEAD")
++    if ranged == local:
++        fix = (UNVERIFIED_FIX + f"'{RESET}' for the tip commit, or 'git rebase --exec \"{RESET}\" {onto}' "
++               "for earlier commits, then push.")
++    else:
++        fix = (UNVERIFIED_FIX + f"'{RESET}' for each listed commit (local history is non-linear, so a range rebase "
++               "would rewrite published commits), then push.")
++    head = (f"There are commit(s) on branch '{branch}' that GitHub will show as Unverified (missing signature, "
++            "or committer email is not noreply@anthropic.com):")
++    return "\n".join([head, *found, fix])
++
++
++def git_ask() -> str | None:
++    """The messages of ~/.claude/stop-hook-git-check.sh, in its order, for the state now. None where it is silent."""
++    if not git("remote"):
++        return None
++    if ok("rev-parse", "-q", "--verify", "HEAD") and not (ROOT / git("rev-parse", "--git-path", "index")).exists():
++        return None
++    if not ok("diff", "--no-ext-diff", "--quiet") or (
++            not ok("diff", "--no-ext-diff", "--cached", "--quiet") and not branch_moved()):
++        return UNCOMMITTED
++    if git("ls-files", "--others", "--exclude-standard"):
++        return UNTRACKED
++    branch = git("branch", "--show-current")
++    if not branch:
++        return None
++    upstream = upstream_of(branch)
++    if git("config", "--type=bool", "commit.gpgsign") == "true" and ok("rev-parse", "-q", "--verify", f"origin/{branch}"):
++        local = count("HEAD", "--not", "--remotes", upstream)
++        if local:
++            found = unverified(upstream)
++            if found:
++                return unverified_message(branch, found, upstream, local)
++    behind = unpushed_commits(branch)
++    if behind:
++        if upstream != "origin/HEAD":
++            return f"There are {behind} unpushed commit(s) on branch '{branch}'. Please push these changes to the remote repository."
++        return (f"Branch '{branch}' has {behind} unpushed commit(s) and no remote branch. "
++                "Please push these changes to the remote repository.")
++    return None
++
++
++def last_asks() -> dict:
++    folder = git_folder()
++    try:
++        data = json.loads((folder / ASKS).read_text(encoding="utf-8")) if folder else {}
++    except (OSError, ValueError):
++        data = {}
++    return data if isinstance(data, dict) else {}
++
++
++def remember_ask(session: str, state: str) -> None:
++    folder = git_folder()
++    if not folder:
++        return
++    asks = last_asks()
++    asks[session] = state
++    try:
++        (folder / ASKS).write_text(json.dumps(asks), encoding="utf-8")
++    except OSError:
++        pass
++
++
+ def stop(event: dict) -> int:
+-    if not (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
++    head = git("rev-parse", "HEAD")
++    porcelain = git("status", "--porcelain")
++    behind = unpushed_commits(git("branch", "--show-current"))
++    if not (porcelain or behind):
+         return 0
++    if settling():
++        ledger("settling: a git command that writes to this checkout is running, so this Stop was silent. "
++               "The state is not recorded; the next Stop judges it again.")
++        return 0
++    message = git_ask()
++    if message:
++        state = hashlib.sha256(f"{head}\n{porcelain}\n{behind}".encode("utf-8")).hexdigest()
++        session = str(event.get("session_id") or "?")
++        if last_asks().get(session) == state:
++            ledger("unchanged since the last ask, so not sent again: " + message.splitlines()[0][:160])
++            return 0
++        remember_ask(session, state)
++        ledger("asked about git state: " + message.splitlines()[0][:180])
++        print(message, file=sys.stderr)
++        return 2
+     for command in commands():
+-        ok, tail = run(command)
+-        if ok:
++        passed, tail = run(command)
++        if passed:
+             continue
+-        count = sent_back(event)
++        times = sent_back(event)
+         try:            # the session is told below; Max is not, so rebuild.notice shows him this line before his next message
+             with open((git_folder() or Path(os.devnull)) / "notice-ledger.jsonl", "a", encoding="utf-8") as handle:
+                 handle.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "by": "gate.base", "what":
+                                          f"a check failed: `{command}`: " + (tail.splitlines() or [""])[-1][:200]}) + "\n")
+         except OSError:
+             pass
+-        if count > LIMIT:
++        if times > LIMIT:
+             print(json.dumps({"continue": False, "stopReason":
+                   f"GATE FAILED: `{command}` still fails after the session was sent back {LIMIT} times. "
+                   f"This work is not finished.\n{tail}"}))
+             return 0
+-        print(f"CHECK FAILED: `{command}` (sent back {count} of {LIMIT}). Fix what it names before finishing. "
++        print(f"CHECK FAILED: `{command}` (sent back {times} of {LIMIT}). Fix what it names before finishing. "
+               f"After {LIMIT} the response is shut down and {OWNER} is shown the failure. If it needs a decision "
+               f"that is {OWNER}'s, ask them and say so in your final message; do not work around it.\n{tail}",
+               file=sys.stderr)
+@@ -127,9 +345,90 @@ def stop(event: dict) -> int:
+     return 0
+ 
+ 
++def selftest() -> int:
++    """Four cases on a throwaway repo with a bare remote. A clean tree is silent. A new dirty state is sent back once.
++    The same state again is silent and noticed. A git commit running in the repo is silent and noticed (where there
++    is no /proc that step is skipped, and the case only says so)."""
++    import tempfile
++    global ROOT
++    for name in GIT_LENDS:        # under a git hook git lends this commit's index: the throwaway repo must not use it
++        os.environ.pop(name, None)
++    failed: list[str] = []
++
++    def case(label: str, passed: bool, detail: str = "") -> None:
++        print(("ok      " if passed else "FAILED  ") + label + ("" if passed else f": {detail}"))
++        if not passed:
++            failed.append(label)
++
++    def stop_once(event: dict) -> tuple[int, str, str]:
++        out, err = io.StringIO(), io.StringIO()
++        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
++            code = stop(event)
++        return code, out.getvalue(), err.getvalue()
++
++    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
++        base = Path(tmp)
++        remote, repo, nohooks = base / "remote.git", base / "repo", base / "nohooks"
++        nohooks.mkdir()
++
++        def git_run(*args: str, cwd: Path = repo) -> None:
++            subprocess.run(["git", "-c", f"core.hooksPath={nohooks}", *args], cwd=cwd, capture_output=True, check=True)
++
++        git_run("init", "-q", "--bare", str(remote), cwd=base)
++        git_run("init", "-q", str(repo), cwd=base)
++        for setting in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")):
++            git_run("config", *setting)
++        (repo / "a.txt").write_text("one\n", encoding="utf-8")
++        git_run("add", "a.txt")
++        git_run("commit", "-qm", "first")
++        git_run("branch", "-M", "main")
++        git_run("remote", "add", "origin", str(remote))
++        git_run("push", "-q", "-u", "origin", "main")
++        ROOT = repo.resolve()
++        event = {"session_id": "selftest", "stop_hook_active": False}
++
++        def ledger_text() -> str:
++            path = git_folder() / "notice-ledger.jsonl"
++            return path.read_text(encoding="utf-8") if path.is_file() else ""
++
++        code, out, err = stop_once(event)
++        case("a clean tree is silent", code == 0 and not out and not err, f"exit {code}, stderr {err[:120]!r}")
++
++        (repo / "a.txt").write_text("two\n", encoding="utf-8")
++        code, out, err = stop_once(event)
++        case("a new dirty state is sent back once", code == 2 and UNCOMMITTED in err, f"exit {code}, stderr {err[:120]!r}")
++
++        before = ledger_text()
++        code, out, err = stop_once(event)
++        case("the same state again is silent and noticed",
++             code == 0 and not err and "unchanged since the last ask" in ledger_text()[len(before):], f"exit {code}")
++
++        if PROC.is_dir():
++            (repo / "a.txt").write_text("three\n", encoding="utf-8")
++            slow = base / "slowhooks"
++            slow.mkdir()
++            (slow / "pre-commit").write_text("#!/bin/sh\nsleep 3\n", encoding="utf-8", newline="\n")
++            (slow / "pre-commit").chmod(0o755)
++            commit = subprocess.Popen(["git", "-c", f"core.hooksPath={slow}", "commit", "-qam", "slow"], cwd=repo,
++                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++            time.sleep(1.0)
++            before = ledger_text()
++            code, out, err = stop_once(event)
++            commit.wait(timeout=60)
++            case("a git commit running in the repo is silent and noticed",
++                 code == 0 and not err and "settling" in ledger_text()[len(before):], f"exit {code}, stderr {err[:120]!r}")
++        else:
++            case("no /proc here, so the commit-running case is skipped", True)
++
++    print("GATE SELFTEST PASS" if not failed else f"GATE SELFTEST FAILED: {', '.join(failed)}")
++    return 0 if not failed else 1
++
++
+ def main() -> int:
+     global ROOT
+     sys.stdout.reconfigure(encoding="utf-8")
++    if "--selftest" in sys.argv:
++        return selftest()
+     if "--list" in sys.argv:
+         print("\n".join(commands()) or "(no checks)")
+         return 0

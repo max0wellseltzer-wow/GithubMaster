@@ -1,5 +1,5 @@
-"""A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset
-or limit pass.
+"""A whole read of a big file (over 400 lines) is answered with its outline and line ranges, and one over 200 KB with
+no outline is refused; reads with an offset or limit pass.
 
     python <GithubMaster>/loadout/kits/find/reads/reads.outline/install.py <repo>
 
@@ -21,7 +21,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/read_outline.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "read_outline.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "read_outline.py", dest)
@@ -29,5 +29,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("reads.outline installed")

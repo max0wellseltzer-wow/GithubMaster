@@ -35,7 +35,11 @@ def py(code: str) -> str:
 
 
 def git(*args, cwd):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True,
+    # 2026-12-04: shut out the machine's signer and line-ending choices; hooks by --no-verify, templates by --template=
+    extra = ["--template="] if args[0] == "init" else ["--no-verify"] if args[0] == "commit" else []
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                    "-c", "tag.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+                    args[0], *extra, *args[1:]], cwd=cwd, check=True,
                    capture_output=True)
 
 

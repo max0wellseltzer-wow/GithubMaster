@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: lint-finds-faults
+runnable: yes
+expected_outcome: |
+  The run runs idea_card.py lint on cards/wave-02.md. It reports a FAULT for card 002 memory.x (asks is empty) and a FAULT
+  for the repeated id 002 (memory.y). It reports a WARN for memory.x's dies-if line, which names a feeling. The result is
+  not ready, with 2 faults. No card is changed.
+context:
+  scaffold_script: place-files.sh

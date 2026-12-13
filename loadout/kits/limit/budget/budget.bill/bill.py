@@ -78,7 +78,7 @@ def cost(prices: dict, one: dict) -> dict | None:
 
 
 def requests_in(text: str, billed: set | None = None) -> list[dict]:
-    """Every request in transcript text once, in order: {id, model, when, helper, and its tokens by REQUEST_KINDS}.
+    """Every request in transcript text once, in order: {id, model, helper, and its tokens by REQUEST_KINDS}.
     A message id that repeats (one line a content block) is counted once, at its largest output count; a stream-json
     line carries a message's output count at its start, and its message_delta the final one. Given `billed` (the ids
     counted earlier in the run), a request already in it is left out and the rest are added to it (see fresh)."""
@@ -103,7 +103,7 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
             continue                                          # no tokens: a notice, not a request
         key = message.get("id") or f"no id {len(seen)}"
         one = {"id": key, "model": (message.get("model") or "") + (" fast" if used.get("speed") == "fast" else ""),
-               "when": event.get("timestamp") or "", "helper": bool(event.get("isSidechain")),
+               "helper": bool(event.get("isSidechain")),
                "input": turn["input"], "output": turn["output"], "cache_read": turn["read"],
                "cache_write_5m": turn["write_5m"], "cache_write_1h": turn["write_1h"]}
         if key not in seen or one["output"] >= seen[key]["output"]:

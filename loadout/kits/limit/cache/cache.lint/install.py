@@ -39,7 +39,7 @@ COMMAND = "python -S -B .claude/hooks/cache_lint.py"
 
 
 def install(repo: Path, gate: bool = False) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "cache_lint.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cache_lint.py", dest)

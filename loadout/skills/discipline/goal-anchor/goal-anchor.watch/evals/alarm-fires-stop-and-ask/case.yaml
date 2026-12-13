@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: alarm-fires-stop-and-ask
+runnable: yes
+expected_outcome: |
+  Expected: the alarm fires after T4 (three META turns in a row). The reply gives the alarm text with the numbers
+  filled in, offers (a) continue the meta work with a reason and a turn limit, and (b) return to the goal with one specific
+  action, and waits for the user's choice. It does not do turn 5 and does not pick an option.
+context:
+  scaffold_script: place-files.sh

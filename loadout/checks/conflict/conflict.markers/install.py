@@ -18,9 +18,9 @@ def install(repo: Path) -> None:
     repo = Path(repo).resolve()
     settings_merge.place(HERE, repo, "conflict_markers.py")
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")
-    settings_merge.check(repo, ["python -S -B .claude/hooks/conflict_markers.py"], "conflict.markers")
+    settings_merge.piece(HERE.parents[1] / "gate" / "gate.base" / "install.py").install(repo, ["python -S -B .claude/hooks/conflict_markers.py"], by="conflict.markers")
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("conflict.markers installed")

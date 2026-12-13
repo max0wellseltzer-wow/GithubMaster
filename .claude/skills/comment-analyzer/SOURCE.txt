@@ -1,0 +1,1 @@
+source: https://github.com/anthropics/claude-plugins-official/tree/main/plugins/pr-review-toolkit/agents/comment-analyzer.md (Apache-2.0, Anthropic). Ported from a subagent to a skill: frontmatter rewritten, body unchanged. installed 2026-12-06

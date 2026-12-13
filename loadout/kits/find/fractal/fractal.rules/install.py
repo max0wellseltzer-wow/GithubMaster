@@ -14,11 +14,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # loadout/, at any depth
+import settings_merge  # noqa: E402
 sys.path.insert(0, str(HERE))
 sys.path.insert(1, str(HERE.parent / "fractal.base"))
 
 
 def install(repo: Path) -> None:
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.\nusage:\n"
+                         + "\n".join(line for line in (__doc__ or "").splitlines() if line.startswith("    python ")))
     repo = Path(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
@@ -34,5 +39,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("fractal.rules installed")

@@ -16,9 +16,9 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "bigwrite_cap.py", {"PreToolUse": "Write"})
+    settings_merge.kit(HERE, repo, "bigwrite_cap.py", {"PreToolUse": "Write|Edit|MultiEdit"})
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("bigwrite.cap installed")

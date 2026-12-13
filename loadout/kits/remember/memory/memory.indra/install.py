@@ -22,6 +22,7 @@ TESTS.md had one line that kept an old value with no `until` ([next]); it was pu
 the bench.
 Safe to run again.
 """
+from __future__ import annotations
 
 import json
 import shutil
@@ -40,7 +41,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/indra_check.py" load "$C
 
 
 def install(repo: Path, files: list[str] | None = None, load: str = "") -> list[str]:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     missing = [name for name in (files or []) + ([load] if load else []) if not (repo / name).is_file()]
     if missing:
         raise SystemExit(f"REFUSED: not a file in {repo}: {', '.join(missing)}. Nothing was written.")
@@ -132,6 +133,21 @@ def selftest() -> int:
     bad += ["an install without --load wired a SessionStart hook"] * ("SessionStart" in json.loads(
         (plain / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {}))
 
+    got = install(plain, ["memory.md"])
+    bad += [f"install did not return the check lines it added: {got!r}"] * (got != [] and not any("memory.md" in c for c in got))
+    fresh = Path(tempfile.mkdtemp())
+    (fresh / "memory.md").write_text(GOOD, encoding="utf-8")
+    bad += ["install returned no added check line for a new file"] * (not install(fresh, ["memory.md"]))
+    said = run(str(wrong))
+    bad += [f"`check` did not name the file and the fault: {said.stdout!r}"] * ("wrong.md: " not in said.stdout or "date" not in said.stdout)
+    gone = run("load", str(repo / "gone.md"))
+    bad += ["`load` of a missing file did not say REFUSED with exit 2"] * (gone.returncode != 2 or "REFUSED" not in gone.stdout)
+    gone = run("page", str(repo / "gone.md"), "x")
+    bad += ["`page` of a missing file did not say REFUSED with exit 2"] * (gone.returncode != 2 or "REFUSED" not in gone.stdout)
+    lone = run("page", str(memory))
+    bad += ["`page` with no id was not checked as a file list"] * (lone.returncode != 1 and lone.returncode != 0 or "Traceback" in lone.stderr)
+    lone = run("load")
+    bad += ["`load` with no file was not checked as a file name"] * (lone.returncode != 1 or "no such file" not in lone.stdout)
     (repo / "memory.md").write_text(GOOD, encoding="utf-8")
     install(repo, ["memory.md"])
     install(repo, ["memory.md"])

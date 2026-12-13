@@ -11,6 +11,7 @@ lift it. Silent while no scope is set. Not seen: files written by a shell comman
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -62,8 +63,18 @@ def selftest() -> int:
     bad += ["lookalike passed"] * (edit("src/app2/x.py") is None)
     bad += ["other session scoped"] * (edit("README.md", "s2") is not None)
     bad += ["refusal lacks scope"] * ("src/app" not in str(edit("a.py")) or "scope: off" not in str(edit("a.py")))
+    rel = lambda name: reply({"cwd": str(top), "session_id": "s1", "hook_event_name": "PreToolUse", "tool_input": {"file_path": name}})  # noqa: E731
+    bad += ["a relative path inside the scope refused, or outside passed"] * (rel("src/app/y.py") is not None or rel("README.md") is None)
     bad += ["off not confirmed"] * ("lifted" not in str(say("scope: off")))
     bad += ["spoke after off"] * (edit("README.md") is not None)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "scope_path.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "scope_path.py").is_file())
     return kit.report("SCOPE.PATH", bad)
 
 

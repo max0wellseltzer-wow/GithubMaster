@@ -143,6 +143,17 @@ def selftest() -> int:
     bad += ["files and --text together were accepted"] * (run(str(tool), "--text", "x").returncode != 2)
     bad += ["a file that is not there was accepted"] * (run(str(repo / "none.md")).returncode != 2)
     bad += ["a misspelled option was accepted"] * (run("--txet", "x").returncode != 2)
+    one = counter.count("single", "model-a", cache, lambda t, m: 1)             # a count of 1 is a count; of 0 is none
+    bad += [f"a count of 1 was refused or not kept: {one}"] * (one != (1, False) or counter.count("single", "model-a", cache, stand_in) != (1, True))
+    try:
+        counter.count("nothing", "model-a", cache, lambda t, m: 0)
+        bad.append("a count of 0 was taken")
+    except counter.NotCounted:
+        pass
+    with cache.open("a", encoding="utf-8") as handle:                            # a kept 0 is no count: ask again
+        handle.write(json.dumps({"sha": counter.hashlib.sha256(json.dumps(["model-a", "zeroed"]).encode("utf-8")).hexdigest(),
+                                 "model": "model-a", "tokens": 0, "chars": 6}) + "\n")
+    bad += ["a kept count of 0 was served"] * (counter.count("zeroed", "model-a", cache, lambda t, m: 4) != (4, False))
 
     for item in bad:
         print("  " + item)

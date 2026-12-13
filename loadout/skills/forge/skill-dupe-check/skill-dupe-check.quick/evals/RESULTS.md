@@ -47,3 +47,5 @@ No iteration 2 for this skill.
 - Grading was done by hand against each grader, with evidence in grading.json. It was not an independent grader.
 - The library (librarian find.py) is missing on this machine, so every run wrote `library: not searched`.
   The graders expect that line.
+
+Fixture note: after the runs, src/app.py got a module docstring so the docstring check passes. No grader reads it.

@@ -1,0 +1,3 @@
+# command: ghm chain off friday {ws}
+friday is no longer run at every session start in {ws}
+[exit 0]

@@ -54,7 +54,7 @@ SHOWN = 40                         # names listed before the rest are counted
 
 
 def git(repo: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+    done = subprocess.run(["git", "-C", str(repo), "-c", "color.ui=false", *args], capture_output=True)   # color.ui=always would paint file names (2026-12-04)
     return done.stdout.decode("utf-8", "replace").rstrip("\n")
 
 
@@ -241,14 +241,16 @@ def selftest() -> int:
     import tempfile
     body = "".join(f"    step_{i} = value + {i}\n" for i in range(14))
     twin = lambda name, arg: f"def {name}({arg}):\n" + body.replace("value", arg) + f"    return {arg}\n"     # noqa: E731
-    me = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    # The fixtures answer to no machine config (2026-12-04): no signing, no global hooks (hooksPath is set once tmp exists), no template.
+    me = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+          "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
 
     def make(root: Path, files: dict) -> Path:
         for rel, content in files.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_bytes(content.encode())
-        for args in (["init", "-q", "-b", "main"], ["config", "core.autocrlf", "false"], ["add", "."], [*me, "commit", "-qm", "x"]):
-            subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+        for args in (["init", "-q", "--template=", "-b", "main"], ["config", "core.autocrlf", "false"], ["add", "."], ["commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", str(root), *me, *args], capture_output=True)
         return root
 
     def state(repo: Path) -> tuple:
@@ -260,6 +262,7 @@ def selftest() -> int:
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp = Path(tmp).resolve()
+        me += ["-c", f"core.hooksPath={tmp / 'nohooks'}"]
         ignore = "data/raw/\n" + MARK + "graphify.base\ngraphify-out/\n"
         keep = make(tmp / "alpha", {
             "same.txt": "one\n", "README.md": "first\n", "eol.txt": "a\nb\n", ".gitignore": ignore,
@@ -276,10 +279,10 @@ def selftest() -> int:
         for rel in ("data/raw/prices.csv", "graphify-out/graph.json"):
             (other / rel).parent.mkdir(parents=True, exist_ok=True)
             (other / rel).write_text("x", encoding="utf-8")
-        subprocess.run(["git", "init", "-q", "--bare", str(tmp / "far.git")], capture_output=True)
+        subprocess.run(["git", "init", "-q", "--template=", "--bare", str(tmp / "far.git")], capture_output=True)
         for args in (["remote", "add", "origin", str(tmp / "far.git")], ["push", "-q", "-u", "origin", "main"],
-                     [*me, "commit", "-q", "--allow-empty", "-m", "y"]):
-            subprocess.run(["git", "-C", str(other), *args], capture_output=True)
+                     ["commit", "-q", "--allow-empty", "-m", "y"]):
+            subprocess.run(["git", "-C", str(other), *me, *args], capture_output=True)
         before = (state(keep), state(other))
         code, report = run(keep, other)
         found = sort(keep, other)
@@ -318,10 +321,10 @@ def selftest() -> int:
         subprocess.run(["git", "-C", str(other), *me, "stash", "-u", "-q"], capture_output=True)
         cases.append(("a stash", first(other), ["stash"]))
         for args in (["branch", "side"], ["worktree", "add", "-q", str(tmp / "wt"), "side"]):
-            subprocess.run(["git", "-C", str(keep), *args], capture_output=True)
+            subprocess.run(["git", "-C", str(keep), *me, *args], capture_output=True)
         subprocess.run(["git", "-C", str(tmp / "wt"), *me, "commit", "-q", "--allow-empty", "-m", "z"], capture_output=True)
         cases.append(("another branch with its own commit, and a second worktree", first(keep), ["branch", "worktree"]))
-        subprocess.run(["git", "-C", str(keep), "worktree", "remove", "--force", str(tmp / "wt")], capture_output=True)
+        subprocess.run(["git", "-C", str(keep), *me, "worktree", "remove", "--force", str(tmp / "wt")], capture_output=True)
         problems = [f"{label}: wanted {want!r}, got {got!r}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)
