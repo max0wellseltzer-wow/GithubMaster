@@ -204,6 +204,9 @@ def _child(request: dict) -> None:
         if not os.path.abspath(script).startswith(os.path.dirname(HERE) + os.sep):
             sys.modules.pop("settings_merge", None)     # another tree's script imports its own copy, not this one
         import runpy
+        read = getattr(runpy, "_get_code_from_file", None)
+        if request.get("code") is not None and read is not None:     # compiled in the server, from these same bytes
+            runpy._get_code_from_file = lambda fname: request["code"] if fname == script else read(fname)
         runpy.run_path(script, run_name="__main__")
     except SystemExit as stop:
         if stop.code is None:
@@ -231,6 +234,28 @@ def _child(request: dict) -> None:
 
 
 BASE_PATH: list = []
+CODES: dict = {}           # each script's path: (its bytes, their code), so a script run again is not compiled again
+
+
+def compiled(request: dict):
+    """The code runpy would compile for the request's script, from a compile kept in the server while the file's
+    bytes are the same (ghmGHM.py takes ~20 ms to compile, and the surface runs it 31 times); None: let runpy read it."""
+    path = os.path.join(request["cwd"], request["script"])          # where the child, in its cwd, opens it
+    try:
+        with open(path, "rb") as handle:
+            source = handle.read()
+    except OSError:
+        return None
+    held = CODES.get(path)
+    if held is None or held[0] != source:
+        import importlib.util
+        if source.startswith(importlib.util.MAGIC_NUMBER):
+            return None                 # a compiled file under a .py name: runpy reads it as such
+        try:            # dont_inherit: not this file's own `from __future__` flags, as runpy's compile has none
+            held = CODES[path] = (source, compile(source, request["script"], "exec", dont_inherit=True))
+        except (SyntaxError, ValueError):
+            return None                 # runpy raises it in the child, where the caller sees it
+    return held[1]
 
 
 def serve(sock_fd: int) -> int:
@@ -258,6 +283,7 @@ def serve(sock_fd: int) -> int:
         line, pending = pending.split(b"\n", 1)
         request = json.loads(line)
         request["fds"], held = held, []
+        request["code"] = compiled(request)
         pid = os.fork()
         if pid == 0:
             sock.close()
@@ -339,6 +365,11 @@ def selftest() -> int:
             bad += ["a later run failed after a timeout"] * (runner([sys.executable, "-B", script, "exit3"], cwd=folder) != 3)
             bad += ["a changed environment was run warm"] * bool(usable([sys.executable, "-B", script], dict(env, X="1"), runner.server_env))
             bad += ["a -c command was taken"] * bool(usable([sys.executable, "-c", "pass"], env, None))
+            with open(script, "w", encoding="utf-8") as handle:      # edited: run anew, not from the kept compile;
+                handle.write("def f(x: undefined_name): pass\nprint('edited')\n")   # and no `from __future__` of ours
+            warm = runner.run([sys.executable, "-B", script], cwd=folder, capture=True)
+            bad += [f"an edited script ran as before, or with our __future__: {warm.stdout!r} {warm.stderr[-80:]!r}"] * (
+                warm.returncode != 1 or "NameError" not in warm.stderr)
     for item in bad:
         print("  " + item)
     print("WARMRUN FAILED" if bad else "WARMRUN OK (exit codes, output, captured output, cwd, stdin, timeout and fallbacks as plain python)")
