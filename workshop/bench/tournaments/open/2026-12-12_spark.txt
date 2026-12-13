@@ -9,7 +9,7 @@ series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/hard-clou
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-13T06:46Z
+status at 2026-12-13T06:52Z
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-12T12:00):
   spark-long: 1/5 runs; checks 9/10; cost $0.81
   frugal: 0/5 runs; checks -; cost -
