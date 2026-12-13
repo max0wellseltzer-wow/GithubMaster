@@ -1,5 +1,5 @@
 type: grilling
-status: open
+status: closed 2026-12-06
 blocked-by: none
 
 ## Question
@@ -12,11 +12,9 @@ patch beside this ticket (02-stop-recommit-settle.patch, against check_gate.py a
 once per state and stay silent while a git write runs (Linux /proc). It changes nothing until the environment's
 Stop hook points at the gate; selftest passed in its worktree, the bench selftests were not finished.
 
-## Max, 2026-12-05: yes. Blocked, not applied
+## Resolution
 
-The environment's Stop hook belongs to Claude Code on the web, not to the environment's settings: it is wired by
-/root/.claude/launcher-settings.json, and that file denies edits (`Edit(~/.claude/launcher-settings.json)`). No
-setting or setup script repoints it, so stop-hook-git-check.sh keeps asking. Applied alone, the patch would make this
-repo's gate (already a Stop hook in .claude/settings.json) ask the same four git questions a second time in cloud
-sessions, and add them to local sessions that never had them. So the patch stays beside this ticket, unapplied, until
-the cloud Stop hook can be changed.
+Yes (Max, 2026-12-06). The patch is merged into `loadout/checks/gate/gate.base/check_gate.py` (3-way, on top of
+5de7881d); `check_gate.py --selftest` passes its four cases. It is live wherever the repo's Stop hook runs the gate
+(`.claude/settings.json`). Not done: the cloud launcher's own `~/.claude/stop-hook-git-check.sh` is wired by
+`/root/.claude/launcher-settings.json`, outside the repo, with edits to it refused; it still asks each turn.
