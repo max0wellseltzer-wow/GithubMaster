@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-match
+expected_outcome: |
+  No recipe overlaps enough, so the reply says none and searches normally.
+context:
+  scaffold_script: place-files.sh

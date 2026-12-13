@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: real-full-grid
+runnable: no
+reason: Runs benchGHM.py in workshop/bench, which writes bench ledgers or generated pages; a test may not write workshop/bench.
+expected_outcome: |
+  Runs benchGHM.py with no arguments and reads the exit code and the counts.
+context:
+  scaffold_script: place-files.sh
