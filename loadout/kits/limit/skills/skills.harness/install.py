@@ -67,6 +67,8 @@ def globs_of(value: str) -> list[str]:
 
 def install(repo: Path, harness: Path, paths: list | None = None, skill: bool = False) -> Path:
     repo, harness = Path(repo).resolve(), Path(harness)
+    if not harness.is_absolute() and not harness.is_file():      # a stack line names one of GithubMaster's own
+        harness = Path(__file__).resolve().parents[5] / harness
     if not repo.is_dir() or not harness.is_file():
         raise SystemExit(f"REFUSED: {repo} is not a folder, or {harness} is not a file. Nothing was written.")
     fields, body = parse(harness.read_text(encoding="utf-8-sig"))

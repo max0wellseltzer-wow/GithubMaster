@@ -26,6 +26,9 @@ Node 22 or later and Rust (stable, 1.92 or later) are needed everywhere. Run eve
 
 To build one format only, add `-- --bundles <name>`, for example `npm run build -- --bundles deb`.
 To run it while developing, use `npm run dev`. To check the Rust code alone, run `cargo check` in `src-tauri`.
+To run the Rust unit tests, run `cargo test` in `src-tauri` (Linux needs the same libraries as the build). They test
+the settings file, secret names, the CLI bridge (against a stand-in `ghm` script, macOS and Linux only), the status and
+usage JSON, and the tray's tooltip and colour; nothing that needs a window, the tray or the keychain.
 
 Building on Windows and macOS is not tested from this repository yet; the Linux build was tested (see Verified below).
 
@@ -88,6 +91,7 @@ Ubuntu 24.04, Node 22, Rust 1.97:
 
 - `npm install`, then `npx tauri icon app-icon.png -o src-tauri/icons`.
 - `cargo check` and `cargo clippy` in `src-tauri`: no errors, no warnings.
+- `cargo test` in `src-tauri`: 30 unit tests pass; `cargo clippy --all-targets`: no warnings (2026-12-12).
 - `npx tauri build --bundles deb`: builds `GithubMaster_0.1.0_amd64.deb`.
 - The debug app started under a virtual display: the window showed the Workspaces page from a stand-in `ghm` on PATH,
   and the stand-in's answers appeared in the cards.
