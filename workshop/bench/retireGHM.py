@@ -102,7 +102,7 @@ def retire_report(rows: list, repo: Path, current=None, called: dict | None = No
            f"{len(whole)} whole-preset rows ({sum(r['verdict'] == 'COSTS' for r in whole)} COSTS)."]
     if called is not None:
         out[0] += f" Pieces with a COSTS row: {len({r['piece'] for r in cost})}, " \
-                  f"{len({(r['piece'], r['preset']) for r in cost if called.get((r['piece'], r['preset'])) == 'COSTS'})} called COSTS by odds()."
+                  f"{len({r['piece'] for r in cost if called.get((r['piece'], r['preset'])) == 'COSTS'})} called COSTS by odds()."
     for piece in sorted({r["piece"] for r in cost}):
         mine = [r for r in parts if r["piece"] == piece]
         tally = {v: sum(r["verdict"] == v for r in mine) for v in sorted({r["verdict"] for r in mine})}
