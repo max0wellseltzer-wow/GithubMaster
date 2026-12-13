@@ -25,7 +25,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
     ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
     ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
-    ghm spell '<a-b-c = word>'       word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
+    ghm spell '<a-b-c = word>' --meaning "<line>"   word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
     ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
@@ -382,10 +382,50 @@ def backup(repo: Path, paths: list[Path], why: str) -> Path | None:
     return target
 
 
-def update(argv: list) -> int:
-    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again."""
+UPDATE_TRIES = 60          # 2-second tries the hand-off makes while the old ghm is still closing
+
+
+def hand_off(command: list, argv: list, launch=None) -> Path:
+    """Windows: a running program cannot be replaced (os error 32), and `ghm update` is ghm.exe and the python of
+    the package uv installed, both running while uv tries to replace them (Max's PC, 2026-12-10). So the update is
+    written as a script that runs after this ghm has closed, in a window of its own: the package command, tried
+    again every 2 seconds until the old files are free, then `ghm setup` and `ghm update --after-package`, which
+    applies the tracked workspaces with the new version. Returns the script."""
+    ghm = shutil.which("ghm") or "ghm"
+    line = lambda words: subprocess.list2cmdline([str(w) for w in words]).replace("%", "%%")     # noqa: E731
+    after = [ghm, "update", "--after-package", *[w for w in argv if w == "--no-apply"]]
+    script = DATA / "update.cmd"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("\r\n".join([
+        "@echo off",
+        "title GithubMaster update",
+        "echo GithubMaster update: waiting for the old ghm to close, then updating the package.",
+        "set tries=0",
+        ":again",
+        "timeout /t 2 /nobreak >nul",
+        line(command) + " && goto updated",
+        "set /a tries+=1",
+        f"if %tries% lss {UPDATE_TRIES} goto again",
+        f"echo STOPPED: the package could not be updated after {UPDATE_TRIES} tries. Close every ghm window and run: ghm update",
+        "pause",
+        "exit /b 1",
+        ":updated",
+        line([ghm, "setup", "--force", "--quiet"]) + " || (echo STOPPED: ghm setup could not put the new version in place. & pause & exit /b 1)",
+        line(after),
+        "pause",
+        ""]), encoding="utf-8", newline="")
+    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x10)
+    (launch or (lambda words: subprocess.Popen(words, creationflags=flags, close_fds=True)))(["cmd.exe", "/c", str(script)])
+    return script
+
+
+def update(argv: list, system: str | None = None, launch=None) -> int:
+    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again.
+    On Windows a package (not a clone) is updated by hand_off, after this ghm closes."""
     target = home()
-    if (target / ".git").exists():
+    if "--after-package" in argv:
+        pass                                                # the hand-off updated the package; apply with it
+    elif (target / ".git").exists():
         print(f"updating the clone at {target}")
         if subprocess.run(["git", "-C", str(target), "pull", "--ff-only"]).returncode:
             raise SystemExit("STOPPED: git could not update the clone (local changes, or another branch). Nothing else was run.")
@@ -395,6 +435,11 @@ def update(argv: list) -> int:
         source = (DATA / "source.txt").read_text(encoding="utf-8").strip() if (DATA / "source.txt").is_file() else ""
         command = ([uv, "tool", "install", "--force", "--reinstall", source] if source else [uv, "tool", "upgrade", "githubmaster"]) \
             if "githubmaster" in listed else [sys.executable, "-m", "pip", "install", "--upgrade", source or "githubmaster"]
+        if (system or os.name) == "nt":
+            script = hand_off(command, argv, launch)
+            print(f"updating the package after this ghm closes, in a new window ({script}): Windows cannot replace "
+                  "a program while it runs. That window then brings every tracked workspace up to date.")
+            return 0
         print("updating the package: " + " ".join(command))
         if subprocess.run(command).returncode:
             raise SystemExit("STOPPED: the package could not be updated. Nothing else was run.")
@@ -408,8 +453,9 @@ def update(argv: list) -> int:
         if not has_ghm(repo):
             print(f"skipped {repo}: no stack or preset recorded there")
             continue
-        saved = backup(repo, [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json"], "update")
-        print(f"\n{repo}" + (f"  (settings saved in {saved})" if saved else ""))
+        saved = backup(repo, [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json",
+                                *(repo / ".claude" / "hooks").glob("*.py")], "update")
+        print(f"\n{repo}" + (f"  (settings and hooks saved in {saved})" if saved else ""))
         bad += bool(run_tool("applyGHM.py", str(repo)))
     print("UPDATE OK" if not bad else f"UPDATE: {bad} workspace(s) stopped; each says why above")
     return 1 if bad else 0
@@ -623,6 +669,8 @@ def serve(argv: list) -> int:
         extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".webmanifest": "application/manifest+json",
                           ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css"}
 
+        timeout = 30                          # a client that stops sending frees its thread; a request line, headers or body
+
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(ui), **kwargs)
 
@@ -645,7 +693,7 @@ def serve(argv: list) -> int:
 
         def allowed(self, query: dict) -> bool:
             given_key = self.headers.get("X-GHM-Token") or (query.get("token") or [""])[0]
-            return secrets.compare_digest(given_key, key)
+            return secrets.compare_digest(given_key.encode("utf-8", "replace"), key.encode("utf-8"))   # bytes: a non-ASCII str raises
 
         def do_GET(self):
             url = urllib.parse.urlparse(self.path)
@@ -667,8 +715,11 @@ def serve(argv: list) -> int:
             if not self.allowed(urllib.parse.parse_qs(url.query)):
                 return self.answer(401, {"error": "the token is missing or wrong"})
             try:
-                words = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}").get("args", [])
-            except (ValueError, AttributeError):
+                size = int(self.headers.get("Content-Length") or 0)
+                if not 0 <= size <= 65536:          # a command line is short; a bigger or negative length is refused unread
+                    return self.answer(413, {"error": "the request body is too large"})
+                words = json.loads(self.rfile.read(size) or b"{}").get("args", [])
+            except (ValueError, AttributeError, OSError):
                 words = []
             if not isinstance(words, list) or not words or words[0] not in SERVED or not all(isinstance(w, str) for w in words):
                 return self.answer(400, {"error": f"the dashboard may run only: {', '.join(sorted(SERVED))}"})
@@ -709,6 +760,9 @@ def shell_integration(argv: list) -> int:
     ~/Applications: drop a folder on it, or put it in Finder's toolbar), Nautilus, Nemo and Dolphin (their per-user
     script folders). Each opens a terminal running `ghm init <that folder>`. remove takes every one of them out."""
     action = (argv or ["install"])[0]
+    if action not in ("install", "remove"):
+        print("REFUSED: ghm shell-integration [install|remove]")
+        return 2
     command = subprocess.list2cmdline(ghm_command()) if os.name == "nt" else shlex.join(ghm_command())
     label, done = "Make GHM workspace", []
     if os.name == "nt":
@@ -912,6 +966,52 @@ class AtATerminal(io.StringIO):
     read = readline
 
 
+def serve_problems(tmp: Path) -> list:
+    """ghm serve in a child, in a copy of this file that is its own home, on a free port: each case is the status it must get."""
+    import http.client
+    import socket as sock
+    fake = tmp / "serve-home"
+    (fake / "loadout").mkdir(parents=True)
+    (fake / "apps" / "ui").mkdir(parents=True)
+    shutil.copyfile(__file__, fake / "loadout" / "ghmGHM.py")
+    (fake / "apps" / "ui" / "index.html").write_text("page", encoding="utf-8")
+    (fake / "secret.txt").write_text("above the page", encoding="utf-8")
+    with sock.socket() as pick_port:
+        pick_port.bind(("127.0.0.1", 0))
+        port = pick_port.getsockname()[1]
+    child = subprocess.Popen([sys.executable, "-B", str(fake / "loadout" / "ghmGHM.py"), "serve", "--port", str(port)],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             env={**os.environ, "GHM_DATA": str(tmp / "serve-data"), "GHM_HOME": str(fake)})
+
+    def ask(method, path, body=b"", **headers):
+        link = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+        try:
+            link.request(method, path, body, {"Content-Length": str(len(body)), **headers})
+            return link.getresponse().status
+        except (OSError, http.client.HTTPException) as error:
+            return type(error).__name__
+        finally:
+            link.close()
+    try:
+        for _ in range(100):
+            if (tmp / "serve-data" / "token").is_file() and ask("GET", "/") == 200:
+                break
+            time.sleep(0.1)
+        key = {"X-GHM-Token": (tmp / "serve-data" / "token").read_text(encoding="utf-8").strip()}
+        cases = [("no token", ask("GET", "/api/chains"), 401), ("a non-ASCII token", ask("GET", "/api/chains?token=t%C3%B8"), 401),
+                 ("the token", ask("GET", "/api/x", **key), 400), ("a POST without the token", ask("POST", "/api/run", b"{}"), 401),
+                 ("a word outside SERVED", ask("POST", "/api/run", b'{"args":["init"]}', **key), 400),
+                 ("a body of 100 KB", ask("POST", "/api/run", b"x" * 10**5, **key), 413),
+                 ("a negative length", ask("POST", "/api/run", b"", **{**key, "Content-Length": "-5"}), 413),
+                 ("a path above the page", ask("GET", "/%2e%2e/secret.txt"), 404)]
+        return [f"serve: {what} answered {got}, not {want}" for what, got, want in cases if got != want]
+    except (OSError, ValueError) as error:
+        return [f"serve: the check could not run: {error}"]
+    finally:
+        child.terminate()
+        child.wait(timeout=10)
+
+
 def selftest() -> int:
     """In a throwaway data folder: a clone is its own home; the api answers; init with its flags puts a stack on a
     folder and tracks it; uninstall without --yes changes nothing; with --yes it takes out the stack's hooks and record,
@@ -978,6 +1078,29 @@ def selftest() -> int:
                 problems.append("uninstall saved no backup")
             if repo.resolve() in tracked():
                 problems.append("uninstall left the workspace tracked")
+            # Windows: a package update is handed to a script that runs after this ghm closes (os error 32)
+            packaged_home = Path(tmp) / "packaged" / "home"
+            (packaged_home / "loadout").mkdir(parents=True)
+            os.environ["GHM_HOME"] = str(packaged_home)
+            launched: list = []
+            with contextlib.redirect_stdout(io.StringIO()) as told:
+                code = update(["--no-apply"], system="nt", launch=launched.append)
+            script = DATA / "update.cmd"
+            text = script.read_bytes().decode("utf-8") if script.is_file() else ""       # bytes: the line ends as written
+            if code != 0 or launched != [["cmd.exe", "/c", str(script)]]:
+                problems.append(f"update on Windows did not hand off to a new window ({code}, {launched})")
+            if not all(part in text for part in ("goto again", "setup --force --quiet", "update --after-package --no-apply",
+                                                  "\r\n")) or "githubmaster" not in text:
+                problems.append("the hand-off script lacks the retry, the setup, the apply or CRLF lines")
+            if "new window" not in told.getvalue():
+                problems.append("update on Windows did not say where the update goes on")
+            launched.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = update(["--after-package", "--no-apply"], system="nt", launch=launched.append)
+            if code != 0 or launched:
+                problems.append("update --after-package updated the package again, or handed off again")
+            os.environ.pop("GHM_HOME", None)
+            problems.extend(serve_problems(Path(tmp)))
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)

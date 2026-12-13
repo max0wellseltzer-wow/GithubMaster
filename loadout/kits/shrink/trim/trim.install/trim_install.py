@@ -15,6 +15,7 @@ nearest: trim.quiet (the repo's own checks and tests); delta: installers, which 
 trim.pointer cuts any long output to its head and tail; this one keeps the lines that matter wherever they are.
 Standard library only; no state.
 """
+from __future__ import annotations
 
 import json
 import re

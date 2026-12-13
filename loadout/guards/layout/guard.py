@@ -70,18 +70,23 @@ EDITING = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 # programs look for there, so a session cannot leave anything else lying at the top.
 # "seed" says where any file may be (its Stop also audits tracked files against it);
 # "project" says where a NEW file may go, so it names no root file at all.
+# Where GithubMaster's own installers and presets put files under .claude/ (agents, bin, rules, skills, state, styles,
+# ledger). A project set up by `ghm new` and then given a preset is not left with "strays" it never made (2026-12-11).
+INSTALLED = (".claude/agents/*", ".claude/bin/*", ".claude/rules/**", ".claude/skills/**", ".claude/state/**",
+             ".claude/output-styles/*", ".claude/ledger/**")
 LAYOUTS = {
     "seed": (
         "README.md", "CLAUDE.md", "AGENTS.md", "LICENSE", "pyproject.toml",
         ".gitignore", ".gitattributes", ".mcp.json",
         "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
         "docs/README.md", "docs/*/**", "docs/*/*/**",
-        "scratch/**", "data/**", ".claude/*", ".git/**",
+        "scratch/**", "data/**", ".claude/*", ".git/**", *INSTALLED,
     ),
     "project": (
         "scratch/**", "data/derived/**", "data/raw/**", "data/records/**", "data/witness/**",
         "docs/*/**", "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
-        "brain/**", ".claude/hooks/*", ".obsidian/*", "graphify-out/**", ".git/**",
+        "brain/**", ".claude/hooks/*", ".obsidian/*", "graphify-out/**", ".git/**", ".claude/preset.md",
+        ".claude/preset.txt", *INSTALLED,
     ),
     # GithubMaster: where a NEW file may go. Nothing at the root. Code and lists anywhere under loadout/
     # and in the bench; a new page (.md) only where pages are kept: note templates, a start's skeleton, a vault.
@@ -314,9 +319,11 @@ def start() -> int:
 # work around it.
 
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
-SPLIT = re.compile(r"\|\||&&|[;|\n]")
-MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd"}
-TAKES_LAST = {"cp", "mv", "install"}
+SPLIT = re.compile(r"\|\||&&|(?<![>&])&(?![>&])|[;|\n]")     # a lone & (background) ends a command too
+MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd", "ln"}
+WRAPPERS = {"env", "command", "builtin", "exec", "sudo", "nice", "nohup", "time", "timeout"}
+ALWAYS_PROTECTED = ("config/checks.txt", "config/twins-allowed.txt", "config/do-not-edit.txt")   # Max's lists, whatever the list says
+TAKES_LAST = {"cp", "mv", "install", "ln"}
 DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
 # Writers whose target cannot be known from the command text. Refused outright: use the
 # editing tools, which the guard can see. The alternative is pretending to check them.
@@ -365,11 +372,11 @@ def redirect_targets(words: list) -> list:
         if word in (">", ">>", ">|"):
             if index + 1 < len(words):
                 found.append(words[index + 1])
-        elif re.fullmatch(r"\d?>>?\|?", word) and index + 1 < len(words):
+        elif re.fullmatch(r"[\d&]?>>?\|?", word) and index + 1 < len(words):      # 2>  &>  &>>
             found.append(words[index + 1])
-        elif re.match(r"^\d?>>?\|?[^>|]", word):
-            found.append(re.sub(r"^\d?>>?\|?", "", word))
-    return [target for target in found if target not in NOWHERE]
+        elif re.match(r"^[\d&]?>>?\|?[^>|]", word):
+            found.append(re.sub(r"^[\d&]?>>?\|?", "", word))
+    return [target for target in found if target not in NOWHERE and not re.fullmatch(r"&\d+-?", target)]   # 2>&1 is no file
 
 
 def place(target: str, base):
@@ -382,7 +389,23 @@ def place(target: str, base):
     return path if path.is_absolute() else None if base is None else base / path
 
 
-def shell_targets(command: str, cwd=None) -> list:
+def peel(words: list) -> tuple:
+    """(the command's own words, the script a shell was told to run or ""): `FOO=1 sudo env -i touch x` is `touch x`,
+    `bash -lc 'touch x'` is a script to read again. A prefix used to hide the whole command."""
+    while words:
+        name = words[0].rsplit("/", 1)[-1]
+        if re.fullmatch(r"\w+=.*", words[0]) or name in WRAPPERS:
+            words = words[1:]
+            while name in WRAPPERS and words and (words[0].startswith("-") or words[0].isdigit()):
+                words = words[1:]                        # options, and the number `nice -n 5` / `timeout 9` takes
+        elif name in ("sh", "bash", "zsh", "dash") and any(re.fullmatch(r"-\w*c", w) for w in words[1:3]):
+            return words, next((w for w in words[2:] if not w.startswith("-")), "")
+        else:
+            break
+    return words, ""
+
+
+def shell_targets(command: str, cwd=None, edits: bool = False) -> list:
     """Paths this command would create, as far as the text can say, each as the full path it lands at. A
     relative one lands under the folder the shell is in (`cwd`; the repo root when none is given), and a
     `cd` in the command moves that folder for what follows, until the bracket it sits in closes. After a
@@ -397,10 +420,17 @@ def shell_targets(command: str, cwd=None) -> list:
         segment = segment.strip()
         opened = len(segment) - len(segment.lstrip("( "))
         held += [base] * segment[:opened].count("(")          # a ( ... ) keeps its cd to itself
-        words = tokens(segment.lstrip("({ ").rstrip(")} "))
+        made = redirect_targets(tokens(segment.lstrip("({ ").rstrip(")} ")))
+        words, script = peel(tokens(segment.lstrip("({ ").rstrip(")} ")))
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] if words else ""
         plain = [word for word in words[1:] if not word.startswith("-")]
-        made = redirect_targets(words)
+        if script:                                       # bash -c 'touch x': read the script, where the shell is
+            found.extend(shell_targets(script, base, edits) if base else [None])
+        if edits and (name in ("tee", "mv", "touch", "truncate", "rm", "unlink", "shred") or name in ("sed", "perl", "ruby")
+                      and any(re.match(r"-\w*i|--in-place", w) for w in words[1:])):
+            made.extend(plain)                           # a file already there that is changed in place
+        elif edits and name in ("cp", "install", "ln"):
+            made.extend(plain[-1:])
         if name in ("cd", "pushd", "popd"):
             spelled = name != "popd" and len(plain) == 1 and not re.search(r"[$`*?]", plain[0])
             there = (place(plain[0], base) if spelled else Path.home() if name == "cd" and not words[1:] else
@@ -412,8 +442,8 @@ def shell_targets(command: str, cwd=None) -> list:
         elif name in TAKES_LAST:
             made.extend(plain[-1:] if len(plain) >= 2 else [])
         elif name in ("curl", "wget"):
-            made.extend(value for flag, value in zip(words[1:], words[2:]) if flag in DOWNLOAD_FLAGS)
-        elif name in ("touch", "mkdir"):
+            made.extend(value for flag, value in zip(words[1:], words[2:]) if flag in DOWNLOAD_FLAGS or re.fullmatch(r"-[a-zA-Z]+[oO]", flag))   # -o, -sSo
+        elif name in ("touch", "mkdir", "tee"):
             made.extend(plain)
         elif name in MAKERS:
             made.extend(plain[:1])
@@ -493,10 +523,14 @@ def names_refusal(command: str, cwd=None):
     tracked = set(git("ls-files").splitlines())
     base = Path(cwd) if cwd else ROOT
     for segment in SPLIT.split(strip_heredocs(command or "")):
-        words = tokens(segment.strip().lstrip("({ ").rstrip(")} "))
+        words, script = peel(tokens(segment.strip().lstrip("({ ").rstrip(")} ")))
+        if script and (inner := names_refusal(script, base)):         # bash -c 'git mv a b'
+            return inner
         if not words:
             continue
         name = words[0].rsplit("/", 1)[-1]
+        while name == "git" and len(words) > 2 and words[1].startswith("-"):
+            del words[1:3 if words[1] in ("-C", "-c") else 2]         # git -C d -c k=v mv a b
         if name == "cd" and len(words) == 2:
             base = place(words[1], base) or ROOT
             continue
@@ -556,6 +590,16 @@ def names_check() -> int:
     return 1 if bad else 0
 
 
+HOLES = (("bash -c 'touch NOTES.md'", "NOTES.md"), ('sh -lc "echo hi > NOTES.md"', "NOTES.md"), ("env A=1 sudo nice -n 5 touch NOTES.md", "NOTES.md"),
+         ("A=1 touch NOTES.md", "NOTES.md"), ("make &> NOTES.md", "NOTES.md"), ("sleep 1 & touch NOTES.md", "NOTES.md"), ("curl -sSo got.json http://x", "got.json"),
+         ("ln -s src/x.py LINK", "LINK"), ("echo a | tee scratch/a NOTES.md", "NOTES.md"), ("echo x > ./config/../config/checks.txt", "config/checks.txt"),
+         ("sed -i s/a/b/ config/checks.txt", "config/checks.txt"), ("perl -pi -e s/a/b/ config/checks.txt", "config/checks.txt"),
+         ("cp src/x.py config/checks.txt", "config/checks.txt"), ("mv config/checks.txt scratch/c", "config/checks.txt"), ("rm config/twins-allowed.txt", "config/twins-allowed.txt"),
+         ("bash -c 'rm config/checks.txt'", "config/checks.txt"), ("echo x &> config/do-not-edit.txt", "config/do-not-edit.txt"))
+HOLES_OK = ("git commit -m 'fix'", "make test 2>&1 | tail -5", "make &> scratch/o.txt", "npm run build & echo started", "bash -c 'ls src'", "env A=1 python tools/check.py",
+            "sed -n p config/checks.txt", "sed -i s/a/b/ src/x.py", "cat config/checks.txt > scratch/c.txt", "cp config/checks.txt scratch/c.txt", "curl -sSo scratch/g.json http://x")
+
+
 def selftest() -> int:
     """The names freeze, in a throwaway git repo."""
     import shutil
@@ -588,6 +632,10 @@ def selftest() -> int:
         expect("rm -r refused", names_refusal("rm -r loadout/old") is not None, True)
         expect("rm -rf refused", names_refusal("rm -rf loadout/old") is not None, True)
         expect("git rm refused", names_refusal("git rm loadout/a.py") is not None, True)
+        for command in ("git -C . mv loadout/a.py loadout/z.py", "git -c k=v rm loadout/a.py", "bash -c 'git mv loadout/a.py loadout/z.py'", "sudo rm -rf loadout/old"):
+            expect("hole: " + command, names_refusal(command) is not None, True)
+        for command in ("git -C . status", "git -c k=v log", "git commit -m 'git mv loadout/a.py loadout/z.py'", "env A=1 git diff"):
+            expect("must pass: " + command, names_refusal(command), None)
         expect("untracked free", names_refusal("mv loadout/new.py loadout/n2.py"), None)
         expect("scratch free", names_refusal("rm -rf scratch"), None)
         expect("plain rm of a tracked file is not this guard's", names_refusal("rm loadout/a.py"), None)
@@ -619,6 +667,12 @@ def selftest() -> int:
     finally:
         ROOT = held
         shutil.rmtree(tmp, ignore_errors=True)
+    for command, lands in HOLES:                     # each was let through; each makes the file it names
+        if lands not in [target_relative(t) for t in shell_targets(command, edits=True)]:
+            problems.append("a hole is open: " + command)
+    for command in HOLES_OK:                         # must still pass: no stray file, no protected file
+        if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command):
+            problems.append("false positive on " + command)
     # the session's own handoff note is the one main-folder edit allowed; another session's, or one not yet made, is not
     held_dir = os.environ.get("GHM_HANDOFF_DIR")
     os.environ["GHM_HANDOFF_DIR"] = "workshop/vaults/perm handoffs"
@@ -649,6 +703,9 @@ def guard_bash(command: str, cwd=None) -> int:
     frozen_reason = names_refusal(command, cwd)
     if frozen_reason:
         return deny(frozen_reason)
+    for target in shell_targets(command or "", cwd, edits=True):
+        if (relative := target_relative(target)) is not None and protected(relative):
+            return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
     for target in shell_targets(command or "", cwd):
         if target is None:                # like the opaque writers: what cannot be read is not waved through
             return deny("this command makes a file by a relative path after a `cd` whose folder the "
@@ -697,11 +754,15 @@ def startup_allowance(relative: str):
     return None
 
 
+def protected(relative: str) -> bool:
+    """In config/do-not-edit.txt, or one of Max's lists that is protected whatever that file says; case ignored (Windows, macOS)."""
+    return any(matches(relative.lower(), pattern.lower()) for pattern in (*ALWAYS_PROTECTED, *globs(PROTECTED_LIST)))
+
+
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
-    for pattern in globs(PROTECTED_LIST):
-        if matches(relative, pattern):
-            return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
-                        "is genuinely wrong, say so and stop; the owner changes that list.")
+    if protected(relative):
+        return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
+                    "is genuinely wrong, say so and stop; the owner changes that list.")
     if MASTER and not copy and not own_handoff(relative, session, path.exists()) and subprocess.run(
             ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
         # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
@@ -819,7 +880,7 @@ def main() -> int:
     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
+    at = Path(os.path.abspath(str(asked.get("file_path") or asked.get("notebook_path") or event.get("cwd") or ROOT)))
     ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
                                    for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
     if "--start" in sys.argv:
@@ -832,7 +893,7 @@ def main() -> int:
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
                           event.get("cwd") if isinstance(event.get("cwd"), str) else None)
     try:
-        path = Path(tool_input.get("file_path") or "").resolve()
+        path = Path(tool_input.get("file_path") or tool_input.get("notebook_path") or "").resolve()
         relative = path.relative_to(ROOT).as_posix()
     except (ValueError, OSError):
         return 0                      # not a file in this repo

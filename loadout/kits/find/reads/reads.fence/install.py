@@ -19,7 +19,7 @@ G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   #
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-FENCED = [".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+FENCED = [".venv", "venv", "node_modules", "__pycache__", "site-packages", ".pytest_cache", ".mypy_cache", ".ruff_cache",
           ".hypothesis", ".tox", ".git/objects", "graphify-out/cache"]
 RULES = [f"Read(**/{folder}/**)" for folder in FENCED] + ["Read(**/*.min.js)", "Read(**/*.min.css)", "Read(**/*.map)"]
 

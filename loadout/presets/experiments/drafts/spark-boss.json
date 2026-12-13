@@ -1,0 +1,41 @@
+{
+  "name": "spark-boss",
+  "for": "A long task as a game (inner-child, game-design): each item is a level, the house rules are the level's laws, and the last turn is the boss, fought once, with one life. Family spark (2026-12-12); designed from 44 skills of the brain's skill library, see SPARK.md.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "tools.unused",
+    "graphify.base+map",
+    "memory.base",
+    "goal.line",
+    "budget.fresh",
+    "shutdown.stub"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET spark-boss (each item a level; one life)",
+    "1. Level = one item. Win = every rule true on every file you touched, checked by a command.",
+    "2. Start of level: list the rules that bite this item (by number) in one line.",
+    "3. End of level: one batched check (grep/test) of those rules. Red: fix, recheck once.",
+    "4. A rule change is a boss: replay every earlier level against the new rule, then go on.",
+    "5. Batch independent calls in one reply. Read line ranges, not whole files. No recap.",
+    "6. End: RESULT / FILES / OPEN."
+  ],
+  "leaves_out": "obsidian.inbox, checkers that send a session back (the boss check is the session's own, in the same reply)",
+  "measured": "not measured"
+}

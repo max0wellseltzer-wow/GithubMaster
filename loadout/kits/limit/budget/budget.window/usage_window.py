@@ -18,6 +18,7 @@ it is the window across every session on the PC, against its own history. Cost e
 window passes SHARE, then one line, once. State: per transcript, its counted rows, in the system temp folder.
 Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

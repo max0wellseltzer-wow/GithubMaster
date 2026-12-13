@@ -26,6 +26,7 @@ such as typing a user-only skill). `show` and `apply` check each plugin on this 
 Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
 (no piece has an uninstaller); the doctor still sees them.
 """
+from __future__ import annotations
 
 import shutil
 import subprocess
@@ -101,6 +102,9 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     if set(without) - set(names):
         raise SystemExit(f"{name} has no piece {', '.join(sorted(set(without) - set(names)))}")
     preset["pieces"] = [piece for piece in preset["pieces"] if piece.split()[0] not in without]
+    named = {piece.split()[0].rsplit("/", 1)[-1] for piece in preset["pieces"]} | {w.rsplit("/", 1)[-1] for w in without}
+    preset["pieces"] += [floor for floor in settings_merge.FLOOR if floor.rsplit("/", 1)[-1] not in named
+                         and (root / floor / "install.py").is_file()]   # last, as in a stack; a test's small root may lack them
     if not repo.is_dir():
         raise SystemExit(f"{repo} is not a folder")
     found, missing = [], []

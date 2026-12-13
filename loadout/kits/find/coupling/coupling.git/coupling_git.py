@@ -82,6 +82,24 @@ def selftest() -> int:
     bad += ["silent for new session failed"] * (reply({**ev, "session_id": "s2"}) is None)
     bad += ["spoke for a file without history"] * (reply({**ev, "session_id": "s3", "tool_input": {
         "file_path": str(top / "README.md")}}) is not None)
+    # the limits: 3 shared commits name a partner, 2 do not; half of the file's commits, not under; at most 3 named
+    two, three = [["a", "b"]] * 2, [["a", "b"]] * 3
+    bad += ["2 shared commits named a partner"] * bool(partners(two, "a")[1])
+    bad += ["3 shared commits did not name a partner"] * (partners(three, "a")[1] != [(3, "b")])
+    bad += ["a partner under half of the commits was named"] * bool(partners(three + [["a"]] * 4, "a")[1])
+    bad += ["a partner at exactly half was not named"] * (partners(three + [["a"]] * 3, "a")[1] != [(3, "b")])
+    bad += ["more than 3 partners were named"] * (len(partners([["a", "b", "c", "d", "e"]] * 3, "a")[1]) != 3)
+    bad += ["a file outside the repo was answered"] * (reply({**ev, "session_id": "s4", "tool_input": {"file_path": "/nowhere/else.py"}}) is not None)
+    # a commit of 30 files counts, one of 31 does not (a bulk change says nothing of what goes together)
+    for width, named in ((30, True), (31, False)):
+        wide = kit.sandbox()
+        for i in range(3):
+            for n in range(width):
+                (wide / f"w{n}.py").write_text(f"{i}\n", encoding="utf-8")
+            kit.git(wide, "add", "-A")
+            kit.git(wide, "commit", "-q", "--no-verify", "-m", f"w{i}")
+        got = reply({"cwd": str(wide), "session_id": "w", "tool_input": {"file_path": str(wide / "w0.py")}})
+        bad += [f"a commit of {width} files {'was ignored' if named else 'counted'}"] * (bool(got) != named)
     return kit.report("COUPLING GIT", bad)
 
 

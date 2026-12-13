@@ -89,7 +89,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
-| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 16 recipes; and multi-agent workflow scripts: `opsGHM.py` compiles them from tested operators, `flowGHM.py` checks them, `recipes/design-a-workflow.md`), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
+| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 16 recipes; and multi-agent workflow scripts: `opsGHM.py` compiles them from tested operators, `flowGHM.py` checks them, `recipes/design-a-workflow.md`), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page, and `ASKED.md`: what Max asked for, in his words, and what answers it), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), `archived/` (old versions kept whole: `repo-kit-v2/`, `repo-kit-v3/`, and `brain/`, a copy of `C:/brain` taken 2026-11-28; the live brain is still `C:/brain`) |
 | `cloud-environment/` | versioned copies of what lives outside git: the Claude cloud environments and the scheduled tasks. `record.py` adds a version only when something changed; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
@@ -139,7 +139,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `workshop/bench/retireGHM.py` | the pieces the bench's `--rent` calls COSTS, each with the presets and stacks that name it and the lines that would take it out; prints, never edits or runs |
 | `workshop/bench/stampGHM.py` | `stamp <preset>` prints the `pieces_sha:` line a research page that prints a verdict carries; `check` says whether each stamp is still CURRENT, and lists verdict pages with none |
 | `workshop/bench/heardGHM.py` | whether each correction in `loadout/practices/README.md` reached code: reads its sidecar `holders.txt`, faults a holder that is gone, lists the rows that are words only |
-| `workshop/bench/checkupGHM.py` | 32 checks on GithubMaster's own parts and whole; the doctor runs them here |
+| `workshop/bench/checkupGHM.py` | the checks on GithubMaster's own parts and whole; the doctor runs them here |
 | `workshop/vaults/sources/distillGHM.py` | distills a transcript or article into a short note |
 | `loadout/mirrorGHM.py` | applyGHM turned around: `unapply` a piece (plan first, `--yes` to do it), `adopt` a hand-wired workspace, `diff` two, `explain` its hooks in plain words, `badge`, a preset's `card`, check a new piece's `name`, `catalog` every piece as JSON |
 
@@ -157,6 +157,7 @@ A piece is `loadout/<kind>/<thing>/<thing>.<variant>/` (a kit: `loadout/kits/<gr
 A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
+What Max asked for, in his exact words, and which piece answers it: `workshop/maps/ASKED.md`. Search it in his words.
 
 | Kind | What it does |
 |---|---|

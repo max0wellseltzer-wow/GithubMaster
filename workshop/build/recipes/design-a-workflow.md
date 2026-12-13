@@ -107,6 +107,9 @@ run. `flowGHM.py check` finds most of them for 0 tokens (lint plus a dry run wit
 19. **Chaos-clean**: kill any one agent and the run still ends in its own clear Error or carries on; `flowGHM.py
     check` kills each in turn for 0 tokens.
 20. **Commander's intent in every prompt**: goal, why, done-criteria, limits, what to do when the plan breaks.
+21. **Save points**: a script that edits returns `savepoint`: "commit <files> now" when its check passed, "not a save
+    point" when it failed. Agents never commit (item 9); the main session does, at once, before any next step. Never
+    chain a second editing phase onto unsaved edits: end the run, save, run again. (`opsGHM.py` writes this for `act`.)
 
 ## The cost model (claude-usage)
 

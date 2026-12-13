@@ -123,6 +123,9 @@ def repo_folder(repo: Path) -> Path:
     """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
     not made, so every writer below leaves nothing behind for it. When the program that was run is a piece's own
     install.py, its usage lines are printed too."""
+    for part in (".claude", ".claude/hooks", "config"):      # a link in a cloned repo must not make an install write outside it
+        if (Path(repo) / part).exists() and not (Path(repo) / part).resolve().is_relative_to(Path(repo).resolve()):
+            raise SystemExit(f"REFUSED: {Path(repo) / part} is a link to somewhere outside the repo. Nothing was written.")
     if not Path(repo).is_dir():
         ran = sys.modules.get("__main__")
         by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
@@ -226,6 +229,12 @@ def _pieces(root: Path, fresh: bool = False) -> dict:
     return _PIECES[key]
 
 
+FLOOR = ["kits/limit/breath/breath.ladder",   # save points: told, then held, at commit, push and merge (Max, 2026-12-05)
+         "checks/doctor/doctor.base"]          # self-heals: hook copies older than GithubMaster's are refreshed at start.
+# Under every stack (applyGHM) and every preset (presetGHM), last; `--without <name>` leaves one out. Found 2026-12-05:
+# a cloud folder kept a graph_fresh.py from before its fix and failed graphify at every session start, unseen.
+
+
 def find_piece(name: str, root: Path = LOADOUT) -> Path:
     """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
     A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
@@ -261,6 +270,7 @@ def start_hook(repo: Path, program: Path) -> str:
     repo, program = Path(repo).resolve(), Path(program).resolve()
     inside = program.is_relative_to(repo)
     place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
+    place = re.sub(r'([\\"$`])', r"\\\1", place)         # inside double quotes: a $ or backtick in the path is not run
     command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
@@ -283,11 +293,34 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     if not repo.is_dir() or missing:
         raise SystemExit(f"REFUSED: {repo} is not a folder." if not repo.is_dir() else
                          f"REFUSED: {piece} lacks {', '.join(missing)}. Nothing was written.")
+    repo_folder(repo)
     dest = repo / ".claude" / "hooks"
     dest.mkdir(parents=True, exist_ok=True)
     for name in names:
         shutil.copyfile(Path(piece) / name, dest / name)
     return dest / names[0]
+
+
+def rewire(repo: Path, line: str, hooks: dict) -> int:
+    """A kit runs its script on one matcher per event. An older install of it on another matcher (the piece's
+    matcher was widened or narrowed since) is taken out first, or the old and new group both run the script on
+    the tools they share: the hook runs twice (secrets.write widened to Bash, 2026-12-10). Returns groups taken out."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    mine = script({"hooks": [{"command": line}]})[1]
+    gone = 0
+    for event, match in hooks.items():
+        have = settings.get("hooks", {}).get(event, [])
+        keep = [g for g in have if runs_where_it_lives(g)                     # GithubMaster's own in-place hooks stay
+                or not (script(g)[1] == mine and g.get("matcher", "") != (match or ""))]
+        gone += len(have) - len(keep)
+        if gone:
+            settings["hooks"][event] = keep
+    if gone:
+        save(target, settings)
+    return gone
 
 
 def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
@@ -296,6 +329,7 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
     copied = place(piece, repo, script)
     place(LOADOUT / "kits", repo, "hookkit.py")
     line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    rewire(Path(repo).resolve(), line, hooks)
     merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
                                         "hooks": [{"type": "command", "command": line}]}]
                                  for name, match in hooks.items()})
@@ -804,6 +838,39 @@ def selftest() -> int:
             kept = unsigned({"GIT_CONFIG_COUNT": junk, "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"})
             if (kept.get("GIT_CONFIG_KEY_0"), kept.get("GIT_CONFIG_VALUE_0"), kept.get("GIT_CONFIG_COUNT")) != ("user.name", "x", "3"):
                 problems.append(f"unsigned() wrote over a key passed beside a count of {junk}")
+    with tempfile.TemporaryDirectory() as tmp:            # a widened matcher replaces the old group, never doubles it
+        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/w.py"'
+        other = {"matcher": "Write", "hooks": [{"type": "command", "command": "python -B other.py"}]}
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Write|Edit", "hooks": [{"type": "command", "command": line}]}, other]}}), encoding="utf-8")
+        taken = rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"})
+        merge(Path(tmp), {"PreToolUse": [{"matcher": "Write|Edit|Bash", "hooks": [{"type": "command", "command": line}]}]})
+        left = json.loads((Path(tmp) / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        if taken != 1 or [g.get("matcher") for g in left] != ["Write", "Write|Edit|Bash"]:
+            problems.append(f"rewire left a widened hook twice, or took another hook out: {[g.get('matcher') for g in left]}")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out the group on the very matcher it wires")
+        here = {"matcher": "Write", "hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/w.py"'}]}
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [here]}}), encoding="utf-8")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
+    with tempfile.TemporaryDirectory() as tmp:
+        out, repo = Path(tmp) / "out", Path(tmp) / "repo"
+        out.mkdir(), repo.mkdir(), (repo / ".claude").symlink_to(out)
+        for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
+            try:
+                write()
+                problems.append("a .claude link out of the repo was written through")
+            except SystemExit:
+                pass
+        (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
+        merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
+        odd = Path(tmp) / 'a$(x)`y`"z' / "tool.py"
+        odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
+        command = start_hook(repo, odd)
+        if '\\$(x)' not in command or '\\`y\\`' not in command or '\\"z' not in command:
+            problems.append(f"a $ , backtick or quote in a tool's path is not escaped in its hook: {command}")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

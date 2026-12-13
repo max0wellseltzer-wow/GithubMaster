@@ -23,6 +23,7 @@ lean-long), then "have one that still runs deny.tools" (solo-recall does). deny.
 turns on tool search and caps the skill listing. This one only denies, and is the cut lean-long fixes.
 Stacked together in either order they leave 16 rules, none twice (run 2026-11-23).
 """
+from __future__ import annotations
 
 import json
 import sys

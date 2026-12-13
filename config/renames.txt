@@ -26,3 +26,6 @@ loadout/kits/compact/compact.haiku -> loadout/kits/remember/compact/compact.haik
 loadout/kits/run/run.long -> loadout/kits/limit/run/run.long
 loadout/kits/tools/tools.cloudcut -> loadout/kits/limit/tools/tools.cloudcut
 loadout/kits/trim/trim.style -> loadout/kits/shrink/trim/trim.style
+# 2026-12-10, Max (session festive-maxwell): "Yes, add both" (junk.sweep never reached master; native Read deny covers Grep/Glob)
+loadout/guards/junk/junk.sweep/install.py -> (deleted)
+loadout/guards/junk/junk.sweep/junk_sweep.py -> (deleted)

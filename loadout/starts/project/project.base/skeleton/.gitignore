@@ -6,3 +6,8 @@ __pycache__/
 *.key
 data/raw/
 data/derived/
+
+# whole command outputs and indexes of past sessions can hold secrets: never committed
+scratch/out/
+.claude/sessions.sqlite*
+.claude/chunks.sqlite*

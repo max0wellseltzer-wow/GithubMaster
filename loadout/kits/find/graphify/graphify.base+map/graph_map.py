@@ -76,9 +76,29 @@ def about() -> list:
     return []
 
 
+def graphed_repos(folder: Path) -> list:
+    """The repos in a folder with no code of its own that have a graph, by graph_fresh's own rule (so the two hooks
+    never disagree about a folder); [] for any other folder, or when graph_fresh cannot be found."""
+    sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
+    try:
+        import graph_fresh
+    except ImportError:
+        return []
+    held = graph_fresh.ROOT
+    try:
+        graph_fresh.turn(folder)
+        return [kid.name for kid in graph_fresh.repos() if (kid / "graphify-out" / "graph.json").is_file()]
+    finally:
+        graph_fresh.turn(held)
+
+
 def build() -> str:
     held = next((path for path in (GRAPH, HOME) if path.is_file()), None)
     if not held:
+        kids = graphed_repos(GRAPH.parents[1])
+        if kids:
+            return (f"No graph for this folder: it only holds repos, each with its own ({', '.join(kids)}). Ask one "
+                    f"from inside it, as `cd {kids[0]} && graphify def <name>`. " + ASK)
         return "No code graph yet: run `graphify update .` (the map of what already exists is printed from it)."
     graph = json.loads(held.read_text(encoding="utf-8"))
     degree: Counter = Counter()
@@ -159,6 +179,21 @@ def selftest() -> int:
         for source in ("startup", "resume"):
             if "--budget 600" not in said({"source": source}) or "graphify skill" not in said({"source": source}):
                 problems.append(f"a {source} was not given the budgeted query, or was not told the skill is not needed")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        # a folder of repos (a cloud session's /home/user): each repo has a graph, the folder none. It was told to run
+        # `graphify update .`, which would graph every repo again as one (2026-12-11), right after graph_fresh said
+        # the repos' graphs were kept.
+        GRAPH = HOME = Path(tmp) / "graphify-out" / "graph.json"
+        for kid in ("alpha", "beta"):
+            (Path(tmp) / kid / ".git").mkdir(parents=True)
+            (Path(tmp) / kid / "graphify-out").mkdir()
+            (Path(tmp) / kid / "graphify-out" / "graph.json").write_text('{"nodes": [], "links": []}', encoding="utf-8")
+        text = said({"source": "startup"})
+        if "graphify update ." in text or "cd alpha && graphify def" not in text:
+            problems.append(f"a folder of repos was told to graph itself, not to ask each repo's graph: {text!r}")
+        (Path(tmp) / "tool.py").write_text("x = 1\n", encoding="utf-8")     # code of its own: it does need a graph
+        if "graphify update ." not in said({"source": "startup"}):
+            problems.append("a folder with code of its own and no graph was not told to build one")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GRAPH MAP " + ("FAILED" if problems else "OK"))
