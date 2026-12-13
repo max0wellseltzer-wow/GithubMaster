@@ -738,6 +738,11 @@ def selftest() -> int:
     table = homes("# c\nt | open/, done/ | tournaments | index\nt/open | YYYY-MM-DD_NAME.txt | open ones | index\n"
                   "r | NAME.md, *.json | repo notes | rule\nbad line\n")
     expect("homes parsed", [h[0] for h in table], ["t", "t/open", "r"])
+    with tempfile.TemporaryDirectory() as box:      # the index is in name order on every system (Windows CI, 2026-12-13)
+        for name in ("spark-a.json", "SPARK.md", "b.md"):
+            Path(box, name).write_text("x\n", encoding="utf-8")
+        listed = [line[2:].split(":")[0] for line in home_block(box, ["*"], "w", True).splitlines() if line.startswith("- ")]
+        expect("home index order", listed, ["SPARK.md", "b.md", "spark-a.json"])
     for relative, refused in (("t/open/2026-12-12_spark.txt", False), ("t/open/spark.txt", True), ("t/open/README.md", False),
                               ("t/open/2026-13-01_x.txt", True), ("t/open/2026-12-12_Spark.txt", True), ("t/notes.txt", True),
                               ("t/done/2026-12-12_spark.txt", False), ("t/old/x.txt", True), ("r/brain.md", False),
@@ -898,7 +903,9 @@ def home_block(folder: str, rules: list, what: str, index: bool) -> str:
              + ". The layout guard refuses any other new name here; the commit gate faults a tracked one."]
     if index:
         lines.append("")
-        for child in sorted((ROOT / folder).iterdir()) if (ROOT / folder).is_dir() else []:
+        # by name as text: Windows compares paths without case, so sorted(paths) put SPARK.md last there and first
+        # on Linux, and every Windows checkout called the README block stale (master CI, 2026-12-13)
+        for child in sorted((ROOT / folder).iterdir(), key=lambda p: p.name) if (ROOT / folder).is_dir() else []:
             if child.name == "README.md" or child.name.startswith("."):
                 continue
             lines.append("- " + child.name + ("/" if child.is_dir() else "") + ": " + about(child))
