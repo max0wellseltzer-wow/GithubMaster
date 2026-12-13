@@ -1,7 +1,7 @@
 """ship: the save-and-ship cycle a session does by hand, done by code. A model is asked twice at most: the commit
 message when none is given, and whether a red CI job is a flake. Everything else is git and GitHub's REST API.
 
-    python .claude/bin/ship.py all [-m MSG] [--trailer T]... FILE...   gate, save, sync (gate again if it merged), push, pr, look
+    python .claude/bin/ship.py all [-m MSG] [--trailer T]... FILE...   save, sync, gate (once, after the merge), push, pr, look
     python .claude/bin/ship.py gate                                   the repo's gate command (ship.json "gate")
     python .claude/bin/ship.py save [-m MSG] [--trailer T]... FILE... stage the named files, commit
     python .claude/bin/ship.py sync                                   merge the base branch in when behind
@@ -288,12 +288,11 @@ def look(top: Path) -> tuple[str, str]:
 
 
 def everything(top: Path, files: list, message: str, trailers: tuple) -> tuple[str, str]:
-    gate(top)
     if files:
-        save(top, files, message, trailers)
-    if sync(top):
-        gate(top)        # the merge brought code the first gate never saw (seen live 2026-12-13: 86 commits)
-    push(top)
+        save(top, files, message, trailers)   # a local commit only: nothing leaves the checkout before the gate
+    sync(top)
+    gate(top)            # once, after the merge, so it sees the base's code too (gate-then-merge missed 86 commits
+    push(top)            # live on 2026-12-13, and gating twice cost a second ~1.5 min run)
     pr(top)
     return look(top)
 
