@@ -142,7 +142,8 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
         text = done.stdout.strip()
         if text.startswith("{"):                  # a hook may answer in JSON instead of plain text
             try:
-                text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or text
+                text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or ""
+                # a JSON answer with only a systemMessage was for the owner, never for a model (brain, 2026-12-06)
             except (ValueError, AttributeError):
                 pass
         text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()
@@ -201,7 +202,9 @@ def selftest() -> int:
         ROOT = Path(tmp).resolve()
         say = lambda text: {"hooks": [{"type": "command", "command": f'python -S -B -c "print({text!r})"'}]}
         (ROOT / ".claude").mkdir()
+        (ROOT / "owner.py").write_text("import json\nprint(json.dumps({'systemMessage': 'FOR THE OWNER ONLY'}))\n", encoding="utf-8")
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+            {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/owner.py"'}]},
             say("RULE ONE"), say("RULE TWO"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
             {"hooks": [{"type": "command", "command": "   "}]},
@@ -209,6 +212,8 @@ def selftest() -> int:
         text = told({"agent_type": "lean-worker"})
         if not 0 <= text.find("RULE ONE") < text.find("RULE TWO"):
             problems.append("the parts are not in the settings' order")
+        if "FOR THE OWNER ONLY" in text:
+            problems.append("a JSON answer with only a systemMessage (for the owner) reached the subagent")
         if "RULE ONE" not in text:
             problems.append("a SessionStart hook's output did not reach the subagent")
         if len(text.encode()) > CAP or "x" * (EACH + 50) in text:

@@ -14,4 +14,7 @@ No fix decided. The optometrist's needle (a Read deny) would hide the file from 
 2026-12-13 ("what is the point of files we can not read"). Each is still read in ranges or searched. If one gets in a
 session's way, change how its writer lays it out (one record a line), never stop sessions reading it.
 
-## cloud-environment/: copies still name sure-quality (v003); the live setup reads .claude/preset.txt through cloudGHM.
+## cloud: the "Default" environments' setup scripts still say `--start sure-quality`
+Harmless since 2026-12-12: everywhereGHM reads a replaced preset (sure-quality, frugal) as the default, spark-long.
+Only Max can change the text (a session edits only its own environment): Settings, environment "Default" (limited,
+env_01G5...), setup script line 9: `--start sure-quality` -> `--start default`; then record it (cloud-environment/README.md).
