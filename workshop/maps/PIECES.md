@@ -21,6 +21,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. |  |  |
 | `checks/gate/gate.base` | Install the gate (check_gate.py): the commands in config/checks.txt must pass before a session ends. |  | guarded, judged, project |
+| `checks/gate/gate.still` | gate.still: the gate, but the same failure with nothing changed is shown to the owner, not sent back again. | not benched yet: run the full bench |  |
 | `checks/logs/logs.append` | Install the append-only check (append_check.py): a listed file never loses a line it had at HEAD. |  |  |
 | `checks/pharmacist/pharmacist.base` | Install the pharmacist at session start: a Python workspace says for itself where its prescriptions are off. |  |  |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
@@ -130,6 +131,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
 | `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench |  |
 | `kits/limit/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). |  |  |
+| `kits/limit/run/run.long` | run.long: lean-long mode. | not benched yet: run the full bench |  |
 | `kits/limit/scope/scope.onething` | scope.onething: holds the one thing a build must do well and names scope creep against it. | not benched yet: run the full bench | craft |
 | `kits/limit/scope/scope.path` | Install the path scope (scope_path.py): a prompt `scope: <path>` limits the session's edits to that path. |  |  |
 | `kits/limit/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |
@@ -143,6 +145,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/limit/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. |  |  |
 | `kits/limit/timebox/timebox.minutes` | Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up. |  |  |
+| `kits/limit/tools/tools.cloudcut` | Deny the four tools a cloud session loads that a coding job never calls: 8,473 characters of tool text at every start. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.connectors` | Keep the connectors a repo never calls out of its sessions: their tool lists stop riding along in every request. |  | top5 |
 | `kits/limit/tools/tools.core` | Leave a repo's sessions only the core tools: every other built-in tool is denied, so its definition stops riding along in every request. |  |  |
 | `kits/limit/tools/tools.lean` | Take out of a repo's sessions the built-in tools long coding work never calls, so their definitions stop riding along in every request. |  |  |
@@ -154,6 +157,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/capsule/capsule.date` | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date. |  | plain |
 | `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max, spark |
 | `kits/remember/compact/compact.drop` | Before a compaction, name the tool outputs nothing later referred to, so the summary leaves them out. |  |  |
+| `kits/remember/compact/compact.haiku` | compact.haiku: a haiku session nearing 100,000 tokens is stopped once and told to /compact (its price is 5x past it). | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.indra` | Write a long session's compaction summary as an indra memory: a one-line core, decisions with reasons, details by pointer. |  |  |
 | `kits/remember/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. |  | meters |
 | `kits/remember/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. |  |  |

@@ -65,7 +65,9 @@ SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folde
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
 # One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
 # (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
-LONGER = {'idle_handoff.py" --wait': 3600}
+LONGER = {'idle_handoff.py" --wait': 3600,
+          # run.long's long: message runs a whole leanp job inside the hook (route job: minutes), so it too gets an hour
+          'long_mode.py"': 3600}
 
 
 def limit(event: str, hook: dict) -> int:
