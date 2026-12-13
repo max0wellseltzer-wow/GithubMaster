@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 38 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 39 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -7,7 +7,7 @@ The bench proves pieces stack by installing them (minutes). This reads the repo 
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          windows
+          windows, hooks, preflight
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
@@ -444,6 +444,19 @@ def hooks_selftest() -> bool:
             and len(untracked) == 1 and "not in git" in untracked[0] and hook_paths(good, GM, {"README.md"}) == [])
 
 
+def preflight() -> list:
+    """Every hook in .claude/settings.json passes hook-preflight's static checks (.claude/skills/hook-preflight): its
+    interpreter is on PATH, its matcher is a regex, the scripts it names exist. A FAIL there is a hook that errors on
+    every call, or with onFailure: block, blocks every matching tool. Static only (--no-run): no hook is executed."""
+    tool = GM / ".claude" / "skills" / "hook-preflight" / "hook_preflight.py"
+    settings = GM / ".claude" / "settings.json"
+    if not (tool.is_file() and settings.is_file()):
+        return []
+    spec = importlib.util.spec_from_file_location("hook_preflight", tool)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return [f".claude/settings.json: {text}" for level, text in module.preflight(settings, GM, run=False) if level == "FAIL"]
+
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
 WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
 
@@ -735,7 +748,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, contract, hooks]
+          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, preflight]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)

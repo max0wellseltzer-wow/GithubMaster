@@ -1,4 +1,5 @@
-"""skill_cue: point the session at steward, profile-first or already-done, and at each installed plugin skill
+"""skill_cue: point the session at steward, profile-first, already-done, hook-preflight, staged-secret-scan or
+flaky-test-verdict, and at each installed plugin skill
 (braid, sutra, indra, longrun...), at the moment each is needed. One line, once.
 
     UserPromptSubmit                python -S -B .claude/hooks/skill_cue.py prompt
@@ -7,13 +8,16 @@
     python skill_cue.py --selftest
 
 prompt  the owner's own words (not a relayed notification) about slowness or a hang -> profile-first; about red,
-        failing or cancelled CI/checks, or a merge conflict -> steward.
+        failing or cancelled CI/checks, or a merge conflict -> steward; a flaky test, or one that passes on retry ->
+        flaky-test-verdict.
         Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
         Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
         line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
-bash    a command that timed out -> profile-first; a merge or pull that left a CONFLICT -> steward.
+bash    a command that timed out -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
+        made a commit -> staged-secret-scan (scan before the push, not after).
 edit    the first edit of a file this session, when origin/<base> already holds commits on that file that this
-        branch lacks -> already-done, naming them. Local refs only: no fetch, a few ms.
+        branch lacks -> already-done, naming them. Local refs only: no fetch, a few ms. The first edit of
+        .claude/settings.json or a .claude/hooks/ file -> hook-preflight (2026-12-13: the three skills installed then).
 Each cue is said once per session (per file for edit). It never blocks. The words are fixed lists, not a guess,
 so a cue that fires wrong can be named and fixed in the selftest. Why: three skills made on 2026-12-04 from
 work that went the slow way first (a thread pool before a profile, a fix made twice, a red check read by hand).
@@ -32,6 +36,8 @@ SLOW = re.compile(r"\b(slow(er|ly)?|hangs?|hanging|hung|takes? (forever|ages|too
 CI = re.compile(r"\b(ci|checks|check runs?|builds?|actions|workflows?|jobs?|pr|pull request)\b", re.I)   # "check" alone is a verb
 RED = re.compile(r"\b(red|fail\w*|broken|cancel+ed|stuck|flak\w*)\b", re.I)
 CONFLICT = re.compile(r"\bmerge conflicts?\b|\bconflicted\b", re.I)
+FLAKY = re.compile(r"\bflak(y|iness)\b|\bpass(es|ed)? on (a )?(retry|re-?run)\b|\bintermittent(ly)? fail", re.I)
+COMMITTED = re.compile(r"^\[[^\]\n]+ [0-9a-f]{7,}\]", re.M)       # git's "[branch abc1234] subject" line
 SKILLS = Path(".claude/skills")
 LINES = {
     "profile-first": "profile-first: this is about something slow. Profile before parallelizing, caching or raising a "
@@ -39,6 +45,12 @@ LINES = {
                      "steps in .claude/skills/profile-first/SKILL.md.",
     "steward": "steward: this is about a PR's checks or a conflict. `python .claude/skills/steward/ci_triage.py "
                "OWNER/REPO#N` sorts each non-green check with its next step; conventions in .claude/skills/steward/SKILL.md.",
+    "flaky-test-verdict": "flaky-test-verdict: a test that passes on retry is not settled by one pass. Run it N times with "
+                          "a count and decide by the rate; steps in .claude/skills/flaky-test-verdict/SKILL.md.",
+    "staged-secret-scan": "staged-secret-scan: before pushing, scan what will leave: `python .claude/skills/staged-secret-scan/"
+                          "staged_scan.py --repo . --range origin/master..HEAD` (findings printed masked).",
+    "hook-preflight": "hook-preflight: this edit changes a hook. Before it goes live: `python .claude/skills/hook-preflight/"
+                      "hook_preflight.py .claude/settings.json` (add --cases for the events it must block with exit 2).",
 }
 STATE = "skill_cue.json"
 # Installed plugin skills (claude.ai syncs them to ~/.claude/plugins/synced/<id>/<plugin>/skills/<skill>/).
@@ -115,6 +127,8 @@ def from_prompt(text: str) -> list:
         out.append("profile-first")
     if CONFLICT.search(text) or (CI.search(text) and RED.search(text)):
         out.append("steward")
+    if FLAKY.search(text):
+        out.append("flaky-test-verdict")
     return out
 
 
@@ -124,6 +138,8 @@ def from_bash(command: str, output: str) -> list:
         out.append("profile-first")
     if re.search(r"\bgit (merge|pull|rebase|cherry-pick)\b", command) and "CONFLICT" in output:
         out.append("steward")
+    if re.search(r"\bgit (-C \S+ )?commit\b", command) and COMMITTED.search(output):
+        out.append("staged-secret-scan")
     return out
 
 
@@ -162,12 +178,16 @@ def reply(ev: dict, mode: str):
             return None
         if rel in ("", ".") or (Path(top) / rel).is_dir():     # an edit names a file; a folder would log the whole repo
             return None
+        cue = []
+        if (rel == ".claude/settings.json" or rel.startswith(".claude/hooks/")) and \
+                (Path(top) / SKILLS / "hook-preflight" / "SKILL.md").is_file() and not said(top, session, "hook-preflight"):
+            cue.append(LINES["hook-preflight"])
         if said(top, session, "edit:" + rel):
-            return None
+            return hookkit.context("PreToolUse", "\n".join(cue)) if cue else None
         hits = ahead_on(top, rel)
         if not hits:
-            return None
-        return hookkit.context("PreToolUse", f"already-done: {base_ref(top)} has {len(hits)} commit(s) on {rel} that this "
+            return hookkit.context("PreToolUse", "\n".join(cue)) if cue else None
+        return hookkit.context("PreToolUse", "".join(line + "\n" for line in cue) + f"already-done: {base_ref(top)} has {len(hits)} commit(s) on {rel} that this "
                                "branch lacks: " + "; ".join(hits) + ". Read them before editing; if one is the same fix, "
                                "take it instead (`python .claude/skills/already-done/already.py " + rel + "`).")
     else:
@@ -189,6 +209,7 @@ def selftest() -> int:
     cases = [("why is the gate so slow", ["profile-first"]), ("the commit hangs at the gate", ["profile-first"]),
              ("CI is red on my PR", ["steward"]), ("the macOS checks got cancelled", ["steward"]),
              ("fix the merge conflict", ["steward"]), ("this takes forever and the build fails", ["profile-first", "steward"]),
+             ("the parser test is flaky", ["flaky-test-verdict"]), ("it passes on retry, no idea why", ["flaky-test-verdict"]),
              ("write the handoff note", []), ("check the docs for red herrings", []), ("make it faster to read", []), ("", [])]
     for text, want in cases:
         if from_prompt(text) != want:
@@ -226,6 +247,10 @@ def selftest() -> int:
         bad.append("bash conflict missed")
     if from_bash("grep CONFLICT notes.md", "CONFLICT") != []:
         bad.append("a grep for the word fired")
+    if from_bash("git commit -m x", "[master 1a2b3c4] x\n 1 file changed") != ["staged-secret-scan"]:
+        bad.append("commit cue missed")
+    if from_bash("git commit -m x", "nothing to commit, working tree clean") != []:
+        bad.append("commit cue fired on nothing committed")
     # edit: a real repo whose origin/master holds a commit on a.py that HEAD lacks
     import subprocess, tempfile
     with tempfile.TemporaryDirectory() as t:
@@ -253,6 +278,11 @@ def selftest() -> int:
             again = reply(ev("a.py"), "edit")
             other_file = reply(ev("b.py"), "edit")
             folder = reply(ev(""), "edit")
+            (mine / ".claude" / "skills" / "hook-preflight").mkdir(parents=True)
+            (mine / ".claude" / "skills" / "hook-preflight" / "SKILL.md").write_text("x\n")
+            (mine / ".claude" / "settings.json").write_text("{}\n")
+            hook_cue = str(reply(ev(".claude/settings.json"), "edit"))
+            hook_again = reply(ev(".claude/settings.json"), "edit")
         finally:
             if held is not None:
                 os.environ["CLAUDE_PROJECT_DIR"] = held
@@ -269,6 +299,8 @@ def selftest() -> int:
             bad.append("edit cue fired on the repo folder itself")
         if other_file is not None:
             bad.append("edit cue fired on a file nobody changed")
+        if "hook-preflight" not in hook_cue or hook_again is not None:
+            bad.append(f"hook-preflight cue: first {hook_cue[:120]!r}, again {hook_again!r}")
     return hookkit.report("SKILL_CUE", bad)
 
 
