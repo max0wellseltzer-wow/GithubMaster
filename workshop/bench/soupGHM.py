@@ -42,6 +42,8 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
+import hashlib
+import io
 import json
 import math
 import random
@@ -49,6 +51,7 @@ import re
 import statistics
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -549,6 +552,16 @@ def git(*args: str) -> str:
                           errors="replace").stdout
 
 
+def todo_comments(text: str) -> int:
+    """TODO / FIXME / XXX in `#` comments only: the word inside code or a string (a detector's own regex, a test
+    fixture) is not open work. Text that will not tokenize falls back to its `#` lines."""
+    try:
+        notes = [t.string for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type == tokenize.COMMENT]
+    except (tokenize.TokenError, SyntaxError):
+        notes = [ln[ln.index("#"):] for ln in text.splitlines() if ln.lstrip().startswith("#")]
+    return sum(len(re.findall(r"\b(TODO|FIXME|XXX)\b", n)) for n in notes)
+
+
 def measure(live: bool = False) -> list[dict]:
     """The 55 numbers. Each: id, group, name, value, better (up/down), target (core only), how."""
     tracked = [f for f in git("ls-files").splitlines()]
@@ -574,10 +587,15 @@ def measure(live: bool = False) -> list[dict]:
     plus = sum(int(a) for a, _, _ in numstat if a.isdigit())
     minus = sum(int(b) for _, b, _ in numstat if b.isdigit())
     loc, long_fns, broken, todo, doc_lines = 0, 0, 0, 0, 0
-    for path in py:
+    once = set()                       # an installed copy (.claude/hooks, .claude/bin) is the same text as its loadout
+    for path in py:                    # source: each text is counted once
         text = path.read_text("utf-8", "replace")
+        key = hashlib.sha1(text.encode("utf-8")).hexdigest()
+        if key in once:
+            continue
+        once.add(key)
         loc += text.count("\n")
-        todo += len(re.findall(r"\b(TODO|FIXME|XXX)\b", text))
+        todo += todo_comments(text)
         try:
             tree = ast.parse(text)
         except SyntaxError:
@@ -598,7 +616,7 @@ def measure(live: bool = False) -> list[dict]:
     hooks = {k: sum(len(x.get("hooks", [])) for x in v) for k, v in (settings.get("hooks") or {}).items()}
     per_call = hooks.get("PreToolUse", 0) + hooks.get("PostToolUse", 0)
     start_bytes = sum((REPO / f).stat().st_size for f in ("CLAUDE.md",) if (REPO / f).exists())
-    skills = len([p for p in (REPO / ".claude" / "skills").iterdir() if p.is_dir()])
+    skills = len(receiptsGHM.load_bench().model_skills(REPO))
     agents = len(list((REPO / ".claude" / "agents").glob("*.md")))
     rows = x22GHM.usage_file_rows()
     graded = [r for r in rows if r.get("verdict") in ("RIGHT", "WRONG") and r.get("cost_list_usd")]
@@ -649,7 +667,7 @@ def measure(live: bool = False) -> list[dict]:
     more = [
         ("S1", "sprawl", "tracked files", len(tracked), "down", "git ls-files"),
         ("S2", "sprawl", "tracked files outside archived/", len(live_files), "down", "git ls-files minus workshop/archived/"),
-        ("S3", "sprawl", "Python lines (live)", loc, "down", "newlines in tracked .py, not archived"),
+        ("S3", "sprawl", "Python lines (live)", loc, "down", "newlines in tracked .py, not archived, each unique content once (since 2026-12-13)"),
         ("S4", "sprawl", "commits per day (14d)", commits14 / 14, "down", "git log --since"),
         ("S5", "sprawl", "files added (14d), still live", added14, "down", "git log --diff-filter=A, not archived"),
         ("S6", "sprawl", "*GHM.py programs", len(tools), "down", "tracked files ending GHM.py, not archived"),
@@ -663,8 +681,8 @@ def measure(live: bool = False) -> list[dict]:
         ("S14", "sprawl", "add/delete ratio (14d)", plus / (minus or 1), "down", "lines added / lines deleted"),
         ("Q8", "quality", "pieces whose rent is COSTS", words.count("COSTS"), "down", "receiptsGHM"),
         ("Q9", "quality", "pieces run but undecided", words.count("no receipt yet") / total, "down", "standing == no receipt yet / pieces"),
-        ("Q10", "quality", "functions over 100 lines", long_fns, "down", "ast, tracked .py, not archived"),
-        ("Q11", "quality", "TODO / FIXME / XXX", todo, "down", "regex over tracked .py"),
+        ("Q10", "quality", "functions over 100 lines", long_fns, "down", "ast, tracked .py, not archived, each unique content once (since 2026-12-13; mirrored hooks were counted twice)"),
+        ("Q11", "quality", "TODO / FIXME / XXX", todo, "down", "TODO/FIXME/XXX in # comments (tokenize), tracked .py (since 2026-12-13; before: the word anywhere, 63 and 71 were detector code)"),
         ("Q12", "quality", "mean stack overlap (Jaccard)", jac, "down", "pairs of stacks: shared / union pieces"),
         ("Q13", "quality", "median pieces per stack", statistics.median(sizes) if sizes else 0, "down", "loadout/stacks"),
         ("Q14", "quality", "sheets with a bare baseline", len(sheets_bare) / (len(sheets) or 1), "up", "bench sheets with bare rows / sheets"),
@@ -684,7 +702,7 @@ def measure(live: bool = False) -> list[dict]:
         ("T17", "tokens", "cost spread p90/p10", costs[int(.9 * len(costs))] / (costs[int(.1 * len(costs))] or 1), "down", "per row list cost"),
         ("T18", "tokens", "bench $ spent, all time", sum(costs), "down", "sum of list cost, graded rows"),
         ("T19", "tokens", "bench rows last 7 days", sum(1 for r in rows if str(r.get("t")) >= week), "up", "usage.txt"),
-        ("T20", "tokens", "skills listed at start", skills, "down", ".claude/skills folders (each adds a listing line)"),
+        ("T20", "tokens", "skills listed at start", skills, "down", "skills the model is shown (benchGHM.model_skills: no disable-model-invocation, not user-invocable-only; since 2026-12-13, all folders before)"),
         ("T21", "tokens", "agents listed at start", agents, "down", ".claude/agents"),
     ]
     default_ok, _ = proven(everywhere_default())
@@ -769,6 +787,8 @@ def selftest() -> int:
               "cost_list_usd": c} for d, c in ((1, 1.0), (2, math.e), (3, math.e ** 2))]
     check("run noise is the sd of log cost in a cell", abs(run_noise(noisy) - 1.0) < 1e-9)
     check("run noise needs 3 runs in a cell", run_noise(noisy[:2]) == 0.0)
+    check("a TODO counts in a comment, not in code or a string",
+          todo_comments('x = "TODO"  # FIXME: real\nRE = r"\\bTODO\\b"\n# XXX later\n') == 2)
     m = [{"id": "X", "name": "x", "value": 1.0, "target": 2.0, "better": "up"}]
     check("a metric under its target says NO", show(m, None)[1].endswith("NO"))
     print("SELFTEST OK" if not bad else f"SELFTEST FAILED: {len(bad)}")
