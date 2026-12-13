@@ -175,3 +175,20 @@ jobs:
           path: apps/vscode/*.vsix
       - name: every dashboard script parses
         run: for f in $(git ls-files 'apps/ui/*.js'); do node --check "$f"; done
+
+  desktop:
+    name: desktop app unit tests (Rust)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40     # a cold build is ~8 min; the cache makes later ones short
+    steps:
+      - uses: actions/checkout@v4
+      - name: the system libraries Tauri builds against
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libxdo-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: cargo test
+        working-directory: apps/desktop/src-tauri
+        run: cargo test

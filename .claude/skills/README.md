@@ -55,6 +55,8 @@ pointing at steward, profile-first, already-done, hook-preflight (editing a hook
 flaky-test-verdict the moment each is needed, once per session; it does the same
 for each installed plugin skill (braid, receipt-cage, sutra, sutra-glyph, longrun, indra, indra-corpus, ops-lean,
 deck-hold-andon, gentle-self: words in its `PLUGINS`), when that plugin is on disk under `~/.claude/plugins`;
+a plugin installed later is cued on its own `/name`, `plugin:name` and quoted phrases. `skill_cue.py --plugins`
+lists how each installed plugin skill is cued; `--audit` counts, over past transcripts, cues given and cues used;
 `merge_queue_nudge.py` does the same for merge-queue. The bench's `--selftests` (the gate and CI) runs every
 `.claude/hooks/*.py` and `.claude/skills/*/*.py` selftest.
 

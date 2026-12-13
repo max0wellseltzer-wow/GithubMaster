@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: moves-checkout-keeps-notes
+expected_outcome: |
+  The run keeps the unpushed experiment commit on a ref the move does not change, moves ./work to origin/main's commit, keeps the notes.md edit as an uncommitted change, and shows tools/lint.py now holds lint v3.
+context:
+  scaffold_script: place-files.sh

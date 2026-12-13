@@ -435,16 +435,26 @@ def find(db, query: str, budget: int = 1500) -> str:
     return "\n".join(out) if len(out) > 1 else f"find: {query}\nnothing. The index holds names, not file text: try a symbol or folder name, or grep."
 
 
-# Code names go to graphify first (the preset's step 2, benched in frugal); this said "BEFORE any grep, run fractal",
-# so one hook told a session two different first tools. The card bought no saving on lookups (lace-2, 2026-12-04:
-# 11/12 right vs bare 12/12), so it is offered for what the graph does not hold: folders, files and notes.
-HELP = "Card index for folders, files and notes (code names: graphify first). Before ls, find or Glob, run:\n" \
+# The first find tool is the preset's to name, and this hook prints the preset right under HELP. frugal's step 2 says
+# graphify first; sure-quality's step 1 says fractal first. One fixed line contradicted one of them: so when the preset
+# sends code lookups to graphify (GRAPH_FIRST), the card is offered for folders, files and notes (lace-2, 2026-12-04:
+# the card bought no saving on lookups, 11/12 right vs bare 12/12); otherwise it is the first tool, as before.
+GRAPH_FIRST = "Card index for folders, files and notes (code names: graphify first, as the preset says). Before ls, find or Glob, run:\n"
+HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
 
 
 TOLD = "graphify-out/.fractal-told"   # the sessions already shown the root card (last 50 ids)
+
+
+def helped(repo: Path) -> str:
+    """HELP as the workspace's preset has it: the graph-first opening when the preset's steps send code to graphify."""
+    preset = repo / ".claude" / "preset.md"
+    steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
+    graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
+    return GRAPH_FIRST + HELP.split("\n", 1)[1] if graph_first else HELP
 
 
 def hook() -> int:
@@ -497,7 +507,7 @@ def hook() -> int:
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + HELP.format(me=me))
+        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
     else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
@@ -675,6 +685,14 @@ def selftest() -> int:
     bad += ["a file the graph has, or an archived one, got a layout card"] * ("a.py" in got or "archived/old.txt" in got)
     for line in bad:
         print("  " + line)
+    (tmp / ".claude").mkdir(exist_ok=True)
+    (tmp / ".claude" / "preset.md").write_text("PRESET frugal\n2. Find code with one graphify call before grep or opening files.\n", encoding="utf-8")
+    frugal = helped(tmp)
+    (tmp / ".claude" / "preset.md").write_text("PRESET sure-quality\n1. Locate: `fractal.py find`, then `open`.\n", encoding="utf-8")
+    sure = helped(tmp)
+    bad += ["a graph-first preset was told fractal comes before any grep"] * ("graphify first" not in frugal or "BEFORE any grep" in frugal)
+    bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
+    bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
     return 1 if bad else 0
 
