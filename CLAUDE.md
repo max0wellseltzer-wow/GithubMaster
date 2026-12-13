@@ -1,7 +1,7 @@
-# GithubMaster: start here (short on purpose)
+# GithubMaster: start here
 
 What: pieces (guards, checks, tools) that set up a workspace for Claude sessions, plus a bench that proves they stack.
-Big repo (~13k files). Do NOT read it whole. Find, then open.
+Big repo (~14k files): find, then open; never read it whole.
 
 ## Map (top level)
 | Folder | Holds |
@@ -12,11 +12,11 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 | `install/` | one-line installers |
 | `cloud-environment/` | versioned copies of cloud settings |
 | `config/` | Max's lists. Sessions cannot edit `checks.txt`, `twins-allowed.txt` |
-| `shared/` | `skill-maestro` (one shared skill) |
-| `.claude/` | this repo's own hooks, agents, settings |
-| `graphify-out/` | generated code graph. Do not edit. |
+| `shared/` | `skill-maestro` |
+| `.claude/` | this repo's hooks, agents, settings |
+| `graphify-out/` | generated code graph; do not edit |
 | `CONSTITUTION.md` | 18 rules the repo holds true |
-| `CONTRACT.md` | the outside of the box: every `ghm` command, what goes in, what comes out |
+| `CONTRACT.md` | every `ghm` command: what goes in, what comes out |
 
 ## Rules
 - USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it from any folder), then run `ghm`. Do not open `loadout/` or `workshop/` to use it.

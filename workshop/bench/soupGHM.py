@@ -6,6 +6,8 @@
     python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
     python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--size 60] [--draws 40] [--sheet WORDS] [--write]
                                                              breed, cross, mutate; a tournament; the champion preset
+    python -B workshop/bench/soupGHM.py predict PRESET [--sheet WORDS] [--record]   the soup's guess, kept in soup.txt
+    python -B workshop/bench/soupGHM.py calibrate            every kept guess against what the bench measured after it
     python -B workshop/bench/soupGHM.py --selftest
 
 Why (Max, 2026-12-12): "githubmaster has added too much too fast". 240 pieces, 203 presets, 26 stacks, 1,561 commits
@@ -440,6 +442,88 @@ def genes_table(sheet: str = "") -> list[str]:
     return out
 
 
+# ---- predict, then let the bench grade it ------------------------------------------------------------------------
+
+
+def predict(name: str, sheet: str = "", draws: int = DRAWS) -> dict:
+    """The soup's guess for a preset as it stands: cost per run against bare and RIGHT points, with an 80% band.
+    Recorded BEFORE the preset's next bench run, the guess can be graded by `calibrate` (a guess written after the
+    rows came in grades nothing)."""
+    presets = all_presets()
+    world = Soup(price(sheet_rows(sheet), presets, draws), needs())
+    d = world.draws(frozenset(genes_of(presets[name])))
+    costs = sorted(math.exp(-s) for s, _ in d[1:])
+    return {"t": dt.datetime.now().isoformat(timespec="seconds"), "predict": name, "sheet": sheet,
+            "cost_x": round(math.exp(-d[0][0]), 3), "band": [round(costs[len(costs) // 10], 3),
+                                                             round(costs[-1 - len(costs) // 10], 3)],
+            "right_pts": round(100 * d[0][1], 1), "distance": world.distance(frozenset(genes_of(presets[name])))}
+
+
+def measured(name: str, sheet: str = "", after: str = "") -> dict:
+    """What the bench saw for `name` after `after`: per (sheet, model) where bare ran too, the median cost of a run
+    against bare's; the geometric mean over those cells, and RIGHT share against bare's in points."""
+    rows = sheet_rows(sheet)
+    ratios, ours, theirs, nbare = [], [], [], []
+    for cell in sorted({(r.get("sheet"), r.get("model")) for r in rows if r.get("arm") == name}):
+        def runs(arm: str) -> list[list[dict]]:
+            return x22GHM.runs_of([r for r in rows if (r.get("sheet"), r.get("model")) == cell and r.get("arm") == arm])
+        mine = [u for u in runs(name) if u[0]["t"] > after]
+        bare = runs("bare")
+        if not mine or not bare:
+            continue
+        ratios.append(statistics.median(map(x22GHM.run_cost, mine)) / statistics.median(map(x22GHM.run_cost, bare)))
+        nbare.append(len(bare))
+        ours += [x22GHM.run_right(u) for u in mine]
+        theirs += [x22GHM.run_right(u) for u in bare]
+    if not ratios:
+        return {"cells": 0, "runs": 0}
+    return {"cells": len(ratios), "runs": len(ours), "bare_runs": min(nbare),
+            "cost_x": round(math.exp(statistics.fmean(math.log(x) for x in ratios)), 3),
+            "right_pts": round(100 * (statistics.fmean(ours) - statistics.fmean(theirs)), 1)}
+
+
+def run_noise(rows: list[dict]) -> float:
+    """How far one run's log cost strays inside its own (sheet, model, arm): the median standard deviation over the
+    cells with 3+ runs. T17 says a run can cost 75x another; a guess's band that ignores this is too sure."""
+    cells: dict[tuple, list[float]] = {}
+    for run in x22GHM.runs_of(rows):
+        cost = x22GHM.run_cost(run)
+        if cost > 0:
+            cells.setdefault((run[0].get("sheet"), run[0].get("model"), run[0].get("arm")), []).append(math.log(cost))
+    sds = [statistics.stdev(v) for v in cells.values() if len(v) >= 3]
+    return statistics.median(sds) if sds else 0.0
+
+
+def calibrate() -> list[str]:
+    """Every recorded guess against what the bench measured after it. Two bands: the soup's own (doubt about the gene
+    prices only) and that band widened by run noise for the runs actually measured (1.28 sd: the same 80%)."""
+    guesses = [x for x in snapshots(every=True) if "predict" in x]
+    noise = {}
+    out = [f"{'preset':18} {'when':16} {'guess cost x':>12} {'80% band':>13} {'measured':>9} {'runs':>4} {'in band':>7} "
+           f"{'+ run noise':>16}"]
+    hits = wide_hits = graded = 0
+    for g in guesses:
+        m = measured(g["predict"], g.get("sheet", ""), g["t"])
+        if not m["runs"]:
+            out.append(f"{g['predict']:18} {g['t'][:16]:16} {g['cost_x']:12.2f} {g['band'][0]:6.2f}-{g['band'][1]:<6.2f} "
+                       f"{'no runs yet':>9}")
+            continue
+        inside = g["band"][0] <= m["cost_x"] <= g["band"][1]
+        sheet = g.get("sheet", "")
+        if sheet not in noise:
+            noise[sheet] = run_noise(sheet_rows(sheet))
+        spread = 1.28 * noise[sheet] * math.sqrt(1 / m["runs"] + 1 / m["bare_runs"])
+        lo, hi = g["band"][0] * math.exp(-spread), g["band"][1] * math.exp(spread)
+        wide = lo <= m["cost_x"] <= hi
+        hits, wide_hits, graded = hits + inside, wide_hits + wide, graded + 1
+        out.append(f"{g['predict']:18} {g['t'][:16]:16} {g['cost_x']:12.2f} {g['band'][0]:6.2f}-{g['band'][1]:<6.2f} "
+                   f"{m['cost_x']:9.2f} {m['runs']:4} {'yes' if inside else 'NO':>7} "
+                   f"{lo:6.2f}-{hi:<6.2f} {'yes' if wide else 'NO'}")
+    out.append(f"graded {graded} of {len(guesses)} guesses; inside the soup's own 80% band {hits}, inside it with run "
+               f"noise {wide_hits} (honest doubt lands about 8 in 10)")
+    return out
+
+
 # ---- metrics -----------------------------------------------------------------------------------------------------
 
 
@@ -608,10 +692,12 @@ def show(m: list[dict], last: dict | None) -> list[str]:
     return out
 
 
-def snapshots() -> list[dict]:
+def snapshots(every: bool = False) -> list[dict]:
+    """soup.txt's metric snapshots; with every=True also the recorded guesses (rows with "predict")."""
     if not SNAPSHOTS.exists():
         return []
-    return [json.loads(x) for x in SNAPSHOTS.read_text("utf-8").splitlines() if x.strip()]
+    rows = [json.loads(x) for x in SNAPSHOTS.read_text("utf-8").splitlines() if x.strip()]
+    return rows if every else [x for x in rows if "values" in x]
 
 
 # ---- selftest ----------------------------------------------------------------------------------------------------
@@ -655,6 +741,10 @@ def selftest() -> int:
     check("repair adds what a piece refuses to go without", "a" in world.repair({"b"}, random.Random(0)))
     world.index["env:K=1"], world.index["env:K=2"] = 0, 0
     check("repair keeps one value per key", len(world.repair({"env:K=1", "env:K=2"}, random.Random(0))) == 1)
+    noisy = [{"t": f"2026-01-0{d}", "arm": "n", "sheet": "s", "model": "m", "phase": None, "verdict": "RIGHT",
+              "cost_list_usd": c} for d, c in ((1, 1.0), (2, math.e), (3, math.e ** 2))]
+    check("run noise is the sd of log cost in a cell", abs(run_noise(noisy) - 1.0) < 1e-9)
+    check("run noise needs 3 runs in a cell", run_noise(noisy[:2]) == 0.0)
     m = [{"id": "X", "name": "x", "value": 1.0, "target": 2.0, "better": "up"}]
     check("a metric under its target says NO", show(m, None)[1].endswith("NO"))
     print("SELFTEST OK" if not bad else f"SELFTEST FAILED: {len(bad)}")
@@ -681,6 +771,17 @@ def main(argv: list[str]) -> int:
     sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv[:-1] else ""
     if cmd == "genes":
         print("\n".join(genes_table(sheet)))
+        return 0
+    if cmd == "predict" and len(argv) > 1:
+        guess = predict(argv[1], sheet)
+        print(json.dumps(guess))
+        if "--record" in argv:
+            with SNAPSHOTS.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(guess) + "\n")
+            print(f"recorded in {SNAPSHOTS.relative_to(REPO).as_posix()}: `soup calibrate` grades it after the next bench run")
+        return 0
+    if cmd == "calibrate":
+        print("\n".join(calibrate()))
         return 0
     if cmd == "soup":
         opt = lambda flag, default: int(argv[argv.index(flag) + 1]) if flag in argv else default  # noqa: E731
