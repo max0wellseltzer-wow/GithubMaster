@@ -6,6 +6,8 @@ and how many times more than a bare session. Reads usage.txt only. No session, n
     python -B workshop/bench/yieldGHM.py workflows            each saved workflow's agents: which locating phases run on
                                                               the session's model; pinned no lower than Sonnet (D199)
     python -B workshop/bench/yieldGHM.py workflows --apply    write those model choices into the scripts, then flowGHM check
+    python -B workshop/bench/yieldGHM.py route [WORDS]        per question, the arm and model sure of it at least cost: what
+                                                              routing by question would buy over the one best pick
     python -B workshop/bench/yieldGHM.py --selftest
 
 Why. The bench has about 8,700 graded rows (one per question asked), which make about 2,000 whole runs (x22GHM.runs_of
@@ -41,7 +43,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from nextGHM import GM, graded, groups, judge, presets_now, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
+from nextGHM import GM, arms_of, core, graded, groups, judge, presets_now, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
 
 FLOOR = 0.10                 # a pick's share of RIGHT may fall at most this far below the baseline's
 MIN_RUNS = 2                 # whole runs an arm needs on every core question before it may be picked
@@ -110,6 +112,103 @@ def table(rows: list[dict], want: str = "") -> list[str]:
     lines.append(f"x = baseline price over pick price per RIGHT. A pick keeps its RIGHT share within {FLOOR:.0%} of the baseline's"
                  f" and has {MIN_RUNS}+ runs. 'at least' = baseline low over pick high (90% band).")
     return lines
+
+
+# ---- route: each question to the arm that is sure of it ------------------------------------------------------------
+# Taken from GEPA (Agrawal et al. 2025, arXiv 2507.19457): keep every candidate that is best on at least one instance,
+# not only the best on average, because the per-instance Pareto front holds what an average hides. Here the instances
+# are a sheet's questions and the candidates are (model, arm) cells. `table` asks "which ONE pick"; `route` asks "if a
+# session were set up per kind of question, what would that buy", and names the arms that are never best anywhere.
+# Honest limits: chosen and scored on the same rows (an upper bound, not a promise); rates are shrunk toward 1/2 by
+# one RIGHT and one WRONG (Laplace), so 1 of 1 never reads as sure; a cell needs MIN_RUNS runs on a question to be
+# routed to. A run's price is its summed mean cost over the chance that every question in it is RIGHT, the same
+# whole-run rule as armsGHM (a cheap WRONG is a loss): sum(cost) / prod(rate). ROUTE_SEARCH caps the exact search.
+
+ROUTE_SEARCH = 200_000
+
+
+def rate(cell: tuple) -> float:
+    """A question's chance of RIGHT for one cell, shrunk: (right + 1) / (runs + 2)."""
+    return (cell[0] + 1) / (cell[0] + cell[1] + 2)
+
+
+def _price(picks: list[tuple[float, float]]) -> float:
+    p = 1.0
+    for r, _ in picks:
+        p *= r
+    return sum(c for _, c in picks) / p if p else float("inf")
+
+
+def route_cells(cells: dict, questions: list[str]) -> dict:
+    """cells: (model, arm) -> {question: (right, wrong, [costs])}. The best single cell, the best route, and the
+    cells on some question's front. Exact over each question's (rate, cost) Pareto front when small, else greedy."""
+    full = {k: v for k, v in cells.items()
+            if all(q in v and v[q][0] + v[q][1] >= MIN_RUNS for q in questions)}
+    if not full or not questions:
+        return {}
+    num = {k: {q: (rate(v[q]), sum(v[q][2]) / len(v[q][2]) if v[q][2] else 0.0) for q in questions} for k, v in full.items()}
+    single = min(num, key=lambda k: (_price([num[k][q] for q in questions]), k))
+    fronts = {}
+    for q in questions:
+        opts = sorted(num, key=lambda k: (-num[k][q][0], num[k][q][1], k))
+        front, cheapest = [], float("inf")
+        for k in opts:                                  # highest rate first; keep one only if it is also cheaper
+            if num[k][q][1] < cheapest:
+                front.append(k)
+                cheapest = num[k][q][1]
+        fronts[q] = front
+    size = 1
+    for q in questions:
+        size *= len(fronts[q])
+    if size <= ROUTE_SEARCH:
+        best, best_price = None, float("inf")
+        import itertools
+        for combo in itertools.product(*(fronts[q] for q in questions)):
+            pr = _price([num[k][q] for k, q in zip(combo, questions)])
+            if pr < best_price:
+                best, best_price = combo, pr
+        chosen = dict(zip(questions, best))
+    else:
+        chosen = {q: min(fronts[q], key=lambda k: (num[k][q][1] / num[k][q][0], k)) for q in questions}
+    single_price = _price([num[single][q] for q in questions])
+    route_price = _price([num[chosen[q]][q] for q in questions])
+    on_front = sorted({k for f in fronts.values() for k in f})
+    return {"single": single, "single_price": single_price, "route": chosen, "route_price": route_price,
+            "headroom": single_price / route_price if route_price else 1.0, "front": on_front,
+            "never": sorted(set(num) - set(on_front)), "cells": len(num)}
+
+
+def route(rows: list[dict], want: str = "", now: dict | None = None) -> list[str]:
+    by_sheet: dict[str, dict] = {}
+    for sheet, model, rs, _ in groups(rows, want, False, now):
+        for arm, v in arms_of(rs).items():
+            by_sheet.setdefault(sheet, {})[(model, arm)] = v["cells"]
+    lines = []
+    for sheet, cells in sorted(by_sheet.items()):
+        base = base_of({k: None for k in cells})
+        questions = sorted(cells[base]) if base else core({f"{m}/{a}": {"cells": c} for (m, a), c in cells.items()})
+        r = route_cells(cells, questions)
+        if not r:
+            lines.append(f"{sheet.split()[0]}: no two cells with {MIN_RUNS}+ runs on every question")
+            continue
+        used = sorted(set(r["route"].values()))
+        if len(questions) == 1:      # one question (a whole session): no route, only the rate-vs-cost Pareto front
+            lines.append(f"{sheet.split()[0]}: 1 question, so no route; pick {name(r['single'])} ${r['single_price']:.3f}"
+                         f"/RIGHT run; Pareto front (sure vs cheap) {', '.join(name(k) for k in r['front'])}"
+                         f" ({len(r['front'])} of {r['cells']})")
+        else:
+            lines.append(f"{sheet.split()[0]}: {len(questions)} questions; one pick {name(r['single'])} "
+                         f"${r['single_price']:.3f}/RIGHT run; route ${r['route_price']:.3f} ({r['headroom']:.2f}x) over "
+                         f"{len(used)} cell(s); {len(r['front'])} of {r['cells']} cells best somewhere")
+        if len(used) > 1:
+            for q in questions:
+                lines.append(f"    {q[:40]:40} -> {name(r['route'][q])}")
+        if r["never"]:
+            lines.append(f"    dominated everywhere (another cell as sure and cheaper): {', '.join(name(k) for k in r['never'][:8])}"
+                         + (f" (+{len(r['never']) - 8})" if len(r["never"]) > 8 else ""))
+    lines.append("In-sample (chosen and scored on the same rows): an upper bound on what routing by question buys. "
+                 "Rates shrunk (right+1)/(runs+2); a cell needs %d+ runs per question." % MIN_RUNS)
+    return lines or ["no graded rows on a sheet as it is now"]
 
 
 # ---- pick: a task to a sheet -------------------------------------------------------------------------------------
@@ -281,6 +380,17 @@ def selftest() -> int:
     other.write_text("# four changes in four big files\n[[q]]\n", encoding="utf-8")
     near = nearest("where is the recall function", {"a": ("A", sheet), "b": ("B", other)})
     checks.append(("a task is matched to the sheet that says it", near[0][1] == "A"))
+    # route: two arms each best on one question; the route mixes them and beats both
+    mixed = {("haiku", "a"): {"q1": (5, 0, [0.1] * 5), "q2": (1, 4, [0.1] * 5)},
+             ("haiku", "b"): {"q1": (1, 4, [0.1] * 5), "q2": (5, 0, [0.1] * 5)},
+             ("haiku", "thin"): {"q1": (1, 0, [0.001]), "q2": (1, 0, [0.001])}}
+    r = route_cells(mixed, ["q1", "q2"])
+    checks += [("route takes each question from the arm that is sure of it", r["route"] == {"q1": ("haiku", "a"), "q2": ("haiku", "b")}),
+               ("route is cheaper per RIGHT run than the best single arm", r["route_price"] < r["single_price"]),
+               ("an arm with fewer than MIN_RUNS runs on a question is not routed to", ("haiku", "thin") not in r["route"].values()),
+               ("rates are shrunk: 5 of 5 RIGHT reads below 100%", abs(rate((5, 0, [])) - 6 / 7) < 1e-9),
+               ("one arm best everywhere: route equals it, headroom 1.0",
+                abs(route_cells({k: mixed[k] for k in [("haiku", "a")]}, ["q1"])["headroom"] - 1.0) < 1e-9)]
     bad = [label for label, ok in checks if not ok]
     for label, ok in checks:
         print(("ok    " if ok else "FAIL  ") + label)
@@ -293,6 +403,8 @@ def main(argv: list[str]) -> int:
     rows = graded()
     if argv[:1] == ["pick"] and len(argv) > 1:
         print("\n".join(pick(rows, " ".join(argv[1:]))))
+    elif argv[:1] == ["route"]:
+        print("\n".join(route(rows, " ".join(argv[1:]))))
     elif argv[:1] == ["workflows"]:
         print("\n".join(workflows(rows, apply="--apply" in argv)))
     else:
