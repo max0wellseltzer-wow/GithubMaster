@@ -450,7 +450,7 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None) -> li
         remember(raw, known)
         words, script = peel(raw)
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] if words else ""
-        if words and spell(words[0], known) == [None]:
+        if words and words[0].startswith(("$", SUBST)) and spell(words[0], known) == [None]:
             found.append(None)                           # $(echo touch) x, $UNSET x: what runs cannot be read
         plain = [word for word in words[1:] if not word.startswith("-")]
         if script:                                       # bash -c 'touch x': read the script, where the shell is
@@ -974,7 +974,7 @@ HOLES_OK = ("git commit -m 'fix'", "make test 2>&1 | tail -5", "make &> scratch/
             "python -c \"print(open('config/checks.txt').read())\"", "python -c \"open('scratch/o.txt', 'w').write('x')\"",
             "python -c \"import json, pathlib; json.loads(pathlib.Path('config/x.json').read_text())\"", "python -c \"print('open(1, \\\"w\\\")')\"",
             "python3 - <<'PY'" + NL + "print(open('README.md').read())" + NL + "PY", "for f in src/a.py src/b.py; do python $f; done",
-            "echo $((1 + 2)) > scratch/n.txt")
+            "echo $((1 + 2)) > scratch/n.txt", 'deck note "a; vars/\\$()/python -c x" 2>&1')
 
 
 def selftest() -> int:
@@ -1048,7 +1048,7 @@ def selftest() -> int:
         if lands not in [target_relative(t) for t in shell_targets(command, edits=True)]:
             problems.append("a hole is open: " + command)
     for command in HOLES_OK:                         # must still pass: no stray file, no protected file
-        if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command):
+        if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command) or None in shell_targets(command, edits=True):
             problems.append("false positive on " + command)
     for command in UNKNOWN:
         if None not in shell_targets(command, edits=True):
