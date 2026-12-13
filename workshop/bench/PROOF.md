@@ -318,3 +318,24 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 - The 9 new stacks: their costs are measured (STACKS.md: start bytes, hooks and milliseconds per event). What they
   save in real sessions is not: about 5 long-cloud runs each (~$0.9 a run, sonnet), `seriesGHM.py --arm` once
   each is made a preset.
+
+### Round 2026-12-13 (cross-pollination): the bench measured against itself
+Report: `workshop/research/2026-12-13_cross-pollination/README.md`. Each item below was red before its change and
+green after.
+- **The repo copy is a hidden variable.** One arm on one sheet costs $0.33 to $0.65 across 7 exam copies (wide-exam
+  bare). 17 of 115 judged arm cells pool two or more copies. `nextGHM.arms_of` now counts `copies`, and `yieldGHM.py route`
+  marks such cells `[N copies]`.
+- **A crashed API call is no verdict.** `nextGHM.graded` now leaves out `stop: api_error`, as `paired()` already did.
+  101 such sessions (2026-11-25, 97 of them at $0) had made WRONG runs read 3x cheaper than RIGHT ones. Without them
+  the ratio is 0.96.
+- **Cost noise sets the runs.** The median cost CV is 0.18 (p90 0.42, over 99 cells). That means 6 runs an arm to see 30%, 14 to see
+  20% and 53 to see 10%. `powerGHM.py --cost` prints this from usage.txt.
+- **`retireGHM.py simplify PRESET PIECE`**: Fishtest's simplification SPRT, pairing runs by sheet, question, model,
+  copy and the newest version. `benchGHM.sprt` gains `margin` and `draws` (off by default, so the old test is unchanged).
+  It had had no real caller, because only 579 of 10,562 rows carry the `run` field that `sprt_pairs` keys on.
+- **A verdict that went away under correct measurement.** lean-deep without reads.fence read SIMPLIFY (+3.10 over
+  9 rounds) while older preset versions were pooled. On the newest versions only, it reads MORE RUNS (+0.62, 3 rounds).
+- **`yieldGHM.py route`** (GEPA's per-question Pareto front): routing by question buys at most 1.03x (recall-exam).
+  On headroom-exam (haiku), 20 of 22 cells are dominated, soup-champion among them (its newest version: 1 RIGHT of 2 runs).
+- Open: buy 3 or more runs of soup-champion on headroom-exam (haiku); run `simplify` on the 19 WATCH pieces once each has
+  paired runs on one copy.

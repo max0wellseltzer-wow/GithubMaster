@@ -121,3 +121,15 @@ Scope:
 5. **Hooks are not where the time goes.** Hook time is at most 1.1% of wall time per arm (x-defs-where, n=10). The next highest are cx-memory 0.5% and s22-all 0.4%.
 6. **The cache works.** The median session reads 92% of its input tokens from cache (p10 84%).
 7. **Stop reasons.** 2,036 sessions completed, 101 ended in api_error (all on 11-25), and 7 were stopped by a stop hook.
+
+## 7. Built from these findings (second pass)
+| Stratagem | Change | Proof |
+|---|---|---|
+| Fishtest pairing | `nextGHM.arms_of` counts `copies`; `route` marks `[N copies]` | nextGHM selftest "an arm run on two repo copies says so" |
+| Clean the instrument | `nextGHM.graded` drops `stop: api_error` | nextGHM selftest "a crashed API call is no verdict" |
+| Power before verdicts | `powerGHM.py --cost`: runs an arm per cost change, from usage.txt's own CV | powerGHM selftest (CV 0.18: 13 runs for 20%, 51 for 10%) |
+| Simplification tests | `retireGHM.py simplify PRESET PIECE [--margin]`; `benchGHM.sprt(margin, draws)` | retire selftest (no-effect piece gives SIMPLIFY, a 33% saving gives KEEP, other copies and old versions are not paired); a margin-0 mutant fails it |
+| Pareto, not podium | `yieldGHM.py route` | yield selftest (5 checks) |
+
+The lesson worth keeping: the only SIMPLIFY verdict found on real rows (lean-deep without reads.fence) came from
+pooling older preset versions. Held to the newest version, it is MORE RUNS. Measuring correctly removed it.

@@ -180,10 +180,16 @@ def route_cells(cells: dict, questions: list[str]) -> dict:
 
 def route(rows: list[dict], want: str = "", now: dict | None = None) -> list[str]:
     by_sheet: dict[str, dict] = {}
+    copies: dict = {}
     for sheet, model, rs, _ in groups(rows, want, False, now):
         for arm, v in arms_of(rs).items():
             by_sheet.setdefault(sheet, {})[(model, arm)] = v["cells"]
+            copies[(sheet, model, arm)] = v.get("copies", 1)
     lines = []
+
+    def mixed(sheet, k):        # a cell whose runs come from 2+ repo copies: the copy moves cost too (2026-12-13)
+        n = copies.get((sheet, k[0], k[1]), 1)
+        return f" [{n} copies]" if n > 1 else ""
     for sheet, cells in sorted(by_sheet.items()):
         base = base_of({k: None for k in cells})
         questions = sorted(cells[base]) if base else core({f"{m}/{a}": {"cells": c} for (m, a), c in cells.items()})
@@ -194,7 +200,7 @@ def route(rows: list[dict], want: str = "", now: dict | None = None) -> list[str
         used = sorted(set(r["route"].values()))
         if len(questions) == 1:      # one question (a whole session): no route, only the rate-vs-cost Pareto front
             lines.append(f"{sheet.split()[0]}: 1 question, so no route; pick {name(r['single'])} ${r['single_price']:.3f}"
-                         f"/RIGHT run; Pareto front (sure vs cheap) {', '.join(name(k) for k in r['front'])}"
+                         f"/RIGHT run; Pareto front (sure vs cheap) {', '.join(name(k) + mixed(sheet, k) for k in r['front'])}"
                          f" ({len(r['front'])} of {r['cells']})")
         else:
             lines.append(f"{sheet.split()[0]}: {len(questions)} questions; one pick {name(r['single'])} "
@@ -207,7 +213,8 @@ def route(rows: list[dict], want: str = "", now: dict | None = None) -> list[str
             lines.append(f"    dominated everywhere (another cell as sure and cheaper): {', '.join(name(k) for k in r['never'][:8])}"
                          + (f" (+{len(r['never']) - 8})" if len(r["never"]) > 8 else ""))
     lines.append("In-sample (chosen and scored on the same rows): an upper bound on what routing by question buys. "
-                 "Rates shrunk (right+1)/(runs+2); a cell needs %d+ runs per question." % MIN_RUNS)
+                 "Rates shrunk (right+1)/(runs+2); a cell needs %d+ runs per question. [N copies]: its runs pool N repo copies, "
+                 "whose own effect on cost is mixed in (pair by copy: retireGHM.py simplify)." % MIN_RUNS)
     return lines or ["no graded rows on a sheet as it is now"]
 
 
