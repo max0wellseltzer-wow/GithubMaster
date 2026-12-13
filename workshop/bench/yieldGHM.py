@@ -66,8 +66,12 @@ def priced(rows: list[dict], want: str = "", now: dict | None = None, every: boo
     (`every`: old versions of sheets too)."""
     out: dict[str, dict] = {}
     for sheet, model, rs, _ in groups(rows, want, every, now):
+        repos: dict = {}
+        for r in rs:
+            repos.setdefault(r["arm"], set()).add(r.get("repo"))
         for arm, v in judge(sheet, model, rs).get("arms", {}).items():
-            out.setdefault(sheet, {})[(model, arm)] = {**v, "share": v["right"] / v["graded"] if v["graded"] else 0.0}
+            out.setdefault(sheet, {})[(model, arm)] = {**v, "share": v["right"] / v["graded"] if v["graded"] else 0.0,
+                                                      "repos": repos.get(arm, set())}
     return out
 
 
@@ -91,6 +95,9 @@ def verdict(cells: dict) -> dict:
     base = base_of(cells)
     best = best_of(cells, base)
     out = {"base": base, "best": best}
+    if base and best and base != best and cells[base].get("repos") and cells[best].get("repos") \
+            and not cells[base]["repos"] & cells[best]["repos"]:
+        out["apart"] = True     # no repo copy in common: the copy's own effect on cost (up to 2x, 2026-12-13) is in the x
     if base and best and cells[best]["price"] > 0 and cells[best]["high"] > 0:   # a pick that cost 0 (rows without cost) has no multiplier
         b, p = cells[base], cells[best]
         out.update(times=b["price"] / p["price"], at_least=b["low"] / p["high"])
@@ -108,9 +115,12 @@ def table(rows: list[dict], want: str = "") -> list[str]:
         b, p = cells.get(v["base"]), cells.get(v["best"])
         lines.append(f"{sheet.split()[0][:32]:32} {name(v['base']):16} {b['price'] if b else 0:8.3f}  {name(v['best'])[:30]:30} "
                      f"{p['price'] if p else 0:8.3f} {p['share'] if p else 0:6.0%}  "
-                     + (f"{v['times']:6.1f} {v['at_least']:8.1f}" if "times" in v else f"{'-':>6} {'-':>8}"))
+                     + (f"{v['times']:6.1f} {v['at_least']:8.1f}" if "times" in v else f"{'-':>6} {'-':>8}")
+                     + ("  ≠copy" if v.get("apart") else ""))
     lines.append(f"x = baseline price over pick price per RIGHT. A pick keeps its RIGHT share within {FLOOR:.0%} of the baseline's"
                  f" and has {MIN_RUNS}+ runs. 'at least' = baseline low over pick high (90% band).")
+    lines.append("≠copy: pick and baseline never ran on one repo copy, so the x mixes in the copy's own effect"
+                 " (one arm cost $0.33-$0.65 across copies, 2026-12-13).")
     return lines
 
 
@@ -387,6 +397,10 @@ def selftest() -> int:
     other.write_text("# four changes in four big files\n[[q]]\n", encoding="utf-8")
     near = nearest("where is the recall function", {"a": ("A", sheet), "b": ("B", other)})
     checks.append(("a task is matched to the sheet that says it", near[0][1] == "A"))
+    apart = {k: dict(v, repos={"/c1"}) for k, v in cells.items()}
+    apart[("haiku", "x")]["repos"] = {"/c2"}
+    checks += [("a pick that shares no repo copy with the baseline is marked", verdict(apart).get("apart") is True),
+               ("a pick on the baseline's copy is not marked", not verdict({k: dict(v, repos={"/c1"}) for k, v in cells.items()}).get("apart"))]
     # route: two arms each best on one question; the route mixes them and beats both
     mixed = {("haiku", "a"): {"q1": (5, 0, [0.1] * 5), "q2": (1, 4, [0.1] * 5)},
              ("haiku", "b"): {"q1": (1, 4, [0.1] * 5), "q2": (5, 0, [0.1] * 5)},

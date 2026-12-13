@@ -395,5 +395,12 @@ green after.
   9 rounds) while older preset versions were pooled. On the newest versions only, it reads MORE RUNS (+0.62, 3 rounds).
 - **`yieldGHM.py route`** (GEPA's per-question Pareto front): routing by question buys at most 1.03x (recall-exam).
   On headroom-exam (haiku), 20 of 22 cells are dominated, soup-champion among them (its newest version: 1 RIGHT of 2 runs).
-- Open: buy 3 or more runs of soup-champion on headroom-exam (haiku); run `simplify` on the 19 WATCH pieces once each has
-  paired runs on one copy.
+- Third pass:
+  - `rent_sides` (which feeds rent, odds and retire) drops api_error sessions (`rent_crash_selftest`, red before green).
+  - `yieldGHM` marks `≠copy` when the pick and the baseline never shared a repo copy (hard2-exam's 12.6x is one).
+  - `retireGHM.py simplify --all` pairs on the newest pieces_sha both sides ran. All 14 one-piece-out arms read MORE RUNS.
+    The closest are lean-deep~reads.outline (+2.48 of 2.94, wide-exam, opus) and lean-long~reads.once (+1.86).
+- Open:
+  - The runs to buy are listed in `memory/working/2026/2026-12-13_2053_*`. The bench refused them on 2026-12-13
+    because the plan window was at 80%, over `--plan-stop` 70%.
+  - The tools disagree, with no winner yet: `memory/facts/2026/2026-12-13_2053_*`.

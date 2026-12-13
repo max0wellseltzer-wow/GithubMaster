@@ -796,6 +796,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
     out.append(("bench sprt", sprt_selftest()))
+    out.append(("rent: a crashed API call is no run", rent_crash_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -2799,6 +2800,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    rows = [r for r in rows if r.get("stop") != "api_error"]      # a crashed API call is no run (rent_crash_selftest)
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
@@ -3390,6 +3392,16 @@ def ttl_selftest() -> bool:
     got = ttl([folder / "a.jsonl"])
     return (got["calls"] == 2 and got["late"] == 1 and abs(got["cost_1h"] - (20 + 10 + 20 + 11)) < 1e-9
             and abs(got["cost_5m"] - (12.5 + 10 + 150)) < 1e-9)
+
+
+def rent_crash_selftest() -> bool:
+    """A session that stopped on an API error is no run of either side (2026-12-13: 101 such sessions, graded WRONG at
+    about $0, sat in usage.txt; nextGHM.graded and paired() already left them out, rent_sides did not)."""
+    row = lambda arm, stop: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "verdict": "WRONG",  # noqa: E731
+                             "cost_list_usd": 0, "stop": stop}
+    sides = rent_sides([row("p", "completed"), row("p~k", "api_error"), row("p~k", "completed")])
+    pairs = [pair for _, ps in sides for pair in ps]
+    return len(pairs) == 1 and len(pairs[0][2]) == 1
 
 
 def rent_selftest() -> bool:

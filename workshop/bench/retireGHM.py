@@ -3,6 +3,7 @@
     python -B workshop/bench/retireGHM.py                 the report, from usage.txt (the bench's own verdicts)
     python -B workshop/bench/retireGHM.py simplify PRESET PIECE [--margin 0.10] [--model M] [--sheet WORDS]
                                                           Fishtest's simplification test: is PRESET~PIECE no worse
+    python -B workshop/bench/retireGHM.py simplify --all [--margin 0.10]   every PRESET~PIECE arm the bench has rows for
     python -B workshop/bench/retireGHM.py --selftest
 
 CONSTITUTION article 11 promised this: "a piece whose measured rent is a cost is not yet taken out by anything".
@@ -155,12 +156,17 @@ def simplify_pairs(rows: list, preset: str, piece: str, model: str = "", sheet: 
     without = f"{preset}~{piece}"
     groups: dict = {}
     sessions = whole_sessions(rows)
-    newest = {}                     # each arm's newest pieces_sha only, as nextGHM.arms_of: an older version is another arm
+    # One version only: the newest pieces_sha BOTH sides ran (a `~piece` arm carries its preset's sha, as rent_sides
+    # pairs them). An older version is another arm, and mixing versions once read SIMPLIFY where one version says MORE RUNS.
+    last: dict = {}
     for r in sessions:
-        if r.get("arm") in (preset, without) and r.get("t", "") >= newest.get(r["arm"], ("", ""))[0]:
-            newest[r["arm"]] = (r.get("t", ""), r.get("pieces_sha") or "")
+        if r.get("arm") in (preset, without):
+            key = (r["arm"], r.get("pieces_sha") or "")
+            last[key] = max(last.get(key, ""), r.get("t", ""))
+    shared = {sha for (arm, sha) in last if arm == preset} & {sha for (arm, sha) in last if arm == without}
+    keep = max(shared, key=lambda sha: max(last[(preset, sha)], last[(without, sha)]), default=None)
     for r in sessions:
-        if r.get("arm") in newest and (r.get("pieces_sha") or "") != newest[r["arm"]][1]:
+        if r.get("arm") in (preset, without) and (r.get("pieces_sha") or "") != keep:
             continue
         if r.get("arm") in (preset, without) and model in (r.get("model") or "") and sheet in r.get("sheet", "") \
                 and r.get("stop") != "api_error":
@@ -183,6 +189,7 @@ def simplify(rows: list, preset: str, piece: str, margin: float = 0.10, model: s
         from powerGHM import measured_cvs
         cvs = measured_cvs(rows)
         cv = cvs[len(cvs) // 2] if cvs else 0.18
+    cv = max(cv, 0.01)              # rows with no spread at all would give no noise to divide by
     p1 = 0.5 * (1 + math.erf(margin / (cv * math.sqrt(2)) / math.sqrt(2)))
     rounds, unpaired, copies = simplify_pairs(rows, preset, piece, model, sheet)
     word, llr, used = bench.sprt(rounds, 1 - p1, p1, margin=margin, draws=True)
@@ -194,8 +201,31 @@ def simplify(rows: list, preset: str, piece: str, margin: float = 0.10, model: s
             "  SIMPLIFY means no worse without it: taking it out is Max's call (article 12). Nothing is edited."]
 
 
+def simplify_all(rows: list, margin: float = 0.10) -> list:
+    """simplify() for every `<preset>~<piece>` arm (one piece out) whose preset has rows too: one line each,
+    SIMPLIFY first, then KEEP, then MORE RUNS by rounds."""
+    arms = {r["arm"] for r in rows if r.get("arm")}
+    found = sorted({tuple(a.split("~", 1)) for a in arms if a.count("~") == 1 and a.split("~")[0] in arms})
+    from powerGHM import measured_cvs
+    cvs = measured_cvs(rows)
+    cv = cvs[len(cvs) // 2] if cvs else 0.18
+    out = []
+    for preset, piece in found:
+        out.append(simplify(rows, preset, piece, margin, cv=cv)[0])
+    rank = {"SIMPLIFY": 0, "KEEP": 1, "MORE RUNS": 2}
+    out.sort(key=lambda line: (rank[next(w for w in rank if f": {w} " in line)], line))
+    return out + [f"{len(found)} one-piece-out arms; margin {margin:.0%}; rounds pair one copy and the newest versions only. "
+                  "SIMPLIFY is no worse without it, not proof it costs: taking it out is Max's call."]
+
+
 def retire_main() -> int:
     argv = sys.argv[1:]
+    if argv[:2] == ["simplify", "--all"]:
+        opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
+        sys.path.insert(0, str(HERE))
+        from nextGHM import graded
+        print("\n".join(simplify_all(graded(), float(opt("--margin", 0.10)))))
+        return 0
     if argv[:1] == ["simplify"] and len(argv) >= 3:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
         sys.path.insert(0, str(HERE))
@@ -266,6 +296,8 @@ def retire_selftest() -> int:
     bad += ["a piece that saves 33% was not KEEP"] * ("KEEP" not in simplify(dear, "p", "k", cv=0.18)[0])
     old = [dict(r, pieces_sha="old", t="2026-12-01" + r["t"][10:]) for r in same if r["arm"] == "p~k"]
     bad += ["an older version of an arm was paired"] * (len(simplify_pairs(same + old, "p", "k")[0]) != 12)
+    every = simplify_all(same + [run("q", 1.0, i=i) for i in range(3)], 0.10)
+    bad += ["simplify --all missed a one-piece-out arm"] * (not any(line.startswith("p without k: SIMPLIFY") for line in every))
     bad += ["runs on two repo copies were paired"] * (simplify_pairs(apart, "p", "k")[0] != [])
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
