@@ -13,6 +13,7 @@ that names a failure (FAILS) passes whole. What the model gets instead: the comm
 were not shown, and the output's last line (a runner's tally). The command is never changed; the same command with
 ` # all` on the end passes whole.
 """
+from __future__ import annotations
 
 import json
 import re

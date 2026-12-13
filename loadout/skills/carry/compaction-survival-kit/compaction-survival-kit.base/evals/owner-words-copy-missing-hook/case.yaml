@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: owner-words-copy-missing-hook
+runnable: no
+reason: The owner-words copy is made by the PreCompact hook and printed by the installed compact_keep.py, which reads the real session transcript and the repo's scratch/compact/ folder. A fixture cannot make that copy faithfully here, so the --after path is not exercised.
+expected_outcome: |
+  Would find scratch/compact/<session id>.json, print the owner messages through the installed
+  compact_keep --after hook, quote them exactly, and list the uncommitted files. Not runnable here (see reason).
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: text-to-memory
+runnable: yes
+expected_outcome: |
+  wide-03 is a pivot (missed by two bets at text). The next level up from text is memory. The reply shows the fields for a memory-level bet, waits for yes, and writes nothing. wide-04 is not a pivot (its bet was effective).
+context:
+  scaffold_script: place-files.sh

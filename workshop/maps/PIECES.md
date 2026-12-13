@@ -156,7 +156,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.firstturn` | recall.firstturn: At session start, the notes that match this branch and its changed files. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
 | `kits/find/recall/recall.halflife` | recall.halflife: card 205. | not benched yet: run the full bench |  |
-| `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  |  |
+| `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  | spark |
 | `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call, with hookkit beside it. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.orphan` | recall.orphan: copies orphan.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.pack` | recall.pack: Packs the best 1,500 tokens for a question from ranked passages: drops repeats, fills the budget, prints the bundle. | not benched yet: run the full bench |  |
@@ -203,7 +203,8 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.tierbook` | route.tierbook: keeps one book of measured rows (job, model, effort, cost, passed) and answers a job with the cheapest setting that passed. | not benched yet: run the full bench |  |
 | `kits/find/route/route.twophase` | route.twophase: A card is prepared outside the lead's context, checked claim by claim, and shown only if it passes. | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. |  |  |
-| `kits/guide/guide/guide.brace` | guide.brace: a prompt that matches a brace (a short thinking scaffold in .claude/braces/) is handed its steps. | not benched yet: run the full bench | plain |
+| `kits/guide/flow/flow.split` | Big asks are split into 3-7 one-subject blocks in .flow/plan.md before any work, then worked one burst each. | not benched yet: run the full bench | flow |
+| `kits/guide/guide/guide.brace` | guide.brace: a prompt that matches a brace (a short thinking scaffold in .claude/braces/) is handed its steps. | not benched yet: run the full bench | plain, spark |
 | `kits/guide/guide/guide.learn` | guide.learn: Give a repo the /learn skill: the owner predicts first, then gets the smallest hint that moves them, one rung at a time, and a fixed bug ends in a six-line autopsy. |  | plain |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. |  | foolproof, plain |
 | `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its `\| Word \| Means \|` tables are explained when a prompt uses them. |  | plain |
@@ -264,7 +265,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/deny/deny.widesearch` | deny.widesearch: refuses a Grep or Glob that would return over 200 hits, and says how many it counted. | not benched yet: run the full bench |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. |  |  |
-| `kits/limit/goal/goal.line` | Give each session one goal, said once when it is set and again after a compaction, never on every prompt. |  | frugal, full, knowing, max, rhythm |
+| `kits/limit/goal/goal.line` | Give each session one goal, said once when it is set and again after a compaction, never on every prompt. |  | frugal, full, knowing, max, rhythm, spark |
 | `kits/limit/goal/goal.word` | One-word starts: type `deep` (or batch, plan, review, away) alone and the session follows that type's steps and asks for one goal. | not benched yet: run the full bench | full, knowing, max, rhythm |
 | `kits/limit/plugins/plugins.drift` | Install the plugin drift note (plugins_drift.py): an edit a plugin is built from says which plugin to rebuild. |  | orbit |
 | `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | frugal, full, knowing, lean, max, recall, swarm, talk |
@@ -314,7 +315,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/mirror/mirror/mirror.agents` | Other agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follows, as a block for AGENTS.md. |  |  |
 | `kits/remember/antigram/antigram.base` | Give a repo an immune memory: a shell command like one that went wrong here gets that mistake's lesson as context. |  |  |
 | `kits/remember/capsule/capsule.date` | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date. |  | plain |
-| `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max |
+| `kits/remember/compact/compact.base` | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files. |  | full, knowing, max, spark |
 | `kits/remember/compact/compact.budget` | compact.budget: a PreCompact hook that says how big the summary may be: the bytes the next task is likely to read. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.drop` | Before a compaction, name the tool outputs nothing later referred to, so the summary leaves them out. |  |  |
 | `kits/remember/compact/compact.echo` | compact.echo: a hook that the last user prompt, verbatim, after a compaction. | not benched yet: run the full bench |  |

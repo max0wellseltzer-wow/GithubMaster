@@ -32,6 +32,7 @@ refusal counts for the last SESSIONS (20) sessions). A malformed event leaves th
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -151,6 +152,50 @@ def selftest() -> int:
         (tool("AskUserQuestion", "q1", questions=unmarked) is not None)
     bad += ["spoke on another tool"] * (tool("Bash", "b1", command="rm -rf x") is not None)
     bad += ["a malformed question broke it"] * (tool("AskUserQuestion", "m1", questions="nope") is not None)
+    for n in range(REFUSALS):
+        bad += [f"refusal {n + 1} of {REFUSALS} was not given"] * (not denied(tool("AskUserQuestion", "cnt", questions=unmarked)))
+    bad += ["refusals are counted per session: a new session was let through"] * (not denied(tool("AskUserQuestion", "cnt2", questions=unmarked)))
+    bad += ["a question with no options, empty options or a bare string broke it or was refused"] * any(
+        tool("AskUserQuestion", f"o{n}", questions=[{"question": "x", **extra}]) is not None
+        for n, extra in enumerate(({}, {"options": []}, {"options": ["A"]}, {"options": None})))
+    bad += ["another event was answered"] * (reply({"hook_event_name": "SessionStart", "cwd": str(top), "prompt": "yes"}) is not None)
+    bad += ["a tool_input that is not an object broke it"] * (reply({"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": "t",
+                                                                       "tool_name": "ExitPlanMode", "tool_input": ["x"]}) is not None)
+    bad += ["a plan with Verify and Undo in other forms was refused"] * (tool("ExitPlanMode", "p5", plan="1. a\n2. Check: ls\n3. Rollback: git revert") is not None)
+    bad += ["a plan with only Verify was let through"] * (not denied(tool("ExitPlanMode", "p6", plan="Verify: pytest")))
+    bad += ["a plan with only Undo was let through"] * (not denied(tool("ExitPlanMode", "p7", plan="Undo: git revert")))
+    bad += ["a risky word in a later option refused a safe first one"] * (
+        tool("AskUserQuestion", "p8", questions=[{"question": "q", "options": [{"label": "Keep (Recommended)"}, {"label": "Delete"}]}]) is not None)
+    bad += ["a risky word in the first option's description was not caught"] * (not denied(tool("AskUserQuestion", "p9", questions=[
+        {"question": "q", "options": [{"label": "Go (Recommended)", "description": "will wipe the folder"}]}])))
+    bad += ["a second question was not checked"] * (not denied(tool("AskUserQuestion", "p10", questions=[
+        {"question": "a", "options": [{"label": "Keep (Recommended)"}]}, {"question": "b", "options": [{"label": "No mark"}]}])))
+    bad += [f"the doc says {REFUSALS} refusals and {SESSIONS} sessions kept"] * (REFUSALS != 2 or SESSIONS != 20)
+    for n in range(SESSIONS + 5):
+        tool("AskUserQuestion", f"many{n}", questions=unmarked)
+    kept = kit.load(top, STATE)
+    bad += [f"the state kept {len(kept)} sessions, not the last {SESSIONS}"] * (len(kept) != SESSIONS or f"many{SESSIONS + 4}" not in kept or "many0" in kept)
+    kit.save(top, STATE, ["junk", 3])
+    bad += ["a state file that is not an object broke the count"] * (not denied(tool("AskUserQuestion", "junkstate", questions=unmarked)))
+    bad += ["strings in the question list broke it"] * (tool("AskUserQuestion", "strs", questions=["nope", 5, None]) is not None)
+    bad += ["a post-tool event with a bad plan was refused"] * (reply({"hook_event_name": "PostToolUse", "cwd": str(top), "session_id": "pp",
+                                                                       "tool_name": "ExitPlanMode", "tool_input": {"plan": "x"}}) is not None)
+    bad += ["another tool carrying questions was refused"] * (tool("Bash", "bq", questions=unmarked, command="ls") is not None)
+    second = json.dumps(tool("AskUserQuestion", "n2", questions=[{"question": "a", "options": [{"label": "Keep (Recommended)"}]},
+                                                          {"question": "b", "options": [{"label": "No mark"}]}]))
+    bad += ["the refusal does not number the question it is about"] * ("question 2's first option" not in second or "question 1's" in second)
+    import subprocess
+    home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit, wires both events, sets the env
+    if home.is_file():
+        import tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("guide_yes.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
+        conf = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")) if (repo / ".claude" / "settings.json").is_file() else {}
+        bad += ["install did not wire UserPromptSubmit and PreToolUse ExitPlanMode|AskUserQuestion"] * (
+            set(conf.get("hooks", {})) != {"UserPromptSubmit", "PreToolUse"}
+            or conf.get("hooks", {}).get("PreToolUse", [{}])[0].get("matcher") != "ExitPlanMode|AskUserQuestion")
+        bad += ["install did not set GHM_CUT_SECOND=refuse"] * (conf.get("env", {}).get("GHM_CUT_SECOND") != "refuse")
     return kit.report("guide.yes", bad)
 
 

@@ -6,9 +6,11 @@ command is handed to the deck program (`status` is `deck slot`). Re-running inst
     python -S -B budget_deck.py --hook        (a no-op)
     python -S -B budget_deck.py status|ARGS   (deck slot | deck ARGS; no ARGS is deck slot)
 """
+import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 
 def forward(args: list) -> int:
@@ -23,6 +25,18 @@ def selftest() -> int:
     p = subprocess.run([sys.executable, "-S", "-B", __file__, "--hook"], input='{"hook_event_name":"Stop"}',
                        capture_output=True, text=True, timeout=30)
     ok = p.returncode == 0 and not p.stdout and not p.stderr
+    if os.name != "nt":                      # forward(): a stand-in `deck` on PATH that echoes its arguments and exits 7
+        import tempfile
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "deck").write_text("#!/bin/sh\necho \"deck: $*\"\nexit 7\n", encoding="utf-8", newline="\n")
+        (tmp / "deck").chmod(0o755)
+        gone = subprocess.run([sys.executable, "-S", "-B", __file__, "x"], env={"PATH": str(tmp / "none")}, capture_output=True, text=True)
+        ok = ok and gone.returncode == 1 and "deck is not installed" in gone.stdout
+        for args, want in (([], "deck: slot"), (["status"], "deck: slot"), (["status", "a"], "deck: slot a"), (["ls", "-l"], "deck: ls -l")):
+            got = subprocess.run([sys.executable, "-S", "-B", __file__, *args], env={"PATH": str(tmp)}, capture_output=True, text=True)
+            ok = ok and got.returncode == 7 and got.stdout.strip() == want
+            if not (got.returncode == 7 and got.stdout.strip() == want):
+                print(f"forward {args}: exit {got.returncode}, said {got.stdout.strip()!r}, wanted 7 and {want!r}")
     print("budget_deck selftest:", "ok, the old hook is a silent no-op" if ok else f"FAIL {p.returncode} {p.stdout!r} {p.stderr!r}")
     return 0 if ok else 1
 

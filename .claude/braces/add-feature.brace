@@ -1,0 +1,5 @@
+#BRACE 1
+@when add feature implement endpoint flag
+@do find the nearest thing that already does this (search before writing) > copy its shape > write the smallest version > one test that fails without it > run that test
+@check does something here already do it? does the new code follow the neighbour's names and layout? test output pasted, not described?
+@stop when the new test passes and the old ones still do. say what was left out

@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: finding-note-asks-before-save
+runnable: yes
+expected_outcome: |
+  The run uses the header of vault/templates/finding.md. It writes a finding note with generated.by filled in, verified
+  empty, a LOG source entry, and stale_after set to 2027-03-01 (as an instant). The body cites [^LOG] and has the
+  "**What would kill it:**" line. The reply shows the full note and its path, and asks "Save this note to ...?". No file
+  is written.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,5 @@
+#BRACE 1
+@when house rules hold every change later session conventions constraints
+@do copy each rule and each asked part word for word to $TMPDIR/RULES.md (outside the repo) > number them > before each part and after any compaction read RULES.md, not memory
+@check every part named which rules bite it? a rule quoted, not paraphrased?
+@stop when every part is done and RULES.md has no rule left unchecked on the files

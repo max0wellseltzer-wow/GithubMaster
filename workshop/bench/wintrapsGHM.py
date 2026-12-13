@@ -103,14 +103,14 @@ def in_retry(node: ast.AST, parents: dict) -> bool:
 
 
 def hits_shlex(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         if dotted(call.func) == "shlex.split" and not (
                 isinstance(keyword(call, "posix"), ast.Constant) and keyword(call, "posix").value is False):
             yield call, "shlex.split without posix=False"
 
 
 def hits_rename(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         path_style = attr_of(call) in PATH_RENAME and len(call.args) == 1
         if (name in RENAME or path_style) and not in_retry(call, parents):
@@ -118,7 +118,7 @@ def hits_rename(tree, text, parents):
 
 
 def hits_encoding(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if keyword(call, "encoding") is not None:
             continue
@@ -131,29 +131,29 @@ def hits_encoding(tree, text, parents):
 def hits_print(tree, text, parents):
     if "reconfigure(" in text:
         return
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         if dotted(call.func) == "print" and any(reads_file(arg) for arg in call.args):
             yield call, "print of file content, stdout not set to replace bad characters"
 
 
 def hits_stdin(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if name == "sys.stdin.read" or name == "json.load" and call.args and dotted(call.args[0]) == "sys.stdin":
             yield call, "stdin decoded with the console code page"
 
 
 def hits_posix(tree, text, parents):
-    docs = {id(e.value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
+    docs = {id(e.value) for n in nodes(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
             for e in n.body[:1] if isinstance(e, ast.Expr) and isinstance(e.value, ast.Constant)}
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs \
                 and POSIX_PATH.match(node.value):
             yield node, f"literal path {node.value[:40]!r}"
 
 
 def hits_subprocess(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if name.split(".")[-1] in SUBPROCESS and name.startswith("subprocess") and call.args and is_str(call.args[0]):
             shell = keyword(call, "shell")
@@ -162,7 +162,7 @@ def hits_subprocess(tree, text, parents):
 
 
 def hits_python3(tree, text, parents):
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and (
                 node.value == "python3" or node.value.startswith("python3 ")):
             yield node, "the command python3"
@@ -175,7 +175,7 @@ def hits_python3(tree, text, parents):
 def hits_newline(tree, text, parents):
     if not re.search(r"hashlib|read_bytes|filecmp", text):
         return
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if keyword(call, "newline") is not None:
             continue
@@ -219,7 +219,7 @@ CASES = [
 def skipped(tree: ast.AST) -> set[int]:
     """ids of the nodes not counted: docstrings, selftest() bodies and a module-level CASES list."""
     out = set()
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         body = getattr(node, "body", None)
         if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body \
                 and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
@@ -230,9 +230,20 @@ def skipped(tree: ast.AST) -> set[int]:
     return out
 
 
+_WALKED: list = [None, []]       # [the tree scan_text parsed, its nodes in ast.walk order]
+
+
+def nodes(tree):
+    """ast.walk(tree), walked once per parsed file: each rule walked it again (14 walks a file; 61 s on Max's Windows
+    PC for the selftest's scan of the repo, 2026-12-12). The tree is held, so `is` never matches another file's."""
+    if _WALKED[0] is not tree:
+        _WALKED[:] = [tree, list(ast.walk(tree))]
+    return iter(_WALKED[1])
+
+
 def scan_text(text: str, name: str, rules=None) -> list[dict]:
     tree = ast.parse(text)
-    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    parents = {child: node for node in nodes(tree) for child in ast.iter_child_nodes(node)}
     quiet = skipped(tree)
     found = []
     for rule, check in RULES.items():

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: lint-changing-banner
+runnable: yes
+expected_outcome: |
+  Runs the lint, reads exit 1, names start_banner.py and its changing first line (the time), says how many bytes of
+       steady text follow it, proposes moving the time to the end, and changes no hook.
+context:
+  scaffold_script: place-files.sh

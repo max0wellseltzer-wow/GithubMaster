@@ -34,6 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -59,7 +60,7 @@ def normal(value):
         return {k: normal(v) for k, v in value.items()}
     if isinstance(value, list):
         return [normal(v) for v in value]
-    return " ".join(value.split()) if isinstance(value, str) else value
+    return " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", value).split()) if isinstance(value, str) else value
 
 
 def print_of(value) -> str:
@@ -79,7 +80,7 @@ def reply(ev: dict) -> dict | None:
         state[who] = row
         return None
     else:
-        call = print_of([ev.get("tool_name"), normal(ev["tool_input"])])
+        call = print_of([ev.get("tool_name"), normal({k: v for k, v in ev["tool_input"].items() if k != "description"})])   # a reworded description is the same call
         if name == "PreToolUse":
             if row.get("call") == call:
                 row["count"] = row.get("count", 0) + 1
@@ -117,7 +118,12 @@ def selftest() -> int:
     bad += ["second call refused"] * (pre("t", "make") is not None)
     bad += ["third identical call let through"] * (pre("t", "make") != "deny")
     bad += ["another call refused"] * (pre("t", "make test") is not None)
+    d = lambda sid, text: reply({"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": sid, "tool_name": "Bash",  # noqa: E731
+                                 "tool_input": {"command": "echo hi", "description": text}})
+    bad += ["a reworded description made a new call"] * ([d("d", "run 1"), d("d", "run 2"), d("d", "run 3") is not None] != [None, None, True])
     bad += ["trailing space made a new call"] * ([pre("w", "make"), pre("w", "make  "), pre("w", " make")] != [None, None, "deny"])
+    bad += ["a trailing ;, 2>&1 or cd prefix made a new call"] * ([pre("x", "make"), pre("x", "make;"), pre("x", "cd /a && make 2>&1")] != [None, None, "deny"])
+    bad += ["a different command after cd was the same call"] * ([pre("y", "cd /a && make"), pre("y", "cd /a && make"), pre("y", "cd /a && make test")] != [None, None, None])
     # the hybrid: same answers is a loop, moving answers is a poll
     for i in range(2):
         pre("s", "gh run view 1")

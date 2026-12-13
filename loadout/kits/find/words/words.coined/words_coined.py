@@ -68,6 +68,15 @@ def selftest() -> int:
     bad = ["gizmo missing or wrong count"] * (got.get("gizmo") != 3) + ["abc.def missing"] * ("abc.def" not in got)
     bad += ["defined word listed"] * ("kit" in got) + ["file name listed"] * ("x.py" in got)
     bad += ["rare word listed"] * ("rare" in got)
+    words = defined("## Words\n| word | means |\n|:---|---|\n| `Kit` | a |\n|  | blank |\n")
+    bad += [f"the table's header rule or a blank cell was taken as a word: {sorted(words)}"] * (words != {"word", "kit"})
+    for i in range(3):
+        if True:
+            (top / f"q{i}.md").write_text("".join(f"`{n}` `x`\n" for n in ("cfg.json", "doc.md", "run.sh", "pkg.mod")), encoding="utf-8")
+    kit.git(top, "add", ".")
+    got = dict((t, n) for n, t in coined(top))
+    bad += ["a file name was listed as a term"] * any(n in got for n in ("cfg.json", "doc.md", "run.sh"))
+    bad += ["pkg.mod, a name with a dot that is no file, was not listed"] * ("pkg.mod" not in got)
     return kit.report("WORDS COINED", bad)
 
 

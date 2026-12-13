@@ -14,6 +14,7 @@ Parallel tool calls run their hooks at once: each takes the context's lock file 
 process is broken) for its load, count and save, and saves whole beside the file and swaps it in (os.replace).
 It only counts: the session's output is never changed. Standard library only.
 """
+from __future__ import annotations
 
 import base64
 import hashlib

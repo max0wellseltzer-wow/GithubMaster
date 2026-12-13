@@ -15,6 +15,7 @@ which neither sees. The line goes where the tool puts its answer (`filenames` an
 Glob or Grep answer a hook changed has not been seen in a live session.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

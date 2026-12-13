@@ -31,7 +31,7 @@ def window(folder: Path) -> list:
     return sorted(folder.rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-WINDOW:]
 
 
-def rows_of(path: Path):
+def transcript_rows(path: Path):
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             row = json.loads(line)
@@ -44,7 +44,7 @@ def tally(files: list) -> tuple:
     """(calls per tool name, schema bytes per tool name where a transcript carries the schema)."""
     calls, sizes = collections.Counter(), {}
     for file in files:
-        for row in rows_of(file):
+        for row in transcript_rows(file):
             message = row.get("message") if isinstance(row, dict) else None
             content = message.get("content") if isinstance(message, dict) else None
             for part in content if isinstance(content, list) else []:

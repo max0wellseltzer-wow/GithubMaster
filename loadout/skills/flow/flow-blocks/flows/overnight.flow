@@ -1,0 +1,7 @@
+# overnight: every approval up front, then the inspire loop unattended, then results and a handoff.
+goal: (give one with --goal)
+budget: steps=30 usd=5
+ask-once
+use inspire-loop
+receipts
+handoff

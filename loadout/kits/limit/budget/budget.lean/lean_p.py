@@ -21,6 +21,7 @@ cheap run, plus the dear one only when the cheap one failed a check the session 
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 SYSTEM = "You are a coding agent in a shell. Use the tools to check facts; never guess. Reply only with what was asked."
 LEAN = ("Work lean: batch independent commands into one Bash call; answer with grep/wc/find pipelines, never read a "
@@ -100,6 +101,30 @@ def selftest() -> int:
     e = escalation("1 failed", "sid", more)
     bad += ["the retry is not effort high, last"] * (e[e.index("--resume") - 2:e.index("--resume")] != ["--effort", "high"])
     bad += ["the retry does not resume the session"] * (e[e.index("--resume") + 1] != "sid")
+    bad += ["a flag the caller gave was dropped"] * (more[-2:] != ["--model", "haiku"])
+    bad += ["the failure text is not cut to its last 2,500 characters"] * (escalation("~" * 3000, "s", [])[2].count("~") != 2500)
+    bad += ["parse lost the prompt"] * (parse(["only"]) != ("only", [], None) or parse(["a", "b"])[0] != "a")
+    if os.name != "nt":                      # a stand-in `claude` on PATH (a script with a #! line): the hybrid's two runs
+        import contextlib, io, json, tempfile
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "claude").write_text(f"#!{sys.executable}\nimport json, sys\nopen({str(tmp / 'calls')!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                                    "r = '--resume' in sys.argv\nprint(json.dumps({'result': 'R2' if r else 'R1', 'session_id': 'sid', "
+                                    "'total_cost_usd': 0.02 if r else 0.01}))\n", encoding="utf-8", newline="\n")
+        (tmp / "claude").chmod(0o755)
+        old, os.environ["PATH"] = os.environ["PATH"], f"{tmp}{os.pathsep}{os.environ['PATH']}"
+        try:
+            for check, code, words in (("true", 0, ["R1", "check passed; cheap run only, $0.01000"]),
+                                       ("false", 1, ["R1", "R2", "check failed, escalated once; $0.03000", "still fails"])):
+                (tmp / "calls").unlink(missing_ok=True)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    got = hybrid("task", [], check)
+                calls = [json.loads(line) for line in (tmp / "calls").read_text(encoding="utf-8").splitlines()]
+                bad += [f"hybrid --check {check}: exit {got}, {len(calls)} runs, said {out.getvalue()!r}"] * (
+                    got != code or any(w not in out.getvalue() for w in words) or len(calls) != (1 if code == 0 else 2)
+                    or ("sid" in calls[-1]) != (code != 0) or "--resume" in calls[0] or "json" not in calls[0])
+        finally:
+            os.environ["PATH"] = old
     for b in bad:
         print("  " + b)
     print("LEAN P FAILED" if bad else "LEAN P OK (stack flags, caller wins last, thinking off; --edit, --check hybrid)")

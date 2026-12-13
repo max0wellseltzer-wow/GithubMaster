@@ -11,6 +11,7 @@ it again after 8 more turns. A new commit resets the count. Silent otherwise, an
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -64,6 +65,14 @@ def selftest() -> int:
             bad += ["spoke beside breath.ladder"] * any(stop() for _ in range(9))
         finally:
             ladder.unlink()
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "breath_commit.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "breath_commit.py").is_file())
     return kit.report("BREATH COMMIT", bad)
 
 

@@ -98,8 +98,10 @@ def _said_on(path: Path) -> str:
     return found.group(1) if found else ""
 
 
-def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None) -> list[dict]:
-    """Quoted wishes, merged when they echo each other, ranked: echoed, felt, not yet answered, first."""
+def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None, mapped: list | None = None) -> list[dict]:
+    """Quoted wishes, merged when they echo each other, ranked: echoed, felt, not yet answered, first. An ask in
+    ASKED.md (the demand map) is known exactly: its kind, whether it is answered, by what, and its gap. Only an ask
+    not mapped yet falls back to a word match, shown as a guess."""
     files = []
     for src in SOURCES:
         p = root / src
@@ -108,7 +110,7 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
     for path in files:
         for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             for q in QUOTE.findall(line):
-                if not (WISH.search(q) or (SOFT_WISH.search(q) and FIRST_PERSON.search(q))):
+                if q.rstrip().endswith("?") or not (WISH.search(q) or (SOFT_WISH.search(q) and FIRST_PERSON.search(q))):
                     continue
                 where = {"file": str(path.relative_to(root)), "line": n, "date": _said_on(path)}
                 twin = next((w for w in wishes if echo(w["text"], q)), None)
@@ -117,12 +119,20 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
                 elif all(s["file"] != where["file"] for s in twin["said"]):
                     twin["said"].append(where)
     answers = answerers() if pieces is None else pieces
+    mapped = lookGHM.asked() if mapped is None else mapped
     for w in wishes:
-        best = max(((len(words(w["text"]) & words(p + " " + r["what"])), p) for p, r in answers.items()), default=(0, ""))
-        w["answered_by"] = best[1] if best[0] >= 4 else ""
+        ask = next((a for a in mapped if " ".join(a["quote"].split()) == " ".join(w["text"].split())), None)
+        if ask:
+            w.update(mapped=True, kind=ask["kind"], answered=ask["answered"], answered_by="; ".join(ask["by"]), gap=ask["gap"],
+                     where=ask.get("where", []))
+        else:
+            best = max(((len(words(w["text"]) & words(p + " " + r["what"])), p) for p, r in answers.items()), default=(0, ""))
+            w.update(mapped=False, kind="", answered="guess" if best[0] >= 4 else "", answered_by=best[1] if best[0] >= 4 else "", gap="", where=[])
         w["forged"] = next((e["slug"] for e in ledger or [] if close(e.get("ramble", ""), w["text"])), "")
         w["echoes"], w["heat"] = len(w["said"]), heat_score(w["text"])
-        w["rank"] = w["echoes"] * 3 + w["heat"] - 6 * bool(w["answered_by"]) - 9 * bool(w["forged"])
+        open_ask = w["kind"] in ("", "wish") and w["answered"] in ("", "no", "partly", "guess")
+        w["rank"] = (w["echoes"] * 3 + w["heat"] + 4 * (w["answered"] == "partly") - 6 * (w["answered"] == "guess")
+                     - 20 * (not open_ask) - 9 * bool(w["forged"]))
     return sorted(wishes, key=lambda w: -w["rank"])
 
 
@@ -198,17 +208,24 @@ def selftest() -> int:
         (hand / "2026-11-30_a.md").write_text('Max: "okay make sure we don\'t lose any of our saved work"\nand "the sky is blue today"\n')
         (hand / "2026-11-24_b.md").write_text('He said "it would be cool if a glossary showed coined words"\n')
         (hand / "2026-12-01_c.md").write_text('"make sure you read the whole session first, after we have done everything, and never skip a step"\n')
-        got = well(root, pieces={}, ledger=[])
+        got = well(root, pieces={}, ledger=[], mapped=[])
         bad += [f"well did not merge the echoed wish first: {got}"] * (not got or got[0]["echoes"] != 2 or len(got) != 3)
         bad += ["well merged a different quote that shares only a few words"] * any(
             s["file"].endswith("_c.md") for s in got[0]["said"])
         bad += ["well kept a quote that wishes nothing"] * any("sky" in w["text"] for w in got)
-        forged = well(root, pieces={}, ledger=[{"slug": "s", "ramble": "make sure we never lose saved work"}])
+        forged = well(root, pieces={}, ledger=[{"slug": "s", "ramble": "make sure we never lose saved work"}], mapped=[])
         bad += ["a forged wish still ranks first"] * (forged[0]["forged"] == "s")
+        (hand / "2026-11-25_c.md").write_text('"is this even a wish we should keep?"\n')
+        bad += ["well kept a question as a wish"] * any(w["text"].endswith("?") for w in well(root, pieces={}, ledger=[], mapped=[]))
+        ask = [{"quote": "it would be cool if a glossary showed coined words", "kind": "wish", "answered": "yes",
+                "by": ["kits/guide/guide/guide.terms"], "gap": ""}]
+        ranked = well(root, pieces={}, ledger=[], mapped=ask)
+        bad += ["a wish ASKED.md says is answered did not sink below an open one"] * (ranked[-1]["answered"] != "yes")
     old = {"slug": "nothing-here", "stage": "plan", "date": "2026-01-01"}
     seen = life(old, today=date(2026, 12, 2))
     bad += [f"a plan left 11 months is not stalled at planned: {seen}"] * (seen["reached"][-1] != "planned" or not seen["stalled"])
-    real = next(p for p in lookGHM.all_pieces() if any(lookGHM.users(p)))
+    real = next(p for p in lookGHM.all_pieces() if any(lookGHM.users(p))          # in a commit: life() reads HEAD, and a merge
+                and _git(GM, "ls-tree", "--name-only", "HEAD", f"loadout/{p}/install.py").strip())  # brings in pieces HEAD lacks
     install = f"loadout/{real}/install.py"
     run = life({"slug": "x", "stage": "refine", "date": str(date.today()), "files": [install], "piece": real}, stacks_md="")
     bad += [f"a real piece in a stack did not reach reachable: {run}"] * (run["reached"][-1] != "reachable")

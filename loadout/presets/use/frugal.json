@@ -7,6 +7,7 @@
     "tools.unused",
     "graphify.base+map",
     "memory.base",
+    "obsidian.inbox",
     "goal.line",
     "budget.fresh",
     "shutdown.stub"
@@ -36,5 +37,5 @@
     "5. Claim only what a line you read or a command you ran shows.",
     "6. Max's own words outrank the tools' rules. Newest correction wins."
   ],
-  "leaves_out": "sure-quality's checkers that send a session back (review.diff, claims.tests, claims.files, lift.decider, deep.check), rtk (-5% to +1% in 1,740 runs, usage atlas 2026-10-31), compaction helpers, fractal cards, per-edit tests, the obsidian vault (a local apply cannot carry its files)."
+  "leaves_out": "sure-quality's checkers that send a session back (review.diff, claims.tests, claims.files, lift.decider, deep.check), rtk (-5% to +1% in 1,740 runs, usage atlas 2026-10-31), compaction helpers, fractal cards, per-edit tests, the obsidian vault itself (a local apply cannot carry its files; obsidian.inbox, hooks only, is in: it names the notes the owner changed since the last session, and their code)."
 }

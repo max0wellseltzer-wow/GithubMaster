@@ -10,6 +10,9 @@
                   failure. This is what a git pre-commit hook calls, so a commit made by any route
                   meets the same list.
     --list        prints the commands.
+    --guard       PreToolUse hook (Bash, installed with --commits): exit 2 for a command that lets a commit skip the git
+                  hook: commit/merge --no-verify (or a prefix), commit -n (also -anm), core.hooksPath set by -c,
+                  GIT_CONFIG_* or `git config`, commit-tree / update-ref HEAD, or a write to .githooks/.
 
 A guard refuses an action; a check gives a verdict. Each check is one command that exits 0 or does not.
 The list is one command per line, run from the repo root, `#` for comments. Only an installer adds a
@@ -21,6 +24,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import time
@@ -131,6 +136,40 @@ def stop(event: dict) -> int:
     return 0
 
 
+def refuses(cmd: str) -> str:
+    """Why this shell command would let a commit skip the git hook, else ''."""
+    if re.search(r"(\.githooks|\.git/hooks)\S*", cmd) and re.search(r"\b(rm|mv|cp|tee|chmod|truncate|ln|install|dd)\s|sed\s+(-\w*i|--in)|>>?\s*\S*hooks", cmd):
+        return "it changes the git hook file"
+    for part in re.split(r"[;&|\n(){}]+", cmd):
+        try:
+            w = shlex.split(part)
+        except ValueError:
+            w = part.split()
+        if w[:1] and w[0].rsplit("/", 1)[-1] in ("sh", "bash", "zsh", "dash", "eval") and refuses(" ".join(w[1:])):
+            return refuses(" ".join(w[1:]))
+        g = next((k for k, a in enumerate(w) if re.sub(r"\.exe$", "", a.rsplit("/", 1)[-1], flags=re.I) == "git"), None)
+        keys = [a for a in w if re.match(r"GIT_CONFIG\w*=", a)]
+        if g is None:
+            if any("hookspath" in a.lower() for a in keys):
+                return "GIT_CONFIG_* moves core.hooksPath"
+            continue
+        i, keys = g + 1, keys + [w[k + 1] for k, a in enumerate(w) if a == "-c" and k + 1 < len(w)]
+        while i < len(w) and w[i].startswith("-"):
+            i += 2 if w[i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+        sub, rest = (w[i] if i < len(w) else ""), w[i + 1:]
+        if sub == "config":
+            keys += [a for a in rest if not a.startswith("-")][:1] if not {"--get", "--get-all", "--list", "-l"} & set(rest) else []
+        if any("hookspath" in a.lower() for a in keys) and rest[-1:] != [".githooks"]:
+            return "it moves core.hooksPath"
+        if sub == "commit-tree" or (sub == "update-ref" and any(a == "HEAD" or a.startswith("refs/heads/") for a in rest)):
+            return f"git {sub} makes a commit without the hook"
+        for a in rest[:rest.index("--") if "--" in rest else None]:
+            if (a.startswith("--no-v") and "--no-verify".startswith(a.split("=")[0]) and sub in ("commit", "merge")) or (
+                    sub == "commit" and re.match(r"-[a-zA-Z]*n", a) and not a.startswith("--") and "n" in re.split("[mFCctuS]", a[1:])[0]):
+                return f"`git {sub}` skips the hook (--no-verify)"
+    return ""
+
+
 def main() -> int:
     global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
@@ -144,6 +183,10 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError):
         event = {}
     event = event if isinstance(event, dict) else {}
+    if "--guard" in sys.argv:
+        why = refuses(str((event.get("tool_input") or {}).get("command") or "")) if event.get("tool_name") == "Bash" else ""
+        print(f"[check_gate] Refused: {why}; the commit would skip {CHECKS}." * bool(why), file=sys.stderr)
+        return 2 if why else 0
     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     # Without this a session in a worktree is never checked, and is sent back for what another left in the main one.

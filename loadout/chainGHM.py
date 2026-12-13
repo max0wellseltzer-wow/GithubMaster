@@ -92,11 +92,13 @@ PHRASES = (
     ("install missing programs", ("ready", WS, "--install-tools"), "installs the programs the pieces run"),
     ("bring the stack up to date", ("apply", WS), "applies the workspace's own stack again, as its update"),
     ("update everything", ("update",), "GithubMaster itself made current, then every tracked workspace"),
+    ("add the spark layer", ("apply", WS, "spark"), "the spark stack on top of what is there: rule braces, the goal and rulings kept through compaction"),
 )
 STARTERS = {
     "morning": ("Morning check", ("check health", "full checkup", "what did I spend")),
     "fix-missing": ("Fix what is missing", ("install missing programs", "bring the stack up to date")),
     "update-all": ("Update everything", ("update everything",)),
+    "spark": ("Add the spark layer", ("add the spark layer", "check health")),
 }
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, then one ghm command per line. {ws} is the\n" \
@@ -107,7 +109,8 @@ HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, the
 
 def changes(words: list) -> bool:
     """Whether a step writes anything: it then asks for a second click, and its failure stops the chain."""
-    return words[:1] in (["apply"], ["update"]) or "--install-tools" in words
+    return words[:1] in (["apply"], ["update"]) or any(w.startswith("--") and len(w) > 2 and any(f.startswith(w.partition("=")[0]) for f in ("--install-tools", "--owner")) for w in words)   # argparse takes a flag's start: --own, --install
+
 
 
 def check(words: list) -> str:
@@ -249,6 +252,10 @@ def triggers(data: Path) -> list:
 
 def set_trigger(data: Path, name: str, folder: Path, on: bool) -> None:
     """One trigger put in or taken out. A button with a step that changes things is refused: see the module's note."""
+    if on and str(folder).splitlines() != [str(folder)]:  # one line a trigger, read back by splitlines(): \u2028, \x85,
+                                                           # \x0b... cut it as \n does, and the cut path is another workspace.
+                                                           # Judged before resolve(), which an ASCII locale cannot encode.
+        raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be a trigger: {str(folder)!r}")
     chains, folder = every(data), Path(folder).resolve()
     if on and name not in chains:
         raise SystemExit(f"REFUSED: no button named {name!r}. They are: {', '.join(chains)}")
@@ -309,10 +316,10 @@ def run(steps: list, folder: Path, runner=as_ghm) -> list:
 
 
 def tracked(data: Path) -> list:
-    """The workspaces this PC knows (ghm list), that are there: ghmGHM keeps them in workspaces.txt, one a line."""
+    """The workspaces this PC knows (ghm list), a folder gone too (its run is then stopped, not skipped): ghmGHM keeps them in workspaces.txt, one a line."""
     path = Path(data) / "workspaces.txt"
     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
-    return [Path(line.strip()) for line in lines if line.strip() and not line.startswith("#") and Path(line.strip()).is_dir()]
+    return [Path(line.strip()) for line in lines if line.strip() and not line.startswith("#")]
 
 
 def on_each(data: Path, name: str, folders: list, as_json: bool, runner=as_ghm) -> int:
@@ -420,7 +427,8 @@ def note_run(data: Path, name: str, folder: Path, said: str) -> None:
     kept = path.read_text(encoding="utf-8").splitlines()[-(RUNS_KEPT - 1):] if path.is_file() else []
     Path(data).mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    path.write_text("".join(line + "\n" for line in [*kept, f"{stamp}\t{said}\t{name}\t{Path(folder).as_posix()}"]), encoding="utf-8")
+    where = re.sub(r"[\t\r\n]", " ", Path(folder).as_posix())       # one line, four fields: a break in a path forges neither
+    path.write_text("".join(line + "\n" for line in [*kept, f"{stamp}\t{said}\t{name}\t{where}"]), encoding="utf-8")
 
 
 def last_runs(data: Path) -> dict:
@@ -504,8 +512,12 @@ def console(data: Path, folder: Path, lines=None, runner=None) -> int:
                 print(f"=== exit {code}")
             else:
                 words = words[1:] if words[:1] == ["ghm"] else words
+                if not words:
+                    raise SystemExit("REFUSED: `ghm` alone says nothing: type a ghm command, or help")
                 words = ["run", *words] if words[0] in WORKSHOP else words
                 words = words if words[0] in ghm_words() else words_of(line)
+                if words[0] == "update" and set(words[1:]) - {"--no-apply"}:       # `update the docs` must not pull and apply everything
+                    raise SystemExit(f"REFUSED: {line!r} reads like a sentence; `update` takes only --no-apply (update everything is the phrase)")
                 code, output = (runner or attached)([str(folder) if word == WS else word for word in words])
                 print(f"{output}\n=== exit {code}".lstrip())
         except SystemExit as refused:
@@ -618,6 +630,8 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
     if word == "compile":
         keeping = "--save" in rest
         name, label, steps = compiled(" ".join(part for part in rest if part != "--save"))
+        if keeping and name in own(data):          # a sentence must not silently replace a button of yours
+            raise SystemExit(f"REFUSED: you have a button named {name!r} already (ghm chain show {name}); chain save replaces it on purpose")
         if keeping:
             save(data, name, label, steps)
         print(block(name, label, steps) + ("saved" if keeping else "not saved: add --save to keep it"))
@@ -704,8 +718,8 @@ def selftest() -> int:
         seen = io.StringIO()
         with contextlib.redirect_stdout(seen):
             code = on_each(data, "mine", tracked(data), False, lambda words: (2, "REFUSED: x") if words[1] == str(ws) else (0, ""))
-        if code != 2 or seen.getvalue().count("\n") != 4 or f"OK       {other}" not in seen.getvalue() or "on 2 workspaces: STOPPED" not in seen.getvalue():
-            problems.append(f"run --all did not go on past a stop, or took a folder that is gone: {code} {seen.getvalue()!r}")
+        if code != 2 or seen.getvalue().count("\n") != 6 or f"OK       {other}" not in seen.getvalue() or f"STOPPED  {ws / 'gone'}" not in seen.getvalue() or "on 3 workspaces: STOPPED" not in seen.getvalue():
+            problems.append(f"run --all did not go on past a stop, or skipped a tracked folder that is gone without a word: {code} {seen.getvalue()!r}")
         ran = last_runs(data).get("mine", {})
         if ran.get(ws.as_posix(), {}).get("state") != "stopped" or ran.get(other.as_posix(), {}).get("state") != "ok":
             problems.append(f"the latest run of a button on each workspace is not kept: {ran}")
@@ -724,11 +738,11 @@ def selftest() -> int:
             if "check health" not in str(error):
                 problems.append(f"compile did not name the nearest phrase: {error}")
         shown = described(data)
-        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or shown["chains"][3]["changes"]:
+        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or not shown["chains"][3]["changes"] or shown["chains"][4]["changes"]:
             problems.append("ghm api chains lost the starters or which buttons change things")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = console(data, ws, ["buttons", "4", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
+            code = console(data, ws, ["buttons", "5", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
                                       "coroner", f'ws "{ws}"', "exit", "2"], fake)
         said = out.getvalue()
         if (code != 1 or "=== My check: FINDINGS" not in said or "week 1" not in said or said.count("REFUSED") != 3 or "check health" not in said
@@ -755,7 +769,32 @@ def selftest() -> int:
             problems.append("the clinic took a clinician that does not exist")
         set_trigger(data, "mine", ws, True)
         set_trigger(data, "mine", ws, True)
-        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][3]["starts"] != [ws.resolve().as_posix()]:
+        nl = ws / "a\nb"                                 # refused by its name alone, so Windows (which forbids the
+        if sys.platform != "win32":                      # line break in a file name) checks it too, with no folder made
+            nl.mkdir()
+        before = (Path(data) / "triggers.txt").read_bytes()
+        for cut in ("\n", "\r", "\r\n", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+            if not refused(lambda: set_trigger(data, "mine", ws / f"a{cut}b", True)):  # every break splitlines() reads
+                problems.append(f"a trigger on a folder with {cut!r} in its name was written as a cut path")
+        if (Path(data) / "triggers.txt").read_bytes() != before:
+            problems.append("a refused trigger still changed triggers.txt")
+        odd = ws / ("tab\tand space$" if sys.platform != "win32" else "space$")  # no break: legal, read back whole
+        set_trigger(data, "mine", odd, True)
+        if ("mine", odd.resolve()) not in triggers(data):
+            problems.append(f"a folder with a tab, space and $ was not read back whole: {triggers(data)}")
+        set_trigger(data, "mine", odd, False)
+        if [changes(w) for w in (["plan", WS, "--owner", "X"], ["plan", WS, "--own=X"], ["ready", WS, "--install"], ["plan", WS], ["usage", WS, "--week"], ["usage", WS, "--last", "3"], ["doctor", WS, "-"])] != [True, True, True, False, False, False, False]:
+            problems.append("changes() missed --owner (or a start of it) under plan, or flagged a read-only flag")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            console(data, ws, ["ghm", "update the docs", "update --no-apply"], fake)
+        if said.getvalue().count("REFUSED") != 2 or calls[-1] != ["update", "--no-apply"]:
+            problems.append(f"the console died on a bare `ghm`, or ran `update the docs`: {said.getvalue()!r}")
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["compile", "Once: check health", "--save"], data)
+        if not refused(lambda: main(["compile", "Once: full checkup", "--save"], data)) or own(data)["once"][1] != [["doctor", WS]]:
+            problems.append("compile --save replaced a button of yours without a word")
+        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][4]["starts"] != [ws.resolve().as_posix()]:
             problems.append(f"a trigger switched on twice is not one line: {triggers(data)}")
         if not refused(lambda: set_trigger(data, "fix-missing", ws, True)) or not refused(lambda: set_trigger(data, "nobody", ws, True)):
             problems.append("a button that changes things, or one that does not exist, became a trigger")

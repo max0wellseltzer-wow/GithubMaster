@@ -55,7 +55,24 @@ def selftest() -> int:
     bad += ["silent after 3 prompts"] * (ask("same error again") is None)
     bad += ["missed repeated prompt"] * (ask("run the build", "s2") is not None or ask("Run the  build", "s2") is None)
     bad += ["missed shouting"] * (ask("NOTHING WORKS HERE", "s3") is None)
+    bad += ["one shouted word spoke"] * (ask("BUILD quietly please", "s5") is not None)
+    bad += ["two shouted words missed"] * (ask("BUILD FAILED so check", "s6") is None)
     bad += ["sessions mixed"] * (ask("fine, thanks", "s4") is not None)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_mood.py', 'hookkit.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in ['UserPromptSubmit'] if "watch_mood.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not ['UserPromptSubmit'] and bool(wired))
     return kit.report("WATCH MOOD", bad)
 
 
