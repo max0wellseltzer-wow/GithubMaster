@@ -205,14 +205,24 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 | the default until 2026-12-12, still the conservative pick: `everywhereGHM.py on frugal` | `frugal` | the frugal stack with lean-long's limits (not its git-instructions cut); nothing sends a session back for another reply. A folder on sure-quality is moved to it at its next session start |
 | everyday work where the checkers are worth their extra replies (the default 2026-11-29 to 2026-12-10) | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
-| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
-| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit (rent task) -56% (4 runs); 2026-11-28, `workshop/research/2026-11-25_stack-experiments` |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: against today's lean-long, haiku recall -56% (15 runs), sonnet edit (rent task) -62% (4 runs); 2026-11-28, `workshop/research/2026-11-25_stack-experiments` |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
-| work across several folders | `lean-long` | -29% against bare on the four-folder wide task, 3/3 right; `lead-helpers` measured -1% there (ticket 24) |
+| work across several folders | `lean-long` | -29% against bare on the four-folder wide task (wide-exam 9447a9c52134, sonnet, 3 runs each, 3/3 right; 2026-11-28); `lead-helpers` measured -1% against bare there (ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
 | the default (Max, 2026-12-12): every folder on a PC and in the cloud, long projects and giant contexts | `spark-long` | The universal preset for long projects and sessions with giant contexts (Max, 2026-12-12: "beautifully organize our latest universal preset ... |
+
+The goal line (more than 50% fewer billed tokens than bare, answers still right, proven 5 v 5) is not met.
+The best so far, 5 v 5 on one long task (ticket 43; medians, as above):
+
+| Preset | Against bare, 5 v 5 |
+|---|---|
+| `lean-bone` | against bare, billed tokens -31%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-skeleton` | against bare, billed tokens -30%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-long` | against bare, billed tokens -20%, dollars -17% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-short` | against bare, billed tokens -19%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 4/5 right; 2026-12-04); one answer wrong, so it earns nothing |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
