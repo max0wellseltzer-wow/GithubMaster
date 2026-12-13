@@ -108,9 +108,10 @@ Still open, each needs Max (bigger than a small fix):
 - Install is unpinned: `curl|sh` of uv and rtk, `irm|iex`, GHM_SOURCE at HEAD, no checksum (install.sh, install.ps1, `ready --install-tools`).
 - `ghm uninstall` deletes a user's own deny rule when GHM adds the same one (record at apply, or keep identical rules).
 - Exam copies keep the old commits, so `git show HEAD~1:<hidden test>` can read a hidden answer key (plain-.git branch of benchGHM).
-- Every text guard is passed by variables, `$(...)`, `python -c`, and two separate commands; `gh api` can move main without `git push`.
-- `cp -t`, `mv -t`, `curl --output=` still make files outside the layout; quote-blind splitting over-blocks `git commit -m "a; touch X"`.
-- doctor still says ALIVE when settings.local.json has `disableAllHooks: true` (apply now warns).
+- Text guards vs variables, `$(...)`, `python -c`: CLOSED 2026-12-13 where the text can say (layout guard: a variable the command or environment sets is filled in, commands inside `$(...)`/backticks are read, python -c and heredocs fed to python are read by `ast`, an unreadable write path is refused; mainpush: a refspec from `$(...)` or an unset variable asks). Still open, by design or not closable from text: a variable set in an earlier Bash call or a script file, `python script.py`, node/perl/ruby one-liners that write (layout), Python reached through `__import__`/`importlib`/a computed getattr, two separate commands, and `gh api` moving main without `git push`. Proof: `python -B loadout/guards/layout/guard.py --selftest`, `python -S -B loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py --selftest`.
+- `cp -t`, `mv -t`, `curl --output=`: CLOSED 2026-12-13 (also `--target-directory=`, `-tDIR`, `-oF`, wget `--output-document=`, `cp f existing-dir`, and `do touch X` inside if/for/while). Quote-blind splitting still over-blocks `git commit -m "a; touch X"` (Max's call, like `2>&1` and `install -d`).
+- doctor said ALIVE over `disableAllHooks: true`: CLOSED 2026-12-13, an `off` fault for settings.json, settings.local.json or ~/.claude/settings.json (`python -B loadout/doctorGHM.py --selftest`).
+- Layout globs: `*` crossed `/` (fnmatch), so `loadout/*.py` let in nested paths: CLOSED 2026-12-13, layout matching is per folder level (`**` = one or more); the protected list keeps the wider match on purpose. Seed now names `.claude/hooks/*`, which `.claude/*` used to cover.
 - A changing chain button (`update`, `ready --install-tools`) runs from `ghm chain run` without `--yes`.
 
 ### 5. Offshoots built WITH GithubMaster (private repos, max0wellseltzer-wow/)
@@ -136,3 +137,4 @@ commits are ask-gated, so a headless session cannot write its handoff (a deadloc
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
 - `ghm api plan` usage text before JSON.
 - apps/vscode has no code; apps/desktop has no tests.
+- Guard holes still open after 2026-12-13 (section above): a variable from an earlier Bash call, script files, non-Python one-liners that write, `__import__`/`importlib` tricks, `gh api` moving main. The tighter layout reading may refuse a write whose path is a `$(...)` or unset variable: watch for false refusals in real sessions.
