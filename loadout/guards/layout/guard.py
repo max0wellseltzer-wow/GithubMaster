@@ -865,7 +865,8 @@ def home_block(folder: str, rules: list, what: str, index: bool) -> str:
              + ". The layout guard refuses any other new name here; the commit gate faults a tracked one."]
     if index:
         lines.append("")
-        for child in sorted((ROOT / folder).iterdir()) if (ROOT / folder).is_dir() else []:
+        # by name as a string: Windows sorts Paths case-blind (SPARK.md last there, first here), and the block went stale
+        for child in sorted((ROOT / folder).iterdir(), key=lambda p: p.name) if (ROOT / folder).is_dir() else []:
             if child.name == "README.md" or child.name.startswith("."):
                 continue
             lines.append("- " + child.name + ("/" if child.is_dir() else "") + ": " + about(child))
