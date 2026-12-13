@@ -207,16 +207,11 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
             "timeout": 1800
-          },
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
-            "timeout": 1800
           }
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Edit|Write|MultiEdit|Bash",
         "hooks": [
           {
             "type": "command",
@@ -276,16 +271,6 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
             "timeout": 1800
           }
         ]
