@@ -11,8 +11,8 @@ have edited a copy on purpose; diff one before overwriting).
 162 minified (one-line JSON: a Grep hit returns it whole; worst brain/ideas/2026-11-01_primordial-soup/gate2/candidates.json, 582 KB),
 11 tall (worst brain/library/cowork-2026-11-24/lex-forge/data/vocab.txt, 53,682 lines),
 6 wide plus 455 more files with a line over 2,000 chars (harnesses/darwin-godel-machine/*/predictions/*.md, lines to 751 KB),
-11 crlf, 6 blind, 1 generated. Needle: Read(...) denies in brain's .claude/settings.json for harnesses/ and the
-minified JSON, or move them under an ignored folder. Max decides; sessions cannot edit settings.json.
+11 crlf, 6 blind, 1 generated. No fix decided: a Read deny would hide them (Max turned that down 2026-12-13). Most
+are data and outside code (harnesses/ are other projects' outputs); a session searches or reads them in ranges.
 
 ## clean
 acupuncturist flowing; somnologist awake; pharmacist: no manifest (nothing to check). coroner, allergist,

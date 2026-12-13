@@ -9,7 +9,9 @@ hidden/) and scratch/ are kept aside, as fixtures/ and archive/ already were (Ma
 Tall: workshop/bench/usage.txt (9,300+ lines), apps/desktop/src-tauri/Cargo.lock, .claude/skills/skill-maestro/maestro.py,
 apps/vscode/package-lock.json, workshop/bench/benchGHM.py, workshop/vaults/pieces/pieces.canvas.
 Wide: workshop/bench/STACKS.md (a 12,951-char line), workshop/maps/FACTORS.md, workshop/bench/speed-waves.md, usage.txt.
-Minified: wayfinder scratch/replay/compactions.json (58 KB, one line). Needle: Read denies in .claude/settings.json,
-which sessions cannot edit.
+Minified: wayfinder scratch/replay/compactions.json (58 KB, one line).
+No fix decided. The optometrist's needle (a Read deny) would hide the file from every session; Max turned it down
+2026-12-13 ("what is the point of files we can not read"). Each is still read in ranges or searched. If one gets in a
+session's way, change how its writer lays it out (one record a line), never stop sessions reading it.
 
 ## cloud-environment/: copies still name sure-quality (v003); the live setup reads .claude/preset.txt through cloudGHM.
