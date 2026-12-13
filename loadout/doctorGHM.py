@@ -491,6 +491,30 @@ def refresh(repo: Path) -> list[str]:
     return put
 
 
+SERVED = ("graph_serve.py",)    # a script only a .mcp.json server runs
+
+
+def unserved(repo: Path) -> list[str]:
+    """Take out each carried copy of a script only .mcp.json runs (graph_serve.py) when nothing here names it: a cloud
+    setup that ran presetGHM from before 2026-12-13 carried it for graphify.nomcp's stack, and every session after was
+    told `graph_serve.py is installed and nothing runs it` (card 2026-11-28_BKGcobXG). Only GithubMaster's copy byte for
+    byte, and only when git does not track it: a tracked or edited copy is the repo's own, and stays told."""
+    hooks, gone = Path(repo) / ".claude" / "hooks", []
+    runners = "".join(place.read_text(encoding="utf-8", errors="replace") for place in (
+        Path(repo) / ".mcp.json", Path(repo) / ".claude" / "settings.json", Path(repo) / ".claude" / "settings.local.json")
+        if place.is_file())
+    for name in SERVED:
+        path, source = hooks / name, SHIPPED.get(name)
+        if not path.is_file() or not source or name in runners or name in kept_local(hooks):
+            continue
+        if path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
+            continue
+        if subprocess.run(["git", "ls-files", "--error-unmatch", name], cwd=hooks, capture_output=True).returncode:
+            path.unlink()
+            gone.append(name)
+    return gone
+
+
 def selftest() -> int:
     """What a session start is told about the same faults, start after start. The faults are made up: this
     tests the telling, not the examining."""
@@ -630,6 +654,24 @@ def selftest() -> int:
         cases += [("a graph server ~/.claude.json starts for the folder runs graph_serve's job", user_servers(repo, conf) == " graph_serve"),
                   ("another folder's server does not", user_servers(plain, conf) == ""),
                   ("no ~/.claude.json is none", user_servers(repo, Path(tmp) / "none.json") == "")]
+        serve = hooks / "graph_serve.py"
+        serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())
+        (repo / ".mcp.json").write_text('{"mcpServers": {"graphify": {"args": [".claude/hooks/graph_serve.py"]}}}', encoding="utf-8")
+        run_by_mcp = unserved(repo) == [] and serve.is_file()
+        (repo / ".mcp.json").write_text('{"mcpServers": {}}', encoding="utf-8")
+        serve.write_text("edited", encoding="utf-8")
+        edited = unserved(repo) == [] and serve.is_file()
+        serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())
+        subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-f", ".claude/hooks/graph_serve.py"],
+                       cwd=repo, capture_output=True)     # the bench's machine turns line ends and refuses the add without these
+        tracked_stays = unserved(repo) == [] and serve.is_file()
+        subprocess.run(["git", "rm", "-q", "--cached", ".claude/hooks/graph_serve.py"], cwd=repo, capture_output=True)
+        taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        cases += [("a graph_serve.py .mcp.json runs stays", run_by_mcp),
+                  ("an edited graph_serve.py stays", edited),
+                  ("a tracked graph_serve.py stays", tracked_stays),
+                  ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
+                   taken and not any("graph_serve" in f for f in faults(repo)))]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -667,13 +709,15 @@ if __name__ == "__main__":
             # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,
             # so the checkout examined is the one that holds the session's folder: never the one this hook was given.
             at = Path(os.path.abspath(str(event.get("cwd") or repo)))
-            repo = repo and next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                                    for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), repo)
+            repo = repo and next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                                    for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), repo)
             put = refresh(repo) if repo else []
+            unrun = unserved(repo) if repo else []
             gone = untwin(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
             busy = "\n".join(line for line in (
                 f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "",
+                f"doctorGHM: took out {', '.join(unrun)}: an older setup carried it and nothing here runs it" if unrun else "",
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
                 "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
                 if gone else "") if line)

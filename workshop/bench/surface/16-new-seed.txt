@@ -1,7 +1,7 @@
 # command: ghm new seed {new} --purpose "a surface test"
 seeded 25 files in {new}
 == guard: OK
-   stamp matches, corpus of 36 holds, and it refuses 1 live payloads
+   stamp matches, corpus of 45 holds, and it refuses 1 live payloads
 == layout: OK
    nothing outside the layout, new or committed
 == startup: OK

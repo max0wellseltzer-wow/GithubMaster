@@ -1,0 +1,20 @@
+{
+  "name": "soup-champion",
+  "for": "The default (Max, 2026-12-13: \"save the winner as default\"). Bred by soupGHM.py on 2026-12-12 from the bench's own rows. Benched on headroom-exam, haiku, 3 rounds: 5/6 RIGHT, $0.153 per RIGHT answer; bare the same rounds 5/5, $0.223 (about 30% cheaper per RIGHT). x-apex on file is cheaper still ($0.087): soup-champion is chosen as the small, plain default (2 pieces, low effort), not as the cheapest arm on that sheet.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean"
+  ],
+  "env": {},
+  "settings": {
+    "effortLevel": "low"
+  },
+  "workflow": [
+    "PRESET soup-champion",
+    "1. One task per session.",
+    "2. Find before you open: one search, then read by line range.",
+    "3. Batch independent calls in one reply.",
+    "4. Claim only what a line you read or a command you ran shows."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

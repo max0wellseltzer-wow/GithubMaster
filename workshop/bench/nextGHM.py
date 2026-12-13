@@ -37,6 +37,11 @@ is marked and left alone.
 What it cannot do: it ranks arms on the questions a sheet asks, not on work nobody wrote a question for; it assumes the
 runs of one arm on one question are alike (a model update breaks that: it compares one model at a time); and the draws
 are seeded, so the same rows always give the same lines, but they are draws: a worth under 0.1% is noise.
+Without --all it sees only rows whose sheet label holds the sheet's sha as it stands now (sheets_now): editing a
+sheet, even to fix its key, hides every row it had. long-cloud-exam, the most-run sheet (about 4,000 rows), had none
+at its current sha (30ba7e2a13e8) on 2026-12-13, so it gets no verdict here until it is run again; `--all` shows the
+old versions. And a row keeps the verdict it was graded with: frugal's long-cloud tournament rows, graded before the
+key fix, still read WRONG and score frugal at zero until they are regraded on the fixed sheet.
 """
 from __future__ import annotations
 
