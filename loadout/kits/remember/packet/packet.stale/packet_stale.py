@@ -58,7 +58,7 @@ def reply(ev: dict) -> dict | None:
 
 def selftest() -> int:
     top = kit.sandbox()
-    (top / "a.txt").write_text("hello\n", encoding="utf-8")
+    (top / "a.txt").write_text("hello\n", encoding="utf-8", newline="\n")
     mtime = int((top / "a.txt").stat().st_mtime)
     good = f"- `a.txt` size 6 mtime {mtime}"
     bad = []

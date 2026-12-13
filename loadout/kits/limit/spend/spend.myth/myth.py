@@ -27,15 +27,17 @@ def sizes(target: Path) -> tuple[int, int]:
         return sum(f.stat().st_size for f in files), 0
     text = skill.read_bytes()
     head = re.match(rb"---\r?\n(.*?)\r?\n---\r?\n?", text, re.S)
-    start = _front(head)
+    start = _front(head, text)
     rest = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) - start
     return start, rest
 
 
-def _front(head) -> int:
+def _front(head, text: bytes = b"") -> int:
+    """Bytes of the name/description lines as the file holds them, each with its own line end (\\n or \\r\\n)."""
     if not head:
         return 0
-    return sum(len(line) + 1 for line in head.group(1).splitlines()
+    block = text[head.start(1):head.end(1)] + re.match(rb"\r?\n", text[head.end(1):]).group()
+    return sum(len(line) for line in block.splitlines(keepends=True)
                if re.match(rb"(name|description):", line) or line.startswith((b" ", b"\t")))
 
 
@@ -54,10 +56,13 @@ def selftest() -> int:
     (skill / "SKILL.md").write_text(fm + "body " * 100, encoding="utf-8")
     (skill / "ref" / "a.md").write_text("r" * 400, encoding="utf-8")
     start, call = sizes(skill)
-    want = len("name: s\n") + len("description: does a thing\n")
+    raw = (skill / "SKILL.md").read_bytes()  # the bytes as written (\r\n where the platform writes it)
+    fmb = raw[:len(raw) - 500]
+    want = sum(len(l) for l in fmb.splitlines(keepends=True) if l.startswith((b"name:", b"description:")))
+    total = len(fmb) + 500 + 400
     bad += [f"start {start} != {want}"] * (start != want)
-    bad += [f"on call {call} != {len(fm) + 500 + 400 - want}"] * (call != len(fm) + 500 + 400 - want)
-    bad += ["loaded bytes not conserved"] * (start + call != len(fm) + 500 + 400)
+    bad += [f"on call {call} != {total - want}"] * (call != total - want)
+    bad += ["loaded bytes not conserved"] * (start + call != total)
     (top / "CLAUDE.md").write_text("c" * 800, encoding="utf-8")
     bad += ["a plain file is not all at start"] * (sizes(top / "CLAUDE.md") != (800, 0))
     bad += ["tokens not bytes/4"] * ("~200 tokens" not in render(top / "CLAUDE.md"))

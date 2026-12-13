@@ -51,7 +51,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def fence_seal(top: Path, text: str) -> None:
-    (top / "idx.md").write_text(text, encoding="utf-8")
+    (top / "idx.md").write_text(text, encoding="utf-8", newline="\n")
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     kit.save(top, RECORD, {"files": {"idx.md": digest}, "queries": ["find.py"]})
 
@@ -66,7 +66,7 @@ def selftest() -> int:
     fence_seal(top, "alpha\n")
     if any(reply(fence_event(top, "python3 find.py alpha")) is not None for _ in range(20)):
         bad.append("an unchanged index was refused in a query run")
-    (top / "idx.md").write_text("alpha!\n", encoding="utf-8")
+    (top / "idx.md").write_text("alpha!\n", encoding="utf-8", newline="\n")
     got = reply(fence_event(top, "python3 find.py alpha")) or {}
     if got.get("hookSpecificOutput", {}).get("permissionDecision") != "deny":
         bad.append("a one-byte change was not refused")

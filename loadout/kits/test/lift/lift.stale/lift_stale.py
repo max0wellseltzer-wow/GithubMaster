@@ -53,12 +53,12 @@ def reply(ev: dict) -> dict | None:
 def selftest() -> int:
     top = kit.sandbox()
     ev = {"hook_event_name": "SessionStart", "cwd": str(top)}
-    (top / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (top / "a.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
     pin = hashlib.sha256(b"x = 1\n").hexdigest()[:8]
     (top / "claims.md").write_text(f"- id=held file=a.py sha={pin}\n", encoding="utf-8")
     bad = []
     bad += ["unchanged file listed"] * (reply(ev) is not None)
-    (top / "a.py").write_text("x = 2\n", encoding="utf-8")
+    (top / "a.py").write_text("x = 2\n", encoding="utf-8", newline="\n")
     said = (reply(ev) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += ["changed file not listed"] * ("held (a.py)" not in said)
     (top / "claims.md").write_text(f"- id=gone file=nope.py sha={pin}\n", encoding="utf-8")

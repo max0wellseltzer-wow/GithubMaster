@@ -89,15 +89,15 @@ def reply(ev: dict) -> None:
 def selftest() -> int:
     top = kit.sandbox()
     ev = {"hook_event_name": "SessionStart", "cwd": str(top)}
-    (top / "CLAUDE.md").write_text("a\nb\nc\n")
+    (top / "CLAUDE.md").write_text("a\nb\nc\n", newline="\n")
     (top / ".claude" / "rules").mkdir(parents=True)
-    (top / ".claude" / "rules" / "r.md").write_text("rule\n")
+    (top / ".claude" / "rules" / "r.md").write_text("rule\n", newline="\n")
     bad = ["spoke"] * (reply(ev) is not None or reply({"hook_event_name": "Stop", "cwd": str(top)}) is not None)
     blame_txt = top / OUT / "blame.txt"
     bad += ["first start blamed"] * ("@@" in blame_txt.read_text())
     reply(ev)
     bad += ["unchanged start blamed"] * ("@@" in blame_txt.read_text())
-    (top / "CLAUDE.md").write_text("a\nB\nc\nd\n")
+    (top / "CLAUDE.md").write_text("a\nB\nc\nd\n", newline="\n")
     reply(ev)
     text = blame_txt.read_text()
     bad += ["wrong file/counts"] * ("@@ CLAUDE.md +2 -1" not in text or "@@ .claude/rules/r.md" in text)
