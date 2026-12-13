@@ -211,7 +211,8 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
 | work across several folders | `lean-long` | -29% against bare on the four-folder wide task, 3/3 right; `lead-helpers` measured -1% there (ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| the default (Max, 2026-12-12): every folder on a PC and in the cloud, long projects and giant contexts | `spark-long` | The universal preset for long projects and sessions with giant contexts (Max, 2026-12-12: "beautifully organize our latest universal preset ... |
+| the default (Max, 2026-12-13): every folder on a PC and in the cloud | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
+| long projects and giant contexts (the default 2026-12-12) | `spark-long` | The universal preset for long projects and sessions with giant contexts (Max, 2026-12-12: "beautifully organize our latest universal preset ... |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 

@@ -2,6 +2,8 @@
 Max, 2026-12-07: "I want all sessions to start with sure-quality applied, not just githubmaster s sessions."
 Max, 2026-12-10: "yes replace": frugal is the preset now (`on` with no name), and a folder on sure-quality is moved.
 Max, 2026-12-12: "make it fully done": spark-long is the preset now (`on` with no name); frugal and sure-quality folders move.
+Max, 2026-12-13: "save the winner as default": soup-champion is the preset now; spark-long, frugal and sure-quality
+folders move.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -45,11 +47,12 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"spark-long": ("frugal", "sure-quality"), "frugal": ("sure-quality",)}
+REPLACES = {"soup-champion": ("spark-long", "frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
+            "frugal": ("sure-quality",)}
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
 # too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
-DEFAULT = "spark-long"
+DEFAULT = "soup-champion"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found

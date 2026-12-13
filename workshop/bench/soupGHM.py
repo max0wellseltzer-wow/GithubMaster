@@ -4,7 +4,7 @@
     python -B workshop/bench/soupGHM.py metrics --save       ... and append the snapshot to soup.txt (the scoreboard)
     python -B workshop/bench/soupGHM.py metrics --live       ... plus the start tokens of a real one-turn haiku session here
     python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
-    python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--size 60] [--draws 40] [--write]
+    python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--size 60] [--draws 40] [--sheet WORDS] [--write]
                                                              breed, cross, mutate; a tournament; the champion preset
     python -B workshop/bench/soupGHM.py --selftest
 
@@ -24,9 +24,12 @@ The soup, in four steps. No model runs; it reads usage.txt (9k+ graded rows) and
              saving + QW * quality - SIZE * genes. A gene no row prices adds only SIZE: the soup cannot keep it.
              A genome whose mean quality effect falls below QUALITY_FLOOR is out.
   4. CONTEST every island's champion and the best existing presets meet on every bootstrap draw; wins are counted.
-             `--write` saves the winner as loadout/presets/experiments/soup/soup-champion.json, NOT use/: a preset
+             `--write` saves the winner as loadout/presets/experiments/soup/soup-next.json, NOT use/: a preset
              moves to use/ only with its own bench rows (workshop/build/README.md). Bench it with
-             `benchGHM.py --exam <sheet> --arm soup-champion`.
+             `benchGHM.py --exam <sheet> --arm soup-next`. (soup-champion, bred 2026-12-12, beat bare on its bench and
+             is the default: Max, 2026-12-13.)
+  `--sheet WORDS` (soup, genes): price genes on the rows of sheets whose name holds WORDS only, so a gene that pays
+             on one kind of task is not averaged away by another.
 
 What it writes: soup.txt (metrics --save) and the champion preset (soup --write). Nothing else.
 Cost every session: none. Runs only when asked; `--live` spends one haiku turn (~$0.01). Standard library only.
@@ -53,7 +56,7 @@ import x22GHM  # noqa: E402  usage.txt rows, runs of phases
 import yieldGHM  # noqa: E402  price per RIGHT, the multiplier against bare
 
 SNAPSHOTS = HERE / "soup.txt"
-CHAMPION = REPO / "loadout" / "presets" / "experiments" / "soup" / "soup-champion.json"
+CHAMPION = REPO / "loadout" / "presets" / "experiments" / "soup" / "soup-next.json"
 PIECES_MD = REPO / "workshop" / "maps" / "PIECES.md"
 QW = 10.0              # one point of RIGHT share is worth 10% of cost: quality first
 SIZE = 0.01            # a gene must pay 1% of cost to ride: every piece is code someone keeps
@@ -341,9 +344,10 @@ class Soup:
         return best, trail
 
 
-def soup(islands: int = 6, gens: int = 60, size: int = 60, write: bool = False, draws: int = DRAWS) -> list[str]:
+def soup(islands: int = 6, gens: int = 60, size: int = 60, write: bool = False, draws: int = DRAWS,
+         sheet: str = "") -> list[str]:
     presets = all_presets()
-    rows = x22GHM.usage_file_rows()
+    rows = sheet_rows(sheet)
     priced = price(rows, presets, draws)
     world = Soup(priced, needs())
     seeds = {name: frozenset(genes_of(p)) for name, p in presets.items()}
@@ -360,8 +364,9 @@ def soup(islands: int = 6, gens: int = 60, size: int = 60, write: bool = False, 
         out.append(f"  island {i + 1}: fitness {trail[0]:+.3f} -> {trail[-1]:+.3f}, {len(best)} genes")
     ranked = sorted(seeds, key=lambda n: world.fitness(seeds[n]), reverse=True)
     field = {**champs, **{n: seeds[n] for n in ranked[:6]}}
-    for must in ("frugal", "lean-long", "x-apex", "bare"):
-        field.setdefault(must, seeds[must])
+    for must in ("soup-champion", "spark-long", "frugal", "lean-long", "x-apex", "bare"):   # the default and its rivals
+        if must in seeds:
+            field.setdefault(must, seeds[must])
     wins = {n: 0 for n in field}
     table = {n: world.score_draws(g) for n, g in field.items()}
     for b in range(1, draws + 1):
@@ -406,18 +411,23 @@ def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, dra
                     for g in genome if not g.startswith(("env:", "set:", "wf:")))
     env = dict(sorted(g[4:].split("=", 1) for g in genome if g.startswith("env:")))
     settings = {k: json.loads(v) for k, v in sorted(g[4:].split("=", 1) for g in genome if g.startswith("set:"))}
-    return {"name": "soup-champion",
+    return {"name": CHAMPION.stem,
             "for": f"Bred by soupGHM.py ({dt.date.today()}): {winner} won {won} of {draws} bootstrap contests on the "
                    "bench's own rows (additive gene prices, 25th-percentile fitness, quality first). Not benched as a "
                    "whole yet: experiments/ until its own rows say it pays.",
             "pieces": pieces, "env": env, "settings": settings,
-            "workflow": ["PRESET soup-champion"] + sorted(g[3:] for g in genome if g.startswith("wf:")),
+            "workflow": [f"PRESET {CHAMPION.stem}"] + sorted(g[3:] for g in genome if g.startswith("wf:")),
             "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"}
 
 
-def genes_table() -> list[str]:
+def sheet_rows(sheet: str = "") -> list[dict]:
+    """usage.txt's rows, only those of sheets whose name holds `sheet` when one is given."""
+    return [r for r in x22GHM.usage_file_rows() if sheet.lower() in str(r.get("sheet", "")).lower()]
+
+
+def genes_table(sheet: str = "") -> list[str]:
     presets = all_presets()
-    priced = price(x22GHM.usage_file_rows(), presets, draws=20)
+    priced = price(sheet_rows(sheet), presets, draws=20)
     rows = []
     for gi, g in enumerate(priced["names"]):
         cs = sorted(c[gi] for c in priced["cost"][1:])
@@ -668,13 +678,14 @@ def main(argv: list[str]) -> int:
                                     "values": {x["id"]: x["value"] for x in m}}) + "\n")
             print(f"saved to {SNAPSHOTS.relative_to(REPO).as_posix()}")
         return 0
+    sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv[:-1] else ""
     if cmd == "genes":
-        print("\n".join(genes_table()))
+        print("\n".join(genes_table(sheet)))
         return 0
     if cmd == "soup":
         opt = lambda flag, default: int(argv[argv.index(flag) + 1]) if flag in argv else default  # noqa: E731
         print("\n".join(soup(opt("--islands", 6), opt("--gens", 60), opt("--size", 60), "--write" in argv,
-                             opt("--draws", DRAWS))))
+                             opt("--draws", DRAWS), sheet)))
         return 0
     print(__doc__)
     return 2

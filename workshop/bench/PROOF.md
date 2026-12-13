@@ -26,12 +26,16 @@ level with lean-long, NOT better than x-apex: the additive model under-prices x-
 gene). Fixed the same day: workflow lines are genes now (`wf:<line>`, numbers off; 264 genes instead of 150), and
 x-apex is always in the contest field. Rerun: x-apex is priced 0.54x bare's cost and +7.2 RIGHT points, still behind the
 bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 300000 + shutdown.stub, predicted 0.32x
-bare. It is NOT written over soup-champion.json, so the benched champion keeps its rows; `soup --write` writes it.
-Kept so it is not lost: the new winner is saved as presets/experiments/soup/soup-winner-2.json (its `for` line holds
-the bench command). Ideas from this round not built yet: breed on measured arms only (no additive model) once each arm
-has 6+ runs; price a gene per sheet, not across sheets; add T22 (live start tokens) to `metrics --save`.
+bare, saved as presets/experiments/soup/soup-winner-2.json (its `for` line holds the bench command). `soup --write`
+now writes experiments/soup/soup-next.json, never over a benched preset.
+2026-12-13, Max: "save the winner as default": soup-champion is everywhereGHM's DEFAULT. It stays in experiments/soup: names are frozen
+without Max's yes in config/renames.txt, and spark-long was the default from experiments/drafts the same way (spark-long,
+frugal and sure-quality folders move to it). The contest field always holds soup-champion and spark-long now.
+Built from this round's ideas: `soup --sheet WORDS` / `genes --sheet WORDS` price genes on one kind of task only.
+Already there, not rebuilt: ranking benched arms by measured price per RIGHT is yieldGHM.py / nextGHM.judge;
+`metrics --save --live` saves T22 (live start tokens).
 Lesson: a claim about a preset needs its own rows AND a clean-worktree repeat before it is written here.
-Open: soup-winner-2 benched against x-apex.
+Open: soup-winner-2 against x-apex and spark-long (running 2026-12-13).
 
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
