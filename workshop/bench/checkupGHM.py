@@ -610,14 +610,37 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
-def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None) -> list:
-    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every surface
+def dispatched(source: str) -> set:
+    """The verbs ghmGHM.py's main() answers: the keys of its `passing` and `doors` dicts and every string `word` is
+    compared to (`word == "x"`, `word in ("x", "y")`), minus the help and version flags."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) \
+                and any(isinstance(t, ast.Name) and t.id in ("passing", "doors") for t in node.targets):
+            found |= {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        elif isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "word" \
+                and isinstance(node.ops[0], (ast.Eq, ast.In)):
+            right = node.comparators[0]
+            found |= {c.value for c in ([right] if isinstance(right, ast.Constant) else getattr(right, "elts", []))
+                      if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return found - {"help", "--help", "-h", "--version", "--selftest"}
+
+
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None,
+             main: str | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every verb its
+    main() dispatches is in that docstring and has a row (2026-12-13: `ghm away` was wired but on neither), every surface
     case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
     The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
     text = read("CONTRACT.md") if text is None else text
     if not text:
         return ["CONTRACT.md is missing: the outside of ghm has no page"]
-    door = (ast.get_docstring(ast.parse(read("loadout/ghmGHM.py"))) or "") if door is None else door
+    source = read("loadout/ghmGHM.py")
+    door = (ast.get_docstring(ast.parse(source)) or "") if door is None else door
+    if main is None:
+        tree = ast.parse(source)
+        main = next((ast.get_source_segment(source, f) or "" for f in tree.body
+                     if isinstance(f, ast.FunctionDef) and f.name == "main"), "")
     verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
              for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
     folder = GM / "workshop" / "bench" / "surface"
@@ -626,7 +649,9 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
                  if line.strip() and not line.lstrip().startswith("#")]
     saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
              for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
-    out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
+    wired = dispatched(main) if main else set()
+    out = [f"ghm {v} is dispatched but not in the help" for v in sorted(wired - verbs)]
+    out += [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs | wired) if f"`ghm {v}" not in text]
     out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
     out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
     out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
@@ -634,14 +659,18 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
 
 
 def contract_selftest() -> bool:
-    """A true page passes; a command with no row, a case with no row, a case with no snapshot and a stray snapshot
-    are each a fault."""
+    """A true page passes; a command with no row, a dispatched verb missing from the help (and from the page), a case
+    with no row, a case with no snapshot and a stray snapshot are each a fault."""
     door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
-    return (contract(page, door, ["01-x"], {"01-x"}) == []
-            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}))
-            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}))
-            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set()))
-            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"})))
+    main = ('def main(argv):\n    word = argv[0]\n    if word in ("-h", "--version", "a"):\n        return 0\n'
+            '    if word == "go":\n        return 0\n    passing = {"b": "b.py"}\n    doors = {"go": go}\n')
+    unseen = " ".join(contract(page, door, ["01-x"], {"01-x"}, main.replace('"b.py"}', '"b.py", "far": "f.py"}')))
+    return (contract(page, door, ["01-x"], {"01-x"}, main) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}, main))
+            and "ghm far is dispatched but not in the help" in unseen and "ghm far has no row" in unseen
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}, main))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set(), main))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"}, main)))
 
 
 def constitution_selftest() -> bool:
