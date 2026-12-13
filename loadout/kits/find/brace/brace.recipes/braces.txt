@@ -6,7 +6,7 @@ do: reproduce with ONE command > grep the error text > read 40 lines around the 
 check: say it passes only if a test ran after the last edit
 
 [find-code]
-when: where locate which file function class defined called caller imports
+when: where locate defined caller imports
 do: ask the code graph or fractal.py find first > ONE Grep -n message with every pattern > Read only offset/limit around hits
 check: name file:line for each claim
 
@@ -16,7 +16,7 @@ do: ONE Grep -n with all patterns > ONE message with all edits > run tests once 
 check: grep the old name again, 0 hits left
 
 [read-big]
-when: summarize summarise overview understand review audit walkthrough architecture
+when: summarize summarise overview audit walkthrough architecture
 do: Grep headings first > Read offset/limit under 80 lines > never Read a whole big file
 check: every claim cites a line you read
 

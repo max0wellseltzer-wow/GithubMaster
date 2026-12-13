@@ -2,7 +2,7 @@
 
 A UserPromptSubmit hook. Reads the prompt (JSON on stdin), scores every recipe in braces.txt (next to this
 file) by how many of its `when` words the prompt holds, and prints the best one's `do` and `check` lines when
-it holds 2 or more (words compared without a trailing s, es, ed or ing). Nothing printed (no tokens) when none match, when the prompt is under 4 words, or when
+it holds 2 or more (words compared without a trailing s, es, ed or ing). Nothing printed (no tokens) when none match, when the prompt is under 4 words or over 60, or when
 that recipe was already shown in this session (one marker file per session in the temp folder). At most one
 recipe, at most 450 bytes. Never blocks: any error prints nothing and exits 0.
 
@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CAP = 450
 NEED = 2
+MAXW = 60   # a long prompt is a task spec, not a quick ask: a recipe would steer it wrong (wide-four, 408 words, got find-code)
 
 
 def recipes(text):
@@ -43,7 +44,7 @@ def stem(word):
 
 def pick(prompt, text):
     words = {stem(w) for w in re.findall(r"[a-z][a-z-]+", prompt.lower())}
-    if len(words) < 4:
+    if len(words) < 4 or len(prompt.split()) > MAXW:
         return None
     best = max(((len(r["when"] & words), -i, r) for i, r in enumerate(recipes(text))), default=None,
                key=lambda t: (t[0], t[1]))
