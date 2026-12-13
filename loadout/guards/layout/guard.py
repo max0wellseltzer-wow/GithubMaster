@@ -499,8 +499,22 @@ def listed_renames() -> set:
     return {(old.strip(), new.strip()) for old, new in pairs}
 
 
+def status_move(old: str, new: str, table=None) -> bool:
+    """A record moving between the status folders of one home (tournaments/open/x.txt -> tournaments/done/x.txt): the
+    move IS the state change HOMES.txt asks for, so it needs no line in config/renames.txt. Same file name, both sides."""
+    for folder, rules, _, _ in homes() if table is None else table:
+        subs = [rule.rstrip("/") for rule in rules if rule.endswith("/")]
+        parts = [path[len(folder) + 1:].split("/") for path in (old, new) if path.startswith(folder + "/")]
+        if len(parts) == 2 and all(len(p) == 2 and any(fits(p[0], sub) for sub in subs) for p in parts) \
+                and parts[0][1] == parts[1][1] and parts[0][0] != parts[1][0]:
+            return True
+    return False
+
+
 def is_listed(old: str, new: str) -> bool:
-    """The exact pair is listed, or a listed folder pair covers it."""
+    """The exact pair is listed, or a listed folder pair covers it, or it is a status move inside one home."""
+    if new != DELETED and status_move(old, new):
+        return True
     for was, now in listed_renames():
         if (was, now) == (old, new):
             return True
@@ -686,6 +700,24 @@ def selftest() -> int:
     expect("no handoff folder set", own_handoff(note, "8bb5a5b4", True), False)
     if held_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = held_dir
+    # homes (workshop/maps/HOMES.txt): a name that fits passes, one that does not is refused with the rule, a folder
+    # no rule names is refused, and a move between status folders needs no renames.txt line
+    table = homes("# c\nt | open/, done/ | tournaments | index\nt/open | YYYY-MM-DD_NAME.txt | open ones | index\n"
+                  "r | NAME.md, *.json | repo notes | rule\nbad line\n")
+    expect("homes parsed", [h[0] for h in table], ["t", "t/open", "r"])
+    for relative, refused in (("t/open/2026-12-12_spark.txt", False), ("t/open/spark.txt", True), ("t/open/README.md", False),
+                              ("t/open/2026-13-01_x.txt", True), ("t/open/2026-12-12_Spark.txt", True), ("t/notes.txt", True),
+                              ("t/done/2026-12-12_spark.txt", False), ("t/old/x.txt", True), ("r/brain.md", False),
+                              ("r/Brain.md", True), ("r/a.json", False), ("r/sub/x.md", True), ("other/x.txt", False)):
+        expect("home " + relative, bool(home_refusal(relative, table)), refused)
+    expect("home impossible date", bool(home_refusal("t/open/2026-02-30_x.txt", table)), True)
+    expect("home leap day", bool(home_refusal("t/open/2028-02-29_x.txt", table)), False)
+    expect("half block", block_broken("# t\n" + BLOCK[0] + "\nx\n"), True)
+    expect("doubled block", block_broken(("\n".join(BLOCK) + "\n") * 2), True)
+    expect("whole block", block_broken("# t\n" + "\n".join(BLOCK) + "\n"), False)
+    expect("status move", status_move("t/open/a.txt", "t/done/a.txt", table), True)
+    expect("status move renames", status_move("t/open/a.txt", "t/done/b.txt", table), False)
+    expect("status move elsewhere", status_move("r/a.md", "t/done/a.md", table), False)
     for problem in problems:
         print("FAIL " + problem)
     print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))
@@ -714,6 +746,8 @@ def guard_bash(command: str, cwd=None) -> int:
         relative = target_relative(target)
         if relative is None:
             continue                      # outside this repo: not ours to police
+        if MASTER and not (ROOT / relative).exists() and (reason := home_refusal(relative)):
+            return deny(reason)
         if (ROOT / relative).exists() or inside_layout(relative):
             continue
         return deny("this command would make " + relative + ", outside the layout this repo "
@@ -759,6 +793,169 @@ def protected(relative: str) -> bool:
     return any(matches(relative.lower(), pattern.lower()) for pattern in (*ALWAYS_PROTECTED, *globs(PROTECTED_LIST)))
 
 
+# ------------------------------------------------------------------------ homes (GithubMaster only)
+# workshop/maps/HOMES.txt names the folders where one kind of record lives and the names a file there may have. Held
+# three ways from this one reading of it: a new file with another name is refused (guard_edit, guard_bash), `--homes`
+# faults a tracked one and a stale README block (the commit gate runs it through benchGHM --selftests), and
+# `--homes-write` rewrites each home's README block, so the rule is where a session lands. Max, 2026-12-13.
+HOMES = "workshop/maps/HOMES.txt"
+HOME_CAP = 4_000          # a home's README block is read in one call
+TOKENS = {"YYYY": r"\d{4}", "MM": r"(0[1-9]|1[0-2])", "DD": r"(0[1-9]|[12]\d|3[01])", "NAME": r"[a-z0-9][a-z0-9.-]*",
+          "ID8": r"[A-Za-z0-9]{8}", r"\*": r"[^/]*"}
+BLOCK = ("<!-- home: written from workshop/maps/HOMES.txt by loadout/guards/layout/guard.py --homes-write. "
+         "Change HOMES.txt, then run that; never edit inside this block -->", "<!-- /home -->")
+
+
+def homes(text=None) -> list:
+    """(folder, rules, what, index) a line of HOMES.txt; a rule ending in / names a subfolder."""
+    text = (ROOT / HOMES).read_text(encoding="utf-8") if text is None and (ROOT / HOMES).is_file() else text or ""
+    out = []
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in line.split("|")]
+        if line.strip() and not line.lstrip().startswith("#") and len(cells) == 4:
+            out.append((cells[0].strip("/"), [rule.strip() for rule in cells[1].split(",") if rule.strip()],
+                        cells[2], cells[3] == "index"))
+    return out
+
+
+def fits(name: str, rule: str) -> bool:
+    pattern = re.escape(rule.rstrip("/"))
+    for token, regex in TOKENS.items():
+        pattern = pattern.replace(token, regex)
+    if re.fullmatch(pattern, name) is None:
+        return False
+    if rule.startswith("YYYY-MM-DD"):              # a real date: 2026-02-30 fits the digits and is no day
+        import datetime
+        try:
+            datetime.date.fromisoformat(name[:10])
+        except ValueError:
+            return False
+    return True
+
+
+def block_broken(text: str) -> bool:
+    """A README whose home block is half there, or there twice: rewriting it would guess where the block ends."""
+    return text.count(BLOCK[0]) != text.count(BLOCK[1]) or text.count(BLOCK[0]) > 1
+
+
+def home_refusal(relative: str, table=None):
+    """Why `relative` may not be in the home that holds it, or None. Only the home's own level is judged; a subfolder
+    a rule names (`open/`) is a home of its own when HOMES.txt gives it a line."""
+    table = homes() if table is None else table
+    for folder, rules, what, _ in table:
+        if not relative.startswith(folder + "/"):
+            continue
+        name, _, rest = relative[len(folder) + 1:].partition("/")
+        if rest:
+            if any(rule.endswith("/") and fits(name, rule) for rule in rules) or any(
+                    other == folder + "/" + name for other, *_ in table):
+                continue
+            return (relative + ": " + folder + "/ holds no folder " + name + "/. It holds " + what + ", named "
+                    + " or ".join(rules) + " (" + HOMES + ").")
+        if name == "README.md" or any(not rule.endswith("/") and fits(name, rule) for rule in rules):
+            return None
+        return (relative + ": a file in " + folder + "/ is named " + " or ".join(rules) + ", where YYYY-MM-DD is a date "
+                "and NAME is lowercase letters, digits, dots and dashes. That folder holds " + what + " (" + HOMES + ").")
+    return None
+
+
+def home_block(folder: str, rules: list, what: str, index: bool) -> str:
+    lines = [BLOCK[0], "What lives here: " + what + ".",
+             "Name rule: " + ", ".join(("folder " if rule.endswith("/") else "") + rule for rule in rules)
+             + ". The layout guard refuses any other new name here; the commit gate faults a tracked one."]
+    if index:
+        lines.append("")
+        for child in sorted((ROOT / folder).iterdir()) if (ROOT / folder).is_dir() else []:
+            if child.name == "README.md" or child.name.startswith("."):
+                continue
+            lines.append("- " + child.name + ("/" if child.is_dir() else "") + ": " + about(child))
+    return "\n".join(lines + [BLOCK[1]])
+
+
+def about(path) -> str:
+    """Under 100 chars: a home folder's `what`, a JSON file's "for"/"about"/"description", else the first line."""
+    if path.is_dir():
+        relative = path.relative_to(ROOT).as_posix()
+        text = next((what for folder, _, what, _ in homes() if folder == relative), "")
+        path = path / "README.md"
+        if not text and path.is_file():
+            text = "\n".join(line for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[1:])
+    elif not path.is_file():
+        return ""
+    else:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    if path.suffix == ".json":
+        try:
+            data = json.loads(text)
+            text = str(data.get("for") or data.get("about") or data.get("description") or "") if isinstance(data, dict) else ""
+        except ValueError:
+            text = ""
+    first = next((line.strip().lstrip("#").strip() for line in text.splitlines()
+                  if line.strip() and not line.startswith("<!--")), "")
+    return first if len(first) <= 100 else first[:97] + "..."
+
+
+def home_readme(folder: str, block: str, text: str) -> str:
+    """The README text with its block replaced, or put after its title line, or a new README holding title and block."""
+    if BLOCK[0] in text and BLOCK[1] in text:
+        start, end = text.index(BLOCK[0]), text.index(BLOCK[1]) + len(BLOCK[1])
+        return text[:start] + block + text[end:]
+    if not text.strip():
+        return "# " + folder + "\n\n" + block + "\n"
+    head, _, tail = text.partition("\n")
+    return (head + "\n\n" + block + "\n" + tail) if head.startswith("#") else (block + "\n\n" + text)
+
+
+def tracked_files() -> list:
+    run = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, text=True)
+    return [name for name in run.stdout.split("\0") if name] if run.returncode == 0 else []
+
+
+def homes_faults() -> list:
+    table, out = homes(), []
+    files = tracked_files()
+    for relative in files:
+        reason = home_refusal(relative, table)
+        if reason:
+            out.append(reason)
+    for folder, rules, what, index in table:
+        readme = ROOT / folder / "README.md"
+        text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else ""
+        block = home_block(folder, rules, what, index)
+        if len(block.encode("utf-8")) > HOME_CAP:
+            out.append(folder + "/README.md: the home's block is " + str(len(block.encode("utf-8"))) + " bytes, past "
+                       + str(HOME_CAP) + ". Split the home into dated or open/done subfolders, each a line in " + HOMES + ".")
+        if block_broken(text):
+            out.append(folder + "/README.md: its home block is half there or doubled (" + BLOCK[0][:20] + "... and "
+                       + BLOCK[1] + "). Mend it by hand to one whole block, then run --homes-write")
+        elif home_readme(folder, block, text) != text:
+            out.append(folder + "/README.md: its home block is missing or stale. Run: python -S -B "
+                       "loadout/guards/layout/guard.py --homes-write")
+    return out
+
+
+def homes_write() -> int:
+    """Each home's README block, children first: a parent's index quotes its subfolders' READMEs."""
+    for folder, rules, what, index in sorted(homes(), key=lambda home: -home[0].count("/")):
+        readme = ROOT / folder / "README.md"
+        text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else ""
+        if block_broken(text):
+            print("left " + folder + "/README.md: its home block is half there or doubled; mend it by hand", file=sys.stderr)
+            continue
+        new = home_readme(folder, home_block(folder, rules, what, index), text)
+        if new != text:
+            readme.parent.mkdir(parents=True, exist_ok=True)
+            readme.write_text(new, encoding="utf-8", newline="\n")
+            print("wrote " + folder + "/README.md")
+    return 0
+
+
+def homes_check() -> int:
+    found = homes_faults()
+    print("".join(line + "\n" for line in found) + ("HOMES OK" if not found else str(len(found)) + " home faults"))
+    return 1 if found else 0
+
+
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
     if protected(relative):
         return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
@@ -770,6 +967,8 @@ def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = Fa
                     "writing in one folder overwrote each other). Work in your own copy. In " + ROOT.as_posix() + " run "
                     "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
                     + " instead, commit there, then in " + ROOT.as_posix() + " run `git merge <name>`.")
+    if not path.exists() and MASTER and (reason := home_refusal(relative)):
+        return deny(reason)
     if not path.exists() and not inside_layout(relative):
         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
                     + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
@@ -872,6 +1071,10 @@ def main() -> int:
         return selftest()
     if "--names-staged" in sys.argv:
         return names_check()
+    if "--homes" in sys.argv:
+        return homes_check()
+    if "--homes-write" in sys.argv:
+        return homes_write()
     try:
         event = {} if sys.stdin.isatty() else json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):

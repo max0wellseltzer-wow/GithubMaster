@@ -1,0 +1,1 @@
+"""ticket.py - eval stub: lists the frontier and claims or closes one ticket (a claim marks it taken)."""

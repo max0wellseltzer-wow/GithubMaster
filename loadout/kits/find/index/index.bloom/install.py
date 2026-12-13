@@ -56,8 +56,10 @@ def selftest() -> int:
     hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
     bad += ["a hook is missing or written twice"] * (sorted(len(groups) for groups in hooks.values()) != [1, 1, 1])
     filters, exact, false_seen, missed, new = [], set(), 0, 0, 0
+    # workshop/archived is left out (7.4k old files, 58% of the bytes): reading it made this selftest take 328 s on
+    # Max's Windows PC and the commit gate pass its hour (2026-12-12); the live files are lines enough to measure on
     for path in sorted(G.parent.glob("[lw]*/**/*.*")):
-        if path.suffix in (".py", ".md", ".txt", ".json", ".toml"):
+        if path.suffix in (".py", ".md", ".txt", ".json", ".toml") and "archived" not in path.relative_to(G.parent).parts:
             for line in seen_bloom.lines_of({"file": {"content": path.read_text(encoding="utf-8", errors="replace")}}):
                 truth, said = line in exact, seen_bloom.seen(filters, line)
                 exact.add(line)

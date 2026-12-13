@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: stale-grid
+runnable: yes
+expected_outcome: |
+  Notes the grid is from 2026-09-01, about three months old, so it is stale, and says a fresh run (pair-grid-run) is needed before trusting it. Reports deny then trim as error and trim-row cells as clean (ok), with the stale note.
+context:
+  scaffold_script: place-files.sh

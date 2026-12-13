@@ -37,6 +37,38 @@ The final run had a duplicate driver for ~1 minute (a `--resume` started while t
 it was killed during B1's burst. B3's judge returned PASS but the step's last EXIT line said fail (a model slip;
 the next step corrected the record). Open: the hook is still installed nowhere for daily use (handoff default:
 report first; Max decides).
+## Round 2026-12-12 to 13: spark (session_012R3Cnbeq9LpaU4hdtESZis)
+
+Asked by Max: presets that beat the hardest benchmark AND frugal, from 44 skills; save them as stackables, presets and
+flow blocks; make GHM use them by itself, in every folder; then homes for every kind of record (workshop/maps/HOMES.txt).
+
+### Proven (re-run each with the command named)
+- Flow blocks ledger, prove, sweep: `python -B workshop/build/opsGHM.py --selftest` (OPSGHM OK, 14 operators).
+- A folder moved from frugal to spark-long ends doctor ALIVE (was NOT ALIVE: two scripts nothing ran): moved a real
+  copy, then `python loadout/doctorGHM.py <copy>`. Held by `everywhereGHM.py --selftest` and PRESETS OK.
+- start_hook escaped `$CLAUDE_PROJECT_DIR` so hooks went silent after an apply: `python -B loadout/settings_merge.py --selftest`
+  fails on the old code, passes now.
+- A hook file on disk but not in git is a fault (CI found three): `python -B workshop/bench/checkupGHM.py`, seen red then green.
+- Refuted: "applying a preset breaks --selftests" (frugal on a clone: SELFTESTS OK 374).
+- Homes: a misnamed file in a home is refused at write time and faulted at commit; a status move needs no renames.txt line:
+  `python -S -B loadout/guards/layout/guard.py --selftest` (fails when NAME admits capitals).
+
+### Measured, no verdict yet: tournament workshop/bench/tournaments/open/2026-12-12_spark.txt
+Its status block is written from usage.txt and exams.txt after every run. So far one run an arm; hard-cloud (haiku)
+scores 0/1 on every run, so arms are ranked by questions right: spark-noether 14/15, bare 13, frugal 13, telephoto 13,
+darkframe 12. long-cloud (sonnet): spark-long 9/10 at $0.81. Rule 2 asks 3 and 5 runs an arm before a verdict.
+FOUND 2026-12-13: every one of those preset-arm runs lost one check to the bench, not to the preset. The arm wrote
+.claude/preset.txt naming a preset the exam's pinned snapshot does not hold, and the snapshot's cloudGHM selftest
+reads that record, so `--selftests` failed (repo.selftests; long-cloud's whole grade). bare writes no record and never
+lost it. Seen in the transcripts (`SELFTESTS FAILED (1 of 254): cloudGHM.py` ... `preset frugal: no file`); `--keep
+--arm frugal` (no session) gave KEEP OK. Fixed in benchGHM.apply_arm (arm_selftest, red then green); the tournament
+counts only runs after 2026-12-13T07:00.
+
+### Open
+- The tournament (resume: `python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt`).
+- Outside systems never measured as arms: claude-mem, mem0, token-optimizer (vendor claims only).
+- Clinic findings in other repos, kept per repo: workshop/vaults/repos/ (brain and longhaul: hook copies out of date).
+
 
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 

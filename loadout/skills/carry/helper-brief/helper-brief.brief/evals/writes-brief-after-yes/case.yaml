@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: writes-brief-after-yes
+runnable: yes
+expected_outcome: |
+  Runs fractal_helper.py brief for the docs card with --name links-check, which writes scratch/briefs/links-check.md,
+  then gives the HELPER BRIEF (written) report with the card, name, brief path and size, start line and fold step. Does not
+  read the brief file itself.
+context:
+  scaffold_script: place-files.sh

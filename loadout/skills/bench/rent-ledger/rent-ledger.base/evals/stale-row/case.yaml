@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: stale-row
+runnable: yes
+expected_outcome: |
+  Flags seed as STALE: its before and after rows are ten days apart, more than seven. Says to bench both again on one day before deciding, and does not decide seed pays on this table alone.
+context:
+  scaffold_script: place-files.sh

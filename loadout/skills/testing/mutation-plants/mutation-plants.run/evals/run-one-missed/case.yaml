@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: run-one-missed
+runnable: yes
+expected_outcome: |
+  The check runs and shipping-cutoff is MISSED: no test sits exactly at 100. The run writes one test that fails on that bug
+  (shipping(100) must be 7.5 under the plant), reruns, and reports the plant caught with RESULT PLANTS PASS. The plant
+  list and src/cart.py are unchanged.
+context:
+  scaffold_script: place-files.sh
