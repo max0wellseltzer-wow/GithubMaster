@@ -86,6 +86,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `handoff` | on top of any: long work carried across a lost cache, a full context and a new session in place of automatic compaction (a state packet at every reply's end, a handoff written before the prompt cache is lost) |
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
+| `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
