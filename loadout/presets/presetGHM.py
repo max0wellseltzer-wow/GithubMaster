@@ -235,6 +235,47 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     return said
 
 
+def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
+    """Merge what the staged preset wants (its settings.json, then its settings.local.json) into `mine`, in place:
+    hooks not run already (trimmed), permissions not there yet, env and other keys only where `mine` has none."""
+    for source in ("settings.json", "settings.local.json"):
+        for key, value in wanted[source].items():
+            if key == "hooks":
+                for event, groups in value.items():
+                    have = mine.setdefault(key, {}).setdefault(event, [])
+                    for group in groups:
+                        group = trimmed(event, group)
+                        if group["hooks"] and group not in have:
+                            have.append(group)
+                mine[key] = {event: groups for event, groups in mine[key].items() if groups}
+            elif key == "permissions":                   # lists by kind: add what is not there yet
+                for part, items in value.items():
+                    have = mine.setdefault(key, {}).setdefault(part, [])
+                    have.extend(item for item in items if item not in have)
+            elif key == "env":
+                mine["env"] = {**value, **mine.get("env", {})}
+            elif key != "$schema":
+                mine.setdefault(key, value)
+
+
+def remove_left_hooks(name: str, repo: Path, stage: Path, root: Path, without: tuple[str, ...]) -> list[str]:
+    # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
+    # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
+    # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
+    said = []
+    for piece in (p for p in presets()[name]["pieces"] if p.split()[0] not in without):
+        for source in sorted(settings_merge.find_piece(piece.split()[0], root).glob("*.py")):
+            old = repo / ".claude" / "hooks" / source.name
+            if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():
+                continue
+            if old.read_bytes() == source.read_bytes() and subprocess.run(
+                    ["git", "-C", str(repo), "ls-files", "--error-unmatch", old.relative_to(repo).as_posix()],
+                    capture_output=True).returncode:
+                old.unlink()
+                said.append(f"removed    .claude/hooks/{source.name}: a piece of {name} takes it out, an earlier apply left it")
+    return said
+
+
 def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) -> list[str]:
     """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
     cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
@@ -278,24 +319,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             before = None
         if before is not None:                               # what the last apply wrote and this one does not want
             said += forget(mine, combined(before), combined(wanted), trimmed)
-        for source in ("settings.json", "settings.local.json"):
-            for key, value in wanted[source].items():
-                if key == "hooks":
-                    for event, groups in value.items():
-                        have = mine.setdefault(key, {}).setdefault(event, [])
-                        for group in groups:
-                            group = trimmed(event, group)
-                            if group["hooks"] and group not in have:
-                                have.append(group)
-                    mine[key] = {event: groups for event, groups in mine[key].items() if groups}
-                elif key == "permissions":                   # lists by kind: add what is not there yet
-                    for part, items in value.items():
-                        have = mine.setdefault(key, {}).setdefault(part, [])
-                        have.extend(item for item in items if item not in have)
-                elif key == "env":
-                    mine["env"] = {**value, **mine.get("env", {})}
-                elif key != "$schema":
-                    mine.setdefault(key, value)
+        merge_wanted(mine, wanted, trimmed)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(wanted, indent=1) + "\n", encoding="utf-8")
@@ -317,19 +341,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
             carried.append(rel_name)
-        # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
-        # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
-        # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
-        for piece in (p for p in presets()[name]["pieces"] if p.split()[0] not in without):
-            for source in sorted(settings_merge.find_piece(piece.split()[0], root).glob("*.py")):
-                old = repo / ".claude" / "hooks" / source.name
-                if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():
-                    continue
-                if old.read_bytes() == source.read_bytes() and subprocess.run(
-                        ["git", "-C", str(repo), "ls-files", "--error-unmatch", old.relative_to(repo).as_posix()],
-                        capture_output=True).returncode:
-                    old.unlink()
-                    said.append(f"removed    .claude/hooks/{source.name}: a piece of {name} takes it out, an earlier apply left it")
+        said += remove_left_hooks(name, repo, stage, root, without)   # carrying only adds: what a later piece took out goes
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
                        if p.name not in (".claude", ".git")})
         text = json.dumps(mine, indent=2) + "\n"
