@@ -220,8 +220,8 @@ and `spark-long`, a draft in `experiments/drafts/`. A preset is named by its fil
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
 | work across several folders | `lean-long` | -28% against bare (wide task, sonnet, 4 runs v 3, all right; wide-exam 9447a9c52134, 2026-11-28); `lead-helpers` +0% against bare there (wide task, sonnet; ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| the default (Max, 2026-12-13): every folder on a PC and in the cloud | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
-| long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `experiments/drafts/spark-long.json`. Bench: 3 headroom-exam haiku runs on 2026-12-13, 3/3 RIGHT, median $0.536 a run against bare's $0.760 (20 runs), 0.71x; soup-champion is 0.56x on the same sheet (6 runs) |
+| the default (Max, 2026-12-13): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
+| long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `experiments/drafts/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 3 headroom-exam haiku runs on 2026-12-13, 3/3 RIGHT, 0.64x bare's cost a run; soup-champion is 0.45x on the same sheet (6 runs) |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
