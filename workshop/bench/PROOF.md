@@ -5,6 +5,58 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
+
+Asked by Max: "save the winner as default", then "2 dozen actionable and recordable, objective things". Method: three
+prompts of my own, run into each other. (1) A claim about a preset pays rent in rows. (2) Every session pays less at
+start. (3) The soup predicts, and the bench grades it. A 4-lens finder workflow and a skeptic proposed 24 candidates,
+and 19 survived. Six isolated builders landed them on branches, each with VERIFY OK, and they were merged here.
+Before and after are in soup.txt (`soupGHM.py metrics`; snapshots of 2026-12-12 and 2026-12-13).
+
+The default. soup-champion is everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
+another session set at 07:07). Folders on spark-long keep it, GithubMaster included.
+`soupGHM.py proven soup-champion`: 7 runs beside bare, 0.47x cost, +16 RIGHT points; PROVEN.
+spark-long: 4 runs, 4/4 RIGHT, 0.65x; needs 6.
+soup-winner-2 (the bred winner after workflow genes): 2/3 RIGHT, 0.44x; not good enough to replace the default.
+
+The ledger (each is in git, with the command that shows it):
+ 1. Default = soup-champion (everywhereGHM DEFAULT, REPLACES; README rows).
+ 2. `soup proven [PRESET]`: exit 0 only if 6+ runs beside bare are cheaper and lose at most 1 RIGHT point.
+ 3. checkup `default`: the build fails if the everywhere default is not proven by rows (37 checks).
+ 4. `soup predict PRESET --record`: the guess is kept in soup.txt BEFORE the bench runs.
+ 5. `soup calibrate`: every kept guess graded against the runs after it.
+ 6. Run noise in the grade (run_noise: sd of log run cost per cell). The soup's own band was too sure: 1 of 4 inside;
+    with noise, 3 of 4.
+ 7. Q19 (default proven) and Q20 (guesses in band) on the scoreboard: 55 metrics.
+ 8. `soup --sheet` / `genes --sheet`: price genes on one kind of task. Lesson: headroom-only rows guessed
+    soup-winner-2 at 0.81x; it measured 0.44x. The all-sheet guess, 0.32x, was nearer. Fewer rows, worse guess.
+ 9. `soup --write` writes soup-next.json, never over a benched preset.
+10. The contest field always holds soup-champion and spark-long.
+11. soup-winner-2 saved and benched: 3 runs.
+12. CLAUDE.md under 3000 bytes (T1 3049 -> 2993).
+13. T2 13 -> 11: duplicate memory.py PreToolUse group dropped, layout guard's two groups merged.
+14. T20 counts only skills the model sees (29 -> 22; 7 are disable-model-invocation); start_bytes 10570 -> 9756.
+15. Q11 counts TODO in comments only (71 -> 2: the rest were the detector's own code and fixtures).
+16. Q10 counts mirrored hook copies once (55 -> 48).
+17-20. Four long functions split, pure moves, --help md5 equal: benchGHM.main 267 -> 93, chainGHM.main 107 -> 64,
+    presetGHM.apply_local 113 -> 84, hookkit._finish 113 -> 86 (both copies).
+21. `ghm away` in CONTRACT.md and the help; checkup's contract() now reads the verbs main() dispatches (0 unseen).
+22. README: preset figures name sheet, model and arm (readmeGHM MATCH 2 -> 3); 4 missing kits and 7 missing stacks
+    rows; the preset family and where the defaults live; a dangling recipe path fixed.
+23. yieldGHM/nextGHM docstrings: rows vs runs, $ per RIGHT run, and the long-cloud and stale-sha blind spot.
+24. `ghm doctor` ALIVE in the cloud. The fault was graph_serve.py carried by a --local apply with nothing to run it;
+    master fixed the same bug the same day, and its fix is kept inside the split helper. The stale cloud receipt
+    went away by re-running cloudGHM.
+25. Four grader files Windows could not check out (':' in the name; one '/' made a stray folder) renamed, with
+    Max's yes, in config/renames.txt.
+The skeptic was wrong once. It called PROOF's "bare 14/20, $0.386 a RIGHT" irreproducible, but x22GHM gives exactly
+that. Not changed.
+Not done, and why: start-hook matchers (shutdown_stub is in the preset's record, so a re-apply puts it back);
+trimming 6 long skill descriptions (they are byte copies of brain's skill-library; change them there); folding 3
+clinic start hooks (needs Max: default wiring).
+Open: spark-long's 5th and 6th runs (`soupGHM.py proven spark-long`); soup-champion as `use/` needs Max's yes in
+config/renames.txt; `soup calibrate` after each new bench round.
+
 ## Round 2026-12-12 to 13: spark (session_012R3Cnbeq9LpaU4hdtESZis)
 
 Asked by Max: presets that beat the hardest benchmark AND frugal, from 44 skills; save them as stackables, presets and

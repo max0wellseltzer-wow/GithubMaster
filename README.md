@@ -204,8 +204,8 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
 `loadout/presets/use/` holds most of these; `loadout/presets/experiments/<family>/` holds bench arms (cross, cs, cx, heir, helpers, lace,
 lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each testing one idea against a `use/` preset, and
-`experiments/drafts/` holds presets not yet benched. Two rows below live outside `use/`: `soup-champion` in `experiments/soup/`
-and `spark-long`, a draft in `experiments/drafts/`. A preset is named by its file name alone, in any folder.
+`loadout/presets/experiments/drafts/` holds presets not yet benched. One row below lives outside `use/`: `soup-champion`, in
+`loadout/presets/experiments/soup/` (names are frozen). A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
 |---|---|---|
@@ -222,7 +222,7 @@ and `spark-long`, a draft in `experiments/drafts/`. A preset is named by its fil
 | work across several folders | `lean-long` | -28% against bare (wide task, sonnet, 4 runs v 3, all right; wide-exam 9447a9c52134, 2026-11-28); `lead-helpers` +0% against bare there (wide task, sonnet; ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
 | the default (Max, 2026-12-13): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
-| long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `experiments/drafts/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 3 headroom-exam haiku runs on 2026-12-13, 3/3 RIGHT, 0.64x bare's cost a run; soup-champion is 0.45x on the same sheet (6 runs) |
+| long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `loadout/presets/use/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 4 headroom-exam haiku runs on 2026-12-13, 4/4 RIGHT, 0.65x bare's cost a run; soup-champion is 0.47x on the same sheet (7 runs) |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
