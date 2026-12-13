@@ -24,3 +24,4 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 | make sure nobody has to hunt for a piece | `reach-every-piece.md` |
 | turn a video, article or ramble into a stack of pieces | `source-to-stack.md` |
 | bring master into a branch whose pull request conflicts | `merge-master-in.md` |
+| breed cards from pieces, then build them in batches with builder sessions | `breed-to-build.md` |

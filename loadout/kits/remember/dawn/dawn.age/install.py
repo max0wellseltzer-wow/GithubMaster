@@ -1,0 +1,20 @@
+"""dawn.age: tells the session how old the newest handoff is (card 273). A SessionStart hook on hookkit.py.
+
+    python -B install.py <repo>          copies dawn_age.py and hookkit.py to .claude/hooks/, wires SessionStart
+"""
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+import settings_merge  # noqa: E402
+
+
+def install(repo: Path) -> None:
+    settings_merge.kit(HERE, repo, "dawn_age.py", {"SessionStart": "startup|resume"}, "--hook")
+
+
+if __name__ == "__main__":
+    install(Path(sys.argv[1]))
+    print("dawn.age installed")
