@@ -131,7 +131,7 @@ a piece is measured, not guessed.
 - built `loadout/kits/shrink/trim/trim.pointer/trim_pointer.py` `shorten`: a command's long output goes to a file; the session gets its head, its tail and the path.
 - checked `workshop/bench/benchGHM.py` `rent`: what each piece costs or saves, per question, against the same preset without it.
 - built `loadout/chainGHM.py` `start`: a button run at session start prints nothing when all is ok, and at most a few lines per step otherwise.
-- checked `workshop/bench/retireGHM.py` `retire_report`: every piece the bench's `rent` calls COSTS is reported with the preset and stack lines that would take it out, and whether the rows still describe the pieces as they are.
+- checked `workshop/bench/retireGHM.py` `retire_report`: every piece the bench's `rent` calls COSTS is reported, and the one its `odds` (all questions as one test) also calls COSTS gets the preset and stack lines that would take it out, and whether the rows still describe the pieces as they are.
 - promised: taking a costing piece out is still Max's decision (article 12): the lines are printed, never run.
 
 ### 12. What cannot be taken back is asked first.
