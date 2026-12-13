@@ -6,6 +6,7 @@
     "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
     "tools.unused",
     "graphify.base+map",
+    "graphify.nomcp",
     "memory.base",
     "goal.line",
     "budget.fresh",
