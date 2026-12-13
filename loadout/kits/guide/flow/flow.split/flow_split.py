@@ -109,7 +109,9 @@ The block was asked for:
   out: {out}
   check: {check}
 
-Read only: change no file. Look at the out. Run the check if it is a command (read-only commands only). Then ask:
+Read only: change no file. Look at the out. Run the check if it is a command (read-only commands only), each command
+alone: no pipe, `&&`, `;` or redirect (unattended, a compound command waits for an approval nobody gives); count
+or compare from its output yourself. Then ask:
 does the out exist, does the check pass, and would the owner call this block done?
 End your reply with one line:  VERDICT: PASS  or  VERDICT: FAIL: <what is missing, in one line>"""
 
@@ -230,7 +232,7 @@ def reply(ev: dict) -> dict | None:
             return None
         ignored(top)
         kit.save(top, STATE, {"open": time.time(), "ask": " ".join(text.split())[:300]})
-        return kit.context("UserPromptSubmit", ASK.format(plan=PLAN.as_posix(), fewest=FEWEST, most=MOST))
+        return kit.context("UserPromptSubmit", ASK.format(plan=(top / PLAN).as_posix(), fewest=FEWEST, most=MOST))
     if name != "PreToolUse":
         return None
     state = kit.load(top, STATE)
@@ -248,8 +250,11 @@ def reply(ev: dict) -> dict | None:
     if not missing:
         kit.save(top, STATE, {})                 # the split is done: the bursts may start
         return None
-    return kit.deny("[flow.split] Split first: write " + PLAN.as_posix() + " before any other work. Still missing: "
-                    + "; ".join(missing[:6]) + ". (`noflow` from the owner skips this.)")
+    where = (top / PLAN).as_posix()               # the full path: a session in a subfolder or worktree writes it there
+    astray = [str(t) for t in targets if Path(str(t)).as_posix().endswith(PLAN.as_posix())]
+    note = f" A plan at {astray[0]} does not count: only {where} is read." if astray else ""
+    return kit.deny("[flow.split] Split first: write " + where + " before any other work. Still missing: "
+                    + "; ".join(missing[:6]) + "." + note + " (`noflow` from the owner skips this.)")
 
 
 # --- The bursts: what one block's helper is given, and what it handed back ---------------------------------------
@@ -506,6 +511,10 @@ def selftest() -> int:
     bad += ["a work write was let through"] * (not got or "no .flow/plan.md" not in str(got))
     bad += ["a shell write was let through"] * (reply(ev("PreToolUse", tool_name="Bash", tool_input={"command": "echo x > a.py"})) is None)
     bad += ["a helper was let through"] * (reply(ev("PreToolUse", tool_name="Agent", tool_input={"prompt": "go"})) is None)
+    got = str(reply(write("sub/.flow/plan.md")))             # live run 2026-12-13: a plan in a subfolder, refused with no where
+    full = {(top / PLAN).as_posix(), (top.resolve() / PLAN).as_posix(), (kit.root({"cwd": str(top)}) / PLAN).as_posix()}
+    bad += ["the judge is not told to run one plain command at a time"] * ("no pipe" not in JUDGE)   # live run 2026-12-13
+    bad += ["a misplaced plan was not told where the plan goes"] * (not any(f in got for f in full) or "sub/.flow/plan.md" not in got)
     (top / PLAN).write_text(GOOD.replace("effort: low\n## B3", "effort: medium\n## B3"), encoding="utf-8")
     got = reply(write("a.py"))
     bad += ["a bad effort was not named"] * (not got or "B2 effort" not in str(got))

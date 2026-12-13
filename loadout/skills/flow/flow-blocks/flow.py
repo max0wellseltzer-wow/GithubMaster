@@ -7,7 +7,8 @@
     python flow.py run FLOW [--goal TEXT] [--dry] start a run (or with --dry only show the plan); print the first block
     python flow.py next | status | log           the current block / where the run is / what was done
     python flow.py done [--exit E] [--note TEXT] record the current block and move on
-    python flow.py drive FLOW --model haiku [--max-usd N] [--goal TEXT]   run each block headless with claude -p
+    python flow.py drive FLOW --model haiku [--max-usd N] [--goal TEXT] [--allow 'RULE;RULE']   run each block headless
+                                                 with claude -p (the flow's own commands are allowed; --allow adds more)
     python flow.py --selftest
 
 Blocks: blocks/<name>.md beside this file, then <repo>/.claude/flow/blocks/ (the owner's; same name wins).
@@ -324,7 +325,20 @@ def record(repo: Path, state: dict, exit: str, note: str, usd: float = 0.0) -> N
     save(repo, state)
 
 
-def drive(repo: Path, name: str, goal: str, model: str, max_usd: float) -> int:
+def drive_command(prompt: str, model: str, usd: float, session: str, allow: str = "") -> list:
+    """One block's `claude -p`. Unattended, so the flow's own commands and helpers are allowed up front: the live run
+    of 2026-12-13 stopped at the first burst because `flow_split.py --brief next` asked for an approval nobody gave.
+    `allow` adds the owner's rules, `;` between them (a block's check command, e.g. `Bash(python3 -m unittest:*)`)."""
+    ghm = HERE.parents[3].as_posix()
+    rules = [f"Bash(python -B {ghm}/loadout/kits/guide/flow/flow.split/flow_split.py:*)",
+             f"Bash(python {HERE.as_posix()}/flow.py:*)", "Agent", "Task"]
+    rules += [r.strip() for r in allow.split(";") if r.strip()]
+    command = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--permission-mode", "acceptEdits",
+               "--max-budget-usd", f"{usd:.2f}", "--allowedTools", *rules]
+    return command + (["--resume", session] if session else [])
+
+
+def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: str = "") -> int:
     """Each block in its own `claude -p` turn on one session; a decide block ends its reply with EXIT: <name>."""
     state = start(repo, name, goal)
     cap = max_usd or float(state["budget"].get("usd", 0))
@@ -337,9 +351,7 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float) -> int:
         prompt += f"\n\nYou run unattended in {Path(repo).resolve().as_posix()}. Do this step now, then stop."
         if b["exits"]:
             prompt += f"\nEnd your reply with one last line: EXIT: <one of {', '.join(b['exits'])}>"
-        command = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--permission-mode", "acceptEdits",
-                   "--max-budget-usd", f"{max(cap - state['usd'], 0.01):.2f}"]
-        command += ["--resume", state["session"]] if state["session"] else []
+        command = drive_command(prompt, model, max(cap - state["usd"], 0.01), state["session"], allow)
         done = subprocess.run(command, cwd=repo, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", stdin=subprocess.DEVNULL, timeout=1800)
         try:
@@ -462,7 +474,8 @@ def main(argv: list, repo: Path | None = None) -> int:
                   + (f"  MISSING {', '.join(line['missing'])}" if line.get("missing") else ""))
         return 0
     if command == "drive" and rest:
-        return drive(repo, rest[0], opt(rest, "--goal"), opt(rest, "--model", "haiku"), float(opt(rest, "--max-usd", "0")))
+        return drive(repo, rest[0], opt(rest, "--goal"), opt(rest, "--model", "haiku"), float(opt(rest, "--max-usd", "0")),
+                     opt(rest, "--allow"))
     print(__doc__)
     return 2
 
@@ -527,6 +540,11 @@ def selftest() -> int:
     index = read(HERE / "flow-blocks.base" / "SKILL.md")
     bad += [f"block {n} is not in the flow-blocks SKILL.md index" for n in found(HERE, "blocks") if f"`{n}`" not in index]
     shutil.rmtree(repo, ignore_errors=True)
+    told = " ".join(drive_command("go", "haiku", 1, "", "Bash(python3 -m unittest:*)"))   # live run 2026-12-13
+    bad += ["drive: a child cannot run flow_split.py unasked"] * ("flow.split/flow_split.py:*)" not in told)
+    bad += ["drive: a child cannot run flow.py unasked"] * ("flow-blocks/flow.py:*)" not in told)
+    bad += ["drive: a child cannot start a burst helper"] * (" Agent " not in told)
+    bad += ["drive: --allow was dropped"] * ("Bash(python3 -m unittest:*)" not in told)
     print("\n".join(bad) or f"FLOW OK ({len(found(HERE, 'blocks'))} blocks, {len(found(HERE, 'flows'))} flows)")
     return 1 if bad else 0
 
