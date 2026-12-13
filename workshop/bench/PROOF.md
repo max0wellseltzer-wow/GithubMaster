@@ -56,6 +56,20 @@ trimming 6 long skill descriptions (they are byte copies of brain's skill-librar
 clinic start hooks (needs Max: default wiring).
 Open: spark-long's 5th and 6th runs (`soupGHM.py proven spark-long`); soup-champion as `use/` needs Max's yes in
 config/renames.txt; `soup calibrate` after each new bench round.
+26. checkup `needs` (38th check): a preset in use/ or experiments/soup/ must list each piece's "refuses to go without"
+    piece before it. It names the mistake that stopped every helix arm (packet.handbrief without packet.state).
+Next, for whoever picks this up (Max, 2026-12-13: "If you improve soup-champion you need to rename it"):
+- Bench helix, helix-recipes vs soup-champion (3 rounds; the command is in benchGHM's --exam help, arms named). Not
+  run: the plan guard stopped it at seven_day 70%. Guesses are already recorded in soup.txt; then `soupGHM.py
+  calibrate` and `proven helix`. A winner becomes the default under its own name, with Max's yes.
+- Hyper-condense (Max: "DNA as the inspiration ... a triangle of files, folder layout, and graphify ... GHM, its
+  build infrastructure, adjacent repos"). Extend, do not remake: fractal.py cards (now carry layout cards for files
+  the graph misses) and brain's fractal-memory/fz.py packs. Ideas measured but not built: one cross-repo root card;
+  layout cards rank below graph cards (they pushed one held-out answer out: 11/12 before and after); graph.json is
+  26.9 MB for 35.8 MB of live text, so the graph is the thing to shrink.
+- Graphify: graph_fresh should say one line when it skips a needed rebuild; checkup should flag a drive-letter path
+  in .mcp.json and graph_fresh copies that differ between GithubMaster and brain.
+- x-defs-where (lace experiment) lacks graphify.base for dupes.graph; add-on, not fixed.
 
 ## Round 2026-12-12 to 13: spark (session_012R3Cnbeq9LpaU4hdtESZis)
 
