@@ -246,7 +246,7 @@ On this sheet no stack beat bare on quality or cost. frugal is level with bare. 
 sure-quality about 25% more (both p < 0.11, not proven). sure-quality's gate runs the checks at every stop, which
 makes it 4x slower. This is one sheet and only 5 runs each, and the sheet measures recall and building inside one
 long session. It does not measure savings across sessions (memory, handoffs), which is what lean-long and frugal are
-for, so no stack is retired. Next: rerun frugal on the fixed sheet, and run longhaul on Max's PC for cross-session data.
+for, so no stack is retired. frugal rerun on the fixed exam (2026-12-12): 10/10 checks on all 5 builds, 30/30. Next: longhaul on Max's PC for cross-session data.
 
 ### 4. Holes poked and fixed
 Ten helpers each attacked one area (about 12 aspects each, ~190 attempts on the guards), proved every hole on a
@@ -304,7 +304,7 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 | gate --commits on a repo with its own pre-commit | REFUSED, which stopped any stack | the old hook runs after the checks pass (`pre-commit.theirs`, edit-protected); husky or non-git: told, Stop gate only | gate.base selftest (fails on the old code); 4 repo kinds applied |
 | unsaved pieces | 92 of 237 in no stack or preset | 9 new stacks: history, scouts, probes, trims, keepers, reins, quiet, marathon, lab; recall.focus stays documented in memory-lab (it needs a first note) | each STACK OK alone and all together; `benchGHM --stacks --only` rows in STACKS.md |
 | sure-quality 4x slower | 3140 s against 746 s a run | the Stop gate skips a tree it already passed (the list is about 94 s on GithubMaster) | sure-quality copy: 104 s, then 0.17 s; the selftest fails on the old gate |
-| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix; rerun below |
+| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix. Rerun (5 runs, sonnet): every build 10/10 checks, questions 30/30; $0.90, 1038 s, 2.69M tokens a run |
 | breath.ladder held case | a `claude -p` child with an ask rule on `git commit` could be held forever | any rule matching the save means told, never held | save_ladder selftest (both new cases fail on the old code) |
 | `ghm api` given wrong | usage text, then `{"error": "2"}` | one JSON object: `{"error", "usage"}` | ghmGHM selftest, surface 30-contract |
 | apps/desktop | no tests | 31 Rust unit tests, a CI job; an override path with spaces now works | `cargo test` 31 passed |
