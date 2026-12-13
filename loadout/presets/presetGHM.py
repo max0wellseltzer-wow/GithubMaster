@@ -305,9 +305,17 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         # below said "no tracked file touched" (lab/think-become-loop.md, 2026-12-04).
         tracked = set(subprocess.run(["git", "-C", str(repo), "ls-files", "-z", ".claude"], capture_output=True,
                                      text=True, encoding="utf-8").stdout.split("\0")) - {""}
+        # A script only the stage's .mcp.json runs (graph_serve.py) is not carried: that file is left out below, so the copy
+        # would run for nothing, a doctor fault in every folder a cloud setup applies to (/home/user, 2026-12-13). Unless
+        # this folder's own .mcp.json, or a hook carried here, runs it.
+        read = lambda path: path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""   # noqa: E731
+        serves, theirs = read(stage / ".mcp.json"), read(repo / ".mcp.json") + json.dumps(mine)
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             rel_name = item.relative_to(stage).as_posix()
             target = repo / item.relative_to(stage)
+            if rel_name.startswith(".claude/hooks/") and item.name in serves and item.name not in theirs:
+                said.append(f"left out   {rel_name} (only .mcp.json runs it, and a local apply does not write that)")
+                continue
             if rel_name in tracked:
                 if not target.is_file():                  # deleted here, not committed yet: writing it back is a change too
                     said.append(f"kept       {rel_name}: git tracks it here and it is deleted in this folder; it is not written back")
@@ -436,6 +444,21 @@ def selftest() -> int:
     bad += ["a local apply kept a hook file its preset takes out"] * (kept / ".claude" / "hooks" / "left.py").exists()
     bad += ["a local apply removed a hook file that was edited by hand"] * (not (kept / ".claude" / "hooks" / "edited.py").exists())
     (kept / ".claude" / "hooks" / "edited.py").unlink(missing_ok=True)      # not carried, so git would see it below
+    # a script only .mcp.json runs is not carried by a local apply, which writes no .mcp.json (graph_serve.py, 2026-12-13)
+    serve = root / "kits" / "a" / "a.base" / "install.py"
+    plain = serve.read_text(encoding="utf-8")
+    serve.write_text(plain + "(Path(sys.argv[1]) / '.claude' / 'hooks').mkdir(parents=True, exist_ok=True)\n"
+                     "(Path(sys.argv[1]) / '.claude' / 'hooks' / 'serve.py').write_text('x')\n"
+                     "(Path(sys.argv[1]) / '.mcp.json').write_text('{\"mcpServers\": {\"g\": {\"args\": [\"serve.py\"]}}}')\n", encoding="utf-8")
+    told = apply_local("one", kept, root)
+    bad += ["a local apply carried a script only the .mcp.json it leaves out runs"] * (kept / ".claude" / "hooks" / "serve.py").exists()
+    bad += ["a script left out for its .mcp.json was not said"] * (not any("serve.py" in line and "left out" in line for line in told))
+    (kept / ".mcp.json").write_text('{"mcpServers": {"g": {"args": [".claude/hooks/serve.py"]}}}', encoding="utf-8")
+    apply_local("one", kept, root)
+    bad += ["a script the folder's own .mcp.json runs was not carried"] * (not (kept / ".claude" / "hooks" / "serve.py").exists())
+    for path in (kept / ".mcp.json", kept / ".claude" / "hooks" / "serve.py"):
+        path.unlink(missing_ok=True)
+    serve.write_text(plain, encoding="utf-8")
     own = tmp / "own"                                     # a repo that tracks a file the preset also carries
     (own / ".claude").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "--template=", str(own)], check=True)

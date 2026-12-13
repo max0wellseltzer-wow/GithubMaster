@@ -37,6 +37,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -203,6 +204,9 @@ def loadout_scripts() -> dict[str, list[Path]]:
     found: dict[str, list[Path]] = {}
     for path in HERE.parents[1].rglob("*.py"):
         found.setdefault(path.name, []).append(path)
+    # the one file an installer copies under another name (doctorGHM.RENAMED): ship-guarded's session_guard.py was left
+    # behind by a move to spark-long, judged by a name no loadout script has (2026-12-13)
+    found["session_guard.py"] = [HERE.parents[1] / "guards" / "layout" / "guard.py"]
     return found
 
 
@@ -284,17 +288,57 @@ def strip_old(folder: Path, old: str) -> str:
                 env.pop(key)
         if not env:
             del data["env"]
+    removed = drop_scripts(folder, data, copies | piece_scripts(folder, scripts))
+    deny = data.get("permissions", {}).get("deny") if isinstance(data.get("permissions"), dict) else None
+    if isinstance(deny, list):                          # the old preset's guard on a script that is gone guards nothing
+        data["permissions"]["deny"] = [rule for rule in deny if not any(
+            rule in (f"Edit(.claude/hooks/{name})", f"Write(.claude/hooks/{name})") for name in removed)]
     local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    # Their scripts go too: left, a script nothing runs is a doctor fault in every moved folder (2026-12-13: frugal's
-    # obsidian_inbox.py after the move to spark-long). The new preset's apply copies back what it still runs.
-    # A script something else still runs stays: the owner's .claude/settings.json, the hooks kept here, a server or a check.
-    still = json.dumps(data) + "".join(place.read_text(encoding="utf-8", errors="replace") for place in
-                                       (folder / ".claude" / "settings.json", folder / ".mcp.json", folder / "config" / "checks.txt")
-                                       if place.is_file())
-    copies = {name for name in copies if not re.search(r"(?<![\w.])" + re.escape(name), still)}
-    for name in copies:
-        (folder / ".claude" / "hooks" / name).unlink(missing_ok=True)
-    return f"{taken} hook group(s) of {old} taken out" + (f", {len(copies)} of its scripts removed" if copies else "")
+    return f"{taken} hook group(s) of {old} taken out" + (f", {len(removed)} of its scripts removed" if removed else "")
+
+
+def piece_scripts(folder: Path, scripts: dict) -> set:
+    """The scripts here that are GithubMaster's by their text and that git does not track: what an apply carried. A gate's
+    steps, a library only the old hooks imported, a script only another old script ran: no hook group names them, so the
+    groups alone miss them (2026-12-13: a sure-quality folder moved to spark-long kept seven, each a doctor fault: not
+    run). A tracked one is the repo's own, never removed here."""
+    hooks = folder / ".claude" / "hooks"
+    if not hooks.is_dir():
+        return set()
+    listed = subprocess.run(["git", "-C", str(folder), "ls-files", "-z", ".claude/hooks"], capture_output=True, text=True)
+    tracked = {Path(name).name for name in listed.stdout.split("\0") if name} if listed.returncode == 0 else None
+    if tracked is None:
+        return set()                                    # cannot tell what git tracks: remove nothing beyond the groups
+    return {path.name for path in hooks.glob("*.py") if path.name in scripts and path.name not in tracked
+            and installed(path, scripts[path.name])}
+
+
+def drop_scripts(folder: Path, data: dict, candidates: set) -> set:
+    """Remove each candidate nothing left runs, again and again until none goes: a script is run when a hook, a server, a
+    check or a brief names it (permissions only guard it, they do not run it), or when a script still here names it.
+    The new preset's apply copies back whatever it runs. A script the owner's own settings.json runs is never removed."""
+    def runners(settings) -> str:
+        return json.dumps({key: value for key, value in settings.items() if key != "permissions"}) if isinstance(settings, dict) else ""
+    shared = folder / ".claude" / "settings.json"
+    try:
+        theirs = json.loads(shared.read_text(encoding="utf-8-sig")) if shared.is_file() else {}
+    except ValueError:
+        theirs = {"raw": shared.read_text(encoding="utf-8", errors="replace")}   # unreadable: everything in it counts as run
+    outside = runners(data) + runners(theirs) + "".join(
+        place.read_text(encoding="utf-8", errors="replace") for place in
+        (folder / ".mcp.json", folder / "config" / "checks.txt", folder / ".claude" / "briefs.json",
+         Path.home() / ".claude" / "settings.json") if place.is_file())          # a user-wide hook may run a copy here
+    hooks, removed = folder / ".claude" / "hooks", set()
+    while True:
+        here = {path.name: path.read_text(encoding="utf-8", errors="replace") for path in hooks.glob("*.py")} if hooks.is_dir() else {}
+        gone = {name for name in candidates - removed if name in here and not any(
+            re.search(r"(?<![\w.])" + re.escape(name[:-3]) + r"(?![\w])", text)
+            for text in [outside] + [other for key, other in here.items() if key != name])}
+        if not gone:
+            return removed
+        for name in gone:
+            (hooks / name).unlink(missing_ok=True)
+        removed |= gone
 
 
 def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
@@ -560,10 +604,19 @@ def selftest() -> int:
         (bare / ".claude" / "hooks" / "state_packet.py").write_text(aged + "\n# older\n", encoding="utf-8")  # ours, older
         (bare / ".claude" / "hooks" / "guard.py").write_text("print('mine')\n", encoding="utf-8")         # the owner's
         (bare / ".claude" / "hooks" / "cache_keep.py").write_bytes((loadout / "kits/limit/cache/cache.keep/cache_keep.py").read_bytes())
+        subprocess.run(["git", "init", "-q", str(bare)], capture_output=True)
+        for name, source in (("mutate_flip.py", "kits/test/mutate/mutate.flip/mutate_flip.py"),     # run by no hook: a step
+                             ("twice_diff.py", "kits/test/twice/twice.diff/twice_diff.py"),         # the same, but tracked
+                             ("session_guard.py", "guards/layout/guard.py")):                       # copied under another name
+            (bare / ".claude" / "hooks" / name).write_bytes((loadout / source).read_bytes())
+        added = subprocess.run(["git", "-C", str(bare), "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",   # a machine's
+                                "add", "-f", ".claude/hooks/twice_diff.py"], capture_output=True)       # line-end rule aside
+        bad += [f"setup: git add failed: {added.stderr!r}"] * bool(added.returncode)
         run = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{}"'.format
         (bare / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [     # the owner's shared settings
             {"hooks": [{"type": "command", "command": run("state_packet.py")}]}]}}), encoding="utf-8")
-        (bare / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {
+        (bare / ".claude" / "settings.local.json").write_text(json.dumps({"permissions": {"deny": [
+            "Edit(.claude/hooks/review_diff.py)", "Edit(.claude/hooks/guard.py)"]}, "hooks": {
             "Stop": [{"hooks": [{"type": "command", "command": run("review_diff.py")},
                                 {"type": "command", "command": run("cache_keep.py")}]}],
             "SessionStart": [{"hooks": [{"type": "command", "command": run("state_packet.py")}]}],
@@ -579,6 +632,11 @@ def selftest() -> int:
         bad += ["strip_old: a taken-out group's second script was left with nothing to run it"] * (not gone("cache_keep.py"))
         bad += ["strip_old: a script the owner's settings.json still runs was removed"] * gone("state_packet.py")
         bad += ["strip_old: a taken-out script was left"] * (not gone("review_diff.py"))
+        bad += ["strip_old: a GithubMaster script no hook ran (a step) was left with nothing to run it"] * (not gone("mutate_flip.py"))
+        bad += ["strip_old: a script git tracks was removed"] * gone("twice_diff.py")
+        bad += ["strip_old: session_guard.py (guard.py under another name) was left"] * (not gone("session_guard.py"))
+        bad += ["strip_old: a deny rule guarding a removed script stayed"] * ("review_diff" in left)
+        bad += ["strip_old: the owner's deny rule went"] * ("Edit(.claude/hooks/guard.py)" not in left)
         (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
         bad += ["replace: lean-bone moved though frugal does not replace it"] * (
             "not applied over it" not in start("frugal", [], other, home, none))
