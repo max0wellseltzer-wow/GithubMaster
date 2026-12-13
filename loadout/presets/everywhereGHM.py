@@ -242,6 +242,7 @@ def strip_old(folder: Path, old: str) -> str:
     if not backup.exists():                             # a run that failed after this keeps the owner's first copy
         backup.write_bytes(local.read_bytes())
     scripts = loadout_scripts()
+    copies: set = set()                                 # the hook scripts the taken-out groups ran, ours by their text
     def ours(group) -> bool:
         if not isinstance(group, dict):
             return False
@@ -249,8 +250,10 @@ def strip_old(folder: Path, old: str) -> str:
             line = str(hook.get("command", "") if isinstance(hook, dict) else "").replace("\\", "/")
             rest = line.split(".claude/hooks/", 1)[1].split() if ".claude/hooks/" in line else []
             named = rest[0].strip('"\'') if rest else ""
-            if named in scripts and installed(folder / ".claude" / "hooks" / named, scripts[named]) \
-                    or "githubmaster" in line.lower() or "GHM.py" in line:
+            if named in scripts and installed(folder / ".claude" / "hooks" / named, scripts[named]):
+                copies.add(named)
+                return True
+            if "githubmaster" in line.lower() or "GHM.py" in line:
                 return True
         return False
     taken, hooks = 0, data.get("hooks")
@@ -280,7 +283,11 @@ def strip_old(folder: Path, old: str) -> str:
         if not env:
             del data["env"]
     local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    return f"{taken} hook group(s) of {old} taken out"
+    # Their scripts go too: left, a script nothing runs is a doctor fault in every moved folder (2026-12-13: frugal's
+    # obsidian_inbox.py after the move to spark-long). The new preset's apply copies back what it still runs.
+    for name in copies:
+        (folder / ".claude" / "hooks" / name).unlink(missing_ok=True)
+    return f"{taken} hook group(s) of {old} taken out" + (f", {len(copies)} of its scripts removed" if copies else "")
 
 
 def start(preset: str, without: list[str], folder: Path, home: Path | None = None, install=None) -> str:
@@ -527,6 +534,8 @@ def selftest() -> int:
         bad += ["replace: preset.txt not frugal"] * (record.read_text(encoding="utf-8").split()[:1] != ["frugal"])
         bad += ["replace: the owner's own hook was taken out"] * ("echo owner" not in after or "my_own.py" not in after)
         bad += ["replace: the owner's guard.py was taken out for its name"] * ("hooks/guard.py" not in after)
+        bad += ["replace: a sure-quality-only script was left with nothing to run it"] * (repo / ".claude" / "hooks" / "review_diff.py").is_file()
+        bad += ["replace: the owner's guard.py file was removed"] * (not (repo / ".claude" / "hooks" / "guard.py").is_file())
         copy = local_file.with_name("settings.local.before-sure-quality.json")
         first = copy.read_bytes() if copy.is_file() else b""
         record.write_text("sure-quality\n", encoding="utf-8")

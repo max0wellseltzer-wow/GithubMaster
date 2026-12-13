@@ -320,8 +320,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
         # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
         # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
-        for piece in (p for p in presets()[name]["pieces"] if p.split()[0] not in without):
-            for source in sorted(settings_merge.find_piece(piece.split()[0], root).glob("*.py")):
+        # A `+` variant (graphify.base+map) ships its base's scripts too (graph_serve.py is graphify.base's): both folders.
+        names = dict.fromkeys(n for p in presets()[name]["pieces"] if p.split()[0] not in without
+                              for n in (p.split()[0], p.split()[0].split("+")[0]))
+        for piece in names:
+            for source in sorted(settings_merge.find_piece(piece, root).glob("*.py")):
                 old = repo / ".claude" / "hooks" / source.name
                 if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():
                     continue
