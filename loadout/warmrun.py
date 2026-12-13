@@ -100,17 +100,19 @@ class Runner:
         return self.run(command, **how).returncode
 
     def run(self, command: list, env: dict | None = None, cwd: str | None = None, stdin_null: bool = False,
-            timeout: float | None = None, capture: bool = False, new_session: bool = False) -> subprocess.CompletedProcess:
-        """subprocess.run(command, env=, cwd=, stdin=DEVNULL if stdin_null, timeout=, capture_output=capture (text,
-        utf-8, errors replaced), start_new_session=new_session), warm where it can be. A timeout stops the child's
-        whole process group, so a warm child with a timeout gets a session of its own, as new_session gives."""
+            timeout: float | None = None, capture: bool = False, new_session: bool = False,
+            input: str | None = None) -> subprocess.CompletedProcess:
+        """subprocess.run(command, env=, cwd=, stdin=DEVNULL if stdin_null, input=, timeout=, capture_output=capture
+        (text, utf-8, errors replaced), start_new_session=new_session), warm where it can be. A timeout stops the
+        child's whole process group, so a warm child with a timeout gets a session of its own, as new_session gives.
+        INPUT (text, utf-8) is the child's whole stdin, as subprocess.run(input=) gives it."""
         env = dict(os.environ if (env or self.env) is None else (env or self.env))
         script = usable(command, env, self.server_env)
         if script and self.server is None and not self._start(env):
             self.close()
             self.server_env, script = None, ""
         if not script or self.server is None or self.server.poll() is not None:
-            return self._cold(command, env, cwd, stdin_null, timeout, capture, new_session)
+            return self._cold(command, env, cwd, stdin_null, timeout, capture, new_session, input)
         import socket
         import tempfile
         sys.stdout.flush()
@@ -120,6 +122,12 @@ class Runner:
         # captured output goes to two unnamed temp files, read after the exit: a pipe could fill and stop the child
         outs = [tempfile.TemporaryFile() for _ in range(2)] if capture else []
         null = os.open(os.devnull, os.O_RDONLY) if stdin_null else None
+        given = None
+        if input is not None:          # the input waits in an unnamed temp file, read from its start: no pipe to fill
+            given = tempfile.TemporaryFile()
+            given.write(input.encode("utf-8"))
+            given.seek(0)
+            null = os.dup(given.fileno())
         try:
             socket.send_fds(self.sock, [request], [0 if null is None else null,
                                                    *([out.fileno() for out in outs] if capture else [1, 2])])
@@ -129,12 +137,14 @@ class Runner:
         finally:
             if null is not None:
                 os.close(null)
+            if given is not None:
+                given.close()
         if not pid:
             for out in outs:
                 out.close()
             self.close()
             self.server_env = None
-            return self._cold(command, env, cwd, stdin_null, timeout, capture, new_session)
+            return self._cold(command, env, cwd, stdin_null, timeout, capture, new_session, input)
         try:
             if timeout is not None:
                 self.sock.settimeout(timeout)
@@ -164,10 +174,10 @@ class Runner:
                 out.close()
 
     @staticmethod
-    def _cold(command, env, cwd, stdin_null, timeout, capture, new_session) -> subprocess.CompletedProcess:
-        return subprocess.run(command, env=env, cwd=cwd, stdin=subprocess.DEVNULL if stdin_null else None, timeout=timeout,
-                              capture_output=capture, start_new_session=new_session,
-                              **({"encoding": "utf-8", "errors": "replace"} if capture else {}))
+    def _cold(command, env, cwd, stdin_null, timeout, capture, new_session, input=None) -> subprocess.CompletedProcess:
+        return subprocess.run(command, env=env, cwd=cwd, stdin=subprocess.DEVNULL if stdin_null and input is None else None,
+                              input=input, timeout=timeout, capture_output=capture, start_new_session=new_session,
+                              **({"encoding": "utf-8", "errors": "replace"} if capture or input is not None else {}))
 
 
 _SHARED: list = []         # [the thread-local holder, every Runner made], made on the first shared() call
@@ -350,6 +360,10 @@ def selftest() -> int:
             warm, cold = both("stdin", stdin_null=True)
             bad += [f"stdin: warm {warm!r}, python {cold!r}"] * (warm != cold)
             bad += ["the server did not start"] * (runner.server is None)
+            warm = runner.run([sys.executable, "-B", script, "stdin"], cwd=folder, capture=True, input="a\nb\u00e9")
+            cold = subprocess.run([sys.executable, "-B", script, "stdin"], cwd=folder, env=env, capture_output=True,
+                                  input="a\nb\u00e9", encoding="utf-8", errors="replace")
+            bad += [f"input: warm {warm!r}, python {cold!r}"] * ((warm.returncode, warm.stdout) != (cold.returncode, cold.stdout))
             for what in ("exit3", "said"):
                 warm = runner.run([sys.executable, "-B", script, what], cwd=folder, capture=True)
                 cold = subprocess.run([sys.executable, "-B", script, what], cwd=folder, env=env, capture_output=True,
@@ -372,7 +386,7 @@ def selftest() -> int:
                 warm.returncode != 1 or "NameError" not in warm.stderr)
     for item in bad:
         print("  " + item)
-    print("WARMRUN FAILED" if bad else "WARMRUN OK (exit codes, output, captured output, cwd, stdin, timeout and fallbacks as plain python)")
+    print("WARMRUN FAILED" if bad else "WARMRUN OK (exit codes, output, captured output, cwd, stdin, input, timeout and fallbacks as plain python)")
     return 1 if bad else 0
 
 
