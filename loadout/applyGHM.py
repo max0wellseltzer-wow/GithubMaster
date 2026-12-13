@@ -347,6 +347,7 @@ def main(argv: list | None = None, ask=None) -> int:
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
+        sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
             code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
         except subprocess.TimeoutExpired:

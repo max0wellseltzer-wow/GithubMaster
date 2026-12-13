@@ -29,6 +29,7 @@
   },
   "settings": {
     "promptCacheTtl": "1h",
+    "autoCompactWindow": 500000,
     "outputStyle": "Concise",
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
