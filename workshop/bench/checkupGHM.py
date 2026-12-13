@@ -447,7 +447,9 @@ def hooks_selftest() -> bool:
 def preflight() -> list:
     """Every hook in .claude/settings.json passes hook-preflight's static checks (.claude/skills/hook-preflight): its
     interpreter is on PATH, its matcher is a regex, the scripts it names exist. A FAIL there is a hook that errors on
-    every call, or with onFailure: block, blocks every matching tool. Static only (--no-run): no hook is executed."""
+    every call, or with onFailure: block, blocks every matching tool. Static only (--no-run): no hook is executed.
+    An interpreter missing from PATH is the machine's state, not the repo's (CI has no rtk; a session that installed
+    rtk.base has it), so that one FAIL is left to the doctor on the machine and not counted here."""
     tool = GM / ".claude" / "skills" / "hook-preflight" / "hook_preflight.py"
     settings = GM / ".claude" / "settings.json"
     if not (tool.is_file() and settings.is_file()):
@@ -455,8 +457,20 @@ def preflight() -> list:
     spec = importlib.util.spec_from_file_location("hook_preflight", tool)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return [f".claude/settings.json: {text}" for level, text in module.preflight(settings, GM, run=False) if level == "FAIL"]
+    return [f".claude/settings.json: {text}" for level, text in module.preflight(settings, GM, run=False) if level == "FAIL" and not machine_only(text)]
 
+
+def machine_only(text: str) -> bool:
+    """A preflight FAIL that says only that a hook's interpreter is not on this machine's PATH."""
+    return re.search(r"interpreter '[^']+' is not on PATH", text) is not None
+
+
+
+def machine_only_selftest() -> bool:
+    """A hook whose interpreter this machine lacks is not a repo fault; a missing script or a bad matcher still is."""
+    return (machine_only("PreToolUse[Bash] rtk hook claude: interpreter 'rtk' is not on PATH; the hook would error on every call")
+            and not machine_only("PreToolUse[Bash] python x.py: script x.py does not exist")
+            and not machine_only("PreToolUse[Bas(h] matcher is not a regex"))
 
 def argv_repo_lines(source: str) -> list:
     """The lines where an installer's code reads `sys.argv[1]` itself (not a slice, not inside a string)."""
