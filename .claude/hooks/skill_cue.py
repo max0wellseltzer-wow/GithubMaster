@@ -1,4 +1,5 @@
-"""skill_cue: point the session at steward, profile-first or already-done at the moment each is needed. One line, once.
+"""skill_cue: point the session at steward, profile-first or already-done, and at each installed plugin skill
+(braid, sutra, indra, longrun...), at the moment each is needed. One line, once.
 
     UserPromptSubmit                python -S -B .claude/hooks/skill_cue.py prompt
     PostToolUse Bash                python -S -B .claude/hooks/skill_cue.py bash
@@ -7,6 +8,9 @@
 
 prompt  the owner's own words (not a relayed notification) about slowness or a hang -> profile-first; about red,
         failing or cancelled CI/checks, or a merge conflict -> steward.
+        Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
+        Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
+        line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
 bash    a command that timed out -> profile-first; a merge or pull that left a CONFLICT -> steward.
 edit    the first edit of a file this session, when origin/<base> already holds commits on that file that this
         branch lacks -> already-done, naming them. Local refs only: no fetch, a few ms.
@@ -37,6 +41,61 @@ LINES = {
                "OWNER/REPO#N` sorts each non-green check with its next step; conventions in .claude/skills/steward/SKILL.md.",
 }
 STATE = "skill_cue.json"
+# Installed plugin skills (claude.ai syncs them to ~/.claude/plugins/synced/<id>/<plugin>/skills/<skill>/).
+# Key -> (plugin, skill, words). The words come from each SKILL.md's own "Use when" line (Max, 2026-12-13: use the
+# plugins we have). cowork-plugin-management is left out: it needs the Cowork app; here pluginGHM.py builds plugins.
+PLUGINS = {
+    "braid": ("braid", "braid", re.compile(r"\bbraid\b|^\s*(tldr|where bound|shrink)\b", re.I | re.M)),
+    "receipt-cage": ("receipt-cage", "receipt-cage", re.compile(r"receipt[- ]cage|\breceipts?\b", re.I)),
+    "sutra-glyph": ("sutra-glyph", "sutra-glyph", re.compile(
+        r"sutra[- ]?glyph|as an? (image|picture|chart) to save|"
+        r"paste (in )?(a |this |the )?(long|huge|big|whole) (doc\w*|log|table|dataset|register)", re.I)),
+    "sutra": ("sutra", "sutra", re.compile(
+        r"\bsutra\b(?![- ]?glyph)|save (tokens|usage)|fewer tokens|token[- ]lean|(stop sutra|normal mode)", re.I)),
+    "longrun": ("longrun", "longrun", re.compile(
+        r"save (tokens|usage)|usage limits?|(near|hit|hitting) (the |my )?limits?|long (session|run)|"
+        r"context (is )?(full|filling)|start (a )?fresh (chat|session)|\blongrun\b", re.I)),
+    "indra-corpus": ("indra-corpus", "indra-corpus", re.compile(
+        r"indra[- ]corpus|too (big|large|long) for (the )?(context|chat)|chat exports?|hundreds of (pages|papers|notes)",
+        re.I)),
+    "indra": ("indra", "indra", re.compile(
+        r"\bindra\b(?![- ]corpus)|remember this|handoff notes?|(save|update|compress|reorganiz\w*) (the |my |our )?"
+        r"(memory|memories|claude\.md|project notes)|carry (the )?context", re.I)),
+    "ops-lean": ("ops-lean", "ops-lean", re.compile(r"\bOPS\b|\bops-lean\b|\bhandbrief\b|\bseal (it|this|the)\b")),
+    "deck-hold-andon": ("deck-hold-andon", "deck-hold-andon", re.compile(
+        r"\bandon\b|stop the line|\bquarantine\b|\bquorum\b|circuit breaker|protect (these|those|the|my) files", re.I)),
+    "gentle-self": ("gentle-self", "gentle-self", re.compile(
+        r"\buseless\b|you('re| are) (failing|terrible|awful|bad at|stupid|an idiot)|same mistake|"
+        r"you keep (making|doing|repeating|breaking)|(again|another) (mistake|error)|how do you feel|your (own )?feelings",
+        re.I)),
+}
+
+
+def plugin_homes() -> list:
+    """Where this Claude keeps its plugins: CLAUDE_CONFIG_DIR, else ~/.claude (Windows: %USERPROFILE%\\.claude)."""
+    import os
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
+    return [Path(base) / "plugins"]
+
+
+def installed(plugin: str, skill: str, homes=None) -> bool:
+    """The plugin's SKILL.md is on disk: synced (plugins/synced/<id>/<plugin>/...) or a marketplace copy
+    (plugins/cache/<market>/<plugin>/<version>/...). Two fixed globs, no walk: a few ms."""
+    for home in plugin_homes() if homes is None else homes:
+        for pattern in (f"*/*/{plugin}/skills/{skill}/SKILL.md", f"cache/*/{plugin}/*/skills/{skill}/SKILL.md"):
+            if next(home.glob(pattern), None) is not None:
+                return True
+    return False
+
+
+def plugins_from_prompt(text: str) -> list:
+    return [key for key, (_, _, words) in PLUGINS.items() if words.search(text)]
+
+
+def plugin_line(key: str) -> str:
+    plugin, skill, _ = PLUGINS[key]
+    return (f"{plugin}:{skill} (an installed plugin) fits this prompt: invoke it with the Skill tool "
+            f"(skill \"{plugin}:{skill}\") and follow it, before answering.")
 
 
 def said(top, session: str, key: str) -> bool:
@@ -114,7 +173,13 @@ def reply(ev: dict, mode: str):
     else:
         return None
     keys = [k for k in keys if (Path(top) / SKILLS / k / "SKILL.md").is_file() and not said(top, session, k)]
-    return hookkit.context(name, "\n".join(LINES[k] for k in keys)) if keys else None
+    lines = [LINES[k] for k in keys]
+    if mode == "prompt":
+        for key in plugins_from_prompt(hookkit.prompt(ev)):
+            plugin, skill, _ = PLUGINS[key]
+            if installed(plugin, skill) and not said(top, session, "plugin:" + key):
+                lines.append(plugin_line(key))
+    return hookkit.context(name, "\n".join(lines)) if lines else None
 
 
 def selftest() -> int:
@@ -128,6 +193,33 @@ def selftest() -> int:
     for text, want in cases:
         if from_prompt(text) != want:
             bad.append(f"prompt {text!r}: {from_prompt(text)} != {want}")
+    plugin_cases = [("say it in BRAID", ["braid"]), ("prove it with receipts", ["receipt-cage"]),
+                    ("sutra mode please", ["sutra"]), ("/sutra glyph this log", ["sutra-glyph"]),
+                    ("we are near the usage limit, save tokens", ["sutra", "longrun"]),
+                    ("remember this for next time", ["indra"]), ("these chat exports are too big for the context",
+                                                                 ["indra-corpus"]),
+                    ("OPS: seal it", ["ops-lean"]), ("pull the andon, stop the line", ["deck-hold-andon"]),
+                    ("you are useless, same mistake again", ["gentle-self"]),
+                    ("fix the gate test", []), ("the ops team", []), ("embroidered braid?", ["braid"]),
+                    ("indra-corpus over my notes", ["indra-corpus"]), ("", [])]
+    for text, want in plugin_cases:
+        if plugins_from_prompt(text) != want:
+            bad.append(f"plugin {text!r}: {plugins_from_prompt(text)} != {want}")
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as t:
+        home = Path(t)
+        if installed("braid", "braid", [home]):
+            bad.append("installed() saw a plugin in an empty home")
+        (home / "synced" / "org_acct" / "braid" / "skills" / "braid").mkdir(parents=True)
+        (home / "synced" / "org_acct" / "braid" / "skills" / "braid" / "SKILL.md").write_text("x")
+        (home / "cache" / "mkt" / "sutra" / "1.0" / "skills" / "sutra").mkdir(parents=True)
+        (home / "cache" / "mkt" / "sutra" / "1.0" / "skills" / "sutra" / "SKILL.md").write_text("x")
+        if not (installed("braid", "braid", [home]) and installed("sutra", "sutra", [home])):
+            bad.append("installed() missed a synced or cached plugin")
+        if installed("indra", "indra", [home]):
+            bad.append("installed() saw a plugin that is not there")
+    if "braid:braid" not in plugin_line("braid"):
+        bad.append("plugin line does not name plugin:skill")
     if from_bash("python long.py", "Command timed out after 2m 0s") != ["profile-first"]:
         bad.append("bash timeout missed")
     if from_bash("git merge origin/master", "CONFLICT (content): Merge conflict in a.py") != ["steward"]:

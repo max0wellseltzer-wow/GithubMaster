@@ -12,6 +12,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
+    ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
