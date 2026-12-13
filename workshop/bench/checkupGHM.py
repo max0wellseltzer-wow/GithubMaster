@@ -53,26 +53,62 @@ TEXT = {p: p.read_text(encoding="utf-8", errors="replace") for p in CODE}
 STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").splitlines()
                    if line.strip() and not line.startswith(("#", "stack "))] for p in sorted((G / "stacks").glob("*.txt"))}
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
-TREES: dict = {}                   # each code file is parsed once, however many checks read it
 ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",),
          ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"),     # every name git saw renamed or deleted
          ("ls-files", "-z"))                                                  # every path git tracks or has staged
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
-def tree(path: Path) -> ast.Module:
-    if path not in TREES:
-        TREES[path] = ast.parse(TEXT[path])
-    return TREES[path]
+SUMMARY: dict = {}                 # each code file is parsed once, however many checks read it (summary)
+DOCUMENTED = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
-NODES: dict = {}                   # each tree is walked once, however many checks look through its nodes
+def summarize(path: Path) -> dict:
+    """What the checks read from one file's tree, in one walk and as plain data: a fork can send it back through a
+    pipe, so the files are parsed side by side, where a tree could only be shared by being parsed before the forks."""
+    found = {"doc": False, "docs": [], "spans": [], "imports": [], "pythons": [], "defined": []}
+    for node in ast.walk(tree := ast.parse(TEXT[path])):
+        if isinstance(node, DOCUMENTED):
+            said = ast.get_docstring(node, clean=False)
+            found["docs"].append(said or "")
+            if said is not None:
+                found["spans"].append((node.body[0].lineno, node.body[0].end_lineno))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            found["defined"].append(node.name)
+        elif isinstance(node, ast.Assign):
+            found["defined"] += [t.id for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.Import):
+            found["imports"] += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            found["imports"].append(node.module or "")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("python ") \
+                and "$CLAUDE_PROJECT_DIR" in node.value:
+            found["pythons"].append(node.value)
+    found["doc"] = bool(ast.get_docstring(tree))
+    return found
 
 
-def nodes(path: Path) -> list:
-    if path not in NODES:
-        NODES[path] = list(ast.walk(tree(path)))
-    return NODES[path]
+def summary(path: Path) -> dict:
+    """One file's summary; a file that does not parse raises here, in the check that asked, as ast.parse does."""
+    if path not in SUMMARY:
+        SUMMARY[path] = summarize(path)
+    return SUMMARY[path]
+
+
+def summaries(paths: list) -> dict:
+    """The summary of each file that parses, by its path; one that does not is left for the check that reads it to raise."""
+    out = {}
+    for path in paths:
+        try:
+            out[str(path)] = summary(path)
+        except (SyntaxError, ValueError, RecursionError):
+            pass                        # compiles reports it
+    return out
+
+
+def workers() -> int:
+    """The processes the files are parsed in: one a CPU this process may use, at most 8."""
+    return max(1, min(8, len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1))
 
 
 def start(args: tuple) -> subprocess.Popen:
@@ -103,7 +139,7 @@ def compiles() -> list:
     out = []
     for path in TEXT:
         try:
-            tree(path)
+            summary(path)
         except SyntaxError as error:
             out.append(f"{rel(path)} line {error.lineno}: {error.msg}")
     return out
@@ -138,7 +174,7 @@ def loads() -> list:
 
 def docstring() -> list:
     """Every code file says what it is in a docstring: that is its only documentation, and PIECES.md is built from it."""
-    return [f"{rel(path)} has no docstring" for path in TEXT if not ast.get_docstring(tree(path))]
+    return [f"{rel(path)} has no docstring" for path in TEXT if not summary(path)["doc"]]
 
 
 def shape() -> list:
@@ -154,9 +190,7 @@ def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
     ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
-    return [f"{rel(path)} imports {name}" for path in HOOKS for node in nodes(path)
-            for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
-                         [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+    return [f"{rel(path)} imports {name}" for path in HOOKS for name in summary(path)["imports"]
             if name.split(".")[0] not in sys.stdlib_module_names and name.split(".")[0] not in ours]
 
 
@@ -218,10 +252,9 @@ def no_cache() -> list:
     """Every hook command runs python with -B, so no __pycache__ is left in a workspace."""
     out = []
     for path in [path for path, text in TEXT.items() if "$CLAUDE_PROJECT_DIR" in text]:   # no other file can hold one
-        for node in nodes(path):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("python ") \
-                    and "$CLAUDE_PROJECT_DIR" in node.value and not re.match(r"python (-S )?-B ", node.value):
-                out.append(f"{rel(path)}: `{node.value[:50]}` has no -B")
+        for value in summary(path)["pythons"]:
+            if not re.match(r"python (-S )?-B ", value):
+                out.append(f"{rel(path)}: `{value[:50]}` has no -B")
     return out
 
 
@@ -522,9 +555,7 @@ def pages() -> dict:
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
         for path in CODE:
-            said = [ast.get_docstring(node, clean=False) or "" for node in nodes(path)
-                    if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
-            WORDS[rel(path)] = "\n".join(said)
+            WORDS[rel(path)] = "\n".join(summary(path)["docs"])
     return WORDS
 
 
@@ -571,10 +602,8 @@ def retired() -> list:
     code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
     for path in CODE:
         lines = TEXT[path].splitlines()
-        for node in nodes(path):
-            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
-                    and ast.get_docstring(node, clean=False) is not None:
-                lines[node.body[0].lineno - 1:node.body[0].end_lineno] = [""] * (node.body[0].end_lineno - node.body[0].lineno + 1)
+        for first, last in summary(path)["spans"]:
+            lines[first - 1:last] = [""] * (last - first + 1)
         code += lines
     code = "\n".join(code)
     dead = {name for name in gone - live if len(name) > 4 and re.search(r"[._-]", name) and name not in code}
@@ -637,8 +666,9 @@ def defines(path: Path, name: str) -> bool:
     """A Python file defines the name (a function, class or assignment at any depth); any other file holds the words."""
     if path.suffix != ".py":
         return name in path.read_text(encoding="utf-8", errors="replace")
-    found = nodes(path) if path in TEXT else ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace")))
-    for node in found:                 # a code file the checkup already parsed is not parsed again
+    if path in TEXT:                   # a code file the checkup already parsed is not parsed again
+        return name in summary(path)["defined"]
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
             return True
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
@@ -758,9 +788,12 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, 
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
-# needs no parse and starts first; the rest wait for every file to be parsed once, then share the trees.
+# needs no parse and starts first; the files are then parsed side by side, one share a CPU, while the checks that
+# read no summary run; the rest share the summaries (2026-12-13: one process parsing all 621 files was half the wait).
 EARLY = ("loads",)
-GROUPS = (("paths", "retired"), ("compiles", "docstring", "stdlib", "no_cache"))
+GROUPS = (("paths",), ("retired",))
+PARSED = ("compiles", "docstring", "stdlib", "no_cache", "installed", "guards", "root", "text", "backup", "tables",
+          "generated", "constitution")     # read summaries, so run once they are in; one missing here is slower, not wrong
 
 
 def run(check) -> list[str]:
@@ -770,15 +803,16 @@ def run(check) -> list[str]:
         return [f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}"]
 
 
-def fork(group: list) -> tuple:
+def fork(group: list, work=None) -> tuple:
     """Run a group of checks in a child process; its lines come back through a pipe. git's answers (RUNNING) are
-    each read by the one check that asked, in whichever process that check runs."""
+    each read by the one check that asked, in whichever process that check runs. With work, the child sends back
+    what work() returns instead."""
     read_end, write_end = os.pipe()
     pid = os.fork()
     if pid == 0:
         os.close(read_end)
         try:
-            data = json.dumps({check.__name__: run(check) for check in group}).encode()
+            data = json.dumps(work() if work else {check.__name__: run(check) for check in group}).encode()
             with os.fdopen(write_end, "wb") as pipe:
                 pipe.write(data)
         finally:
@@ -807,14 +841,28 @@ def faults(parallel: bool = True) -> list[str]:
     named = {check.__name__: check for check in CHECKS}
     pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
     children = [fork(pick(EARLY))]
-    for path in TEXT:                   # parsed once, before the next forks: every process shares the trees
-        try:
-            nodes(path)
-        except (SyntaxError, ValueError, RecursionError):
-            pass                        # compiles reports it
-    children += [fork(pick(group)) for group in GROUPS]
+    shares = [[0] for _ in range(workers())]     # [bytes, files...]: largest file first, to the share with fewest bytes
+    for path in sorted(TEXT, key=lambda p: len(TEXT[p]), reverse=True):
+        share = min(shares, key=lambda share: share[0])
+        share[0] += len(TEXT[path])
+        share.append(path)
+    shares = [share[1:] for share in shares]
+    parsers = [fork([], lambda share=share: summaries(share)) for share in shares] if len(shares) > 1 else []
     taken = set(EARLY).union(*GROUPS)
-    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken}
+    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(PARSED)}
+    if not parsers:
+        summaries(shares[0])
+    else:                               # parsed side by side, before the next forks: every process shares the summaries
+        for parser in parsers:
+            with os.fdopen(parser[1], "rb") as pipe:
+                data = pipe.read()
+            os.waitpid(parser[0], 0)
+            try:
+                SUMMARY.update({Path(path): said for path, said in json.loads(data).items()})
+            except ValueError:
+                pass                    # a parser that died: each check parses what it reads itself
+    children += [fork(pick(group)) for group in GROUPS]
+    found.update({check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(found)})
     for child in children:
         found.update(collect(child))
     return [line for check in CHECKS for line in found[check.__name__]]

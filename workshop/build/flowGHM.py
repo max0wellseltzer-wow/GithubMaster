@@ -39,9 +39,12 @@ Cost to a session: 0 bytes at start, no hooks; run on command. Not measured.
 
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
+import functools
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -172,9 +175,11 @@ fn(agent, parallel, pipeline, phase, log, input.args, budget, workflow)
 """
 
 
+@functools.lru_cache(maxsize=128)
 def strip_strings(text: str) -> str:
     """Strings, regex literals and comments blanked out (same length, newlines kept), so a check looks at code only.
-    A template literal's ${...} stays code, nested templates included."""
+    A template literal's ${...} stays code, nested templates included. Kept per text: lint and meta_block ask again
+    for the same script (makeGHM --selftest: 250 asks, 90 scripts)."""
     out, i, n = list(text), 0, len(text)
     stack: list[int] = []                 # brace depth at each open ${ ... } inside a template
     depth, last = 0, ""                   # last significant code character, to tell a regex from a division
@@ -373,8 +378,12 @@ def chaos(text: str, args, stubs: dict | None, got: dict | None, cap: int = 40) 
         return []
     total = len(got["calls"])
     out, survived, unreached = [], 0, 0
-    for k in range(1, min(total, cap) + 1):
-        _, hit = dry_run(text, args, stubs, kill_at=k)
+    kills = range(1, min(total, cap) + 1)
+    # Side by side: each kill is its own node process, ~40 ms of it starting node, and they share nothing
+    # (makeGHM --selftest ran 250 of them one after another, 11 s; 2026-12-13). Read back in order.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(kills), os.cpu_count() or 1, 8)) as pool:
+        hits = list(pool.map(lambda k: dry_run(text, args, stubs, kill_at=k)[1], kills))
+    for k, hit in zip(kills, hits):
         label = got["calls"][k - 1]["label"] or f"#{k}"
         if not hit or len(hit.get("calls", [])) < k:
             unreached += 1

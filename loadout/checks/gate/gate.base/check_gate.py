@@ -103,14 +103,19 @@ def run(command: str) -> tuple[bool, str]:
 
 
 def run_all() -> int:
-    failed = 0
-    for command in commands():
-        passed, tail = run(command)
-        print(("ok      " if passed else "FAILED  ") + command)
-        if not passed:
+    """Every check, in checks.txt order; GHM_GATE_JOBS=N runs up to N side by side, printed in that order all the
+    same. One at a time unless asked: a repo's checks may share a database or a port. verifyGHM asks for its own
+    (the bench's selftests were 90 s of a 107 s gate, one after another, 2026-12-13)."""
+    from concurrent.futures import ThreadPoolExecutor
+    failed, listed = 0, commands()
+    with ThreadPoolExecutor(max(1, int(os.environ.get("GHM_GATE_JOBS") or 1))) as pool:
+        results = list(pool.map(run, listed))
+    for command, (ok, tail) in zip(listed, results):
+        print(("ok      " if ok else "FAILED  ") + command)
+        if not ok:
             failed += 1
             print("\n".join("    " + line for line in tail.splitlines()))
-    print(f"GATE {'FAILED' if failed else 'OK'} ({len(commands())} checks)")
+    print(f"GATE {'FAILED' if failed else 'OK'} ({len(listed)} checks)")
     return 1 if failed else 0
 
 

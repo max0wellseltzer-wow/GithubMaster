@@ -78,8 +78,9 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
 ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
-SHIPPED = {path.name: path for path in sorted(G.rglob("*.py"))     # only files a piece's installer copies, at any depth: a
-           if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
+SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
+           if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
+# is not ours. From the walk find_piece made above: a second walk of loadout/ cost ~80 ms a doctor (2026-12-13).
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when

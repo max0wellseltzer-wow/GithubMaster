@@ -751,8 +751,29 @@ def selftests_in() -> list[tuple[str, bool]]:
     # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
     from concurrent.futures import ThreadPoolExecutor
     jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
+    # Longest first, by the last run's times (the pool's wall time is the longest test started last: everywhereGHM
+    # was 28 s of a 91 s run, and in file order it started late). Results stay in file order.
+    took_file = Path.home() / ".cache" / "ghm" / "selftest-seconds.json"
+    try:
+        took = json.loads(took_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        took = {}
+    seconds: dict = {}
+
+    def timed(path):
+        started = time.monotonic()
+        result = one(path)
+        seconds[str(path.relative_to(G.parent))] = round(time.monotonic() - started, 2)
+        return result
+    order = sorted(paths, key=lambda path: -float(took.get(str(path.relative_to(G.parent)), 1.0)))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        ran = list(pool.map(one, paths))
+        done_by = dict(zip(order, pool.map(timed, order)))
+    ran = [done_by[path] for path in paths]
+    try:
+        took_file.parent.mkdir(parents=True, exist_ok=True)
+        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
     for i, (path, done) in enumerate(ran):
         # The standard stays the serial one: a piece passes when its selftest passes run alone. A selftest that times
         # its own hooks (physiotherapistGHM's 600 ms 'heavy' line) failed on Windows CI under the pool's load, where serial
