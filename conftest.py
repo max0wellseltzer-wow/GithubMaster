@@ -17,9 +17,9 @@ import sys
 
 import pytest
 
-# A test that imports a tool (benchGHM...) in-process would leave __pycache__ among the code, which the checkup
-# then reports as a fault ("a cache folder among the code"); every hook and script here already runs with -B.
-# pytest's assertion rewriting honours it too.
+# A test that imports a tool (benchGHM...) in-process would leave __pycache__ among the code (git-ignored, and no
+# longer a checkup fault since 2026-12-13); every hook and script here already runs with -B. pytest's assertion
+# rewriting honours it too.
 sys.dont_write_bytecode = True
 
 _PYTEST_STYLE = re.compile(r"^\s*(?:async\s+)?def test_|^class Test", re.M)
