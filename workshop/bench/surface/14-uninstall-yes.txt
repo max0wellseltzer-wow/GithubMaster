@@ -6,6 +6,6 @@
   delete  .claude/hooks/savepoint_autosave.py
   delete  .claude/hooks/state_packet.py
   delete  config/stack.txt
-  edit    9 hook groups, rules and settings GithubMaster wrote taken out of .claude/settings.json
+  edit    11 hook groups, rules and settings GithubMaster wrote taken out of .claude/settings.json
 UNINSTALLED from {ws}. Everything changed is saved in {sandbox}/data/backups/ws-{time}-uninstall.zip
 [exit 0]
