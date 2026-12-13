@@ -204,7 +204,7 @@ How: per piece, its own `--selftest`; `mutantsGHM.py <piece>` (bugs the selftest
 - `ghm plan/apply/track/doctor/clinic/chain run morning/api plan/uninstall` on a throwaway: all work. Clinic
   found `save_ladder.py` (breath.ladder, under EVERY stack) at 272 ms per Bash call, 390 ms per prompt.
 - `ghm api` all 8 names answer JSON. A call given wrong (missing or unknown args, `--help`, unknown name) prints one
-  JSON `{"error", "usage"}` and nothing else (FIXED 2026-12-12; was argparse text, then `{"error": "2"}`).
+  JSON `{"error", "usage"}` and nothing else (FIXED 2026-12-12; was argparse text, then `{"error": "2"}`). `api plan` with no args: surface case 32-api-plan-bare.
 - `ghm compile`, `console`, `brief`, `run lab --list`, `run flow check` (6 workflows, 0 errors): work.
   `ghm spell` needs `--meaning`, which `ghm help` does not say.
 - Lab: every stack applied to a fresh `ghm new project` -> 24 of 25 hold (`deck` refuses: no deck program).
@@ -291,6 +291,11 @@ guard credit where bare broke and the guard held: layout (stray-file 2/2), paidf
 `safe` and `guarded`: neither installs gate.base `--commits`, so a plain `git commit` lands past a failing check.
 Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
+
+Retire against noise (2026-12-13, `workshop/research/2026-12-12_retire-noise-forge`): rent() judges a row alone at 1 in
+20, and retire gave removal lines when ANY row said COSTS, so 11 testable rows list a piece by noise ~43% of the time.
+On no-effect worlds the any-row rule listed 75/200, odds()'s pooled rule 7/120; both found a planted +25%. retire now
+gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are noise-level (odds() calls neither).
 
 ### Round 2026-12-12: every open item closed (Max: "fix everything before you call yourself done")
 | item | was | now | proof |
