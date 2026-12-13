@@ -144,8 +144,10 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
             try:
                 text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or ""
                 # a JSON answer with only a systemMessage was for the owner, never for a model (brain, 2026-12-06)
-            except (ValueError, AttributeError):
-                pass
+            except ValueError:
+                pass                              # not JSON after all: plain text that starts with {
+            except AttributeError:
+                text = ""                         # JSON not in the hook answer's shape: told to no subagent, owner lines and all
         text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()
         return [(part_kind(part, key[0]), part, command) for part in split(text)]
 
@@ -203,8 +205,11 @@ def selftest() -> int:
         say = lambda text: {"hooks": [{"type": "command", "command": f'python -S -B -c "print({text!r})"'}]}
         (ROOT / ".claude").mkdir()
         (ROOT / "owner.py").write_text("import json\nprint(json.dumps({'systemMessage': 'FOR THE OWNER ONLY'}))\n", encoding="utf-8")
+        (ROOT / "odd.py").write_text("import json\nprint(json.dumps({'systemMessage': 'FOR THE OWNER ONLY', 'hookSpecificOutput': 'x'}))\n",
+                                     encoding="utf-8")
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/owner.py"'}]},
+            {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/odd.py"'}]},
             say("RULE ONE"), say("RULE TWO"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
             {"hooks": [{"type": "command", "command": "   "}]},

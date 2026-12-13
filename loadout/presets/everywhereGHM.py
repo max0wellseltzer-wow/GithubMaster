@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -246,16 +247,17 @@ def strip_old(folder: Path, old: str) -> str:
     def ours(group) -> bool:
         if not isinstance(group, dict):
             return False
+        found = set()                                   # every hook of the group, not the first one only
         for hook in group.get("hooks", []) if isinstance(group.get("hooks"), list) else []:
             line = str(hook.get("command", "") if isinstance(hook, dict) else "").replace("\\", "/")
             rest = line.split(".claude/hooks/", 1)[1].split() if ".claude/hooks/" in line else []
             named = rest[0].strip('"\'') if rest else ""
             if named in scripts and installed(folder / ".claude" / "hooks" / named, scripts[named]):
-                copies.add(named)
-                return True
-            if "githubmaster" in line.lower() or "GHM.py" in line:
-                return True
-        return False
+                found.add(named)
+            elif "githubmaster" in line.lower() or "GHM.py" in line:
+                found.add("")
+        copies.update(name for name in found if name)
+        return bool(found)
     taken, hooks = 0, data.get("hooks")
     if isinstance(hooks, dict):
         for event in list(hooks):
@@ -285,6 +287,11 @@ def strip_old(folder: Path, old: str) -> str:
     local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     # Their scripts go too: left, a script nothing runs is a doctor fault in every moved folder (2026-12-13: frugal's
     # obsidian_inbox.py after the move to spark-long). The new preset's apply copies back what it still runs.
+    # A script something else still runs stays: the owner's .claude/settings.json, the hooks kept here, a server or a check.
+    still = json.dumps(data) + "".join(place.read_text(encoding="utf-8", errors="replace") for place in
+                                       (folder / ".claude" / "settings.json", folder / ".mcp.json", folder / "config" / "checks.txt")
+                                       if place.is_file())
+    copies = {name for name in copies if not re.search(r"(?<![\w.])" + re.escape(name), still)}
     for name in copies:
         (folder / ".claude" / "hooks" / name).unlink(missing_ok=True)
     return f"{taken} hook group(s) of {old} taken out" + (f", {len(copies)} of its scripts removed" if copies else "")
@@ -552,9 +559,13 @@ def selftest() -> int:
         aged = (loadout / "kits/remember/packet/packet.state/state_packet.py").read_text(encoding="utf-8")
         (bare / ".claude" / "hooks" / "state_packet.py").write_text(aged + "\n# older\n", encoding="utf-8")  # ours, older
         (bare / ".claude" / "hooks" / "guard.py").write_text("print('mine')\n", encoding="utf-8")         # the owner's
+        (bare / ".claude" / "hooks" / "cache_keep.py").write_bytes((loadout / "kits/limit/cache/cache.keep/cache_keep.py").read_bytes())
         run = 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{}"'.format
+        (bare / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [     # the owner's shared settings
+            {"hooks": [{"type": "command", "command": run("state_packet.py")}]}]}}), encoding="utf-8")
         (bare / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {
-            "Stop": [{"hooks": [{"type": "command", "command": run("review_diff.py")}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": run("review_diff.py")},
+                                {"type": "command", "command": run("cache_keep.py")}]}],
             "SessionStart": [{"hooks": [{"type": "command", "command": run("state_packet.py")}]}],
             "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": run("guard.py")}]},
                            {"hooks": [{"type": "command", "command": run("install.py")}]}]}}), encoding="utf-8")
@@ -564,6 +575,10 @@ def selftest() -> int:
         bad += ["strip_old: the owner's guard.py went for its name"] * ("guard.py" not in left)
         bad += ["strip_old: a GithubMaster script (same, older, or gone) stayed"] * any(
             name in left for name in ("review_diff", "state_packet", "install.py"))
+        gone = lambda name: not (bare / ".claude" / "hooks" / name).is_file()   # noqa: E731
+        bad += ["strip_old: a taken-out group's second script was left with nothing to run it"] * (not gone("cache_keep.py"))
+        bad += ["strip_old: a script the owner's settings.json still runs was removed"] * gone("state_packet.py")
+        bad += ["strip_old: a taken-out script was left"] * (not gone("review_diff.py"))
         (other / ".claude" / "preset.txt").write_text("lean-bone\n", encoding="utf-8")
         bad += ["replace: lean-bone moved though frugal does not replace it"] * (
             "not applied over it" not in start("frugal", [], other, home, none))

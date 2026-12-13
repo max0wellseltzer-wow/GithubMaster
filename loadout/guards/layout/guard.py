@@ -710,6 +710,11 @@ def selftest() -> int:
                               ("t/done/2026-12-12_spark.txt", False), ("t/old/x.txt", True), ("r/brain.md", False),
                               ("r/Brain.md", True), ("r/a.json", False), ("r/sub/x.md", True), ("other/x.txt", False)):
         expect("home " + relative, bool(home_refusal(relative, table)), refused)
+    expect("home impossible date", bool(home_refusal("t/open/2026-02-30_x.txt", table)), True)
+    expect("home leap day", bool(home_refusal("t/open/2028-02-29_x.txt", table)), False)
+    expect("half block", block_broken("# t\n" + BLOCK[0] + "\nx\n"), True)
+    expect("doubled block", block_broken(("\n".join(BLOCK) + "\n") * 2), True)
+    expect("whole block", block_broken("# t\n" + "\n".join(BLOCK) + "\n"), False)
     expect("status move", status_move("t/open/a.txt", "t/done/a.txt", table), True)
     expect("status move renames", status_move("t/open/a.txt", "t/done/b.txt", table), False)
     expect("status move elsewhere", status_move("r/a.md", "t/done/a.md", table), False)
@@ -817,7 +822,20 @@ def fits(name: str, rule: str) -> bool:
     pattern = re.escape(rule.rstrip("/"))
     for token, regex in TOKENS.items():
         pattern = pattern.replace(token, regex)
-    return re.fullmatch(pattern, name) is not None
+    if re.fullmatch(pattern, name) is None:
+        return False
+    if rule.startswith("YYYY-MM-DD"):              # a real date: 2026-02-30 fits the digits and is no day
+        import datetime
+        try:
+            datetime.date.fromisoformat(name[:10])
+        except ValueError:
+            return False
+    return True
+
+
+def block_broken(text: str) -> bool:
+    """A README whose home block is half there, or there twice: rewriting it would guess where the block ends."""
+    return text.count(BLOCK[0]) != text.count(BLOCK[1]) or text.count(BLOCK[0]) > 1
 
 
 def home_refusal(relative: str, table=None):
@@ -907,7 +925,10 @@ def homes_faults() -> list:
         if len(block.encode("utf-8")) > HOME_CAP:
             out.append(folder + "/README.md: the home's block is " + str(len(block.encode("utf-8"))) + " bytes, past "
                        + str(HOME_CAP) + ". Split the home into dated or open/done subfolders, each a line in " + HOMES + ".")
-        if home_readme(folder, block, text) != text:
+        if block_broken(text):
+            out.append(folder + "/README.md: its home block is half there or doubled (" + BLOCK[0][:20] + "... and "
+                       + BLOCK[1] + "). Mend it by hand to one whole block, then run --homes-write")
+        elif home_readme(folder, block, text) != text:
             out.append(folder + "/README.md: its home block is missing or stale. Run: python -S -B "
                        "loadout/guards/layout/guard.py --homes-write")
     return out
@@ -918,6 +939,9 @@ def homes_write() -> int:
     for folder, rules, what, index in sorted(homes(), key=lambda home: -home[0].count("/")):
         readme = ROOT / folder / "README.md"
         text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else ""
+        if block_broken(text):
+            print("left " + folder + "/README.md: its home block is half there or doubled; mend it by hand", file=sys.stderr)
+            continue
         new = home_readme(folder, home_block(folder, rules, what, index), text)
         if new != text:
             readme.parent.mkdir(parents=True, exist_ok=True)

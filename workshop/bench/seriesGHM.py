@@ -156,7 +156,8 @@ def selftest() -> bool:
         once = with_status(plan, block)
         toured = (finished and "  a: 2/2 runs" in block and "DONE:" in block and with_status(once, block) == once
                   and not status(plan.replace("--runs 2", "--runs 3"), usage, exams)[1])
-        return graded and toured and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
+        windows = tournament_series("series: --sheet dir\\x.toml --arm a\n")[0].sheet == "dir/x.toml"
+        return windows and graded and toured and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
 def parser() -> argparse.ArgumentParser:
@@ -184,7 +185,8 @@ STATUS = ("<!-- status: written by workshop/bench/seriesGHM.py after every run; 
 def tournament_series(text: str) -> list:
     """The parsed arguments of each `series:` line, in order."""
     import shlex
-    return [parser().parse_args(shlex.split(line.split(":", 1)[1])) for line in text.splitlines()
+    # A Windows path (workshop\\bench\\x.toml) is read as written: shlex would eat its backslashes into a name no sheet has.
+    return [parser().parse_args(shlex.split(line.split(":", 1)[1].replace("\\", "/"))) for line in text.splitlines()
             if line.startswith("series:")]
 
 
@@ -259,9 +261,12 @@ def main() -> int:
         print("SERIES OK" if ok else "SERIES FAILED")
         return 0 if ok else 1
     if "--tournament" in sys.argv:
-        at = sys.argv.index("--tournament")
-        return tournament(Path(sys.argv[at + 1]), run="--status" not in sys.argv,
-                          repo=sys.argv[sys.argv.index("--repo") + 1] if "--repo" in sys.argv else ".")
+        after = lambda flag: sys.argv[sys.argv.index(flag) + 1] if sys.argv.index(flag) + 1 < len(sys.argv) else None
+        file, repo = after("--tournament"), after("--repo") if "--repo" in sys.argv else "."
+        if not file or not repo or file.startswith("--") or repo.startswith("--"):
+            print("usage: seriesGHM.py --tournament <file> [--status] [--repo <checkout>]", file=sys.stderr)
+            return 2
+        return tournament(Path(file), run="--status" not in sys.argv, repo=repo)
     argv, extra = (sys.argv[1:], [])
     if "--" in argv:
         argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
