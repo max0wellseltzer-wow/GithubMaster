@@ -118,6 +118,22 @@ def dead_hooks(entries: list, files: list[Path]) -> list[str]:
     return sorted(set(out))
 
 
+def user_servers(repo: Path, config: Path | None = None) -> str:
+    """" graph_serve" when ~/.claude.json starts graphify's MCP server for this folder, else "". graphify.cloud
+    registers the server there, as `python -m graphify.serve` (graph_serve.py's own job, done by graph_serve's
+    finder at install), so the copied graph_serve.py runs from nothing and was called a fault at every start of
+    the cloud /home/user workspace (2026-12-12), which a session is told to report before other work."""
+    config = config or Path.home() / ".claude.json"
+    try:
+        data = json.loads(config.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    projects = data.get("projects") if isinstance(data, dict) and isinstance(data.get("projects"), dict) else {}
+    mine = projects.get(Path(repo).resolve().as_posix()) or {}
+    servers = mine.get("mcpServers") if isinstance(mine, dict) else None
+    return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -144,6 +160,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                            for place in (checks, repo / ".mcp.json", repo / ".claude" / "settings.local.json",
                                          repo / ".claude" / "briefs.json") if place.is_file())   # briefs.base runs the start hooks it holds
     kept = kept_local(hooks)
+    runs += user_servers(repo)   # graphify.cloud starts the graph server from ~/.claude.json: graph_serve.py's job
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
         if path.name in RENAMED and not ours(path, source):
@@ -606,6 +623,12 @@ def selftest() -> int:
                   ("a copy kept on purpose, merged from GithubMaster's copy now, is not told", kept_now == []),
                   ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0]),
                   ("a kept copy is never put back, even untracked", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        conf = Path(tmp) / "claude.json"
+        served = {"projects": {repo.resolve().as_posix(): {"mcpServers": {"g": {"args": ["-m", "graphify.serve", "g.json"]}}}}}
+        conf.write_text(json.dumps(served), encoding="utf-8")
+        cases += [("a graph server ~/.claude.json starts for the folder runs graph_serve's job", user_servers(repo, conf) == " graph_serve"),
+                  ("another folder's server does not", user_servers(plain, conf) == ""),
+                  ("no ~/.claude.json is none", user_servers(repo, Path(tmp) / "none.json") == "")]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
