@@ -4,8 +4,9 @@ Every 'Left undone' bullet from every card, newest session first.
 Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 [now: #N state] = that PR's state in PR-STATE.tsv. Items whose every PR is merged/closed sit in the last group.
 
-## Waits on Max (156)
+## Waits on Max (157)
 
+- Clinic findings are also kept per repo in workshop/vaults/repos/ (githubmaster, brain, longhaul, autotrade, markupsafe). ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Clinic, pharmacist (2026-12-13): imports no manifest declares. Exam fixtures for other repos, kept for when those repos are worked on: `autotrade3` and `tests` (workshop/vaults/wayfinder/first-whole-preset/long-task/hidden_test_momentum.py, Autotrade's tests), `markupsafe` (workshop/lab/hidden/markupsafe_strip_and_escape.py), `numpy` (wayfinder scratch/replay/lab.py). Real: `pytest` (conftest.py) has no requirements file. Decide: declare dev requirements, or mark fixture folders aside for the pharmacist. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Clinic, optometrist (2026-12-13): files a plain Read cannot see whole. Tall: workshop/bench/usage.txt (9,325 lines), apps/desktop/src-tauri/Cargo.lock, .claude/skills/skill-maestro/maestro.py (5,874), apps/vscode/package-lock.json, workshop/bench/benchGHM.py (3,850), workshop/vaults/pieces/pieces.canvas. Wide: workshop/bench/STACKS.md (12,951-char line), wayfinder sheets-githubmaster.toml, workshop/maps/FACTORS.md, workshop/bench/speed-waves.md, usage.txt. Minified: wayfinder scratch/replay/compactions.json (58 KB one line). The fix for most is a Read deny in .claude/settings.json, which sessions cannot edit. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - config/renames.txt: promoting spark-long to presets/use/ is a rename the names-freeze refuses without a line there. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
@@ -165,7 +166,7 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 
 ## A session could do it (194)
 
-- Finish the hard-cloud (haiku, 8 arms x 3) and long-cloud (sonnet, spark-long vs frugal x 5) series; worker restarts killed them three times. Score by usage.txt `checks`, write PROOF.md. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
+- Finish the tournament: `python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt` (one series at a time, resumes after a restart), then the PROOF.md verdict and git mv to done/. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Why preset arms fail hard-cloud's repo.selftests (frugal, noether, darkframe, telephoto) while bare passed: not the install (refuted); read a failing run's transcript. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Commit and push the 22 staged files after that. ([GitHub Master maximum usage preset](cards/2026-12-05_TfzWn69i.md), 2026-12-05)
 - Read the other 11 bench runs (soup-brace running) to see if lean-long 0/1 was noise or caused by compressed steps. ([GitHub Master maximum usage preset](cards/2026-12-05_TfzWn69i.md), 2026-12-05)

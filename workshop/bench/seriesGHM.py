@@ -11,6 +11,9 @@ has --runs. Relaunching it after a restart is all a session has to do.
     python workshop/bench/seriesGHM.py --grade --sheet <exam.toml> --arm A --arm B [--runs 5] [--since ...]
         [--min-compactions 1 --ceiling A]      the grade by code: per arm, runs counted, score, compactions a run,
                                                and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm)
+    python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R]
+                                               every `series:` line of a tournament file in turn, its status block
+                                               rewritten after each run; --status only rewrites the block
 
 In a cloud session, keep the session's turn busy while it runs (a blocking wait that returns every few minutes), or
 the container is reclaimed: a scheduled check-in alone wakes a fresh container with the runner dead.
@@ -148,17 +151,15 @@ def selftest() -> bool:
                                     row("c", 1, True), row("c", 2, True)]) + "\n", encoding="utf-8")
         lines, table = grade(usage, "x.toml", ["a", "c"], "2026-05-01", need=1, min_compactions=1, ceilings=("c",))
         graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[-1] == "VERDICT: c leads"
-        return graded and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
+        plan = "# t\nseries: --sheet dir/x.toml --arm a --arm b --runs 2 --since 2026-05-01\n"
+        block, finished = status(plan, usage, exams)
+        once = with_status(plan, block)
+        toured = (finished and "  a: 2/2 runs" in block and "DONE:" in block and with_status(once, block) == once
+                  and not status(plan.replace("--runs 2", "--runs 3"), usage, exams)[1])
+        return graded and toured and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
-def main() -> int:
-    if "--selftest" in sys.argv:
-        ok = selftest()
-        print("SERIES OK" if ok else "SERIES FAILED")
-        return 0 if ok else 1
-    argv, extra = (sys.argv[1:], [])
-    if "--" in argv:
-        argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sheet", required=True, help="the exam sheet (.toml)")
     ap.add_argument("--arm", action="append", required=True, help="a preset to sit it as; repeat for each arm")
@@ -170,7 +171,101 @@ def main() -> int:
     ap.add_argument("--min-compactions", type=int, default=0,
                     help="with --grade: a run with fewer compactions is void (for compaction exams)")
     ap.add_argument("--ceiling", action="append", default=[], help="with --grade: an arm that never compacts by design")
-    a = ap.parse_args(argv)
+    return ap
+
+
+# ------------------------------------------------------------------ tournaments
+# A tournament is a file in tournaments/open/ (workshop/maps/HOMES.txt): its plan written once by a person, each
+# `series:` line a seriesGHM command, and a status block this file rewrites after every run. One command resumes all of
+# it after a restart, one series at a time (four side by side made each run ~50 minutes, 2026-12-12).
+STATUS = ("<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->", "<!-- /status -->")
+
+
+def tournament_series(text: str) -> list:
+    """The parsed arguments of each `series:` line, in order."""
+    import shlex
+    return [parser().parse_args(shlex.split(line.split(":", 1)[1])) for line in text.splitlines()
+            if line.startswith("series:")]
+
+
+def run_checks(run: list) -> str:
+    """A run's questions right: the `checks` of its last row that has one (hard exams score 0/1 but checks separate)."""
+    return next((str(r["checks"]) for r in reversed(run) if r.get("checks")), "-")
+
+
+def costs(exams: Path, sheet: str, arm: str, since: str) -> list:
+    name, out = Path(sheet).name, []
+    try:
+        lines = exams.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        cells = [c.strip() for c in line.split(" | ")]
+        if cells and cells[0] > since and any(c.startswith(name) for c in cells) and cells[-1] == "arm " + arm:
+            out += [c for c in cells if c.startswith("$")]
+    return out
+
+
+def status(text: str, usage: Path = USAGE, exams: Path = EXAMS) -> tuple:
+    """(the status block, every series done?) from usage.txt and exams.txt: nothing in it is typed by hand."""
+    lines, done = [STATUS[0], "status at " + time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + "Z"], True
+    for a in tournament_series(text):
+        have = count(exams, a.sheet, a.arm, a.since)
+        done = done and all(have[arm] >= a.runs for arm in a.arm)
+        lines.append(f"{Path(a.sheet).name} ({a.model}, {a.runs} runs an arm, since {a.since or 'ever'}):")
+        for arm in a.arm:
+            runs = [run for run in series_runs(usage, a.sheet, [arm], a.since) if run[0]["arm"] == arm]
+            lines.append(f"  {arm}: {have[arm]}/{a.runs} runs; checks {', '.join(run_checks(r) for r in runs) or '-'};"
+                         f" cost {', '.join(costs(exams, a.sheet, arm, a.since)) or '-'}")
+        lines += ["  " + line for line in grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions,
+                                                tuple(a.ceiling))[0][-1:]]
+    lines.append("DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/"
+                 if done else "OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>")
+    return "\n".join(lines + [STATUS[1]]), done
+
+
+def with_status(text: str, block: str) -> str:
+    if STATUS[0] in text and STATUS[1] in text:
+        return text[:text.index(STATUS[0])] + block + text[text.index(STATUS[1]) + len(STATUS[1]):]
+    return text.rstrip("\n") + "\n\n" + block + "\n"
+
+
+def tournament(path: Path, run=True, repo: str = ".") -> int:
+    """Rewrite the status; with `run`, sit every series in turn, rewriting the status after each run."""
+    def write():
+        text = path.read_text(encoding="utf-8")
+        block, done = status(text)
+        path.write_text(with_status(text, block), encoding="utf-8", newline="\n")
+        return done
+    if write() or not run:
+        print(path.read_text(encoding="utf-8").split(STATUS[0])[-1].split(STATUS[1])[0].strip())
+        return 0
+    for a in tournament_series(path.read_text(encoding="utf-8")):
+        def run_one(arm, a=a):
+            code = subprocess.run([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
+                                   "--model", a.model, "--arm", arm]).returncode
+            write()
+            return code
+        if series(a.sheet, a.arm, a.runs, a.since, run_one, say=lambda s: print(s, flush=True)):
+            return 1
+    write()
+    print("=== TOURNAMENT DONE: " + path.as_posix())
+    return 0
+
+
+def main() -> int:
+    if "--selftest" in sys.argv:
+        ok = selftest()
+        print("SERIES OK" if ok else "SERIES FAILED")
+        return 0 if ok else 1
+    if "--tournament" in sys.argv:
+        at = sys.argv.index("--tournament")
+        return tournament(Path(sys.argv[at + 1]), run="--status" not in sys.argv,
+                          repo=sys.argv[sys.argv.index("--repo") + 1] if "--repo" in sys.argv else ".")
+    argv, extra = (sys.argv[1:], [])
+    if "--" in argv:
+        argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
+    a = parser().parse_args(argv)
     if a.grade:
         lines, _ = grade(USAGE, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
         print("\n".join(lines))

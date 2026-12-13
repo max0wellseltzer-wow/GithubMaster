@@ -740,6 +740,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent, **ALONE).returncode == 0))
+    # homes at commit time: every file in a home of workshop/maps/HOMES.txt fits its name rule, every home's README block is fresh
+    out.append(("homes (HOMES.txt)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"],
+                                                    cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))

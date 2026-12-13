@@ -91,6 +91,20 @@ every session start (`--start`), where a finding is told once a day.
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
 
+## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
+
+A path answers three questions on its own: what kind of record, about what, and whether it is still live.
+1. One home per kind of record, written in `workshop/maps/HOMES.txt` (folder, name rule, what lives there).
+2. Status is the folder: tournaments/open/ to tournaments/done/. The move is the state change, and it needs no
+   config/renames.txt line (the names freeze allows a move between a home's status folders, same file name).
+3. Each home's README carries a block written from HOMES.txt: the rule, and one line a file, under 4 KB.
+   `python -S -B loadout/guards/layout/guard.py --homes-write` rewrites them.
+4. Held, not advised: the layout guard refuses a new misnamed file in a home; the commit gate (benchGHM --selftests
+   runs `guard.py --homes`) and checkup's homes check fault a tracked one, a folder no rule names, a stale block.
+5. Logs are append-only (exams.txt, usage.txt); what sums them is written by code: a tournament's status block
+   (seriesGHM --tournament), UNDONE.md (collect.py), PIECES.md (benchGHM). Verdicts in PROOF.md name their tournament.
+A new kind of record: add its line to HOMES.txt, run --homes-write, commit both.
+
 ## Two sessions on one project
 
 Two sessions writing in one folder overwrite each other. Give each its own git worktree: a second
