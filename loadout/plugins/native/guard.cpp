@@ -110,7 +110,10 @@ GHM_HOOK(bigwrite_cap) {
     if (ask["content"].is_str()) body += ask["content"].str;
     if (ask["new_string"].is_str()) body += ask["new_string"].str;
     for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
-    std::string why = body.size() > 1000000 ? "over 1,000,000 bytes"
+    size_t bytes = body.size();                      // encode("utf-8", "replace"): a lone surrogate (ED A0..BF ..) is one "?"
+    for (size_t i = 0; i + 2 < body.size(); ++i)
+        if (static_cast<unsigned char>(body[i]) == 0xED && (static_cast<unsigned char>(body[i + 1]) & 0xE0) == 0xA0) bytes -= 2, i += 2;
+    std::string why = bytes > 1000000 ? "over 1,000,000 bytes"
                     : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
     if (why.empty()) return Json();
     fs::path top = kit::root(ev), path = path_of(ev);
@@ -239,7 +242,7 @@ bool writes(const std::string& command) {
     static const std::regex quiet(R"(\d*>&\d+|&?\d*>>?\s*/dev/null)");
     static const std::regex rest(R"(\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|reset|checkout)\b)"
                                  R"(|\bsed\s+(?:-\w+\s+)*-i|\b(?:pip3?|npm)\s+install\b|>)");
-    std::string text = std::regex_replace(command, quiet, "");
+    std::string text = std::regex_replace(py::shadow(command), quiet, "");     // \w \d \s \b as Python's re
     for (const char* verb : {"tee", "rm", "mv", "cp", "mkdir", "touch"}) {     // (?<![\w./-])verb(?![\w/.-])
         size_t n = std::strlen(verb);
         for (size_t at = text.find(verb); at != std::string::npos; at = text.find(verb, at + 1)) {
@@ -290,7 +293,8 @@ GHM_HOOK(wip_cap) {
     std::string path = path_of(ev);
     if (path.empty()) return Json();
     fs::path top = kit::root(ev);
-    long cap = std::atol(kit::getenv_or("GHM_WIP", "12").c_str());
+    long long cap = 12;                              // int(GHM_WIP or 12): int() refuses it, the hook fails, no answer
+    if (!py::to_int(kit::getenv_or("GHM_WIP", "12"), &cap)) throw 0;
     std::vector<std::string> files;
     std::istringstream lines(kit::git(top, "status --porcelain -uall"));
     for (std::string line; std::getline(lines, line);) {
@@ -311,7 +315,8 @@ GHM_HOOK(wip_cap) {
 
 // ---- kits/remember/tombstone/tombstone.names --------------------------------------------------------------
 GHM_HOOK(tombstone_names) {
-    fs::path target = ev["tool_input"]["file_path"].text(), top = kit::root(ev);
+    std::string given = ev["tool_input"]["file_path"].text();
+    fs::path target = given.empty() ? "." : given, top = kit::root(ev);        // Path(""): the working folder
     bool inside = false;
     std::string rel = kit::rel_to(target, top, &inside);
     if (!inside) return Json();
@@ -446,6 +451,7 @@ GHM_HOOK(loop_cycle) {
     if ((tool != "Edit" && tool != "Write" && tool != "MultiEdit") || (event != "PreToolUse" && event != "PostToolUse") ||
         !ask["file_path"].truthy())
         return Json();
+    if (kit::unencodable(ask["file_path"].text())) throw 0;     // read_text() raises before the state is written
     fs::path file = ask["file_path"].text(), state = kit::temp_dir() / "ghm-loop-cycle" / kit::session_file(ev);
     Json files;
     try { files = kit::parse(kit::read_file(state)); } catch (...) {}
@@ -623,6 +629,14 @@ std::pair<long long, std::string> seen(const std::string& path, const std::strin
 
 GHM_HOOK(breaker_trip) {
     const std::string &event = ev["hook_event_name"].str, &tool = ev["tool_name"].str;
+    // int(limit) if limit.isdigit() and int(limit) else 3, read before anything as breaker_trip.py does: a digit
+    // that int() refuses (²) makes the Python hook fail before it reads the event
+    std::string limit = kit::getenv_or("GHM_BREAKER_AFTER", "");
+    long long after = 3;
+    if (py::isdigit(limit)) {
+        if (!py::to_int(limit, &after)) throw 0;
+        if (!after) after = 3;
+    }
     fs::path state = kit::temp_dir() / "ghm-breaker" / kit::session_file(ev);
     std::error_code e;
     if (event == "PostToolUse" && (tool == "Edit" || tool == "Write" || tool == "MultiEdit" || tool == "NotebookEdit")) {
@@ -631,9 +645,6 @@ GHM_HOOK(breaker_trip) {
     }
     std::string command = kit::join(py::split(ev["tool_input"]["command"].text()));
     if ((tool != "Bash" && tool != "PowerShell") || command.empty()) return Json();
-    std::string limit = kit::getenv_or("GHM_BREAKER_AFTER", "");
-    long after = !limit.empty() && std::all_of(limit.begin(), limit.end(), ::isdigit) && std::atol(limit.c_str())
-                 ? std::atol(limit.c_str()) : 3;
     Json fails;
     try { fails = kit::parse(kit::read_file(state)); } catch (...) {}
     if (!fails.is_obj()) fails = Json::object();
@@ -718,6 +729,7 @@ GHM_HOOK(slow_background) {
     if (started.obj.size() > 50) started.obj.erase(started.obj.begin(), started.obj.end() - 50);
     state.set("started", started);
     double took = state["took"][key].truthy() ? state["took"][key].num() : 0;
+    if (kit::has_surrogate(command)) throw 0;           // command.encode("utf-8") raises before the state is saved
     std::string sign = kit::sha1(command).substr(0, 12);
     double limit = (ask["timeout"].truthy() ? std::atof(ask["timeout"].text().c_str()) : 120000) / 1000;
     bool refused_before = false;

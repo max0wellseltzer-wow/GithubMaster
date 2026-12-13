@@ -3,20 +3,25 @@
     python -B loadout/plugins/native/parity.py             build ghm, run every case, print one line per hook
     python -B loadout/plugins/native/parity.py --exe PATH  use a ghm already built (CI builds it first)
     ... --only a_stem,b_stem                               run only those hooks' cases
+    ... --fuzz [N] [--seed S]                              N random events a hook (40), from fuzz.py, instead of
+                                                           the cases: each mismatch shrunk to a small reproduction,
+                                                           and a hook none of whose events answered (or kept
+                                                           state), or none passed unanswered, fails
 
 ghm-guard's cases are below; each other plugin's are in cases_<plugin>.py, which imports its helpers from here.
 
 Each case gives the same events, in order, to the Python script and to `ghm <stem>`, each in its own fresh git
 repo set up the same way, with the repo as the working folder (as Claude Code runs hooks), and its own temp folder
-(TMPDIR). A step that is a function changes the repo between events (an edit made, a file changed by hand). It
+(TMPDIR) and home (HOME, USERPROFILE: the account's ~/.claude reaches neither side). A step that is a function changes the repo between events (an edit made, a file changed by hand). It
 compares each answer (as JSON) and, at the end, what the hook left: JSON in the git folder and the temp folder,
 copies (*.bin) and savepoint refs ("time" fields and floats left out: the clock moves). A stem `ghm --list` holds with no case here is a fault too: every port must be proven. Exit 1 on any
-mismatch. Timing: each side's mean per event, the way the plugin runs it (one process an event).
+mismatch. --fuzz runs both sides at one path by turns (Stage), so a path a hook hashes is the same on both. Timing: each side's mean per event, the way the plugin runs it (one process an event).
 The fake keys below are split in two so this file does not trip secrets.write itself.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -329,13 +334,21 @@ def temp(top: Path) -> Path:
     return top.parent / (top.name + "-tmp")
 
 
+def home_of(top: Path) -> Path:
+    """Each side's own home folder (HOME, USERPROFILE), so the account's ~/.claude reaches neither side."""
+    return top.parent / (top.name + "-home")
+
+
 def answer(cmd: list, ev: dict, top: Path, env: dict) -> tuple:
+    """One hook's answer to one event, and the seconds it took. An env value of None unsets that variable."""
     ev = {"cwd": str(top), "session_id": "s1", **ev}
     temp(top).mkdir(exist_ok=True)
+    home_of(top).mkdir(exist_ok=True)
+    full = {**GIT_ENV, "PYTHONUTF8": "1", "TMPDIR": str(temp(top)), "TEMP": str(temp(top)), "TMP": str(temp(top)),
+            "HOME": str(home_of(top)), "USERPROFILE": str(home_of(top)), **env}
     start = time.perf_counter()
-    run = subprocess.run(cmd, input=json.dumps(ev), capture_output=True, text=True, encoding="utf-8", cwd=top,
-                         env={**GIT_ENV, "PYTHONUTF8": "1", "TMPDIR": str(temp(top)), "TEMP": str(temp(top)),
-                              "TMP": str(temp(top)), **env})
+    run = subprocess.run(cmd, input=json.dumps(ev), capture_output=True, text=True, encoding="utf-8",
+                         errors="backslashreplace", cwd=top, env={k: v for k, v in full.items() if v is not None})
     return run.stdout.strip(), time.perf_counter() - start
 
 
@@ -345,8 +358,11 @@ def state(top: Path) -> dict:
             return {k: calm(x) for k, x in v.items() if k != "time"}
         return [calm(x) for x in v] if isinstance(v, list) else "<float>" if isinstance(v, float) else v
     out = {}
-    for f in [*sorted((top / ".git").glob("*.json")), *sorted(f for f in temp(top).rglob("*") if f.is_file())]:
-        out[f.name] = calm(json.loads(f.read_text(encoding="utf-8")))
+    for f in sorted((top / ".git").glob("*.json")):
+        out[f.name] = read_state(f, calm)
+    for label, where in (("tmp", temp(top)), ("home", home_of(top))):
+        for f in sorted(f for f in where.rglob("*") if f.is_file()):
+            out[f.name if label == "tmp" else f"home:{f.relative_to(where).as_posix()}"] = read_state(f, calm)
     refs = subprocess.run(["git", "-C", str(top), "for-each-ref", "--format=%(refname) %(subject)", "refs/savepoints/"],
                           capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     for ref in refs:
@@ -356,6 +372,15 @@ def state(top: Path) -> dict:
     for f in sorted((top / ".git").glob("*/*.bin")):
         out[f"{f.parent.name}/{f.name}"] = f.read_bytes().hex()
     return out
+
+
+def read_state(f: Path, calm):
+    """A state file as JSON (times and floats left out), or, when it is not JSON, its bytes."""
+    data = f.read_bytes()
+    try:
+        return calm(json.loads(data.decode("utf-8")))
+    except ValueError:
+        return ("bytes", data.hex())
 
 
 def as_json(text: str):
@@ -386,9 +411,266 @@ def all_cases() -> dict:
     return found
 
 
+# ---- fuzz -------------------------------------------------------------------------------------------------
+def account_again():
+    """Where both sides keep again's cache when HOME is unset: the account's own ~/.claude/ghm-again (not on Windows)."""
+    if os.name == "nt":
+        return None
+    import pwd
+    return Path(pwd.getpwuid(os.getuid()).pw_dir) / ".claude" / "ghm-again"
+
+
+def snapshot(where) -> dict:
+    if where is None or not where.is_dir():
+        return {}
+    return {f.relative_to(where).as_posix(): f.read_bytes() for f in where.rglob("*") if f.is_file()}
+
+
+def put_back(where, before: dict, existed: bool) -> dict:
+    """What a hook changed in a folder outside both repos, as JSON or bytes; the folder is then as it was."""
+    if where is None:
+        return {}
+    now = snapshot(where)
+    changed = {}
+    for rel, data in now.items():
+        if before.get(rel) != data:
+            changed[rel] = read_state(where / rel, lambda v: v)
+            if rel in before:
+                (where / rel).write_bytes(before[rel])
+            else:
+                (where / rel).unlink()
+    if not existed:
+        shutil.rmtree(where, ignore_errors=True)
+    return changed
+
+
+def filled(value, top: Path):
+    import fuzz
+    if isinstance(value, dict):
+        return {fuzz.fill(k, top): filled(v, top) for k, v in value.items()}
+    if isinstance(value, list):
+        return [filled(v, top) for v in value]
+    return fuzz.fill(value, top) if isinstance(value, str) else value
+
+
+class Stage:
+    """Both sides at one path, by turns: a side's repo, temp and home folders are moved to <base>/live while it runs,
+    so a path a hook keeps or hashes (an error's fingerprint, a file's key) is the same on both sides."""
+
+    def __init__(self, setup):
+        self.base = Path(tempfile.mkdtemp(prefix="ghm-fuzz-")).resolve()
+        self.top = self.base / "live" / "repo"
+        for side in ("python", "native"):
+            (self.base / side).mkdir()
+            with self.on(side):
+                self.top.mkdir()
+                git(self.top, "init", "-q", "-b", "topic")
+                setup(self.top)
+
+    @staticmethod
+    def move(a: Path, b: Path) -> None:
+        for wait in (0, 0.1, 0.5, 2):                   # Windows: a folder just used can be held for a moment
+            time.sleep(wait)
+            try:
+                return a.rename(b)
+            except PermissionError:
+                if wait == 2:
+                    raise
+
+    @contextlib.contextmanager
+    def on(self, side: str):
+        self.move(self.base / side, self.base / "live")
+        try:
+            yield self.top
+        finally:
+            self.move(self.base / "live", self.base / side)
+
+    def close(self) -> None:
+        shutil.rmtree(self.base, ignore_errors=True)
+
+
+def run_steps(exe: Path, stem: str, spec: tuple, steps: list) -> dict:
+    """The steps given to both sides, each in a fresh repo; stops at the first answer or state that differs."""
+    script, args, setup, _, env0 = spec
+    stage = Stage(setup)
+    cmds = {"python": [sys.executable, "-S", "-B", str(LOADOUT / script), *args], "native": [str(exe), stem, *args]}
+    shared = account_again()
+    out = {"miss": None, "effects": 0, "passes": 0, "events": 0}
+    try:
+        with stage.on("native") as top:
+            seen = state(top)
+        for i, step in enumerate(steps):
+            if "do" in step:
+                for side in cmds:
+                    with stage.on(side) as top:
+                        step["do"](top)
+                        seen = state(top)
+                continue
+            got = {}
+            for side in cmds:
+                with stage.on(side) as top:
+                    env = {**env0, **filled(step.get("env") or {}, top)}
+                    outside = shared if "HOME" in env and env["HOME"] is None else None
+                    existed = bool(outside and outside.is_dir())
+                    before = snapshot(outside)
+                    said, _ = answer(cmds[side], filled(step["ev"], top), top, env)
+                    got[side] = (as_json(said), state(top), put_back(outside, before, existed), said)
+            out["events"] += 1
+            py, cc = got["python"], got["native"]
+            if py[:3] != cc[:3]:
+                part = "answer" if py[0] != cc[0] else "state" if py[1] != cc[1] else "files outside the repo"
+                out["miss"] = (i, part, py, cc)
+                return out
+            out["effects"] += bool(cc[3]) or cc[1] != seen or bool(cc[2])    # answered, or kept something
+            out["passes"] += not cc[3]                                          # no answer: the tool goes on
+            seen = cc[1]
+        return out
+    finally:
+        stage.close()
+
+
+def smaller(value):
+    """Simpler forms of a value, simplest first: a key or item dropped, a string halved or emptied."""
+    if isinstance(value, dict):
+        for k in value:
+            yield {x: v for x, v in value.items() if x != k}
+        for k in value:
+            for v in smaller(value[k]):
+                yield {**value, k: v}
+    elif isinstance(value, list):
+        for i in range(len(value)):
+            yield value[:i] + value[i + 1:]
+        for i in range(len(value)):
+            for v in smaller(value[i]):
+                yield value[:i] + [v] + value[i + 1:]
+    elif isinstance(value, str) and value:
+        yield ""
+        if len(value) > 1:
+            yield value[:len(value) // 2]
+            yield value[len(value) // 2:]
+            yield value[:-1]
+            yield value[1:]
+
+
+def shrink(exe: Path, stem: str, spec: tuple, steps: list, budget: int = 120) -> tuple:
+    """The fewest steps, and the smallest last event, that still show a mismatch (greedy, within a budget of runs)."""
+    tries = [budget]
+
+    def fails(trial: list):
+        if tries[0] <= 0:
+            return None
+        tries[0] -= 1
+        got = run_steps(exe, stem, spec, trial)["miss"]
+        return trial[:got[0] + 1] if got else None
+
+    cur = steps
+    chunk = max(len(cur) // 2, 1)
+    while chunk >= 1 and tries[0] > 0:
+        at, progressed = 0, False
+        while at < len(cur) - 1 and tries[0] > 0:
+            trial = cur[:at] + cur[min(at + chunk, len(cur) - 1):]
+            kept = fails(trial) if len(trial) < len(cur) else None
+            if kept:
+                cur, progressed = kept, True
+            else:
+                at += chunk
+        chunk = chunk // 2 if not progressed or chunk > 1 else chunk
+        if not progressed and chunk == 0:
+            break
+        if chunk == 1 and not progressed:
+            break
+    changed = True
+    while changed and tries[0] > 0:
+        changed = False
+        last = cur[-1]
+        for env_key in list(last.get("env") or {}):
+            trial = cur[:-1] + [{**last, "env": {k: v for k, v in last["env"].items() if k != env_key}}]
+            kept = fails(trial)
+            if kept:
+                cur, changed = kept, True
+                break
+        if changed:
+            continue
+        for ev in smaller(last["ev"]):
+            if tries[0] <= 0:
+                break
+            kept = fails(cur[:-1] + [{**last, "ev": ev}])
+            if kept:
+                cur, changed = kept, True
+                break
+    return cur, budget - tries[0]
+
+
+def seeds_of(stem: str, cases: dict) -> list:
+    """Every event of the hook's fixed cases, its paths written as placeholders."""
+    import fuzz
+    out = []
+    for name, (_, _, setup, make, _) in cases.items():
+        if name.split()[0] != stem:
+            continue
+        top = repo(setup)
+        try:
+            out += [fuzz.placeholders(e, top, temp(top)) for e in make(top) if isinstance(e, dict)]
+        finally:
+            for gone in (top, temp(top), home_of(top)):
+                shutil.rmtree(gone, ignore_errors=True)
+    return out
+
+
+def fuzz_main(exe: Path, only, n: int, seed: str) -> int:
+    """parity.py --fuzz [N] [--seed S]: N random events per ported hook, compared as the fixed cases are."""
+    import random
+    import fuzz
+    listed = subprocess.run([str(exe), "--list"], capture_output=True, text=True).stdout.split()
+    cases, bad = all_cases(), []
+    print(f"fuzz: {n} events a hook, seed {seed}")
+    for stem in listed:
+        if only and stem not in only:
+            continue
+        variants = {name: c for name, c in cases.items() if name.split()[0] == stem and "(fuzz" not in name}
+        if not variants or not (LOADOUT / next(iter(variants.values()))[0]).is_file():
+            continue
+        seeds, tally = seeds_of(stem, cases), {"effects": 0, "passes": 0, "events": 0, "misses": 0}
+        for name, spec in variants.items():                  # each setup the fixed cases use: a repo with and without
+            count = -(-n // len(variants))                   # commits, a state file broken, an env set
+            steps = fuzz.steps(stem, seeds, random.Random(f"{seed}:{name}"), count)
+            try:
+                got = run_steps(exe, stem, spec, steps)
+            finally:
+                fuzz.cleanup(stem)
+            for k in ("effects", "passes", "events"):
+                tally[k] += got[k]
+            if got["miss"] is None:
+                continue
+            tally["misses"] += 1
+            i, part, py, cc = got["miss"]
+            small, runs = shrink(exe, stem, spec, steps[:i + 1])
+            fuzz.cleanup(stem)
+            _, part, py, cc = run_steps(exe, stem, spec, small)["miss"] or got["miss"]
+            fuzz.cleanup(stem)
+            which = {"answer": 0, "state": 1}.get(part, 2)
+            bad.append(f"{name}: the {part} differs; smallest reproduction found ({len(small)} steps, {runs} runs):\n"
+                       + "".join(f"    {fuzz.shown(s)}\n" for s in small)
+                       + f"    python: {json.dumps(py[which])[:400]}\n    native: {json.dumps(cc[which])[:400]}")
+        ok = not tally["misses"] and tally["effects"] and tally["passes"]
+        print(f"{'ok ' if ok else 'BAD'} {stem:18} {tally['events']:3} events, {tally['effects']:3} answered or changed "
+              f"state, {tally['passes']:3} with no answer, {tally['misses']} mismatches ({len(variants)} setups)")
+        if not tally["effects"] or not tally["passes"]:
+            bad.append(f"{stem}: vacuous fuzz: {tally['effects']} events answered or changed state, {tally['passes']} "
+                       "with no answer (each needs at least one)")
+    print("\n".join(["", "FUZZ MISMATCHES:", *bad]) if bad else "\nFUZZ OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+    if "--fuzz" in sys.argv:
+        at = sys.argv.index("--fuzz") + 1
+        n = int(sys.argv[at]) if at < len(sys.argv) and sys.argv[at].isdigit() else 40
+        seed = sys.argv[sys.argv.index("--seed") + 1] if "--seed" in sys.argv else "0"
+        sys.path.insert(0, str(HERE))
+        return fuzz_main(exe, only, n, seed)
     listed = subprocess.run([str(exe), "--list"], capture_output=True, text=True).stdout.split()
     bad, total = [], {"python": 0.0, "native": 0.0, "events": 0}
     cases = all_cases()
@@ -423,6 +705,7 @@ def main() -> int:
         for top in (py_top, cc_top):
             shutil.rmtree(top, ignore_errors=True)
             shutil.rmtree(temp(top), ignore_errors=True)
+            shutil.rmtree(home_of(top), ignore_errors=True)
     bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
