@@ -513,7 +513,8 @@ def win_order_selftest() -> bool:
         (top / "old.py").write_text(gen.replace("{key}", ""), encoding="utf-8")
         (top / "new.py").write_text(gen.replace("{key}", ", key=lambda p: p.name"), encoding="utf-8")
         plain = subprocess.run([sys.executable, "-S", "-B", str(top / "old.py")], cwd=top).returncode
-        return plain == 0 and len(win_order((("old.py",),), top)) == 1 and win_order((("new.py",),), top) == []
+        return (plain == 0 or sys.platform == "win32") and len(   # on Windows the plain sort already ignores case
+               win_order((("old.py",),), top)) == 1 and win_order((("new.py",),), top) == []
 
 
 def text() -> list:
