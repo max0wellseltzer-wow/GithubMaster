@@ -66,5 +66,5 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("gate.still installed")
