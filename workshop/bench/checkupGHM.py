@@ -378,7 +378,16 @@ def root() -> list:
 HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
 
 
-def hook_paths(settings: str, root: Path = GM) -> list:
+def tracked(root: Path) -> set | None:
+    """The files git tracks under root, or None where git cannot say (no git, not a repo)."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return set(out.stdout.split("\0")) - {""} if out.returncode == 0 else None
+
+
+def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list:
     """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
     ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
     UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
@@ -387,19 +396,25 @@ def hook_paths(settings: str, root: Path = GM) -> list:
     except ValueError as err:
         return [f".claude/settings.json does not parse: {err}"]
     commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
-    return [f"a hook runs {command!r}, but {name} is no file" for command in commands
-            for name in HOOK_PATH.findall(command) if not (root / name).is_file()]
+    # On disk is not enough: a hook file this clone has and git does not (a local apply's .git/info/exclude hides it)
+    # is missing in every other clone. 2026-12-12: CI's checkup found 8 such hooks after the local one passed.
+    return [f"a hook runs {command!r}, but {name} is no file" if not (root / name).is_file() else
+            f"a hook runs {command!r}, but {name} is not in git (other clones lack it: git add -f it)"
+            for command in commands for name in HOOK_PATH.findall(command)
+            if not (root / name).is_file() or (known is not None and name not in known)]
 
 
 def hooks() -> list:
     path = GM / ".claude" / "settings.json"
-    return hook_paths(path.read_text(encoding="utf-8")) if path.is_file() else []
+    return hook_paths(path.read_text(encoding="utf-8"), GM, tracked(GM)) if path.is_file() else []
 
 
 def hooks_selftest() -> bool:
     good = '{"hooks": {"Stop": [{"hooks": [{"command": "python \\"$CLAUDE_PROJECT_DIR/README.md\\" x"}]}]}}'
     bad = good.replace('README.md\\" x', 'README.md x\\"')
-    return hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
+    untracked = hook_paths(good, GM, {"CONTRACT.md"})
+    return (hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
+            and len(untracked) == 1 and "not in git" in untracked[0] and hook_paths(good, GM, {"README.md"}) == [])
 
 
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')

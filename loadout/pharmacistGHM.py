@@ -146,6 +146,9 @@ def imports(repo: Path) -> tuple[dict, set]:
             tree = ast.parse(path.read_bytes())
         except (OSError, SyntaxError, ValueError, RecursionError):
             continue
+        if path.name == "install.py":   # a module a piece's installer writes ("focus.py") is the repo's own once installed
+            own |= {n.value[:-3] for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                    and re.fullmatch(r"[A-Za-z_]\w*\.py", n.value)}
         optional = set()      # imports under `try:` that catch ImportError: the code runs without them
         for node in ast.walk(tree):
             if isinstance(node, ast.Try) and any(h.type is None or any(isinstance(n, ast.Name) and n.id in OPTIONAL_CATCH
@@ -294,6 +297,11 @@ def selftest() -> int:
         (repo / "late.py").write_text("try:\n    import zz_undeclared_mod\nexcept ImportError:\n    pass\n")
         add()
         cases.append(("an import under try/except ImportError is optional, not undeclared", names() == []))
+        (repo / "late.py").write_text("import zz_written_mod\n")
+        (repo / "install.py").write_text("from pathlib import Path\nPath('hooks', 'zz_written_mod.py').write_text('')\n")
+        add()
+        cases.append(("a module an installer writes is the repo's own, not undeclared", names() == []))
+        (repo / "install.py").unlink()
         (repo / "late.py").write_text("import sys\nsys.path.insert(0, 'x')\nimport zz_undeclared_mod\n")
         add()
         cases.append(("a file that edits sys.path imports its neighbours, not undeclared packages", names() == []))
