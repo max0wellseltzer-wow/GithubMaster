@@ -3575,8 +3575,8 @@ def prove_only(wanted: list) -> int:
     return 0 if all(results[n][1] == "ok" for n in names) else 1
 
 
-def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+def build_parser() -> argparse.ArgumentParser:
+    """Every flag the bench takes, with its --help text."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
@@ -3638,36 +3638,160 @@ def main() -> int:
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
                     "throwaway worktree of it; prints a table, writes nothing")
+    return ap
+
+
+def keys_main(sheets: list) -> int:
+    """--keys: every key of each sheet must give one truth on the copy a session would leave."""
+    faults = []
+    for name in sheets:
+        path = Path(name).resolve()
+        if not path.is_file():
+            print(f"REFUSED: not a file: {path}")
+            return 2
+        loaded = sheet_of(path, path.read_text(encoding="utf-8"))
+        found = keys_check(G.parent, loaded)
+        faults += [f"{path.name}: {fault}" for fault in found]
+        print(f"{path.name} [{(loaded.get('base') or 'HEAD')[:8]}]: " + ("every key gives one truth" if not found else f"{len(found)} faults"))
+    print("\n".join(faults))
+    return 1 if faults else 0
+
+
+def refs_main(sheets: list) -> int:
+    """--refs: each build question's grade fails as committed and passes with its reference."""
+    faults = []
+    for name in sheets:
+        path = Path(name).resolve()
+        if not path.is_file():
+            print(f"REFUSED: not a file: {path}")
+            return 2
+        found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
+        faults += [f"{path.name}: {fault}" for fault in found]
+        print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
+    print("\n".join(faults))
+    return 1 if faults else 0
+
+
+def exam_main(a) -> int:
+    """--exam REPO: the memory exam, once per --arm, after its preflight checks."""
+    repo = Path(a.exam).resolve()
+    sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
+    if not sheet.is_file():
+        print(f"REFUSED: no question sheet at {sheet}", file=sys.stderr)
+        return 1
+    text = sheet.read_text(encoding="utf-8")
+    label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
+    known = preset_tool().presets()
+    unknown = [arm for arm in a.arm or [] if arm != "bare" and arm_unknown(arm, known)]
+    if unknown:
+        print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
+        return 1
+    loaded = sheet_of(sheet, text)
+    if a.keep:
+        held = keep(repo, loaded)
+        print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
+        return 1 if held else 0
+    keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
+    if from1 and not from1.is_dir():
+        print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
+        return 1
+
+    if a.arm and not a.no_preflight:       # ticket 36: a key with no truth makes every run of a turn WRONG; cheaper to refuse
+        broken = keys_check(repo, loaded)
+        if broken:
+            print("REFUSED: the sheet's keys are broken, so every run would be graded wrong on them (--no-preflight runs it "
+                  "anyway):\n" + "\n".join("  " + line for line in broken), file=sys.stderr)
+            return 2
+    if a.arm and not from1 and not a.no_preflight:
+        refused = arms_install(repo, a.arm)
+        if refused:
+            print("\n".join(["ARMS REFUSED: an arm's preset does not install on this repo, so no session was "
+                              "asked (or pass --no-preflight).", *refused]), file=sys.stderr)
+            return 2
+    worst = 0
+    for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
+        held = plan_held(a.plan_stop)
+        if held:
+            print(held)
+            return 3
+        code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""),
+                    arm=arm, gate_first=bool(arm) and not a.no_preflight, keep1=keep1, from1=from1)
+        if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
+            return 2
+        worst = max(worst, code)
+    return worst
+
+
+def selftests_main() -> int:
+    """--selftests: every piece's --selftest, one line each, the verdict last."""
+    tests = selftests()
+    print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
+                    for path, ok in tests))
+    # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
+    # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+    failed = [path for path, ok in tests if not ok]
+    print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
+          else f"SELFTESTS OK ({len(tests)})")
+    return 0 if not failed else 1
+
+
+def prove_all(a) -> int:
+    """No mode flag: prove every named stack, the selftests, hostile input and worktrees; write STACKS.md."""
+    results = {}
+    for name, order in STACKS.items():
+        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
+        results[name] = (order, verdict, at, m)
+        print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
+    tests = selftests()
+    runs, broke = hostile()
+    print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
+    asked, apart = worktree()
+    print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
+    old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
+    wrong = []
+    if a.stacks and "## Every pair" in old:
+        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
+    else:
+        names = pieces()
+        cells = grid(names)
+        pairs = ["## Every pair", ""] + render_grid(names, cells)
+        wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
+        write_map(names, cells)
+    text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
+            *render_stacks(results), "",
+            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
+            "a workspace with its config files gone, its graph broken and its git folder gone. "
+            + ("No hook crashed, refused without saying why, or began refusing because of the damage."
+               if not broke else f"{len(broke)} FINDINGS:"),
+            *["- " + line for line in broke],
+            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
+            f"Worktrees: every hook of a new project with the max stack, and of GithubMaster itself, was asked {asked} "
+            "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
+            "checkout's hooks, the worktree only as `cwd` in their input). "
+            + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
+               "main checkout's files." if not apart else f"{len(apart)} FINDINGS:"),
+            *["- " + line for line in apart], "", *pairs]
+    OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
+    for (first, then), want, got in wrong:
+        print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
+    failed = wrong or broke or apart or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
+    print(f"wrote {OUT}")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = build_parser()
     a = ap.parse_args()
     if a.meter:
         lines = meter(Path(a.meter))
         print("\n".join(lines))
         return 1 if lines[0].startswith("REFUSED") else 0
     if a.keys:
-        faults = []
-        for name in a.keys:
-            path = Path(name).resolve()
-            if not path.is_file():
-                print(f"REFUSED: not a file: {path}")
-                return 2
-            loaded = sheet_of(path, path.read_text(encoding="utf-8"))
-            found = keys_check(G.parent, loaded)
-            faults += [f"{path.name}: {fault}" for fault in found]
-            print(f"{path.name} [{(loaded.get('base') or 'HEAD')[:8]}]: " + ("every key gives one truth" if not found else f"{len(found)} faults"))
-        print("\n".join(faults))
-        return 1 if faults else 0
+        return keys_main(a.keys)
     if a.refs:
-        faults = []
-        for name in a.refs:
-            path = Path(name).resolve()
-            if not path.is_file():
-                print(f"REFUSED: not a file: {path}")
-                return 2
-            found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
-            faults += [f"{path.name}: {fault}" for fault in found]
-            print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
-        print("\n".join(faults))
-        return 1 if faults else 0
+        return refs_main(a.refs)
     if a.startgate is not None:
         lines, faults = startgate(a.startgate or None)
         print("\n".join(lines + faults))
@@ -3713,52 +3837,7 @@ def main() -> int:
         print("\n".join(startload(Path(a.startload).resolve(), a.model)))
         return 0
     if a.exam:
-        repo = Path(a.exam).resolve()
-        sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
-        if not sheet.is_file():
-            print(f"REFUSED: no question sheet at {sheet}", file=sys.stderr)
-            return 1
-        text = sheet.read_text(encoding="utf-8")
-        label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
-        known = preset_tool().presets()
-        unknown = [arm for arm in a.arm or [] if arm != "bare" and arm_unknown(arm, known)]
-        if unknown:
-            print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
-            return 1
-        loaded = sheet_of(sheet, text)
-        if a.keep:
-            held = keep(repo, loaded)
-            print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
-            return 1 if held else 0
-        keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
-        if from1 and not from1.is_dir():
-            print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
-            return 1
-
-        if a.arm and not a.no_preflight:       # ticket 36: a key with no truth makes every run of a turn WRONG; cheaper to refuse
-            broken = keys_check(repo, loaded)
-            if broken:
-                print("REFUSED: the sheet's keys are broken, so every run would be graded wrong on them (--no-preflight runs it "
-                      "anyway):\n" + "\n".join("  " + line for line in broken), file=sys.stderr)
-                return 2
-        if a.arm and not from1 and not a.no_preflight:
-            refused = arms_install(repo, a.arm)
-            if refused:
-                print("\n".join(["ARMS REFUSED: an arm's preset does not install on this repo, so no session was "
-                                  "asked (or pass --no-preflight).", *refused]), file=sys.stderr)
-                return 2
-        worst = 0
-        for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
-            held = plan_held(a.plan_stop)
-            if held:
-                print(held)
-                return 3
-            code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""),
-                        arm=arm, gate_first=bool(arm) and not a.no_preflight, keep1=keep1, from1=from1)
-            if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
-                return 2
-            worst = max(worst, code)
-        return worst
+        return exam_main(a)
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:
@@ -3782,15 +3861,7 @@ def main() -> int:
     if a.selftests and a.crlf:
         return crlf_selftests()
     if a.selftests:
-        tests = selftests()
-        print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
-                        for path, ok in tests))
-        # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
-        # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
-        failed = [path for path, ok in tests if not ok]
-        print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
-              else f"SELFTESTS OK ({len(tests)})")
-        return 0 if not failed else 1
+        return selftests_main()
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:
@@ -3802,47 +3873,7 @@ def main() -> int:
         return 0 if verdict == "ok" else 1
     if a.only:
         return prove_only(a.only)
-    results = {}
-    for name, order in STACKS.items():
-        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
-        results[name] = (order, verdict, at, m)
-        print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
-    tests = selftests()
-    runs, broke = hostile()
-    print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
-    asked, apart = worktree()
-    print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
-    old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
-    wrong = []
-    if a.stacks and "## Every pair" in old:
-        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
-    else:
-        names = pieces()
-        cells = grid(names)
-        pairs = ["## Every pair", ""] + render_grid(names, cells)
-        wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
-        write_map(names, cells)
-    text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
-            *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
-            f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
-            "a workspace with its config files gone, its graph broken and its git folder gone. "
-            + ("No hook crashed, refused without saying why, or began refusing because of the damage."
-               if not broke else f"{len(broke)} FINDINGS:"),
-            *["- " + line for line in broke],
-            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
-            f"Worktrees: every hook of a new project with the max stack, and of GithubMaster itself, was asked {asked} "
-            "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
-            "checkout's hooks, the worktree only as `cwd` in their input). "
-            + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
-               "main checkout's files." if not apart else f"{len(apart)} FINDINGS:"),
-            *["- " + line for line in apart], "", *pairs]
-    OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
-    for (first, then), want, got in wrong:
-        print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
-    failed = wrong or broke or apart or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
-    print(f"wrote {OUT}")
-    return 1 if failed else 0
+    return prove_all(a)
 
 
 if __name__ == "__main__":
