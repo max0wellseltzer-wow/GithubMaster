@@ -41,7 +41,9 @@ def sources(top: Path) -> list[Path]:
     if given:
         return [Path(p) for p in given.split(os.pathsep) if p]
     home = Path.home() / ".claude"
-    return [home / "mods-data" / "limit_log.jsonl", home / "plan-readings.jsonl", top / "workshop" / "bench" / "usage.txt"]
+    bench = top / "workshop" / "bench"          # usage.d/: the bench's log, one file per row (rowsGHM); the newest 400
+    return [home / "mods-data" / "limit_log.jsonl", home / "plan-readings.jsonl", bench / "usage.txt",
+            *sorted(bench.glob("usage.d/*.txt"))[-400:]]
 
 
 def shares(row) -> dict:

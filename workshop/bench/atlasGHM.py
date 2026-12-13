@@ -39,6 +39,8 @@ import statistics
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -103,7 +105,7 @@ def presets(repo: Path) -> list[dict]:
 
 def usage(repo: Path) -> list[dict]:
     rows = []
-    for line in read_text(repo / "workshop/bench/usage.txt").splitlines():
+    for line in rowsGHM.lines(repo / "workshop/bench/usage.txt", "replace"):
         try:
             rows.append(json.loads(line))
         except ValueError:

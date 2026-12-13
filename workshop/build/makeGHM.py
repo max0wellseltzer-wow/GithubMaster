@@ -92,7 +92,7 @@ STEPS = {
      and the piece refuses without it.
   2. python -B <piece folder>/install.py --selftest              must print OK and exit 0
   3. python -B workshop/bench/checkupGHM.py                        29 checks, ~2 s, must print no fault
-  4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring
+  4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring (not committed)
   5. python -B workshop/bench/benchGHM.py --stack <piece> <a piece it will sit beside>     proves the pair
      If install.py needs arguments, add them to ARGS in workshop/bench/benchGHM.py.
   6. Put it in a stack (makeGHM.py steps stack) or a preset (makeGHM.py steps preset) so someone can get it.
@@ -101,7 +101,7 @@ STEPS = {
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
      One piece a line, a name then its arguments. `stack <other>` pulls in another stack's pieces first.
      Names: python -B loadout/applyGHM.py   or   workshop/maps/PIECES.md
-  2. python -B workshop/bench/benchGHM.py --stacks --only <name>   proves just your stack, swaps only its row in STACKS.md
+  2. python -B workshop/bench/benchGHM.py --stacks --only <name>   proves just your stack, swaps only its row in STACKS.md (not committed)
      (checkup's `proof` check needs your **stack <name>** row there; the bench writes it, never by hand)
   3. python -B workshop/bench/checkupGHM.py                        no fault
   4. Add one row to the Stack table in README.md ("| `<name>` | <pick it when> |").

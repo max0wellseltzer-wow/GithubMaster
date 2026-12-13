@@ -26,6 +26,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 EXAMS = HERE / "exams.txt"
@@ -37,7 +39,7 @@ def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int
     """Finished runs per arm: exams.txt lines after `since` that name the sheet's file and end `| arm <arm>`."""
     name, have = Path(sheet).name, {a: 0 for a in arms}
     try:
-        lines = exams.read_text(encoding="utf-8").splitlines()
+        lines = rowsGHM.lines(exams)
     except OSError:
         return have
     for line in lines:
@@ -72,7 +74,7 @@ def series_runs(usage: Path, sheet: str, arms: list[str], since: str) -> list[li
     rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm."""
     name, runs, prev = Path(sheet).name, [], None
     try:
-        lines = usage.read_text(encoding="utf-8").splitlines()
+        lines = rowsGHM.lines(usage)
     except OSError:
         return []
     for line in lines:

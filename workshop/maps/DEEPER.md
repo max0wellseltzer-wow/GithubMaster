@@ -120,10 +120,10 @@ session's edit to any file git tracks in the main folder, and answers with the c
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
-                                                   # repo's memory; its own code grades them; a line in exams.txt
+                                                   # repo's memory; its own code grades them; a row file in exams.d/
     python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
                                                    # the usage harness: the same questions with no preset and with
-                                                   # each preset, hooks on; every measure per question in usage.txt
+                                                   # each preset, hooks on; every measure per question in usage.d/
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
     python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
@@ -134,5 +134,5 @@ session's edit to any file git tracks in the main folder, and answers with the c
                                                    # kept out of the context and refused. No session, no tokens
     python workshop/bench/benchGHM.py --meter <repo>   # each hook a real workspace has, timed on its own; prints only
 
-Results: `workshop/bench/STACKS.md` and `INCIDENTS.md`, generated, never edited. A new mistake is one new
+Results: `workshop/bench/STACKS.md` (not committed: the measures are the machine's that ran it) and `INCIDENTS.md`, generated, never edited. A new mistake is one new
 line in `workshop/bench/incidents.txt`; it stays OPEN there until a guard answers it the way Max wants.

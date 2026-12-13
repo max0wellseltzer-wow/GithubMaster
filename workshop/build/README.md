@@ -79,7 +79,9 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 - A new kit group or family is Max's decision (eight he agreed to in wayfinder ticket 19: index, recall, route, budget, lab,
   ledger, sleep, lift). makeGHM refuses a new family unless `--new-family` is given, after his yes.
 - Generated pages are never edited by hand: `workshop/maps/PIECES.md`, `workshop/bench/STACKS.md`,
-  `usage.txt`, `changes.txt`, `exams.txt`.
+  `usage.d/`, `changes.txt`, `exams.d/`. PIECES.md, pieces.canvas and STACKS.md are not committed (they conflicted at
+  every merge): `benchGHM.py --map` writes the first two, the checkup does too. The logs are one file per row
+  (`workshop/bench/rowsGHM.py`), so branches that both add rows merge with no conflict.
 - A preset moves to `use/` only with a bench row that shows it pays; then a row in README.md's preset table.
 - Hooks are standard-library Python. A program a piece needs is not shipped; it gets a row in `loadout/README.md`.
 - Max's rulings on how to work: `loadout/practices/README.md`. Quote them; never reword them.

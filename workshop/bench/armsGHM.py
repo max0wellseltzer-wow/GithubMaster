@@ -23,6 +23,8 @@ import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 USAGE = Path(__file__).resolve().parent / "usage.txt"
 DIGEST_TOP = 15
@@ -69,7 +71,7 @@ def whole_sessions(rows: list[dict]) -> list[dict]:
 
 def load(path=USAGE):
     rows = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in rowsGHM.lines(Path(path)):
         try:
             r = json.loads(line)
         except ValueError:

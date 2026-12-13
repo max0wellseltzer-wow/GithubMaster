@@ -157,7 +157,8 @@ how sure, the risk of stopping now, which verdicts rest on pieces changed since,
 A piece is `loadout/<kind>/<thing>/<thing>.<variant>/` (a kit: `loadout/kits/<group>/<thing>/...`), installed with `python <piece>/install.py <repo>`.
 A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
-Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
+Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench (`benchGHM.py --map`;
+not committed, so parallel branches never conflict on it).
 What Max asked for, in his exact words, and which piece answers it: `workshop/maps/ASKED.md`. Search it in his words.
 
 | Kind | What it does |

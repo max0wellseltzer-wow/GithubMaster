@@ -12,3 +12,10 @@ scratch/
 
 # added by budget.fresh: the sessions already told, this clone's own
 .claude/fresh-start.said
+
+# generated maps: written by workshop/bench/benchGHM.py (--map: under a second; the checkup writes it first), never
+# committed. Committed, they conflicted at every merge of parallel branches (session cards 2026-11-27_zrRFsAQT,
+# 2026-11-27_remYmZy1). STACKS.md is the bench's own run (--stacks, 7 min), measured on the machine that ran it.
+workshop/maps/PIECES.md
+workshop/vaults/pieces/pieces.canvas
+workshop/bench/STACKS.md

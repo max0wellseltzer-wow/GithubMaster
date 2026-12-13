@@ -26,6 +26,7 @@ from __future__ import annotations
 import functools
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -60,6 +61,9 @@ def short(path: str) -> str:
 def piece_rows() -> dict[str, dict]:
     """PIECES.md's table, keyed by the piece's path under loadout/: what it is, what it refuses to go without."""
     rows = {}
+    if not PIECES_MD.is_file():         # generated, not committed: a fresh clone writes it first (under a second)
+        subprocess.run([sys.executable, "-B", str(GM / "workshop" / "bench" / "benchGHM.py"), "--map"], cwd=GM,
+                       capture_output=True, timeout=300)
     if PIECES_MD.is_file():
         for line in PIECES_MD.read_text(encoding="utf-8").splitlines():
             cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]

@@ -69,6 +69,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
@@ -98,13 +99,13 @@ def _dies_with_bench() -> None:
 # fires when the thread that started the child ends, not the process, and preexec_fn is unsafe with threads.
 CHILD = {"preexec_fn": _dies_with_bench} if sys.platform.startswith("linux") else {}
 
-EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
+EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited: exams.d/ (rowsGHM)
 # 2026-12-04: a commit in a throwaway repo must not ask the machine's signer or line-ending choices (a missing signer
 # crashed the exam copy); hooks are shut out by --no-verify on the commit, templates by `init --template=`.
 NOMACHINE = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
-USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
+USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
            ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
@@ -772,7 +773,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                          capture_output=True, **ALONE).returncode == 0))
     out.append(("bench tune (tuneGHM)", subprocess.run([sys.executable, "-B", str(here / "tuneGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
-    for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard")):
+    for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard"),
+                        ("rowsGHM", "bench logs, one file per row")):
         out.append((f"{label} ({tool})", subprocess.run([sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"],
                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("bench yield (yieldGHM)", subprocess.run([sys.executable, "-B", str(here / "yieldGHM.py"), "--selftest"],
@@ -1215,7 +1217,7 @@ def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> st
     The newest row with a reading decides, whichever process wrote it: rows are shared by every bench run at once."""
     usage = usage or USAGE
     newest = None
-    for line in usage.read_text(encoding="utf-8").splitlines()[-400:] if usage.is_file() else []:
+    for line in rowsGHM.lines(usage)[-400:]:
         try:
             row = json.loads(line)
         except ValueError:
@@ -1308,7 +1310,7 @@ def checks_selftest() -> bool:
         USAGE = Path(tmp) / "usage.txt"
         try:
             exam(repo, sheet, "none", record, ask=work, quiet=True, arm="bare")
-            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+            rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
     return (said == (7, 9) and grade_checks("CHECKS 3/9\nnoise\n") is None and grade_checks("CHECKS 10/9") is None
@@ -1786,8 +1788,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
                        **({"key_fail": failed} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
-                with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
-                    rows_file.write(json.dumps(row) + "\n")
+                rowsGHM.append(USAGE, json.dumps(row))
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
     proven = len(verdicts) - verdicts.count("NO KEY")
@@ -1803,7 +1804,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                    and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
         if waiting and record is not None:
             print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
-    if record is not None:
+    if record is not None and rowsGHM.folder(record).is_dir():
+        rowsGHM.append(record, line)
+    elif record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
         record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
@@ -2343,7 +2346,7 @@ def paired(one: str, other: str, rows: list[dict] | None = None, model: str = ""
     if one == other:
         return [f"{one} against itself is no comparison"]
     if rows is None:
-        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+        rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     groups: dict = {}
     for row in rows:
         if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
@@ -2425,7 +2428,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together,
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
-        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+        rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
@@ -2532,7 +2535,7 @@ def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
     plus 1 (a simulation of this bench's noise needed one more run than the formula at small n). Reads only."""
     import math
     from collections import defaultdict
-    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
+    rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE)
                                           if line.strip().startswith("{")]
     runs, open_run = defaultdict(list), {}
     for row in rows:
@@ -2753,9 +2756,8 @@ def startload(repo: Path, model: str, record: Path | None = USAGE, run=None) -> 
         lines.append(f"{part:28} {got['start_tokens']:>7,} tokens  ({got['start_tokens'] - full:+,})  "
                      f"{got['skills']} skills, {got['mcp_servers']} MCP, {got['tools']} tools, {got['plugins']} plugins")
         if record is not None:
-            with record.open("a", encoding="utf-8", newline="\n") as rows_file:
-                rows_file.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "model": model,
-                                            "q": "startload", "part": part, **got}) + "\n")
+            rowsGHM.append(record, json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(),
+                                               "model": model, "q": "startload", "part": part, **got}))
     return lines
 
 

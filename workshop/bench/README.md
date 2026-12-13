@@ -6,11 +6,12 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `verifyGHM.py` | the three proofs a change must pass (gate, checkup, surface), side by side. Run before finishing: must print `VERIFY OK`. |
 | `checkupGHM.py` | the checks on this repo (part of verify). Run before finishing: must print `0 faults`. |
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
-| `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` |
+| `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` (both generated here, never committed) |
 | `nextGHM.py` | says which bench run to buy next |
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |
 | `trimGHM.py` | trim loop: what a session carries at start |
 | `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts (splits the bench's preset runs per piece; names the next run that settles a tangle) |
 | `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
-Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
+Data: `usage.d/` and `exams.d/` (append-only logs, one file per row, so parallel branches never conflict; read and written
+through `rowsGHM.py`), `incidents.txt`, `changes.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.

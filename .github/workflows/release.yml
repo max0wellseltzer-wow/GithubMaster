@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python 3.12 python -B workshop/bench/benchGHM.py --map    # the piece map: generated, not committed
       - run: uv build --out-dir dist
       - uses: softprops/action-gh-release@v2
         with:

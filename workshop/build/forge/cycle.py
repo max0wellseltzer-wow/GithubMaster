@@ -159,7 +159,8 @@ def life(entry: dict, root: Path = GM, today: date | None = None, stacks_md: str
         piece = (entry.get("piece") or "").strip("/")
         if piece and any(lookGHM.users(piece)):
             reached.append("reachable")
-            text = stacks_md if stacks_md is not None else (root / "workshop" / "bench" / "STACKS.md").read_text(encoding="utf-8")
+            text = stacks_md if stacks_md is not None else ((root / "workshop" / "bench" / "STACKS.md").read_text(encoding="utf-8")
+                                                          if (root / "workshop" / "bench" / "STACKS.md").is_file() else "")
             if piece.rsplit("/", 1)[-1] in text:
                 reached.append("measured")
     age = ((today or date.today()) - date.fromisoformat(entry["date"])).days if entry.get("date") else 0

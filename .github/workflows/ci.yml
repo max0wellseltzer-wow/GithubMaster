@@ -121,6 +121,8 @@ jobs:
         run: |
           git config --global user.name "ci"
           git config --global user.email "ci@example.invalid"
+      - name: the piece map the package carries (generated, not committed)
+        run: uv run --no-project --python 3.12 python -B workshop/bench/benchGHM.py --map
       - name: build the package
         run: uv build --out-dir dist
       - name: install with install.sh (macOS, Linux)

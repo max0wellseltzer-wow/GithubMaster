@@ -30,6 +30,8 @@ GM = Path(__file__).resolve().parents[2]
 G = GM / "loadout"
 sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  a log keeps its name (usage.txt) and is a folder of rows (usage.d/)
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts
@@ -291,7 +293,9 @@ def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
 
 
 def map_() -> list:
-    """workshop/maps/PIECES.md lists exactly the pieces on disk: a new piece, and the bench was not run since."""
+    """workshop/maps/PIECES.md lists exactly the pieces on disk. The page is not committed (it conflicted at every
+    merge of parallel branches): the checkup writes it first (`build_map`), so this proves the generator still finds
+    every piece and lists nothing that is gone."""
     listed = set(re.findall(r"^\| `([^`]+)` \|", read("workshop/maps/PIECES.md"), re.M))
     have = {p.relative_to(G).as_posix() for p in PIECES if (p / "install.py").is_file() or p.parts[-3] == "starts"}
     return [f"{piece} is on disk and not in PIECES.md: run python workshop/bench/benchGHM.py --map" for piece in sorted(have - listed)] + \
@@ -299,7 +303,12 @@ def map_() -> list:
 
 
 def proof() -> list:
-    """workshop/bench/STACKS.md proves every stack file, and nothing in its stacks or selftests failed."""
+    """workshop/bench/STACKS.md proves every stack file, and nothing in its stacks or selftests failed. The page is not
+    committed: its measures are the machine's that ran it (milliseconds, programs installed there; 7 minutes), they
+    changed on every run and conflicted at every merge. Where `benchGHM.py --stacks` ran, its page is judged here;
+    where it did not (a fresh clone, CI), there is nothing to judge."""
+    if not (GM / "workshop/bench/STACKS.md").is_file():
+        return []
     page = read("workshop/bench/STACKS.md")
     proven = page.split("## Every pair")[0]
     out = [f"stack {name} has no row in STACKS.md: run the bench" for name in STACKS
@@ -476,6 +485,12 @@ def named(text: str) -> set:
     return {(word.removeprefix("C:/GithubMaster/"), word.startswith("C:/GithubMaster/")) for word in found}
 
 
+def ignored(word: str) -> bool:
+    """A page .gitignore keeps out of git: generated here when asked (STACKS.md by the bench), so naming it is right."""
+    return subprocess.run(["git", "-C", str(GM), "check-ignore", "-q", "--no-index", word], capture_output=True,
+                          stdin=subprocess.DEVNULL, timeout=120).returncode == 0
+
+
 def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
@@ -494,7 +509,8 @@ def paths() -> list:
             if word.startswith(".git/"):                  # in a worktree .git is a file: .git/hooks/ is in the common git folder
                 if (common / word.removeprefix(".git/")).exists():
                     continue
-            if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
+            if not any((base / word).exists() or rowsGHM.exists(base / word) for base in (GM, G, GM / "workshop", (GM / page).parent)) \
+                    and not ignored(word):
                 out.append(f"{page} names {word}, which is not there")
     return out
 
@@ -722,8 +738,16 @@ def faults(parallel: bool = True) -> list[str]:
         found.update(collect(child))
     return [line for check in CHECKS for line in found[check.__name__]]
 
+def build_map() -> None:
+    """Write PIECES.md and pieces.canvas from the pieces on disk (under a second), before any check reads them: they
+    are generated and not committed, so a fresh clone has none until this or `benchGHM.py --map` runs."""
+    subprocess.run([sys.executable, "-B", str(GM / "workshop/bench/benchGHM.py"), "--map"], cwd=GM, capture_output=True,
+                   timeout=300)
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    build_map()
     found = faults(parallel="--serial" not in sys.argv)
     print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()

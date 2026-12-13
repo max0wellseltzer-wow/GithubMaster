@@ -38,6 +38,8 @@ import math
 import random
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 sys.dont_write_bytecode = True
 
@@ -351,10 +353,10 @@ def selftest() -> int:
 def main(argv: list) -> int:
     if "--selftest" in argv:
         return selftest()
-    if not USAGE.is_file():
+    if not rowsGHM.exists(USAGE):
         print("no usage.txt: nothing to credit")
         return 0
-    rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     tool = load(GM / "loadout" / "presets" / "presetGHM.py", "preset_for_credit")
     presets = tool.presets()
     exact = None

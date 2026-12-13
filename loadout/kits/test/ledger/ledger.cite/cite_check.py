@@ -5,7 +5,7 @@ and run by the gate (config/checks.txt). Standard library only.
     python cite_check.py --suggest PAGE [--usage FILE ...]  each untagged number on PAGE that one row alone holds
 
 A tag follows its number: `0.356 {row <time> <arm> <field>}`, such as `{row 2026-11-24T07:26:37 race-denytools
-cost_list_usd}` after 0.356. The row is a bench usage row (default workshop/bench/usage.txt), named by its time
+cost_list_usd}` after 0.356. The row is a bench usage row (default workshop/bench/usage.d/, one file per row, or usage.txt), named by its time
 and arm; a resume row's phase is `arm#2`. The number is recomputed from the row at the precision it is written:
 0.356 stands for 0.35585, 48,654 only for 48654. A tag
 whose row is missing, named twice, or whose field is not a number is refused like a wrong number. Exit 1 names each.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 TAG = re.compile(r"\$?(\d[\d,]*(?:\.\d+)?)%?\s*\{row (\S+) (\S+) (\w+)\}")
 NUMBER = re.compile(r"(?<![\w.#{])\$?(\d[\d,]*(?:\.\d+)?)(?![\w.]*\})(?!\s*\{row )")
-DEFAULT = Path("workshop/bench/usage.txt")
+DEFAULT = (Path("workshop/bench/usage.txt"), Path("workshop/bench/usage.d"))   # usage.d: the log, one file per row
 
 
 def rows(files: list[Path]) -> dict[tuple, list[dict]]:
@@ -83,7 +83,7 @@ if __name__ == "__main__":
     ap.add_argument("--usage", action="append", type=Path)
     ap.add_argument("--suggest", type=Path, metavar="PAGE")
     a = ap.parse_args()
-    keyed = rows([p for p in a.usage or [DEFAULT] if p.is_file()])
+    keyed = rows([f for p in a.usage or DEFAULT for f in (sorted(p.glob("*.txt")) if p.is_dir() else [p]) if f.is_file()])
     if a.suggest:
         print("\n".join(suggest(a.suggest.read_text(encoding="utf-8"), keyed)) or "no number on that page is one row's alone")
         sys.exit(0)
