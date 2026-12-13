@@ -352,15 +352,6 @@
             "timeout": 1800
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/unsaved_push.py\" --stop",
-            "timeout": 1800
-          }
-        ]
       }
     ],
     "SessionStart": [
@@ -679,15 +670,6 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/unsaved_push.py\" --end",
             "timeout": 1800
           }
         ]
