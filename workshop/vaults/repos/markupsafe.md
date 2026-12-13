@@ -3,4 +3,4 @@ workshop/lab/hidden/markupsafe_strip_and_escape.py is the hidden test of the con
 from the contest's copy of markupsafe: PYTHONPATH=src python <GithubMaster>/workshop/lab/hidden/markupsafe_strip_and_escape.py
 
 ## pharmacist (run on GithubMaster): markupsafe is imported and no manifest declares it
-A fixture, not a dependency of GithubMaster. Decide (Max): mark workshop/lab/hidden/ aside for the pharmacist.
+Settled 2026-12-13: the pharmacist keeps hidden graders aside (hidden_test_*.py, hidden/), so this is no longer a finding.

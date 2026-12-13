@@ -1,10 +1,9 @@
 # GithubMaster: its own clinic findings left for Max, 2026-12-13
 Run: python -B loadout/<clinician>GHM.py . from the checkout. Fixed ones are in the session cards, not here.
 
-## pharmacist: imports no manifest declares
-Fixtures of other repos (see autotrade.md, markupsafe.md): autotrade3, tests, markupsafe; numpy in
-workshop/vaults/wayfinder/first-whole-preset/scratch/replay/lab.py (a scratch analysis). Real: pytest (conftest.py)
-has no requirements file. Decide: a dev requirements file, or fixture folders marked aside for the pharmacist.
+## pharmacist: RIGHT since 2026-12-13
+pytest is declared (pyproject [dependency-groups] dev). Exam graders that run in other repos' copies (hidden_test_*.py,
+hidden/) and scratch/ are kept aside, as fixtures/ and archive/ already were (Max: "most clean, accurate").
 
 ## optometrist: files a plain Read cannot see whole
 Tall: workshop/bench/usage.txt (9,300+ lines), apps/desktop/src-tauri/Cargo.lock, .claude/skills/skill-maestro/maestro.py,

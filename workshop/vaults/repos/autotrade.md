@@ -4,5 +4,5 @@ workshop/vaults/wayfinder/first-whole-preset/long-task/hidden_test_momentum.py i
 
 ## pharmacist (run on GithubMaster): imports no manifest declares
 autotrade3 and tests: they exist only in Autotrade's checkout, never in GithubMaster. Not a defect of Autotrade; a
-fixture GithubMaster carries. Decide (Max): mark the fixture folders aside for the pharmacist, or keep the finding.
+fixture GithubMaster carries. Settled 2026-12-13: the pharmacist keeps hidden graders aside (hidden_test_*.py, hidden/), so this is no longer a finding.
 When Autotrade is worked on again: the test runs from Autotrade's root (tests/conftest.py's make_bars must still exist).

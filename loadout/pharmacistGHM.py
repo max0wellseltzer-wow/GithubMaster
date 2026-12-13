@@ -18,7 +18,7 @@ requirements*.txt at the repo root (options, -r/-e lines, comments and URLs are 
 requirements files named dev/test/lint/doc count as declared but are never called `unused`. A repo with no manifest
 gets no findings. Files read: those `git ls-files '*.py'` lists (else every .py outside .venv, venv, node_modules,
 .git); a file that does not parse is skipped, and so is code kept aside (ASIDE: archive, vendor, fixtures,
-evals, examples). An import under `try:` that catches ImportError is optional by design, never `undeclared`; so is a
+evals, examples, scratch, hidden; and hidden_test_*.py, an exam grader that runs in another repo's copy). An import under `try:` that catches ImportError is optional by design, never `undeclared`; so is a
 module that is not installed and is imported by a file that puts a folder on sys.path (it imports its neighbours).
 
 Findings (each line reads `<point>  <what is wrong>  needle: <command>`):
@@ -56,7 +56,9 @@ COMMON = {"pyyaml": "yaml", "beautifulsoup4": "bs4", "pillow": "PIL", "scikit_le
 DEV_FILE = re.compile(r"dev|test|lint|doc", re.I)    # a requirements file with this in its name is dev
 SKIP_DIRS = {".venv", "venv", "node_modules", ".git"}
 OPTIONAL_CATCH = {"ImportError", "ModuleNotFoundError", "Exception", "BaseException"}
-ASIDE = {"archive", "archived", "vendor", "third_party", "fixtures", "evals", "examples"}   # code kept, not run: not examined
+ASIDE = {"archive", "archived", "vendor", "third_party", "fixtures", "evals", "examples",   # code kept, not run: not examined
+         "scratch", "hidden"}         # scratch: tried once, not maintained; hidden: graders run in another repo's copy
+HIDDEN = re.compile(r"hidden_test_.*\.py$")   # an exam's hidden grader beside its sheet: it runs in the copy, never here
 TOLD = "pharmacist-told.json"    # in the repository's shared git folder, so its worktrees share it
 REMIND = 24 * 3600
 
@@ -130,7 +132,7 @@ def tracked_py(repo: Path) -> list[Path]:
         files = [repo / p for p in out.split("\0") if p]
     else:
         files = [p for p in repo.rglob("*.py") if not SKIP_DIRS & set(p.relative_to(repo).parts)]
-    return [p for p in files if not ASIDE & set(p.relative_to(repo).parts[:-1])]
+    return [p for p in files if not ASIDE & set(p.relative_to(repo).parts[:-1]) and not HIDDEN.match(p.name)]
 
 
 def imports(repo: Path) -> tuple[dict, set]:
@@ -312,6 +314,12 @@ def selftest() -> int:
         git(repo, "mv", "late.py", "archive/late.py")
         cases[-1] = ("archived code is not examined", cases[-1][1] and names() == [])
         git(repo, "rm", "-qf", "archive/late.py")
+        for kept in ("scratch/late.py", "hidden/late.py", "exam/hidden_test_late.py"):     # a grader run in another repo's copy
+            (repo / kept).parent.mkdir(exist_ok=True)
+            (repo / kept).write_text("import zz_undeclared_mod\n")
+            git(repo, "add", kept)
+            cases.append((kept + " is kept aside, not examined", names() == []))
+            git(repo, "rm", "-qf", kept)
         (repo / "requirements.txt").write_text(f"{a}>=0\n{b}\n")
         add()
         cases.append(("an unused dependency is found", names() == ["unused"]))
