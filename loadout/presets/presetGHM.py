@@ -116,12 +116,13 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     if missing:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
-    for folder, options in found:
-        # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options],
-                          env=settings_merge.unsigned()).returncode:
-            raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
-        said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    import warmrun      # each in a child forked from one warm interpreter: ~60 ms less a piece (warmrun.py)
+    with warmrun.Runner(settings_merge.unsigned()) as run:
+        for folder, options in found:
+            # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
+            if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
+                raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
+            said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
     import readyGHM as ready
     ready.apply.settings_merge.start_hook(repo, ready.G / "readyGHM.py")

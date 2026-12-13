@@ -322,8 +322,10 @@ def keep(wait: int = WAIT) -> str:
         return told(why, first, wait)
     started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
     end = time.time() + (0 if all(slow(kid, wait) for kid, b in started if b) else wait)   # every repo rebuilds at once: the session waits WAIT once, not once a repo
+    nap = 0.02                          # 20 ms, doubling to 0.5 s: a small graph is there in a tenth of a second
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
-        time.sleep(0.5)
+        time.sleep(nap)
+        nap = min(nap * 2, 0.5)
     news = []
     for kid, begun in started:
         turn(kid)
@@ -380,8 +382,10 @@ def told(why: str, first: bool, wait: int) -> str:
     except (OSError, ValueError):
         pass
     end = time.time() + (0 if first else wait)
+    nap = 0.02                          # 20 ms, doubling to 0.5 s: a small graph is there in a tenth of a second
     while LOCK.is_file() and time.time() < end:
-        time.sleep(0.5)
+        time.sleep(nap)
+        nap = min(nap * 2, 0.5)
     if LOCK.is_file() and first:
         return "This worktree's code graph is being built in the background; until it is there, the map is the main checkout's."
     if LOCK.is_file():

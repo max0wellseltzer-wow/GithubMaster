@@ -615,14 +615,16 @@ def unmade_repo(script: Path, usage: bool = True) -> list:
     """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
     is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
     usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
-    import subprocess
     import tempfile
+    if str(LOADOUT) not in sys.path:
+        sys.path.insert(0, str(LOADOUT))
+    import warmrun
 
     bad = []
     for args in ([], ["--help"], ["no/such"])[0 if usage else 1:]:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
-            done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
-                                  encoding="utf-8", errors="replace")
+            # warm (warmrun.py): the bench runs this for every piece, twice, ~60 ms of interpreter start each
+            done = warmrun.shared().run([sys.executable, "-B", str(script), *args], cwd=empty, capture=True)
             left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
             bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
             bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
