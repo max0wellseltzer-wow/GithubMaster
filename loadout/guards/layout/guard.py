@@ -134,6 +134,9 @@ REFUSE_SHELL = (
     ("second segment", "git status && touch NOTES.md", "NOTES.md"),
     ("newline separated", "git status" + NL + "touch NOTES.md", "NOTES.md"),
     ("traversal out of scratch", "echo hi > scratch/../NOTES.md", "NOTES.md"),
+    ("redirect to a new top-level file", "cmd > newtoplevel.txt", "newtoplevel.txt"),
+    ("both streams to a new file", "cmd &> newtoplevel.txt", "newtoplevel.txt"),
+    ("dup-looking redirect to a named file", "cmd >& newtoplevel.txt", "newtoplevel.txt"),
 )
 ALLOW_SHELL = (
     ("ordinary work", "git status --porcelain"),
@@ -144,6 +147,20 @@ ALLOW_SHELL = (
     ("a heredoc body naming makers",
      "git commit -F - <<'MSG'" + NL + "fix: mkdir junk, touch X" + NL + "MSG"),
     ("sed on a file", "sed -i 's|a|b|' README.md"),
+    ("stderr to stdout", "cmd 2>&1"),
+    ("stdout to stderr", "cmd >&2"),
+    ("numbered dup", "cmd 1>&2"),
+    ("closed descriptor", "cmd 2>&-"),
+    ("stderr dropped", "cmd 2>/dev/null"),
+    ("dup in a pipeline", "python tools/check.py 2>&1 | tail -5"),
+)
+# redirect_targets read straight: the files a command's words write, never a descriptor dup.
+REDIRECT_WORDS = (
+    ("2>&- closes a descriptor", ["cmd", "2>&-"], []),
+    (">& then a name is a file", ["cmd", ">&", "new.txt"], ["new.txt"]),
+    (">&name is a file", ["cmd", ">&new.txt"], ["new.txt"]),
+    ("2>&1 is no file", ["cmd", "2>&1"], []),
+    ("&> is a file", ["cmd", "&>", "new.txt"], ["new.txt"]),
 )
 OPAQUE_SHELL = (("patch", "patch -p1 < x.patch"), ("git apply", "git apply x.patch"))
 # A relative path lands under the folder the shell is in, and a `cd` in the command moves it. Judged from the
@@ -185,6 +202,9 @@ def self_check() -> list:
         landed = [target_relative(target) for target in shell_targets(command)]
         if expected not in landed:
             problems.append("shell no longer catches " + label)
+    for label, words, expected in REDIRECT_WORDS:
+        if redirect_targets(words) != expected:
+            problems.append("redirect_targets wrong on " + label + ": " + str(redirect_targets(words)))
     for label, command in ALLOW_SHELL:
         caught = [relative for relative in
                   (target_relative(target) for target in shell_targets(command))
@@ -365,18 +385,31 @@ def tokens(segment: str) -> list:
         return segment.split()
 
 
+REDIRECT = re.compile(r"^(?:\d*|&)>>?\|?")      # n> n>> >| &> &>> ; a dup's `&N` is what follows
+
+
 def redirect_targets(words: list) -> list:
-    """Targets of > >> >| . Only an operator token counts, never a quoted sentence."""
+    """Targets of > >> >| &> . Only an operator token counts, never a quoted sentence.
+
+    `2>&1`, `>&2`, `1>&2` and `2>&-` copy or close a file descriptor; they make no file, so
+    they are skipped (`&1` once came back as a path). `>& name` with a word that is not a
+    number does write a file, as bash reads it."""
     found = []
     for index, word in enumerate(words):
-        if word in (">", ">>", ">|"):
-            if index + 1 < len(words):
-                found.append(words[index + 1])
-        elif re.fullmatch(r"[\d&]?>>?\|?", word) and index + 1 < len(words):      # 2>  &>  &>>
-            found.append(words[index + 1])
-        elif re.match(r"^[\d&]?>>?\|?[^>|]", word):
-            found.append(re.sub(r"^[\d&]?>>?\|?", "", word))
-    return [target for target in found if target not in NOWHERE and not re.fullmatch(r"&\d+-?", target)]   # 2>&1 is no file
+        operator = REDIRECT.match(word)
+        if not operator:
+            continue
+        rest = word[operator.end():]
+        duplicate = rest.startswith("&") and not word.startswith("&")
+        rest = rest[1:] if duplicate else rest
+        if not rest:
+            if index + 1 >= len(words):
+                continue
+            rest = words[index + 1]
+        if duplicate and re.fullmatch(r"\d*-?", rest):
+            continue
+        found.append(rest)
+    return [target for target in found if target not in NOWHERE]
 
 
 def place(target: str, base):
