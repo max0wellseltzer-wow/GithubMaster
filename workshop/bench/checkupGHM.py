@@ -368,12 +368,12 @@ def windows() -> list:
 
 
 def root() -> list:
-    """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
+    """Nothing lies at the root that git neither tracks nor ignores. A __pycache__ folder is not looked for: .gitignore
+    keeps it out of git, and no_cache() holds every hook to -B. Until 2026-12-13 one was a fault here, so a session
+    that ran any tool without -B (an audit, a test) turned the checkup red with nothing wrong in the repo."""
     status = git(*ASKED[1])
-    out = [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
-           if line.startswith("??") and "/" not in line[3:].rstrip("/")]
-    own = (G, GM / "workshop" / "bench", GM / "workshop" / "vaults")      # not workshop/vendor: clones are not our code
-    return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
+    return [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
+            if line.startswith("??") and "/" not in line[3:].rstrip("/")]
 
 
 HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
