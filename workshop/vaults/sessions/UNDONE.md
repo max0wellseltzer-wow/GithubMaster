@@ -164,10 +164,9 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - Ask-first rule: do not fix renameGHM --do or plugins_keep.py without Max, both can rewrite .claude/settings.json. ([2GitHubMaster plugin potential optimization (fork 2)](cards/2026-11-17_EffdjL9P.md), 2026-11-17)
 - Save the settings.json hooks block himself (sessions cannot edit .claude/settings.json). The pasted hooks list sat oddly beside "Stop"; unclear if fixed. ([btw: Be honest, how risky are the following commits' and change...](cards/2026-11-16_zphXUTzm.md), 2026-11-16)
 
-## A session could do it (194)
+## A session could do it (193)
 
 - Finish the tournament: `python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt` (one series at a time, resumes after a restart), then the PROOF.md verdict and git mv to done/. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
-- Why preset arms fail hard-cloud's repo.selftests (frugal, noether, darkframe, telephoto) while bare passed: not the install (refuted); read a failing run's transcript. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Commit and push the 22 staged files after that. ([GitHub Master maximum usage preset](cards/2026-12-05_TfzWn69i.md), 2026-12-05)
 - Read the other 11 bench runs (soup-brace running) to see if lean-long 0/1 was noise or caused by compressed steps. ([GitHub Master maximum usage preset](cards/2026-12-05_TfzWn69i.md), 2026-12-05)
 - The 33x usefulness request is vague; ask what 'multiply' means before building. ([GitHub master capabilities](cards/2026-12-05_FTWZQEZV.md), 2026-12-05)

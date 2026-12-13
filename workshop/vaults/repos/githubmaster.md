@@ -13,7 +13,4 @@ Wide: workshop/bench/STACKS.md (a 12,951-char line), workshop/maps/FACTORS.md, w
 Minified: wayfinder scratch/replay/compactions.json (58 KB, one line). Needle: Read denies in .claude/settings.json,
 which sessions cannot edit.
 
-## names freeze: lines only Max adds to config/renames.txt
-loadout/presets/experiments/drafts/spark-long.json -> loadout/presets/use/spark-long.json (promote the default preset).
-
 ## cloud-environment/: copies still name sure-quality (v003); the live setup reads .claude/preset.txt through cloudGHM.
