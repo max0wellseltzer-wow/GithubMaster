@@ -73,7 +73,7 @@ How: per piece, its own `--selftest`; `mutantsGHM.py <piece>` (bugs the selftest
 ### 2. The whole surface, used for real
 - `ghm plan/apply/track/doctor/clinic/chain run morning/api plan/uninstall` on a throwaway: all work. Clinic
   found `save_ladder.py` (breath.ladder, under EVERY stack) at 272 ms per Bash call, 390 ms per prompt.
-- `ghm api` all 8 names answer JSON (`api plan` with no args prints argparse text before its JSON error).
+- `ghm api` all 8 names answer JSON (`api plan` with no args: only its JSON error, no argparse text; FIXED 2026-12-13, surface case 32-api-plan-bare).
 - `ghm compile`, `console`, `brief`, `run lab --list`, `run flow check` (6 workflows, 0 errors): work.
   `ghm spell` needs `--meaning`, which `ghm help` does not say.
 - Lab: every stack applied to a fresh `ghm new project` -> 24 of 25 hold (`deck` refuses: no deck program).
@@ -166,5 +166,4 @@ commits are ask-gated, so a headless session cannot write its handoff (a deadloc
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
-- `ghm api plan` usage text before JSON.
 - apps/vscode has no code; apps/desktop has no tests.

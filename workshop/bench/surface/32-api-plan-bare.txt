@@ -1,0 +1,3 @@
+# command: ghm api plan
+{"error": "ghm api plan: the following arguments are required: repo, stack (usage: ghm api plan REPO STACK [--with PIECE] [--without PIECE])"}
+[exit 1]
