@@ -176,7 +176,8 @@ const [inventory, surveyed] = await parallel([
 Your one job: list the lace that already exists, so nothing is built twice.
 Read loadout/stacks/toolbox.txt, top5.txt, orbit.txt, quality.txt, safe.txt, rhythm.txt and the pieces they name
 (their first doc lines only); \`python -B workshop/build/flowGHM.py list\`; and, if the folder ../brain exists,
-\`python3 ../brain/fractal-memory/fz.py\` with no arguments (its brace scaffolds). For each piece: the layer it fills,
+the brace scaffolds in ../brain/fractal-memory/braces/*.brace (first lines only; \`python3 ../brain/fractal-memory/fz.py brace "TASK"\`
+picks one; fz.py with no arguments prints only its usage). For each piece: the layer it fills,
 its name, one line on what it does, its path. Layers:
 ${LAYER_TEXT}`,
     { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low', model: 'sonnet' }),

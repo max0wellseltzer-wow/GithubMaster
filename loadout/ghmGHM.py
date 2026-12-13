@@ -255,7 +255,10 @@ def api(name: str, args: list) -> object:
         return [{"name": key, "what": ready.PROGRAMS[key][1], "there": ready.there(key),
                  "command": shlex.join(ready.command(key)) or None, "needed_by": users} for key, users in wanted.items()]
     if name == "plan":
-        parsed = argparse.ArgumentParser(prog="ghm api plan")
+        class Quiet(argparse.ArgumentParser):          # JSON only: argparse's own usage text went to stderr before it
+            def error(self, message):
+                raise SystemExit(f"ghm api plan: {message} (usage: ghm api plan REPO STACK [--with PIECE] [--without PIECE])")
+        parsed = Quiet(prog="ghm api plan", add_help=False)
         parsed.add_argument("repo", type=Path)
         parsed.add_argument("stack")
         parsed.add_argument("--with", dest="extra", action="append", default=[])
