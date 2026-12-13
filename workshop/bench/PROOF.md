@@ -20,15 +20,14 @@ graph_map 6.2 s, doctorGHM 2.9 s; start text from fractal 2.0 KB, readyGHM 1.9 K
 The soup: 150 genes priced (within-cell ridge on log cost and RIGHT, 40-draw cluster bootstrap), 6 islands bred from
 229 seeds, predictions anchored on the nearest benched arm (at most 3 genes away). Champion: deny.base + plugins.lean +
 effortLevel low (presets/experiments/soup/soup-champion.json). The contest that counts, headroom-exam on haiku, run
-today (a restart cut it at 4 and 3 runs): soup-champion 3/4 RIGHT, median $0.110 a run, $0.162 a RIGHT; bare 3/3,
-$0.204, $0.216; on file x-apex 8/8, $0.084, $0.087 and lean-long 16/18, $0.145, $0.167. So: cheaper than bare per run,
+today over 3 rounds: soup-champion 5/6 RIGHT, median $0.118 a run, $0.153 a RIGHT; bare 5/5,
+$0.222, $0.223 (all bare on file: 14/20, $0.386 a RIGHT); on file x-apex 8/8, $0.084, $0.087 and lean-long 16/18, $0.145, $0.167. So: cheaper than bare per run,
 level with lean-long, NOT better than x-apex: the additive model under-prices x-apex as a whole (its workflow is not a
 gene). Fixed the same day: workflow lines are genes now (`wf:<line>`, numbers off; 264 genes instead of 150), and
 x-apex is always in the contest field. Rerun: x-apex is priced 0.54x bare's cost and +7.2 RIGHT points, still behind the
 bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 300000 + shutdown.stub, predicted 0.32x
 bare. It is NOT written over soup-champion.json, so the benched champion keeps its rows; `soup --write` writes it.
-Open: one more round each (`benchGHM.py --exam . --questions <headroom-exam.toml> --model haiku --arm soup-champion
---arm bare`); the new winner benched against x-apex.
+Open: the new winner benched against x-apex.
 
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
