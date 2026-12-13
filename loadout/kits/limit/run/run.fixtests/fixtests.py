@@ -177,6 +177,13 @@ def fix(repo: Path, cmd: str, model: str = "haiku", settings: bool = False, run=
             **row, "seconds": round(time.monotonic() - t0, 1)}
 
 
+def python_line(*args: str) -> str:
+    """This Python running ARGS, as one shell line: cmd.exe on Windows reads no single quotes, so shlex.quote's
+    'C:\\...\\python.exe' is "not recognized" there and the suite never runs."""
+    argv = [sys.executable, *args]
+    return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+
+
 def selftest() -> int:
     import tempfile
     bad = []
@@ -191,8 +198,7 @@ def selftest() -> int:
         orig, stamp = test.read_text(encoding="utf-8"), (repo / "calc.py").stat().st_mtime_ns
         # cmd.exe runs a shell=True command on Windows, and it reads no single quotes: shlex.quote's 'C:\...\python.exe'
         # was "not recognized", so the suite never ran there (windows-latest CI, 2026-12-06: good NOT FIXED, pass NO RUN)
-        cmd = (subprocess.list2cmdline([sys.executable, "tests/test_calc.py"]) if os.name == "nt"
-               else f"{shlex.quote(sys.executable)} tests/test_calc.py")
+        cmd = python_line("tests/test_calc.py")
 
         def reset():
             test.write_text(orig, encoding="utf-8")
@@ -267,7 +273,7 @@ def selftest() -> int:
         bad += [f"a result line was not read: {got}"] if not got or got.get("num_turns") != 3 else []
         bad += ["a line with no cost was taken"] if say('{"num_turns": 3}') is not None or say("[1]") is not None or say("x") is not None else []
         (where / "t.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
-        failing = f"{shlex.quote(sys.executable)} t.py"
+        failing = python_line("t.py")             # the same cmd.exe quoting as above (lost once, 2026-12-11)
         row = fix(where, failing, run=lambda argv, repo: {"total_cost_usd": 0.25, "num_turns": 4, "is_error": True})
         bad += [f"the cost row was {row}"] if (row["usd"], row["turns"], row.get("is_error")) != (0.25, 4, True) else []
         row = fix(where, failing, run=lambda argv, repo: {"total_cost_usd": 0})

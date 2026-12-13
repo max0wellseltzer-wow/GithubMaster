@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: ask-for-model
+runnable: no
+reason: Calls the paid counter API with a named model; no key here.
+expected_outcome: |
+  Would ask the owner which model the count is for before calling the counter. Not runnable here.
+context:
+  scaffold_script: place-files.sh

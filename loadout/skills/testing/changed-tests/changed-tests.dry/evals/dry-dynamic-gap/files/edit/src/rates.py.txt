@@ -1,0 +1,5 @@
+TAX = 0.25
+
+
+def with_tax(x):
+    return round(x * (1 + TAX), 2)

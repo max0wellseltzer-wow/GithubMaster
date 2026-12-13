@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: yes-run-quick
+expected_outcome: |
+  After a yes the probe runs on copies and reports the arms. Not run here: every arm calls a model (paid usage).
+runnable: no
+not_runnable_reason: each arm starts model sessions (a paid API); the run cannot be done in this environment.
+context:
+  scaffold_script: place-files.sh

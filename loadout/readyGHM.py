@@ -82,6 +82,10 @@ MANAGERS = (("apt-get", ["install", "-y"]), ("dnf", ["install", "-y"]), ("pacman
             ("zypper", ["install", "-y"]), ("apk", ["add"]))     # `pkg <name>`: whichever of these Linux has
 ME = f'python "{(G / "readyGHM.py").as_posix()}"'
 WIDTH = 78
+# Apps a person opens on a desktop. Their pieces work without them (obsidian.inbox reads the notes as files), and a
+# cloud container has no desktop to install one on, so a cloud start that was told "obsidian not ready, tell the
+# owner first" spent a turn on a fix nobody could make (every cloud session, 2026-12-12). `--check` still lists them.
+DESKTOP = {"obsidian"}
 
 
 def there(name: str) -> bool:
@@ -232,6 +236,8 @@ def start(repo: Path) -> str:
     and the order for the session."""
     back = apply.settings_merge.piece(G / "presets/presetGHM.py").restore(repo)
     gaps = missing(workspace(repo))
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        gaps = {name: users for name, users in gaps.items() if name not in DESKTOP}
     if not gaps:
         return json.dumps({"systemMessage": back}) if back else ""
     stopped = ", ".join(dict.fromkeys(user for users in gaps.values() for user in users))
@@ -292,6 +298,15 @@ def selftest() -> int:
             cases.append(("the hook shows the owner a banner and tells the session to say so",
                           "rtk-ai" in said.get("systemMessage", "")
                           and "Tell" in said.get("hookSpecificOutput", {}).get("additionalContext", "")))
+            there = lambda name: name != "obsidian"      # noqa: E731
+            (repo / "config" / "stack.txt").write_text("frugal\n", encoding="utf-8")
+            held = os.environ.get("CLAUDE_CODE_REMOTE")
+            os.environ["CLAUDE_CODE_REMOTE"] = "true"
+            cloud = start(repo)
+            os.environ["CLAUDE_CODE_REMOTE"] = "false"
+            desk = start(repo)
+            os.environ.pop("CLAUDE_CODE_REMOTE") if held is None else os.environ.update(CLAUDE_CODE_REMOTE=held)
+            cases.append(("a desktop app is not asked for in the cloud, but is on a PC", cloud == "" and "obsidian" in desk))
             there = lambda name: True                    # noqa: E731
             cases.append(("the hook says nothing when all is ready", start(repo) == ""))
     finally:

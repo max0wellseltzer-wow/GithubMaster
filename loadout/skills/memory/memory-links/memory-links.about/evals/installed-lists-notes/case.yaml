@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: installed-lists-notes
+expected_outcome: |
+  The installed hook lists the notes tied to the file; the reply uses only what applies.
+context:
+  scaffold_script: place-files.sh

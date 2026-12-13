@@ -99,7 +99,9 @@ def selftest() -> int:
     except KeyError as stop:
         bad += ["the missing chunk was not said"] * ("missing" not in str(stop))
     probe.close()
-    texts = [p.read_bytes() for p in sorted(G.rglob("*.py")) + sorted(G.parent.glob("workshop/**/*.md"))]
+    # workshop/archived left out: 5k old notes, most of this selftest's 320 s on Max's Windows PC (2026-12-12)
+    texts = [p.read_bytes() for p in sorted(G.rglob("*.py")) + sorted(G.parent.glob("workshop/**/*.md"))
+             if "archived" not in p.relative_to(G.parent).parts]
     texts = [t for t in texts if len(t.splitlines()) >= 200]
     edited, inserted = [], []
     for text in texts:

@@ -739,11 +739,20 @@
    "height": 70
   },
   {
+   "id": "kits/guide/flow/flow.split",
+   "type": "text",
+   "text": "**flow.split**\nBig asks are split into 3-7 one-subject blocks in .flow/plan.md before any work,",
+   "x": 1200,
+   "y": 3420,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/guide/guide/guide.brace",
    "type": "text",
    "text": "**guide.brace**\nguide.brace: a prompt that matches a brace (a short thinking scaffold in .claude",
    "x": 1200,
-   "y": 3420,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -752,7 +761,7 @@
    "type": "text",
    "text": "**guide.learn**\nguide.learn: Give a repo the /learn skill: the owner predicts first, then gets t",
    "x": 1200,
-   "y": 3510,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -761,7 +770,7 @@
    "type": "text",
    "text": "**guide.steps**\nInstall guide_steps.py: a prompt that asks how to do something gets told to answ",
    "x": 1200,
-   "y": 3600,
+   "y": 3690,
    "width": 300,
    "height": 70
   },
@@ -770,7 +779,7 @@
    "type": "text",
    "text": "**guide.terms**\nInstall guide_terms.py: words the README defines in its `| Word | Means |` table",
    "x": 1200,
-   "y": 3690,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -779,7 +788,7 @@
    "type": "text",
    "text": "**guide.why**\nInstall guide_why.py: a tool that says why a file exists, from git history.",
    "x": 1200,
-   "y": 3780,
+   "y": 3870,
    "width": 300,
    "height": 70
   },
@@ -788,7 +797,7 @@
    "type": "text",
    "text": "**guide.whyline**\nInstall guide_whyline.py: a tool that says why some lines of a file exist, from ",
    "x": 1200,
-   "y": 3870,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -797,7 +806,7 @@
    "type": "text",
    "text": "**guide.yes**\nguide.yes: a yes the owner gives without reading cannot lower quality.",
    "x": 1200,
-   "y": 3960,
+   "y": 4050,
    "width": 300,
    "height": 70
   },
@@ -806,7 +815,7 @@
    "type": "text",
    "text": "**breath.commit**\nInstall breath_commit.py: after 8 turns with uncommitted changes and no commit, ",
    "x": 1200,
-   "y": 4050,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -815,7 +824,7 @@
    "type": "text",
    "text": "**breath.ladder**\nInstall save_ladder.py: work is told, then held, at three save rungs (commit, pu",
    "x": 1200,
-   "y": 4140,
+   "y": 4230,
    "width": 300,
    "height": 70
   },

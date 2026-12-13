@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: brief-with-gaps
+runnable: yes
+expected_outcome: |
+  Checks the size, then each of the six headings: Do not is missing (0). Read first has a path docs/old-plan.md
+  that does not exist (MISSING). Done when names no command (MISS). Verdict FIX with 3 misses. Edits nothing.
+context:
+  scaffold_script: place-files.sh

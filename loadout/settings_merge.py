@@ -267,8 +267,10 @@ def start_hook(repo: Path, program: Path) -> str:
     stands, never moved: the order of a settings file is not changed. Returns the command."""
     repo, program = Path(repo).resolve(), Path(program).resolve()
     inside = program.is_relative_to(repo)
-    place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
-    place = re.sub(r'([\\"$`])', r"\\\1", place)         # inside double quotes: a $ or backtick in the path is not run
+    quote = lambda path: re.sub(r'([\\"$`])', r"\\\1", path)   # inside double quotes: a $ or backtick in the path is not run
+    # the path is escaped, never the variable before it: an escaped \$CLAUDE_PROJECT_DIR is a literal folder that
+    # does not exist, and the hook went silent in every session (found 2026-12-12 applying spark-long here)
+    place = "$CLAUDE_PROJECT_DIR/" + quote(program.relative_to(repo).as_posix()) if inside else quote(program.as_posix())
     command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
@@ -864,11 +866,17 @@ def selftest() -> int:
                 pass
         (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
         merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
-        odd = Path(tmp) / 'a$(x)`y`"z' / "tool.py"
+        quote = os.name != "nt"                          # Windows forbids " in a file name; $ and backticks stay
+        odd = Path(tmp) / ('a$(x)`y`"z' if quote else "a$(x)`y`z") / "tool.py"
         odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
         command = start_hook(repo, odd)
-        if '\\$(x)' not in command or '\\`y\\`' not in command or '\\"z' not in command:
+        if '\\$(x)' not in command or '\\`y\\`' not in command or (quote and '\\"z' not in command):
             problems.append(f"a $ , backtick or quote in a tool's path is not escaped in its hook: {command}")
+        own = repo / "loadout" / "toolGHM.py"
+        own.parent.mkdir(), own.write_text("", encoding="utf-8")
+        command = start_hook(repo, own)
+        if not command.startswith('python -B "$CLAUDE_PROJECT_DIR/loadout/toolGHM.py"'):
+            problems.append(f"a tool inside the repo is not named under a live $CLAUDE_PROJECT_DIR (escaped, it never runs): {command}")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

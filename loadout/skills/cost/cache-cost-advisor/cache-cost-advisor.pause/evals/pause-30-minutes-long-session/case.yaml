@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: pause-30-minutes-long-session
+runnable: yes
+expected_outcome: |
+  Reads the newest transcript of this repo, finds context 163,200 tokens on claude-sonnet-4-6, prices the return at
+       about $0.61 (5-minute) and $0.98 (1-hour) from prices.json dated 2026-11-24, and says a 30-minute pause lapses the 5-minute cache only.
+context:
+  scaffold_script: place-files.sh
