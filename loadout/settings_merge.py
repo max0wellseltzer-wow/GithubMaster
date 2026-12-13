@@ -227,6 +227,11 @@ def _pieces(root: Path, fresh: bool = False) -> dict:
     return _PIECES[key]
 
 
+def piece_folders(root: Path = LOADOUT) -> list:
+    """Every piece folder under root (one that holds an install.py), from the walk find_piece makes, not another."""
+    return [folder for folders in _pieces(root).values() for folder in folders]
+
+
 FLOOR = ["kits/limit/breath/breath.ladder",   # save points: told, then held, at commit, push and merge (Max, 2026-12-05)
          "checks/doctor/doctor.base"]          # self-heals: hook copies older than GithubMaster's are refreshed at start.
 # Under every stack (applyGHM) and every preset (presetGHM), last; `--without <name>` leaves one out. Found 2026-12-05:

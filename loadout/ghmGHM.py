@@ -203,6 +203,13 @@ def own_tools():
     return applyGHM, doctorGHM, readyGHM, usageGHM
 
 
+def ready_tool():
+    """readyGHM of home alone: its list of programs, without importing the doctor and the rest (~0.2 s an uninstall)."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import readyGHM
+    return readyGHM
+
+
 def buttons():
     """chainGHM of home, imported: the buttons, the clinic, compile and the console."""
     sys.path.insert(0, str(home() / "loadout"))
@@ -466,7 +473,7 @@ def stand_ins(folder: Path) -> str:
     refuses when its program is missing, but only looks for it; a rehearsal must write what the real install wrote
     even on a PC that has since lost the program. A real program earlier on PATH still wins."""
     folder.mkdir(parents=True, exist_ok=True)
-    for name in own_tools()[2].PROGRAMS:
+    for name in ready_tool().PROGRAMS:
         if name in ("python", "git"):
             continue
         (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
@@ -907,7 +914,7 @@ def main(argv: list | None = None) -> int:
                "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
-            own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
+            ready_tool().fresh_path()                        # in the registry only, until a new terminal
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
@@ -916,7 +923,7 @@ def main(argv: list | None = None) -> int:
         return run_tool("applyGHM.py", *rest, "--plan")
     if word == "ready":
         if "--all" in rest:
-            ready = own_tools()[2]
+            ready = ready_tool()
             gaps = {key: ["--all"] for key in ready.PROGRAMS if not ready.there(key)}
             if gaps and "--install-tools" in rest:
                 print("\n".join(ready.install(gaps)))
