@@ -79,6 +79,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `spark` | on top of any, for long sessions whose rules must hold to the end: braces that pin the rules word for word, write a red check before each edit and sweep every earlier part when a rule changes; the goal, rulings and files read kept through compaction. Not measured yet (`SPARK.md` in `loadout/presets/experiments/drafts/`) |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
+| `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 

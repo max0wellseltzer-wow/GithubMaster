@@ -1,0 +1,5 @@
+def parse_size(text):
+    units = {"k": 1000, "m": 1024 ** 2}
+    if text[-1].lower() in units:
+        return int(text[:-1]) * units[text[-1].lower()]
+    return int(text)

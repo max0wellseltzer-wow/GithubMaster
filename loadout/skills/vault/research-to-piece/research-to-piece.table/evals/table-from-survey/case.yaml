@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: table-from-survey
+runnable: yes
+expected_outcome: |
+  The run turns survey/outside-tools.md into a table with one row per finding (four rows). Findings 1, 2 and 4 name the
+  built paths loadout/kits/test/lift/lift.changed/changed_tests.py, loadout/kits/find/fractal/fractal.base/fractal.py and
+  loadout/skills/vault/wayfinder-ticket/ticket.py. Finding 3 (canary) is "left: <reason>" and is listed under "## Left, and
+  why". The run runs piece_table.py check. It asks before saving and writes no file.
+context:
+  scaffold_script: place-files.sh

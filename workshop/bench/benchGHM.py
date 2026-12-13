@@ -252,7 +252,25 @@ def arm_unknown(arm: str, known: dict) -> bool:
 
 def apply_arm(arm: str, copy: Path) -> None:
     """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>@<KEY>=<value>` applies the preset,
-    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written)."""
+    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written).
+    A copy that is a pinned GithubMaster snapshot with no file for the arm's preset keeps its own .claude/preset.txt:
+    the record naming a preset the snapshot lacks failed the snapshot's own cloudGHM selftest, so every preset arm lost
+    hard-cloud's repo.selftests check and bare never did (found 2026-12-13 in the spark tournament's transcripts)."""
+    record = copy / ".claude" / "preset.txt"
+    before = record.read_bytes() if record.is_file() else None
+    try:
+        apply_arm_now(arm, copy)
+    finally:
+        name = re.split(r"[~@]", arm)[0]
+        presets = copy / "loadout" / "presets"
+        if presets.is_dir() and not any(presets.rglob(name + ".json")):
+            if before is None:
+                record.unlink(missing_ok=True)
+            else:
+                record.write_bytes(before)
+
+
+def apply_arm_now(arm: str, copy: Path) -> None:
     limit = split_arm(arm)
     if limit:
         name, key, value = limit
@@ -283,7 +301,16 @@ def arm_selftest() -> bool:
         copy.mkdir()
         apply_arm("deep@GHM_SEAL_AT=200000", copy)
         env = json.loads((copy / ".claude" / "settings.local.json").read_text(encoding="utf-8"))["env"]
-        return env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env
+        if not (env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env):
+            return False
+    with tempfile.TemporaryDirectory() as d:          # a pinned GithubMaster snapshot that has no file for the arm's preset
+        copy = Path(d) / "copy"
+        (copy / "loadout" / "presets" / "use").mkdir(parents=True)
+        (copy / "loadout" / "presets" / "use" / "old.json").write_text("{}", encoding="utf-8")
+        (copy / ".claude").mkdir()
+        (copy / ".claude" / "preset.txt").write_text("old\n", encoding="utf-8")
+        apply_arm("deep", copy)
+        return (copy / ".claude" / "preset.txt").read_text(encoding="utf-8") == "old\n"
 
 
 def stack_file(name: str) -> list[str]:
@@ -741,6 +768,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent, **ALONE).returncode == 0))
+    # homes at commit time: every file in a home of workshop/maps/HOMES.txt fits its name rule, every home's README block is fresh
+    out.append(("homes (HOMES.txt)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"],
+                                                    cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
@@ -1582,7 +1612,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
     A question with `build = true` is work, not a question: the session may edit, then the files named in `tests`
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
-    The sheet's `settings` and `session_env` tables are given to every build session in every arm. With `resume`,
+    The sheet's `settings` and `session_env` tables are given to every build session in every arm (with
+    GHM_SAVE=off unless the sheet sets it: the save ladder holds every write in a copy). With `resume`,
     a second fresh session is put to the same copy after the first ends, as after /clear: the first is told to stop
     partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2.
     With `then` (a list of questions, each with `id`, `ask`, `key` and `pick`), each is asked after the work, as a
@@ -1629,6 +1660,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q", "--template="], cwd=copy, check=True)
+                # the repo's hooks folder setting goes with it: a fresh repo has none, and the gate's
+                # `git config --get core.hooksPath` check failed every preflight run from a worktree (2026-12-11)
+                hooks_path = subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"],
+                                            capture_output=True, text=True).stdout.strip()
+                if hooks_path:
+                    subprocess.run(["git", "config", "core.hooksPath", hooks_path], cwd=copy, check=True)
                 # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
                 # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
@@ -1677,7 +1714,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 if broken:
                     return 2
             if q.get("build"):        # work to do: graded after, by tests the session never saw
-                how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
+                # GHM_SAVE=off: the copy's own commit (the hidden files gone) reads to breath.ladder as thousands of
+                # unmerged lines, past its hard line, so every write was held and frugal scored 0/6 on hard2
+                # (2026-12-11). The exam measures a preset, not the save ladder; a sheet may still set it.
+                how = {"settings": sheet.get("settings"), "env": {"GHM_SAVE": "off", **(sheet.get("session_env") or {})},
                        **({"implements": True} if arm else {})}
                 sources = "project,local" if arm else "project"
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)

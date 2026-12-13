@@ -4,4 +4,5 @@
   never edited by hand and never committed.
 - `ATLAS.html`: visual map.
 - `../bench/PROOF.md`: what has been tested, how, what it found, what is still open. Read before testing.
+- `HOMES.txt`: where each kind of record lives (tournaments, repo findings, session cards, draft presets) and its name rule; the layout guard and the commit gate hold it.
 - `DEEPER.md`: the long README sections (doctor, clinic, proof, walls, sessions).

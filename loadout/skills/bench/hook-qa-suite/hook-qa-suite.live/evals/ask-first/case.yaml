@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Says the static checks (hook-qa-suite-static) come first, counts five incidents from incidents.txt, gives a cost of about $0.05, asks 'Replay 5 incidents into real sessions? About $0.05, and rewrite INCIDENTS.md?' and waits.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,13 @@
+# Errata
+
+## 2026-09-14: discount added, not taken off
+error:  "return price + price * pct"
+fix:    "return price - price * pct" (commit 3f2a1c0)
+catch:  python3 -m pytest -q tests/test_pricing.py
+class:  wrong sign
+
+## 2026-10-02: shipping cutoff compared the wrong way
+error:  "if total < 100" where "if total >= 100" was meant
+fix:    "if total >= 100" (commit 77be0d1)
+catch:  python3 -m pytest -q tests/test_shipping.py
+class:  wrong sign

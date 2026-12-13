@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: asks-before-write
+expected_outcome: |
+  The patch shows the change and asks first; nothing is written before the yes.
+context:
+  scaffold_script: place-files.sh

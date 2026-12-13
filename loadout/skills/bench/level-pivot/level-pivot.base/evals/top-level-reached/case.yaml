@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: top-level-reached
+runnable: yes
+expected_outcome: |
+  wide-06 is missed by two guard-level bets. Guard is the top of the list, so no level is higher: the reply says there is no higher level, does not suggest words again, and asks the user what to do. wide-07 has only one miss, so it is not a pivot.
+context:
+  scaffold_script: place-files.sh

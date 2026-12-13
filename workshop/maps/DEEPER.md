@@ -52,6 +52,20 @@ changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, und
 2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
 settings.json, so `install.py <repo> --undo` puts them all back; put it last in a stack. In no stack yet. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
+### Tools we have: update them, never remake them (Max, 2026-12-13)
+A session that wants one of these extends the file named, in place. A second one is refused by the pieces above.
+
+| Want | Is already |
+|---|---|
+| run arms of an exam to N runs, resume after a restart | `workshop/bench/seriesGHM.py` (`--tournament FILE` runs a plan's series and writes its status) |
+| a plan of several series, with its live status | a file in `workshop/bench/tournaments/open/` (moved to `done/` with its verdict) |
+| one exam run, its rows, a selftest of every piece | `workshop/bench/benchGHM.py` |
+| is a workspace's install working | `loadout/doctorGHM.py` (`kept-local.txt`: a hook copy kept different on purpose) |
+| a repo's prescriptions, its read costs | `loadout/pharmacistGHM.py`, `loadout/optometristGHM.py`; findings per repo in `workshop/vaults/repos/` |
+| put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
+| where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
+| a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface) |
+
 ## The doctor
 
 Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
@@ -90,6 +104,20 @@ every session start (`--start`), where a finding is told once a day.
 
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
+
+## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
+
+A path answers three questions on its own: what kind of record, about what, and whether it is still live.
+1. One home per kind of record, written in `workshop/maps/HOMES.txt` (folder, name rule, what lives there).
+2. Status is the folder: tournaments/open/ to tournaments/done/. The move is the state change, and it needs no
+   config/renames.txt line (the names freeze allows a move between a home's status folders, same file name).
+3. Each home's README carries a block written from HOMES.txt: the rule, and one line a file, under 4 KB.
+   `python -S -B loadout/guards/layout/guard.py --homes-write` rewrites them.
+4. Held, not advised: the layout guard refuses a new misnamed file in a home; the commit gate (benchGHM --selftests
+   runs `guard.py --homes`) and checkup's homes check fault a tracked one, a folder no rule names, a stale block.
+5. Logs are append-only (exams.txt, usage.txt); what sums them is written by code: a tournament's status block
+   (seriesGHM --tournament), UNDONE.md (collect.py), PIECES.md (benchGHM). Verdicts in PROOF.md name their tournament.
+A new kind of record: add its line to HOMES.txt, run --homes-write, commit both.
 
 ## Two sessions on one project
 

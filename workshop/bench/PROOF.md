@@ -5,6 +5,71 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: the flow protocol (`bursts`) live, hook installed (session_012R3CncjxVnBQpaSVJNcsfv)
+
+From the handoff `2026-12-13_012R3Cna_flow-bursts-live-run.md` (the vault of perm handoffs). Every child ran on
+haiku in a throwaway repo with `applyGHM.py <repo> flow` (STACK OK flow, 3 flow_split hook lines). Ask: a 5-item,
+~200-word "build wordtally (module, CLI, unittest tests, README, under 120 lines)".
+
+| Run | Command | Cost | Result |
+|---|---|---|---|
+| 1 gate | `claude -p "<ask>" --model haiku --max-budget-usd 1 --permission-mode acceptEdits` | $0.013 | FAIL: split context shown, but the plan was written in a subfolder (`wordtally/.flow/plan.md`); the gate refused it saying only "write .flow/plan.md"; the child gave up. Fixed (below). |
+| 1 again | same | $0.011 | PASS: `SPLIT FIRST` context; first write `<repo>/.flow/plan.md`; `--check` OK; `.flow/` not in `git status`. |
+| 2 one burst | `claude -p "run: python flow.py run bursts ...; stop after the first blind-judge"` (cap $3) | $0.03 | PASS: Agent prompt `FLOW BURST B1`, reply ends with HAND-BACK lines; judge helper ends `VERDICT: FAIL: ...`; `.flow/relay/B1.judge.md` kept. |
+| 2b SubagentStop | a helper told `FLOW BURST B9 ... reply hi` (a dump hook beside flow_split) | ~$0.01 | PASS: the real event carries `agent_transcript_path` and `last_assistant_message`; the hook sent it back once (`stop_hook_active` true on the 2nd stop, which had HAND-BACK). |
+| 3 drive (try 1) | `flow.py drive bursts --model haiku --max-usd 5` | $0.13 | FAIL: every step stuck: `flow_split.py --brief next` needed an approval nobody gives. |
+| 3 drive (try 2) | + allow list for the flow's commands | $1.28 | FAIL: 1 of 5 blocks; the judges' piped checks refused; a judge gave no EXIT line, the run stopped. |
+| 3 drive (try 3) | + judge one-command rule | $1.28 (stopped by hand) | FAIL found the real blocker: each drive step is a long prompt, so the gate reopened a split on every step and refused every helper with "Split first". |
+| 3 drive (final) | `flow.py drive bursts --model haiku --max-usd 5 --allow 'Bash(python3:*);Bash(python:*);Bash(wc:*);Bash(grep:*);Bash(ls:*);Bash(cat:*);Bash(git status:*);Bash(git add:*);Bash(git commit:*)'` | $1.64 | PASS: `drive ...: done, $1.6431, 20 steps`; `--status` 4 of 4 done; `--lessons` 1 run, 0% sent back; `python3 -m unittest` 10 tests OK; 116 lines; `.flow/` out of git. |
+
+Fixes the runs forced (each with a selftest line that fails without it):
+- `flow_split.py`: the ask and the refusal name the plan's full path; a plan elsewhere is told it does not count.
+- `flow_split.py`: judge and burst briefs: each command alone (no pipe, `&&`, `;`, redirect, quoted `python -c`);
+  a check that wants a file made first runs on a file the repo has. The split ask and `blocks/split.md`: a check is
+  plain commands an outside judge can run writing nothing; no block's out forbids what an earlier one uses.
+- `flow.py drive`: steps start with `noflow` (the gate no longer reopens on its own steps); children get the flow's
+  own commands and Agent allowed, `--allow 'RULE;RULE'` adds the owner's; a decide block missing its EXIT line is
+  asked once more; `--resume` goes on with a stopped run.
+
+Learned: helpers inherit `--allowedTools` (probe: both printed 42), but compound and quoted commands still wait
+for approval. Allowing all Bash was refused by auto mode in this session: the narrow list above is the way.
+The final run had a duplicate driver for ~1 minute (a `--resume` started while the first was alive; `ps` hid it);
+it was killed during B1's burst. B3's judge returned PASS but the step's last EXIT line said fail (a model slip;
+the next step corrected the record). Open: the hook is still installed nowhere for daily use (handoff default:
+report first; Max decides).
+## Round 2026-12-12 to 13: spark (session_012R3Cnbeq9LpaU4hdtESZis)
+
+Asked by Max: presets that beat the hardest benchmark AND frugal, from 44 skills; save them as stackables, presets and
+flow blocks; make GHM use them by itself, in every folder; then homes for every kind of record (workshop/maps/HOMES.txt).
+
+### Proven (re-run each with the command named)
+- Flow blocks ledger, prove, sweep: `python -B workshop/build/opsGHM.py --selftest` (OPSGHM OK, 14 operators).
+- A folder moved from frugal to spark-long ends doctor ALIVE (was NOT ALIVE: two scripts nothing ran): moved a real
+  copy, then `python loadout/doctorGHM.py <copy>`. Held by `everywhereGHM.py --selftest` and PRESETS OK.
+- start_hook escaped `$CLAUDE_PROJECT_DIR` so hooks went silent after an apply: `python -B loadout/settings_merge.py --selftest`
+  fails on the old code, passes now.
+- A hook file on disk but not in git is a fault (CI found three): `python -B workshop/bench/checkupGHM.py`, seen red then green.
+- Refuted: "applying a preset breaks --selftests" (frugal on a clone: SELFTESTS OK 374).
+- Homes: a misnamed file in a home is refused at write time and faulted at commit; a status move needs no renames.txt line:
+  `python -S -B loadout/guards/layout/guard.py --selftest` (fails when NAME admits capitals).
+
+### Measured, no verdict yet: tournament workshop/bench/tournaments/open/2026-12-12_spark.txt
+Its status block is written from usage.txt and exams.txt after every run. So far one run an arm; hard-cloud (haiku)
+scores 0/1 on every run, so arms are ranked by questions right: spark-noether 14/15, bare 13, frugal 13, telephoto 13,
+darkframe 12. long-cloud (sonnet): spark-long 9/10 at $0.81. Rule 2 asks 3 and 5 runs an arm before a verdict.
+FOUND 2026-12-13: every one of those preset-arm runs lost one check to the bench, not to the preset. The arm wrote
+.claude/preset.txt naming a preset the exam's pinned snapshot does not hold, and the snapshot's cloudGHM selftest
+reads that record, so `--selftests` failed (repo.selftests; long-cloud's whole grade). bare writes no record and never
+lost it. Seen in the transcripts (`SELFTESTS FAILED (1 of 254): cloudGHM.py` ... `preset frugal: no file`); `--keep
+--arm frugal` (no session) gave KEEP OK. Fixed in benchGHM.apply_arm (arm_selftest, red then green); the tournament
+counts only runs after 2026-12-13T07:00.
+
+### Open
+- The tournament (resume: `python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt`).
+- Outside systems never measured as arms: claude-mem, mem0, token-optimizer (vendor claims only).
+- Clinic findings in other repos, kept per repo: workshop/vaults/repos/ (brain and longhaul: hook copies out of date).
+
+
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
 Asked by Max: "measure, prove, play with and use everything that has not been THOROUGHLY tested", then "poke real
