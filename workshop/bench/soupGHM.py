@@ -129,7 +129,8 @@ def needs() -> dict[str, set[str]]:
         if len(cells) > 4 and cells[1].startswith("`") and "/" in cells[1]:
             dep = {d.strip().strip("`") for d in cells[3].split(",") if d.strip() and "folder" not in d}
             out[cells[1].strip("`").rsplit("/", 1)[-1]] = dep
-    return out
+    # the column also holds words ("not benched yet: run the full bench"): only names of pieces count
+    return {piece: {d for d in dep if d in out} for piece, dep in out.items()}
 
 
 def workflow_line(line: str) -> str:

@@ -1,12 +1,13 @@
 {
   "name": "helix",
-  "for": "Bred from soup-champion (2026-12-13), not benched yet: soup-champion plus the three condensers the bench prices well: recipes, cards, a handbrief packet. Guess first (`soupGHM.py predict helix --record`), then bench beside soup-champion.",
+  "for": "Bred from soup-champion (2026-12-13), not benched yet: soup-champion plus the three condensers the bench prices well: recipes, cards, a state packet with its handbrief. Guess first (`soupGHM.py predict helix --record`), then bench beside soup-champion.",
   "pieces": [
     "deny.base",
     "plugins.lean",
     "memory.base",
     "memory.recipes",
     "fractal.base",
+    "packet.state",
     "packet.handbrief"
   ],
   "env": {},

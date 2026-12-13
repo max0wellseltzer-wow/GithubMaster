@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 37 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 38 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,7 +6,7 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, default, incidents, kinds, readme, guards, checklist, root, text, backup,
+  Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
@@ -317,6 +317,21 @@ def default() -> list:
     ok, m = soupGHM.proven(name)
     return [] if ok else [f"the default preset {name or '(none)'} is not proven by bench rows {m}: bench it beside bare "
                           f"(soupGHM.py proven {name})"]
+
+
+def needs() -> list:
+    """Every preset in use/ and in experiments/soup/ (the default's folder) lists each piece's "refuses to go without"
+    (PIECES.md) before it: a preset that misses one stops at apply (helix, 2026-12-13: packet.handbrief without
+    packet.state), and the bench round it was in ran nothing."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    need, out = soupGHM.needs(), []
+    for path in sorted([*(G / "presets" / "use").glob("*.json"), *(G / "presets" / "experiments" / "soup").glob("*.json")]):
+        got = [str(spec).split()[0] for spec in json.loads(path.read_text(encoding="utf-8")).get("pieces") or []]
+        out += [f"preset {path.stem}: {piece} refuses to go without {req}, which is not listed before it"
+                for i, piece in enumerate(got) for req in sorted(need.get(piece, ()))
+                if not any(h == req or h.split("+")[0] == req for h in got[:i])]
+    return out
 
 
 def incidents() -> list:
@@ -719,7 +734,7 @@ def constitution_selftest() -> bool:
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, installed, native_prompt, map_, proof, default, incidents, kinds, readme, guards, checklist, root, text, backup,
+          stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, contract, hooks]
 
 

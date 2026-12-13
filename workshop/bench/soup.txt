@@ -11,3 +11,5 @@
 {"t": "2026-12-13T11:55:54", "predict": "helix-cards", "sheet": "", "cost_x": 0.628, "band": [0.508, 0.732], "right_pts": 3.9, "distance": 2}
 {"t": "2026-12-13T11:55:55", "predict": "helix", "sheet": "headroom-exam", "cost_x": 0.515, "band": [0.445, 0.59], "right_pts": 7.5, "distance": 6}
 {"t": "2026-12-13T11:57:30", "predict": "helix", "sheet": "", "cost_x": 0.351, "band": [0.28, 0.458], "right_pts": 20.0, "distance": 6}
+{"t": "2026-12-13T12:17:43", "predict": "helix", "sheet": "headroom-exam", "cost_x": 0.513, "band": [0.446, 0.583], "right_pts": -1.8, "distance": 7}
+{"t": "2026-12-13T12:19:06", "predict": "helix", "sheet": "", "cost_x": 0.306, "band": [0.226, 0.45], "right_pts": 20.0, "distance": 7}
