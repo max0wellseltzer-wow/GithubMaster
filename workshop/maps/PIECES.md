@@ -13,6 +13,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/chain/chain.start` | Install the buttons' start hook: a workspace's start buttons (`ghm chain on <name> <repo>`) are run at session start. |  |  |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
+| `checks/claims/claims.numbers` | Install the number-claim check (claims_numbers.py): a figure in the last reply that no output ever showed is sent back once. | not benched yet: run the full bench | systems |
 | `checks/claims/claims.tests` | Install the test-claim check (claims_tests.py): "tests pass" is not said without a test run after the last edit. |  | foolproof, safe |
 | `checks/conflict/conflict.markers` | Install the conflict-marker check (conflict_markers.py): no merge-conflict marker left in a tracked file. |  | foolproof, safe |
 | `checks/coroner/coroner.base` | Install the coroner at session start: a new session is told how the last one here died, once. |  | max |
