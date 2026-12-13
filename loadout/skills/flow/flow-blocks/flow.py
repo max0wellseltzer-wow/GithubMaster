@@ -7,8 +7,8 @@
     python flow.py run FLOW [--goal TEXT] [--dry] start a run (or with --dry only show the plan); print the first block
     python flow.py next | status | log           the current block / where the run is / what was done
     python flow.py done [--exit E] [--note TEXT] record the current block and move on
-    python flow.py drive FLOW --model haiku [--max-usd N] [--goal TEXT] [--allow 'RULE;RULE']   run each block headless
-                                                 with claude -p (the flow's own commands are allowed; --allow adds more)
+    python flow.py drive FLOW --model haiku [--max-usd N] [--goal TEXT] [--allow 'RULE;RULE'] [--resume]   run each block headless
+                                                 with claude -p (the flow's own commands are allowed; --allow adds more; --resume goes on with a stopped run)
     python flow.py --selftest
 
 Blocks: blocks/<name>.md beside this file, then <repo>/.claude/flow/blocks/ (the owner's; same name wins).
@@ -333,14 +333,26 @@ def drive_command(prompt: str, model: str, usd: float, session: str, allow: str 
     rules = [f"Bash(python -B {ghm}/loadout/kits/guide/flow/flow.split/flow_split.py:*)",
              f"Bash(python {HERE.as_posix()}/flow.py:*)", "Agent", "Task"]
     rules += [r.strip() for r in allow.split(";") if r.strip()]
-    command = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--permission-mode", "acceptEdits",
+    # `noflow` first: a step's text is long, and flow.split's gate would read it as a new big ask, open a split and
+    # refuse every burst helper with "Split first" (live run 2026-12-13: B2 failed three rounds so). The run's own
+    # split block writes the plan.
+    command = ["claude", "-p", "noflow (a step of a flow run, sent by flow.py drive)\n\n" + prompt, "--model", model, "--output-format", "json", "--permission-mode", "acceptEdits",
                "--max-budget-usd", f"{usd:.2f}", "--allowedTools", *rules]
     return command + (["--resume", session] if session else [])
 
 
-def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: str = "") -> int:
-    """Each block in its own `claude -p` turn on one session; a decide block ends its reply with EXIT: <name>."""
-    state = start(repo, name, goal)
+def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: str = "", again: bool = False) -> int:
+    """Each block in its own `claude -p` turn on one session; a decide block ends its reply with EXIT: <name>.
+    `again` (--resume) goes on with this repo's current run where it stopped, on its own session, its $ counted."""
+    if again:
+        state = load(repo)
+        if state["flow"] != name:
+            raise SystemExit(f"REFUSED: the current run is {state['flow']}, not {name}")
+        if state["status"] == "done":
+            raise SystemExit(f"REFUSED: run {state['id']} is done already")
+        state["status"] = "running"
+    else:
+        state = start(repo, name, goal)
     cap = max_usd or float(state["budget"].get("usd", 0))
     if not cap:
         raise SystemExit("REFUSED: drive needs a $ cap: --max-usd N or budget: usd=N in the flow")
@@ -352,23 +364,34 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
         if b["exits"]:
             prompt += f"\nEnd your reply with one last line: EXIT: <one of {', '.join(b['exits'])}>"
         command = drive_command(prompt, model, max(cap - state["usd"], 0.01), state["session"], allow)
-        done = subprocess.run(command, cwd=repo, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", stdin=subprocess.DEVNULL, timeout=1800)
-        try:
-            reply = json.loads(done.stdout)
-        except ValueError:
+        usd, text, exit = 0.0, "", ""
+        for ask in range(2):                     # a decide block that forgot its EXIT line is asked once more for it
+            done = subprocess.run(command, cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", stdin=subprocess.DEVNULL, timeout=1800)
+            try:
+                reply = json.loads(done.stdout)
+            except ValueError:
+                reply = None
+                break
+            state["session"] = reply.get("session_id") or state["session"]
+            usd += float(reply.get("total_cost_usd") or 0)
+            text = str(reply.get("result", "")).strip()
+            exits = re.findall(r"^\W*EXIT:\s*([\w-]+)", text, re.M)
+            exit = exits[-1] if exits else ""
+            if not b["exits"] or exit in b["exits"] or ask:
+                break
+            command = drive_command(f"Your last reply had no EXIT line. Reply with only the one line: EXIT: <one of "
+                                    f"{', '.join(b['exits'])}>, the one your step's work came to.", model,
+                                    max(cap - state["usd"] - usd, 0.01), state["session"], allow)
+        if reply is None:
             state["status"] = "stopped: claude -p gave no JSON: " + (done.stdout + done.stderr).strip()[-200:]
             break
-        state["session"] = reply.get("session_id") or state["session"]
-        text = str(reply.get("result", "")).strip()
-        exits = re.findall(r"^\W*EXIT:\s*([\w-]+)", text, re.M)
-        exit = exits[-1] if exits else ""
         if b["exits"] and exit not in b["exits"]:
             state["status"] = f"stopped: {b['file']} gave no EXIT line naming one of {', '.join(b['exits'])}"
             break
         said = [x.strip() for x in text.splitlines() if x.strip() and not re.match(r"^\W*EXIT:", x.strip())]
         note = (said or [""])[-1][:200]
-        record(repo, state, exit, note, float(reply.get("total_cost_usd") or 0))
+        record(repo, state, exit, note, usd)
         print(f"  {b['file']} -> {exit or 'done'}  ${state['usd']:.4f}  {note[:80]}")
         if state["status"] == "running" and state["usd"] >= cap:
             state["status"] = f"stopped: ${cap} cap reached"
@@ -475,7 +498,7 @@ def main(argv: list, repo: Path | None = None) -> int:
         return 0
     if command == "drive" and rest:
         return drive(repo, rest[0], opt(rest, "--goal"), opt(rest, "--model", "haiku"), float(opt(rest, "--max-usd", "0")),
-                     opt(rest, "--allow"))
+                     opt(rest, "--allow"), "--resume" in rest)
     print(__doc__)
     return 2
 
@@ -540,10 +563,38 @@ def selftest() -> int:
     index = read(HERE / "flow-blocks.base" / "SKILL.md")
     bad += [f"block {n} is not in the flow-blocks SKILL.md index" for n in found(HERE, "blocks") if f"`{n}`" not in index]
     shutil.rmtree(repo, ignore_errors=True)
+    fake = [json.dumps({"session_id": "s1", "total_cost_usd": 0.01, "result": "judged; forgot the line"}),
+            json.dumps({"session_id": "s1", "total_cost_usd": 0.01, "result": "EXIT: pass"})]
+    real_run, asked = subprocess.run, []
+
+    def claude(command, **kw):
+        asked.append(command)
+        return subprocess.CompletedProcess(command, 0, fake.pop(0) if fake else "", "")
+    call("compose", "drive-t", "blind-judge")
+    subprocess.run = claude
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = drive(repo, "drive-t", "g", "haiku", 1)
+            state = load(repo)
+            bad += ["drive: a forgotten EXIT line was not asked for once"] * (code != 0 or len(asked) != 2
+                                                                            or state["status"] != "done")
+            bad += ["drive: the second ask's $ was not counted"] * (abs(state["usd"] - 0.02) > 1e-9)
+            state["status"], state["pc"] = "stopped: test", state["pc"] - 1
+            save(repo, state)
+            fake[:] = [json.dumps({"session_id": "s1", "total_cost_usd": 0.01, "result": "EXIT: fail"})]
+            drive(repo, "drive-t", "", "haiku", 1, again=True)
+            after = load(repo)
+            bad += ["drive --resume did not go on with the same run"] * (after["id"] != state["id"] or "--resume" not in asked[-1]
+                                                                        or abs(after["usd"] - 0.03) > 1e-9)
+    except SystemExit as stop:
+        bad.append(f"drive test stopped: {stop}")
+    finally:
+        subprocess.run = real_run
     told = " ".join(drive_command("go", "haiku", 1, "", "Bash(python3 -m unittest:*)"))   # live run 2026-12-13
     bad += ["drive: a child cannot run flow_split.py unasked"] * ("flow.split/flow_split.py:*)" not in told)
     bad += ["drive: a child cannot run flow.py unasked"] * ("flow-blocks/flow.py:*)" not in told)
     bad += ["drive: a child cannot start a burst helper"] * (" Agent " not in told)
+    bad += ["drive: a step would reopen the split gate"] * (not drive_command("go", "haiku", 1, "")[2].startswith("noflow"))
     bad += ["drive: --allow was dropped"] * ("Bash(python3 -m unittest:*)" not in told)
     print("\n".join(bad) or f"FLOW OK ({len(found(HERE, 'blocks'))} blocks, {len(found(HERE, 'flows'))} flows)")
     return 1 if bad else 0

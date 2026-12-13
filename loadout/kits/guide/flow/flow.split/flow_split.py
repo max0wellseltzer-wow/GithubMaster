@@ -84,7 +84,9 @@ Write {plan} and nothing else (reading and searching are free; every other write
     effort: high | low
 
 {fewest}-{most} blocks. One subject each: a block a single burst can hold whole in mind and feel all the way through.
-Order them so each block's out feeds the next. A check is something that can fail. effort: high for the blocks
+Order them so each block's out feeds the next, and no out forbids what an earlier one uses. A check is something
+that can fail, run by an outside judge who may write nothing: plain commands on files the repo has (a test file, a
+script, the tool on its own README), no file to make first, no quoted code like `python -c "..."`. effort: high for the blocks
 where taste or deep thought decides the result, low for mechanical ones.
 When the plan is written, say the blocks to the owner in one line each, then work them one burst each: the
 `bursts` flow of the flow-blocks skill (`flow.py run bursts --goal "<the ask>"`). No flow-blocks skill here: work
@@ -111,7 +113,8 @@ The block was asked for:
 
 Read only: change no file. Look at the out. Run the check if it is a command (read-only commands only), each command
 alone: no pipe, `&&`, `;` or redirect (unattended, a compound command waits for an approval nobody gives); count
-or compare from its output yourself. Then ask:
+or compare from its output yourself. A check that asks for a file made first: make none; run it on a file already
+in the repo. Quoted code (`python -c "..."`) cannot be approved unattended: run a script or test file instead. Then ask:
 does the out exist, does the check pass, and would the owner call this block done?
 End your reply with one line:  VERDICT: PASS  or  VERDICT: FAIL: <what is missing, in one line>"""
 
@@ -513,6 +516,8 @@ def selftest() -> int:
     bad += ["a helper was let through"] * (reply(ev("PreToolUse", tool_name="Agent", tool_input={"prompt": "go"})) is None)
     got = str(reply(write("sub/.flow/plan.md")))             # live run 2026-12-13: a plan in a subfolder, refused with no where
     full = {(top / PLAN).as_posix(), (top.resolve() / PLAN).as_posix(), (kit.root({"cwd": str(top)}) / PLAN).as_posix()}
+    bad += ["the split is not told a judge runs the check writing nothing"] * ("may write nothing" not in ASK)
+    bad += ["the judge is not told how to check without making a file"] * ("make none" not in JUDGE)   # live run 2026-12-13
     bad += ["the judge is not told to run one plain command at a time"] * ("no pipe" not in JUDGE)   # live run 2026-12-13
     bad += ["a misplaced plan was not told where the plan goes"] * (not any(f in got for f in full) or "sub/.flow/plan.md" not in got)
     (top / PLAN).write_text(GOOD.replace("effort: low\n## B3", "effort: medium\n## B3"), encoding="utf-8")
