@@ -47,3 +47,18 @@ None to SKILL.md. All 3 with-skill runs passed every grader. No iteration 2.
 - Grading was done by hand with evidence in grading.json. Not an independent grader.
 
 Fixture note: after the runs, src/app.py got a module docstring so the docstring check passes. No grader reads it.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-dupe-check/skill-dupe-check.deep --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| deep-new-haiku-weather | 4/4 | 2/4 | yes |
+| deep-wraps-bisect-piece | 4/4 | 2/4 | yes |
+| deep-wraps-secrets-guard | 1/4 | 0/4 | yes |
+
+Verdict (2026-12-13): TOO FEW (3 cases; 6 needed for a verdict): 3 won / 0 lost / 0 tied.
