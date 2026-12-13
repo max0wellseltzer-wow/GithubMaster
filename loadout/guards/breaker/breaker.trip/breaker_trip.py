@@ -29,6 +29,7 @@ transcript is only read when the state holds nothing for the command, so half-op
 for a subagent (its transcript is not the lead's).
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -97,7 +98,7 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     if event == "PostToolUse" and tool in EDITS:
         state.unlink(missing_ok=True)                        # something changed: every circuit closes
         return None
-    command = " ".join(str((told.get("tool_input") or {}).get("command") or "").split())
+    command = " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", str((told.get("tool_input") or {}).get("command") or "")).split())
     if tool not in SHELLS or not command:
         return None
     try:
@@ -147,6 +148,8 @@ def selftest() -> int:
     bad += ["after a refusal the command could not be tried once more (half-open)"] * (say("PreToolUse") is not None)
     fail()
     bad += ["a half-open try that failed did not open the circuit again"] * (not refused(say("PreToolUse")))
+    fail(session="n"), fail(session="n"), fail(session="n")
+    bad += ["a trailing ;, 2>&1 or cd prefix made a new command"] * (not refused(say("PreToolUse", "cd /a && pytest -q 2>&1;", session="n")))
     bad += ["another command was refused"] * (say("PreToolUse", "pytest -q tests/a.py") is not None)
     bad += ["a subagent was refused for the lead's failures"] * (say("PreToolUse", agent_id="sub1") is not None)
     bad += ["another session was refused"] * (say("PreToolUse", session="s2") is not None)

@@ -47,6 +47,23 @@ def selftest() -> int:
     bad += ["count wrong"] * ("7 commit(s)" not in out)
     bad += ["too long"] * (len(out.splitlines()) >= 15)
     bad += ["silent on unknown file"] * ("no commit" not in why(top, "nope.txt"))
+    first = kit.git(top, "log", "--reverse", "--format=%h", "--", "a.txt").split()[0]
+    newest = kit.git(top, "log", "-1", "--format=%h", "--", "a.txt").strip()
+    bad += ["the creating commit is not the first one"] * (not out.startswith(f"a.txt was created in {first} on "))
+    bad += ["the latest-changes lines do not start with the commit"] * (f"  {newest} edit 5" not in out.splitlines())
+    bad += ["body lines not indented four"] * ("    why one" not in out.splitlines())
+    import subprocess
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+    cli = subprocess.run([*me, "a.txt", str(top)], capture_output=True, text=True, timeout=60)
+    bad += [f"cli: {cli.returncode} {cli.stdout[:80]!r}"] * (cli.returncode != 0 or "7 commit(s) in total." not in cli.stdout)
+    usage = subprocess.run(me, capture_output=True, text=True, timeout=60)
+    bad += ["no file: not a usage line"] * (usage.returncode == 0 or "usage: guide_why.py" not in usage.stderr + usage.stdout)
+    home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit
+    if home.is_file():
+        import subprocess, tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("guide_why.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
     return kit.report("GUIDE WHY", bad)
 
 

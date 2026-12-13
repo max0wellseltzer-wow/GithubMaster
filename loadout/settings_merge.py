@@ -121,6 +121,9 @@ def repo_folder(repo: Path) -> Path:
     """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
     not made, so every writer below leaves nothing behind for it. When the program that was run is a piece's own
     install.py, its usage lines are printed too."""
+    for part in (".claude", ".claude/hooks", "config"):      # a link in a cloned repo must not make an install write outside it
+        if (Path(repo) / part).exists() and not (Path(repo) / part).resolve().is_relative_to(Path(repo).resolve()):
+            raise SystemExit(f"REFUSED: {Path(repo) / part} is a link to somewhere outside the repo. Nothing was written.")
     if not Path(repo).is_dir():
         ran = sys.modules.get("__main__")
         by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
@@ -265,6 +268,7 @@ def start_hook(repo: Path, program: Path) -> str:
     repo, program = Path(repo).resolve(), Path(program).resolve()
     inside = program.is_relative_to(repo)
     place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
+    place = re.sub(r'([\\"$`])', r"\\\1", place)         # inside double quotes: a $ or backtick in the path is not run
     command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
     target = repo / ".claude" / "settings.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
@@ -287,6 +291,7 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     if not repo.is_dir() or missing:
         raise SystemExit(f"REFUSED: {repo} is not a folder." if not repo.is_dir() else
                          f"REFUSED: {piece} lacks {', '.join(missing)}. Nothing was written.")
+    repo_folder(repo)
     dest = repo / ".claude" / "hooks"
     dest.mkdir(parents=True, exist_ok=True)
     for name in names:
@@ -848,6 +853,22 @@ def selftest() -> int:
         (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [here]}}), encoding="utf-8")
         if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
             problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
+    with tempfile.TemporaryDirectory() as tmp:
+        out, repo = Path(tmp) / "out", Path(tmp) / "repo"
+        out.mkdir(), repo.mkdir(), (repo / ".claude").symlink_to(out)
+        for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
+            try:
+                write()
+                problems.append("a .claude link out of the repo was written through")
+            except SystemExit:
+                pass
+        (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
+        merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
+        odd = Path(tmp) / 'a$(x)`y`"z' / "tool.py"
+        odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
+        command = start_hook(repo, odd)
+        if '\\$(x)' not in command or '\\`y\\`' not in command or '\\"z' not in command:
+            problems.append(f"a $ , backtick or quote in a tool's path is not escaped in its hook: {command}")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

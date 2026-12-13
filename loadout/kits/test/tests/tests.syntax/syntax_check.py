@@ -15,6 +15,7 @@ Forge's syntax piece, 2026-12-10).
 nearest: tests.autotest (after a .py edit, the repo's tests, which costs a test run); delta: here only whether the
 file parses, for more kinds of file, in milliseconds, and nothing at all when it does. Standard library only; no state.
 """
+from __future__ import annotations
 
 import json
 import re

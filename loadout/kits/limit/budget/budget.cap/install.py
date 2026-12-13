@@ -34,6 +34,7 @@ transcript: no cost-state after 7 Stops; with prices it reported $15.92). A limi
 refused; with bill.py missing the hook still exits 0 and uses Claude Code's own total (selftest).
 Not measured: a bench row; whether a session that is told ends sooner. Safe to run again.
 """
+from __future__ import annotations
 
 import json
 import math
@@ -97,6 +98,12 @@ def selftest() -> int:
             pass
     bad += ["--limit alone did not say it speaks only after a run ends"] * ("only after a run ends" not in said(0.5, None, None))
     bad += ["--limit with prices gave the no-prices warning"] * ("WARNING" in said(0.5, 1.0, 5.0))
+    bad += ["one price alone was taken for both"] * ("WARNING" not in said(0.5, 1.0, None) or "WARNING" not in said(0.5, None, 5.0))
+    import budget_cap
+    bad += [f"dollars read {budget_cap.dollars(1.5)!r}, {budget_cap.dollars(0.99)!r}"] * (
+        budget_cap.dollars(1.5) != "$1.50" or budget_cap.dollars(0.99) != "$0.99" or budget_cap.dollars(0.000001) != "$0.000001")
+    bad += ["a bad GHM_CAP_USD was a limit"] * (budget_cap.number("abc") != 0.0 or budget_cap.number("-3") != 0.0
+                                                 or budget_cap.number(None) != 0.0)
 
     def say(name: str, events: list, session: str = "s1", **env: str) -> str | None:
         path = repo / f"{name}.jsonl"

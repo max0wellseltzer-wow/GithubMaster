@@ -24,6 +24,7 @@ before a method is called better. The passage ranked first: 31 misses situated a
 32 bare. Not measured: a reader's answers, a bench row.
 Safe to run again.
 """
+from __future__ import annotations
 
 import shutil
 import sys

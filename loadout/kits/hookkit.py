@@ -150,7 +150,9 @@ def load(top, name: str, default=None):
 def save(top, name: str, value) -> None:
     path = home(top) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")      # whole file or none: a parallel hook never reads half of it
+    tmp.write_text(json.dumps(value, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def context(name: str, text: str) -> dict:
@@ -368,7 +370,7 @@ _OPS = ";&|()<>\n"
 _KEYWORDS = {"{", "}", "!", "then", "do", "else", "elif", "if", "while", "until", "done", "fi", "coproc", "esac"}
 _SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "fish", "tcsh", "csh", "yash", "posh"}
 _SHELL_TAKES = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
-_WRAPPER_TAKES = {"sudo": "ugCDhpr", "doas": "uC", "nice": "n", "timeout": "sk", "xargs": "IiEeLlnPsd",
+_WRAPPER_TAKES = {"sudo": "ugCDhpr", "doas": "uC", "nice": "n", "timeout": "sk", "xargs": "IiEeLlnPsda",
                   "env": "uC", "ionice": "cnp", "stdbuf": "", "setsid": "", "nohup": "", "command": "",
                   "builtin": "", "exec": "a", "chronic": "", "unbuffer": "", "time": "f", "watch": "nd",
                   "busybox": "", "flock": "wE"}
@@ -906,6 +908,7 @@ def selftest() -> int:
     bad += ["home is not the git folder"] * (home(top).name != ".git")
     save(top, "hookkit-test.json", {"a": 1})
     bad += ["state did not round-trip"] * (load(top, "hookkit-test.json") != {"a": 1})
+    bad += ["save left a temp file behind"] * bool(list(home(top).glob("hookkit-test.json.*.tmp")))
     bad += ["missing state is not {}"] * (load(top, "none.json") != {})
     bad += ["deny lost its reason"] * (deny("x")["hookSpecificOutput"]["permissionDecisionReason"] != "x")
     bad += ["replace lost stderr"] * (replace({"stderr": "e"}, "n")["hookSpecificOutput"]["updatedToolOutput"]

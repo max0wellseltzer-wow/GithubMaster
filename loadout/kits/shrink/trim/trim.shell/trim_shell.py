@@ -21,6 +21,7 @@ if the model does not need the printed head in more than about 80% of acted call
 MEASURED.
 The bytes are one call away: the same command with ` # all` on the end passes untouched (a prefix: as it printed).
 """
+from __future__ import annotations
 
 import ast
 import json

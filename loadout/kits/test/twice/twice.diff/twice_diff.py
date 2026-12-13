@@ -71,6 +71,36 @@ def selftest() -> int:
     bad += ["steady command reported as different"] * bool(diff)
     codes, diff = compare(f'"{sys.executable}" -S -B -c "import random,sys; sys.exit(random.randint(0,1)*0)" && exit 3')
     bad += ["exit code not reported"] * (codes != [3, 3])
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+    cli = lambda *w: subprocess.run([*me, *w], capture_output=True, text=True, timeout=120)  # noqa: E731
+    py = f'"{sys.executable}" -S -B'
+    same = cli("--", f"{py} -c \"print('x')\"")
+    bad += [f"agreeing command: {same.returncode} {same.stdout!r}"] * (same.returncode != 0 or not same.stdout.startswith("2 runs, exit codes [0, 0]: same exit code\n")
+                                                                       or "output identical after masking" not in same.stdout)
+    rolls = cli("--runs", "3", "--", f"{py} \"{flaky}\"")
+    bad += [f"differing command: {rolls.returncode} {rolls.stdout!r}"] * (rolls.returncode != 1 or not rolls.stdout.startswith("3 runs, exit codes [0, 0, 0]: same exit code\n")
+                                                                          or "+ run 2: roll" not in rolls.stdout or "+ run 3: roll" not in rolls.stdout or "- run 1: roll" not in rolls.stdout)
+    (top / "alt.py").write_text("import pathlib, sys\nm = pathlib.Path('alt.n')\nn = int(m.read_text()) if m.exists() else 0\nm.write_text(str(n + 1))\nsys.exit(n % 2)\n", encoding="utf-8")
+    alt = subprocess.run([*me, "--", f"{py} alt.py"], capture_output=True, text=True, cwd=top, timeout=120)
+    bad += [f"exit codes that differ: {alt.returncode} {alt.stdout!r}"] * (alt.returncode != 1 or not alt.stdout.startswith("2 runs, exit codes [0, 1]: exit codes differ\n"))
+    for words in ((), ("--",), ("--runs", "1", "--", "echo", "x")):
+        gave = cli(*words)
+        bad += [f"{words}: not exit 2 with a usage line ({gave.returncode})"] * (gave.returncode != 2 or "usage: twice_diff.py" not in gave.stdout)
+    (top / "many.py").write_text("import random\nfor n in range(30):\n    print('line', n, random.random())\n", encoding="utf-8")
+    many = subprocess.run([*me, "--", f"{py} many.py"], capture_output=True, text=True, cwd=top, timeout=120)
+    bad += [f"a long difference was not cut to {SHOWN} lines and counted"] * (
+        many.stdout.count("\n") != 1 + SHOWN + 1 or "... and 40 more" not in many.stdout)
+    slow = once(f'"{sys.executable}" -c "import time; time.sleep(30)"', 0.5)
+    bad += [f"a run past its limit was not stopped as -9: {slow}"] * (slow[0] != -9 or slow[1] != ["(stopped: ran past the time limit)"])
+    bad += ["a long hex id or 0x address was not masked"] * (mask("id deadbeef0123abcd and 0xFFAA12") != ["id <hex> and <addr>"])
+    bad += ["a duration was not masked"] * (mask("took 12ms, 3.4 s and 5 min") != ["took <duration>, <duration> and <duration>"])
+    bad += ["a plain 12-letter word or number was masked"] * (mask("abcdefghijkl 123456789012") != ["abcdefghijkl 123456789012"])
+    home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit
+    if home.is_file():
+        import tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("twice_diff.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
     return kit.report("TWICE DIFF", bad)
 
 

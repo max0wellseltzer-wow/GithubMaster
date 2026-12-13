@@ -1,0 +1,8 @@
+# inspire-loop: Max's example. Pause to inspire, do one move, use it for real, ask if it is good enough; again.
+goal: (give one with --goal)
+budget: steps=24
+loop max=5 until=save-gate:pass|drop
+  inspire
+  work
+  first-hand
+  save-gate

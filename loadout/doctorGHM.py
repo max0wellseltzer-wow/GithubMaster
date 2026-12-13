@@ -53,6 +53,7 @@ import ast
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -94,6 +95,24 @@ def ours(path: Path, source: Path) -> bool:
     kit may ship its own file under that name (brain's repo-kit writes its own session_guard.py)."""
     first = lambda file: file.read_text(encoding="utf-8", errors="replace").lstrip().splitlines()[:1]  # noqa: E731
     return first(path) == first(source)
+
+
+def dead_hooks(entries: list, files: list[Path]) -> list[str]:
+    """A hook that fails at every call, found without running it (2026-12-11: `pythonn ...` and a hook file with a syntax
+    error read ALIVE): the program a command starts is not on PATH (readyGHM's programs are the tool fault's), or a wired file does not parse."""
+    out = []
+    for hook in entries:
+        words = shlex.split(hook["command"], posix=True) if isinstance(hook, dict) and isinstance(hook.get("command"), str) else []
+        words = [w for w in words if not re.fullmatch(r"[A-Za-z_]\w*=.*", w)][:1]
+        if words and re.fullmatch(r"[A-Za-z][\w.+-]*", words[0]) and words[0] not in ready.PROGRAMS and not shutil.which(words[0]) \
+                and words[0] not in ("cd", "echo", "exit", "true", "false", "test", "sh", "bash", "cmd", "powershell", "pwsh", "env"):
+            out.append(f"broken      a hook starts {words[0]}, which is not a program on this PC: it fails at every call")
+    for path in files:
+        try:
+            ast.parse(path.read_text(encoding="utf-8-sig", errors="replace"))
+        except (SyntaxError, ValueError, RecursionError) as error:
+            out.append(f"broken      {path.name} does not parse ({str(error)[:60]}): it fails at every call")
+    return sorted(set(out))
 
 
 def faults(repo: Path, starting: bool = False) -> list[str]:
@@ -154,6 +173,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
         out.append(f"no limit    {len(bare)} hooks have no time limit, first: ...{bare[0]}")
+    out += dead_hooks(entries, [path for path in sorted(hooks.glob("*.py")) if re.search(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])", runs)]
+                      if hooks.is_dir() else [])
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
             for event, matcher, name, where in twice(repo, parsed)]
     out += preset_fault(repo)
@@ -503,6 +524,13 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
+        (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
+        cases += [("a hook that starts a program that is not there is broken, also behind an environment word",
+                   len(dead_hooks(cmd("pythonn -B x.py") + cmd("FOO=1 pythonn x"), [])) == 1),
+                  ("a path, a variable, a shell word, python or a readyGHM program is not judged",
+                   dead_hooks(cmd("/opt/x.sh a") + cmd('"$CLAUDE_PROJECT_DIR/x.sh"') + cmd("echo hi") + cmd("python x.py") + cmd("rtk hook"), []) == []),
+                  ("a hook file that does not parse is broken", len(dead_hooks([], [Path(tmp) / "bad.py"])) == 1)]
         (plain / ".claude" / "preset.txt").write_text("no-such-preset\n[]\n", encoding="utf-8")
         cases += [("a preset.txt that names no preset file is a fault", any(f.startswith("preset") for f in preset_fault(plain)))]
         (plain / ".claude" / "preset.txt").write_text("lean-long\n[]\n", encoding="utf-8")

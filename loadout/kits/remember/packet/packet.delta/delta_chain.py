@@ -13,6 +13,7 @@ the first reply's end only notes where HEAD stands). SessionStart (not a resume)
 and says how to look further back. The task, the transcript and git are read with state_packet's own functions;
 standard library only.
 """
+from __future__ import annotations
 
 import json
 import re
