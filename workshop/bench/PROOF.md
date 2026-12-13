@@ -25,10 +25,15 @@ flow blocks; make GHM use them by itself, in every folder; then homes for every 
 Its status block is written from usage.txt and exams.txt after every run. So far one run an arm; hard-cloud (haiku)
 scores 0/1 on every run, so arms are ranked by questions right: spark-noether 14/15, bare 13, frugal 13, telephoto 13,
 darkframe 12. long-cloud (sonnet): spark-long 9/10 at $0.81. Rule 2 asks 3 and 5 runs an arm before a verdict.
+FOUND 2026-12-13: every one of those preset-arm runs lost one check to the bench, not to the preset. The arm wrote
+.claude/preset.txt naming a preset the exam's pinned snapshot does not hold, and the snapshot's cloudGHM selftest
+reads that record, so `--selftests` failed (repo.selftests; long-cloud's whole grade). bare writes no record and never
+lost it. Seen in the transcripts (`SELFTESTS FAILED (1 of 254): cloudGHM.py` ... `preset frugal: no file`); `--keep
+--arm frugal` (no session) gave KEEP OK. Fixed in benchGHM.apply_arm (arm_selftest, red then green); the tournament
+counts only runs after 2026-12-13T07:00.
 
 ### Open
 - The tournament (resume: `python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt`).
-- Why preset arms fail hard-cloud's repo.selftests while bare passed: not the install (refuted); read a failing transcript.
 - Outside systems never measured as arms: claude-mem, mem0, token-optimizer (vendor claims only).
 - Clinic findings in other repos, kept per repo: workshop/vaults/repos/ (brain and longhaul: hook copies out of date).
 

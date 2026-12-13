@@ -251,7 +251,25 @@ def arm_unknown(arm: str, known: dict) -> bool:
 
 def apply_arm(arm: str, copy: Path) -> None:
     """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>@<KEY>=<value>` applies the preset,
-    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written)."""
+    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written).
+    A copy that is a pinned GithubMaster snapshot with no file for the arm's preset keeps its own .claude/preset.txt:
+    the record naming a preset the snapshot lacks failed the snapshot's own cloudGHM selftest, so every preset arm lost
+    hard-cloud's repo.selftests check and bare never did (found 2026-12-13 in the spark tournament's transcripts)."""
+    record = copy / ".claude" / "preset.txt"
+    before = record.read_bytes() if record.is_file() else None
+    try:
+        apply_arm_now(arm, copy)
+    finally:
+        name = re.split(r"[~@]", arm)[0]
+        presets = copy / "loadout" / "presets"
+        if presets.is_dir() and not any(presets.rglob(name + ".json")):
+            if before is None:
+                record.unlink(missing_ok=True)
+            else:
+                record.write_bytes(before)
+
+
+def apply_arm_now(arm: str, copy: Path) -> None:
     limit = split_arm(arm)
     if limit:
         name, key, value = limit
@@ -282,7 +300,16 @@ def arm_selftest() -> bool:
         copy.mkdir()
         apply_arm("deep@GHM_SEAL_AT=200000", copy)
         env = json.loads((copy / ".claude" / "settings.local.json").read_text(encoding="utf-8"))["env"]
-        return env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env
+        if not (env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env):
+            return False
+    with tempfile.TemporaryDirectory() as d:          # a pinned GithubMaster snapshot that has no file for the arm's preset
+        copy = Path(d) / "copy"
+        (copy / "loadout" / "presets" / "use").mkdir(parents=True)
+        (copy / "loadout" / "presets" / "use" / "old.json").write_text("{}", encoding="utf-8")
+        (copy / ".claude").mkdir()
+        (copy / ".claude" / "preset.txt").write_text("old\n", encoding="utf-8")
+        apply_arm("deep", copy)
+        return (copy / ".claude" / "preset.txt").read_text(encoding="utf-8") == "old\n"
 
 
 def stack_file(name: str) -> list[str]:
