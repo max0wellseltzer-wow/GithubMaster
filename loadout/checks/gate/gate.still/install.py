@@ -64,7 +64,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("gate.still installed")
