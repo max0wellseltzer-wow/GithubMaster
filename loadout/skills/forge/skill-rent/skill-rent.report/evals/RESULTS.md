@@ -46,3 +46,17 @@ Tokens (sum of total_tokens): with 643,782, without 989,530.
   sessions before trusting idle verdicts.
 - One grader (the author). Some child Bash calls were denied by permission rules; with-skill runs still produced
   rent.py output in both cases.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-rent/skill-rent.report --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| subagent-uses-count | 0/5 | 0/5 | yes |
+| window-uses-and-idle | 1/6 | 3/6 | yes |
+
+Verdict (2026-12-13): TOO FEW (2 cases; 6 needed for a verdict): 0 won / 1 lost / 1 tied.

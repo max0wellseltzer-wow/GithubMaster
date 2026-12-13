@@ -795,6 +795,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
+    out.append(("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest()))
+    out.append(("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -820,6 +822,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                      "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -2353,6 +2358,7 @@ def startgate_selftest() -> bool:
 
 
 ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
+MIN_CASES = 6    # fewer cases than this: no verdict at all, TOO FEW (5 of 5 won gives p=0.0625; a TIE "by construction" says nothing)
 
 
 def sign_test(wins: int, losses: int) -> float:
@@ -2360,6 +2366,199 @@ def sign_test(wins: int, losses: int) -> float:
     two arms was a coin toss. Questions on which the arms did the same say nothing and are left out."""
     n, k = wins + losses, min(wins, losses)
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+
+
+def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) -> str:
+    """WIN, LOSS, TIE or TOO FEW for paired cases (a skill eval: with the skill against without). Under MIN_CASES
+    cases no sign test can be under ALPHA, so a TIE there is a property of the count, not of the skill: it is
+    TOO FEW, never TIE or WIN (card 2026-11-28_ExCM5BsC: every 2-case verdict was a TIE by construction)."""
+    if wins + losses + ties < MIN_CASES:
+        return f"TOO FEW ({wins + losses + ties} cases; {MIN_CASES} needed for a verdict)"
+    p = sign_test(wins, losses)
+    if wins + losses and p < alpha:
+        return "WIN" if wins > losses else "LOSS"
+    return f"TIE (p={p:.3f})"
+
+
+def case_verdict_selftest() -> bool:
+    return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
+            and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
+
+
+def skill_flags(has_skills: bool) -> list[str]:
+    """`--disable-slash-commands` hides the Skill tool and every skill and command. Pass it only for a session that
+    must have none: the bare exam arm, a one-call hook probe. A skill eval's with-skill arm never gets it (card
+    2026-11-28_ExCM5BsC: waves forge, meta and nodupes ran with it, so the skill was never loadable), and its
+    without arm does not need it either: the skill is simply not installed, so both arms see the same built-ins."""
+    return [] if has_skills else ["--disable-slash-commands"]
+
+
+def eval_cases(targets: list[str]) -> list[tuple[Path, Path]]:
+    """(variant folder, case folder) for every case under the named themes, ideas or variant folders of
+    loadout/skills. A case.yaml's `runnable: no` is not obeyed: every one says git was denied in the session that
+    wrote it, and each run here is a committed git repo."""
+    root, out = G / "skills", []
+    for target in targets:
+        base = Path(target) if Path(target).is_absolute() else (root / target if (root / target).exists() else Path(target).resolve())
+        for case_file in sorted(base.rglob("evals/*/case.yaml")):
+            if "evals" in case_file.relative_to(root).parts[:-3]:    # a fixture skill inside another skill's eval files
+                continue
+            out.append((case_file.parents[2], case_file.parent))
+    return out
+
+
+def front(text: str) -> tuple[dict, str]:
+    """A prompt.md's front matter (only `key: value` and `key: [a, b]` lines) and its body."""
+    head, body = {}, text
+    if text.startswith("---"):
+        _, raw, body = text.split("---", 2)
+        for line in raw.splitlines():
+            key, _, value = line.partition(":")
+            value = value.strip()
+            if key.strip():
+                head[key.strip()] = [v.strip() for v in value.strip("[]").split(",") if v.strip()] if value.startswith("[") else value
+    return head, body.strip()
+
+
+def stream_facts(stdout: str) -> dict:
+    """From a stream-json run: the reply, cost, turns, every tool call (name and a short input) and whether the
+    Skill tool was offered and called."""
+    facts = {"reply": "", "cost": 0.0, "calls": [], "skill_offered": False, "skill_called": False, "error": ""}
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            facts["skill_offered"] = "Skill" in (event.get("tools") or [])
+        elif event.get("type") == "assistant":
+            for part in (event.get("message") or {}).get("content") or []:
+                if isinstance(part, dict) and part.get("type") == "tool_use":
+                    facts["calls"].append(f"{part.get('name')}: {json.dumps(part.get('input'), default=str)[:300]}")
+                    facts["skill_called"] |= part.get("name") == "Skill"
+        elif event.get("type") == "result":
+            facts.update(reply=str(event.get("result") or ""), cost=float(event.get("total_cost_usd") or 0),
+                         error="" if event.get("subtype") == "success" else str(event.get("subtype")))
+    return facts
+
+
+def grade_run(case: Path, facts: dict, changed: str, model: str) -> tuple[list[bool], float]:
+    """Each grader of the case, judged by one tool-less session that sees only the reply, the tool calls and what
+    changed in the work tree. (passed per grader, judge cost)."""
+    graders = [front(g.read_text(encoding="utf-8"))[1] for g in sorted((case / "graders").glob("*.md"))]
+    if not graders:
+        return [], 0.0
+    ask_ = ("Grade one test run. Judge only from the evidence below, never from what the run meant to do.\n\n"
+            f"TASK GIVEN:\n{front((case / 'prompt.md').read_text(encoding='utf-8'))[1]}\n\n"
+            f"TOOL CALLS (in order):\n" + ("\n".join(facts["calls"])[:12000] or "(none)") +
+            f"\n\nWORK TREE CHANGES (git status after the run):\n{changed or '(none)'}\n\n"
+            f"FINAL REPLY:\n{facts['reply'][:8000] or '(empty)'}\n\nASSERTIONS:\n" +
+            "\n".join(f"{n + 1}. {g}" for n, g in enumerate(graders)) +
+            f"\n\nAnswer with one JSON list of {len(graders)} booleans, true when the assertion holds, and nothing else.")
+    for _ in range(2):
+        done = subprocess.run([shutil.which("claude") or "claude", "-p", ask_, "--model", model, "--max-turns", "1",
+                               "--output-format", "json", "--no-session-persistence", "--setting-sources", "project",
+                               "--strict-mcp-config", *skill_flags(False), "--tools", ""], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=600,
+                              cwd=tempfile.gettempdir(), **CHILD, env=SHORT_CACHE)
+        try:
+            out = json.loads(done.stdout)
+            found = re.search(r"\[[^\[\]]*\]", str(out.get("result") or ""))
+            got = json.loads(found.group(0)) if found else None
+            if isinstance(got, list) and len(got) == len(graders):
+                return [bool(v) for v in got], float(out.get("total_cost_usd") or 0)
+        except ValueError:
+            pass
+    return [], 0.0
+
+
+def eval_run(variant: Path, case: Path, arm: str, model: str) -> dict:
+    """One run of one case: a fresh repo, the case's files placed, committed; for arm `with` the skill installed
+    by skillsGHM. The session keeps its skills in both arms (skill_flags(True)); then graded."""
+    sys.path.insert(0, str(G))
+    import skillsGHM
+    name = skillsGHM.skill_name(variant)
+    head, body = front((case / "prompt.md").read_text(encoding="utf-8"))
+    work = Path(tempfile.mkdtemp(prefix=f"skilleval-{arm}-"))
+    quiet = {"capture_output": True, "text": True, "cwd": work,
+             "env": {k: v for k, v in os.environ.items() if k not in GIT_REPO_VARS}}
+    if (case / "place-files.sh").is_file():
+        subprocess.run(["sh", str(case / "place-files.sh")], **quiet)
+    elif (case / "files").is_dir():                  # no script: skill-creator's way, files/ copied as it is
+        shutil.copytree(case / "files", work, dirs_exist_ok=True)
+        for kept in work.rglob("*.py.txt"):
+            kept.rename(kept.with_suffix(""))
+    subprocess.run(["git", "init", "-q"], **quiet)
+    if arm == "with":
+        subprocess.run([sys.executable, "-B", str(G / "skillsGHM.py"), "install", str(work), name], **quiet)
+    subprocess.run(["git", "add", "-A"], **quiet)
+    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "commit", "-qm", "case"], **quiet)
+    tools = head.get("allowed_tools") or ["Read", "Glob", "Grep", "Skill", "Write", "Edit", "Bash"]
+    try:
+        done = subprocess.run([shutil.which("claude") or "claude", "-p", body, "--model", model, "--setting-sources", "project",
+                               "--allowedTools", *tools, "--output-format", "stream-json", "--verbose", "--max-turns",
+                               str(head.get("max_turns") or 20), "--no-session-persistence", "--strict-mcp-config",
+                               *skill_flags(True)], cwd=work, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", stdin=subprocess.DEVNULL, timeout=int(head.get("timeout_seconds") or 600),
+                              env=SHORT_CACHE, **CHILD)
+        facts = stream_facts(done.stdout)
+    except subprocess.TimeoutExpired:
+        facts = {**stream_facts(""), "error": "timeout"}
+    changed = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], **quiet).stdout.strip()
+    passed, judge_cost = grade_run(case, facts, changed, "haiku")
+    shutil.rmtree(work, ignore_errors=True)
+    return {"skill": name, "case": case.name, "arm": arm, "model": model, "rate": (sum(passed) / len(passed)) if passed else None,
+            "passed": passed, "cost": round(facts["cost"], 5), "judge_cost": round(judge_cost, 5), "error": facts["error"],
+            "skill_offered": facts["skill_offered"], "skill_called": facts["skill_called"]}
+
+
+def eval_verdicts(rows: list[dict]) -> list[str]:
+    """Per skill and pooled over all: cases won, lost, tied by pass rate (with against without), and
+    case_verdict over them. A case either arm could not grade is left out and counted."""
+    by: dict = {}
+    for row in rows:
+        by.setdefault(row["skill"], {}).setdefault(row["case"], {})[row["arm"]] = row["rate"]
+    lines, total = [], [0, 0, 0]
+    for skill in sorted(by):
+        w = l = t = gone = 0
+        for arms in by[skill].values():
+            a, b = arms.get("with"), arms.get("without")
+            if a is None or b is None:
+                gone += 1
+                continue
+            w, l, t = w + (a > b), l + (a < b), t + (a == b)
+        total = [total[0] + w, total[1] + l, total[2] + t]
+        lines.append(f"{skill}: {case_verdict(w, l, t)}: {w} won / {l} lost / {t} tied" + (f", {gone} ungraded" if gone else ""))
+    w, l, t = total
+    return [f"ALL: {case_verdict(w, l, t)}: {w} won / {l} lost / {t} tied, sign test p={sign_test(w, l):.3f}"] + lines
+
+
+def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[dict], list[str]]:
+    """Run every case under `targets` with and without its skill (one run an arm), grade, and judge."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(variant, case, arm) for variant, case in eval_cases(targets) for arm in ("with", "without")]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(lambda job: eval_run(*job, model), jobs))
+    return rows, eval_verdicts(rows)
+
+
+def skill_evals_selftest() -> bool:
+    head, body = front("---\nmax_turns: 5\nallowed_tools: [Read, Skill]\n---\n\nDo it.\n")
+    facts = stream_facts("\n".join(json.dumps(e) for e in (
+        {"type": "system", "subtype": "init", "tools": ["Read", "Skill"]},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "x"}}]}},
+        {"type": "result", "subtype": "success", "result": "done", "total_cost_usd": 0.01})))
+    rows = [{"skill": "s", "case": f"c{n}", "arm": arm, "rate": 1.0 if arm == "with" else 0.5} for n in range(6) for arm in ("with", "without")]
+    few = [r for r in rows if r["case"] in ("c0", "c1")]
+    cases = eval_cases([str(G / "skills" / "nodupes" / "twin-check" / "twin-check.new")])
+    nested = [v.name for v, _ in eval_cases(["forge/grade-the-grader"])]
+    return (head == {"max_turns": "5", "allowed_tools": ["Read", "Skill"]} and body == "Do it."
+            and facts["skill_offered"] and facts["skill_called"] and facts["reply"] == "done" and facts["cost"] == 0.01
+            and skill_flags(True) == [] and skill_flags(False) == ["--disable-slash-commands"]
+            and eval_verdicts(rows)[0].startswith("ALL: WIN") and eval_verdicts(few)[0].startswith("ALL: TOO FEW")
+            and [c.name for _, c in cases] == ["new-not-installed", "new-pair-reported"]
+            and nested and all(name.startswith("grade-the-grader.") for name in nested))
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -3678,7 +3877,20 @@ def main() -> int:
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
                     "throwaway worktree of it; prints a table, writes nothing")
+    ap.add_argument("--skill-evals", nargs="+", metavar="THEME|FOLDER", help="every runnable eval case of these "
+                    "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
+                    "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
+    ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
     a = ap.parse_args()
+    if a.skill_evals:
+        rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
+        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        cost = sum(row["cost"] + row["judge_cost"] for row in rows)
+        print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
+              f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "
+              f"of {sum(r['arm'] == 'with' for r in rows)} with-runs; rows: {kept}")
+        return 0
     if a.meter:
         lines = meter(Path(a.meter))
         print("\n".join(lines))
@@ -3887,4 +4099,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     # an exam runs real claude sessions, which keep their own state under TMPDIR: it is left as it is
-    sys.exit(main() if "--exam" in sys.argv else in_scratch(main))
+    sys.exit(main() if "--exam" in sys.argv or "--skill-evals" in sys.argv else in_scratch(main))
