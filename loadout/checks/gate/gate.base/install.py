@@ -187,6 +187,22 @@ def selftest() -> int:
     if not behaves:
         print("  the installed gate misbehaved:", run.returncode, run.stdout[-150:], lst.returncode, clean.returncode, dirty.returncode, dirty.stdout[-150:], dirty.stderr[-150:], needed)
     ok = ok and behaves
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, tempfile.TemporaryDirectory() as out:
+        repo, tally = Path(tmp), Path(out) / "runs"      # a passing check that counts its runs, outside the tree
+        fresh(repo)
+        install(repo, [f"python -c \"open(r'{tally}', 'a').write('x')\""])
+        stop = lambda: subprocess.run([sys.executable, str(repo / FILE)], cwd=repo, input=b"{}", capture_output=True)  # noqa: E731
+        runs = lambda: len(tally.read_text()) if tally.is_file() else 0  # noqa: E731
+        (repo / "a.txt").write_text("a", encoding="utf-8")
+        stop(), stop()
+        once = runs() == 1                               # the same tree, passed: not run again
+        (repo / "a.txt").write_text("b", encoding="utf-8")
+        stop()
+        subprocess.run([sys.executable, str(repo / FILE), "--run"], cwd=repo, capture_output=True)
+        memo = once and runs() == 3                      # a change runs it; --run (the commit's) always does
+    if not memo:
+        print("  the Stop gate ran the list again on a tree it had passed, or skipped a changed one, or --run skipped it")
+    ok = ok and memo
     sys.path.insert(0, str(HERE))
     import check_gate
     cases = {"git commit -m x --no-verify": 1, "git commit --no-ver -m x": 1, "git commit -n -m x": 1, "git commit -anm x": 1,
