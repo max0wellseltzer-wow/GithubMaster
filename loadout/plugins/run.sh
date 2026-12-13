@@ -4,7 +4,8 @@
 #
 #   sh run.sh <python flags> <script> [args]    run the script (e.g. sh run.sh -S -B x.py --hook)
 #   sh run.sh --check                           at session start: silent when a Python 3 works, else one line
-#                                               telling the owner the install command for their system
+#                                               telling the owner the install command for their system (once a
+#                                               session however many plugins run it: a marker in $TMPDIR)
 #   sh run.sh --which                           print the Python it would use, or nothing
 #   sh run.sh --native                          print the native program in use and the hooks it holds, or nothing
 #
@@ -75,10 +76,16 @@ case "$1" in
     exit 0 ;;
   --check)
     native_build
+    once() {          # every GithubMaster plugin runs this check: the first in a session speaks, the others stay quiet
+      sid=$(sed -n 's/.*"session_id" *: *"\([^"]*\)".*/\1/p' 2>/dev/null | cut -c1-80)
+      [ -n "$sid" ] || return 0
+      mkdir "${TMPDIR:-/tmp}/ghm-check-$sid" 2>/dev/null     # mkdir is atomic: plugins checked at once race safely
+    }
     if pick; then
       [ -n "$PYARG" ] && set -- "$PY" "$PYARG" || set -- "$PY"
       "$@" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1 && exit 0
       ver=$("$@" -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>/dev/null)
+      once || exit 0
       printf '{"systemMessage":"GithubMaster plugin: Python %s is too old for its hooks (3.9 or newer). Update Python, then open a new terminal."}\n' "$ver"
       exit 0
     fi
@@ -87,6 +94,7 @@ case "$1" in
       Darwin*) how="xcode-select --install  (or: brew install python)" ;;
       *) how="sudo apt install python3  (Fedora: sudo dnf install python3)" ;;
     esac
+    once || exit 0
     printf '{"systemMessage":"GithubMaster plugin: no working Python 3 was found, so its hooks are off. Install it with: %s"}\n' "$how"
     exit 0 ;;
 esac

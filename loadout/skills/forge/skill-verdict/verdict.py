@@ -1,4 +1,4 @@
-"""verdict.py - WIN, LOSS or TIE between two configurations of a skill-creator benchmark, by the exact sign test.
+"""verdict.py - WIN, LOSS, TIE or TOO FEW (under 6 cases, benchGHM.MIN_CASES) between two configurations of a skill-creator benchmark, by the exact sign test.
 
     python verdict.py <workspace>/iteration-N [--a with_skill] [--b without_skill] [--alpha 0.05]
     python verdict.py --selftest
@@ -20,7 +20,7 @@ from pathlib import Path
 
 GHM = next(p for p in Path(__file__).resolve().parents if (p / "workshop" / "bench" / "benchGHM.py").is_file())
 sys.path.insert(0, str(GHM / "workshop" / "bench"))
-from benchGHM import sign_test  # noqa: E402
+from benchGHM import MIN_CASES, sign_test  # noqa: E402
 
 
 def grading_runs(config_dir: Path) -> list[Path]:
@@ -68,7 +68,9 @@ def judge(iteration: Path, a: str, b: str, alpha: float = 0.05) -> tuple[str, li
         cost_b += [tok_b] if tok_b is not None else []
         lines.append(f"  {case.name}: {a} {rate_a:.2f} vs {b} {rate_b:.2f} -> {mark}")
     p = sign_test(wins, losses)
-    if wins + losses == 0:
+    if wins + losses + ties < MIN_CASES:      # no verdict can come out of so few: never a TIE or WIN by construction
+        verdict = f"TOO FEW ({wins + losses + ties} cases; at least {MIN_CASES} needed for a verdict: add cases)"
+    elif wins + losses == 0:
         verdict = "TIE (no case parted them)"
     elif p <= alpha:
         verdict = "WIN" if wins > losses else "LOSS"
@@ -106,7 +108,7 @@ def selftest() -> int:
         put(f"c{n}", "with_skill", 1.0, 100)
         put(f"c{n}", "without_skill", 0.0, 100)
     verdict, _ = judge(small, "with_skill", "without_skill")
-    bad += [f"5 of 5 cannot reach p<=0.05, should be a TIE, got {verdict}"] * (not verdict.startswith("TIE"))
+    bad += [f"5 cases are under MIN_CASES, should be TOO FEW, got {verdict}"] * (not verdict.startswith("TOO FEW"))
     print("\n".join(bad) or "selftest: ok")
     return 1 if bad else 0
 

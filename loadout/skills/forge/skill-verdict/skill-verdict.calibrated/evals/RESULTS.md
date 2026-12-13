@@ -53,3 +53,18 @@ Tokens per run (cache reads included): iteration 1 mean 273,177 with_skill, 351,
 ## Limits
 - One grader (inline). The added check was written after reading iteration 1, so it is not blind to the output.
 - Non-bare sessions; global settings and CLAUDE.md loaded for both arms.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-verdict/skill-verdict.calibrated --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| noise-run-too-noisy | 3/3 | 2/3 | yes |
+| quiet-clean-win | 0/4 | 4/4 | yes |
+| win-not-all-right | 4/4 | 1/4 | yes |
+
+Verdict (2026-12-13): TOO FEW (3 cases; 6 needed for a verdict): 2 won / 1 lost / 0 tied.

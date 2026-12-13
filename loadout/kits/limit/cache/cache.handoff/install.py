@@ -1,6 +1,7 @@
 """Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted.
 
     python <GithubMaster>/loadout/kits/limit/cache/cache.handoff/install.py <repo> [--handoffs <folder>]
+    python install.py --selftest
 
 Copies idle_handoff.py to .claude/hooks/ and adds it to Stop twice: once to run at once (the size check) and once
 as an async hook that may wake the idle session (the 50-minute timer). Its docstring says when it speaks, what it
@@ -38,7 +39,50 @@ def install(repo: Path, handoffs: str = "") -> None:
         settings_merge.env(repo, {"GHM_HANDOFF_DIR": Path(handoffs).as_posix()}, replace=True)
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+
+    kits = settings_merge.LOADOUT / "kits"
+    expect = ['idle_handoff.py', 'hookkit.py']
+    events = {'Stop': 'idle_handoff.py'}
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        install(repo)
+        hooks = repo / ".claude" / "hooks"
+        assert sorted(x.name for x in hooks.iterdir()) == sorted(expect), sorted(x.name for x in hooks.iterdir())
+        for name in expect:                      # each copy is the piece's own file, byte for byte
+            src = (kits if name == "hookkit.py" else HERE if (HERE / name).is_file() else next(kits.rglob(name)).parent) / name
+            assert (hooks / name).read_bytes() == src.read_bytes(), name
+        settings = repo / ".claude" / "settings.json"
+        if events:
+            conf = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+            assert set(conf) == set(events), set(conf)
+            for event, script in events.items():
+                cmds = [h["command"] for g in conf[event] for h in g["hooks"]]
+                assert any(c.endswith("/.claude/hooks/" + script + '"') or script in c for c in cmds), (event, cmds)
+        else:
+            assert not settings.exists()         # this piece wires nothing
+        before = sorted(str(x.relative_to(repo)) for x in repo.rglob("*"))
+        text = settings.read_text(encoding="utf-8") if events else ""
+        install(repo)                            # again: same files, same settings, no second hook
+        assert sorted(str(x.relative_to(repo)) for x in repo.rglob("*")) == before
+        assert (settings.read_text(encoding="utf-8") if events else "") == text
+        ghost = repo / "no-such-folder"
+        try:
+            install(ghost)
+            raise AssertionError("a path that is no folder was not refused")
+        except SystemExit as e:
+            assert str(e).startswith("REFUSED"), e
+        assert not ghost.exists()
+        assert sorted(str(x.relative_to(repo)) for x in repo.rglob("*")) == before
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     args = sys.argv[1:]
     where = args[args.index("--handoffs") + 1] if "--handoffs" in args else ""
     install(Path(args[0]), where)
