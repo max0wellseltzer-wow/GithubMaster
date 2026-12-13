@@ -477,10 +477,26 @@ def pages() -> dict:
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
         for path in CODE:
-            said = [ast.get_docstring(node, clean=False) or "" for node in nodes(path)
-                    if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
-            WORDS[rel(path)] = "\n".join(said)
+            WORDS[rel(path)] = "\n".join(docstrings(path)[0])
     return WORDS
+
+
+DOCS: dict = {}                    # each code file's docstrings and the lines they span, read once (or by a parse worker)
+
+
+def docstrings(path: Path) -> tuple:
+    """A code file's docstrings, one for each module, function and class in walk order ("" where it has none), and
+    the first and last line of each docstring it has: what pages() and retired() read of its tree."""
+    if path not in DOCS:
+        said, spans = [], []
+        for node in nodes(path):
+            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                text = ast.get_docstring(node, clean=False)
+                said.append(text or "")
+                if text is not None:
+                    spans.append((node.body[0].lineno, node.body[0].end_lineno))
+        DOCS[path] = (said, spans)
+    return DOCS[path]
 
 
 def named(text: str) -> set:
@@ -526,10 +542,8 @@ def retired() -> list:
     code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
     for path in CODE:
         lines = TEXT[path].splitlines()
-        for node in nodes(path):
-            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
-                    and ast.get_docstring(node, clean=False) is not None:
-                lines[node.body[0].lineno - 1:node.body[0].end_lineno] = [""] * (node.body[0].end_lineno - node.body[0].lineno + 1)
+        for first, last in docstrings(path)[1]:
+            lines[first - 1:last] = [""] * (last - first + 1)
         code += lines
     code = "\n".join(code)
     dead = {name for name in gone - live if len(name) > 4 and re.search(r"[._-]", name) and name not in code}
@@ -684,27 +698,39 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, 
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
-# needs no parse and starts first; the rest wait for every file to be parsed once, then share the trees.
-EARLY = ("loads",)
-GROUPS = (("paths", "retired"), ("compiles", "docstring", "stdlib", "no_cache"))
+# and the next slowest checks, which read no shared tree, start first (EARLY). Parsing every file was the longest
+# step (3 s of 5 on a busy PC, 2026-12-13), so PARTS processes each parse a share of the files: each runs SLICED
+# on its share and sends back what pages() and retired() read of the trees (docstrings()); GROUPS and the PAGES
+# checks start once every share is back. The doctor starts all this (begin()) before its own checks.
+EARLY = (("loads",), ("copies", "wired", "order", "constitution"))     # read no tree they do not parse themselves
+GROUPS = (("paths",), ("retired",))            # each reads pages(): built once in each process
+SLICED = ("compiles", "docstring", "stdlib", "no_cache")     # each goes file by file: its lines for a share are its lines
+PAGES = ("tables", "generated")                               # read pages(): run once every share's docstrings() is back
+PARTS = max(1, min(4, os.cpu_count() or 1))
+
+
+def attempt(check) -> tuple[bool, list[str]]:
+    """A check's lines, and whether it ran to the end."""
+    try:
+        return True, [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
+    except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
+        return False, [f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}"]
 
 
 def run(check) -> list[str]:
-    try:
-        return [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
-    except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
-        return [f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}"]
+    return attempt(check)[1]
 
 
-def fork(group: list) -> tuple:
+def fork(group: list, work=None) -> tuple:
     """Run a group of checks in a child process; its lines come back through a pipe. git's answers (RUNNING) are
-    each read by the one check that asked, in whichever process that check runs."""
+    each read by the one check that asked, in whichever process that check runs. `work`, if given, makes the
+    child's answer instead."""
     read_end, write_end = os.pipe()
     pid = os.fork()
     if pid == 0:
         os.close(read_end)
         try:
-            data = json.dumps({check.__name__: run(check) for check in group}).encode()
+            data = json.dumps(work() if work else {check.__name__: run(check) for check in group}).encode()
             with os.fdopen(write_end, "wb") as pipe:
                 pipe.write(data)
         finally:
@@ -724,23 +750,75 @@ def collect(child: tuple) -> dict:
         return {c.__name__: [f"{c.__name__.strip('_'):11} COULD NOT RUN: its process died"] for c in group}
 
 
+def shares(paths: list, parts: int) -> list[list]:
+    """The files in order, cut into at most `parts` runs of about the same size of text."""
+    total, out, size = sum(len(TEXT[path]) for path in paths), [[]], 0
+    for path in paths:
+        if size >= total * len(out) / parts and len(out) < parts:
+            out.append([])
+        out[-1].append(path)
+        size += len(TEXT[path])
+    return [share for share in out if share]
+
+
+def part(share: list, group: list):
+    """A parse worker: parse its share, run the SLICED checks on that share alone, send back each file's docstrings()."""
+    def work() -> dict:
+        global TEXT, HOOKS
+        for path in share:
+            try:
+                docstrings(path)
+            except (SyntaxError, ValueError, RecursionError):
+                pass                    # compiles reports it; whoever reads the file again meets the same error
+        mine = {path: TEXT[path] for path in share}
+        TEXT, HOOKS = mine, [path for path in HOOKS if path in mine]
+        return {"docs": {str(path): DOCS[path] for path in share if path in DOCS},
+                "lines": {check.__name__: attempt(check) for check in group}}
+    return work
+
+
+STARTED: dict = {}                # the processes begin() started: they need nothing the caller does after it
+
+
+def pick(names) -> list:
+    named = {check.__name__: check for check in CHECKS}
+    return [named[name] for name in names if name in named]
+
+
+def begin() -> None:
+    """Ask git, and start the processes that run loads and parse the files, so they work while the caller (the
+    doctor) does its own checks; faults() takes them up. Where there is no fork only git is asked."""
+    ask()
+    if STARTED or not hasattr(os, "fork") or sys.platform == "win32":
+        return
+    # a hook file outside TEXT makes stdlib fail on it: that check then runs whole, here, as it would alone
+    sliced = pick(name for name in SLICED if name != "stdlib" or set(HOOKS) <= set(TEXT))
+    STARTED.update(early=[fork(pick(group)) for group in EARLY], sliced=sliced,
+                   parts=[fork(sliced, part(share, sliced)) for share in shares(list(TEXT), PARTS)])
+
+
 def faults(parallel: bool = True) -> list[str]:
     """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
     answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
     ask()
     if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
         return [line for check in CHECKS for line in run(check)]
-    named = {check.__name__: check for check in CHECKS}
-    pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
-    children = [fork(pick(EARLY))]
-    for path in TEXT:                   # parsed once, before the next forks: every process shares the trees
-        try:
-            nodes(path)
-        except (SyntaxError, ValueError, RecursionError):
-            pass                        # compiles reports it
-    children += [fork(pick(group)) for group in GROUPS]
-    taken = set(EARLY).union(*GROUPS)
+    begin()
+    children, sliced, parts = STARTED["early"], STARTED["sliced"], STARTED["parts"]
+    STARTED.clear()
+    taken = set().union(*EARLY, *GROUPS, (check.__name__ for check in sliced), PAGES)
     found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken}
+    answers = [collect(child) for child in parts]
+    for answer in answers:
+        DOCS.update((Path(name), (said, [tuple(span) for span in spans]))
+                    for name, (said, spans) in answer.get("docs", {}).items())
+    for check in sliced:                # the shares' lines in file order. Run whole, a check stops at its first
+        got = [answer["lines"][check.__name__] if "lines" in answer else (False, answer[check.__name__])
+               for answer in answers]   # error: so the first share that failed (or died) is the check's one line
+        failed = [lines for ok, lines in got if not ok]
+        found[check.__name__] = failed[0] if failed else [line for _, lines in got for line in lines]
+    children += [fork(pick(group)) for group in GROUPS]
+    found.update({check.__name__: run(check) for check in pick(PAGES)})
     for child in children:
         found.update(collect(child))
     return [line for check in CHECKS for line in found[check.__name__]]

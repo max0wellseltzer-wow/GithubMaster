@@ -152,7 +152,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     if itself:
         sys.path.insert(0, str(repo / "workshop" / "bench"))
         import checkupGHM
-        checkupGHM.ask()                       # its git questions are answered while the hooks below are read
+        checkupGHM.begin()                     # its git questions, and its slowest checks, run while the hooks below are read
     checks = repo / "config" / "checks.txt"
     # what runs a copied file: a hook, a check, a server .mcp.json starts (graph_serve.py), or a person by hand
     # settings.local.json too: a --local apply wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)
