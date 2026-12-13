@@ -1,7 +1,8 @@
 """savepoint.autosave: after each edit on a claude/* branch, commit that one file as a WIP commit and push it to the
 session's own branch, so a reclaimed cloud container loses nothing.
 
-    PostToolUse hook (Edit|Write|MultiEdit|NotebookEdit):  python -S -B .claude/hooks/savepoint_autosave.py --hook
+    PostToolUse hook (Edit|Write|MultiEdit|NotebookEdit), Stop, SessionStart (startup):
+        python -S -B .claude/hooks/savepoint_autosave.py --hook
     python savepoint_autosave.py --selftest
 
 Ported from the brain repo's .claude/hooks/autosave.py (max0wellseltzer-wow/brain#20), not written twice: same rules,
@@ -13,8 +14,15 @@ It stays silent and saves nothing when: the branch is not claude/* (so never mas
 the file is outside the checkout, ignored by git, looks like a secret (.env, *.pem, *.key, id_*, credentials*,
 *secret*), or is on the keep list (<git dir>/info/keep-uncommitted, written by sweep.hookfiles `keep`); a merge,
 rebase, cherry-pick or revert is under way; or GHM_AUTOSAVE=0. A failure never blocks the edit and never speaks.
-A file changed only by a shell command is not saved here (savepoint.prompt keeps those locally, at each prompt).
-Standard library only.
+Stop: what the session STAGED and never committed is saved the same way, as one "wip(autosave): staged ..." commit
+of the index only (card 2026-12-05_TfzWn69i: 22 staged files lost with the container). Not staged is not saved: an
+untracked or merely changed file may be scratch, and only the session knows. A staged secret-looking path stops it.
+SessionStart (startup): says where autosaved work is, once: the WIP commits on this branch since its last own
+commit, and, the important case after a reclaimed container, autosaved commits on origin/<branch> that this checkout
+does not have (`git merge --ff-only origin/<branch>` brings them back). Read from the refs the clone already has: no
+fetch. Silent when there is nothing to say.
+A file changed only by a shell command and never staged is not saved here (savepoint.prompt keeps those locally, at
+each prompt). Standard library only.
 """
 
 from __future__ import annotations
@@ -43,6 +51,60 @@ def ok(top, *args: str) -> bool:
         return subprocess.run(["git", *args], cwd=str(top), capture_output=True, timeout=60, env=env).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def ready(top: str) -> tuple:
+    """(why not, branch, git dir): why not is "" when an autosave may commit here now."""
+    if os.environ.get("GHM_AUTOSAVE") == "0":
+        return "off", "", ""
+    branch = kit.git(top, "branch", "--show-current").strip()
+    if not branch.startswith("claude/"):
+        return "not-claude-branch", branch, ""
+    gitdir = kit.git(top, "rev-parse", "--absolute-git-dir").strip()
+    if any(os.path.exists(os.path.join(gitdir, b)) for b in BUSY):
+        return "busy", branch, gitdir
+    return "", branch, gitdir
+
+
+def save_staged(top: str, push: bool = True) -> str:
+    """At Stop: commit the index as it stands (only what the session staged), unless something staged looks secret."""
+    why, branch, gitdir = ready(top)
+    if why:
+        return why
+    staged = [x for x in kit.git(top, "diff", "--cached", "--name-only", "-z").split("\0") if x]
+    if not staged:
+        return "nothing-staged"
+    if any(SECRET.search(x) for x in staged):
+        return "refused"
+    name = staged[0] if len(staged) == 1 else f"{len(staged)} files ({staged[0]}, ...)"
+    if not ok(top, "commit", "-q", "--no-verify", "-m", f"wip(autosave): staged {name}{TRAILER}"):
+        return "commit-failed"
+    if push:
+        background_push(top, branch, gitdir)
+    return "saved"
+
+
+def where(top: str) -> str:
+    """At start: the autosaved work this checkout has on top, and what only origin/<branch> has."""
+    branch = kit.git(top, "branch", "--show-current").strip()
+    if not branch.startswith("claude/"):
+        return ""
+    said = []
+    mine = 0
+    for subject in kit.git(top, "log", "-50", "--format=%s", "HEAD").splitlines():
+        if not subject.startswith("wip(autosave): "):
+            break
+        mine += 1
+    if mine:
+        said.append(f"{mine} autosave WIP commit(s) on top of {branch}: keep them, or fold them into one real commit")
+    remote = f"origin/{branch}"
+    if kit.git(top, "rev-parse", "-q", "--verify", f"refs/remotes/{remote}").strip():
+        ahead = [x for x in kit.git(top, "log", "--format=%s", f"HEAD..{remote}").splitlines()]
+        saved = [x for x in ahead if x.startswith("wip(autosave): ")]
+        if saved:
+            said.append(f"{remote} holds {len(ahead)} commit(s) this checkout lacks, {len(saved)} of them autosaved "
+                        f"work from an earlier container: `git merge --ff-only {remote}` brings them back")
+    return "[savepoint.autosave] " + "; ".join(said) + "." if said else ""
 
 
 def save(path: str, push: bool = True) -> str:
@@ -94,13 +156,20 @@ def background_push(top: str, branch: str, gitdir: str) -> None:
 
 
 def reply(ev: dict) -> dict | None:
-    if ev.get("hook_event_name") == "PostToolUse" and ev.get("tool_name") in TOOLS:
+    name = ev.get("hook_event_name")
+    if name == "Stop":
+        save_staged(str(kit.root(ev)))
+        return None
+    if name == "SessionStart":
+        text = where(str(kit.root(ev)))
+        return kit.context("SessionStart", text) if text else None
+    if name == "PostToolUse" and ev.get("tool_name") in TOOLS:
         ti = ev.get("tool_input") or {}
         path = ti.get("file_path") or ti.get("notebook_path") or ""
         if path and not os.path.isabs(path):
             path = str(kit.root(ev) / path)
         save(path)
-    return None                                     # never speaks, never blocks
+    return None                                     # an edit or a Stop: never speaks, never blocks
 
 
 def selftest() -> int:
@@ -134,9 +203,44 @@ def selftest() -> int:
     bad += ["it spoke"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read", "cwd": str(top),
                                   "tool_input": {"file_path": str(f)}}) is not None)
     bad += ["a Read made a commit"] * (kit.git(top, "rev-parse", "HEAD") != head)
+    bad += stop_and_start_selftest()
     (top / ".git" / "MERGE_HEAD").write_text("x", encoding="utf-8")
     bad += ["saved during a merge"] * (save(str(f), push=False) != "busy")
+    bad += ["staged work saved during a merge"] * (save_staged(str(top), push=False) != "busy")
     return kit.report("savepoint.autosave", bad)
+
+
+def stop_and_start_selftest() -> list:
+    top = kit.sandbox()
+    t = str(top)
+    kit.git(top, "checkout", "-q", "-B", "master")
+    (top / "s1.txt").write_text("1", encoding="utf-8")
+    kit.git(top, "add", "s1.txt")
+    bad = ["staged work saved on master"] * (save_staged(t, push=False) != "not-claude-branch")
+    kit.git(top, "checkout", "-q", "-b", "claude/y")
+    bad += ["a start with nothing autosaved spoke"] * (where(t) != "")
+    (top / "s2.txt").write_text("2", encoding="utf-8")
+    kit.git(top, "add", "s2.txt")
+    (top / "loose.txt").write_text("scratch", encoding="utf-8")        # never staged: not saved
+    reply({"hook_event_name": "Stop", "cwd": t})
+    log = kit.git(top, "log", "-1", "--format=%s")
+    bad += ["staged files were not saved at Stop"] * ("wip(autosave): staged 2 files" not in log)
+    bad += ["an unstaged file was saved at Stop"] * ("loose.txt" not in kit.git(top, "status", "--porcelain"))
+    bad += ["Stop with nothing staged did something"] * (save_staged(t, push=False) != "nothing-staged")
+    (top / "id_rsa").write_text("k", encoding="utf-8")
+    kit.git(top, "add", "id_rsa")
+    bad += ["a staged secret was committed"] * (save_staged(t, push=False) != "refused")
+    kit.git(top, "reset", "-q", "id_rsa")
+    said = str(reply({"hook_event_name": "SessionStart", "cwd": t}))
+    bad += [f"start did not count this branch's autosaves: {said}"] * ("1 autosave WIP commit" not in said)
+    # a reclaimed container: the remote branch holds autosaves this fresh checkout lacks
+    tip = kit.git(top, "rev-parse", "HEAD").strip()
+    kit.git(top, "update-ref", "refs/remotes/origin/claude/y", tip)
+    kit.git(top, "reset", "-q", "--hard", "HEAD~1")
+    said = where(t)
+    bad += [f"start did not point at the remote's autosaved work: {said}"] * (
+        "origin/claude/y holds 1 commit" not in said or "merge --ff-only origin/claude/y" not in said)
+    return bad
 
 
 if __name__ == "__main__":

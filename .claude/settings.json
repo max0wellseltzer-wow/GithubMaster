@@ -361,6 +361,15 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -523,6 +532,16 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
             "timeout": 1800
           }
         ]

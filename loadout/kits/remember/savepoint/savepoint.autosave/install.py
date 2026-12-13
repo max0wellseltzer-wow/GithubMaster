@@ -6,7 +6,8 @@ workshop/vaults/sessions/cards/2026-12-05_TfzWn69i.md (22 staged files never com
 2026-12-04_wfqtkYSX.md, 2026-12-04_Gmes93R7.md, 2026-12-04_FPTyssuW.md, 2026-11-28_QUxzgFRq.md, 2026-11-29_EEsHCekd.md.
 The same hook runs in the brain repo since max0wellseltzer-wow/brain#20; this is its port, not a second design.
 Cost every session: 0 bytes at start; one PostToolUse run per Edit/Write/MultiEdit/NotebookEdit (four or five git
-calls, one background push). Never on master/main: only a claude/* branch. Files on the keep list
+calls, one background push); one per Stop (commits only what was staged); one per startup (reads refs, may
+print one line). Never on master/main: only a claude/* branch. Files on the keep list
 (sweep.hookfiles `keep`) are never committed. Off: GHM_AUTOSAVE=0.
 Measured: not measured (the selftest is the proof).
 
@@ -22,7 +23,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "savepoint_autosave.py", {"PostToolUse": "Edit|Write|MultiEdit|NotebookEdit"}, "--hook")
+    settings_merge.kit(HERE, repo, "savepoint_autosave.py", {"PostToolUse": "Edit|Write|MultiEdit|NotebookEdit", "Stop": "", "SessionStart": "startup"}, "--hook")
 
 
 if __name__ == "__main__":

@@ -273,6 +273,16 @@ def installed() -> list:
             and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()]
 
 
+def hooklogs() -> list:
+    """A file a hook writes on every run (sweep.hookfiles' rule: .claude/error-atlas.jsonl, prompts.log, *-state.json)
+    tracked in git keeps the tree dirty, and every Stop check sends the session back for it. .claude/error-atlas.jsonl
+    was, until Max had it untracked on 2026-12-13: keep it out of the index and in .gitignore."""
+    sweep = load(GM / "loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py")
+    return [f"{name} is a hook's log and is tracked: `git rm --cached {name}` and add it to .gitignore"
+            for name in git("ls-files", ".claude").splitlines()
+            if name.count("/") == 1 and sweep.hookfile(name.split("/", 1)[1])]
+
+
 def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
     """The native port (plugins/native/hookkit.hpp) knows the same machine-delivered tags and heads as hookkit.py's
     from_person: a tag added on one side only makes a native hook read another session's words as the owner's."""
@@ -680,7 +690,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, contract, hooks]
+          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, hooklogs]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
