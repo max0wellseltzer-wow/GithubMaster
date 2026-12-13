@@ -835,6 +835,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -2944,13 +2947,20 @@ def power_selftest() -> bool:
 
 def stray_selftest() -> bool:
     """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
-    may leave anything behind. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
+    may leave anything behind. One that takes its repo through repo_arg is also run with no argument, and each of the
+    three must exit 1 with REFUSED and its usage lines. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
     other pieces copied their files into the folder a mistyped path named."""
     from concurrent.futures import ThreadPoolExecutor
 
+    import ast
+
+    def takes(script: Path) -> bool:          # its repo comes through repo_arg: refused with exit 1 and its usage too
+        return any(isinstance(node, ast.Attribute) and node.attr == "repo_arg"
+                   for node in ast.walk(ast.parse(script.read_text(encoding="utf-8"))))
+
     scripts = [G / piece / "install.py" for piece in APPLY.installable()]
     with ThreadPoolExecutor(8) as pool:
-        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=False), scripts))
+        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=takes(script)), scripts))
     for script, bad in zip(scripts, found):
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
