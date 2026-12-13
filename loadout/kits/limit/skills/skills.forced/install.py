@@ -15,6 +15,7 @@ run again: a page that changed in the vault replaces the copy. Not yet measured 
 --rule forces a page of workshop/vaults/rules/ the same way (ticket 22): one rule a file, written for a cost the
 deep mine found, or a copy of one of Max's harnesses. --skill and --rule may be given together.
 """
+from __future__ import annotations
 
 import re
 import shutil

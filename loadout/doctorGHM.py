@@ -15,7 +15,9 @@
 applyGHM.py brings a workspace up to date; this says whether it is. Installed is not the same as working: on
 2026-11-16 RTK was installed in no workspace and nobody knew, and a graph was seven commits behind.
     differs       a hook file under .claude/hooks/ is not the copy GithubMaster holds now: an older
-                  install, or an edit made in the workspace that never came back here
+                  install, or an edit made in the workspace that never came back here. A copy kept
+                  different on purpose is listed in .claude/hooks/kept-local.txt ("file.py sha12 why",
+                  sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
     broken        a hook in the settings runs a file that is not there
     missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
@@ -53,6 +55,7 @@ import ast
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -78,6 +81,7 @@ RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an 
 SHIPPED = {path.name: path for path in sorted(G.rglob("*.py"))     # only files a piece's installer copies, at any depth: a
            if path.name != "install.py" and (path.parent / "install.py").is_file()}  # workspace's own alive.py is not ours
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
+KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
 REMIND = 24 * 3600            # seconds: a fault still there this long after it was told is told again, once
 
@@ -94,6 +98,40 @@ def ours(path: Path, source: Path) -> bool:
     kit may ship its own file under that name (brain's repo-kit writes its own session_guard.py)."""
     first = lambda file: file.read_text(encoding="utf-8", errors="replace").lstrip().splitlines()[:1]  # noqa: E731
     return first(path) == first(source)
+
+
+def dead_hooks(entries: list, files: list[Path]) -> list[str]:
+    """A hook that fails at every call, found without running it (2026-12-11: `pythonn ...` and a hook file with a syntax
+    error read ALIVE): the program a command starts is not on PATH (readyGHM's programs are the tool fault's), or a wired file does not parse."""
+    out = []
+    for hook in entries:
+        words = shlex.split(hook["command"], posix=True) if isinstance(hook, dict) and isinstance(hook.get("command"), str) else []
+        words = [w for w in words if not re.fullmatch(r"[A-Za-z_]\w*=.*", w)][:1]
+        if words and re.fullmatch(r"[A-Za-z][\w.+-]*", words[0]) and words[0] not in ready.PROGRAMS and not shutil.which(words[0]) \
+                and words[0] not in ("cd", "echo", "exit", "true", "false", "test", "sh", "bash", "cmd", "powershell", "pwsh", "env"):
+            out.append(f"broken      a hook starts {words[0]}, which is not a program on this PC: it fails at every call")
+    for path in files:
+        try:
+            ast.parse(path.read_text(encoding="utf-8-sig", errors="replace"))
+        except (SyntaxError, ValueError, RecursionError) as error:
+            out.append(f"broken      {path.name} does not parse ({str(error)[:60]}): it fails at every call")
+    return sorted(set(out))
+
+
+def user_servers(repo: Path, config: Path | None = None) -> str:
+    """" graph_serve" when ~/.claude.json starts graphify's MCP server for this folder, else "". graphify.cloud
+    registers the server there, as `python -m graphify.serve` (graph_serve.py's own job, done by graph_serve's
+    finder at install), so the copied graph_serve.py runs from nothing and was called a fault at every start of
+    the cloud /home/user workspace (2026-12-12), which a session is told to report before other work."""
+    config = config or Path.home() / ".claude.json"
+    try:
+        data = json.loads(config.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    projects = data.get("projects") if isinstance(data, dict) and isinstance(data.get("projects"), dict) else {}
+    mine = projects.get(Path(repo).resolve().as_posix()) or {}
+    servers = mine.get("mcpServers") if isinstance(mine, dict) else None
+    return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
 def faults(repo: Path, starting: bool = False) -> list[str]:
@@ -121,12 +159,19 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace")
                            for place in (checks, repo / ".mcp.json", repo / ".claude" / "settings.local.json",
                                          repo / ".claude" / "briefs.json") if place.is_file())   # briefs.base runs the start hooks it holds
+    kept = kept_local(hooks)
+    runs += user_servers(repo)   # graphify.cloud starts the graph server from ~/.claude.json: graph_serve.py's job
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
         if path.name in RENAMED and not ours(path, source):
             source = None                      # the workspace's own file under the same name (brain's repo-kit one)
         if source and path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
-            out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
+            merged = kept.get(path.name)
+            if merged is None:
+                out.append(f"differs     {path.name} is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
+            elif merged != fingerprint(source):
+                out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
+                           f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
         whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
         if source and path.name not in BY_HAND and not whole.search(runs) and not any(whole.search(other.read_text(encoding="utf-8", errors="replace"))
                                                          for other in hooks.glob("*.py") if other != path):
@@ -154,6 +199,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             if isinstance(hook, dict) and isinstance(hook.get("command"), str) and "timeout" not in hook]
     if bare:
         out.append(f"no limit    {len(bare)} hooks have no time limit, first: ...{bare[0]}")
+    out += dead_hooks(entries, [path for path in sorted(hooks.glob("*.py")) if re.search(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])", runs)]
+                      if hooks.is_dir() else [])
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
             for event, matcher, name, where in twice(repo, parsed)]
     out += preset_fault(repo)
@@ -348,6 +395,22 @@ def ties() -> list[tuple]:
                    True, set().union(*inside.values()) if inside else set())]
 
 
+def fingerprint(source: Path) -> str:
+    """The first 12 hex digits of the sha256 of a GithubMaster file, line ends made LF: what KEPT records."""
+    import hashlib
+    return hashlib.sha256(source.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
+
+
+def kept_local(hooks: Path) -> dict:
+    """KEPT's lines, file name to the fingerprint of the GithubMaster copy its local edits were merged onto. A copy
+    kept on purpose (brain's owner-only start reports, Max 2026-12-05) is no fault while GithubMaster's copy is still
+    that one; once GithubMaster's changes it is told again, so the newer copy gets merged in, not silently missed."""
+    place = hooks / "kept-local.txt"
+    lines = place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []
+    return {parts[0]: parts[1] for parts in (line.split(None, 2) for line in lines if line.strip() and not line.startswith("#"))
+            if len(parts) >= 2}
+
+
 def shared(repo: Path) -> Path | None:
     """The repository's own git folder, the one every worktree of it shares: .git, or for a worktree the
     folder its .git file leads to. None when the folder is not a git checkout."""
@@ -413,12 +476,13 @@ def refresh(repo: Path) -> list[str]:
     checked out while it runs, and the session can then start on newer code. On 2026-11-27 rtk_guard.py and
     fractal.py differed at the start of a session that way. A tracked copy is the repo's own: it is told (differs), never changed."""
     hooks, put = Path(repo) / ".claude" / "hooks", []
+    kept = kept_local(hooks)
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
         if source and path.name in RENAMED and not ours(path, source):
             continue                           # the workspace's own file under that name: never written over
-        if not source or path.read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
-            continue
+        if not source or path.name in kept or path.read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
+            continue                           # the same, or kept different on purpose (KEPT)
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
         if tracked.returncode != 0:
             shutil.copyfile(source, path)
@@ -503,6 +567,13 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
+        (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
+        cases += [("a hook that starts a program that is not there is broken, also behind an environment word",
+                   len(dead_hooks(cmd("pythonn -B x.py") + cmd("FOO=1 pythonn x"), [])) == 1),
+                  ("a path, a variable, a shell word, python or a readyGHM program is not judged",
+                   dead_hooks(cmd("/opt/x.sh a") + cmd('"$CLAUDE_PROJECT_DIR/x.sh"') + cmd("echo hi") + cmd("python x.py") + cmd("rtk hook"), []) == []),
+                  ("a hook file that does not parse is broken", len(dead_hooks([], [Path(tmp) / "bad.py"])) == 1)]
         (plain / ".claude" / "preset.txt").write_text("no-such-preset\n[]\n", encoding="utf-8")
         cases += [("a preset.txt that names no preset file is a fault", any(f.startswith("preset") for f in preset_fault(plain)))]
         (plain / ".claude" / "preset.txt").write_text("lean-long\n[]\n", encoding="utf-8")
@@ -538,6 +609,26 @@ def selftest() -> int:
         cases += [("a carried hook copy that differs is put back from GithubMaster", put == [name]),
                   ("a file GithubMaster does not ship is left alone", (hooks / "kept.py").read_text(encoding="utf-8") == "old"),
                   ("a tracked copy is never changed", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        (repo / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        differs = lambda: [f for f in faults(repo) if f.startswith("differs") and name in f]
+        plain_differs = differs()
+        (hooks / "kept-local.txt").write_text(f"# kept\n{name} {fingerprint(SHIPPED[name])} owner's ruling\n", encoding="utf-8")
+        kept_now = differs()
+        (hooks / "kept-local.txt").write_text(f"{name} 000000000000 merged from an older copy\n", encoding="utf-8")
+        stale = differs()
+        (hooks / name).unlink()
+        (hooks / name).write_text("old", encoding="utf-8")
+        subprocess.run(["git", "rm", "-q", "--cached", f".claude/hooks/{name}"], cwd=repo, capture_output=True)
+        cases += [("a copy that differs is told", len(plain_differs) == 1),
+                  ("a copy kept on purpose, merged from GithubMaster's copy now, is not told", kept_now == []),
+                  ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0]),
+                  ("a kept copy is never put back, even untracked", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        conf = Path(tmp) / "claude.json"
+        served = {"projects": {repo.resolve().as_posix(): {"mcpServers": {"g": {"args": ["-m", "graphify.serve", "g.json"]}}}}}
+        conf.write_text(json.dumps(served), encoding="utf-8")
+        cases += [("a graph server ~/.claude.json starts for the folder runs graph_serve's job", user_servers(repo, conf) == " graph_serve"),
+                  ("another folder's server does not", user_servers(plain, conf) == ""),
+                  ("no ~/.claude.json is none", user_servers(repo, Path(tmp) / "none.json") == "")]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)

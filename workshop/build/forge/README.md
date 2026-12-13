@@ -25,6 +25,18 @@ Nothing here is read at session start. Nothing is wired to a hook. It writes onl
 | `deck.json` | profiles (how far a run goes) and strangers (who walks the result). Yours to edit |
 | `cards/` | one card per run and `ledger.jsonl`. Made on first use |
 
+## What is proven, and what is not (2026-12-04)
+
+| Part | Status |
+|---|---|
+| `well` | Proven on the real repo: it finds 16 asks, one said three times. With `workshop/maps/ASKED.md` it knows exactly which are answered and what gap is left. Without the map it guessed and was wrong. |
+| `heat` | Tested on the video's own words (hot, tentative, pain). Not yet tested on a real forge run. |
+| the forge (workflow) | One real run, to the plan (`cards/2026-12-02_all-work-pushed.md`); it waits on Max. No piece has been built with it. A run costs 1 to 10 agents. |
+| the graph pre-scout | Proven on the real repo: `args well:<n>` on the "all our work is saved" ask gives Scout the five remember functions and their callers, at zero tokens. A ramble in most of an ask's words gets the same. |
+| `life`, `lessons` | Tested only on made-up data; they need real runs to mean anything. |
+
+The cheapest real test: `forgeGHM.py args well:1 --profile sketch`, which runs 1 agent on the top open gap.
+
 ## A run
 
     python -B workshop/build/forge/forgeGHM.py well               # what Max already asked for, unanswered first
@@ -37,10 +49,13 @@ never pushed or merged. Save the returned object, then `forgeGHM.py record <file
 
 ## The four readings
 
-**well:** the quoted wishes in `loadout/practices/`, the handoffs and the wayfinder maps. Each wish shows where and when
-it was said. When the same wish is said in several files, those count as one wish with several echoes: saying it again
-is how a wish shows demand. A wish that a piece, preset or recipe seems to answer sinks down the list. So does one already forged. `well:<n>` draws one
-as the ramble, and Distill is told where Max said it, so it quotes him instead of rewording him.
+**well:** the quoted wishes in `loadout/practices/`, the handoffs and the wayfinder maps, each with where and when it
+was said. The same wish said in several files counts once, with its echoes: saying it again is how a wish shows demand.
+Each one is looked up in `workshop/maps/ASKED.md`, the demand map, which says whether it is a wish, a ruling, a task or a question; whether it is answered, and by what; and what gap is left. Open
+gaps come first. `args well:<n>` forges only the gap, and Distill is told where Max said it, so it quotes him instead
+of rewording him. An ask not in the map yet falls back to a word-match guess, shown as a guess.
+When the ask has a `where` (the functions that answer it), `args` asks graphify what depends on each one and
+hands that to Scout: the existing code it starts from, found at zero tokens.
 
 **heat:** each clause is marked *pain*, *hot*, *plain* or *tentative*. The pain signs are watch.mood's (how the owner
 sounds when stuck), plus words like "I don't like". Hot means need, must, really, literally, or a word said twice.

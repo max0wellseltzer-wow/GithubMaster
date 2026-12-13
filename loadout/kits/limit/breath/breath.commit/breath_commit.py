@@ -5,11 +5,13 @@
 
 Counts Stop events per session since HEAD last changed (kept in the git folder as breath-commit.json). With
 uncommitted changes and 8 or more turns, it prints a Stop JSON with a systemMessage (never a block), then says
-it again after 8 more turns. A new commit resets the count. Silent otherwise.
+it again after 8 more turns. A new commit resets the count. Silent otherwise, and silent where breath.ladder
+(save_ladder.py) is installed beside it: the ladder says the same and more, once.
 """
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +24,8 @@ TURNS = 8
 
 
 def reply(ev: dict) -> dict | None:
+    if (HERE / "save_ladder.py").is_file():          # breath.ladder installed: it tells the commit rung itself
+        return None
     top, sid = kit.root(ev), str(ev.get("session_id") or "-")
     head = kit.git(top, "rev-parse", "HEAD").strip()
     marks = kit.load(top, STATE)
@@ -54,6 +58,21 @@ def selftest() -> int:
     (top / "b.txt").write_text("y\n", encoding="utf-8")
     bad += ["commit did not reset"] * any(stop() for _ in range(7))
     bad += ["no message after 8 turns"] * (not stop())
+    ladder = HERE / "save_ladder.py"
+    if not ladder.exists():                         # in GithubMaster the ladder is in another folder: try it here
+        ladder.write_text("", encoding="utf-8")
+        try:
+            bad += ["spoke beside breath.ladder"] * any(stop() for _ in range(9))
+        finally:
+            ladder.unlink()
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "breath_commit.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "breath_commit.py").is_file())
     return kit.report("BREATH COMMIT", bad)
 
 

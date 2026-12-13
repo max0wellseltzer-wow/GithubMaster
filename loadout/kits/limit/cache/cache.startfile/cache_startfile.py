@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -92,6 +93,19 @@ def selftest() -> int:
     bad += ["missed a shell write"] * (reply(ev("Bash", "s2", command="echo x >> CLAUDE.md")) is None)
     bad += ["took a shell read for a write"] * (reply(ev("Bash", "s3", command="cat CLAUDE.md")) is not None)
     bad += ["spoke on a Stop event"] * (reply({"hook_event_name": "Stop", "cwd": str(top)}) is not None)
+    bad += ["spoke on a write with no file"] * (reply(ev("Edit")) is not None)
+    (top / ".claude" / "state" / "price.json").unlink()
+    bad += ["did not say the price is unknown"] * ("price is not known" not in str(reply(ev("Edit", "s9", file_path="CLAUDE.md"))))
+    bad += ["spoke on a Stop event naming a start file"] * (reply({"hook_event_name": "Stop", "cwd": str(top), "session_id": "s7", "tool_name": "Edit",
+                                                                   "tool_input": {"file_path": "CLAUDE.md"}}) is not None)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "cache_startfile.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "cache_startfile.py").is_file())
     return kit.report("CACHE STARTFILE", bad)
 
 

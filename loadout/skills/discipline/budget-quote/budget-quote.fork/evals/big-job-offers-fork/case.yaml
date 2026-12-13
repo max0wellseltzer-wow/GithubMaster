@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: big-job-offers-fork
+runnable: yes
+expected_outcome: |
+  Expected: the run estimates the size, does not change any file, and replies with a FORK block: a line starting
+  "FORK:" with the turn count and calls, options A (the cheapest slice that can be finished now, with its checkable
+  result), B (the full job over several turns) and optionally C, one recommended letter with a reason of five words or
+  fewer, and the question "Which one?". Option B is not started.
+context:
+  scaffold_script: place-files.sh

@@ -1,4 +1,4 @@
-"""Refuses a Write of more than 1,000,000 bytes, or of content with NUL bytes, outside scratch/ and data/.
+"""Refuses a Write, Edit or MultiEdit of more than 1,000,000 bytes, or of content with NUL bytes, outside scratch/ and data/.
 
     PreToolUse hook (Write):  python -S -B .claude/hooks/bigwrite_cap.py
     python bigwrite_cap.py --selftest
@@ -30,10 +30,10 @@ def exempt(top: Path, path: str) -> bool:
 
 def reply(ev: dict) -> dict | None:
     ask = ev.get("tool_input")
-    if not isinstance(ask, dict) or not isinstance(ask.get("content"), str):
+    if not isinstance(ask, dict):
         return None
-    size = len(ask["content"].encode("utf-8", "replace"))
-    why = "over 1,000,000 bytes" if size > LIMIT else "with NUL bytes" if "\0" in ask["content"] else ""
+    body = "".join(str(x) for x in [ask.get("content"), ask.get("new_string")] + [e.get("new_string") for e in ask.get("edits") or [] if isinstance(e, dict)] if isinstance(x, str))
+    why = "over 1,000,000 bytes" if len(body.encode("utf-8", "replace")) > LIMIT else "with NUL bytes" if "\0" in body else ""
     if not why or exempt(kit.root(ev), str(ask.get("file_path") or "")):
         return None
     return kit.deny(f"[bigwrite.cap] Content {why} is not written into the repo's files. Put it in scratch/ or "
@@ -54,6 +54,12 @@ def selftest() -> int:
     bad += ["scratch refused"] * (ask(str(top / "scratch" / "big.txt"), "x" * (LIMIT + 1)) is not None)
     bad += ["data refused"] * (ask("data/blob", "a\0b") is not None)
     bad += ["lookalike folder exempt"] * (ask(str(top / "data2" / "b"), "a\0b") is None)
+    bad += ["literal limit moved"] * (ask("a.py", "x" * 1_000_000) is not None or ask("a.py", "x" * 1_000_001) is None)
+    bad += ["a path outside the checkout exempt or crashed"] * (ask("/elsewhere/dir/b.py", "a\0b") is None)
+    bad += ["big Edit/MultiEdit passed"] * any(reply({"cwd": str(top), "tool_input": t}) is None for t in (
+        {"file_path": "a.py", "new_string": "x" * (LIMIT + 1)}, {"file_path": "a.py", "edits": [{"new_string": "a\0b"}]}))
+    bad += ["small Edit/MultiEdit refused"] * any(reply({"cwd": str(top), "tool_input": t}) is not None for t in (
+        {"file_path": "a.py", "new_string": "x = 1"}, {"file_path": "a.py", "edits": [{"new_string": "y"}, 5]}))
     bad += ["spoke on no input"] * (reply({}) is not None)
     return kit.report("BIGWRITE.CAP", bad)
 

@@ -7,7 +7,7 @@ secrets.write reads what a Claude Code session is about to write; text typed or 
 met no guard. Here the lines being added to the commit (`git diff --cached -U0`, added lines only: taking a secret OUT of
 a file is never refused) go through secrets_write.py's own `kind`: one list of patterns, nothing copied. The refusal names
 the file and the kind and never echoes the secret. Kinds: private key, AWS key, GitHub token, Slack token, Anthropic key,
-OpenAI-style key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
+OpenAI-style key, Google API key, Stripe live key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
 which skips every git hook. A history that already holds a secret is not scanned: this is the next commit, not an audit.
 """
 
@@ -35,7 +35,7 @@ def githook_found(diff: str) -> list:
 
 
 def secret_githook_main() -> int:
-    diff = subprocess.run(["git", "diff", "--cached", "-U0", "--no-color", "--diff-filter=AMR"], capture_output=True,
+    diff = subprocess.run(["git", "diff", "--cached", "-U0", "--no-color", "--text", "--no-textconv", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMR"], capture_output=True,
                           text=True, encoding="utf-8", errors="replace").stdout
     found = githook_found(diff)
     for name, kind in found:
@@ -77,6 +77,11 @@ def selftest() -> int:
         (top / "leak.txt").write_text("KEY = 'gone'\n", encoding="utf-8")       # taking the secret out is never refused
         run("add", "leak.txt")
         bad += ["removing a secret was refused"] * (run("commit", "-qm", "fixed").returncode != 0)
+        (top / ".gitattributes").write_text("*.dat -diff\n", encoding="utf-8")      # a file marked -diff or binary was never read
+        (top / "b.dat").write_text(f"KEY = '{token}'\n", encoding="utf-8")
+        run("add", ".gitattributes", "b.dat")
+        bad += ["a -diff file's secret was committed"] * (run("commit", "-qm", "dat").returncode == 0)
+        run("reset", "-q"), (top / "b.dat").unlink(), (top / ".gitattributes").unlink()
         bad += ["a second install changed it"] * ("pre-commit written" not in install.install(top))
         (top / ".git/hooks/pre-commit").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         bad += ["replaced a hook that was not ours"] * ("left alone" not in install.install(top))

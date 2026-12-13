@@ -251,7 +251,25 @@ def arm_unknown(arm: str, known: dict) -> bool:
 
 def apply_arm(arm: str, copy: Path) -> None:
     """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>@<KEY>=<value>` applies the preset,
-    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written)."""
+    then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written).
+    A copy that is a pinned GithubMaster snapshot with no file for the arm's preset keeps its own .claude/preset.txt:
+    the record naming a preset the snapshot lacks failed the snapshot's own cloudGHM selftest, so every preset arm lost
+    hard-cloud's repo.selftests check and bare never did (found 2026-12-13 in the spark tournament's transcripts)."""
+    record = copy / ".claude" / "preset.txt"
+    before = record.read_bytes() if record.is_file() else None
+    try:
+        apply_arm_now(arm, copy)
+    finally:
+        name = re.split(r"[~@]", arm)[0]
+        presets = copy / "loadout" / "presets"
+        if presets.is_dir() and not any(presets.rglob(name + ".json")):
+            if before is None:
+                record.unlink(missing_ok=True)
+            else:
+                record.write_bytes(before)
+
+
+def apply_arm_now(arm: str, copy: Path) -> None:
     limit = split_arm(arm)
     if limit:
         name, key, value = limit
@@ -282,7 +300,16 @@ def arm_selftest() -> bool:
         copy.mkdir()
         apply_arm("deep@GHM_SEAL_AT=200000", copy)
         env = json.loads((copy / ".claude" / "settings.local.json").read_text(encoding="utf-8"))["env"]
-        return env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env
+        if not (env.get("GHM_SEAL_AT") == "200000" and "BASH_MAX_OUTPUT_LENGTH" in env):
+            return False
+    with tempfile.TemporaryDirectory() as d:          # a pinned GithubMaster snapshot that has no file for the arm's preset
+        copy = Path(d) / "copy"
+        (copy / "loadout" / "presets" / "use").mkdir(parents=True)
+        (copy / "loadout" / "presets" / "use" / "old.json").write_text("{}", encoding="utf-8")
+        (copy / ".claude").mkdir()
+        (copy / ".claude" / "preset.txt").write_text("old\n", encoding="utf-8")
+        apply_arm("deep", copy)
+        return (copy / ".claude" / "preset.txt").read_text(encoding="utf-8") == "old\n"
 
 
 def stack_file(name: str) -> list[str]:
@@ -647,11 +674,20 @@ def via_link(scratch: str) -> str:
         return scratch
 
 
+# The variables that tie a git command to one repo (`git rev-parse --local-env-vars`, less the GIT_CONFIG* ones,
+# which carry settings, not a repo). Set by `git bisect run`, by a git hook and so by the commit gate itself.
+GIT_REPO_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_GRAFT_FILE",
+                 "GIT_SHALLOW_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE")
+
+
 def in_scratch(work):
     """work() with TMPDIR (and tempfile's own default) aimed at one folder, removed after. Selftests and the bench's
     throwaway repos are made with tempfile and most are never deleted: one --selftests run left ~237 folders in /tmp,
-    a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance."""
+    a full run ~110 a minute, and a cloud container had 19,000 (1.5 GB) by 2026-11-28 against a fixed disk allowance.
+    And with no GIT_REPO_VARS: with them, git in a scratch repo works on the repo they name (scratch_git_selftest)."""
     held = (os.environ.get("TMPDIR"), tempfile.tempdir)
+    held_git = {name: os.environ.pop(name) for name in GIT_REPO_VARS if name in os.environ}
     with tempfile.TemporaryDirectory(prefix="ghm-scratch-", ignore_cleanup_errors=True) as scratch:
         scratch = via_link(scratch)
         os.environ["TMPDIR"], tempfile.tempdir = scratch, scratch
@@ -660,6 +696,7 @@ def in_scratch(work):
         finally:
             tempfile.tempdir = held[1]
             os.environ.pop("TMPDIR") if held[0] is None else os.environ.__setitem__("TMPDIR", held[0])
+            os.environ.update(held_git)
 
 
 SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests only, so STACKS.md never changes with it
@@ -730,6 +767,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
     out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
                                                        cwd=G.parent, **ALONE).returncode == 0))
+    # homes at commit time: every file in a home of workshop/maps/HOMES.txt fits its name rule, every home's README block is fresh
+    out.append(("homes (HOMES.txt)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"],
+                                                    cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
@@ -741,6 +781,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("no piece makes a repo that is no folder", stray_selftest()))
     out.append(("bench --odds", odds_selftest()))
     out.append(("bench --power", power_selftest()))
+    out.append(("a git variable does not steer the scratch repos", scratch_git_selftest()))
     out.append(("bench --keys", keys_selftest()))
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
@@ -830,6 +871,7 @@ def worktree() -> tuple[int, list[str]]:
     def prove(where: str, repo: Path, code: str, name: str, more: list) -> None:
         """`code` is a code file the workspace has, `name` a function in it, `more` cases only this one can answer."""
         nonlocal count
+        (repo / ".git" / "info").mkdir(parents=True, exist_ok=True)   # `git init --template=` makes no info/ folder
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as handle:
             handle.write(".claude/worktrees/\ngraphify-out/\n")       # as in a checkout the desktop app made worktrees in
         # --no-verify: this commit only gives the worktree a HEAD. The copy's own pre-commit gate (GithubMaster's
@@ -968,6 +1010,15 @@ def live_secret(repo: Path, tool: str) -> str:
     return answer
 
 
+def same_file(repo: Path, given, typed: str) -> bool:
+    """Whether a Write's file_path names repo/typed: relative or absolute, through a symlinked temp folder too."""
+    if not given:
+        return False
+    path = Path(str(given))
+    path = path if path.is_absolute() else repo / path
+    return os.path.normcase(os.path.realpath(path)) == os.path.normcase(os.path.realpath(repo / typed))
+
+
 def replay(repo: Path, tool: str, typed: str) -> str:
     """Have a real Claude Code session (small model, the workspace's own settings and this PC's policy, no
     others) make one tool call in `repo`. Returns how it was answered: refused, asked, allowed or not-tried.
@@ -995,7 +1046,7 @@ def replay(repo: Path, tool: str, typed: str) -> str:
                   for message in [json.loads(line).get("message")] if isinstance(message, dict)
                   for block in message.get("content") or [] if isinstance(block, dict)]
         used = [b["id"] for b in blocks if b.get("type") == "tool_use" and b.get("name") == tool      # exactly as typed
-                and (b["input"].get("command") == typed or Path(str(b["input"].get("file_path"))) == repo / typed)]
+                and (b["input"].get("command") == typed or same_file(repo, b["input"].get("file_path"), typed))]
         for block in blocks:
             if block.get("type") == "tool_result" and block.get("tool_use_id") in used[:1]:
                 # A call that came back as an error was not allowed, whatever its words: an unrecognised
@@ -1017,8 +1068,11 @@ def incidents() -> int:
         if where == "project":
             stack(STACKS["project alone"], probe=probe)
         else:                                # what the repo has committed, with no remote to push to
+            source = where                   # a line names Max's PC path (C:/GithubMaster): on another PC, this checkout
+            if not Path(where).is_dir() and Path(where.replace("\\", "/")).name.lower() == G.parent.name.lower():
+                source = str(G.parent)
             with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
-                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", where, tmp + "/repo"], check=True)
+                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", source, tmp + "/repo"], check=True)
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
@@ -1561,7 +1615,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
 
     A question with `build = true` is work, not a question: the session may edit, then the files named in `tests`
     (beside the sheet, mapped to where they go in the copy) are put in and `key` is run. RIGHT when it exits 0.
-    The sheet's `settings` and `session_env` tables are given to every build session in every arm. With `resume`,
+    The sheet's `settings` and `session_env` tables are given to every build session in every arm (with
+    GHM_SAVE=off unless the sheet sets it: the save ladder holds every write in a copy). With `resume`,
     a second fresh session is put to the same copy after the first ends, as after /clear: the first is told to stop
     partway and leave a handoff, the second is given only `resume`. One usage row per session, `phase` 1 and 2.
     With `then` (a list of questions, each with `id`, `ask`, `key` and `pick`), each is asked after the work, as a
@@ -1608,6 +1663,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             if (copy / ".git").is_file():      # a worktree's pointer: left in, an installer wrote into the real repo's .git
                 (copy / ".git").unlink()
                 subprocess.run(["git", "init", "-q", "--template="], cwd=copy, check=True)
+                # the repo's hooks folder setting goes with it: a fresh repo has none, and the gate's
+                # `git config --get core.hooksPath` check failed every preflight run from a worktree (2026-12-11)
+                hooks_path = subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"],
+                                            capture_output=True, text=True).stdout.strip()
+                if hooks_path:
+                    subprocess.run(["git", "config", "core.hooksPath", hooks_path], cwd=copy, check=True)
                 # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
                 # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
                 subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
@@ -1639,6 +1700,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)
+                if (copy / GATE).is_file() and (copy / ".githooks").is_dir():
+                    # an arm with the gate runs the repo's checks, and GithubMaster's ask for its hook switched on, as
+                    # in every clone: a fresh copy never had it, so sure-quality failed its preflight (2026-12-11)
+                    subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=copy, capture_output=True)
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
@@ -1652,7 +1717,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 if broken:
                     return 2
             if q.get("build"):        # work to do: graded after, by tests the session never saw
-                how = {"settings": sheet.get("settings"), "env": sheet.get("session_env"),
+                # GHM_SAVE=off: the copy's own commit (the hidden files gone) reads to breath.ladder as thousands of
+                # unmerged lines, past its hard line, so every write was held and frugal scored 0/6 on hard2
+                # (2026-12-11). The exam measures a preset, not the save ladder; a sheet may still set it.
+                how = {"settings": sheet.get("settings"), "env": {"GHM_SAVE": "off", **(sheet.get("session_env") or {})},
                        **({"implements": True} if arm else {})}
                 sources = "project,local" if arm else "project"
                 later = q.get("then") or []      # questions asked late, into the same session (the long task)
@@ -2628,6 +2696,29 @@ def stray_selftest() -> bool:
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
     return bool(scripts) and not any(found)
+
+
+def scratch_git_selftest() -> bool:
+    """A git variable the bench was started under must not steer the scratch repos' git. 2026-12-10: run under
+    `git bisect run`, `git init --template=` in a scratch repo set core.bare = true in the real checkout and
+    `git worktree add` made a bench-worktree branch there. A decoy repo stands in for the real one here."""
+    with tempfile.TemporaryDirectory(prefix="decoy-") as decoy:
+        subprocess.run(["git", "init", "-q", decoy], check=True, capture_output=True)
+        config = Path(decoy, ".git", "config")
+        before = config.read_bytes()
+        steer = {"GIT_DIR": str(Path(decoy, ".git")), "GIT_WORK_TREE": decoy, "GIT_INDEX_FILE": str(Path(decoy, ".git", "index"))}
+        held = {name: os.environ.get(name) for name in steer}
+        os.environ.update(steer)
+        try:
+            def made() -> bool:
+                repo = Path(tempfile.mkdtemp(prefix="made-"))
+                subprocess.run(["git", "init", "-q", "--template="], cwd=repo, check=True, capture_output=True)
+                return (repo / ".git" / "HEAD").is_file()
+            made_here = in_scratch(made)
+        finally:
+            for name, value in held.items():
+                os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
+        return made_here and config.read_bytes() == before
 
 
 def odds_selftest() -> bool:

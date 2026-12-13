@@ -78,14 +78,18 @@ def render(entries: list, total: int) -> str:
     return "\n".join(lines)
 
 
-def build(root: Path, tokens: int) -> str:
-    """The longest prefix of the ranked names whose map fits the budget."""
-    entries, room = ranked(root), tokens * BYTES_A_TOKEN
+def build(root: Path, tokens: int, entries: list | None = None) -> str:
+    """The longest prefix of the ranked names whose map fits the budget. `entries`: ranked(root) already made (a
+    caller that builds several budgets ranks the repo once; each ranking reads every live file)."""
+    entries, room = (ranked(root) if entries is None else entries), tokens * BYTES_A_TOKEN
     low, high = 0, len(entries)
     while low < high:
         middle = (low + high + 1) // 2
         low, high = (middle, high) if len(render(entries[:middle], len(entries)).encode()) <= room else (low, middle - 1)
     return render(entries[:low], len(entries))
+
+
+_GRAPH: list = [None, []]     # [(graph path, its date), its nodes]: indexed() parses the graph once
 
 
 def indexed(name: str) -> set:
@@ -95,10 +99,13 @@ def indexed(name: str) -> set:
     graph, built, nodes = guard.ROOT / "graphify-out" / "graph.json", 0.0, []
     if graph.is_file():
         try:
-            nodes = json.loads(guard.read(graph) or "{}").get("nodes", [])
             built = graph.stat().st_mtime
-        except (ValueError, AttributeError):
-            nodes = []
+            key = (str(graph), built)
+            if _GRAPH[0] != key:            # parsed once per graph file and date: a caller asking many names
+                _GRAPH[:] = [key, json.loads(guard.read(graph) or "{}").get("nodes", [])]
+            nodes = _GRAPH[1]
+        except (ValueError, AttributeError, OSError):
+            nodes, built = [], 0.0
     labels, texts, found = defaultdict(list), {}, set()      # source -> the names its graph nodes claim
     for node in nodes:
         label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")

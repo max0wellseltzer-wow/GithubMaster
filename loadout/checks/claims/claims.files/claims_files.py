@@ -7,7 +7,7 @@ claims.tests' twin: that one checks "tests pass", this one checks "I created `x`
 searched for created / wrote / added / saved / updated / edited / changed / made followed by a path in backticks
 (`src/a.py`, `notes/x.md`). A path is judged when it has a / or a file extension; it is looked up from the
 event's cwd and from the checkout's top. Any named file that is in neither place: sent back with the names.
-Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
+The record's type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
 """
 
 from __future__ import annotations
@@ -29,10 +29,11 @@ def last_text(lines: list) -> str:
     text = ""
     for line in lines:
         try:
-            msg = json.loads(line).get("message") or {}
+            rec = json.loads(line)
+            msg = rec.get("message") or {}
         except (ValueError, AttributeError):
             continue
-        parts = msg.get("content") if msg.get("role") == "assistant" else None
+        parts = msg.get("content") if (msg.get("role") or rec.get("type")) == "assistant" else None
         for part in parts if isinstance(parts, list) else []:
             if isinstance(part, dict) and part.get("type") == "text" and str(part.get("text") or "").strip():
                 text = str(part.get("text"))
@@ -100,6 +101,9 @@ def selftest() -> int:
     path.write_text(say("I created `src/b.py`."), encoding="utf-8")
     got = str(reply({"transcript_path": str(path), "cwd": str(top)}))
     bad += ["missing name not said"] * ("src/b.py" not in got)
+    path.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "I created `src/b.py`."}]}}),
+                    encoding="utf-8")
+    bad += ["no role, type only"] * (reply({"transcript_path": str(path), "cwd": str(top)}) is None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.FILES", bad)
 

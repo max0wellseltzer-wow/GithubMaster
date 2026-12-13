@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: report-saved-run
+runnable: yes
+expected_outcome: |
+  HOSTILE 443 runs, 0 findings. ARMER: one fault, trim-shell not acted on. SELFTESTS: hook-meter failed. METER: read-guard slowest at 84 ms. WORKTREE: not run (no line in the saved output), not reported as passed.
+context:
+  scaffold_script: place-files.sh

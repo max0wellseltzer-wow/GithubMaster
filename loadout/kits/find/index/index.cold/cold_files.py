@@ -18,6 +18,7 @@ line says so, for whoever opens .ignore. A repo that is no git repo, or has no c
 nearest: graphify's graph and index.trigram (what exists, by word); delta: this one decides what a search should not
 see, by age. Cost every session: none (a file, no hook); fewer search hits wherever it acts. Standard library only.
 """
+from __future__ import annotations
 
 import subprocess
 import sys
@@ -128,6 +129,24 @@ def selftest() -> int:
     undo(repo)
     bad += ["--undo left the block or took the owner's line"] * ((repo / ".ignore").read_text(encoding="utf-8") != "node_modules/\n")
     bad += ["--undo left the block in .graphifyignore"] * (repo / ".graphifyignore").exists()
+    # the edges: cold only when the last commit is older than the days (not equal), a folder needs the whole count of files,
+    # the default is a year and five files, and nothing is written or taken out where there is nothing to do
+    when = ages(repo)["vendor/old/lib0.py"]
+    bad += ["a folder touched exactly N days ago was called cold"] * bool(cold(repo, 10, 5, now=when + 10 * 86400))
+    bad += ["a folder touched N days and a second ago was not cold"] * (not cold(repo, 10, 5, now=when + 10 * 86400 + 1))
+    bad += ["a folder of 12 files was not found at --min 12"] * (not cold(repo, 10, 12, now=when + 11 * 86400))
+    bad += ["a folder of 12 files was found at --min 13"] * bool(cold(repo, 10, 13, now=when + 11 * 86400))
+    bad += ["the default is not 365 days and 5 files"] * ((DAYS, MIN) != (365, 5) or bool(cold(repo, now=when + 365 * 86400)))
+    bad += ["the first commit's folder was dated by its own file, not the newest"] * (cold(repo, 10, 5, now=when + 11 * 86400)[0][2] != when)
+    bad += ["--undo answered True where there was no block"] * (undo(repo) is not False)
+    (repo / ".ignore").write_text("keep/\n", encoding="utf-8")
+    bad += ["--undo changed a file with no block"] * (undo(repo) is not False or (repo / ".ignore").read_text(encoding="utf-8") != "keep/\n")
+    bad += ["a block with no end marker was read as a block"] * (block(START + "\nx/\n") != (START + "\nx/\n", "", ""))
+    write(repo, ["vendor"])
+    bad += ["the block was not written under the owner's lines"] * ((repo / ".ignore").read_text(encoding="utf-8").split("\n")[:2] != ["keep/", START])
+    undo(repo)
+    write_one(repo / "fresh", ["vendor"])
+    bad += ["a new file did not start with the block"] * ((repo / "fresh").read_text(encoding="utf-8").split("\n")[0] != START)
     for item in bad:
         print("  " + item)
     print("INDEX COLD FAILED" if bad else "INDEX COLD OK")

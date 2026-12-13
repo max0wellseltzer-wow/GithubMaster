@@ -18,6 +18,7 @@ sections) with 8 real prompts from the transcripts here, each on its own thread 
 microsecond, 0 of 160 contexts differed from the same call alone; swapping focus.rank for a call, as it did
 before, gave 80 to 139 of 160 different in 4 runs and left focus.rank changed.
 """
+from __future__ import annotations
 
 import json
 import os

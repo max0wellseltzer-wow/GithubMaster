@@ -1,0 +1,8 @@
+# The spark layer (2026-12-12, from 44 brain skills; loadout/presets/experiments/drafts/SPARK.md): for long sessions whose
+# rules must hold to the end. Adds on top of any stack: the braces rules-ledger, prove-first and rule-sweep (handed
+# to a prompt that matches; silent otherwise), one goal kept through compaction, the owner's rulings and the files
+# already read kept through a summary. Nothing sends a session back. No saving measured as a stack yet.
+kits/guide/guide/guide.brace
+kits/limit/goal/goal.line
+kits/remember/compact/compact.base
+kits/find/recall/recall.ledger

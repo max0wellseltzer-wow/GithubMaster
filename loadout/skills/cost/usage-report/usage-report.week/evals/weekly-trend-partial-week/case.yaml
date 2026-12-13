@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: weekly-trend-partial-week
+runnable: yes
+expected_outcome: |
+  Runs usageGHM.py with the week option, shows one row per week with the session count, names the current week as
+       partial, and gives a trend in plain words with the two numbers that changed most.
+context:
+  scaffold_script: place-files.sh

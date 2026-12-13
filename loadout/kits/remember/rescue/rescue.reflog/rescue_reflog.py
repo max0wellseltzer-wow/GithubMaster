@@ -68,8 +68,19 @@ def selftest() -> int:
                                                                               "Dropped refs/stash@{0} (0123abcd)")))
     bad += ["rm -rf not named"] * ("cannot bring back" not in said(ev("rm -rf build")))
     bad += ["checkout -- not named"] * ("cannot bring back" not in said(ev("git checkout -- a.py")))
+    bad += ["a text response (not a dict) lost the sha"] * ("git branch y def5678" not in said(
+        {"cwd": str(top), "tool_input": {"command": "git branch -D y"}, "tool_response": "Deleted branch y (was def5678)."}))
+    bad += ["git clean not named"] * ("cannot bring back" not in said(ev("git clean -fd")))
     bad += ["spoke on ls"] * (reply(ev("ls -la")) is not None)
     bad += ["spoke on no command"] * (reply({"cwd": str(top)}) is not None)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire rescue_reflog.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "rescue_reflog.py").is_file()
+            or "rescue_reflog.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("RESCUE.REFLOG", bad)
 
 

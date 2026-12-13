@@ -42,6 +42,18 @@ def selftest() -> int:
         (stub / "benchGHM.py").write_text(f"print({text!r})\n")
         out = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "a", "b"], cwd=tmp, capture_output=True, text=True).stdout
         bad += [f"wanted {want}: {out!r}"] * (not out.startswith("WIN 3 to 0") or not out.rstrip().endswith("control: " + want))
+    me = [sys.executable, "-B", str(Path(__file__).resolve())]
+    (stub / "benchGHM.py").write_text("import sys\nprint(sys.argv[1:])\n")
+    rent = subprocess.run([*me, "--rent"], cwd=tmp, capture_output=True, text=True)
+    bad += [f"--rent: {rent.stdout!r}"] * (rent.returncode != 0 or not rent.stdout.startswith("['--rent']"))
+    paired = subprocess.run([*me, "a", "b", "--model", "m"], cwd=tmp, capture_output=True, text=True)
+    bad += [f"paired: {paired.stdout!r}"] * (not paired.stdout.startswith("['--paired', 'a', 'b', '--model', 'm']"))
+    (stub / "benchGHM.py").write_text("import sys\nsys.stderr.write('boom')\n")
+    mute = subprocess.run([*me, "a", "b"], cwd=tmp, capture_output=True, text=True)
+    bad += [f"a bench with no verdict: exit {mute.returncode} {mute.stdout!r}"] * (mute.returncode != 1 or "boom" not in mute.stdout or "control: fresh" not in mute.stdout)
+    nobench = subprocess.run([*me, "--rent"], cwd=Path(tempfile.mkdtemp()), capture_output=True, text=True)
+    bad += [f"no bench: {nobench.returncode} {nobench.stdout!r}"] * (nobench.returncode != 2 or nobench.stdout.strip() != "REFUSED: no workshop/bench/benchGHM.py above here")
+    bad += ["no arguments: not a usage line and exit 2"] * (subprocess.run(me, capture_output=True, text=True).returncode != 2)
     print("\n".join("  " + b for b in bad))
     print("LEDGER CONTROL FAILED" if bad else "LEDGER CONTROL OK")
     return 1 if bad else 0

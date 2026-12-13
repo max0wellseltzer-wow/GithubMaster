@@ -22,11 +22,11 @@ Big repo (~13k files). Do NOT read it whole. Find, then open.
 - USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it from any folder), then run `ghm`. Do not open `loadout/` or `workshop/` to use it.
 - NEVER search or read `workshop/archived/` (7.8k old files). `.ignore` hides it; open only if Max asks.
 - Read order: this file, then `README.md` (front page only), then the README of the folder you work in.
-- Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece list: `workshop/maps/PIECES.md` (generated, do not hand-edit).
-- Make a new piece: `workshop/build/README.md` first.
-- Before finishing: `python -B workshop/bench/checkupGHM.py` must print `0 faults`.
-- Changed anything `ghm` runs? `python -B workshop/bench/surfaceGHM.py` must print `SURFACE HOLDS` (or `update <case>` on purpose, and fix `CONTRACT.md`).
-- Commands in `config/checks.txt` must exit 0 before a commit.
+- Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece list: `workshop/maps/PIECES.md` (generated).
+- Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is already proven, what it found, what is open.
+- Need a tool? Update the one we have (DEEPER.md "Tools we have"); never remake it (Max, 2026-12-13). New piece: `workshop/build/README.md`. New record: its home in `workshop/maps/HOMES.txt`.
+- Before finishing: `python -B workshop/bench/verifyGHM.py` must print `VERIFY OK` (gate, checkup, surface; ~1.5 min).
+- Changed what `ghm` prints on purpose? `python -B workshop/bench/surfaceGHM.py update <case>`, and fix `CONTRACT.md`.
 
 ## Deck: every session works through it (Max, 2026-12-07)
 Start: `deck brief`. Look in one call: `deck x find WORDS`, `deck x outline FILE`, `deck x show FILE NAME` (before grep/ls/cat).

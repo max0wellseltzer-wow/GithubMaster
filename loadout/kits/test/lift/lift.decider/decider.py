@@ -13,6 +13,7 @@ backticks and words after it, `Falsifier: run cmd`, as a bullet, and with **bold
 A reply that changed nothing passes; a session already sent
 back once (stop_hook_active) passes, so it never loops. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json

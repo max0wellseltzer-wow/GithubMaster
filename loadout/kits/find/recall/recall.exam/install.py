@@ -39,6 +39,12 @@ def selftest() -> int:
         print("  install refused: " + str(stop))
         return 1
     bad += ["script not installed"] * (not tool.is_file())
+    try:
+        install(repo / "not-there")
+        bad.append("a folder that is not there was not refused")
+    except SystemExit as stop:
+        bad += ["the refusal does not say nothing was installed"] * ("nothing installed" not in str(stop))
+    bad += ["the refusal wrote something"] * (repo / "not-there").exists()
     done = subprocess.run([sys.executable, "-S", "-B", str(tool), "--selftest"], capture_output=True, text=True)
     bad += [f"installed copy's selftest failed: {done.stdout[-150:]}{done.stderr[-150:]}"] * (done.returncode != 0)
     bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written

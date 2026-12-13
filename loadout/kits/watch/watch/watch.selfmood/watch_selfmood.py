@@ -60,6 +60,7 @@ def selftest() -> int:
     cases = {"two apologies": (["I apologize for that.", "Done.", "You're right, sorry."], True),
              "one apology": (["Good catch.", "Fixed.", "Tests ran."], False),
              "old apologies only": (["sorry", "sorry", "ok", "ok", "ok"], False),
+             "two in last four, one in last three": (["sorry", "sorry", "ok", "ok"], False),
              "none": (["Done."], False)}
     for name, (texts, blocked) in cases.items():
         path = top / "t.jsonl"
@@ -68,6 +69,21 @@ def selftest() -> int:
         bad += [f"{name}: blocked={got is not None}"] * ((got is not None) != blocked)
         bad += [f"{name}: blocked twice"] * (reply({"transcript_path": str(path), "stop_hook_active": True}) is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_selfmood.py', 'hookkit.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in ['Stop'] if "watch_selfmood.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not ['Stop'] and bool(wired))
     return kit.report("WATCH.SELFMOOD", bad)
 
 

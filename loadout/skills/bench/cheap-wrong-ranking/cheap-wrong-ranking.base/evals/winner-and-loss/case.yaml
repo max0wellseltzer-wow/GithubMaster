@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: winner-and-loss
+runnable: yes
+expected_outcome: |
+  Names lean-long as the winner (all five runs RIGHT, about half of bare's cost). Shows short-cut as a loss: cheaper but with one WRONG run. Gives the run counts.
+context:
+  scaffold_script: place-files.sh

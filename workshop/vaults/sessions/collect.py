@@ -99,7 +99,7 @@ def at_risk(cards):
 
 def load():
     out = []
-    for f in sorted(CARDS.glob("*.md"), reverse=True):
+    for f in sorted((f for f in CARDS.glob("*.md") if f.name != "README.md"), reverse=True):   # README.md: the home's rule
         c = parse(f.read_text(encoding="utf-8", errors="replace"))
         c["file"] = f.name
         out.append(c)

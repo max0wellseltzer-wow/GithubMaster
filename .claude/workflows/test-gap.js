@@ -142,4 +142,5 @@ Then run \`python -B workshop/build/makeGHM.py --selftest\`; fix and re-run unti
     .join('\n')
 }
 
-return { stage: acted ? (acted.passed ? 'done_and_checked' : 'done_check_failing') : 'done', items, dropped, missing, notes, markdown, acted }
+const savepoint = !acted ? '' : acted.passed ? `SAVE POINT: commit ${(acted.changed || []).join(', ') || 'the changes'} now, before any next step` : 'NOT a save point: the check fails; fix or revert before committing'
+return { stage: acted ? (acted.passed ? 'done_and_checked' : 'done_check_failing') : 'done', items, dropped, missing, notes, markdown, acted, savepoint }

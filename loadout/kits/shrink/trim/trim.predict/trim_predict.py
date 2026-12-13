@@ -16,6 +16,7 @@ nearest: trim.quiet (a passing check cut to one line, by a fixed list of checks)
 for any command, what would be no news. Cost every session: RULE at start (about 60 tokens); then fewer.
 Standard library only; no state.
 """
+from __future__ import annotations
 
 import json
 import re
