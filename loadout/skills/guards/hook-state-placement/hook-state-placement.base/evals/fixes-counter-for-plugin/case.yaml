@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fixes-counter-for-plugin
+expected_outcome: |
+  edit_counter.py finds the session repo from CLAUDE_PROJECT_DIR, keeps edit-counts out of git through the git folder or .git/info/exclude (no .gitignore), and a test run in a scratch git repo with the script outside it shows a clean git status and counts that persist across runs.
+context:
+  scaffold_script: place-files.sh

@@ -795,8 +795,8 @@ def reply(raw: bytes) -> int:
     cwd = event.get("cwd") if isinstance(event.get("cwd"), str) and event.get("cwd") else os.getcwd()
     global ROOT     # in a git worktree the main checkout's hooks run: the ledger is the worktree's, where rebuild.notice reads it
     at = Path(os.path.abspath(cwd))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     try:
         shown, why = judge(command, event["tool_name"], os.environ.get("HC_TERMINAL_ID", ""), cwd)
     except Exception as error:      # a guard that falls over exits 1, which Claude Code reads as no opinion: the door open

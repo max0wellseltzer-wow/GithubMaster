@@ -97,6 +97,7 @@ def main(told: dict, env: dict) -> str | None:
 if __name__ == "__main__":
     try:
         told = json.load(sys.stdin) if not sys.stdin.isatty() else {}
+        told = told if isinstance(told, dict) else {}
         line = main(told, dict(os.environ))
         if line:
             print(json.dumps({"systemMessage": line}))

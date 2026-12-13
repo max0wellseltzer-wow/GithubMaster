@@ -51,6 +51,17 @@ def focus_source() -> str:
     return PAGE.read_text(encoding="utf-8").split("## scripts/focus.py", 1)[1].split("```python\n", 1)[1].split("\n```", 1)[0] + "\n"
 
 
+def focus_module():
+    """focus.py made from longrun's page into a temporary folder and imported: for a selftest of a piece that imports
+    focus (situate.py, sugram.py) and runs where it lives, with no focus.py beside it."""
+    import tempfile
+    folder = Path(tempfile.mkdtemp(prefix="focus-"))
+    (folder / "focus.py").write_text(focus_source(), encoding="utf-8")
+    sys.path.insert(0, str(folder))
+    import focus
+    return focus
+
+
 def configure(repo: Path, **values) -> dict:
     """Merge values into .claude/recall.json: a list grows by what it lacks, anything else is set."""
     target = Path(repo) / CONF
