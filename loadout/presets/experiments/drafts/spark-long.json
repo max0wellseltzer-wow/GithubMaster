@@ -43,7 +43,7 @@
     "RULE CHANGE: fix the rule in RULES.md, grep every earlier part for the old form, fix, then go on.",
     "AFTER COMPACTION: re-read RULES.md and the goal before any edit.",
     "FRESH START cheaper (budget line says so): write the state, the owner runs /clear.",
-    "CLAIMS: only what a command printed. Newest correction wins.",
+    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins.",
     "END: RESULT / FILES / OPEN."
   ],
   "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported).",
