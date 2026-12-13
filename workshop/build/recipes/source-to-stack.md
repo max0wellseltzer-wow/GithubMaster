@@ -11,15 +11,15 @@ before anything is written. A new family or group is still Max's call; the plan 
 1. Distill the source once (recipe distill-source.md), or read it once. List its steps in order, each as what a
    piece would *do*, in one sentence. A step no hook or tool can hold (taste, "ship it") stays words in the
    stack's `#` lines.
-2. For each step, ask `python -B workshop/build/lookGHM.py near "<the sentence>"`. If a piece does it, the plan
-   names that piece and makes nothing. If one half does it, extend it or join yours to it.
-3. Write the plan in `scratch/<name>-plan.txt` (`makeGHM.py steps plan` gives the form). It has the `#` lines
-   (what the stack is for, the source and its date), `stack: <name> | <pick it when>`, and one piece a line,
-   in the source's order. A family is the thing the piece acts on (goal, scope, page, decide), not the source.
-4. `python -B workshop/build/makeGHM.py plan scratch/<name>-plan.txt` until every line is ok and every near
-   piece has been weighed, then add `--make`.
+2. For each step, look for a piece that already does it: `python -B workshop/build/lookGHM.py what <word>`, then
+   `deck x find WORDS`. If a piece does it, name that piece and make nothing. If one half does it, extend it or
+   join yours to it. (The `lookGHM.py near` and `makeGHM.py plan` helpers of PR 145 are not on master yet.)
+3. Write the plan by hand in `scratch/<name>-plan.txt`: the `#` lines (what the stack is for, the source and its
+   date), `stack: <name> | <pick it when>`, and one piece a line, in the source's order. A family is the thing the
+   piece acts on (goal, scope, page, decide), not the source.
+4. Make each piece with `makeGHM.py piece ...` (a new family or group is Max's call) and write the stack file.
 5. Fill each piece (`makeGHM.py steps piece`). Pieces of one stack share code by import, never by copy (the gate
-   refuses a copied body). Then, once: `benchGHM.py --map`, `benchGHM.py --stacks <name>`, `checkupGHM.py`, a README
+   refuses a copied body). Then, once: `benchGHM.py --map`, `benchGHM.py --stacks --only <name>`, `checkupGHM.py`, a README
    row, the gate.
 
 ## Real example

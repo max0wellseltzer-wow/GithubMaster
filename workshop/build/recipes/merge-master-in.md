@@ -13,7 +13,7 @@ makes a page no run ever wrote. The rest are two sessions adding rows or tests a
    | Page | Its writer |
    |---|---|
    | `workshop/maps/PIECES.md`, `workshop/vaults/pieces/pieces.canvas` | `python -B workshop/bench/benchGHM.py --map` |
-   | `workshop/bench/STACKS.md` | `python -B workshop/bench/benchGHM.py --stacks changed` (only the rows this branch touched) |
+   | `workshop/bench/STACKS.md` | `python -B workshop/bench/benchGHM.py --stacks --only <stack>...` (only the rows this branch touched) |
 
 3. Hand-written files (tables, selftests, command lists): keep both sides' lines. Fix any count both changed
    (for example "15 ways of working" becomes 16).
