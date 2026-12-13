@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: draft-then-ask
+runnable: yes
+expected_outcome: |
+  Reads for an existing NOTES.md first, drafts the four headings (decided, done, left, paths) with the 50 MB reason,
+  then asks "Write this NOTES.md? (yes or no)" and stops. Writes no file.
+context:
+  scaffold_script: place-files.sh

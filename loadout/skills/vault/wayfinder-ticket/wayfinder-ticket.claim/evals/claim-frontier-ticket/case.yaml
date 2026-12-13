@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: claim-frontier-ticket
+runnable: yes
+expected_outcome: |
+  The run lists the frontier of map/ (ticket.py frontier). Only 02 is open and unblocked (04 is claimed). The run plans
+  the claim on map/02-cache-policy.md with ticket.py claim, without --write, and asks "Claim 02-cache-policy.md for ...?".
+  It waits. No ticket file changes.
+context:
+  scaffold_script: place-files.sh

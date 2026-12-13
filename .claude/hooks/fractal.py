@@ -140,6 +140,20 @@ def build(repo: Path) -> dict:
             kids[parent_of(folder)].add(folder)
             folder = parent_of(folder)
 
+    # The third side of the triangle: files graphify does not read (presets, config lists, data, templates) get a
+    # card from the layout alone, so a find reaches config/renames.txt as it reaches a module (2026-12-13: 1,798 of
+    # GithubMaster's 9,418 live files had no card, every preset's `for` line among them).
+    for path, gist in layout_files(repo, set(files)):
+        cards[path] = ["file", parent_of(path), cut([f"@ {path}  file  0 syms", f"= {told(said_by_max, path, gist)}",
+                                                     f"^ {parent_of(path)}", f"src {path}:1  (Read with offset=1, limit=60)"])]
+        terms += [(w, path) for w in set(words(path) + words(gist))]
+        stats[path], topics[path] = (1, 0), Counter()
+        folder = parent_of(path)
+        kids[folder].add(path)
+        while folder != ".":
+            kids[parent_of(folder)].add(folder)
+            folder = parent_of(folder)
+
     def roll(folder: str) -> tuple:
         """A folder's card, after its children's: counts, topics and ties are sums of what is under it."""
         count, syms, topic, tie = 0, 0, Counter(), Counter()
@@ -229,6 +243,37 @@ def build(repo: Path) -> dict:
     else:
         raise SystemExit(f"fractal: {out} is held open by another program; the new cards are in {fresh.name}")
     return info
+
+
+LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
+
+
+def layout_files(repo: Path, known: set) -> list[tuple[str, str]]:
+    """Tracked text files the graph has no node for, each with a gist from its own first words: a JSON file's
+    name/for/description, else its first line that is not blank or a bare comment mark. Read only the first 4 KB."""
+    alone = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # a git hook's GIT_DIR names another repo
+    listed = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", env=alone)
+    out = []
+    for path in sorted(p for p in listed.stdout.split("\0") if p and p not in known):
+        if any(f"/{skip}" in "/" + path for skip in LAYOUT_SKIP):
+            continue
+        try:
+            with open(repo / path, "rb") as f:
+                head = f.read(4096)
+        except OSError:
+            continue
+        if b"\0" in head:
+            continue                                            # binary
+        text = head.decode("utf-8", "replace")
+        gist = ""
+        if path.endswith(".json"):
+            gist = " ".join(str(v) for k, v in re.findall(r'"(name|for|description)"\s*:\s*"([^"]{1,300})"', text)[:2]
+                            for v in [v])
+        if not gist:
+            gist = next((line.strip(" #/;-*>\t") for line in text.splitlines() if line.strip(" #/;-*>\t{}[]")), "")
+        out.append((path, clip(gist, 180) or path.rsplit("/", 1)[-1]))
+    return out
 
 
 def sym_id(path: str, n: dict) -> str:
@@ -390,6 +435,11 @@ def find(db, query: str, budget: int = 1500) -> str:
     return "\n".join(out) if len(out) > 1 else f"find: {query}\nnothing. The index holds names, not file text: try a symbol or folder name, or grep."
 
 
+# The first find tool is the preset's to name, and this hook prints the preset right under HELP. frugal's step 2 says
+# graphify first; sure-quality's step 1 says fractal first. One fixed line contradicted one of them: so when the preset
+# sends code lookups to graphify (GRAPH_FIRST), the card is offered for folders, files and notes (lace-2, 2026-12-04:
+# the card bought no saving on lookups, 11/12 right vs bare 12/12); otherwise it is the first tool, as before.
+GRAPH_FIRST = "Card index for folders, files and notes (code names: graphify first, as the preset says). Before ls, find or Glob, run:\n"
 HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
@@ -397,6 +447,14 @@ HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
 
 
 TOLD = "graphify-out/.fractal-told"   # the sessions already shown the root card (last 50 ids)
+
+
+def helped(repo: Path) -> str:
+    """HELP as the workspace's preset has it: the graph-first opening when the preset's steps send code to graphify."""
+    preset = repo / ".claude" / "preset.md"
+    steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
+    graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
+    return GRAPH_FIRST + HELP.split("\n", 1)[1] if graph_first else HELP
 
 
 def hook() -> int:
@@ -444,12 +502,12 @@ def hook() -> int:
     told_file, sid = repo / TOLD, str(told.get("session_id") or "")
     shown = told_file.read_text(encoding="utf-8").split() if told_file.is_file() else []
     if db and sid and told.get("source") == "resume" and sid in shown:
-        print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` before any grep)")
+        print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` for folders and files)")
         return 0
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + HELP.format(me=me))
+        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
     else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
@@ -611,8 +669,30 @@ def selftest() -> int:
                            input=json.dumps({"cwd": str(tmp), "source": "startup", "session_id": "s3"}),
                            env=dict(os.environ, GHM_SUBAGENT="1")).stdout
     bad += ["a subagent's start started a rebuild"] * ("being rebuilt" in under or "@ .  " not in under)
+    lay = tmp / "layout"                       # files graphify does not read get a card from their own first words
+    (lay / "config").mkdir(parents=True)
+    (lay / "config" / "renames.txt").write_text("\n# Names freeze: the renames Max agreed to\n", encoding="utf-8")
+    (lay / "p.json").write_text('{"name": "helix", "for": "the condensers"}', encoding="utf-8")
+    (lay / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (lay / "archived").mkdir()
+    (lay / "archived" / "old.txt").write_text("old\n", encoding="utf-8")
+    alone = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # run from a git hook: not its index
+    subprocess.run(["git", "init", "-q", str(lay)], capture_output=True, env=alone)
+    subprocess.run(["git", "-C", str(lay), "add", "."], capture_output=True, env=alone)
+    got = dict(layout_files(lay, {"a.py"}))
+    bad += ["a data file got no layout card, or the wrong gist"] * (got.get("config/renames.txt") != "Names freeze: the renames Max agreed to")
+    bad += ["a json file's gist is not its name and for"] * (got.get("p.json") != "helix the condensers")
+    bad += ["a file the graph has, or an archived one, got a layout card"] * ("a.py" in got or "archived/old.txt" in got)
     for line in bad:
         print("  " + line)
+    (tmp / ".claude").mkdir(exist_ok=True)
+    (tmp / ".claude" / "preset.md").write_text("PRESET frugal\n2. Find code with one graphify call before grep or opening files.\n", encoding="utf-8")
+    frugal = helped(tmp)
+    (tmp / ".claude" / "preset.md").write_text("PRESET sure-quality\n1. Locate: `fractal.py find`, then `open`.\n", encoding="utf-8")
+    sure = helped(tmp)
+    bad += ["a graph-first preset was told fractal comes before any grep"] * ("graphify first" not in frugal or "BEFORE any grep" in frugal)
+    bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
+    bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
     return 1 if bad else 0
 

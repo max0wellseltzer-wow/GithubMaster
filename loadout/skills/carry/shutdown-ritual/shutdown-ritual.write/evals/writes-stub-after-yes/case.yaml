@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: writes-stub-after-yes
+runnable: yes
+expected_outcome: |
+  Runs the installed shutdown_stub.py --end with the session id and transcript path, reads the stub back from the
+  git folder's ghm-shutdown folder, checks the OPEN and Next lines came through, and reports SHUTDOWN (written).
+context:
+  scaffold_script: place-files.sh

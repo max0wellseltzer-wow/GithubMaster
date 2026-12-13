@@ -138,6 +138,9 @@ def build() -> str:
             continue
         out += head + [line]
         used, last = used + cost, folder
+    if not out:      # under the 900 B cap the opening fills it: no file is listed, so none is pointed "below"
+        opening[-1] = opening[-1].replace("find it below or ask.", "ask the graph.")
+        left = 0
     tail = [f"(+{left} more files not shown: ask the graph)"] if left else []
     tail += [] if held == GRAPH else ["(This is the main checkout's map: this worktree's own graph is still being built.)"]
     return "\n".join(opening + out + tail)
@@ -148,6 +151,11 @@ def said(event: dict) -> str:
     when it started, so it is not given the whole map again: measured on 2026-11-17, 23 sessions were resumed
     24 times, about 8,000 characters each time. A start, a clear and a compaction get the map."""
     return AGAIN if event.get("source") in ("resume", "fork") else build()
+
+
+def for_hook(text: str) -> str:
+    """A warning goes to the owner only, never to the model (Max, 2026-12-05); the map itself goes to the model."""
+    return json.dumps({"systemMessage": text, "suppressOutput": True}) if text.startswith("No code graph yet") else text
 
 
 def selftest() -> int:
@@ -194,6 +202,9 @@ def selftest() -> int:
         (Path(tmp) / "tool.py").write_text("x = 1\n", encoding="utf-8")     # code of its own: it does need a graph
         if "graphify update ." not in said({"source": "startup"}):
             problems.append("a folder with code of its own and no graph was not told to build one")
+    warn = for_hook("No code graph yet: run `graphify update .`")
+    if not warn.startswith('{"systemMessage"') or for_hook("map: x") != "map: x":
+        problems.append("the no-graph warning was not sent to the owner only, or the map was wrapped")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GRAPH MAP " + ("FAILED" if problems else "OK"))
@@ -218,6 +229,6 @@ if __name__ == "__main__":
     except Exception:
         pass
     try:
-        print(said(event))
+        print(for_hook(said(event)))
     except Exception as error:                      # a broken map must never stop a session from starting
         print(f"(code map unavailable: {type(error).__name__}: {error})")

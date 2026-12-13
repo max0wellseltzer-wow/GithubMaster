@@ -1,0 +1,5 @@
+from src import pricing
+
+
+def test_report():
+    assert pricing.price(1, 2.0) == 2.0

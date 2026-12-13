@@ -1,0 +1,7 @@
+HINDSIGHT over the newest 20 transcripts: 20 transcripts, 3412 tool calls asked again
+shell and read bytes: 48113220
+HOOK          replaced  kept out (bytes)  share of shell+read  tokens kept out  refused
+compact-keep  0         0                 0.0%                 0                0
+trim-shell    412       31004118          64.4%                7751029          9
+read-guard    88        4118023           8.6%                 1029505          0
+hook-timing   0         0                 0.0%                 0                0
