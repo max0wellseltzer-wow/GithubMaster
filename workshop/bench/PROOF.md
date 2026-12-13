@@ -161,6 +161,11 @@ guard credit where bare broke and the guard held: layout (stray-file 2/2), paidf
 Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
 
+Retire against noise (2026-12-13, `workshop/research/2026-12-12_retire-noise-forge`): rent() judges a row alone at 1 in
+20, and retire gave removal lines when ANY row said COSTS, so 11 testable rows list a piece by noise ~43% of the time.
+On no-effect worlds the any-row rule listed 75/200, odds()'s pooled rule 7/120; both found a planted +25%. retire now
+gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are noise-level (odds() calls neither).
+
 ### Open (for the next session)
 - sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
