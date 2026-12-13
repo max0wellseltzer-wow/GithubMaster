@@ -7,7 +7,7 @@ The bench proves pieces stack by installing them (minutes). This reads the repo 
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          windows, hooks, preflight
+          windows, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
