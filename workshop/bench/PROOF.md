@@ -5,6 +5,24 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
+
+- Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
+  events over 27 hooks, 0 disagreements in answer, exit code or state; every hook both answered and kept silent
+  (save_point, undo_edit never speak; loop_cycle, breaker_trip, watch_since answer at the end of a run). Seeds 2 to 11
+  also `FUZZ OK` run one at a time (in parallel, again's shared transcript folder collides). CI runs `--fuzz 20 --seed 1`.
+- Found, against master's ghm (seed 1: 17 cases disagree), each fixed and kept as a parity case (red on master's ghm,
+  green after): `GHM_WIP` and `GHM_BREAKER_AFTER` read as `int()` reads them (`1_0`, Arabic digits, not a number);
+  a JSON `0`/`-0.0` is no text (`str(x or "")`: wip_cap, watch_mood, recent_files); `Path("")` is the working folder
+  (tombstone_names); `Path("a.txt/")` is a.txt (undo_edit, loop_cycle, tombstone_names, coupling_git); a path with
+  NUL or a lone surrogate raises as Python's (coupling_git, loop_cycle); lone surrogates kept, escaped in state, one
+  "?" in a byte count or hash (bigwrite_cap at the limit, read_once, breaker_trip, prompts_log, slow_background,
+  error_atlas); a high surrogate not followed by a low one no longer eats the next `\u` (the JSON reader); an error
+  line with no letter is no error (error_atlas had missed the 2026-12-04 rule); save_point's label split on Unicode
+  space. Plain parity also gave `again` its answers: it ran with the real `~/.claude` (flags left by earlier runs, 0
+  answered); each side now has its own HOME.
+- Open: Windows and macOS run plain parity only; the cases that depend on POSIX paths or env text are POSIX-only.
+
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
 Asked by Max: "save the winner as default", then "2 dozen actionable and recordable, objective things". Method: three

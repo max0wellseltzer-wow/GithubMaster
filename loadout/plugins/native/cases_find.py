@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from parity import git
+from parity import POSIX, git
 
 
 def tmp(top: Path) -> Path:
@@ -54,7 +54,9 @@ def coupling_events(t: Path) -> list:
             {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": "a.py"},
             {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": 5}},
             touched(str(t / "b.py"), None), recommit, touched(str(t / "a.py"), "s3"),
-            *[touched(str(t / "d.py"), f"x{n}") for n in range(22)], touched(str(t / "d.py"), "x0")]
+            *[touched(str(t / "d.py"), f"x{n}") for n in range(22)], touched(str(t / "d.py"), "x0"),
+            *([touched(str(t / "a.a\0bpy"), "s9"), touched(str(t / "a\udfff.py"), "s9"),   # paths Python cannot use
+               touched(str(t / "a.py") + "/", "s8")] if POSIX else [])]                   # Path("a.py/") is a.py (fuzz)
 
 
 # ---- recent.files ------------------------------------------------------------------------------------------
@@ -75,7 +77,8 @@ def aged(top: Path) -> None:
 def recent_events(t: Path) -> list:
     return [{"hook_event_name": "SessionStart", "source": "startup"},
             {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(t / "docs")},
-            {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(tmp(t))}]
+            {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(tmp(t))},
+            *[{"hook_event_name": "SessionStart", "source": "startup", "cwd": no} for no in (0, -0.0)]]   # "." (fuzz)
 
 
 # ---- reads.once --------------------------------------------------------------------------------------------
@@ -112,7 +115,10 @@ def read_once_events(t: Path) -> list:
             {"hook_event_name": "SessionStart", "source": "startup"}, read(a),
             {"hook_event_name": "SessionStart", "source": "compact"}, read(a), read(a),
             {"hook_event_name": "PreCompact"}, read(a, sid="s2"), read(a, sid="s2"), read(a, sid="a/b c"),
-            read(a, sid="a/b c"), garbage, read(a, sid="s5"), read(a, sid="s5"), read(a, sid=None)]
+            read(a, sid="a/b c"), garbage, read(a, sid="s5"), read(a, sid="s5"), read(a, sid=None),
+            # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
+            read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
+            read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7")]
 
 
 # ---- reads.search ------------------------------------------------------------------------------------------
@@ -241,7 +247,10 @@ def atlas_events(t: Path) -> list:
                  tool_response={"stdout": "starting\n" + ERROR2 + "\ndone", "stderr": ""}),
             tool("PostToolUse", command="echo", sid="s3", tool_response={"stdout": "all fine", "stderr": "no error"}),
             tool("PostToolUseFailure", sid="s4", error=ERROR, is_interrupt=True),
+            tool("PostToolUseFailure", command="\ud800 x", sid="z9", error="the last line"),   # a str keeps it (fuzz)
             tool("PostToolUseFailure", sid="s4", error="  \n \n"),
+            *[tool("PostToolUseFailure", sid="z" + str(n), error=e)        # no letter: not an error (fuzz, 2026-12-13)
+              for n, e in enumerate([".", "0", "12 3\n-- 4", "\U00000663\U00000664", "_", "\xb2x"])],
             tool("PostToolUseFailure", "PowerShell", "Get-Item C:\\x\\y.txt", sid="s5",
                  error="Get-Item : Cannot find path 'C:\\x\\y.txt' because it does not exist."),
             tool("PostToolUse", "Read", "/r/a.py", sid="s5"), tool("PostToolUse", "Edit", "/r/b.py", sid="s9"),

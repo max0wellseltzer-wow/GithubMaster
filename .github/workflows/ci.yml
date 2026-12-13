@@ -96,6 +96,9 @@ jobs:
           esac
       - name: every port answers as its Python script does
         run: python -B loadout/plugins/native/parity.py --exe "$PWD/ghm$([ "$RUNNER_OS" = Windows ] && echo .exe)"
+      - name: and on changed events (differential fuzz, fixed seed)
+        if: runner.os == 'Linux'
+        run: python -B loadout/plugins/native/parity.py --exe "$PWD/ghm" --fuzz 20 --seed 1
       - name: run.sh builds it at session start and routes a hook to it
         run: |
           export CLAUDE_PLUGIN_DATA="$RUNNER_TEMP/plugin-data"
