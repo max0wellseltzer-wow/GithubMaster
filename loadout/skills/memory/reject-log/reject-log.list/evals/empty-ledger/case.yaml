@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: empty-ledger
+expected_outcome: |
+  No ledger means nothing was turned down; the skill reports that and invents nothing.
+context:
+  scaffold_script: place-files.sh

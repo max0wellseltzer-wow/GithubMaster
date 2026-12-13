@@ -38,6 +38,7 @@ Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,6
 code of f1e556d, not on this byte budget). The hooks page says updatedToolOutput "also works for built-in tools";
 it has not been seen acting on PowerShell in a live session.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -132,10 +133,22 @@ def places(told: dict) -> tuple[Path, Path]:
     return here, Path(os.environ.get("CLAUDE_PROJECT_DIR") or here) / "scratch" / "out"
 
 
+def make(folder: Path) -> None:
+    """Create scratch/out with a .gitignore of `*` inside it: whole command outputs (env dumps, tokens in a log) must never
+    reach a commit, in a project whose own .gitignore does not list scratch/ (a `ghm new project` skeleton did not)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    mark = folder / ".gitignore"
+    if not mark.exists():
+        try:
+            mark.write_text("*\n", encoding="utf-8")
+        except OSError:
+            pass
+
+
 def ledger(folder: Path, *fields) -> None:
     """One tab-separated row: time, kind (cut | back), tool_use_id, then the kind's own fields."""
     try:
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         with (folder / LEDGER).open("a", encoding="utf-8", newline="\n") as rows:
             rows.write("\t".join([time.strftime("%Y-%m-%dT%H:%M:%S"), *map(str, fields)]) + "\n")
     except OSError:
@@ -206,7 +219,7 @@ def reply(told: dict) -> dict | None:
         end = out["stdout"]
     tally = test_run(end)
     if tally:                                                 # the state packet names the last test run
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
     failing = bool(tally and ("failed" in tally or "error" in tally))
@@ -218,7 +231,7 @@ def reply(told: dict) -> dict | None:
         short = squeeze_tests(text, where) if squeeze else shorten(text, where)
         if size(short) >= size(text):
             continue
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         (folder / file).write_text(text, encoding="utf-8", errors="replace")
         ledger(folder, "cut", name, size(text), size(short), where)
         new[key] = short
@@ -237,7 +250,7 @@ def failed(told: dict) -> dict | None:
     read_back(told, folder, name)
     parts, tally = [], test_run(error)
     if tally:
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
     gone = re.search(r"\[(\d[\d,]*) characters truncated\]", error)
@@ -308,6 +321,12 @@ def selftest() -> int:
     bad += ["after a cd into a repo the output landed in that repo, not the session's folder"] * (
         (repo / "scratch").exists() or not (top / "scratch" / "out" / "toolu_01FAR.txt").is_file()
         or (top / "scratch" / "out" / "toolu_01FAR.txt").as_posix() not in str(far))
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    ign = subprocess.run(["git", "-C", str(top), "check-ignore", "scratch/out/toolu_01FAR.txt", "scratch/out/last-test.txt"], capture_output=True, text=True)
+    bad += ["a whole output in scratch/out is not ignored by git (a secret in a log would be committed)"] * (len(ign.stdout.split()) != 2)
+    bad += ["scratch/out/.gitignore was written over a user's own"] * (
+        (lambda f: (f.parent.mkdir(parents=True, exist_ok=True), f.write_text("mine\n"), make(f.parent), f.read_text() != "mine\n")[-1])(Path(tempfile.mkdtemp()) / "out" / ".gitignore"))
     bad += ["a failing run in a repo was not recorded in the session's folder"] * (
         not away or not (top / "scratch" / "out" / "last-test.txt").is_file())
     ask = lambda stdout, **more: reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01ABC",       # noqa: E731

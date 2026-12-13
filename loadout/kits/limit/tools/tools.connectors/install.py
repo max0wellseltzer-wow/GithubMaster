@@ -63,6 +63,7 @@ here), and that Claude Code honours the keys as documented; no bench row. On Max
 connectors loaded at start and 0 calls to them in 1,660 transcripts: that is the waste this is for.
 Safe to run again. To undo: delete the names from `deniedMcpServers`, or the `disableClaudeAiConnectors` line.
 """
+from __future__ import annotations
 
 import json
 import re

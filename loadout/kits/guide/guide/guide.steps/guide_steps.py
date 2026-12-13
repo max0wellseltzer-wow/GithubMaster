@@ -30,6 +30,15 @@ def selftest() -> int:
     bad = [f"silent on {p!r}" for p in ("How do I deploy?", "walk me through it", "please install x", "set up the db")
            if not reply({"prompt": p})]
     bad += [f"spoke on {p!r}" for p in ("fix the bug", "the installer is broken", "") if reply({"prompt": p})]
+    home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit and wires the hook
+    if home.is_file():
+        import subprocess, tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("guide_steps.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
+        settings = (repo / ".claude" / "settings.json").read_text(encoding="utf-8") if (repo / ".claude" / "settings.json").is_file() else ""
+        bad += ["install did not wire the hook"] * ("guide_steps.py" not in settings)
+    bad += ["a how-to phrase inside a longer word fired"] * bool(reply({"prompt": "my installer is broken, reinstalling"}))
     return kit.report("GUIDE STEPS", bad)
 
 

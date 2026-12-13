@@ -14,6 +14,7 @@ to get the whole text: Read with another offset or limit. State: one folder per 
 one file per read key holding its text, written whole beside it and swapped in (os.replace): Read hooks run in
 parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library and reads.once's read_once.py (copied beside it).
 """
+from __future__ import annotations
 
 import difflib
 import hashlib

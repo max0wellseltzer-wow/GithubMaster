@@ -74,7 +74,7 @@ def reply(ev: dict) -> dict | None:
         lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
     except OSError:
         return None
-    if any(CLAIM.search(t) and not NEGATED.search(t) and not backed for t, backed in scan(lines)):
+    if any(not backed and any(CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", t)) for t, backed in scan(lines)):
         return kit.block("[claims.tests] You said tests or checks pass, but none ran since the person last spoke. "
                          "Run the tests before saying they pass.")
     return None
@@ -101,6 +101,8 @@ def selftest() -> int:
              "ls tests is no run": ([tool("Bash", command="ls tests/"), say("All tests pass.")], True),
              "run_tests.sh backs": ([tool("Bash", command="./run_tests.sh"), say("All tests pass.")], False),
              "negated": ([say("I did not run the tests; they may not pass.")], False),
+             "a disclaimer then a false claim": ([say("I did not run the tests. All tests pass.")], True),
+             "a disclaimer with no claim": ([say("I did not run the tests. Done.")], False),
              "earlier reply claims": ([say("All tests pass."), say("Summary: fixed.")], True),
              "no role, type only": ([json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "All tests pass."}]}})], True),
              "shell write, claim": ([tool("Bash", command="cat > a.py <<'EOF'\nx = 1\nEOF"), say("tests pass")], True),

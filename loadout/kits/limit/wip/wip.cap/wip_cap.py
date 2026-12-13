@@ -10,6 +10,7 @@ A session that piles up uncommitted work loses it all to one bad step; the refus
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,10 +55,26 @@ def selftest() -> int:
     bad += ["changed file refused"] * asks("f1.txt")
     bad += ["refusal lost the count"] * ("4 files" not in reply({"cwd": str(top), "tool_input": {"file_path": "n"}})
                                           ["hookSpecificOutput"]["permissionDecisionReason"])
+    bad += ["spoke on no path over the cap"] * (reply({"cwd": str(top), "tool_input": {}}) is not None)
+    bad += ["refused a file outside the checkout"] * (reply({"cwd": str(top), "tool_input": {"file_path": "/etc/hosts"}}) is not None)
     kit.git(top, "add", ".")
     kit.git(top, "commit", "-q", "--no-verify", "-m", "save")
     bad += ["refused after the commit"] * asks("new.txt")
+    os.environ.pop("GHM_WIP")                      # the default cap is 12: the 12th file is fine, the 13th is not
+    for n in range(12):
+        (top / f"g{n}.txt").write_text("x", encoding="utf-8")
+    bad += ["refused at the default cap of 12"] * asks("new.txt")
+    (top / "g12.txt").write_text("x", encoding="utf-8")
+    bad += ["13 files passed the default cap"] * (not asks("new.txt"))
     bad += ["spoke on no path"] * (reply({"cwd": str(top), "tool_input": {}}) is not None)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "wip_cap.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "wip_cap.py").is_file())
     return kit.report("WIP.CAP", bad)
 
 

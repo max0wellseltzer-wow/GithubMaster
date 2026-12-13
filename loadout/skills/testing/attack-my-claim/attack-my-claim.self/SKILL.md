@@ -16,7 +16,7 @@ wrote the claim and you know where you looked. So the report never says "indepen
    - (a) mutate: flip a sign, shift an index by one, swap train and test in the copy. The claim's check must fail.
    - (b) feed a planted-failure input (must be rejected) and a null input (random data must not give a finding).
    - (c) recompute every number from the raw files with a separate, slow, simple implementation.
-   - (d) delete the future data from the copy and confirm the output is unchanged.
+   - (d) delete the future data from the copy and confirm the output is unchanged. A leak can sit inside the value being predicted, which deleting the future does not touch: also change that value and confirm its prediction does not move.
 4. Any BROKE: fix the claim or the code, then run all four again.
 5. Report the survivors and say the attacks were self-run.
 

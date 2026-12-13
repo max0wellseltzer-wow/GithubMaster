@@ -15,6 +15,7 @@ the current folder (outside git: the current folder). Paths come from git with -
 test runs alone from the repo root: `python -m pytest -q <file>` when
 pytest is there and collects a test in it, else `python <file>`. Exit 1 names each test that failed, with its last lines.
 """
+from __future__ import annotations
 
 import os
 import re

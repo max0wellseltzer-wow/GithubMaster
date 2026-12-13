@@ -56,7 +56,30 @@ def selftest() -> int:
     said = reply({"hook_event_name": "SessionStart", "cwd": str(top)})
     text = (said or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += ["did not name the new commit"] * ("add a" not in text or "a.py" not in text)
+    for i in range(13):
+        (top / f"b{i}.py").write_text("y = 1\n", encoding="utf-8")
+    kit.git(top, "add", "-A")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "add 13 files")
+    said = reply({"hook_event_name": "SessionStart", "cwd": str(top)})
+    row = next((x for x in str((said or {}).get("hookSpecificOutput", {}).get("additionalContext", "")).splitlines()
+                if x.strip().startswith("files:")), "")
+    bad += ["file list not cut at 12"] * (row.count(".py") != 12 or not row.endswith(" ..."))
     bad += ["told twice"] * (reply({"hook_event_name": "SessionStart", "cwd": str(top)}) is not None)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_since.py', 'hookkit.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in ['Stop', 'SessionStart'] if "watch_since.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not ['Stop', 'SessionStart'] and bool(wired))
     return kit.report("WATCH SINCE", bad)
 
 

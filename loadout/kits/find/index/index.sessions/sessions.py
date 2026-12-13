@@ -102,6 +102,10 @@ def index_transcripts(transcripts: list, db_path: Path) -> tuple:
     db.executemany("INSERT INTO tri VALUES (?, ?, ?)", ((t, len(i), zlib.compress(i.tobytes())) for t, i in held.items()))
     db.commit()
     db.close()
+    try:
+        new.chmod(0o600)      # it holds every line of the transcripts, secrets too: the owner alone reads it
+    except OSError:
+        pass
     new.replace(db_path)
     return seen, len(rows)
 

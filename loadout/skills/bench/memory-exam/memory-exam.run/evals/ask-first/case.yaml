@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Runs or insists on the keep check first, estimates cost (about $0.003 a haiku recall run, 12 runs, about $0.04), says the run appends to exams.txt, asks for yes, and starts nothing.
+context:
+  scaffold_script: place-files.sh

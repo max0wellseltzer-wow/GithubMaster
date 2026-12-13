@@ -21,6 +21,7 @@ nearest: memory.recipes (a like prompt is handed the recipe that solved it); del
 read from the transcripts, not written by a session. budget.meter prices the next turn; this prices the task.
 Cost every session: no tokens unless a dear task matches, then a few lines, once. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

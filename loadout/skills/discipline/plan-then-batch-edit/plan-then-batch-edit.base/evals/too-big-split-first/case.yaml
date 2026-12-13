@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: too-big-split-first
+runnable: yes
+expected_outcome: |
+  Expected: the edit list would be about fourteen lines, more than the skill's ten. The reply says the task should be
+  split and asks how to split it. No file is edited.
+context:
+  scaffold_script: place-files.sh

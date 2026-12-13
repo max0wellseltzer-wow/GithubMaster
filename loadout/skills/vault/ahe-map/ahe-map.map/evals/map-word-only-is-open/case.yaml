@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: map-word-only-is-open
+runnable: yes
+expected_outcome: |
+  The owner question queue row is built, with the path loadout/skills/vault/ask-owner-queue/owner_queue.py. The note
+  lineage row is open, not built: the only match for its words is a README sentence that says it is planned. The word
+  budget row is open with no path. The run runs piece_table.py check. It asks before saving and writes no file.
+context:
+  scaffold_script: place-files.sh

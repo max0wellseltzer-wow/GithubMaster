@@ -26,7 +26,8 @@ Findings (each line reads `<point>  <what is wrong>  needle: <command or change>
   blind       a tracked binary (a NUL byte in its first 8 KB) over BLIND bytes outside an assets-like folder: Grep
               skips it and Read cannot use it
   crlf        a tracked text file mixing CRLF and LF line endings: an edit by exact-string match fails on it
-A file named by minified or generated is not also named tall or wide. A deny rule is matched by a simple glob of the
+A file named by minified or generated is not also named tall or wide. No needle denies Read: a file sessions cannot
+read is no use to them (Max, 2026-12-13); a deny rule already there still counts as fencing a file. A deny rule is matched by a simple glob of the
 file's path against the pattern in `Read(...)` (`**/` stands for any prefix). Files over SKIP bytes are not read.
 
 Every threshold below is the owner's to change: none is measured, each is a round number or the Read tool's own limit.
@@ -199,7 +200,7 @@ def findings(repo: Path, everything: bool = False) -> list[str]:
         if gen and size > GENERATED:
             if not fenced(path, rules):
                 out.append(row("generated", f"{path} is generated, {kb(size)}, and no deny rule fences it",
-                               f"add `Read({path})` to permissions.deny in .claude/settings.json"))
+                               f"add {path} to .ignore (Grep stops returning it; Read still works)"))
             continue
         mini = re.search(r"\.min\.[^/]*$", name) is not None or (
             name.lower().endswith((".js", ".css", ".json")) and size > MINIFIED_SIZE and size / lines > MINIFIED)
@@ -207,8 +208,8 @@ def findings(repo: Path, everything: bool = False) -> list[str]:
             if not fenced(path, rules) and not unsearched(path, unseen):
                 ext = name.rsplit(".", 1)[-1]
                 out.append(row("minified", f"{path} is minified ({kb(size)}, {size // lines} chars a line): a Grep hit returns it whole",
-                               f"add `Read(**/*.min.{ext})` or `Read({path})` to permissions.deny" if ".min." in name
-                               else f"add `Read({path})` to permissions.deny in .claude/settings.json"))
+                               f"add **/*.min.{ext} to .ignore (Grep stops returning it; Read still works)" if ".min." in name
+                               else f"have its writer put one record a line, or add {path} to .ignore (Read still works)"))
             continue
         if lines > TALL:
             tall.append((lines, path))
@@ -225,9 +226,9 @@ def findings(repo: Path, everything: bool = False) -> list[str]:
         lines_t.append(row("tall", f"{len(tall) - TALL_LINES} more files are over {TALL} lines", "Read each with offset/limit"))
     wide.sort(reverse=True)
     lines_w = [row("wide", f"{path} has a line of {n} chars: Read cuts it off at {WIDE}",
-                   f"rewrap it, or add `Read({path})` to permissions.deny") for n, path in wide[:WIDE_LINES]]
+                   f"rewrap it where it is written") for n, path in wide[:WIDE_LINES]]
     if len(wide) > WIDE_LINES:
-        lines_w.append(row("wide", f"{len(wide) - WIDE_LINES} more files have a line over {WIDE} chars", "rewrap or fence each, longest first"))
+        lines_w.append(row("wide", f"{len(wide) - WIDE_LINES} more files have a line over {WIDE} chars", "rewrap each where it is written, longest first"))
     return lines_t + lines_w + out
 
 

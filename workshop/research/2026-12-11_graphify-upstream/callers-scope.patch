@@ -1,0 +1,47 @@
+--- a/graphify/terse.py	2026-12-11 03:17:12.426920055 +0000
++++ b/graphify/terse.py	2026-12-11 03:17:40.097650009 +0000
+@@ -442,6 +442,20 @@
+     return rows
+ 
+ 
++def _importer_files(graph: TerseGraph, target_sf: str) -> set[str]:
++    """Files with an import edge into any node of ``target_sf``."""
++    target_sf = _norm_path(target_sf)
++    ids = {nid for nid, n in graph.nodes.items() if _norm_path(n.get("source_file")) == target_sf}
++    found: set[str] = set()
++    for e in graph.links:
++        if e.get("relation") in IMPORT_RELATIONS and graph.edge_tgt(e) in ids:
++            importer = graph.nodes.get(graph.edge_src(e), {})
++            f = _norm_path(importer.get("source_file") or e.get("source_file") or "")
++            if f:
++                found.add(f)
++    return found
++
++
+ def cmd_callers(graph: TerseGraph, name: str, depth: int, out, err) -> int:
+     node = _resolve_one(graph, name, out, err)
+     if isinstance(node, int):
+@@ -496,6 +510,23 @@
+                     + re.escape(sym_simple) + r"\s*\(", text):
+             continue
+         misses.append((f, ln, text))
++    # A name defined in other files too (`changed`, `main`): an rg hit in a file
++    # that neither is the target's file nor imports it calls one of the others,
++    # so it is counted on one line, not listed as a graph miss (26 such lines for
++    # `callers obsidian_inbox.py:changed`, all other files' own `changed()`).
++    others = [n for n in resolve(graph, sym_simple) if str(n.get("id")) != target_id]
++    if misses and others:
++        near = {_norm_path(target_sf)} | _importer_files(graph, target_sf)
++        elsewhere = [m for m in misses if m[0] not in near]
++        misses = [m for m in misses if m[0] in near]
++        if elsewhere:
++            print(
++                f"({len(elsewhere)} more `{sym_simple}(` line(s) in "
++                f"{len({m[0] for m in elsewhere})} file(s) that do not import "
++                f"{_basename(target_sf)}; {len(others)} other definition(s) share "
++                f"the name: not listed)",
++                file=out,
++            )
+     if not misses:
+         print("rg agrees", file=out)
+     else:

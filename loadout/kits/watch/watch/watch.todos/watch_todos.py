@@ -60,7 +60,23 @@ def selftest() -> int:
     kit.git(top, "add", "b.py")
     kit.git(top, "commit", "-q", "--no-verify", "-m", "add b")
     text = reply(ev)["hookSpecificOutput"]["additionalContext"]
+    bad += ["commit not named"] * (kit.git(top, "rev-parse", "--short", "HEAD").strip() not in text)
     bad += ["more than 8 shown"] * (text.count("b.py") != SHOWN or "and 5 more" not in text)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_todos.py', 'hookkit.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in ['SessionStart'] if "watch_todos.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not ['SessionStart'] and bool(wired))
     return kit.report("WATCH TODOS", bad)
 
 
