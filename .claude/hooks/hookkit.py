@@ -92,7 +92,7 @@ def git(top, *args: str, given: dict | None = None) -> str:
     adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
     try:
-        return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+        return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -179,9 +179,18 @@ def load(top, name: str, default=None):
 def save(top, name: str, value) -> None:
     path = home(top) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")      # whole file or none: a parallel hook never reads half of it
-    tmp.write_text(json.dumps(value, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    # whole file or none: a parallel hook never reads half of it; a temp file of its own per call (mkstemp), removed on failure
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(value, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def context(name: str, text: str) -> dict:
@@ -950,6 +959,11 @@ def selftest() -> int:
     os.environ["GIT_INDEX_FILE"] = str(top / "elsewhere")
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
+    odd = os.fsdecode(b"\xc3\xa9.py")                # \u00e9.py as bytes: made even where the file system encoding is ASCII
+    (Path(top) / odd).write_bytes(b"x = 1\n")
+    git(top, "add", odd)
+    bad += ["a non-ASCII path was quoted"] * ("\u00e9.py" not in git(top, "ls-files").splitlines())
+    bad += ["save left a temp file"] * any(p.name.endswith(".tmp") for p in home(top).iterdir())
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
     gt = chr(62)                                     # ">" spelled out: a guard reading this file sees no redirect
     for line, want in {'grep -c "<<<<<<<\\|' + gt * 7 + '" f': [], 'grep -E "^(a|' + gt + '{7})" f': [],
