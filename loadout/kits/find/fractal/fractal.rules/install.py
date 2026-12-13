@@ -30,10 +30,7 @@ def install(repo: Path) -> None:
     shutil.copyfile(HERE / "fractal_rules.py", hooks / "fractal_rules.py")
     if not (hooks / "fractal.py").is_file():
         shutil.copyfile(HERE.parent / "fractal.base" / "fractal.py", hooks / "fractal.py")
-    ignore = repo / ".gitignore"
-    lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.is_file() else []
-    if ".claude/rules/fractal/" not in lines:
-        ignore.write_text("\n".join([*lines, ".claude/rules/fractal/"]) + "\n", encoding="utf-8")
+    settings_merge.append_lines(repo / ".gitignore", [".claude/rules/fractal/"])   # appended: the owner's lines stay whole
     import fractal_rules
     fractal_rules.write(repo)
 

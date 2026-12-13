@@ -390,8 +390,11 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
 
 
 def append_lines(path: Path, lines: list, header: str = "") -> list:
-    """Append each line not already in the file. Returns the lines added."""
-    have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    """Append each line not already in the file. Returns the lines added. Only appends: a line already there is never
+    read and written back, so an ignore line like `/a\\x85b/` is not cut into `/a` and `b/` (splitlines() cuts at \\x85,
+    \\u2028, \\x0b...; git, the reader of .gitignore and .git/info/exclude, only at \\n)."""
+    rows = path.read_text(encoding="utf-8").split("\n") if path.is_file() else [""]
+    have = rows[:-1] if rows[-1] == "" else rows
     missing = [line for line in lines if line not in have]
     if missing:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -731,6 +734,12 @@ def selftest() -> int:
         ignore(repo, ["y/"], "kit")
         if (repo / ".gitignore").read_text(encoding="utf-8").splitlines() != ["x/", "", "# added by kit", "y/"]:
             problems.append("ignore did not append once: " + repr((repo / ".gitignore").read_text()))
+        for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # git cuts only at \n
+            (repo / ".gitignore").write_text(f"/a{cut}b/\n", encoding="utf-8")
+            ignore(repo, ["/a", "y/"], "kit")
+            rows = (repo / ".gitignore").read_text(encoding="utf-8").split("\n")
+            if rows[0] != f"/a{cut}b/" or "/a" not in rows:
+                problems.append(f"an ignore line with {cut!r} was cut, or read as the line /a: " + repr((repo / ".gitignore").read_text()))
         allow_new(repo, [".obsidian/*"])
         allow_new(repo, [".obsidian/*"])
         if (repo / "config/allowed-new.txt").read_text(encoding="utf-8") != ".obsidian/*\n":

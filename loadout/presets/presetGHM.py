@@ -303,6 +303,14 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
     if common.returncode:
         raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
+    # An exclude line is read from the top of the repo. A folder inside a repo (a package of a monorepo) is not that
+    # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
+    where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace").stdout.strip()
+    if "\n" in where or "\r" in where:   # git reads its exclude file a line at a time: `/a<break>b/x` would ignore folder a
+        raise SystemExit(f"REFUSED: {repo} sits in a folder with a line break in its name, which no exclude line can "
+                         "name: nothing was carried")
+    where = "".join("\\" + c if c in "\\*?[!#" else c for c in where)   # the folder's name is a name, not a pattern
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
@@ -363,15 +371,8 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         local.parent.mkdir(exist_ok=True)
         local.write_text(text, encoding="utf-8")
     exclude = Path(common.stdout.strip() if Path(common.stdout.strip()).is_absolute() else repo / common.stdout.strip()) / "info" / "exclude"
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    # An exclude line is read from the top of the repo. A folder inside a repo (a package of a monorepo) is not that
-    # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
-    where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace").stdout.strip()
-    where = "".join("\\" + c if c in "\\*?[!#" else c for c in where)   # the folder's name is a name, not a pattern
     wanted = [f"/{where}{path}" for path in [*carried, "graphify-out/", "scratch/"]]   # and where the pieces write as they run
-    exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
+    settings_merge.append_lines(exclude, wanted)   # appended: an earlier `/a\x85b/` line is not read back cut and rewritten
     return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
         + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
 
@@ -495,6 +496,28 @@ def selftest() -> int:
     apply_local("one", inner, root)
     seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True).stdout
     bad += [f"a local apply in a folder inside a repo left files git sees: {seen!r}"] * ("packages/" in seen)
+    if sys.platform != "win32":     # a break in a folder's name: \x85 git reads whole, \n it cuts (Windows forbids \n)
+        nel = own / "packages" / "pkg\x85x"
+        try:
+            nel.mkdir()
+        except UnicodeEncodeError:                            # an ASCII locale cannot name it: nothing to test there
+            nel = None
+        if nel:
+            apply_local("one", nel, root)
+            apply_local("one", nel, root)                     # read back and written again: the old rewrite cut it here
+            rows = (own / ".git" / "info" / "exclude").read_text(encoding="utf-8").split("\n")
+            bad += [f"an exclude line with \\x85 was cut into another path: {[r for r in rows if r.startswith('/packages/pkg')]}"] * (
+                any(r.startswith("/packages/pkg") and "\x85" not in r for r in rows))
+        cut = own / "packages" / "a\nb"
+        cut.mkdir()
+        before = (own / ".git" / "info" / "exclude").read_bytes()
+        try:
+            apply_local("one", cut, root)
+            bad += ["a folder with \\n in its name was applied: its exclude line would ignore another folder"]
+        except SystemExit as stop:
+            bad += [f"a folder with \\n in its name was not refused: {stop}"] * ("REFUSED" not in str(stop))
+        bad += ["a refused apply still changed the exclude file"] * ((own / ".git" / "info" / "exclude").read_bytes() != before)
+        bad += ["a refused apply still carried files"] * (cut / ".claude").exists()
     shared = tmp / "shared"                              # a repo whose committed settings.json already runs readyGHM
     (shared / ".claude").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "--template=", str(shared)], check=True)
