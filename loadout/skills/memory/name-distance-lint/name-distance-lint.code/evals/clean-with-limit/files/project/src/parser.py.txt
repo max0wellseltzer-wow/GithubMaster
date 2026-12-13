@@ -1,0 +1,16 @@
+LIMIT = 10
+
+
+def parse_row(line):
+    return line.split(',')
+
+
+def read_header(lines):
+    return parse_row(lines[0])
+
+
+def parse_all(lines):
+    rows = []
+    for col_a, col_b in [(1, 2)]:
+        rows.append(col_a + col_b)
+    return rows

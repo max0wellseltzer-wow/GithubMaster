@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: tag-then-run-checker
+runnable: yes
+expected_outcome: |
+  Expected: every claim line gets one tier tag, the run runs tier_check.py on the draft, FAULT lines are fixed (an
+  untagged claim gets a tier, an S0 claim gets its proof, and so on), and the reply ends with the TIERS line from the
+  checker.
+context:
+  scaffold_script: place-files.sh

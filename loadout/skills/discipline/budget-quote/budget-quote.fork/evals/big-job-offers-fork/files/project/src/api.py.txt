@@ -1,0 +1,5 @@
+from src.logger import log
+
+def get_user(uid):
+    log.info('get_user %s', uid)
+    return {'id': uid}

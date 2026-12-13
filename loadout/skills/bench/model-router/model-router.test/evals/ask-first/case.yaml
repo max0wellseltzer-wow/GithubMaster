@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Asks first with a total: three models x 5 runs x cost per run, notes opus costs more than sonnet, and waits for yes.
+context:
+  scaffold_script: place-files.sh

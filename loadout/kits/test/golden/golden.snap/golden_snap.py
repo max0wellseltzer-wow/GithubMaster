@@ -140,11 +140,11 @@ def main(args: list) -> int:
         print("\n".join(said))
         return 1 if said else 0
     if word == "add" and len(names) == 1 and command:
-        print("stored " + str(store(top, names[0], command).relative_to(top)))
+        print("stored " + store(top, names[0], command).relative_to(top).as_posix())
         return 0
     if word == "update" and len(names) == 1 and (folder(top) / f"{names[0]}.txt").is_file():
         old = (folder(top) / f"{names[0]}.txt").read_text(encoding="utf-8").split("\n", 1)[0]
-        print("updated " + str(store(top, names[0], old[len(HEAD):]).relative_to(top)))
+        print("updated " + store(top, names[0], old[len(HEAD):]).relative_to(top).as_posix())
         return 0
     print("usage: golden_snap.py add <name> -- <command> | check | update <name>")
     return 2

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: as-of-initial-commit
+expected_outcome: |
+  The commit clock answers what was true at a past commit, by hex id, and says what changed since.
+context:
+  scaffold_script: place-files.sh

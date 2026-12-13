@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: ttl-change-the-setting
+runnable: no
+reason: Same replay as the other case; the setting change is the part worth checking. Not runnable here (real PC transcripts, bench writes into the checkout).
+expected_outcome: |
+  Would replay and report, then ask before changing the setting. Not runnable here.
+context:
+  scaffold_script: place-files.sh

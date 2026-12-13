@@ -1,0 +1,13 @@
+# bursts: the flow protocol (Max, 2026-12-11). Split a big ask into one-subject blocks; each block gets a dream,
+# one clean helper burst and an outside judge (two retries, then the owner); the run teaches the next split.
+goal: (give one with --goal)
+budget: steps=90
+split
+loop max=21 until=more-blocks:none|stuck
+  dream
+  burst
+  blind-judge
+  more-blocks
+save-gate
+evolve
+handoff
