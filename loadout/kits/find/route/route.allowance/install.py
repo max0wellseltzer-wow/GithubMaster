@@ -65,8 +65,8 @@ def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     hook, log = repo / ".claude" / "hooks" / "allowance.py", repo / allowance.LOG
 
-    def run(text: str, env: dict | None = None) -> str:
-        done = subprocess.run([sys.executable, "-S", "-B", str(hook)], input=text, capture_output=True, text=True, env=env, cwd=repo)
+    def run(text: str, env: dict | None = None, via: list | None = None) -> str:
+        done = subprocess.run(via or [sys.executable, "-S", "-B", str(hook)], input=text, capture_output=True, text=True, env=env, cwd=repo)
         bad.extend(["the hook crashed on: " + text[:40]] * (done.returncode != 0 or bool(done.stderr)))
         return done.stdout.strip()
 
@@ -83,7 +83,9 @@ def selftest() -> int:
         part not in want for part in ("12 lines", "25 tool calls", "RESULT", "FILES", "OPEN"))
     eight = run(json.dumps({"hook_event_name": "SubagentStart"}), settings.get("env", {}))
     bad += ["the chosen number did not reach the allowance"] * ("at most 8 lines" not in eight)
-    odd = run(json.dumps({"hook_event_name": "SubagentStart"}), {allowance.LINES: "²"})
+    # 2026-12-04: "²" cannot go in an env dict where the file-system encoding is ASCII (LC_ALL=C); the child sets it itself
+    put = "import os,runpy,sys;p=sys.argv[1];os.environ[sys.argv[2]]='\\xb2';sys.argv=[p];runpy.run_path(p,run_name='__main__')"
+    odd = run(json.dumps({"hook_event_name": "SubagentStart"}), {}, [sys.executable, "-S", "-B", "-c", put, str(hook), allowance.LINES])
     bad += ["a number that is no number did not fall back to the default"] * ("at most 12 lines" not in odd)
     for planted in ("{not json", "", "[1, 2]", '"SubagentStop"', "[" * 100000, json.dumps({"hook_event_name": "Stop"})):
         bad += ["malformed input printed something: " + planted] * bool(run(planted, {}))

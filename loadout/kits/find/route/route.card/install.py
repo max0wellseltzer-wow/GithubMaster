@@ -35,8 +35,11 @@ def install(repo: Path) -> Path:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     bad, repo = [], Path(tempfile.mkdtemp())
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)  # 2026-12-04: not the machine's line-ending config
+    subprocess.run(["git", "-C", str(repo), "config", "core.safecrlf", "false"], check=True)
     for rel in ("src/a.py", "src/deep/b.py", "docs/note.md"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("x = 1\n", encoding="utf-8")

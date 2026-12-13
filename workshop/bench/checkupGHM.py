@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 31 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 32 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -10,6 +10,7 @@ seconds), so it can run at every session start. Each check is one function that 
           windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
+  Surface contract: CONTRACT.md has a row for every ghm command and every surface case, and each case its snapshot
 What each one means is the docstring of its function.
 """
 
@@ -257,6 +258,38 @@ def copies() -> list:
             if name in bench.STACKS and [p for p in bench.STACKS[name] if p not in bench.STARTS] != bench.STACKS.get("stack " + name)]
 
 
+def installed() -> list:
+    """GithubMaster's own .claude/hooks and .claude/bin hold installed copies of loadout code: one that differs from
+    its only source is a piece this repo runs unlike it was built, and the next preset apply rewrites it, so every
+    session finds a tracked file changed. Twice refreshed by hand (2026-11-30, 2026-12-02) before this check."""
+    sources: dict = {}
+    for path in CODE:
+        if path.is_relative_to(G):
+            sources.setdefault(path.name, []).append(path)
+    return [f"{name} differs from {rel(sources[Path(name).name][0])}: copy it over (an apply of the preset does)"
+            for name in git("ls-files", ".claude/hooks", ".claude/bin").splitlines()
+            if name.endswith(".py") and len(sources.get(Path(name).name, [])) == 1 and (GM / name).is_file()
+            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()]
+
+
+def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
+    """The native port (plugins/native/hookkit.hpp) knows the same machine-delivered tags and heads as hookkit.py's
+    from_person: a tag added on one side only makes a native hook read another session's words as the owner's."""
+    py = read("loadout/kits/hookkit.py") if py is None else py
+    hpp = read("loadout/plugins/native/hookkit.hpp") if hpp is None else hpp
+    out = []
+    for name, py_name in (("tags", "MACHINE_TAGS"), ("heads", "MACHINE_HEADS")):
+        ours = re.search(py_name + r" = \(([^)]*)\)", py)
+        theirs = re.search(r"static const char\* " + name + r"\[\] = \{([^}]*)\}", hpp)
+        if not ours or not theirs:
+            out.append(f"hookkit.py's {py_name} or hookkit.hpp's {name}[] is not found: the port cannot be compared")
+            continue
+        a, b = set(re.findall(r'"([^"]+)"', ours.group(1))), set(re.findall(r'"([^"]+)"', theirs.group(1)))
+        out += [f"hookkit.py's {py_name} has {x!r} and hookkit.hpp's {name}[] does not" for x in sorted(a - b)]
+        out += [f"hookkit.hpp's {name}[] has {x!r} and hookkit.py's {py_name} does not" for x in sorted(b - a)]
+    return out
+
+
 def map_() -> list:
     """workshop/maps/PIECES.md lists exactly the pieces on disk: a new piece, and the bench was not run since."""
     listed = set(re.findall(r"^\| `([^`]+)` \|", read("workshop/maps/PIECES.md"), re.M))
@@ -340,6 +373,33 @@ def root() -> list:
            if line.startswith("??") and "/" not in line[3:].rstrip("/")]
     own = (G, GM / "workshop" / "bench", GM / "workshop" / "vaults")      # not workshop/vendor: clones are not our code
     return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
+
+
+HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
+
+
+def hook_paths(settings: str, root: Path = GM) -> list:
+    """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
+    ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
+    UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
+    try:
+        hooks = json.loads(settings).get("hooks", {})
+    except ValueError as err:
+        return [f".claude/settings.json does not parse: {err}"]
+    commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
+    return [f"a hook runs {command!r}, but {name} is no file" for command in commands
+            for name in HOOK_PATH.findall(command) if not (root / name).is_file()]
+
+
+def hooks() -> list:
+    path = GM / ".claude" / "settings.json"
+    return hook_paths(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+
+def hooks_selftest() -> bool:
+    good = '{"hooks": {"Stop": [{"hooks": [{"command": "python \\"$CLAUDE_PROJECT_DIR/README.md\\" x"}]}]}}'
+    bad = good.replace('README.md\\" x', 'README.md x\\"')
+    return hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
 
 
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
@@ -549,6 +609,40 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every surface
+    case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
+    The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
+    text = read("CONTRACT.md") if text is None else text
+    if not text:
+        return ["CONTRACT.md is missing: the outside of ghm has no page"]
+    door = (ast.get_docstring(ast.parse(read("loadout/ghmGHM.py"))) or "") if door is None else door
+    verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
+             for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
+    folder = GM / "workshop" / "bench" / "surface"
+    if cases is None:
+        cases = [line.split("|")[0].strip() for line in read("workshop/bench/surface/cases.txt").splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+    saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
+             for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
+    out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
+    out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
+    out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
+    out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
+    return out
+
+
+def contract_selftest() -> bool:
+    """A true page passes; a command with no row, a case with no row, a case with no snapshot and a stray snapshot
+    are each a fault."""
+    door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
+    return (contract(page, door, ["01-x"], {"01-x"}) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}))
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set()))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"})))
+
+
 def constitution_selftest() -> bool:
     """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
     good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
@@ -561,8 +655,8 @@ def constitution_selftest() -> bool:
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution, windows]
+          stacks, order, copies, installed, native_prompt, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          paths, retired, tables, generated, constitution, windows, contract, hooks]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)

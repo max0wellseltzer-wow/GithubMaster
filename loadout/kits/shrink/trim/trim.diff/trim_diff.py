@@ -191,8 +191,9 @@ def selftest() -> int:
     bad += ["PreCompact did not forget"] * (read(body) is not None)
     import subprocess
     repo = Path(tempfile.mkdtemp())
-    run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, check=True)
-    run("init", "-q")
+    run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                                       "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", *a], capture_output=True, check=True)
+    run("init", "-q", "--template=")      # a machine's signing, hooks, template and line-end config stay out of the fixture (2026-12-04)
     (repo / "a.txt").write_text(body, encoding="utf-8")
     (repo / "b.txt").write_text(body, encoding="utf-8")
     run("add", "."), run("commit", "-qm", "one")

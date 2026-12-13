@@ -44,6 +44,6 @@ loop where every round passes both a reasoning check and a gut check.
 
 ## Next round
 
-1. Make `--local` keep its promise, with a selftest that applies it and asserts `git status` is unchanged.
-2. Have the cloud setup record each failed step's error. The `why` field exists, but this receipt had none.
-3. Move `workshop/archived` out. It stays in history at commit `0c5a3e0e`.
+1. Done on master (`cce0116b`): `preset apply --local` no longer writes a file git tracks.
+2. Done on master (`caad42e9`): the cloud setup's preset failed because memory.clock's selftest made a signed commit.
+3. Open: move `workshop/archived` out. It stays in history at commit `0c5a3e0e`.

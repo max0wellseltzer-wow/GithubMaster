@@ -23,6 +23,7 @@ BYTES_A_TOKEN bytes a token, then printed by folder and file, a file's names in 
 
 import argparse
 import builtins
+import json
 import re
 import sys
 from collections import Counter, defaultdict
@@ -87,6 +88,44 @@ def build(root: Path, tokens: int) -> str:
     return render(entries[:low], len(entries))
 
 
+def indexed(name: str) -> set:
+    """guard.index().get(name), for one name: the same files, without building every name's entry. The whole index
+    compiled one regex per graph node (about 6,000 here) to look up one name: 1.8 s a where-prompt, 2026-12-05.
+    Here only the nodes labelled NAME, and the nodes of files whose text holds NAME, are checked."""
+    graph, built, nodes = guard.ROOT / "graphify-out" / "graph.json", 0.0, []
+    if graph.is_file():
+        try:
+            nodes = json.loads(guard.read(graph) or "{}").get("nodes", [])
+            built = graph.stat().st_mtime
+        except (ValueError, AttributeError):
+            nodes = []
+    labels, texts, found = defaultdict(list), {}, set()      # source -> the names its graph nodes claim
+    for node in nodes:
+        label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")
+        label = label[:-2] if label.endswith("()") else label
+        if node.get("file_type") == "code" and WORD.fullmatch(label) and not set(source.split("/")) & guard.SKIP \
+                and not any(part.startswith(".") for part in source.split("/")):
+            labels[source].append(label)
+
+    def text(source: str) -> str:
+        if source not in texts:
+            texts[source] = guard.read(guard.ROOT / source)
+        return texts[source]
+
+    found |= {source for source, names in labels.items() if name in names and guard.defined(name, text(source))}
+    for path in guard.live():
+        if path.suffix not in guard.CODE:
+            continue
+        rel = path.relative_to(guard.ROOT).as_posix()
+        body = texts.get(rel) if rel in texts else guard.read(path)
+        if name not in body:
+            continue
+        held = any(guard.defined(label, text(rel)) for label in labels.get(rel, ()))
+        if (not held or path.stat().st_mtime > built) and name in guard.TOP.findall(body):
+            found.add(rel)
+    return found
+
+
 def where(root: Path, name: str) -> list:
     """The live files that define NAME, sorted: dupes_guard's index (def, class, function at a line start, graph
     first), else a module-level `NAME = ` or `NAME: T = ` line in a live .py file. Nothing for a name that is not a
@@ -94,7 +133,7 @@ def where(root: Path, name: str) -> list:
     if len(name) < 3 or not WORD.fullmatch(name):
         return []
     guard.ROOT = Path(root).resolve()
-    files = sorted(guard.index().get(name, ()))
+    files = sorted(indexed(name))
     if not files:
         pattern = re.compile(r"^" + re.escape(name) + r"\s*(?::[^=\n]+)?=", re.M)
         files = sorted(path.relative_to(guard.ROOT).as_posix() for path in guard.live()

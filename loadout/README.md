@@ -23,6 +23,7 @@ is shown and never guessed. "also found at" is where a program counts as install
 | rtk | `rtk.base` | `winget install -e --id rtk-ai.rtk` | shortens command output | |
 | claude | `rebuild.judge`, `fractal.herdr` | `powershell -NoProfile -Command "irm https://claude.ai/install.ps1 \| iex"` | the Claude Code command line: the judge's model call, herdr helpers | |
 | hc | `fractal.herdr` | none: install by hand | herdr-core: starts helper sessions | |
+| deck | `budget.deck` | none: install by hand | Max's Deck program (repo deck, Install-Deck.bat): runs many Claude sessions at once | |
 | obsidian | `obsidian.*`, `fractal.obsidian` | `winget install -e --id Obsidian.Obsidian` | the app that opens the vault | `~/AppData/Local/Programs/Obsidian/Obsidian.exe`, `~/AppData/Local/Obsidian/Obsidian.exe`, `C:/Program Files/Obsidian/Obsidian.exe`, `/Applications/Obsidian.app`, `/var/lib/flatpak/app/md.obsidian.Obsidian`, `~/.local/share/flatpak/app/md.obsidian.Obsidian`, `/snap/bin/obsidian` |
 
 | program | macos | linux |
@@ -31,7 +32,8 @@ is shown and never guessed. "also found at" is where a program counts as install
 | python | | |
 | uv | `sh -c "curl -LsSf https://astral.sh/uv/install.sh \| sh"` | `sh -c "curl -LsSf https://astral.sh/uv/install.sh \| sh"` |
 | graphify | | |
-| rtk | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` |
+| rtk | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh"` | `sh -c "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh \| sh \|\| cargo install --git https://github.com/rtk-ai/rtk --locked rtk"` |
 | claude | `sh -c "curl -fsSL https://claude.ai/install.sh \| bash"` | `sh -c "curl -fsSL https://claude.ai/install.sh \| bash"` |
 | hc | | |
+| deck | | |
 | obsidian | `brew install --cask obsidian` | `flatpak install -y flathub md.obsidian.Obsidian` |

@@ -90,8 +90,9 @@ def selftest() -> int:
     import tempfile
     os.environ.pop("CLAUDE_PROJECT_DIR", None)   # a Stop hook's env names the real repo; the selftest's repo is its own
     bad, repo = [], Path(tempfile.mkdtemp())
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                      "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")

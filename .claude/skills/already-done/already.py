@@ -83,6 +83,8 @@ def main(argv):
 
 
 def selftest():
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         run = lambda *a, cwd: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],  # noqa: E731

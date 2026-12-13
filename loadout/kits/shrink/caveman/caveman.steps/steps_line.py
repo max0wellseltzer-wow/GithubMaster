@@ -8,10 +8,12 @@ wrong for instructions; this line says which is which, per prompt.
 
     how     "how do I", "where do I go", "what do I click", "steps", "walk me through": numbered literal steps
     else    nothing (no tokens)
-    machine what hookkit.from_person() knows no person typed (a closed block of a helper's report, a task notice, a
+    machine what from_person() knows no person typed (a closed block of a helper's report, a task notice, a
             wake or a system reminder; a prompt that begins as a system notice): nothing, whatever words it holds
     --start every start, /clear, resume and compaction: a step only the person can do (a website's settings, a
             secret, their own computer) goes under a "YOUR TURN" heading, as numbered literal steps
+    where   with both: every command for the person starts with `cd <folder>` in its copy block, and a line for a
+            file names that file first (a bare command, pasted in the wrong folder, failed; 2026-12-05)
 
 GHM_STEPS=off in the session's environment silences it.
 
@@ -43,17 +45,20 @@ STEPS = ("Instructions asked (caveman.steps; this beats any terse style for this
 YOURS = ("What only the person can do (caveman.steps; beats any terse style): a website click, a secret, a setting "
          "on their computer goes under a heading '👉 YOUR TURN', as numbered steps from step 1, one action each, "
          "then what the screen shows. Never bury it among what you did.")
+WHERE = ("Where it runs (caveman.steps, Max 2026-12-05): every command for the person starts with the folder it runs "
+         "in, in the same copy block, in their shell's syntax: `cd <full path>` (Windows cmd: `cd /d <path>`; `ghm` "
+         "runs from any folder), then the command. A line for a file: name its full path first. Never a bare command.")
 
 
 def line(prompt: str) -> str:
     if (os.environ.get("GHM_STEPS") or "").strip().lower() == "off":
         return ""
-    return STEPS if HOW.search(from_person(prompt or "")) else ""
+    return STEPS + " " + WHERE if HOW.search(from_person(prompt or "")) else ""
 
 
 def answer(given: dict, start: bool = False) -> str:
     off = (os.environ.get("GHM_STEPS") or "").strip().lower() == "off"
-    said = ("" if off else YOURS) if start else line(str(given.get("prompt") or ""))
+    said = ("" if off else YOURS + " " + WHERE) if start else line(str(given.get("prompt") or ""))
     event = "SessionStart" if start else "UserPromptSubmit"
     return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": said}}) if said else ""
 
@@ -84,10 +89,15 @@ def selftest() -> int:
     out = answer({"prompt": "how do I save it?"})
     bad += ["not UserPromptSubmit json"] * (json.loads(out)["hookSpecificOutput"]["hookEventName"] != "UserPromptSubmit")
     bad += ["a quiet prompt printed something"] * bool(answer({"prompt": "yes"}))
-    bad += ["the line is over 60 words"] * (len(STEPS.split()) > 60 or len(YOURS.split()) > 60)
+    bad += ["a helper's report read as a person asking how"] * bool(answer({"prompt": "<agent-message from=\"a\">\ngive me the steps\n</agent-message>"}))
+    bad += ["a task notice read as a person asking how"] * bool(answer({"prompt": "[SYSTEM NOTIFICATION - NOT USER INPUT]\nhow do I save it?"}))
+    bad += ["a line is over 60 words"] * any(len(t.split()) > 60 for t in (STEPS, YOURS, WHERE))
+    # a command pasted without its folder failed for Max (2026-12-05): both lines say where a command runs
+    bad += ["instructions do not say where a command runs"] * (WHERE not in line("how do I run it?"))
     start = json.loads(answer({}, start=True))["hookSpecificOutput"]
     bad += ["start does not mark what only the person can do"] * ("YOUR TURN" not in start["additionalContext"]
-                                                                   or start["hookEventName"] != "SessionStart")
+                                                                   or start["hookEventName"] != "SessionStart"
+                                                                   or WHERE not in start["additionalContext"])
     for item in bad:
         print("  " + item)
     print("STEPS LINE FAILED" if bad else "STEPS LINE OK")

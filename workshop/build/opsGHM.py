@@ -63,7 +63,7 @@ OPS = {
     "dedup": ("0 agents: drop items whose result text repeats (plain code, never an agent)", {}),
     "critic": ("1 agent: what is missing (modalities not run, claims unverified); returned, not acted on", {}),
     "gate": ("0 agents: stop here with the items unless args.go; everything after it may edit", {}),
-    "act": ("1 agent edits from the items, then runs `check` and fixes, at most 3 rounds; needs a gate before it", {"check": ""}),
+    "act": ("1 agent edits from the items, then runs `check` and fixes, at most 3 rounds; needs a gate before it; the run returns `savepoint`", {"check": ""}),
     "report": ("0 agents: a markdown table of the items, built in code", {}),
 }
 AGENT_OPS = {"scout", "hunt", "fan", "refute", "bracket", "critic", "act"}
@@ -320,7 +320,8 @@ def compile_spec(spec: dict) -> tuple[str, dict]:
                     "    .join('\\n')",
                     "}"]
         out.append("")
-    out.append("return { stage: acted ? (acted.passed ? 'done_and_checked' : 'done_check_failing') : 'done', items, dropped, missing, notes, markdown, acted }")
+    out.append("const savepoint = !acted ? '' : acted.passed ? `SAVE POINT: commit ${(acted.changed || []).join(', ') || 'the changes'} now, before any next step` : 'NOT a save point: the check fails; fix or revert before committing'")
+    out.append("return { stage: acted ? (acted.passed ? 'done_and_checked' : 'done_check_failing') : 'done', items, dropped, missing, notes, markdown, acted, savepoint }")
     script = "\n".join(out) + "\n"
     return script, fixture_for(spec)
 
@@ -475,6 +476,8 @@ def selftest() -> int:
     script, fixture = compile_spec(every)
     _, got = flowGHM.dry_run(script, {"task": "t"}, fixture["stubs"])
     bad += ["the gate did not stop a run without go"] * (not got or got.get("returned") != ["stage", "items", "dropped", "missing", "notes"])
+    _, got = flowGHM.dry_run(script, {"task": "t", "go": True}, fixture["stubs"])
+    bad += ["a run that edits returned no savepoint"] * (not got or "savepoint" not in (got.get("returned") or []))
     nasty = dict(small, description="x`${process.exit(1)}`\\", intent="`${A.task}`")
     found, _ = prove(*compile_spec(nasty))
     bad += ["a spec with backticks and ${} broke the script: " + str(found)] * any(level == "ERROR" for level, _ in found)

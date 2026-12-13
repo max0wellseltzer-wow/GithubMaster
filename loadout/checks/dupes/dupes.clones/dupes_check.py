@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
 import subprocess
 import sys
 from collections import defaultdict
@@ -147,8 +148,10 @@ def selftest() -> int:
         (root / "b").mkdir()
         (root / "a/first.py").write_text("def guard_edit(items):\n" + body, encoding="utf-8")
         (root / "a/second.py").write_text("def guard_edit(things):\n    return things\n", encoding="utf-8")
-        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
-            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        # 2026-12-04: a fixture repo must not take the machine's signing, hooks, template or line-end config
+        for args in (["init", "-q", "--template="], ["add", "."], ["commit", "-qm", "x"]):
+            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                            "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, capture_output=True)
 
         def quiet(everything):
             import contextlib

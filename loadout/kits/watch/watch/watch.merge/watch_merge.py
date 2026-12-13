@@ -181,7 +181,7 @@ def steps(pr: dict) -> str:
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     if ev.get("hook_event_name") == "UserPromptSubmit":
-        prompt = str(ev.get("prompt") or "")
+        prompt = kit.prompt(ev)                  # a person's words only: not a task notice or wake that says merged
         if MERGED.search(prompt):
             return kit.context("UserPromptSubmit", after_merge(top))
         if CLOSE.search(prompt):

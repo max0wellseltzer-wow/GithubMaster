@@ -586,6 +586,7 @@ def install_guard(repo: Path) -> None:
         repo, wanted["hooks"], wanted["permissions"]["deny"])   # adds; never drops a stacked piece's hooks
     write(repo / "tools" / "check.py", CHECK)
     rule_guard().install(repo)   # no rule files; protected files checked by git each Stop (Max, 2026-11-14)
+    sibling("install", "kits/limit/breath/breath.ladder").install(repo)   # save points: commit, push, merge (Max, 2026-12-05)
 
 
 def rule_guard():

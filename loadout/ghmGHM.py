@@ -30,7 +30,9 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
+    ghm brief                        the brief to fill in before a task: effort, goal, done when, where, don't, then
     ghm where | version
+    ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
 
 Where GithubMaster lives (home()). Hooks a stack installs name GithubMaster's own tools by their path on this PC
 (settings_merge.start_hook), so that path must hold across updates. In order: $GHM_HOME; the folder named in
@@ -69,7 +71,7 @@ __version__ = "0.1.0"
 LOADOUT = Path(__file__).resolve().parent
 SOURCE = LOADOUT.parent                           # the tree this file is in: a clone, or the package's copy
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster")
-CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md")   # what the package carries
+CARRIED = ("loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md")   # what the package carries
 KINDS = {"prototype": "starts/prototype/prototype.base/prototype.py", "seed": "starts/seed/seed.base/seed.py",
          "project": "starts/project/project.base/new_project.py"}
 SERVED = {"apply", "plan", "doctor", "ready", "new", "track", "untrack", "usage", "update",     # what the dashboard may run
@@ -108,6 +110,10 @@ def keep_home(force: bool = False) -> Path:
     if not force and stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == __version__:
         return target
     fresh, old = target.with_name("home.new"), target.with_name("home.old")
+    # Max, 2026-12-10: "it might be frozen". Thousands of files and no word looked like a hang on Windows,
+    # where each file is scanned as it is written. stderr: a hook's stdout is its JSON.
+    print(f"GithubMaster {__version__}: copying its files to {target} (on Windows this can take a few minutes; "
+          "nothing is printed until it is done)", file=sys.stderr, flush=True)
     for leftover in (fresh, old):
         shutil.rmtree(leftover, ignore_errors=True)
     for part in CARRIED:
@@ -328,7 +334,7 @@ def init(argv: list) -> int:
     if not stack and kind in ("seed", "existing") and asking:
         options = [("none", "no stack now: add one later with ghm apply")] + \
                   [(name, apply.meant_for(name)) for name in apply.stacks_here() if name != "project"]
-        recommended = next((at for at, (name, _) in enumerate(options, 1) if name == ("knowing" if kind == "seed" else "lean")), 1)
+        recommended = next((at for want in ("frugal", "lean") for at, (name, _) in enumerate(options, 1) if name == want), 1)
         stack = pick("4. Which stack of pieces?", options, recommended)
     stack = "" if stack == "none" else stack
     nobody = apply.settings_merge.owner() == apply.settings_merge.NOBODY
@@ -376,10 +382,50 @@ def backup(repo: Path, paths: list[Path], why: str) -> Path | None:
     return target
 
 
-def update(argv: list) -> int:
-    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again."""
+UPDATE_TRIES = 60          # 2-second tries the hand-off makes while the old ghm is still closing
+
+
+def hand_off(command: list, argv: list, launch=None) -> Path:
+    """Windows: a running program cannot be replaced (os error 32), and `ghm update` is ghm.exe and the python of
+    the package uv installed, both running while uv tries to replace them (Max's PC, 2026-12-10). So the update is
+    written as a script that runs after this ghm has closed, in a window of its own: the package command, tried
+    again every 2 seconds until the old files are free, then `ghm setup` and `ghm update --after-package`, which
+    applies the tracked workspaces with the new version. Returns the script."""
+    ghm = shutil.which("ghm") or "ghm"
+    line = lambda words: subprocess.list2cmdline([str(w) for w in words]).replace("%", "%%")     # noqa: E731
+    after = [ghm, "update", "--after-package", *[w for w in argv if w == "--no-apply"]]
+    script = DATA / "update.cmd"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("\r\n".join([
+        "@echo off",
+        "title GithubMaster update",
+        "echo GithubMaster update: waiting for the old ghm to close, then updating the package.",
+        "set tries=0",
+        ":again",
+        "timeout /t 2 /nobreak >nul",
+        line(command) + " && goto updated",
+        "set /a tries+=1",
+        f"if %tries% lss {UPDATE_TRIES} goto again",
+        f"echo STOPPED: the package could not be updated after {UPDATE_TRIES} tries. Close every ghm window and run: ghm update",
+        "pause",
+        "exit /b 1",
+        ":updated",
+        line([ghm, "setup", "--force", "--quiet"]) + " || (echo STOPPED: ghm setup could not put the new version in place. & pause & exit /b 1)",
+        line(after),
+        "pause",
+        ""]), encoding="utf-8", newline="")
+    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x10)
+    (launch or (lambda words: subprocess.Popen(words, creationflags=flags, close_fds=True)))(["cmd.exe", "/c", str(script)])
+    return script
+
+
+def update(argv: list, system: str | None = None, launch=None) -> int:
+    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again.
+    On Windows a package (not a clone) is updated by hand_off, after this ghm closes."""
     target = home()
-    if (target / ".git").exists():
+    if "--after-package" in argv:
+        pass                                                # the hand-off updated the package; apply with it
+    elif (target / ".git").exists():
         print(f"updating the clone at {target}")
         if subprocess.run(["git", "-C", str(target), "pull", "--ff-only"]).returncode:
             raise SystemExit("STOPPED: git could not update the clone (local changes, or another branch). Nothing else was run.")
@@ -389,6 +435,11 @@ def update(argv: list) -> int:
         source = (DATA / "source.txt").read_text(encoding="utf-8").strip() if (DATA / "source.txt").is_file() else ""
         command = ([uv, "tool", "install", "--force", "--reinstall", source] if source else [uv, "tool", "upgrade", "githubmaster"]) \
             if "githubmaster" in listed else [sys.executable, "-m", "pip", "install", "--upgrade", source or "githubmaster"]
+        if (system or os.name) == "nt":
+            script = hand_off(command, argv, launch)
+            print(f"updating the package after this ghm closes, in a new window ({script}): Windows cannot replace "
+                  "a program while it runs. That window then brings every tracked workspace up to date.")
+            return 0
         print("updating the package: " + " ".join(command))
         if subprocess.run(command).returncode:
             raise SystemExit("STOPPED: the package could not be updated. Nothing else was run.")
@@ -417,7 +468,7 @@ def stand_ins(folder: Path) -> str:
     for name in own_tools()[2].PROGRAMS:
         if name in ("python", "git"):
             continue
-        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         (folder / name).chmod(0o755)
         (folder / f"{name}.bat").write_text("@exit /b 0\r\n", encoding="utf-8")
     return os.environ.get("PATH", "") + os.pathsep + str(folder)
@@ -786,6 +837,23 @@ def setup(argv: list) -> int:
     return 1 if wrong and "--strict" in argv else 0
 
 
+# ---------------------------------------------------------------- the brief
+# Max's usage atlas (2026-10-31, 16 days): prompts of 6-20 characters averaged 500k weighted tokens, briefs of
+# 2k-10k averaged 346k with fewer replies; "fix it" cost 1.87M a time. Effort is set first because a switch in
+# the middle of a conversation re-reads it uncached; right after /clear it costs nothing.
+BRIEF = """\
+1. /clear              one task per session: start each task fresh
+2. /effort medium      or high for a bug hunt, a design, a change across files. Set it now, never mid-task
+3. Paste and fill in:
+
+Goal: <one sentence: what should be different when this is done>
+Done when: <the check that proves it: a test, a command and its output, a file>
+Where: <the files or folder, if you know them; else "find it with the graph">
+Don't: <what not to touch, change or try>
+Then: <commit and push | open a draft PR | only tell me>
+"""
+
+
 # ---------------------------------------------------------------- the door
 
 def main(argv: list | None = None) -> int:
@@ -806,6 +874,16 @@ def main(argv: list | None = None) -> int:
         return handed
     if word == "where":
         print(home().as_posix())
+        return 0
+    if word == "brief":
+        print(BRIEF, end="")
+        return 0
+    if word == "contract":
+        page = home() / "CONTRACT.md"
+        if not page.is_file():
+            print(f"REFUSED: {page.as_posix()} is missing: run `ghm setup --force`")
+            return 1
+        print(page.read_text(encoding="utf-8"), end="")
         return 0
     if word == "api":
         try:
@@ -945,6 +1023,28 @@ def selftest() -> int:
                 problems.append("uninstall saved no backup")
             if repo.resolve() in tracked():
                 problems.append("uninstall left the workspace tracked")
+            # Windows: a package update is handed to a script that runs after this ghm closes (os error 32)
+            packaged_home = Path(tmp) / "packaged" / "home"
+            (packaged_home / "loadout").mkdir(parents=True)
+            os.environ["GHM_HOME"] = str(packaged_home)
+            launched: list = []
+            with contextlib.redirect_stdout(io.StringIO()) as told:
+                code = update(["--no-apply"], system="nt", launch=launched.append)
+            script = DATA / "update.cmd"
+            text = script.read_bytes().decode("utf-8") if script.is_file() else ""       # bytes: the line ends as written
+            if code != 0 or launched != [["cmd.exe", "/c", str(script)]]:
+                problems.append(f"update on Windows did not hand off to a new window ({code}, {launched})")
+            if not all(part in text for part in ("goto again", "setup --force --quiet", "update --after-package --no-apply",
+                                                  "\r\n")) or "githubmaster" not in text:
+                problems.append("the hand-off script lacks the retry, the setup, the apply or CRLF lines")
+            if "new window" not in told.getvalue():
+                problems.append("update on Windows did not say where the update goes on")
+            launched.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = update(["--after-package", "--no-apply"], system="nt", launch=launched.append)
+            if code != 0 or launched:
+                problems.append("update --after-package updated the package again, or handed off again")
+            os.environ.pop("GHM_HOME", None)
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)

@@ -9,19 +9,38 @@ This hook parses the file just edited and, only when it no longer parses, gives 
 and column as context of the edit's own turn. Python is compiled in this process (`compile`), JSON and TOML are
 loaded (the standard library's json and tomllib), JavaScript is checked with `node --check` and shell with `bash -n`
 when those programs are on PATH (each capped at SECONDS). Any other file, a file over CAP bytes, a missing program:
-nothing is said. Silent when the file parses: no tokens.
+nothing is said. Silent when the file parses: no tokens. Any text file holding a merge-conflict marker (the three-line
+shape, or one marker line with its one label as git writes it) is said too, a turn before conflict.markers would send it back at the stop (merged from
+Forge's syntax piece, 2026-12-10).
 nearest: tests.autotest (after a .py edit, the repo's tests, which costs a test run); delta: here only whether the
 file parses, for more kinds of file, in milliseconds, and nothing at all when it does. Standard library only; no state.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 CAP = 2_000_000
+MARKER = re.compile(r"^(?:<{7}(?: [^\n]*)?\n(?:[^\n]*\n)*?={7}\n(?:[^\n]*\n)*?>{7}(?: |$)|[<>]{7} \S+[ \t]*$)", re.M)
+# a marker is the three-line shape, or one line as git writes it ("<<<<<<< HEAD": seven < or > and one label);
+# prose that starts with seven < and goes on in words, or a lone ======= heading underline, is not
 SECONDS = 10
+
+
+def program_for(name: str) -> str:
+    """The program PATH names, but never System32's WSL bash: with no Linux installed it fails every file, so each
+    .sh would be told as broken. Git for Windows' bash (next to git.exe) is used instead, or nothing."""
+    found = shutil.which(name) or ""
+    if name != "bash" or "system32" not in found.lower():
+        return found
+    git = shutil.which("git")
+    for near in ((Path(git).resolve().parent.parent / sub / "bash.exe") for sub in ("bin", "usr/bin")) if git else ():
+        if near.is_file():
+            return str(near)
+    return ""
 
 
 def problem(path: Path) -> str:
@@ -33,6 +52,9 @@ def problem(path: Path) -> str:
         text = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         return ""
+    marker = MARKER.search(text)
+    if marker:                                           # any text file: a conflict left in breaks it whatever it is
+        return f"line {text.count(chr(10), 0, marker.start()) + 1}: a merge-conflict marker is left in the file"
     try:
         if kind in (".py", ".pyw"):
             compile(text, str(path), "exec", dont_inherit=True)
@@ -43,7 +65,7 @@ def problem(path: Path) -> str:
             tomllib.loads(text)
         elif kind in (".js", ".mjs", ".cjs", ".sh", ".bash"):
             program = ["node", "--check"] if kind.endswith("js") else ["bash", "-n"]
-            program[0] = shutil.which(program[0]) or ""      # as PATH says: Windows itself runs System32's WSL bash first
+            program[0] = program_for(program[0])      # as PATH says: Windows itself runs System32's WSL bash first
             if not program[0]:
                 return ""
             done = subprocess.run([*program, str(path)], capture_output=True, text=True, timeout=SECONDS,
@@ -82,7 +104,22 @@ def selftest() -> int:
     bad += ["a good .json was said"] * (edit("d.json", '{"a": 1}') is not None)
     bad += ["a broken .toml was not said"] * (edit("e.toml", "a = = 1\n") is None)
     bad += ["a file of another kind was said"] * (edit("f.md", "# {{{ not code") is not None)
-    if shutil.which("bash"):
+    marked = edit("n.md", "x\n<<<<<<< HEAD\ny\n=======\nz\n>>>>>>> b\n")
+    bad += ["a conflict marker was not said with its line"] * (not marked or "line 2" not in marked["hookSpecificOutput"]["additionalContext"])
+    bad += ["a heading underline was taken for a marker"] * (edit("r.md", "a\n=======\nheading\n") is not None)
+    real, git_home = shutil.which, root / "Git"
+    (git_home / "cmd").mkdir(parents=True)
+    (git_home / "bin").mkdir()
+    (git_home / "bin" / "bash.exe").write_text("", encoding="utf-8")
+    try:                                     # Windows as Max's PC has it: PATH finds System32's WSL bash first
+        shutil.which = lambda n: r"C:\Windows\System32\bash.exe" if n == "bash" else None
+        bad += ["System32's WSL bash was used"] * (program_for("bash") != "")
+        shutil.which = lambda n: (r"C:\Windows\System32\bash.exe" if n == "bash"
+                                  else str(git_home / "cmd" / "git.exe") if n == "git" else None)
+        bad += ["Git for Windows' bash was not found next to git"] * (program_for("bash") != str((git_home / "bin" / "bash.exe").resolve()))
+    finally:
+        shutil.which = real
+    if program_for("bash"):
         bad += ["a broken .sh was not said"] * (edit("g.sh", "if then fi\n") is None)
         bad += ["a good .sh was said"] * (edit("h.sh", "echo ok\n") is not None)
     bad += ["another tool was answered"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read",

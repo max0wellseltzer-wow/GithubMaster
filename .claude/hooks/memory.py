@@ -158,6 +158,8 @@ def unchanged(event: dict, text: str) -> bool:
 
 
 def start(event: dict | None = None) -> int:
+    if not types():                 # no config/memory-types.txt here: no note can be added or read, so nothing to say
+        return 0
     found = [note for note in notes() if not note["replaced"]]
     out = ["MEMORY: `python .claude/hooks/memory.py add <type> \"<title>\" --body ...` when you learn something "
            "that outlives this session (types: " + ", ".join(types()) + "). Never edit a note: add one with "
@@ -214,6 +216,12 @@ def selftest() -> int:
         if "half done" not in shown({}):
             problems.append("an event with no session must show memory in full")
         seen_file().unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        # a folder the preset reached without config/ (a cloud session's folder of repos: apply_local leaves config/
+        # out): `add` refuses every type there, so the start line must not offer it (it said "types: )", 2026-12-11)
+        ROOT = Path(tmp).resolve()
+        if shown({"session_id": "s3", "source": "startup"}):
+            problems.append("a folder with no memory types was told to add notes")
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "MEMORY START " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

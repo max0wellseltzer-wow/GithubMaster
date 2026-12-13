@@ -15,6 +15,8 @@ from pathlib import Path
 
 WALKS = ("rglob", "glob", "walk", "scandir", "iterdir", "listdir", "run", "check_output", "Popen", "read_text", "stat")
 REPEAT = 50
+LAZY = ("rglob", "glob", "walk")   # return a generator: the walking is timed under other names (3.13: select_recursive),
+                                     # so their own share can fall under 5% (CI 3.13, 2026-12-05); the count alone decides
 
 
 def profile(fn):
@@ -42,7 +44,7 @@ def report(stats, root, n=12, out=print):
         out(f"  {ct:7.2f}s {100 * ct / total:5.1f}%  {nc:6} calls  {os.path.relpath(file, root)}:{line} {func}")
     best = {}
     for ct, nc, file, _, func in rows:      # one line per name: a method and its wrapper both carry the count
-        if func in WALKS and nc >= REPEAT and ct >= 0.05 * total and ct > best.get(func, (0, 0))[1]:
+        if func in WALKS and nc >= REPEAT and (func in LAZY or ct >= 0.05 * total) and ct > best.get(func, (0, 0))[1]:
             best[func] = (nc, ct, func, file)
     repeats = sorted(best.values(), reverse=True)
     for nc, ct, func, file in repeats[:5]:

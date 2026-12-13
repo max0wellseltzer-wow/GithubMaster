@@ -1,4 +1,4 @@
-"""A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn.
+"""A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) or holding a conflict marker is said in the edit's own turn.
 
     python <GithubMaster>/loadout/kits/test/tests/tests.syntax/install.py <repo>
 

@@ -25,6 +25,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | reads.search | after a tool, at start, before a compaction | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list |
 | reads.outline | before a tool | A whole read of a big file (over 400 lines) is answered with its outline and line ranges; reads with an offset |
 | recall.again | at each prompt | Asked before: a session whose first prompt an earlier session here already answered is handed that answer |
+| recall.ledger | after a tool, at start | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again |
 | memory.errors | after a tool, after a failed tool | The error atlas: an error this repo's sessions already fixed comes back with what fixed it |
 | coupling.git | after a tool | Editing a file names the files that usually change with it in git history |
 | recent.files | at start | A new session is shown the files touched last, and how long ago |
