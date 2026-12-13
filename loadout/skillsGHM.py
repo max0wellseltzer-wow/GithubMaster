@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent              # loadout/
 GHM = HERE.parent                                   # GithubMaster
 CATALOGUE = HERE / "skills"
+sys.dont_write_bytecode = True     # it loads skill_cap.py, and must leave no cache among the code, even when run without -B
 sys.path.insert(0, str(HERE / "kits" / "limit" / "skills" / "skills.cap"))
 import skill_cap  # noqa: E402  (the body-size and tool-name rule every skill here must pass)
 

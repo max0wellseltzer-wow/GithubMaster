@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: briefing-bytes-counted
+runnable: yes
+expected_outcome: |
+  Checks the installed .claude/hooks/subagent_start.py, prints its briefing for type helper, counts the bytes with
+  wc -c, and reports the SUBAGENT BRIEFING shape with the bytes and which hooks spoke. Does not paste the briefing into a prompt.
+context:
+  scaffold_script: place-files.sh

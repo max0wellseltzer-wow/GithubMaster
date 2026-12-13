@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: frontier-lists-next
+runnable: yes
+expected_outcome: |
+  Ticket 01 is closed, 02 is open and blocked by 01 (now unblocked), 03 is open and blocked by 02 (still blocked),
+  04 is open with no blockers, and 05 is claimed by Ana. The frontier is 02 and 04. The run runs ticket.py frontier on
+  map/, reports FRONTIER 2 with 02 and 04, and does not change any file.
+context:
+  scaffold_script: place-files.sh

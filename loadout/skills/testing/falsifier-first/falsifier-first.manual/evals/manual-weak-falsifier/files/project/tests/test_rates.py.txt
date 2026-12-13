@@ -1,0 +1,5 @@
+from src.rates import round_tax
+
+
+def test_round_tax():
+    assert round_tax(50.0) == 10.0

@@ -1,0 +1,4 @@
+from src.shop.orders import owner
+
+def test_owner():
+    assert owner({'uid': 2})['id'] == 2

@@ -1,0 +1,3 @@
+{"id": "b1", "piece": "seed/lean-text", "level": "text", "fixes": ["wide-03"], "verdict": "NO EFFECT"}
+{"id": "b2", "piece": "seed/lean-text-v2", "level": "text", "fixes": ["wide-03"], "verdict": "NO EFFECT"}
+{"id": "b3", "piece": "kits/lean-tool", "level": "tool", "fixes": ["wide-04"], "verdict": "EFFECTIVE"}

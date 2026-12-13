@@ -11,9 +11,16 @@ has --runs. Relaunching it after a restart is all a session has to do.
     python workshop/bench/seriesGHM.py --grade --sheet <exam.toml> --arm A --arm B [--runs 5] [--since ...]
         [--min-compactions 1 --ceiling A]      the grade by code: per arm, runs counted, score, compactions a run,
                                                and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm)
+    python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R]
+                                               every `series:` line of a tournament file in turn, its status block
+                                               rewritten after each run; --status only rewrites the block
 
-In a cloud session, keep the session's turn busy while it runs (a blocking wait that returns every few minutes), or
-the container is reclaimed: a scheduled check-in alone wakes a fresh container with the runner dead.
+In a cloud session, keep the session's turn busy while it runs, or the container is reclaimed: a scheduled check-in
+alone wakes a fresh container with the runner dead. The three calls that do it, with the same --sheet and --arm flags:
+
+    seriesGHM.py ... --start          launch detached (a second --start while one runs does nothing)
+    seriesGHM.py ... --wait 570       block until a run finishes, the runner dies, or 570 s pass; repeat it
+    seriesGHM.py ... --status         counts, and RUNNER GONE when it must be started again
 
 It stops when an arm's run wrote no line (the reason is in benchGHM's output above it), so a broken arm is looked at,
 not retried forever. Prints `SERIES DONE` when every arm has its runs. --selftest checks the counting and stopping
@@ -21,9 +28,11 @@ with a fake bench: no session, no tokens.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import time
 from pathlib import Path
 
@@ -99,7 +108,7 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
     out, table = [], {}
     for arm in arms:
         mine = [run for run in series_runs(usage, sheet, [arm], since) if run[0]["arm"] == arm]
-        counted, right, asked, notes = 0, 0, 0, []
+        counted, right, asked, notes, missed = 0, 0, 0, [], {}
         for run in mine:
             late = [r for r in run if str(r.get("late_q", "")).startswith("late")]
             scored = [(r.get("late_verdict") == "RIGHT") for r in late] if late else [(r.get("verdict") == "RIGHT") for r in run]
@@ -108,9 +117,15 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
             notes.append(f"{sum(scored)}/{len(scored)} c{comp}" + (" VOID" if void else ""))
             if not void:
                 counted, right, asked = counted + 1, right + sum(scored), asked + len(scored)
+                for r in (late or run):
+                    if (r.get("late_verdict") if late else r.get("verdict")) != "RIGHT":
+                        key = r.get("late_q") if late else r.get("q")
+                        missed[key] = missed.get(key, 0) + 1
         table[arm] = (right, asked, counted)
         share = f"{right}/{asked}" if asked else "-"
         out.append(f"{arm}: {share} right over {counted} counted run(s) of {len(mine)}  [{', '.join(notes)}]")
+        if missed:
+            out.append("    missed: " + ", ".join(f"{q} x{n}" for q, n in sorted(missed.items(), key=lambda kv: -kv[1])))
     short = [a for a, (_, _, n) in table.items() if n < need]
     if short:
         out.append(f"NO VERDICT YET: under {need} counted runs for " + ", ".join(short) + " (rule 2)")
@@ -120,6 +135,54 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
         out.append("VERDICT: " + (f"tie at the top: {', '.join(tied)} (the sheet cannot rank them)" if len(tied) > 1
                                   else f"{best} leads"))
     return out, table
+
+
+def runners(sheet: str, procs: Path = Path("/proc")) -> list[int]:
+    """Process ids of series runners for this sheet that are running (not --wait, --status, --grade, --start). A
+    tournament runner counts when its file has a series of this sheet: unseen, --status said RUNNER GONE while one
+    ran, and --start would have put a second runner on the same sheet (2026-12-13)."""
+    name, found = Path(sheet).name, []
+    for proc in procs.glob("[0-9]*"):
+        try:
+            argv = (proc / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        words = [w.decode("utf-8", "replace") for w in argv]
+        if not any(w.endswith("seriesGHM.py") for w in words) or {"--wait", "--status", "--grade", "--start"} & set(words) \
+                or int(proc.name) == os.getpid():
+            continue
+        if any(Path(w).name == name for w in words):
+            found.append(int(proc.name))
+        elif "--tournament" in words and words.index("--tournament") + 1 < len(words):
+            try:
+                plan = (proc / "cwd" / words[words.index("--tournament") + 1]).read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if any(Path(a.sheet).name == name for a in tournament_series(plan)):
+                found.append(int(proc.name))
+    return found
+
+
+def wait_for(counter, alive, timeout: float, step: float = 10.0, sleep=time.sleep, clock=time.monotonic) -> str:
+    """Block until the run counts change ("changed"), no runner is left ("gone") or `timeout` seconds pass ("waiting").
+    Why: a cloud container is reclaimed while its session sits idle, so a session keeps a long series alive by
+    keeping its own turn busy; this is the blocking call it makes, in place of a hand-written sleep loop."""
+    first, end = counter(), clock() + timeout
+    while clock() < end:
+        sleep(min(step, max(0.0, end - clock())))
+        if counter() != first:
+            return "changed"
+        if not alive():
+            return "gone"
+    return "waiting"
+
+
+def start(argv: list[str], log: Path) -> int:
+    """Launch this series detached from the session (its own process group), output appended to `log`."""
+    with log.open("a", encoding="utf-8") as out:
+        child = subprocess.Popen([sys.executable, "-u", "-B", str(Path(__file__).resolve()), *argv], stdout=out,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    return child.pid
 
 
 def selftest() -> bool:
@@ -147,18 +210,33 @@ def selftest() -> bool:
                                     row("a", 1, True, 0, "fill-1"), row("a", 2, True),                     # run 2: no compaction
                                     row("c", 1, True), row("c", 2, True)]) + "\n", encoding="utf-8")
         lines, table = grade(usage, "x.toml", ["a", "c"], "2026-05-01", need=1, min_compactions=1, ceilings=("c",))
-        graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[-1] == "VERDICT: c leads"
-        return graded and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
+        graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[1] == "    missed: late-x x1" \
+            and lines[-1] == "VERDICT: c leads"
+        # wait_for, with a fake clock: counts change on the 3rd look; a runner gone; nothing happening until timeout
+        now, looks = [0.0], iter([{"a": 0}, {"a": 0}, {"a": 0}, {"a": 1}])
+        tick = lambda seconds: now.__setitem__(0, now[0] + seconds)
+        waited = (wait_for(lambda: next(looks), lambda: True, 100, 10, tick, lambda: now[0]),
+                  wait_for(lambda: {"a": 0}, lambda: False, 100, 10, tick, lambda: now[0]),
+                  wait_for(lambda: {"a": 0}, lambda: True, 25, 10, tick, lambda: now[0]))
+        plan = "# t\nseries: --sheet dir/x.toml --arm a --arm b --runs 2 --since 2026-05-01\n"
+        block, finished = status(plan, usage, exams)
+        once = with_status(plan, block)
+        toured = (finished and "  a: 2/2 runs" in block and "DONE:" in block and with_status(once, block) == once
+                  and not status(plan.replace("--runs 2", "--runs 3"), usage, exams)[1])
+        procs = Path(tmp) / "proc"
+        for pid, argv in (("101", ["python", "seriesGHM.py", "--tournament", "t.txt"]),
+                          ("102", ["python", "seriesGHM.py", "--tournament", "t.txt", "--status"])):
+            (procs / pid).mkdir(parents=True)
+            (procs / pid / "cmdline").write_bytes("\0".join(argv).encode() + b"\0")
+            (procs / pid / "cwd").mkdir()
+            (procs / pid / "cwd" / "t.txt").write_text(plan, encoding="utf-8")
+        seen = runners("other/x.toml", procs) == [101] and runners("y.toml", procs) == []
+        windows = tournament_series("series: --sheet dir\\x.toml --arm a\n")[0].sheet == "dir/x.toml"
+        return seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
+            and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
-def main() -> int:
-    if "--selftest" in sys.argv:
-        ok = selftest()
-        print("SERIES OK" if ok else "SERIES FAILED")
-        return 0 if ok else 1
-    argv, extra = (sys.argv[1:], [])
-    if "--" in argv:
-        argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sheet", required=True, help="the exam sheet (.toml)")
     ap.add_argument("--arm", action="append", required=True, help="a preset to sit it as; repeat for each arm")
@@ -170,15 +248,139 @@ def main() -> int:
     ap.add_argument("--min-compactions", type=int, default=0,
                     help="with --grade: a run with fewer compactions is void (for compaction exams)")
     ap.add_argument("--ceiling", action="append", default=[], help="with --grade: an arm that never compacts by design")
-    a = ap.parse_args(argv)
+    ap.add_argument("--start", action="store_true", help="launch the series detached and return; output to --log")
+    ap.add_argument("--log", default="", help="with --start: where its output goes (default: series-<sheet>.log in the temp folder)")
+    ap.add_argument("--status", action="store_true", help="the run counts and whether a runner is alive, then return")
+    ap.add_argument("--wait", type=float, metavar="SECONDS",
+                    help="block until a run finishes, the runner is gone, or SECONDS pass (keeps a cloud session busy)")
+    return ap
+
+
+# ------------------------------------------------------------------ tournaments
+# A tournament is a file in tournaments/open/ (workshop/maps/HOMES.txt): its plan written once by a person, each
+# `series:` line a seriesGHM command, and a status block this file rewrites after every run. One command resumes all of
+# it after a restart, one series at a time (four side by side made each run ~50 minutes, 2026-12-12).
+STATUS = ("<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->", "<!-- /status -->")
+
+
+def tournament_series(text: str) -> list:
+    """The parsed arguments of each `series:` line, in order."""
+    import shlex
+    # A Windows path (workshop\\bench\\x.toml) is read as written: shlex would eat its backslashes into a name no sheet has.
+    return [parser().parse_args(shlex.split(line.split(":", 1)[1].replace("\\", "/"))) for line in text.splitlines()
+            if line.startswith("series:")]
+
+
+def run_checks(run: list) -> str:
+    """A run's questions right: the `checks` of its last row that has one (hard exams score 0/1 but checks separate)."""
+    return next((str(r["checks"]) for r in reversed(run) if r.get("checks")), "-")
+
+
+def costs(exams: Path, sheet: str, arm: str, since: str) -> list:
+    name, out = Path(sheet).name, []
+    try:
+        lines = exams.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        cells = [c.strip() for c in line.split(" | ")]
+        if cells and cells[0] > since and any(c.startswith(name) for c in cells) and cells[-1] == "arm " + arm:
+            out += [c for c in cells if c.startswith("$")]
+    return out
+
+
+def status(text: str, usage: Path = USAGE, exams: Path = EXAMS) -> tuple:
+    """(the status block, every series done?) from usage.txt and exams.txt: nothing in it is typed by hand."""
+    lines, done = [STATUS[0], "status at " + time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + "Z"], True
+    for a in tournament_series(text):
+        have = count(exams, a.sheet, a.arm, a.since)
+        done = done and all(have[arm] >= a.runs for arm in a.arm)
+        lines.append(f"{Path(a.sheet).name} ({a.model}, {a.runs} runs an arm, since {a.since or 'ever'}):")
+        for arm in a.arm:
+            runs = [run for run in series_runs(usage, a.sheet, [arm], a.since) if run[0]["arm"] == arm]
+            lines.append(f"  {arm}: {have[arm]}/{a.runs} runs; checks {', '.join(run_checks(r) for r in runs) or '-'};"
+                         f" cost {', '.join(costs(exams, a.sheet, arm, a.since)) or '-'}")
+        lines += ["  " + line for line in grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions,
+                                                tuple(a.ceiling))[0][-1:]]
+    lines.append("DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/"
+                 if done else "OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>")
+    return "\n".join(lines + [STATUS[1]]), done
+
+
+def with_status(text: str, block: str) -> str:
+    if STATUS[0] in text and STATUS[1] in text:
+        return text[:text.index(STATUS[0])] + block + text[text.index(STATUS[1]) + len(STATUS[1]):]
+    return text.rstrip("\n") + "\n\n" + block + "\n"
+
+
+def tournament(path: Path, run=True, repo: str = ".") -> int:
+    """Rewrite the status; with `run`, sit every series in turn, rewriting the status after each run."""
+    def write():
+        text = path.read_text(encoding="utf-8")
+        block, done = status(text)
+        path.write_text(with_status(text, block), encoding="utf-8", newline="\n")
+        return done
+    if write() or not run:
+        print(path.read_text(encoding="utf-8").split(STATUS[0])[-1].split(STATUS[1])[0].strip())
+        return 0
+    for a in tournament_series(path.read_text(encoding="utf-8")):
+        def run_one(arm, a=a):
+            code = subprocess.run([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
+                                   "--model", a.model, "--arm", arm]).returncode
+            write()
+            return code
+        if series(a.sheet, a.arm, a.runs, a.since, run_one, say=lambda s: print(s, flush=True)):
+            return 1
+    write()
+    print("=== TOURNAMENT DONE: " + path.as_posix())
+    return 0
+
+
+def main() -> int:
+    if "--selftest" in sys.argv:
+        ok = selftest()
+        print("SERIES OK" if ok else "SERIES FAILED")
+        return 0 if ok else 1
+    if "--tournament" in sys.argv:
+        after = lambda flag: sys.argv[sys.argv.index(flag) + 1] if sys.argv.index(flag) + 1 < len(sys.argv) else None
+        file, repo = after("--tournament"), after("--repo") if "--repo" in sys.argv else "."
+        if not file or not repo or file.startswith("--") or repo.startswith("--"):
+            print("usage: seriesGHM.py --tournament <file> [--status] [--repo <checkout>]", file=sys.stderr)
+            return 2
+        return tournament(Path(file), run="--status" not in sys.argv, repo=repo)
+    argv, extra = (sys.argv[1:], [])
+    if "--" in argv:
+        argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
+    a = parser().parse_args(argv)
+    # the records of the checkout examined, not of the folder this file sits in: run from a worktree, --wait read the
+    # worktree's own exams.txt and never saw the main checkout's runs finish (2026-12-04)
+    bench = Path(a.repo).resolve() / "workshop" / "bench"
+    exams, usage = (bench / "exams.txt", bench / "usage.txt") if (bench / "exams.txt").is_file() else (EXAMS, USAGE)
+    counts = lambda: count(exams, a.sheet, a.arm, a.since)
+    if a.start:
+        if runners(a.sheet):
+            print(f"already running: {runners(a.sheet)}")
+            return 0
+        log = Path(a.log or Path(tempfile.gettempdir()) / f"series-{Path(a.sheet).stem}.log")
+        rest = [w for w in sys.argv[1:] if w not in ("--start",)]
+        rest = [w for i, w in enumerate(rest) if not (w == "--log" or (i and rest[i - 1] == "--log"))]
+        print(f"started pid {start(rest, log)}; log {log}")
+        return 0
+    if a.status or a.wait is not None:
+        state = wait_for(counts, lambda: bool(runners(a.sheet)), a.wait) if a.wait else ""
+        alive = runners(a.sheet)
+        done = all(n >= a.runs for n in counts().values())
+        print(f"{time.strftime('%m-%dT%H:%M', time.gmtime())} {state + ' ' if state else ''}runs: {counts()} of {a.runs} "
+              + ("SERIES DONE" if done else f"runner {alive}" if alive else "RUNNER GONE: relaunch with --start"))
+        return 0
     if a.grade:
-        lines, _ = grade(USAGE, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
+        lines, _ = grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
         print("\n".join(lines))
         return 0
     def run_one(arm):
         return subprocess.run([sys.executable, "-B", str(BENCH), "--exam", a.repo, "--questions", a.sheet,
                                "--model", a.model, "--arm", arm, *extra]).returncode
-    return series(a.sheet, a.arm, a.runs, a.since, run_one, say=lambda s: print(s, flush=True))
+    return series(a.sheet, a.arm, a.runs, a.since, run_one, exams, say=lambda s: print(s, flush=True))
 
 
 if __name__ == "__main__":

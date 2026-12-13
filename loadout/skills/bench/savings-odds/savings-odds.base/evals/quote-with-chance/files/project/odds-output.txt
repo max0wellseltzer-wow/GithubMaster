@@ -1,0 +1,6 @@
+CALLED: 4 comparisons, about 0.2 expected wrong
+piece        questions  runs with/without  absence cost  chance it is nothing  right with/without  call
+seed         12         36/36              +8.1%         0.02                  31/36 / 27/36       SAVES
+trim         12         24/24              +3.4%         0.31                  20/24 / 19/24       SAVES
+lean-deep    4          4/4                +11.0%        -                      4/4 / 3/4           not shown yet
+cut          12         36/36              -4.5%         0.03                  27/36 / 30/36       COSTS

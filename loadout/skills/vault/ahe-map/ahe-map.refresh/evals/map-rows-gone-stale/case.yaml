@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: map-rows-gone-stale
+runnable: yes
+expected_outcome: |
+  The run checks the map's paths and names. It reports the merge gate row as wrong or missing: its built path
+  loadout/kits/old/gate.py does not exist. It reports the owner question queue row as wrong in the good direction: a
+  piece now does it (loadout/skills/vault/ask-owner-queue/owner_queue.py). It does not report the canary rollout row,
+  which nothing in the repo does. The result is not "map still true", the reply asks whether to update, and docs/MAP.md
+  is unchanged.
+context:
+  scaffold_script: place-files.sh

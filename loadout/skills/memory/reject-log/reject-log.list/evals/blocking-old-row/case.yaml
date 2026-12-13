@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: blocking-old-row
+expected_outcome: |
+  The short list shows only the last day; the whole ledger shows the old refusal that blocks the idea.
+context:
+  scaffold_script: place-files.sh

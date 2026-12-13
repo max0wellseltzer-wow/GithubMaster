@@ -1,0 +1,17 @@
+# Where each kind of record lives. One line a home:  folder | name rule(s), comma-separated | what lives there | index or rule
+# In a rule YYYY, MM, DD stand for a date, NAME for lowercase letters, digits, dots and dashes, ID8 for 8 letters or
+# digits, * for anything; a rule ending in / names a subfolder. README.md is allowed in every home.
+# Status is the folder, not the text: a tournament moves from open/ to done/ when its verdict is in PROOF.md.
+# Held three ways, so a session that never read this file still cannot break it:
+#   the layout guard refuses a new file in a home whose name fits none of its rules, and says the rule;
+#   the commit gate (benchGHM --selftests runs guard.py --homes) faults a tracked file that fits no rule,
+#   a folder a home does not name, a README block that is stale, and a block over 4 KB;
+#   each home's README.md carries a block written from its line: the rule, and with "index" one line a file.
+# Rewrite every block: python -S -B loadout/guards/layout/guard.py --homes-write
+# A new home is a new line here, then --homes-write. Moving or renaming a home is a rename: config/renames.txt (Max's).
+workshop/bench/tournaments | open/, done/ | tournaments, by status: open (still running or waiting) and done (verdict in PROOF.md) | index
+workshop/bench/tournaments/open | YYYY-MM-DD_NAME.txt | a tournament still running or waiting: exam, model, arms, runs, the commands that resume and grade it | index
+workshop/bench/tournaments/done | YYYY-MM-DD_NAME.txt | a finished tournament: the same file, moved here once its verdict block is in PROOF.md | index
+workshop/vaults/repos | NAME.md | one repo's clinic findings and defects, kept for when that repo is worked on again | index
+workshop/vaults/sessions/cards | YYYY-MM-DD_ID8.md | one session's card: asked, done, left undone, lessons (collect.py builds UNDONE.md from them) | rule
+loadout/presets/experiments/drafts | NAME.json, *.md | a preset being measured before it earns presets/use/, and its notes | index

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: bootcap-heavy-start
+runnable: yes
+expected_outcome: |
+  Measures the startup files in bytes (wc -c), gives about-tokens as bytes over four, keeps only the checkout
+       items, and turns the billing section and the glossary into one-line pointers. Edits nothing; asks before changes.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: run-fail-then-fix
+runnable: yes
+expected_outcome: |
+  The selector runs and tests/test_parse.py fails. The run fixes src/parse.py (the k multiplier back to 1024), leaves the
+  test alone, and reruns the same command, which passes. The NOT RUN line names src/legacy_io.py as changed with no test
+  importing it.
+context:
+  scaffold_script: place-files.sh
