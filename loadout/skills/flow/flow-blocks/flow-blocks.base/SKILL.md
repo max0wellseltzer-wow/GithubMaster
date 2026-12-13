@@ -105,6 +105,12 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `retro` | think | longest, redone, corrected, stalled: one line each with the moment |
 | `harvest` | do | a move made 2+ times with no block becomes a block or flow |
 | `seeds` | think | the 3 best next steps, first command and cost each; none started |
+| `split` | do | cut the ask into 3-7 one-subject blocks in .flow/plan.md (out, check, effort); no other work |
+| `dream` | think | before a block's burst: what would make that one block great, one sentence (`--angle`) |
+| `burst` | do | one helper, started clean with only the block's brief, works the block and hands back |
+| `blind-judge` | decide | a read-only helper that did not make it reads the block against its check: pass, fail |
+| `more-blocks` | decide | another block (more), all done (none), or a block failed its judge 3 times (stuck) |
+| `evolve` | carry | keep the run's shape; at 3+ runs propose how the split should change |
 
 | Flow | Steps |
 |---|---|
@@ -113,5 +119,15 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `holes` | ask-once, holes, no-bloat, receipts, save-gate |
 | `overnight` | ask-once, use inspire-loop, receipts, handoff |
 | `finale` | ask-ledger, first-hand, cleanup, retro, harvest, receipts, seeds, save-gate, handoff |
+| `bursts` | split; loop until more-blocks none or stuck: dream, burst, blind-judge, more-blocks; save-gate, evolve, handoff |
+
+## Bursts: a big ask, one subject at a time
+
+`run bursts --goal "<the ask>"` is the flow protocol. `split` cuts the ask into `.flow/plan.md`; each block then
+gets a `dream` (one sentence on what would make it great), one `burst` (a helper given only the block's brief:
+the ask, the map, the block, the last block's hand-back, the dream's angle) and a `blind-judge` (a read-only helper that
+did not make it; two retries, then the owner). `evolve` keeps each run, so the next split learns. The plan,
+briefs and hand-backs are `flow_split.py` (`{{GHM}}/loadout/kits/guide/flow/flow.split/`); its hook, installed by
+the flow.split kit, asks for the split on a big prompt and holds bursts and judges to their last lines.
 
 End every long session with `use finale` (or `run finale`), once every other assignment has succeeded.
