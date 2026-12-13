@@ -53,6 +53,7 @@ LINES = {                     # rung: (soft, hard), each a tuple in the order of
     "merge": ((15, 800, 2), (40, 3000, 5)),
 }
 EDITS = {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"}
+WHERE = ("refs/{}", "refs/tags/{}", "refs/heads/{}", "refs/remotes/{}", "refs/remotes/{}/HEAD")   # where git finds NAME
 KEEP = 20                     # sessions kept in the state file; the oldest go
 
 
@@ -86,8 +87,9 @@ def numstat(text: str) -> int:
     return total
 
 
-def changed_lines(top: Path) -> int:
-    has_head = bool(git(top, "rev-parse", "--verify", "-q", "HEAD"))
+def changed_lines(top: Path, head: str | None = None) -> int:
+    """Lines changed since HEAD (HEAD's hash when the caller has it: one git run less), new files' lines added."""
+    has_head = bool(git(top, "rev-parse", "--verify", "-q", "HEAD") if head is None else head)
     total = numstat(kit.git(top, "diff", "--numstat", "HEAD") if has_head else kit.git(top, "diff", "--numstat", "--cached"))
     for rel in kit.git(top, "ls-files", "--others", "--exclude-standard").splitlines()[:300]:
         try:
@@ -104,10 +106,12 @@ def default_ref(top: Path) -> str:
     head = git(top, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")
     if head:
         return head
-    for ref in ("origin/main", "origin/master", "main", "master"):
-        if git(top, "rev-parse", "--verify", "-q", ref):
-            return ref
-    return ""
+    # one git run for all four, not a `rev-parse --verify` each: the refs that would find each name (gitrevisions
+    # order), listed together; the patterns also match refs below them, so only exact names count
+    names = ("origin/main", "origin/master", "main", "master")
+    full = {name: {form.format(name) for form in WHERE} for name in names}
+    have = set(git(top, "for-each-ref", "--format=%(refname)", *sorted(set().union(*full.values()))).splitlines())
+    return next((name for name in names if full[name] & have), "")
 
 
 def age(top: Path, *rev: str, unit: float) -> float:
@@ -121,12 +125,13 @@ def level(values: tuple, rung: str) -> int:
     return 2 if any(v >= h for v, h in zip(values, hard)) else 1 if any(v >= s for v, s in zip(values, soft)) else 0
 
 
-def measure(top: Path, turns: int) -> dict:
-    """Each rung: {level, says}. Level 0 under the soft line, 1 past it, 2 past the hard line."""
+def measure(top: Path, turns: int, head: str | None = None) -> dict:
+    """Each rung: {level, says}. Level 0 under the soft line, 1 past it, 2 past the hard line. HEAD: its hash, where
+    the caller has it."""
     out = {}
     files = dirty(top)
     if files:
-        lines = changed_lines(top)
+        lines = changed_lines(top, head)
         lv = level((len(files), lines, turns), "commit")
         out["commit"] = {"level": lv, "says": f"commit: {len(files)} files, {lines} lines unsaved, {turns} turns since "
                          'the last commit -> `git add -A && git commit -m "savepoint: <what works now>"`'}
@@ -157,8 +162,10 @@ def measure(top: Path, turns: int) -> dict:
 def freshen(top: Path, marks: dict) -> bool:
     """A stale origin/<default> calls merged work unmerged (a false hold). Fetch that one branch, quietly, at most once
     an hour and for 10 seconds at most; True when fetched (measure again)."""
+    if time.time() - float(marks.get("fetched", 0)) < 3600:     # first: no git runs at all inside the hour
+        return False
     base = default_ref(top)
-    if not base.startswith("origin/") or time.time() - float(marks.get("fetched", 0)) < 3600:
+    if not base.startswith("origin/"):
         return False
     marks["fetched"] = time.time()
     import subprocess
@@ -228,9 +235,9 @@ def reply(ev: dict) -> dict | None:
         mark = {"head": head, "turns": 0, "held": mark.get("held", "")}
     if name == "Stop":
         mark["turns"] += 1
-    rungs = measure(top, mark["turns"])
+    rungs = measure(top, mark["turns"], head)
     if "merge" in rungs and freshen(top, marks):
-        rungs = measure(top, mark["turns"])
+        rungs = measure(top, mark["turns"], head)
     hard = mode != "soft" and head != "" and any(r["level"] == 2 for r in rungs.values()) and not midway(top) and not unsavable(top)
     answer = None
     if name == "PreToolUse" and hard:

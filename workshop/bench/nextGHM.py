@@ -156,12 +156,13 @@ def prices(cells: dict, questions: list, s: float, rng: random.Random, n: int = 
     """n draws of the arm's price per RIGHT answer: the sum of its question costs over the sum of its chances of RIGHT."""
     plan = [(1 + cells[q][0], 1 + cells[q][1], max(statistics.mean(cells[q][2]), 1e-9), s / math.sqrt(len(cells[q][2])))
             for q in questions]
-    out = []
+    plan = [(a, b, mean, -sd * sd / 2, sd) for a, b, mean, sd in plan]
+    out, beta, gauss, exp = [], rng.betavariate, rng.gauss, math.exp    # names looked up once: the draws' hot loop
     for _ in range(n):
         paid = right = 0.0
-        for a, b, mean, sd in plan:
-            right += rng.betavariate(a, b)
-            paid += mean * math.exp(rng.gauss(-sd * sd / 2, sd))
+        for a, b, mean, mu, sd in plan:
+            right += beta(a, b)
+            paid += mean * exp(gauss(mu, sd))
         out.append(paid / right)
     return out
 
@@ -171,8 +172,8 @@ def risk(draws: dict[str, list[float]]) -> tuple[str, dict, float]:
     names = sorted(draws)
     lead = min(names, key=lambda a: (statistics.mean(draws[a]), a))
     wins, loss, n = dict.fromkeys(names, 0), 0.0, len(draws[lead])
-    for i in range(n):
-        best = min((draws[a][i], a) for a in names)
+    for i, row in zip(range(n), zip(*(draws[a] for a in names))):   # draw i of every arm, in the names' order
+        best = min(zip(row, names))
         wins[best[1]] += 1
         loss += draws[lead][i] - best[0]
     return lead, {a: w / n for a, w in wins.items()}, loss / n
