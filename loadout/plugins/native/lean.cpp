@@ -3,13 +3,16 @@
 //
 // Ported first: the hooks that run on every tool call, where Python's ~40 ms start is paid most often.
 //   watch_silence  PostToolUse, every tool: a session silent to the owner for 5 minutes is told to say one line.
+//   trim_predict   PostToolUse on Bash: a command that ends `# expect: X` and prints X gets one line, not its output.
 
 #include "hookkit.hpp"
 
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <ctime>
 #include <fstream>
+#include <iostream>
 
 using kit::Json;
 
@@ -212,4 +215,135 @@ GHM_HOOK(watch_silence) {
     return kit::context("PostToolUse", "[watch.silence] Nothing said to the owner for " + std::to_string(mins) +
                                            " minutes. Before the next tool: one plain line on what you are doing and "
                                            "what is left, then go on.");
+}
+
+// ---- kits/shrink/trim/trim.predict ---------------------------------------------------------------------------
+namespace {
+
+const char* const PREDICT_RULE =
+    "[trim.predict: when you know what a command should print, end it with `# expect: <text>` (several: `;;` between "
+    "them). If it exits 0 and prints them all with no error, you get one line, not the output; a miss comes whole.]";
+
+bool py_text(const Json& v, std::string& out) {                   // str(v or ""); false for a list or dict
+    if (!v.truthy()) { out.clear(); return true; }
+    if (v.kind == Json::Str || v.kind == Json::Num) { out = v.str; return true; }
+    if (v.kind == Json::Bool) { out = "True"; return true; }
+    return false;
+}
+
+std::string rstrip(const std::string& s) {                        // str.rstrip()
+    py::Cps c = py::decode(s);
+    while (!c.empty() && py::space(c.back())) c.pop_back();
+    return py::encode(c);
+}
+
+// MARK = r"#\s*expect:\s*(.+?)\s*$" (re.S), searched in one line: the text after the first "# expect:", or false
+bool expected(const std::string& line, std::string& got) {
+    py::Cps c = py::decode(line);
+    static const std::string word = "expect:";
+    for (size_t i = 0; i < c.size(); ++i) {
+        if (c[i] != '#') continue;
+        size_t j = i + 1;
+        while (j < c.size() && py::space(c[j])) ++j;
+        size_t k = 0;
+        while (k < word.size() && j + k < c.size() && c[j + k] == word[k]) ++k;
+        if (k < word.size()) continue;
+        j += k;
+        while (j < c.size() && py::space(c[j])) ++j;
+        if (j == c.size()) return false;                           // only whitespace after it: no piece either way
+        size_t end = c.size();
+        while (end > j + 1 && py::space(c[end - 1])) --end;
+        got = py::encode(py::Cps(c.begin() + long(j), c.begin() + long(end)));
+        return true;
+    }
+    return false;
+}
+
+// FAILS = r"\b(error|errors|fail|failed|failure|failures|traceback|exception|fatal|panic)\b", re.I
+bool names_failure(const std::string& line) {
+    static const char* const words[] = {"error", "errors", "fail", "failed", "failure", "failures", "traceback",
+                                        "exception", "fatal", "panic"};
+    py::Cps c = py::decode(line);
+    for (size_t i = 0; i < c.size(); ++i) {
+        if (i > 0 && py::word(c[i - 1])) continue;
+        for (const char* w : words) {
+            size_t n = std::strlen(w), k = 0;
+            while (k < n && i + k < c.size() && py::fold(c[i + k]) == py::fold(w[k])) ++k;
+            if (k == n && (i + n == c.size() || !py::word(c[i + n]))) return true;
+        }
+    }
+    return false;
+}
+
+std::string trim_quotes(const std::string& s) {                   // str.strip("`'\"")
+    size_t a = 0, b = s.size();
+    auto q = [](char ch) { return ch == '`' || ch == '\'' || ch == '"'; };
+    while (a < b && q(s[a])) ++a;
+    while (b > a && q(s[b - 1])) --b;
+    return s.substr(a, b - a);
+}
+
+}  // namespace
+
+GHM_HOOK(trim_predict) {
+    if (!args.empty() && args[0] == "--selftest") return Json();
+    const Json& event = ev["hook_event_name"];
+    if (event.kind == Json::Str && event.str == "SessionStart") {
+        std::cout << PREDICT_RULE << "\n";
+        return Json();
+    }
+    const Json& out = ev["tool_response"];
+    Json input = ev["tool_input"].truthy() ? ev["tool_input"] : Json::object();
+    if (!input.is_obj()) return Json();                            // .get on a str: Python raises
+    std::string command;
+    if (!py_text(input["command"], command)) return Json();
+    const Json& tool = ev["tool_name"];
+    if (!(event.kind == Json::Str && event.str == "PostToolUse") || tool.kind != Json::Str ||
+        (tool.str != "Bash" && tool.str != "PowerShell") || !out.is_obj() || out["stdout"].kind != Json::Str ||
+        out["interrupted"].truthy() || out["isImage"].truthy())
+        return Json();
+    std::string last;
+    if (!py::strip(command).empty()) last = splitlines(command).back();
+    std::string found;
+    if (!expected(last, found) || py::encode([&] {
+            py::Cps c = py::decode(rstrip(command)), tail = py::decode("# all");
+            return c.size() >= tail.size() ? py::Cps(c.end() - long(tail.size()), c.end()) : py::Cps();
+        }()) == "# all")
+        return Json();
+    std::vector<std::string> pieces;
+    for (size_t at = 0;;) {
+        size_t next = found.find(";;", at);
+        std::string piece = found.substr(at, next == std::string::npos ? std::string::npos : next - at);
+        if (!py::strip(piece).empty()) pieces.push_back(py::lower(trim_quotes(py::strip(piece))));
+        if (next == std::string::npos) break;
+        at = next + 2;
+    }
+    std::string err;
+    if (!py_text(out["stderr"], err)) return Json();
+    std::string text = out["stdout"].str + "\n" + err, low = py::lower(text);
+    size_t size = text.size();
+    if (pieces.empty() || size < 300) return Json();
+    for (auto& p : pieces) if (low.find(p) == std::string::npos) return Json();
+    std::vector<std::string> lines = splitlines(text);
+    for (auto& line : lines) {
+        if (!names_failure(line)) continue;
+        std::string l = py::lower(line);
+        bool foreseen = false;
+        for (auto& p : pieces) if (l.find(p) != std::string::npos) { foreseen = true; break; }
+        if (!foreseen) return Json();                              // something it did not foresee
+    }
+    std::string joined;
+    for (size_t k = 0; k < pieces.size(); ++k) joined += (k ? "; " : "") + pieces[k];
+    std::string note = "[trim.predict: as predicted (" + kit::cut_chars(joined, 200) + "): " +
+                       std::to_string(lines.size()) + " lines (" + std::to_string(size) +
+                       " bytes) not shown. The whole output: the same command with ` # all` on the end.]";
+    Json updated = out;
+    updated.set("stdout", Json(note));
+    updated.set("stderr", Json(""));
+    Json inner = Json::object();
+    inner.set("hookEventName", Json("PostToolUse"));
+    inner.set("updatedToolOutput", updated);
+    Json answer = Json::object();
+    answer.set("hookSpecificOutput", inner);
+    return answer;
 }

@@ -109,6 +109,58 @@ def env_steps(t: Path) -> list:
     return out
 
 
+PREDICT = "kits/shrink/trim/trim.predict/trim_predict.py"
+DOTS = "".join(f"tests/test_{k}.py ....\n" for k in range(20))
+
+
+def bash_out(command, stdout, stderr="", tool="Bash", **more) -> dict:
+    return {"hook_event_name": "PostToolUse", "tool_name": tool, "tool_input": {"command": command},
+            "tool_response": {"stdout": stdout, "stderr": stderr, "interrupted": False, "isImage": False, **more}}
+
+
+def predict_events(t: Path) -> list:
+    ok = DOTS + "42 passed in 1.2s\n"
+    out = [{"hook_event_name": "SessionStart", "source": s} for s in ("startup", "compact", "resume")]
+    for command, stdout in [
+        ("pytest -q # expect: 42 passed", ok), ("pytest -q # expect: 43 passed", ok),
+        ("pytest -q # expect: 42 PASSED", ok), ("pytest -q #expect:42 passed   ", ok),
+        ("pytest -q # expect: `42 passed`", ok), ("pytest -q # expect: '42 passed';; \"1.2s\"", ok),
+        ("pytest -q # expect: 42 passed;;  ;; in 1.2", ok), ("pytest -q # expect: ;;", ok),
+        ("pytest -q # expect:", ok), ("pytest -q # expect:   ", ok), ("pytest -q #  expect : 42", ok),
+        ("pytest -q # Expect: 42 passed", ok), ("pytest -q # expect: 42 passed # all", ok),
+        ("pytest -q # expect: 42 passed # all  \n", ok), ("echo '#' x # expect: 42 passed", ok),
+        ("pytest -q # x # expect: 42 passed", ok), ("pytest -q\n# expect: 42 passed", ok),
+        ("pytest -q # expect: 42 passed\nls", ok), ("pytest -q # expect: 42 passed\n\n", ok),
+        ("pytest -q", ok), ("", ok), ("   ", ok), ("echo hi # expect: hi", "hi\n"),
+        ("pytest -q # expect: 42 passed", ok + "ERROR in teardown\n"),
+        ("pytest -q # expect: 1 failed;; 41 passed", DOTS + "1 failed, 41 passed in 1.2s\n"),
+        ("pytest -q # expect: 42 passed", ok + "errors-free run\n"), ("pytest -q # expect: 42 passed", ok + "noerror\n"),
+        ("pytest -q # expect: 42 passed", ok + "my_error_x\n"), ("pytest -q # expect: 42 passed", ok + "éerror\n"),
+        ("pytest -q # expect: 42 passed", ok + "ERRORſ here\n"), ("pytest -q # expect: 42 passed", ok + "FAİL\n"),
+        ("pytest -q # expect: 42 passed", ok + "faıl\n"), ("pytest -q # expect: 42 passed", ok + "tracebacK\n"),
+        ("pytest -q # expect: 42 passed", ok + "Fatal: x\n"), ("pytest -q # expect: 42 passed", ok + "PANIC!\n"),
+        ("pytest -q # expect: 42 passed", ok + "exceptions\n"), ("pytest -q # expect: 42 passed", ok + "Failures: 0\n"),
+        ("pytest -q # expect: 42 passed;; failures: 0", ok + "Failures: 0\n"),
+        ("pytest -q # expect: 42 passed", ok.replace("\n", "\r\n")), ("pytest -q # expect: 42 passed", ok + "a\u2028b\x0cc"),
+        ("pytest -q # expect: straße", ok + "STRASSE straße\n"), ("pytest -q # expect: İstanbul", ok + "İSTANBUL\n"),
+        ("pytest -q # expect: café 😀", ok + "CAFÉ 😀\n"), ("pytest -q # expect: " + "long piece " * 30, ok + "long piece " * 30),
+        ("ls\u3000# expect: 42 passed", ok), ("ls # expect:\u00a042 passed\u3000", ok),
+    ]:
+        out.append(bash_out(command, stdout))
+    c = "pytest -q # expect: 42 passed"
+    out += [bash_out(c, ok, tool="PowerShell"), bash_out(c, ok, tool="Read"), bash_out(c, ok, interrupted=True),
+            bash_out(c, ok, isImage=True), bash_out(c, DOTS, stderr="42 passed"), bash_out(c, ok, stderr="fatal: x"),
+            bash_out(c, ok, stderr=7), bash_out(c, ok, stderr=None), bash_out(c, ok, stderr=True),
+            bash_out(c, 5), bash_out(c, ok, extra={"k": 1}),
+            {**bash_out(c, ok), "hook_event_name": "PreToolUse"},
+            {**bash_out(c, ok), "tool_response": "42 passed"},
+            {**bash_out(c, ok), "tool_input": "x"}, {**bash_out(c, ok), "tool_input": None},
+            {**bash_out(c, ok), "tool_input": {"command": 5}}, {**bash_out(c, ok), "tool_input": {"command": None}},
+            {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_response": {"stdout": ok}},
+            {"tool_name": "Bash", "tool_input": {"command": c}, "tool_response": {"stdout": ok}}]
+    return out
+
+
 CASES = {
     "watch_silence": (SILENCE, [], plain, silence_steps, {}),
     "watch_silence (2 minutes)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "2"}),
@@ -116,4 +168,5 @@ CASES = {
     "watch_silence (0.5)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "0.5"}),
     "watch_silence (word)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "soon"}),
     "watch_silence (empty)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": ""}),
+    "trim_predict": (PREDICT, [], plain, predict_events, {}),
 }

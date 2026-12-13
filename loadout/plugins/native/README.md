@@ -14,7 +14,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 | `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function; mainpush_refuse reads with it |
 | `find.cpp` | ghm-find's hooks but read_outline (it reads .py files with Python's `ast`) |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |
-| `lean.cpp` | ghm-lean's watch_silence (PostToolUse on every tool call, so the hottest lean hook); the other lean hooks are Python still |
+| `lean.cpp` | ghm-lean's hottest hooks: watch_silence (PostToolUse, every tool call) and trim_predict (PostToolUse, every Bash call; it prints its SessionStart rule as plain text); the other lean hooks are Python still |
 | `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program |
 | `cases_<plugin>.py` | the parity events for that plugin's ports; a case whose script is absent is skipped |
 
