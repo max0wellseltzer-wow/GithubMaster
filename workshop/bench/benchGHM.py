@@ -796,6 +796,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
     out.append(("bench sprt", sprt_selftest()))
+    out.append(("rent: a crashed API call is no run", rent_crash_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -2637,7 +2638,8 @@ SPRT_P0, SPRT_P1, SPRT_ALPHA, SPRT_BETA = 0.5, 0.8, 0.05, 0.05   # H0: the arm i
 
 
 def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P1,
-         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA) -> tuple[str, float, int]:
+         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA, margin: float = 0.0,
+         draws: bool = False) -> tuple[str, float, int]:
     """Wald's sequential probability ratio test over (arm row, bare row) rounds of one question: (word, log ratio, rounds used).
 
     A second verdict beside rent()'s receipt, for when runs are bought one round at a time and the buying should stop as
@@ -2645,14 +2647,21 @@ def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P
     arm when the arm's row is RIGHT and costs less (all_cost) than the bare row, against it when it costs the same or
     more; a WRONG arm row ends it at once as "not better". Words: "better" (the log ratio passed the upper line),
     "not better" (the lower one), "undecided" (neither yet: run another round). Origin: Forge (max0wellseltzer-wow/forge),
-    forge/bench.py sprt, Wald 1945."""
+    forge/bench.py sprt, Wald 1945.
+
+    Two knobs for a simplification test (Stockfish's Fishtest asks of a removal "no worse than a small loss?", which
+    needs fewer games than proving a gain): `margin` lets the arm cost up to that share more than the base and still
+    count for it; `draws` skips a round both sides got WRONG (it says nothing about which is better) and ends the test
+    only when the arm is WRONG and the base RIGHT. Both off by default: the test above is unchanged."""
     upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
     win, lose = math.log(p1 / p0), math.log((1 - p1) / (1 - p0))
     llr = 0.0
     for n, (arm, bare) in enumerate(pairs, 1):
         if arm.get("verdict") != "RIGHT":
+            if draws and bare.get("verdict") != "RIGHT":
+                continue
             return "not better", llr, n
-        llr += win if all_cost(arm) < all_cost(bare) else lose
+        llr += win if all_cost(arm) < all_cost(bare) * (1 + margin) else lose
         if llr >= upper:
             return "better", llr, n
         if llr <= lower:
@@ -2680,7 +2689,11 @@ def sprt_selftest() -> bool:
             and sprt(dear)[0] == "not better" and sprt(dear)[2] == 4 and sprt(dear[:3])[0] == "undecided"
             and sprt([(row("a", 1, ok=False), row("bare", 2))] + cheap) == ("not better", 0.0, 1)
             and sprt([]) == ("undecided", 0.0, 0)
-            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2)
+            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2
+            # simplification (Fishtest): within the margin counts for the arm; both WRONG is a draw, skipped
+            and sprt([(row("a", 1.05), row("bare", 1))] * 7, margin=0.10)[0] == "better"
+            and sprt([(row("a", 1.05), row("bare", 1))] * 7)[0] == "not better"
+            and sprt([(row("a", 1, ok=False), row("bare", 1, ok=False))] + cheap, draws=True) == ("better", 7 * math.log(1.6), 8))
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -2787,6 +2800,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    rows = [r for r in rows if r.get("stop") != "api_error"]      # a crashed API call is no run (rent_crash_selftest)
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
@@ -3378,6 +3392,16 @@ def ttl_selftest() -> bool:
     got = ttl([folder / "a.jsonl"])
     return (got["calls"] == 2 and got["late"] == 1 and abs(got["cost_1h"] - (20 + 10 + 20 + 11)) < 1e-9
             and abs(got["cost_5m"] - (12.5 + 10 + 150)) < 1e-9)
+
+
+def rent_crash_selftest() -> bool:
+    """A session that stopped on an API error is no run of either side (2026-12-13: 101 such sessions, graded WRONG at
+    about $0, sat in usage.txt; nextGHM.graded and paired() already left them out, rent_sides did not)."""
+    row = lambda arm, stop: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "verdict": "WRONG",  # noqa: E731
+                             "cost_list_usd": 0, "stop": stop}
+    sides = rent_sides([row("p", "completed"), row("p~k", "api_error"), row("p~k", "completed")])
+    pairs = [pair for _, ps in sides for pair in ps]
+    return len(pairs) == 1 and len(pairs[0][2]) == 1
 
 
 def rent_selftest() -> bool:
