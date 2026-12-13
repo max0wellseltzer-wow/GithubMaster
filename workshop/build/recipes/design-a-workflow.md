@@ -153,7 +153,7 @@ One run costs about: agents × (each agent's start context + its prompt + what i
 | plan gate | building is the expensive half | return the plan unless `args.go` | the cheapest stop there is |
 | map-reduce | a corpus too big for one context | pipeline summarizers -> 1 reducer | summaries carry file:line so the reducer can cite |
 | red team / blue team | a defence or a claim must hold | builders, then attackers who see only the result | attackers get no builder notes |
-| operator compile | the design is a chain of scout/hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report | `opsGHM.py compile <spec>` | 0 tokens to write; `search` prices every variant |
+| operator compile | the design is a chain of scout/hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report, and the spark blocks ledger (rules pinned word for word), prove (a red check per item first), sweep (re-check every item after act) | `opsGHM.py compile <spec>` | 0 tokens to write; `search` prices every variant |
 | composition | a saved workflow already does a step | `await workflow('<name>', args)` | one level deep only |
 | worktree builders + merge judge | rival implementations of one change | N builders with `isolation:'worktree'` -> tests -> pick | disk + setup per builder |
 

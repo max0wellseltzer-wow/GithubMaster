@@ -1,6 +1,7 @@
 """everywhereGHM: one preset in every folder a Claude session opens on this PC, not only in GithubMaster's own.
 Max, 2026-12-07: "I want all sessions to start with sure-quality applied, not just githubmaster s sessions."
 Max, 2026-12-10: "yes replace": frugal is the preset now (`on` with no name), and a folder on sure-quality is moved.
+Max, 2026-12-12: "make it fully done": spark-long is the preset now (`on` with no name); frugal and sure-quality folders move.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -44,7 +45,11 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"frugal": ("sure-quality",)}
+REPLACES = {"spark-long": ("frugal", "sure-quality"), "frugal": ("sure-quality",)}
+# The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
+# start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
+# too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
+DEFAULT = "spark-long"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
@@ -68,7 +73,8 @@ def user_settings(home: Path | None = None) -> Path:
 
 
 def command(preset: str, without: list[str]) -> str:
-    return " ".join([f'"{sys.executable}"', "-S", "-B", f'"{HERE}"', "--start", preset,
+    name = "default" if preset == DEFAULT else preset + (" --keep" if preset in REPLACES.get(DEFAULT, ()) else "")
+    return " ".join([f'"{sys.executable}"', "-S", "-B", f'"{HERE}"', "--start", name,
                      *[f"--without {piece}" for piece in without]])
 
 
@@ -553,19 +559,29 @@ def selftest() -> int:
         bad += ["replace: lean-bone moved though frugal does not replace it"] * (
             "not applied over it" not in start("frugal", [], other, home, none))
     DATA = real_data
+    bad += ["parse: an old default's hook did not move to the default"] * (parse(["frugal"])[0] != DEFAULT)
+    bad += ["parse: `default` did not read as the default"] * (parse(["default", "--without", "x"])[:2] != (DEFAULT, ["x"]))
+    bad += ["parse: a kept choice was moved"] * (parse(["frugal", "--keep"])[0] != "frugal")
+    bad += ["parse: another preset was moved"] * (parse(["lean-bone"])[0] != "lean-bone")
+    bad += ["command: the default was written by name, not as `default`"] * ("--start default" not in command(DEFAULT, []))
+    bad += ["command: a chosen old default was not kept"] * ("--start frugal --keep" not in command("frugal", []))
     print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
     return 1 if bad else 0
 
 
 def parse(args: list[str]) -> tuple[str, list[str], list[str]]:
-    without, rest = [], []
+    without, rest, keep = [], [], "--keep" in args
+    args = [a for a in args if a != "--keep"]
     while args:
         word = args.pop(0)
         if word == "--without" and args:
             without.append(args.pop(0))
         else:
             rest.append(word)
-    return (rest[0] if rest else "frugal"), without, rest[1:]
+    name = rest[0] if rest else "default"
+    if name == "default" or (name in REPLACES.get(DEFAULT, ()) and not keep):
+        name = DEFAULT
+    return name, without, rest[1:]
 
 
 if __name__ == "__main__":
@@ -586,7 +602,7 @@ if __name__ == "__main__":
         print(hook_output(said, folder.resolve()) if not rest else said)
         sys.exit(0)
     if args[:1] == ["on"]:
-        preset, without, _ = parse(args[1:])
+        preset, without, _ = parse(args[1:] + ["--keep"])        # a name typed here is a choice: never moved
         print(on(preset, without))
     elif args[:1] == ["off"]:
         print(off())
