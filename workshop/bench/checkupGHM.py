@@ -394,12 +394,12 @@ def windows() -> list:
 
 
 def root() -> list:
-    """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
+    """Nothing lies at the root that git neither tracks nor ignores. A __pycache__ folder is not looked for: .gitignore
+    keeps it out of git, and no_cache() holds every hook to -B. Until 2026-12-13 one was a fault here, so a session
+    that ran any tool without -B (an audit, a test) turned the checkup red with nothing wrong in the repo."""
     status = git(*ASKED[1])
-    out = [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
-           if line.startswith("??") and "/" not in line[3:].rstrip("/")]
-    own = (G, GM / "workshop" / "bench", GM / "workshop" / "vaults")      # not workshop/vendor: clones are not our code
-    return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
+    return [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
+            if line.startswith("??") and "/" not in line[3:].rstrip("/")]
 
 
 HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
@@ -456,6 +456,26 @@ def preflight() -> list:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return [f".claude/settings.json: {text}" for level, text in module.preflight(settings, GM, run=False) if level == "FAIL"]
+
+
+def argv_repo_lines(source: str) -> list:
+    """The lines where an installer's code reads `sys.argv[1]` itself (not a slice, not inside a string)."""
+    return sorted({node.lineno for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Subscript)
+                   and ast.unparse(node.value) == "sys.argv" and isinstance(node.slice, ast.Constant) and node.slice.value == 1})
+
+
+def argv_repo() -> list:
+    """Every install.py takes its repo through settings_merge.repo_arg, never `sys.argv[1]` read by hand: that one
+    took no argument for an IndexError, `--help` for a folder, and a mistyped path for a repo to write into
+    (2026-12-13: eleven installers still did; all now go through repo_arg)."""
+    return [f"{rel(path)}:{line} reads sys.argv[1]: take the repo with settings_merge.repo_arg(sys.argv[1:], __doc__)"
+            for path in TEXT if path.name == "install.py" for line in argv_repo_lines(TEXT[path])]
+
+
+def argv_repo_selftest() -> bool:
+    return (argv_repo_lines("import sys\ninstall(Path(sys.argv[1]))\nrun(['x', sys.argv[1], '--fix'])\n") == [2, 3]
+            and argv_repo_lines("import sys\nrepo_arg(sys.argv[1:], __doc__)\ns = 'p=sys.argv[1]'\nsys.argv[2]\n") == [])
+
 
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
 WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
@@ -748,7 +768,7 @@ def constitution_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, preflight]
+          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, preflight, argv_repo]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
