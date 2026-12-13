@@ -868,10 +868,11 @@ def selftest() -> int:
                 pass
         (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
         merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
-        odd = Path(tmp) / 'a$(x)`y`"z' / "tool.py"
+        quote = os.name != "nt"                          # Windows forbids " in a file name; $ and backticks stay
+        odd = Path(tmp) / ('a$(x)`y`"z' if quote else "a$(x)`y`z") / "tool.py"
         odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
         command = start_hook(repo, odd)
-        if '\\$(x)' not in command or '\\`y\\`' not in command or '\\"z' not in command:
+        if '\\$(x)' not in command or '\\`y\\`' not in command or (quote and '\\"z' not in command):
             problems.append(f"a $ , backtick or quote in a tool's path is not escaped in its hook: {command}")
         own = repo / "loadout" / "toolGHM.py"
         own.parent.mkdir(), own.write_text("", encoding="utf-8")
