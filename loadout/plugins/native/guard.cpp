@@ -103,10 +103,14 @@ GHM_HOOK(envdump_refuse) {
 
 // ---- guards/bigwrite/bigwrite.cap -------------------------------------------------------------------------
 GHM_HOOK(bigwrite_cap) {
-    const Json& content = ev["tool_input"]["content"];
-    if (!content.is_str()) return Json();
-    std::string why = content.str.size() > 1000000 ? "over 1,000,000 bytes"
-                    : content.str.find('\0') != std::string::npos ? "with NUL bytes" : "";
+    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, edits[].new_string
+    if (!ask.is_obj()) return Json();
+    std::string body;
+    if (ask["content"].is_str()) body += ask["content"].str;
+    if (ask["new_string"].is_str()) body += ask["new_string"].str;
+    for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
+    std::string why = body.size() > 1000000 ? "over 1,000,000 bytes"
+                    : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
     if (why.empty()) return Json();
     fs::path top = kit::root(ev), path = path_of(ev);
     bool inside = false;

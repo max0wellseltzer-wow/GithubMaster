@@ -767,10 +767,11 @@ def selftest() -> int:
             problems.append("the clinic took a clinician that does not exist")
         set_trigger(data, "mine", ws, True)
         set_trigger(data, "mine", ws, True)
-        nl = ws / "a\nb"
-        nl.mkdir()
-        if not refused(lambda: set_trigger(data, "mine", nl, True)):
-            problems.append("a trigger on a folder with a line break in its name was written as a cut path")
+        if sys.platform != "win32":                      # Windows forbids a line break in a file name: nothing to make
+            nl = ws / "a\nb"
+            nl.mkdir()
+            if not refused(lambda: set_trigger(data, "mine", nl, True)):
+                problems.append("a trigger on a folder with a line break in its name was written as a cut path")
         if [changes(w) for w in (["plan", WS, "--owner", "X"], ["plan", WS, "--own=X"], ["ready", WS, "--install"], ["plan", WS], ["usage", WS, "--week"], ["usage", WS, "--last", "3"], ["doctor", WS, "-"])] != [True, True, True, False, False, False, False]:
             problems.append("changes() missed --owner (or a start of it) under plan, or flagged a read-only flag")
         said = io.StringIO()

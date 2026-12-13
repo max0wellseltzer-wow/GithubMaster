@@ -57,7 +57,7 @@ import sys
 import tempfile
 import textwrap
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 G = Path(__file__).resolve().parent        # loadout/
 STACKS = G / "stacks"                      # where the stack files are
@@ -90,7 +90,7 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
-            if words[0] != "stack" and (Path(words[0]).is_absolute() or ".." in Path(words[0].replace("\\", "/")).parts):
+            if words[0] != "stack" and (PureWindowsPath(words[0]).anchor or PurePosixPath(words[0]).is_absolute() or ".." in Path(words[0].replace("\\", "/")).parts):
                 raise SystemExit(f"REFUSED: {path} names {words[0]!r}, a path outside loadout/. Nothing was installed.")
             out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(where(words[0]), words[1:])]
     return out

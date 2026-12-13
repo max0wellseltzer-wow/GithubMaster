@@ -2,6 +2,7 @@
 // and its docstring the documentation. parity.py (cases_find.py) runs both on the same events. Written by hand.
 // read_outline stays Python: it outlines Python files with Python's own parser (ast).
 
+#include <cstdlib>
 #include "hookkit.hpp"
 
 #include <chrono>
@@ -808,7 +809,14 @@ GHM_HOOK(again) {          // prints plain text, not JSON, as again.py does
     if (!fd_is(ev["hook_event_name"], "UserPromptSubmit") || transcript.name().empty() ||
         !fs::is_directory(transcript.parent(), e))
         return Json();
-    fs::path home = kit::temp_dir() / "ghm-again";
+    // as again.py: ~/.claude/ghm-again when ~/.claude is a folder (private to the owner), else the temp folder
+#ifdef _WIN32
+    const char* user_home = std::getenv("USERPROFILE");
+#else
+    const char* user_home = std::getenv("HOME");
+#endif
+    fs::path claude_dir = user_home && *user_home ? fs::path(user_home) / ".claude" : fs::path();
+    fs::path home = (!claude_dir.empty() && fs::is_directory(claude_dir, e) ? claude_dir : kit::temp_dir()) / "ghm-again";
     fs::path flag = home / "asked" / fd_session(ev);
     if (fs::exists(flag, e)) return Json();
     kit::write_file(flag, "");
