@@ -12,3 +12,4 @@ scratch/
 
 # added by budget.fresh: the sessions already told, this clone's own
 .claude/fresh-start.said
+.claude/error-atlas.jsonl

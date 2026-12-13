@@ -352,6 +352,15 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -508,6 +517,15 @@
             "timeout": 1800
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+            "timeout": 1800
+          }
+        ]
       }
     ],
     "PreModelSwitch": [
@@ -548,6 +566,16 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
             "timeout": 1800
           }
         ]

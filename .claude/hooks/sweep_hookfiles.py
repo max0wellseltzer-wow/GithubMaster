@@ -1,0 +1,257 @@
+"""Stop and SessionStart hook: files that hooks write under .claude/ (logs, memories, state) are kept out of
+`git status` with the clone's own ignore file, so they stop showing as untracked work.
+
+    Stop and SessionStart hook:  python -S -B .claude/hooks/sweep_hookfiles.py
+    python sweep_hookfiles.py keep PATH...       leave these files uncommitted on purpose: git status stops showing them
+    python sweep_hookfiles.py unkeep PATH...     undo: they show again
+    python sweep_hookfiles.py kept               the list
+    python sweep_hookfiles.py --selftest
+
+A hook that learns writes a file in the repo: error-atlas.jsonl, absent.jsonl, memory-reads.json. Untracked, it
+shows in every `git status`, a session takes it for unfinished work, and a "commit everything" check sends the
+session back for it (twice on 2026-11-30). This hook adds each such file to `.git/info/exclude`: git's ignore list
+for this clone only, never committed, so no shared file changes and another clone decides for itself. Only files
+directly in `.claude/` that git does not track, ending .json, .jsonl or .log, and named in KNOWN, matching
+`*-state.json`, or listed in GHM_HOOKFILES (comma-separated names) are taken. A tracked file is never touched: a
+team that commits its error atlas keeps committing it. Said once per file:
+"[sweep.hookfiles] kept out of git status (local ignore, .git/info/exclude): ... Commit one on purpose with
+`git add -f`."
+
+Kept on purpose (`keep`): a session that leaves a file uncommitted on purpose (a cloud-only settings.json it judged
+unsafe, a preset changed as a side effect; cards 2026-11-28_iWSfHQq3, 2026-11-30_wPJZPK8L) was sent back by every
+Stop check, every turn. `keep PATH` lists the path in <git dir>/info/keep-uncommitted (this clone only, never
+committed) and hides it from git itself, so every check that asks git respects it, the cloud's own Stop check
+included: an untracked path goes into .git/info/exclude; a tracked one is unstaged (`git reset`) and marked
+`git update-index --skip-worktree`, so `git diff`, `git status` and `git add -A` pass it by. The change stays on
+disk. The hook re-applies the list at Stop and SessionStart (a file kept before it existed, or staged again), and
+SessionStart says what is kept. savepoint.autosave never commits a kept path. `unkeep PATH` clears both.
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
+KNOWN = {"error-atlas.jsonl", "absent.jsonl", "memory-reads.json", "count-fit.json", "cache-lint.last.json",
+         "prompts.log", "hookkit-errors.jsonl"}
+MARK = "# sweep.hookfiles: written by hooks"
+
+
+def hookfile(name: str) -> bool:
+    extra = {n.strip() for n in (os.environ.get("GHM_HOOKFILES") or "").split(",") if n.strip()}
+    return name.endswith((".json", ".jsonl", ".log")) and (
+        name in KNOWN or name in extra or fnmatch.fnmatch(name, "*-state.json"))
+
+
+def reply(ev: dict) -> dict | None:
+    name = str(ev.get("hook_event_name") or "")
+    if name not in ("Stop", "SessionStart"):
+        return None
+    top = kit.root(ev)
+    folder = kit.git(top, "rev-parse", "--absolute-git-dir").strip()
+    if not folder:
+        return None
+    keeping = apply_keep(top)
+    found = []
+    for line in kit.git(top, "status", "--porcelain", "-uall", "--", ".claude").splitlines():
+        path = line[3:].strip().strip('"')
+        if line.startswith("?? ") and path.count("/") == 1 and path.startswith(".claude/") and hookfile(path[8:]):
+            found.append(path)
+    exclude = Path(folder) / "info" / "exclude"
+    held = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
+    new = [f"/{p}" for p in found if f"/{p}" not in held]
+    if new:
+        head = [] if MARK in held else ([""] if held and held[-1].strip() else []) + [MARK]
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("\n".join(held + head + new) + "\n", encoding="utf-8")
+        held += head + new
+    if name == "Stop":                 # Stop takes no context: the next SessionStart says what was kept out
+        return None
+    said = ("[sweep.hookfiles] left uncommitted on purpose (<git dir>/info/keep-uncommitted), hidden from git status: "
+            + ", ".join(keeping) + ". `python .claude/hooks/sweep_hookfiles.py unkeep PATH` to commit one.") if keeping else ""
+    mine = [p[1:] for p in held[held.index(MARK) + 1:] if p.startswith("/.claude/")] if MARK in held else []
+    told = kit.load(top, "sweep-hookfiles.json").get("told", [])
+    fresh = [p for p in mine if p not in told]
+    if fresh:
+        kit.save(top, "sweep-hookfiles.json", {"told": told + fresh})
+        said = "\n".join(x for x in (said, "[sweep.hookfiles] kept out of git status (local ignore, .git/info/exclude): "
+                                      + ", ".join(fresh) + ". Commit one on purpose with `git add -f`.") if x)
+    return kit.context("SessionStart", said) if said else None
+
+
+KEEP_MARK = "# sweep.hookfiles: kept uncommitted on purpose"
+
+
+def keep_file(top) -> Path:
+    return Path(kit.git(top, "rev-parse", "--absolute-git-dir").strip()) / "info" / "keep-uncommitted"
+
+
+def exclude_file(top) -> Path:
+    return Path(kit.git(top, "rev-parse", "--absolute-git-dir").strip()) / "info" / "exclude"
+
+
+def tracked(top, rel: str) -> bool:
+    return kit.git(top, "ls-files", "--", rel).strip() != ""
+
+
+def apply_keep(top) -> list:
+    """Hide every kept path from git: untracked -> .git/info/exclude; tracked -> unstaged and skip-worktree."""
+    paths = kit.kept(top)
+    if not paths:
+        return []
+    ex = exclude_file(top)
+    held = ex.read_text(encoding="utf-8").splitlines() if ex.is_file() else []
+    add = []
+    for rel in paths:
+        if tracked(top, rel):
+            if kit.git(top, "diff", "--cached", "--name-only", "--", rel).strip():
+                kit.git(top, "reset", "-q", "--", rel)
+            kit.git(top, "update-index", "--skip-worktree", "--", rel)
+        elif f"/{rel}" not in held:
+            add.append(f"/{rel}")
+    if add:
+        head = [] if KEEP_MARK in held else ([""] if held and held[-1].strip() else []) + [KEEP_MARK]
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        ex.write_text("\n".join(held + head + add) + "\n", encoding="utf-8")
+    return paths
+
+
+def rels(top, args: list) -> list:
+    out = []
+    for a in args:
+        p = Path(a)
+        full = (p if p.is_absolute() else Path.cwd() / p).resolve()
+        try:
+            out.append(full.relative_to(Path(top).resolve()).as_posix())
+        except ValueError:
+            out.append(a.replace(os.sep, "/").lstrip("/"))
+    return out
+
+
+def keep(top, args: list) -> list:
+    have = kit.kept(top)
+    new = [r for r in rels(top, args) if r not in have]
+    if new:
+        f = keep_file(top)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        old = f.read_text(encoding="utf-8") if f.is_file() else "# left uncommitted on purpose (sweep.hookfiles keep)\n"
+        f.write_text(old + ("" if old.endswith("\n") else "\n") + "\n".join(new) + "\n", encoding="utf-8")
+    return apply_keep(top)
+
+
+def unkeep(top, args: list) -> list:
+    drop = set(rels(top, args))
+    f = keep_file(top)
+    if f.is_file():
+        lines = f.read_text(encoding="utf-8").splitlines()
+        f.write_text("\n".join(x for x in lines if x.split("#")[0].strip().lstrip("/") not in drop) + "\n",
+                     encoding="utf-8")
+    ex = exclude_file(top)
+    if ex.is_file():
+        lines = ex.read_text(encoding="utf-8").splitlines()
+        ex.write_text("\n".join(x for x in lines if x.lstrip("/") not in drop) + "\n", encoding="utf-8")
+    for rel in drop:
+        if tracked(top, rel):
+            kit.git(top, "update-index", "--no-skip-worktree", "--", rel)
+    return kit.kept(top)
+
+
+def cli(args: list) -> int:
+    top = kit.root({})
+    if not kit.git(top, "rev-parse", "--absolute-git-dir").strip():
+        print("sweep.hookfiles: not in a git checkout")
+        return 1
+    verb, rest = args[0], args[1:]
+    if verb in ("keep", "unkeep") and not rest:
+        print(f"usage: sweep_hookfiles.py {verb} PATH...")
+        return 2
+    now = keep(top, rest) if verb == "keep" else unkeep(top, rest) if verb == "unkeep" else kit.kept(top)
+    print("kept uncommitted on purpose: " + (", ".join(now) if now else "nothing"))
+    return 0
+
+
+def selftest() -> int:
+    top = kit.sandbox()
+    (top / ".claude").mkdir()
+    for name in ("error-atlas.jsonl", "goal-state.json", "notes.json", "prompts.log", "extra.log"):
+        (top / ".claude" / name).write_text("{}\n", encoding="utf-8")
+    (top / ".claude" / "settings.json").write_text("{}\n", encoding="utf-8")
+    (top / ".claude" / "absent.jsonl").write_text("{}\n", encoding="utf-8")
+    kit.git(top, "add", ".claude/settings.json", ".claude/absent.jsonl")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "tracked")
+    (top / ".claude" / "absent.jsonl").write_text("{}\n{}\n", encoding="utf-8")       # tracked and changed
+    (top / ".claude" / "sub").mkdir()
+    (top / ".claude" / "sub" / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
+    (top / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
+    ev = lambda name: {"hook_event_name": name, "cwd": str(top)}                       # noqa: E731
+    bad = ["Stop said something (it cannot give context)"] * (reply(ev("Stop")) is not None)
+    status = kit.git(top, "status", "--porcelain", "-uall")
+    for gone in (".claude/error-atlas.jsonl", ".claude/goal-state.json", ".claude/prompts.log"):
+        bad += [f"{gone} still shows in git status"] * (gone in status)
+    for kept in (".claude/notes.json", ".claude/extra.log", ".claude/sub/error-atlas.jsonl", "error-atlas.jsonl"):
+        bad += [f"{kept} was hidden, though no hook is known to write it there"] * (kept not in status)
+    bad += ["a tracked file's change was hidden"] * (".claude/absent.jsonl" not in status)
+    said = reply(ev("SessionStart"))
+    bad += ["the next start did not say what was kept out"] * ("error-atlas.jsonl" not in str(said)
+                                                                or "git add -f" not in str(said))
+    bad += ["the same files were told twice"] * (reply(ev("SessionStart")) is not None)
+    os.environ["GHM_HOOKFILES"] = "extra.log"
+    said = reply(ev("SessionStart"))
+    os.environ.pop("GHM_HOOKFILES")
+    bad += ["a name in GHM_HOOKFILES was not kept out"] * ("extra.log" not in str(said))
+    exclude = (top / ".git" / "info" / "exclude").read_text(encoding="utf-8")
+    lines = [x for x in exclude.splitlines() if x.strip()]
+    bad += ["the exclude file holds a line twice"] * (len(lines) != len(set(lines)))
+    bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
+    bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
+    bad += keeplist_selftest()
+    return kit.report("SWEEP HOOKFILES", bad)
+
+
+def keeplist_selftest() -> list:
+    top = kit.sandbox()
+    (top / "settings.json").write_text("{}\n", encoding="utf-8")
+    (top / "other.txt").write_text("x\n", encoding="utf-8")
+    kit.git(top, "add", "settings.json", "other.txt")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "tracked")
+    (top / "settings.json").write_text('{"cloud": 1}\n', encoding="utf-8")       # tracked, changed and staged
+    kit.git(top, "add", "settings.json")
+    (top / "other.txt").write_text("y\n", encoding="utf-8")                      # tracked, changed, not kept
+    (top / "preset.txt").write_text("p\n", encoding="utf-8")                     # untracked
+    here = Path.cwd()
+    os.chdir(top)
+    try:
+        keep(top, ["settings.json", str(top / "preset.txt"), "later.txt"])
+    finally:
+        os.chdir(here)
+    status = kit.git(top, "status", "--porcelain", "-uall")
+    bad = [f"kept {p} still shows in git status" for p in ("settings.json", "preset.txt") if p in status]
+    bad += ["a file not kept was hidden"] * ("other.txt" not in status)
+    bad += ["the kept change was lost from disk"] * ("cloud" not in (top / "settings.json").read_text(encoding="utf-8"))
+    bad += ["git add -A staged a kept file"] * ("settings.json" in (kit.git(top, "add", "-A") + kit.git(
+        top, "diff", "--cached", "--name-only")))
+    kit.git(top, "reset", "-q")
+    (top / "later.txt").write_text("l\n", encoding="utf-8")                      # kept before it existed
+    reply({"hook_event_name": "Stop", "cwd": str(top)})
+    bad += ["a path kept before it existed shows after Stop"] * ("later.txt" in kit.git(top, "status", "--porcelain"))
+    said = str(reply({"hook_event_name": "SessionStart", "cwd": str(top)}))
+    bad += ["SessionStart did not say what is kept"] * ("settings.json" not in said or "unkeep" not in said)
+    unkeep(top, ["settings.json", "preset.txt"])
+    status = kit.git(top, "status", "--porcelain", "-uall")
+    bad += [f"unkept {p} does not show again" for p in ("settings.json", "preset.txt") if p not in status]
+    bad += ["unkeep dropped a path it was not given"] * (kit.kept(top) != ["later.txt"])
+    return bad
+
+
+if __name__ == "__main__":
+    verb = sys.argv[1:2]
+    if verb == ["--selftest"]:
+        sys.exit(selftest())
+    sys.exit(cli(sys.argv[1:])) if verb and verb[0] in ("keep", "unkeep", "kept") else kit.run(reply)
