@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 36 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 38 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,7 +6,7 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+  Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
@@ -308,6 +308,32 @@ def proof() -> list:
     return out + [f"STACKS.md records a failure: {line[:90]}" for line in proven.splitlines() if "✗" in line]
 
 
+def default() -> list:
+    """The preset every session gets (everywhereGHM's DEFAULT) beats bare on the bench's own rows: 6+ runs beside bare,
+    cheaper, RIGHT share no more than a point under (soupGHM.proven). A default is a claim; rows back it or it is not one."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    name = soupGHM.everywhere_default()
+    ok, m = soupGHM.proven(name)
+    return [] if ok else [f"the default preset {name or '(none)'} is not proven by bench rows {m}: bench it beside bare "
+                          f"(soupGHM.py proven {name})"]
+
+
+def needs() -> list:
+    """Every preset in use/ and in experiments/soup/ (the default's folder) lists each piece's "refuses to go without"
+    (PIECES.md) before it: a preset that misses one stops at apply (helix, 2026-12-13: packet.handbrief without
+    packet.state), and the bench round it was in ran nothing."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    need, out = soupGHM.needs(), []
+    for path in sorted([*(G / "presets" / "use").glob("*.json"), *(G / "presets" / "experiments" / "soup").glob("*.json")]):
+        got = [str(spec).split()[0] for spec in json.loads(path.read_text(encoding="utf-8")).get("pieces") or []]
+        out += [f"preset {path.stem}: {piece} refuses to go without {req}, which is not listed before it"
+                for i, piece in enumerate(got) for req in sorted(need.get(piece, ()))
+                if not any(h == req or h.split("+")[0] == req for h in got[:i])]
+    return out
+
+
 def incidents() -> list:
     """Every real mistake in incidents.txt was replayed, and none is open."""
     cases = [line for line in read("workshop/bench/incidents.txt").splitlines() if line.strip() and line[0] != "#"]
@@ -368,12 +394,12 @@ def windows() -> list:
 
 
 def root() -> list:
-    """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
+    """Nothing lies at the root that git neither tracks nor ignores. A __pycache__ folder is not looked for: .gitignore
+    keeps it out of git, and no_cache() holds every hook to -B. Until 2026-12-13 one was a fault here, so a session
+    that ran any tool without -B (an audit, a test) turned the checkup red with nothing wrong in the repo."""
     status = git(*ASKED[1])
-    out = [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
-           if line.startswith("??") and "/" not in line[3:].rstrip("/")]
-    own = (G, GM / "workshop" / "bench", GM / "workshop" / "vaults")      # not workshop/vendor: clones are not our code
-    return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
+    return [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
+            if line.startswith("??") and "/" not in line[3:].rstrip("/")]
 
 
 HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
@@ -416,6 +442,25 @@ def hooks_selftest() -> bool:
     untracked = hook_paths(good, GM, {"CONTRACT.md"})
     return (hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
             and len(untracked) == 1 and "not in git" in untracked[0] and hook_paths(good, GM, {"README.md"}) == [])
+
+
+def argv_repo_lines(source: str) -> list:
+    """The lines where an installer's code reads `sys.argv[1]` itself (not a slice, not inside a string)."""
+    return sorted({node.lineno for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Subscript)
+                   and ast.unparse(node.value) == "sys.argv" and isinstance(node.slice, ast.Constant) and node.slice.value == 1})
+
+
+def argv_repo() -> list:
+    """Every install.py takes its repo through settings_merge.repo_arg, never `sys.argv[1]` read by hand: that one
+    took no argument for an IndexError, `--help` for a folder, and a mistyped path for a repo to write into
+    (2026-12-13: eleven installers still did; all now go through repo_arg)."""
+    return [f"{rel(path)}:{line} reads sys.argv[1]: take the repo with settings_merge.repo_arg(sys.argv[1:], __doc__)"
+            for path in TEXT if path.name == "install.py" for line in argv_repo_lines(TEXT[path])]
+
+
+def argv_repo_selftest() -> bool:
+    return (argv_repo_lines("import sys\ninstall(Path(sys.argv[1]))\nrun(['x', sys.argv[1], '--fix'])\n") == [2, 3]
+            and argv_repo_lines("import sys\nrepo_arg(sys.argv[1:], __doc__)\ns = 'p=sys.argv[1]'\nsys.argv[2]\n") == [])
 
 
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
@@ -633,14 +678,37 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
-def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None) -> list:
-    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every surface
+def dispatched(source: str) -> set:
+    """The verbs ghmGHM.py's main() answers: the keys of its `passing` and `doors` dicts and every string `word` is
+    compared to (`word == "x"`, `word in ("x", "y")`), minus the help and version flags."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) \
+                and any(isinstance(t, ast.Name) and t.id in ("passing", "doors") for t in node.targets):
+            found |= {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        elif isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "word" \
+                and isinstance(node.ops[0], (ast.Eq, ast.In)):
+            right = node.comparators[0]
+            found |= {c.value for c in ([right] if isinstance(right, ast.Constant) else getattr(right, "elts", []))
+                      if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return found - {"help", "--help", "-h", "--version", "--selftest"}
+
+
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None,
+             main: str | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every verb its
+    main() dispatches is in that docstring and has a row (2026-12-13: `ghm away` was wired but on neither), every surface
     case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
     The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
     text = read("CONTRACT.md") if text is None else text
     if not text:
         return ["CONTRACT.md is missing: the outside of ghm has no page"]
-    door = (ast.get_docstring(ast.parse(read("loadout/ghmGHM.py"))) or "") if door is None else door
+    source = read("loadout/ghmGHM.py")
+    door = (ast.get_docstring(ast.parse(source)) or "") if door is None else door
+    if main is None:
+        tree = ast.parse(source)
+        main = next((ast.get_source_segment(source, f) or "" for f in tree.body
+                     if isinstance(f, ast.FunctionDef) and f.name == "main"), "")
     verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
              for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
     folder = GM / "workshop" / "bench" / "surface"
@@ -649,7 +717,9 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
                  if line.strip() and not line.lstrip().startswith("#")]
     saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
              for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
-    out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
+    wired = dispatched(main) if main else set()
+    out = [f"ghm {v} is dispatched but not in the help" for v in sorted(wired - verbs)]
+    out += [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs | wired) if f"`ghm {v}" not in text]
     out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
     out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
     out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
@@ -657,14 +727,18 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
 
 
 def contract_selftest() -> bool:
-    """A true page passes; a command with no row, a case with no row, a case with no snapshot and a stray snapshot
-    are each a fault."""
+    """A true page passes; a command with no row, a dispatched verb missing from the help (and from the page), a case
+    with no row, a case with no snapshot and a stray snapshot are each a fault."""
     door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
-    return (contract(page, door, ["01-x"], {"01-x"}) == []
-            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}))
-            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}))
-            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set()))
-            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"})))
+    main = ('def main(argv):\n    word = argv[0]\n    if word in ("-h", "--version", "a"):\n        return 0\n'
+            '    if word == "go":\n        return 0\n    passing = {"b": "b.py"}\n    doors = {"go": go}\n')
+    unseen = " ".join(contract(page, door, ["01-x"], {"01-x"}, main.replace('"b.py"}', '"b.py", "far": "f.py"}')))
+    return (contract(page, door, ["01-x"], {"01-x"}, main) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}, main))
+            and "ghm far is dispatched but not in the help" in unseen and "ghm far has no row" in unseen
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}, main))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set(), main))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"}, main)))
 
 
 def constitution_selftest() -> bool:
@@ -678,9 +752,50 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
+def small_verdicts(root: Path | None = None) -> list:
+    """WARNINGS, not faults: a skill eval's RESULTS.md that reports TIE, WIN or LOSS on fewer than MIN_CASES (6)
+    cases. Under 6 no sign test can be under ALPHA, so such a verdict is TOO FEW, not a TIE or a WIN (benchGHM.
+    case_verdict; card 2026-11-28_ExCM5BsC). Cases are read from an `N won / M lost / K tied` count near the verdict
+    line, else `N cases` on it, else the rows of the page's first `| case |` table."""
+    out = []
+    for page in sorted((root or G / "skills").rglob("evals/RESULTS.md")):
+        lines = page.read_text(encoding="utf-8", errors="replace").splitlines()
+        table = 0
+        for n, line in enumerate(lines):
+            if re.match(r"\|\s*case\s*\|", line, re.I):
+                table = next((k for k, row in enumerate(lines[n + 2:]) if not row.startswith("|")), len(lines) - n - 2)
+                break
+        said = [n for n, line in enumerate(lines) if re.match(r"\s*(verdict|`?VERDICT:)", line, re.I)
+                and re.search(r"\b(TIE|WIN|LOSS|TOO FEW)\b", line)]
+        if not said or "TOO FEW" in lines[said[-1]]:      # the newest verdict (pages grow at the end) is the one that counts
+            continue
+        n = said[-1]
+        counts = re.search(r"(\d+) won\s*/\s*(\d+) lost\s*/\s*(\d+) tied", " ".join(lines[n:n + 2]))
+        stated = re.search(r"\((\d+) cases?\b", lines[n]) or re.search(r"\b(\d+) cases?\b", lines[n])
+        cases = sum(map(int, counts.groups())) if counts else int(stated.group(1)) if stated else table
+        if cases < 6:
+            out.append(f"{page.relative_to(root or G / 'skills').parent.parent.as_posix()} ({cases} cases)")
+    return out
+
+
+def small_verdicts_selftest() -> bool:
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    pages = {"a/a.x": "| case | with |\n|---|---|\n| one | 1 |\n| two | 0 |\n\nVerdict for every case: TIE by construction.\n",
+             "b/b.x": "Verdict (verdict.py): `VERDICT: TIE (p=0.5)`, 2 won / 0 lost / 1 tied.\n",
+             "c/c.x": "Verdict: WIN, 6 won / 0 lost / 1 tied.\n",
+             "d/d.x": "Verdict: TOO FEW (2 cases; 6 needed).\n",
+             "e/e.x": "VERDICT: with_skill vs without_skill: TIE (p=0.250)\n",
+             "f/f.x": "Verdict: TIE (2 cases).\n\n## Re-run\n\nVerdict (2026-12-13): TOO FEW (2 cases; 6 needed).\n"}
+    for rel, text in pages.items():
+        (root / rel / "evals").mkdir(parents=True)
+        (root / rel / "evals" / "RESULTS.md").write_text(text, encoding="utf-8")
+    return small_verdicts(root) == ["a/a.x (2 cases)", "b/b.x (3 cases)", "e/e.x (0 cases)"]
+
+
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, installed, native_prompt, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, contract, hooks]
+          stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
+          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, argv_repo]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
@@ -748,6 +863,9 @@ def faults(parallel: bool = True) -> list[str]:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     found = faults(parallel="--serial" not in sys.argv)
-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
+    small = small_verdicts()
+    print("".join(line + "\n" for line in found) + (f"WARN {len(small)} skill evals report TIE, WIN or LOSS on under 6 cases "
+          f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES): " + ", ".join(small) + "\n" if small else "")
+          + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)
