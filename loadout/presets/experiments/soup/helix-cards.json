@@ -1,0 +1,22 @@
+{
+  "name": "helix-cards",
+  "for": "Bred from soup-champion (2026-12-13), not benched yet: soup-champion plus fractal cards over the repo (find a card, open one level down). Guess first (`soupGHM.py predict helix-cards --record`), then bench beside soup-champion.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean",
+    "fractal.base"
+  ],
+  "env": {},
+  "settings": {
+    "effortLevel": "low"
+  },
+  "workflow": [
+    "PRESET helix-cards",
+    "1. One task per session.",
+    "2. Find before you open: one search, then read by line range.",
+    "3. Batch independent calls in one reply.",
+    "4. Claim only what a line you read or a command you ran shows.",
+    "5. Wide reading: cards first (`fractal.py find`), then line ranges. No subagents here. Library docs through context7."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

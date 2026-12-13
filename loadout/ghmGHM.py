@@ -12,6 +12,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
+    ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -254,7 +255,10 @@ def api(name: str, args: list) -> object:
         return [{"name": key, "what": ready.PROGRAMS[key][1], "there": ready.there(key),
                  "command": shlex.join(ready.command(key)) or None, "needed_by": users} for key, users in wanted.items()]
     if name == "plan":
-        parsed = argparse.ArgumentParser(prog="ghm api plan")
+        class Quiet(argparse.ArgumentParser):          # JSON only: argparse's own usage text went to stderr before it
+            def error(self, message):
+                raise SystemExit(f"ghm api plan: {message} (usage: ghm api plan REPO STACK [--with PIECE] [--without PIECE])")
+        parsed = Quiet(prog="ghm api plan", add_help=False)
         parsed.add_argument("repo", type=Path)
         parsed.add_argument("stack")
         parsed.add_argument("--with", dest="extra", action="append", default=[])
