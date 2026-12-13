@@ -32,6 +32,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm compile "<label>: a, then b"` | one sentence | the button it makes; ends `not saved: add --save to keep it` | 0 | 05-compile |
 | `ghm uninstall <ws>` (no `--yes`) | folder | each file it WOULD delete/edit; ends `WOULD DO the above. Nothing was changed` | 0 | 13-uninstall-show |
 | `ghm api <name>` | status, stacks, presets, pieces, programs, plan, usage, chains | one JSON document | 0 | not pinned (lists grow) |
+| `ghm api plan` (no repo or stack) | nothing | only `{"error": ...}` with the usage, no argparse text | 1 | 32-api-plan-bare |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
 
 ## Writes: changes files
@@ -62,6 +63,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm console` | interactive prompt |
 | `ghm spell '<a-b>=<word>' --meaning "<line>"` | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | slow; clone only |
+| `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).
 

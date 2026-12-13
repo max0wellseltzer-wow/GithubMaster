@@ -709,6 +709,38 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
     return found, printed
 
 
+def _shell_feed(rest, found, state, slashes, depth, feed, piped):
+    """bash/sh -c CODE, -s, a <() file or piped stdin: read the code the shell runs into found, in place."""
+    code, j, reads_stdin = None, 0, False
+    while j < len(rest):
+        a = rest[j]
+        if a in _SHELL_TAKES:
+            j += 2
+            continue
+        if a == "--":
+            j += 1
+            break
+        if a.startswith(("-", "+")) and len(a) > 1:
+            if not a.startswith("--") and "c" in a[1:]:
+                code = rest[j + 1] if j + 1 < len(rest) else ""
+                break
+            reads_stdin |= not a.startswith("--") and "s" in a[1:]
+            j += 1
+            continue
+        break
+    files = [] if code is not None else rest[j:]
+    if code is not None:
+        found += _run(code, slashes, depth + 1, feed)[0]
+    elif files and files[0].startswith("<(") and not reads_stdin:
+        out = state["procs"].get(files[0])
+        found += _run(out, slashes, depth + 1, None)[0] if out is not None else [[OPAQUE]]
+    elif not files or reads_stdin or files == ["-"]:
+        if feed is not None:
+            found += _run(feed, slashes, depth + 1, None)[0]
+        elif piped:                                  # curl ... | bash: code from where it cannot be read
+            found.append([OPAQUE])
+
+
 def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     """Read one simple command into found; return what it prints, for a pipe after it."""
     assigned = state["assigned"]
@@ -756,34 +788,7 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     name, rest = argv[0], argv[1:]
     feed = herestr if herestr is not None else stdin
     if name in _SHELLS:
-        code, j, reads_stdin = None, 0, False
-        while j < len(rest):
-            a = rest[j]
-            if a in _SHELL_TAKES:
-                j += 2
-                continue
-            if a == "--":
-                j += 1
-                break
-            if a.startswith(("-", "+")) and len(a) > 1:
-                if not a.startswith("--") and "c" in a[1:]:
-                    code = rest[j + 1] if j + 1 < len(rest) else ""
-                    break
-                reads_stdin |= not a.startswith("--") and "s" in a[1:]
-                j += 1
-                continue
-            break
-        files = [] if code is not None else rest[j:]
-        if code is not None:
-            found += _run(code, slashes, depth + 1, feed)[0]
-        elif files and files[0].startswith("<(") and not reads_stdin:
-            out = state["procs"].get(files[0])
-            found += _run(out, slashes, depth + 1, None)[0] if out is not None else [[OPAQUE]]
-        elif not files or reads_stdin or files == ["-"]:
-            if feed is not None:
-                found += _run(feed, slashes, depth + 1, None)[0]
-            elif piped:                                  # curl ... | bash: code from where it cannot be read
-                found.append([OPAQUE])
+        _shell_feed(rest, found, state, slashes, depth, feed, piped)
         return None
     if name == "eval":
         found += _run(" ".join(rest), slashes, depth + 1, feed)[0]

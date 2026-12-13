@@ -1666,6 +1666,24 @@
    "height": 70
   },
   {
+   "id": "kits/remember/unsaved/unsaved.push",
+   "type": "text",
+   "text": "**unsaved.push**\nAt every Stop, push all work that exists only on this machine to hidden refs/bac",
+   "x": 1200,
+   "y": 12510,
+   "width": 300,
+   "height": 70
+  },
+  {
+   "id": "kits/remember/unsaved/unsaved.push+ask",
+   "type": "text",
+   "text": "**unsaved.push+ask**\nunsaved.push, plus the send-back: when work is still only on this machine at Sto",
+   "x": 1200,
+   "y": 12600,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/shrink/ansi/ansi.strip",
    "type": "text",
    "text": "**ansi.strip**\nShell output full of color codes and progress-bar rewrites reaches the session w",
