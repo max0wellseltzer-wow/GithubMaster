@@ -124,6 +124,13 @@ ALLOWED = (
 )
 
 
+def portable_corpus(live) -> int:
+    """The corpus cases every system runs: the Windows-only drive cases are left out, so the count reads the same
+    everywhere (an older guard has no DRIVE_SHELL)."""
+    return (len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL)
+            - len(getattr(live, "DRIVE_SHELL", ())))
+
+
 def check_guard() -> tuple:
     """Is it the guard that was stamped, does its logic hold, and does the hook run?
 
@@ -160,7 +167,7 @@ def check_guard() -> tuple:
             wrong.append(("allowed " if should else "refused ") + label)
     if wrong:
         return False, "the guard is not working: " + "; ".join(wrong)
-    return True, ("stamp matches, corpus of " + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
+    return True, ("stamp matches, corpus of " + str(portable_corpus(live))
                   + " holds, and it refuses " + str(len(BATTERY)) + " live payloads")
 
 
@@ -720,7 +727,9 @@ def doctor(folder: Path) -> int:
     print("  stamp        " + ("matches" if stamp == now else
                                ("MISSING" if not stamp else "DOES NOT MATCH - the guard changed")))
     problems = live.self_check()
-    print("  corpus       " + ("holds (" + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
+    portable = (len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL)
+                - len(getattr(live, "DRIVE_SHELL", ())))   # the same count on every system, as tools/check.py prints
+    print("  corpus       " + ("holds (" + str(portable)
                                + " cases)" if not problems else
                                str(len(problems)) + " FAILING: " + "; ".join(problems[:3])))
     stray, misplaced = live.sweep(), live.audit()
