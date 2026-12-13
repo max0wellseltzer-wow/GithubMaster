@@ -47,6 +47,35 @@ fn hide_console(cmd: &mut Command) {
 }
 
 /// True when a program with this name sits in one of the PATH folders.
+/// The Settings override as program and arguments. A part in "double" or 'single' quotes keeps its spaces; an
+/// unquoted program path with spaces (C:\Program Files\...\python.exe) is found as the shortest run of words
+/// that names a file.
+fn split_override(custom: &str) -> (String, Vec<String>) {
+    let mut parts: Vec<String> = Vec::new();
+    let (mut cur, mut quote, mut open) = (String::new(), None::<char>, false);
+    for c in custom.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => cur.push(c),
+            None if c == '"' || c == '\'' => { quote = Some(c); open = true; }
+            None if c.is_whitespace() => {
+                if open || !cur.is_empty() { parts.push(std::mem::take(&mut cur)); }
+                open = false;
+            }
+            None => { cur.push(c); open = true; }
+        }
+    }
+    if open || !cur.is_empty() { parts.push(cur); }
+    if parts.is_empty() { return (String::new(), vec![]); }
+    if !custom.trim_start().starts_with(['"', '\'']) && !Path::new(&parts[0]).is_file() {
+        for n in 2..=parts.len() {
+            let joined = parts[..n].join(" ");
+            if Path::new(&joined).is_file() { return (joined, parts[n..].to_vec()); }
+        }
+    }
+    (parts[0].clone(), parts[1..].to_vec())
+}
+
 fn program_on_path(name: &str) -> bool {
     let suffixes: &[&str] = if cfg!(windows) { &["", ".exe", ".cmd", ".bat"] } else { &[""] };
     let Some(path_var) = std::env::var_os("PATH") else {
@@ -102,9 +131,7 @@ pub fn resolve_ghm_plan(config_dir: &Path) -> Result<GhmPlan, String> {
 
     let custom = settings.ghm_override.trim().to_string();
     if !custom.is_empty() {
-        let parts: Vec<String> = custom.split_whitespace().map(String::from).collect();
-        let program = parts[0].clone();
-        let prefix = parts[1..].to_vec();
+        let (program, prefix) = split_override(&custom);
         // The override is taken as typed: the program must exist, but its own flags are not probed.
         if Path::new(&program).is_file() || program_on_path(&program) {
             return Ok(GhmPlan {
@@ -199,6 +226,20 @@ pub fn run_ghm_action(config_dir: &Path, args: &[String]) -> Result<RunResult, S
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn override_keeps_spaces_in_paths() {
+        assert_eq!(super::split_override(r#""C:\Program Files\py.exe" -B "a b.py""#),
+                   ("C:\\Program Files\\py.exe".to_string(), vec!["-B".to_string(), "a b.py".to_string()]));
+        assert_eq!(super::split_override("ghm  x"), ("ghm".to_string(), vec!["x".to_string()]));
+        let dir = std::env::temp_dir().join("ghm split test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let prog = dir.join("run me");
+        std::fs::write(&prog, "x").unwrap();
+        let typed = format!("{} --flag", prog.display());
+        assert_eq!(super::split_override(&typed), (prog.display().to_string(), vec!["--flag".to_string()]));
+        assert_eq!(super::split_override("  "), (String::new(), vec![]));
+    }
+
     use super::*;
     use crate::settings::tests::scratch;
     use crate::settings::{save_app_settings, AppSettings};
