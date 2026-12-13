@@ -265,6 +265,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/cache/cache.twins` | cache.twins: finds a paragraph that appears twice in the start files, by hash. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.unused` | cache.unused: Lists start-file sections whose heading words never appear in the last N session transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | frugal, knowing, lean, max, project, recall, swarm, talk |
+| `kits/limit/deny/deny.junk` | Refuse Grep and Glob into generated folders (node_modules, .venv, dist, build ...) and Read of minified files and git objects. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.priced` | deny.priced: copies priced.py to .claude/hooks/, where a person runs it over a repo's transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/deny/deny.widesearch` | deny.widesearch: refuses a Grep or Glob that would return over 200 hits, and says how many it counted. | not benched yet: run the full bench |  |
@@ -335,6 +336,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/compact/compact.numbers` | compact.numbers: a hook that the numbers, paths and hashes a compaction summary lost. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.probe` | Measure what a session cannot recall after a summary: codes planted in real files, read early, asked after. |  | meters |
 | `kits/remember/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. |  | keepers |
+| `kits/remember/compact/compact.rulings` | After a compaction, give back the owner's own rulings (never, always, only, must, don't) from his last 30 prompts, word for word. | not benched yet: run the full bench |  |
 | `kits/remember/compact/compact.seal` | Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid. | packet.handbrief | rhythm |
 | `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 300,000 tokens, and while it sits idle. |  | rhythm |
 | `kits/remember/compact/compact.young` | compact.young: A PreCompact text names the tool outputs never referred to again as droppable. | not benched yet: run the full bench |  |

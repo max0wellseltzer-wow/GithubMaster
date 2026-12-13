@@ -411,6 +411,34 @@ if __name__ == "__main__":
 '''
 
 
+# A two-file piece: hook.py has no selftest, install.py has the only one and checks both files.
+TWO_HOOK = '''"""Made-up hook file: no selftest of its own."""
+
+
+def wire(a):
+    return a + 1 if a > 0 else 0
+'''
+TWO_INSTALL = '''"""Made-up install file: its selftest checks place() and hook.wire()."""
+import sys
+
+import hook
+
+
+def place(a):
+    return a * 2 if a > 0 else -1
+
+
+def selftest() -> int:
+    ok = place(3) == 6 and place(1) == 2 and place(0) == -1 and place(-2) == -1 and hook.wire(3) == 4 and hook.wire(1) == 2 and hook.wire(0) == 0 and hook.wire(-1) == 0
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+'''
+
+
 def selftest() -> int:
     problems = []
     tmp = Path(tempfile.mkdtemp(prefix="mutants-selftest-"))
@@ -451,6 +479,21 @@ def selftest() -> int:
             problems.append("a sample of 5 is not the same twice for one seed")
         if (piece / "install.py").read_text(encoding="utf-8") != FIXTURE:
             problems.append("the fixture file was changed")
+        # A mutant in file F is judged by every selftest of the piece: here only install.py has one, hook.py has none,
+        # so a mutant in install.py's place() and one in hook.py's wire() must both be caught by install.py's selftest.
+        two = tmp / "twofiles"
+        two.mkdir()
+        (two / "hook.py").write_text(TWO_HOOK, encoding="utf-8", newline="\n")
+        (two / "install.py").write_text(TWO_INSTALL, encoding="utf-8", newline="\n")
+        res2 = score(two, sample=0, seed=1)
+        if res2["status"] != "scored":
+            problems.append(f"two-file piece not scored: {res2['status']}")
+        else:
+            for name in ("install.py", "hook.py"):
+                ms = [m for m in res2["mutants"] if m["file"].endswith("/" + name) or m["file"] == name]
+                if not ms or not all(m["caught"] for m in ms):
+                    problems.append(f"{name} mutants not all caught by the piece's selftest: {len(ms)} planted, "
+                                    f"{sum(not m['caught'] for m in ms)} survived")
         print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
