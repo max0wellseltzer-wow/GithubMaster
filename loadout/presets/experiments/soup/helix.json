@@ -1,0 +1,26 @@
+{
+  "name": "helix",
+  "for": "Bred from soup-champion (2026-12-13), not benched yet: soup-champion plus the three condensers the bench prices well: recipes, cards, a handbrief packet. Guess first (`soupGHM.py predict helix --record`), then bench beside soup-champion.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean",
+    "memory.base",
+    "memory.recipes",
+    "fractal.base",
+    "packet.handbrief"
+  ],
+  "env": {},
+  "settings": {
+    "effortLevel": "low"
+  },
+  "workflow": [
+    "PRESET helix",
+    "1. One task per session.",
+    "2. Find before you open: one search, then read by line range.",
+    "3. Batch independent calls in one reply.",
+    "4. Claim only what a line you read or a command you ran shows.",
+    "5. Wide reading: cards first (`fractal.py find`), then line ranges. No subagents here. Library docs through context7.",
+    "6. A [memory.recipes] note is a past route: check it, then use it."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}
