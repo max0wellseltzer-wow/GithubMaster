@@ -4,7 +4,7 @@ Why: secrets.write reads what a Claude Code session is about to write, so text a
 another AI tool wrote met no guard before `git commit`. This reads the lines being committed and asks secrets.write's own
 `kind`: one list of patterns, nothing copied. Not a wall: `git commit --no-verify` skips every git hook.
 
-    python -B install.py <repo>          adds; safe to run twice; refuses before writing if the folder is no git checkout
+    python -B install.py <repo>          adds; safe to run twice; a folder that is no git checkout is told and left alone
     python -B secrets_githook.py --selftest      a real commit in a real repo: a staged token refused and never echoed, a clean
                                          commit and the removal of a token let through, a hook that is not ours left alone
 

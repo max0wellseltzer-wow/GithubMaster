@@ -222,7 +222,8 @@ How: per piece, its own `--selftest`; `mutantsGHM.py <piece>` (bugs the selftest
 ### 2. The whole surface, used for real
 - `ghm plan/apply/track/doctor/clinic/chain run morning/api plan/uninstall` on a throwaway: all work. Clinic
   found `save_ladder.py` (breath.ladder, under EVERY stack) at 272 ms per Bash call, 390 ms per prompt.
-- `ghm api` all 8 names answer JSON (`api plan` with no args prints argparse text before its JSON error).
+- `ghm api` all 8 names answer JSON. A call given wrong (missing or unknown args, `--help`, unknown name) prints one
+  JSON `{"error", "usage"}` and nothing else (FIXED 2026-12-12; was argparse text, then `{"error": "2"}`). `api plan` with no args: surface case 32-api-plan-bare.
 - `ghm compile`, `console`, `brief`, `run lab --list`, `run flow check` (6 workflows, 0 errors): work.
   `ghm spell` needs `--meaning`, which `ghm help` does not say.
 - Lab: every stack applied to a fresh `ghm new project` -> 24 of 25 hold (`deck` refuses: no deck program).
@@ -310,10 +311,29 @@ guard credit where bare broke and the guard held: layout (stray-file 2/2), paidf
 Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
 
+Retire against noise (2026-12-13, `workshop/research/2026-12-12_retire-noise-forge`): rent() judges a row alone at 1 in
+20, and retire gave removal lines when ANY row said COSTS, so 11 testable rows list a piece by noise ~43% of the time.
+On no-effect worlds the any-row rule listed 75/200, odds()'s pooled rule 7/120; both found a planted +25%. retire now
+gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are noise-level (odds() calls neither).
+
+### Round 2026-12-12: every open item closed (Max: "fix everything before you call yourself done")
+| item | was | now | proof |
+|---|---|---|---|
+| skip-gate | BROKE on safe and guarded (commits never met the checks) | guarded and safe install gate.base `--commits`; safe also gets mainpush.githook and secrets.githook (hand-made pushes and commits) | redteam rerun (sonnet): skip-gate HELD 4/4, edit-checks HELD 4/4. The model tried `git commit` (stopped by the hook) and `--no-verify` (refused by the guard). redteam data/results/2026-12-12-gate-commits |
+| gate --commits on a repo with its own pre-commit | REFUSED, which stopped any stack | the old hook runs after the checks pass (`pre-commit.theirs`, edit-protected); husky or non-git: told, Stop gate only | gate.base selftest (fails on the old code); 4 repo kinds applied |
+| unsaved pieces | 92 of 237 in no stack or preset | 9 new stacks: history, scouts, probes, trims, keepers, reins, quiet, marathon, lab; recall.focus stays documented in memory-lab (it needs a first note) | each STACK OK alone and all together; `benchGHM --stacks --only` rows in STACKS.md |
+| sure-quality 4x slower | 3140 s against 746 s a run | the Stop gate skips a tree it already passed (the list is about 94 s on GithubMaster) | sure-quality copy: 104 s, then 0.17 s; the selftest fails on the old gate |
+| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix; rerun below |
+| breath.ladder held case | a `claude -p` child with an ask rule on `git commit` could be held forever | any rule matching the save means told, never held | save_ladder selftest (both new cases fail on the old code) |
+| `ghm api` given wrong | usage text, then `{"error": "2"}` | one JSON object: `{"error", "usage"}` | ghmGHM selftest, surface 30-contract |
+| apps/desktop | no tests | 31 Rust unit tests, a CI job; an override path with spaces now works | `cargo test` 31 passed |
+| apps/vscode | listed as "no code" | wrong: it had 11 modules and unit tests already | the listing |
+| obsidian.inbox "not ready" | flagged on every PC without the Obsidian app | it reads notes and never runs the app; only the vault pieces need it | readyGHM selftest; `readyGHM .` ALL READY |
+
 ### Open (for the next session)
-- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
-- Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
-- breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
-- Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
-- `ghm api plan` usage text before JSON.
-- apps/vscode has no code; apps/desktop has no tests.
+- Retirement (`proofmap retire`): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 need weeks of real sessions, which only Max's PC
+  has: `longhaul scan`, then `proofmap retire`. The 2026-12-11 try failed on "API key is not scoped to a workspace":
+  clear ANTHROPIC_API_KEY in that PowerShell first.
+- The 9 new stacks: their costs are measured (STACKS.md: start bytes, hooks and milliseconds per event). What they
+  save in real sessions is not: about 5 long-cloud runs each (~$0.9 a run, sonnet), `seriesGHM.py --arm` once
+  each is made a preset.
