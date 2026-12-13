@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -56,8 +57,44 @@ EDITS = {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"}
 KEEP = 20                     # sessions kept in the state file; the oldest go
 
 
+ASKED: dict = {}                # git asked ahead, by (folder, args): measure() asks its questions at once, not one by one
+
+
+def ask_ahead(top, *asks: tuple) -> None:
+    """Start these git questions side by side; told() reads each answer once. Read-only questions only."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}     # as kit.git: the folder alone decides
+    for args in asks:
+        if (str(top), args) not in ASKED:
+            try:
+                ASKED[str(top), args] = subprocess.Popen(["git", *args], cwd=str(top), stdin=subprocess.DEVNULL,
+                                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                                         encoding="utf-8", errors="replace", env=env)
+            except OSError:
+                pass                    # told() asks again, as kit.git, and gets its ""
+
+
+def settle() -> None:
+    """Wait out every question asked ahead and not read: none is left running, nor answers a later state."""
+    for run in ASKED.values():
+        run.communicate()
+    ASKED.clear()
+
+
+def told(top, *args: str) -> str:
+    """What kit.git(top, *args) prints, from the question asked ahead when it was."""
+    run = ASKED.pop((str(top), args), None)
+    if run is None:
+        return kit.git(top, *args)
+    try:
+        return run.communicate(timeout=60)[0]
+    except subprocess.SubprocessError:
+        run.kill()
+        run.communicate()
+        return ""
+
+
 def git(top, *args: str) -> str:
-    return kit.git(top, *args).strip()
+    return told(top, *args).strip()
 
 
 def is_git(top: Path) -> bool:
@@ -66,7 +103,7 @@ def is_git(top: Path) -> bool:
 
 def dirty(top: Path) -> set:
     """Paths git status lists (changed, staged, untracked), relative to the checkout. -z: no C-quoting of odd names."""
-    out, parts = set(), kit.git(top, "status", "--porcelain", "-z", "-uall").split("\0")
+    out, parts = set(), told(top, "status", "--porcelain", "-z", "-uall").split("\0")
     i = 0
     while i < len(parts):
         entry = parts[i]
@@ -88,8 +125,8 @@ def numstat(text: str) -> int:
 
 def changed_lines(top: Path) -> int:
     has_head = bool(git(top, "rev-parse", "--verify", "-q", "HEAD"))
-    total = numstat(kit.git(top, "diff", "--numstat", "HEAD") if has_head else kit.git(top, "diff", "--numstat", "--cached"))
-    for rel in kit.git(top, "ls-files", "--others", "--exclude-standard").splitlines()[:300]:
+    total = numstat(told(top, "diff", "--numstat", "HEAD") if has_head else told(top, "diff", "--numstat", "--cached"))
+    for rel in told(top, "ls-files", "--others", "--exclude-standard").splitlines()[:300]:
         try:
             path = top / rel
             if path.stat().st_size < 2_000_000:
@@ -112,7 +149,7 @@ def default_ref(top: Path) -> str:
 
 def age(top: Path, *rev: str, unit: float) -> float:
     """How old the oldest commit in `rev` is, in `unit` seconds (0 with none)."""
-    stamps = [int(s) for s in kit.git(top, "log", "--format=%ct", *rev).split() if s.isdigit()]
+    stamps = [int(s) for s in told(top, "log", "--format=%ct", *rev).split() if s.isdigit()]
     return (time.time() - min(stamps)) / unit if stamps else 0.0
 
 
@@ -123,6 +160,17 @@ def level(values: tuple, rung: str) -> int:
 
 def measure(top: Path, turns: int) -> dict:
     """Each rung: {level, says}. Level 0 under the soft line, 1 past it, 2 past the hard line."""
+    try:
+        return _measure(top, turns)
+    finally:
+        settle()
+
+
+def _measure(top: Path, turns: int) -> dict:
+    ask_ahead(top, ("status", "--porcelain", "-z", "-uall"), ("rev-parse", "--verify", "-q", "HEAD"), ("diff", "--numstat", "HEAD"),
+        ("ls-files", "--others", "--exclude-standard"), ("rev-parse", "--abbrev-ref", "HEAD"), ("remote",),
+        ("rev-list", "--count", "HEAD", "--not", "--remotes"), ("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"),
+        ("rev-parse", "--verify", "-q", "origin/main"), ("rev-parse", "--verify", "-q", "origin/master"))
     out = {}
     files = dirty(top)
     if files:
@@ -133,6 +181,7 @@ def measure(top: Path, turns: int) -> dict:
     branch = git(top, "rev-parse", "--abbrev-ref", "HEAD")
     if git(top, "remote"):
         rev = ["HEAD", "--not", "--remotes"]   # on no remote at all: a merge brings in master's commits, already saved
+        ask_ahead(top, ("log", "--format=%ct", *rev))
         ahead = int(git(top, "rev-list", "--count", *rev) or 0)
         if ahead:
             hours = age(top, *rev, unit=3600)
@@ -142,6 +191,8 @@ def measure(top: Path, turns: int) -> dict:
             out["push"] = {"level": lv, "says": f"push: {ahead} commits not on the remote, oldest {hours:.0f}h -> {how}"}
     base = default_ref(top)
     if base and branch not in ("HEAD", base.split("/", 1)[-1]):
+        ask_ahead(top, ("rev-list", "--count", f"{base}..HEAD"), ("diff", "--shortstat", f"{base}...HEAD"),
+            ("log", "--format=%ct", f"{base}..HEAD"))
         ahead = int(git(top, "rev-list", "--count", f"{base}..HEAD") or 0)
         if ahead:
             short = git(top, "diff", "--shortstat", f"{base}...HEAD")
@@ -212,7 +263,9 @@ def reply(ev: dict) -> dict | None:
     if name == "PreToolUse" and not paths:
         return None                    # writes no file (most Bash calls): nothing to hold, so no git (18 runs: 128 -> 58 ms)
     top = kit.root(ev)
+    ask_ahead(top, ("rev-parse", "--is-inside-work-tree"), ("rev-parse", "--verify", "-q", "HEAD"))
     if not is_git(top):
+        settle()
         if name != "Stop":
             return None
         marks = kit.load(top, STATE)
