@@ -1,7 +1,7 @@
 """ship: the save-and-ship cycle a session does by hand, done by code. A model is asked twice at most: the commit
 message when none is given, and whether a red CI job is a flake. Everything else is git and GitHub's REST API.
 
-    python .claude/bin/ship.py all [-m MSG] [--trailer T]... FILE...   gate, save, sync, push, pr, look
+    python .claude/bin/ship.py all [-m MSG] [--trailer T]... FILE...   gate, save, sync (gate again if it merged), push, pr, look
     python .claude/bin/ship.py gate                                   the repo's gate command (ship.json "gate")
     python .claude/bin/ship.py save [-m MSG] [--trailer T]... FILE... stage the named files, commit
     python .claude/bin/ship.py sync                                   merge the base branch in when behind
@@ -193,16 +193,18 @@ def regen_merge(top: Path, theirs: str) -> None:
     say(f"merge    {theirs}: regenerated {', '.join(conflicted)}")
 
 
-def sync(top: Path) -> None:
+def sync(top: Path) -> bool:
+    """Merge the base branch in when behind. True when something was merged (so the gate must run again)."""
     guard(top)
     target = base(top)
     git(top, "fetch", "-q", "origin", target)
     behind = git(top, "rev-list", "--count", f"HEAD..origin/{target}").stdout.strip() or "0"
     if behind == "0":
         say(f"sync     up to date with {target}")
-        return
+        return False
     regen_merge(top, f"origin/{target}")
     say(f"sync     merged {behind} commit(s) of {target}")
+    return True
 
 
 def push(top: Path) -> None:
@@ -289,7 +291,8 @@ def everything(top: Path, files: list, message: str, trailers: tuple) -> tuple[s
     gate(top)
     if files:
         save(top, files, message, trailers)
-    sync(top)
+    if sync(top):
+        gate(top)        # the merge brought code the first gate never saw (seen live 2026-12-13: 86 commits)
     push(top)
     pr(top)
     return look(top)
