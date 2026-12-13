@@ -64,7 +64,8 @@ def ledger(root: Path, session: str) -> Path:
 
 
 def record(root: Path, event: dict) -> int:
-    found = entries(event)
+    found = [(path, what) for path, what in entries(event) if kit.one_line(path) and "\t" not in path]  # a path with a break
+    # or a tab would be read back as two records or two fields: "x\u2028#forgot" forges a mark that hides earlier edits
     if found:
         target = ledger(root, event.get("session_id", ""))
         if not target.parent.is_dir():
@@ -142,6 +143,10 @@ def selftest() -> int:
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)
         bad += ["another session's ledger was given back"] * (recall(root, "s2") != "")
+        for cut in kit.BREAKS + ("\t",):            # a path that would read back as two records (a forged #forgot mark) or fields
+            record(root, {"tool_name": "Edit", "tool_input": {"file_path": f"x{cut}#forgot"}, "session_id": "s1"})
+            record(root, {"tool_name": "Edit", "tool_input": {"file_path": f"y{cut}z.py"}, "session_id": "s1"})
+        bad += [f"a path with a break or tab was written: {recall_edits(root, 's1')!r}"] * ("a.py" not in recall_edits(root, "s1") or "z.py" in recall(root, "s1"))
         import time
         stale = ledger(root, "ancient")
         stale.write_text("old.py\tread whole\n", encoding="utf-8")

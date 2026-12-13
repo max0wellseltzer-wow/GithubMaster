@@ -181,6 +181,9 @@ def set_tracked(paths: list[Path]) -> None:
 
 
 def track(repo: Path) -> None:
+    if str(repo).splitlines() != [str(repo)]:   # one folder a line, read back by splitlines(): a \u2028 or \x85 in a name would
+        # be read as two folders, the first another workspace. Judged before resolve(), which an ASCII locale cannot encode.
+        raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be tracked: {str(repo)!r}")
     set_tracked(tracked() + [Path(repo).resolve()])
 
 
@@ -1038,6 +1041,12 @@ def selftest() -> int:
                 problems.append("api programs did not list git")
             repo = Path(tmp) / "ws"
             repo.mkdir()
+            for cut in ("\n", "\r", "\r\n", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+                try:                                        # one folder a line: a break would read back as two folders
+                    track(Path(tmp) / f"a{cut}b")
+                    problems.append(f"a folder with {cut!r} in its name was tracked: {tracked()!r}")
+                except SystemExit:
+                    pass
             subprocess.run(["git", "init", "-q", str(repo)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
             # lean's rtk.base refuses without rtk on PATH: a PC or CI runner without it gets stand_ins
             path_before = os.environ.get("PATH", "")

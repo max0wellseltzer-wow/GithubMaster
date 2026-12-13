@@ -427,7 +427,8 @@ def note_run(data: Path, name: str, folder: Path, said: str) -> None:
     kept = path.read_text(encoding="utf-8").splitlines()[-(RUNS_KEPT - 1):] if path.is_file() else []
     Path(data).mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    where = re.sub(r"[\t\r\n]", " ", Path(folder).as_posix())       # one line, four fields: a break in a path forges neither
+    where = re.sub("[\t\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]", " ", Path(folder).as_posix())  # one line, four fields: no break
+    # splitlines() reads (\u2028, \x85... as well as \n) nor a tab forges either
     path.write_text("".join(line + "\n" for line in [*kept, f"{stamp}\t{said}\t{name}\t{where}"]), encoding="utf-8")
 
 
@@ -734,6 +735,12 @@ def selftest() -> int:
         if ran.get(ws.as_posix(), {}).get("state") != "stopped" or ran.get(other.as_posix(), {}).get("state") != "ok":
             problems.append(f"the latest run of a button on each workspace is not kept: {ran}")
         for _ in range(RUNS_KEPT + 5):
+            note_run(data, "mine", ws, "ok")
+        for cut in ("\n", "\r", "\r\n", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\t"):  # a run on a
+            note_run(data, "cut", Path(f"/w/a{cut}b"), "ok")  # folder with a break must not read back as /w/a, another workspace
+            if any(not where.startswith("/w/a ") or where.strip() != where for where in last_runs(data).get("cut", {})):
+                problems.append(f"a run on a folder with {cut!r} in its name read back as {last_runs(data).get('cut')!r}")
+        for _ in range(RUNS_KEPT):
             note_run(data, "mine", ws, "ok")
         if len((data / "chain-runs.txt").read_text(encoding="utf-8").splitlines()) != RUNS_KEPT or last_runs(data)["mine"][ws.as_posix()]["state"] != "ok":
             problems.append("chain-runs.txt grew past RUNS_KEPT, or lost its newest line")
