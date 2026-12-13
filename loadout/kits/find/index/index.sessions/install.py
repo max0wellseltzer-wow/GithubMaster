@@ -106,6 +106,16 @@ def selftest() -> int:
     bad += [f"a line just outside the floor (161 or 24 characters, 3 words) was asked: {out.stdout.strip()!r}"] * (
         [len(d) for d in decoys[:2]] != [161, 24] or len(decoys[2].split()) != 3 or len(decoys[2]) < 25
         or "17 of 17 lines" not in out.stdout or out.returncode != 1)
+    import os
+    (repo / "t4.jsonl").write_text(json.dumps({"type": "user", "message": {"content": "key AKIAIOSFODNN7EXAMPLE kept here"}}) + "\nnot json {\n[1]\n", encoding="utf-8")
+    old = os.umask(0o022)
+    try:
+        cli("build", "t4.jsonl", "--db", "k/sessions.sqlite")
+    finally:
+        os.umask(old)
+    mode = (repo / "k" / "sessions.sqlite").stat().st_mode & 0o077 if (repo / "k" / "sessions.sqlite").is_file() else 0
+    bad += ["the index of transcript lines is readable by other users"] * (mode != 0 and os.name == "posix")
+    bad += ["a line with a key was not found (index too strict)"] * ("AKIAIOSFODNN7EXAMPLE" not in cli("find", "AKIAIOSFODNN7EXAMPLE", "--db", "k/sessions.sqlite").stdout)
     real = sorted(Path.home().glob(".claude/projects/*/*.jsonl"), key=lambda p: p.stat().st_size)
     note = "no real transcript on this machine"
     if real:

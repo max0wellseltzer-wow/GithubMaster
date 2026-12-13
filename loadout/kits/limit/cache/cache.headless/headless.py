@@ -14,6 +14,7 @@ the 29-installer answer and the 500-token floor.
 Cost every session: 0 at start, 0 hooks. One `claude --help` a call.
 Measured: not measured.
 """
+from __future__ import annotations
 
 import os
 import shutil
@@ -52,6 +53,7 @@ def selftest() -> int:
     fake_lists(True, always=True)
     bad += ["a call without -p was changed"] * (FLAG in command(["--resume", "x"], claude))
     bad += ["the flag was added twice"] * (command(["-p", FLAG], claude).count(FLAG) != 1)
+    bad += ["`claude` given as one string was not taken as the program"] * (command(["x"], "claude")[:2] != ["claude", "x"])
     print("\n".join("  " + b for b in bad))
     print("CACHE HEADLESS FAILED" if bad else "CACHE HEADLESS OK")
     return 1 if bad else 0

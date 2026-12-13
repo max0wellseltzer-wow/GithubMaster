@@ -15,6 +15,7 @@ are plain one-line text (no `|`, no `#` in q) and its cost a finite number; any 
 never guessed at, so two runs never share a key. A row of a two-phase question has `#<phase>` after its task.
 Standard library only.
 """
+from __future__ import annotations
 
 import json
 import math
@@ -249,6 +250,28 @@ def selftest() -> int:
         finally:
             os.open = real
         bad += [f"a lock another writer was deleting stopped the write ({added} rows added, {len(refusals)} refusals left)"] * (added != 1 or bool(refusals))
+    import subprocess
+    work = Path(tempfile.mkdtemp())
+    stale = work / "old.md"
+    stale.with_suffix(".lock").write_text("", encoding="utf-8")
+    os.utime(stale.with_suffix(".lock"), (time.time() - 3600, time.time() - 3600))
+    began = time.time()
+    got = write(stale, [["2026-01-01", "run", "t", "m", "a", "RIGHT", "", "", ""]])
+    bad += [f"a lock left by a dead writer an hour ago was not cleared ({got} rows, {time.time() - began:.0f}s)"] * (got != 1 or time.time() - began > 10)
+    me = [sys.executable, "-B", str(Path(__file__).resolve())]
+    cli = lambda *w: subprocess.run([*me, *w, "--file", str(work / "cli.md")], capture_output=True, text=True, timeout=60)  # noqa: E731
+    shown = cli("show")
+    bad += [f"show with no file: {shown.returncode} {shown.stdout!r}"] * (shown.returncode != 0 or shown.stdout.strip() != "no ledger yet")
+    short = cli("add", "--verdict", "RIGHT")
+    bad += [f"add with no task, model, arm: exit {short.returncode}"] * (short.returncode != 2 or "--task, --model and --arm are required" not in short.stderr)
+    nofile = cli("from-usage")
+    bad += [f"from-usage with no file: exit {nofile.returncode}"] * (nofile.returncode != 2 or "needs the usage file" not in nofile.stderr)
+    nowhere = cli("from-usage", str(work / "nope.txt"))
+    bad += [f"from-usage with a file that is not there: exit {nowhere.returncode}"] * (nowhere.returncode != 2)
+    added = cli("add", "--task", "t", "--model", "m", "--arm", "a", "--verdict", "RIGHT", "--usd", "0.5")
+    bad += [f"add: {added.returncode} {added.stdout!r}"] * (added.returncode != 0 or added.stdout.strip() != "ledger: 1 row added")
+    seen = cli("show")
+    bad += [f"show after an add: {seen.stdout[-80:]!r}"] * (seen.returncode != 0 or "t|m|a" not in seen.stdout.replace(" ", ""))
     for item in bad:
         print("  " + item)
     print("LEDGER FAILED" if bad else f"LEDGER OK (5 runs kept, {len(malformed)} malformed skipped, second read added 0)")

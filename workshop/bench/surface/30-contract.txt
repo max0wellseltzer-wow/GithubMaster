@@ -61,7 +61,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm serve [--lan]` | stays running (dashboard server) |
 | `ghm setup`, `ghm shell-integration install\|remove`, `ghm uninstall --self` | change the PC itself |
 | `ghm console` | interactive prompt |
-| `ghm spell` | writes the word-math dictionary |
+| `ghm spell '<a-b>=<word>' --meaning "<line>"` | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | slow; clone only |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).

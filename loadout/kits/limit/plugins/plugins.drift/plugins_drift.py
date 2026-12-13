@@ -17,6 +17,7 @@ in all of them, and `build` refuses until it is gone.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -104,7 +105,17 @@ def selftest() -> int:
         named = re.search(r"AUTOLOADED = \(([^)]*)\)", builder.read_text(encoding="utf-8"))
         bad += ["ROOTED is not pluginGHM.py's AUTOLOADED"] * (not named or tuple(re.findall(r'"([^"]+)"', named.group(1)))
                                                                != ROOTED)
+    bad += ["a notebook edit was not seen"] * ("p1, p2" not in str(reply({"cwd": str(top), "session_id": "nb", "tool_input": {
+        "notebook_path": str(top / "loadout/plugins/run.sh")}})))
     bad += ["a file outside the repo spoke"] * (reply({"cwd": str(top), "tool_input": {"file_path": "/x/y"}}) is not None)
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "plugins_drift.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "plugins_drift.py").is_file())
     return kit.report("PLUGINS.DRIFT", bad)
 
 

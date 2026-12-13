@@ -1,0 +1,537 @@
+"""flow - flow blocks: small steps of Claude's own work, stacked into flows the way stacks list pieces.
+
+    python flow.py list                          every block and flow, one line each
+    python flow.py show NAME                     one block or flow, whole
+    python flow.py check [FLOW]                  blocks there, loops bounded, decide exits real, no use cycles; exit 1 names each fault
+    python flow.py compose NAME a b ... [--loop "x y gate" --max 5 --until gate:pass] [--then "p q"] [--goal TEXT]
+    python flow.py run FLOW [--goal TEXT] [--dry] start a run (or with --dry only show the plan); print the first block
+    python flow.py next | status | log           the current block / where the run is / what was done
+    python flow.py done [--exit E] [--note TEXT] record the current block and move on
+    python flow.py drive FLOW --model haiku [--max-usd N] [--goal TEXT]   run each block headless with claude -p
+    python flow.py --selftest
+
+Blocks: blocks/<name>.md beside this file, then <repo>/.claude/flow/blocks/ (the owner's; same name wins).
+Flows: flows/<name>.flow, then <repo>/.claude/flow/flows/. Runs: <repo>/.flow/<run-id>/state.json and log.jsonl;
+.flow/ holds a .gitignore that ignores it. <repo> is the folder you run from. The file formats are in the
+flow-blocks skill (flow-blocks.base/SKILL.md). Standard library only, Python 3.9+.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KINDS = {"think", "do", "check", "decide", "play", "carry"}
+FIELDS = {"name", "kind", "does", "in", "out", "exits", "cost"}
+NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+ME = f"python {HERE.as_posix()}/flow.py"
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def found(repo: Path, what: str) -> dict:
+    """name -> path for every block (what='blocks') or flow ('flows'); the owner's folder is read last and wins."""
+    ext, hits = (".md" if what == "blocks" else ".flow"), {}
+    for folder in (HERE / what, Path(repo) / ".claude" / "flow" / what):
+        for path in sorted(folder.glob("*" + ext)):
+            hits[path.stem] = path
+    return hits
+
+
+def block(repo: Path, name: str) -> dict | None:
+    path = found(repo, "blocks").get(name)
+    if not path:
+        return None
+    text = read(path)
+    head = re.match(r"---\n(.*?)\n---\n?", text, re.S)
+    fields = {}
+    for line in head.group(1).splitlines() if head else []:
+        key, sep, value = line.partition(":")
+        if sep:
+            fields[key.strip()] = value.strip()
+    for key in ("in", "out", "exits"):
+        fields[key] = [x.strip() for x in fields.get(key, "").split(",") if x.strip()]
+    fields.update(body=text[head.end():].strip() if head else text.strip(), path=path, file=path.stem)
+    return fields
+
+
+def block_faults(b: dict) -> list[str]:
+    bad, name = [], b["file"]
+    bad += [f"block {name}: name: says {b.get('name')!r}"] * (b.get("name") != name)
+    bad += [f"block {name}: kind must be one of {', '.join(sorted(KINDS))}"] * (b.get("kind") not in KINDS)
+    bad += [f"block {name}: no does: line"] * (not b.get("does"))
+    bad += [f"block {name}: a decide block needs exits: (e.g. pass, fail, drop)"] * (b.get("kind") == "decide" and not b["exits"])
+    bad += [f"block {name}: only a decide block has exits:"] * (b.get("kind") != "decide" and bool(b["exits"]))
+    extra = set(b) - FIELDS - {"body", "path", "file"}
+    bad += [f"block {name}: unknown header lines {sorted(extra)}"] * bool(extra)
+    return bad
+
+
+def parse(repo: Path, name: str, seen: tuple = ()) -> tuple[dict, list, list]:
+    """(header, steps, faults). A step is ("block", name, args, where) or ("loop", {max, until, body, where})."""
+    path = found(repo, "flows").get(name)
+    if name in seen:
+        return {}, [], ["use cycle: " + " -> ".join(seen + (name,))]
+    if not path:
+        return {}, [], [f"no flow named {name}"]
+    head, bad, root = {}, [], []
+    stack = [(-1, root)]
+    for number, raw in enumerate(read(path).splitlines(), 1):
+        text, where = raw.strip(), f"{path.name}:{number}"
+        if not text or text.startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        pair = re.match(r"^(goal|budget):\s*(.*)$", text)
+        if pair and indent == 0:
+            head[pair.group(1)] = pair.group(2)
+            continue
+        while indent <= stack[-1][0]:
+            stack.pop()
+        steps = stack[-1][1]
+        try:
+            words = shlex.split(text)
+        except ValueError as why:
+            bad.append(f"{where}: {why}")
+            continue
+        if words[0] == "use":
+            if len(words) != 2:
+                bad.append(f"{where}: use takes one flow name")
+                continue
+            _, more, why = parse(repo, words[1], seen + (name,))
+            bad += [f"{where}: {w}" for w in why]
+            steps.extend(more)
+        elif words[0] == "loop":
+            opts = dict(w.split("=", 1) for w in words[1:] if "=" in w)
+            loop = {"max": opts.get("max", ""), "until": opts.get("until", ""), "body": [], "where": where}
+            steps.append(("loop", loop))
+            stack.append((indent, loop["body"]))
+        else:
+            args = dict(w.split("=", 1) for w in words[1:] if "=" in w)
+            bad += [f"{where}: argument {w!r} is not key=value" for w in words[1:] if "=" not in w]
+            steps.append(("block", words[0], args, where))
+    return head, root, bad
+
+
+def names_in(steps: list) -> set:
+    return {s[1] for s in steps if s[0] == "block"} | {n for s in steps if s[0] == "loop" for n in names_in(s[1]["body"])}
+
+
+def budget(head: dict) -> dict:
+    return dict(w.split("=", 1) for w in head.get("budget", "").split() if "=" in w)
+
+
+def faults(repo: Path, name: str) -> list[str]:
+    head, steps, bad = parse(repo, name)
+    bad += [f"{name}: no steps"] * (not steps and not bad)
+    for key, value in budget(head).items():
+        if key not in ("steps", "usd") or not re.match(r"^\d+(\.\d+)?$", value):
+            bad.append(f"{name}: budget takes steps=N and usd=X, not {key}={value}")
+
+    def walk(steps: list) -> None:
+        for step in steps:
+            if step[0] == "block":
+                b = block(repo, step[1])
+                bad.extend(block_faults(b) if b else [f"{step[3]}: no block named {step[1]}"])
+                continue
+            loop, where = step[1], step[1]["where"]
+            if not loop["max"].isdigit() or int(loop["max"]) < 1:
+                bad.append(f"{where}: loop without max=N")
+            gate, _, exits = loop["until"].partition(":")
+            if not gate or not exits:
+                bad.append(f"{where}: loop without until=<block>:<exit>")
+            elif gate not in names_in(loop["body"]):
+                bad.append(f"{where}: until block {gate} is not inside the loop, so it can never end early")
+            elif block(repo, gate):
+                b = block(repo, gate)
+                if b.get("kind") != "decide":
+                    bad.append(f"{where}: until block {gate} is not a decide block")
+                bad.extend(f"{where}: {gate} has no exit {e} (it has: {', '.join(b['exits'])})"
+                           for e in exits.split("|") if b.get("kind") == "decide" and b["exits"] and e not in b["exits"])
+            bad.extend([f"{where}: a loop with no body"] * (not loop["body"]))
+            walk(loop["body"])
+    walk(steps)
+    return list(dict.fromkeys(bad))
+
+
+def flatten(steps: list, prog: list | None = None) -> list:
+    prog = [] if prog is None else prog
+    for step in steps:
+        if step[0] == "block":
+            prog.append({"op": "block", "name": step[1], "args": step[2]})
+            continue
+        start = len(prog)
+        prog.append({"op": "loop", "max": int(step[1]["max"]), "until": step[1]["until"]})
+        flatten(step[1]["body"], prog)
+        prog[start]["end"] = len(prog)
+        prog.append({"op": "end", "start": start})
+    return prog
+
+
+def price(repo: Path, steps: list) -> int:
+    turns = 0
+    for step in steps:
+        if step[0] == "block":
+            cost = (block(repo, step[1]) or {}).get("cost", "1")
+            turns += int(cost) if str(cost).isdigit() else 1
+        else:
+            turns += int(step[1]["max"]) * price(repo, step[1]["body"])
+    return turns
+
+
+# ---- runs -------------------------------------------------------------------------------------------------
+
+def runs(repo: Path) -> Path:
+    folder = Path(repo) / ".flow"
+    folder.mkdir(exist_ok=True)
+    (folder / ".gitignore").write_text("*\n", encoding="utf-8")
+    return folder
+
+
+def load(repo: Path) -> dict:
+    current = Path(repo) / ".flow" / "current"
+    if not current.is_file():
+        raise SystemExit("no run here: start one with `flow.py run FLOW`")
+    return json.loads(read(Path(repo) / ".flow" / read(current).strip() / "state.json"))
+
+
+def save(repo: Path, state: dict) -> None:
+    (Path(repo) / ".flow" / state["id"] / "state.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
+
+
+def log_add(repo: Path, state: dict, line: dict) -> None:
+    with open(Path(repo) / ".flow" / state["id"] / "log.jsonl", "a", encoding="utf-8") as out:
+        out.write(json.dumps(dict(line, time=time.strftime("%Y-%m-%dT%H:%M:%S")), ensure_ascii=False) + "\n")
+
+
+def history(repo: Path, state: dict) -> list[dict]:
+    path = Path(repo) / ".flow" / state["id"] / "log.jsonl"
+    return [json.loads(x) for x in read(path).splitlines() if x.strip()] if path.is_file() else []
+
+
+def round_of(state: dict) -> tuple[int, int]:
+    inner = [int(k) for k in state["rounds"]]
+    return (state["rounds"][str(max(inner))], state["prog"][max(inner)]["max"]) if inner else (0, 0)
+
+
+def settle(repo: Path, state: dict) -> None:
+    """Move pc past loop heads and ends: enter a loop, go round again, or leave it at max."""
+    prog = state["prog"]
+    while state["pc"] < len(prog) and prog[state["pc"]]["op"] != "block":
+        op = prog[state["pc"]]
+        if op["op"] == "loop":
+            state["rounds"][str(state["pc"])] = 1
+            state["pc"] += 1
+            continue
+        key, head = str(op["start"]), prog[op["start"]]
+        if state["rounds"][key] < head["max"]:
+            state["rounds"][key] += 1
+            state["pc"] = op["start"] + 1
+        else:
+            del state["rounds"][key]
+            state["pc"] += 1
+            log_add(repo, state, {"block": "loop", "exit": "max", "note": f"max={head['max']} reached without {head['until']}"})
+    if state["pc"] >= len(prog) and state["status"] == "running":
+        state["status"] = "done"
+
+
+def start(repo: Path, name: str, goal: str, dry: bool = False) -> dict:
+    bad = faults(repo, name)
+    if bad:
+        raise SystemExit("REFUSED: the flow does not pass check:\n" + "\n".join(bad))
+    head, steps, _ = parse(repo, name)
+    stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + name
+    state = {"id": stamp, "flow": name, "goal": goal or head.get("goal", ""), "budget": budget(head),
+             "prog": flatten(steps), "pc": 0, "rounds": {}, "steps": 0, "usd": 0.0, "status": "running", "session": ""}
+    if dry:
+        state["id"] = "(dry run: nothing written)"
+        state["pc"] = next(i for i, op in enumerate(state["prog"]) if op["op"] == "block")
+        state["rounds"] = {str(i): 1 for i, op in enumerate(state["prog"][:state["pc"]]) if op["op"] == "loop"}
+        return state
+    folder, n = runs(repo), 1
+    while (folder / state["id"]).exists():
+        n += 1
+        state["id"] = f"{stamp}-{n}"
+    (folder / state["id"]).mkdir()
+    (folder / "current").write_text(state["id"], encoding="utf-8")
+    settle(repo, state)
+    save(repo, state)
+    return state
+
+
+def instructions(repo: Path, state: dict) -> str:
+    if state["status"] != "running":
+        return f"run {state['id']}: {state['status']}. `flow.py log` shows what was done."
+    op = state["prog"][state["pc"]]
+    b = block(repo, op["name"])
+    now, most = round_of(state)
+    last = (history(repo, state) or [{}])[-1] if not state["id"].startswith("(") else {}
+    values = {"goal": state["goal"] or "(no goal given)", "round": str(now or 1),
+              "last": f"{last.get('block')} -> {last.get('exit')}: {last.get('note', '')}" if last else "(nothing yet)",
+              "dir": f".flow/{state['id']}", **op["args"]}
+    body = b["body"].replace("{{GHM}}", HERE.parents[3].as_posix())
+    for key, value in values.items():
+        body = body.replace("{" + key + "}", value)
+    top = f"== step {state['steps'] + 1}: {op['name']} ({b['kind']})" + (f"  round {now}/{most}" if most else "")
+    top += "".join(f"  {k}={v}" for k, v in op["args"].items())
+    end = f"--exit <{'|'.join(b['exits'])}> " if b["exits"] else ""
+    return f"{top}\n{body}\n-- when finished: {ME} done {end}--note \"<one line: what happened>\""
+
+
+def record(repo: Path, state: dict, exit: str, note: str, usd: float = 0.0) -> None:
+    """Log the current block, then move on: leave a loop on its until exit, go round, or end the run."""
+    if state["status"] != "running":
+        raise SystemExit(f"REFUSED: run {state['id']} is {state['status']}")
+    pc, prog = state["pc"], state["prog"]
+    b = block(repo, prog[pc]["name"])
+    if b["exits"] and exit not in b["exits"]:
+        raise SystemExit(f"REFUSED: {b['file']} is a decide block: --exit one of {', '.join(b['exits'])}")
+    exit = exit or "done"
+    folder = Path(repo) / ".flow" / state["id"]
+    outs = [o.replace("{round}", str(round_of(state)[0] or 1)) for o in b["out"]]
+    missing = [o for o in outs if not (folder / o).exists()]
+    if missing:
+        print(f"note: {b['file']} should leave {', '.join(missing)} in {folder.as_posix()}; logged as missing")
+    log_add(repo, state, {"block": b["file"], "exit": exit, "round": round_of(state)[0], "outputs": outs,
+                          "missing": missing, "note": note, "usd": round(usd, 4)})
+    state["steps"], state["usd"] = state["steps"] + 1, state["usd"] + usd
+    loops = sorted((i for i, op in enumerate(prog) if op["op"] == "loop" and i < pc < op["end"]), reverse=True)
+    state["pc"] = pc + 1
+    for i in loops:
+        gate, _, exits = prog[i]["until"].partition(":")
+        if gate == b["file"]:
+            if exit in exits.split("|"):
+                state["pc"] = prog[i]["end"] + 1
+                state["rounds"] = {k: v for k, v in state["rounds"].items() if not i <= int(k) < prog[i]["end"]}
+            break
+    settle(repo, state)
+    cap = state["budget"]
+    if state["status"] == "running" and "steps" in cap and state["steps"] >= float(cap["steps"]):
+        state["status"] = f"stopped: budget steps={cap['steps']} used"
+    if state["status"] == "running" and "usd" in cap and state["usd"] >= float(cap["usd"]):
+        state["status"] = f"stopped: budget usd={cap['usd']} used"
+    save(repo, state)
+
+
+def drive(repo: Path, name: str, goal: str, model: str, max_usd: float) -> int:
+    """Each block in its own `claude -p` turn on one session; a decide block ends its reply with EXIT: <name>."""
+    state = start(repo, name, goal)
+    cap = max_usd or float(state["budget"].get("usd", 0))
+    if not cap:
+        raise SystemExit("REFUSED: drive needs a $ cap: --max-usd N or budget: usd=N in the flow")
+    print(f"drive {state['id']}: model {model}, cap ${cap}")
+    while state["status"] == "running":
+        b = block(repo, state["prog"][state["pc"]]["name"])
+        prompt = instructions(repo, state).rsplit("\n-- when finished", 1)[0]
+        prompt += f"\n\nYou run unattended in {Path(repo).resolve().as_posix()}. Do this step now, then stop."
+        if b["exits"]:
+            prompt += f"\nEnd your reply with one last line: EXIT: <one of {', '.join(b['exits'])}>"
+        command = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--permission-mode", "acceptEdits",
+                   "--max-budget-usd", f"{max(cap - state['usd'], 0.01):.2f}"]
+        command += ["--resume", state["session"]] if state["session"] else []
+        done = subprocess.run(command, cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", stdin=subprocess.DEVNULL, timeout=1800)
+        try:
+            reply = json.loads(done.stdout)
+        except ValueError:
+            state["status"] = "stopped: claude -p gave no JSON: " + (done.stdout + done.stderr).strip()[-200:]
+            break
+        state["session"] = reply.get("session_id") or state["session"]
+        text = str(reply.get("result", "")).strip()
+        exits = re.findall(r"^\W*EXIT:\s*([\w-]+)", text, re.M)
+        exit = exits[-1] if exits else ""
+        if b["exits"] and exit not in b["exits"]:
+            state["status"] = f"stopped: {b['file']} gave no EXIT line naming one of {', '.join(b['exits'])}"
+            break
+        said = [x.strip() for x in text.splitlines() if x.strip() and not re.match(r"^\W*EXIT:", x.strip())]
+        note = (said or [""])[-1][:200]
+        record(repo, state, exit, note, float(reply.get("total_cost_usd") or 0))
+        print(f"  {b['file']} -> {exit or 'done'}  ${state['usd']:.4f}  {note[:80]}")
+        if state["status"] == "running" and state["usd"] >= cap:
+            state["status"] = f"stopped: ${cap} cap reached"
+    save(repo, state)
+    print(f"drive {state['id']}: {state['status']}, ${state['usd']:.4f}, {state['steps']} steps")
+    return 0 if state["status"] == "done" else 1
+
+
+# ---- commands -----------------------------------------------------------------------------------------------
+
+def opt(argv: list, flag: str, default: str = "") -> str:
+    return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else default
+
+
+def compose(repo: Path, name: str, before: list, loop: str, most: str, until: str, then: str, goal: str) -> Path:
+    if not NAME.match(name):
+        raise SystemExit(f"REFUSED: {name!r} is not a kebab-case name")
+    path = Path(repo) / ".claude" / "flow" / "flows" / f"{name}.flow"
+    if path.exists():
+        raise SystemExit(f"REFUSED: {path.as_posix()} is there already; change it by hand or remove it first")
+    lines = [f"# {name}: made by flow.py compose"] + [f"goal: {goal}"] * bool(goal)
+    lines += [("use " + w[4:]) if w.startswith("use:") else w for w in before]
+    if loop:
+        lines += [f"loop max={most} until={until}"] + [f"  {w}" for w in loop.split()]
+    lines += then.split()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def main(argv: list, repo: Path | None = None) -> int:
+    repo = Path(repo or Path.cwd())
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    command, rest = argv[0], argv[1:]
+    if command == "--selftest":
+        return selftest()
+    if command == "list":
+        for name, path in found(repo, "blocks").items():
+            b, mine = block(repo, name), "lib" if HERE in path.parents else "own"
+            print(f"block {mine} {name:<16} {b.get('kind', '?'):<6} {b.get('cost', '?'):>2}t  {b.get('does', '')[:80]}")
+        for name, path in found(repo, "flows").items():
+            mine = "lib" if HERE in path.parents else "own"
+            print(f"flow  {mine} {name:<16} {parse(repo, name)[0].get('goal', '')[:90]}")
+        return 0
+    if command == "show" and rest:
+        path = found(repo, "blocks").get(rest[0]) or found(repo, "flows").get(rest[0])
+        print(f"# {path.as_posix()}\n{read(path)}" if path else f"no block or flow named {rest[0]}")
+        return 0 if path else 1
+    if command == "check":
+        names = rest[:1] or list(found(repo, "flows"))
+        bad = [f for n in names for f in faults(repo, n)]
+        bad += [f for n in ([] if rest else found(repo, "blocks")) for f in block_faults(block(repo, n))]
+        bad = list(dict.fromkeys(bad))
+        print("\n".join(bad) or f"check: ok ({', '.join(names)})")
+        return 1 if bad else 0
+    if command == "compose" and rest:
+        words = [w for i, w in enumerate(rest[1:]) if not w.startswith("--") and not rest[i].startswith("--")]
+        path = compose(repo, rest[0], words, opt(rest, "--loop"), opt(rest, "--max", "5"),
+                       opt(rest, "--until"), opt(rest, "--then"), opt(rest, "--goal"))
+        bad = faults(repo, rest[0])
+        print(f"wrote {path.as_posix()}" + ("\n" + "\n".join(bad) if bad else "; check: ok"))
+        return 1 if bad else 0
+    if command == "run" and rest:
+        state = start(repo, rest[0], opt(rest, "--goal"), "--dry" in rest)
+        if "--dry" in rest:
+            head, steps, _ = parse(repo, rest[0])
+
+            def plan(steps: list, pad: str) -> None:
+                for s in steps:
+                    if s[0] == "block":
+                        b = block(repo, s[1])
+                        print(f"{pad}{s[1]} ({b['kind']}, {b.get('cost', '1')}t)" + "".join(f" {k}={v}" for k, v in s[2].items()))
+                    else:
+                        print(f"{pad}loop max={s[1]['max']} until {s[1]['until']}")
+                        plan(s[1]["body"], pad + "  ")
+            print(f"plan: {rest[0]}  goal: {state['goal'] or '(none)'}  budget: {head.get('budget', '(none)')}")
+            plan(steps, "  ")
+            print(f"price: at most {price(repo, steps)} turns (every loop to its max)\n")
+        else:
+            print(f"run {state['id']} started in {(repo / '.flow' / state['id']).as_posix()}\n")
+        print(instructions(repo, state))
+        return 0
+    if command == "next":
+        print(instructions(repo, load(repo)))
+        return 0
+    if command == "done":
+        state = load(repo)
+        record(repo, state, opt(rest, "--exit"), opt(rest, "--note"))
+        print(instructions(repo, state))
+        return 0
+    if command == "status":
+        s = load(repo)
+        now, most = round_of(s)
+        where = s["prog"][s["pc"]]["name"] if s["status"] == "running" else "-"
+        print(f"run {s['id']}  flow {s['flow']}  {s['status']}  at {where}" + (f" round {now}/{most}" if most else "")
+              + f"  steps {s['steps']}{'/' + s['budget']['steps'] if 'steps' in s['budget'] else ''}  ${s['usd']:.4f}")
+        return 0
+    if command == "log":
+        for line in history(repo, load(repo)):
+            print(f"{line['time']}  {line['block']:<12} {line['exit']:<6} r{line.get('round', 0)}  {line.get('note', '')}"
+                  + (f"  MISSING {', '.join(line['missing'])}" if line.get("missing") else ""))
+        return 0
+    if command == "drive" and rest:
+        return drive(repo, rest[0], opt(rest, "--goal"), opt(rest, "--model", "haiku"), float(opt(rest, "--max-usd", "0")))
+    print(__doc__)
+    return 2
+
+
+def selftest() -> int:
+    bad, repo = [], Path(tempfile.mkdtemp(prefix="flow test "))
+
+    def call(*argv: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                code = main(list(argv), repo)
+            except SystemExit as stop:
+                print(stop)
+                code = 1
+        return code, out.getvalue()
+
+    own = repo / ".claude" / "flow"
+    (own / "blocks").mkdir(parents=True)
+    (own / "flows").mkdir(parents=True)
+    code, out = call("compose", "t", "inspire", "--loop", "work save-gate", "--max", "3", "--until", "save-gate:pass")
+    bad += [f"compose: {out}"] * (code != 0)
+    bad += ["check of the composed flow failed"] * (call("check", "t")[0] != 0)
+    (own / "blocks" / "judge.md").write_text("---\nname: judge\nkind: decide\ndoes: x\n---\nbody\n", encoding="utf-8")
+    cases = {"missing": ("inspire\nno-such-block\n", "no block named no-such-block"),
+             "nomax": ("loop until=save-gate:pass\r\n  work\r\n  save-gate\r\n", "loop without max"),
+             "cyc-a": ("use cyc-b\n", "use cycle"), "cyc-b": ("use cyc-a\n", "use cycle"),
+             "noexits": ("loop max=2 until=judge:pass\n  work\n  judge\n", "needs exits"),
+             "outside": ("save-gate\nloop max=2 until=save-gate:pass\n  work\n", "not inside the loop")}
+    for name, (text, _) in cases.items():
+        (own / "flows" / f"{name}.flow").write_text(text, encoding="utf-8")
+    for name, (_, reason) in cases.items():
+        code, out = call("check", name)
+        bad += [f"check {name}: wanted exit 1 naming {reason!r}, got {code}: {out.strip()}"] * (code != 1 or reason not in out)
+    bad += [f"library flow {n}: {f}" for n in found(HERE, "flows") for f in faults(repo, n)]
+    code, out = call("run", "t", "--goal", "x", "--dry")
+    bad += [f"dry run: {out}"] * (code != 0 or "step 1: inspire" not in out or (repo / ".flow").exists())
+    call("run", "t", "--goal", "x")
+    bad += ["run: .flow/.gitignore not written"] * (not (repo / ".flow" / ".gitignore").is_file())
+    call("done", "--note", "one move")
+    call("done")
+    bad += ["a decide block took no --exit"] * (call("done")[0] == 0 or call("done", "--exit", "maybe")[0] == 0)
+    call("done", "--exit", "fail")
+    for _ in range(2):
+        call("done")
+        call("done", "--exit", "fail")
+    state = load(repo)
+    lines = history(repo, state)
+    bad += [f"loop to max: status {state['status']}, {len(lines)} log lines (want done, 8)"] * (
+        state["status"] != "done" or len(lines) != 8 or lines[-1]["exit"] != "max")
+    bad += ["log lines lack block/exit/time/note"] * any({"block", "exit", "time", "note"} - set(x) for x in lines)
+    call("run", "t", "--goal", "x")
+    call("done")
+    call("done")
+    code, out = call("done", "--exit", "pass")
+    state = load(repo)
+    bad += [f"early pass: status {state['status']}, {len(history(repo, state))} lines (want done, 3)"] * (
+        state["status"] != "done" or len(history(repo, state)) != 3)
+    (own / "blocks" / "inspire.md").write_text("---\nname: inspire\nkind: think\ndoes: mine\n---\nOWN {goal}\n", encoding="utf-8")
+    call("run", "t", "--goal", "shadow")
+    bad += ["the owner's block does not shadow the library's"] * ("OWN shadow" not in call("next")[1])
+    index = read(HERE / "flow-blocks.base" / "SKILL.md")
+    bad += [f"block {n} is not in the flow-blocks SKILL.md index" for n in found(HERE, "blocks") if f"`{n}`" not in index]
+    shutil.rmtree(repo, ignore_errors=True)
+    print("\n".join(bad) or f"FLOW OK ({len(found(HERE, 'blocks'))} blocks, {len(found(HERE, 'flows'))} flows)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    sys.exit(main(sys.argv[1:]))

@@ -65,6 +65,21 @@ def selftest() -> int:
     bad += ["explicit revert missed"] * ('revert: Revert "add g"' not in text)
     bad += ["exact inverse missed"] * ("try b -> drop it again" not in text)
     bad += ["plain commit listed"] * ("add a ->" in text)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_reverts.py', 'hookkit.py', 'watch_churn.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in [] if "watch_reverts.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not [] and bool(wired))
     return kit.report("WATCH REVERTS", bad)
 
 

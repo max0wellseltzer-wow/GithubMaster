@@ -19,6 +19,7 @@ one makes the first one cheaper. Cost every session: nothing until a known error
 State: the pending failure per session in the system temp folder; the atlas in the repo (commit it to share it).
 Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

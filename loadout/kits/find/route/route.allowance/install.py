@@ -26,6 +26,7 @@ score no lower than without this piece, not by one item, and the session must no
 helper already read for it more often than without. If a 12-line reply costs either, raise --lines.
 Not measured on the bench: neither the saving nor the floor.
 """
+from __future__ import annotations
 
 import argparse
 import json
@@ -110,6 +111,8 @@ def selftest() -> int:
         bad.append("a number under 1 was not refused")
     except SystemExit:
         pass
+    ignored = (repo / ".gitignore").read_text(encoding="utf-8") if (repo / ".gitignore").is_file() else ""
+    bad += ["the helpers log folder is not in .gitignore exactly once"] * (ignored.count(".claude/state/") != 1)
     shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)

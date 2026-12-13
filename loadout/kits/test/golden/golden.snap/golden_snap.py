@@ -79,6 +79,47 @@ def selftest() -> int:
     store(top, "other", f"{py} \"print(open('x.txt').read())\"")
     bad += ["update did not accept"] * bool(check(top))
     bad += ["bad name accepted"] * (not _refused(top))
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+
+    def cli(*words):
+        return subprocess.run([*me, *words], cwd=top, capture_output=True, text=True, timeout=60)
+    (top / "y.txt").write_text("1\n", encoding="utf-8")
+    cmd = f"{py} \"print(open('y.txt').read().strip())\""
+    added = cli("add", "viacli", "--", cmd)
+    bad += [f"add: {added.returncode} {added.stdout!r}"] * (added.returncode != 0 or added.stdout.strip() != "stored tests/golden/viacli.txt")
+    bad += ["add made no snapshot of the output"] * (not (top / "tests/golden/viacli.txt").is_file() or
+                                                     (top / "tests/golden/viacli.txt").read_text(encoding="utf-8") != HEAD + cmd + "\n1\n")
+    quiet = cli("check")
+    bad += [f"check on an unchanged snapshot: {quiet.returncode} {quiet.stdout!r}"] * (quiet.returncode != 0 or quiet.stdout.strip() != "")
+    (top / "y.txt").write_text("2\n", encoding="utf-8")
+    loud = cli("check")
+    bad += [f"check on a changed snapshot: {loud.returncode} {loud.stdout!r}"] * (loud.returncode != 1 or "viacli.txt changed" not in loud.stdout)
+    kept = cli("update", "viacli")
+    bad += [f"update: {kept.returncode} {kept.stdout!r}"] * (kept.returncode != 0 or kept.stdout.strip() != "updated tests/golden/viacli.txt")
+    bad += ["update did not keep the new output"] * (not (top / "tests/golden/viacli.txt").read_text(encoding="utf-8").endswith("\n2\n"))
+    bad += ["check after update still failed"] * (cli("check").returncode != 0)
+    for words in ((), ("add",), ("add", "nocmd"), ("add", "a", "b", "--", "echo"), ("update", "nosuchsnap"), ("update",), ("bogus",)):
+        gave = cli(*words)
+        bad += [f"{words}: not exit 2 with a usage line ({gave.returncode})"] * (gave.returncode != 2 or "usage: golden_snap.py" not in gave.stdout)
+    many = f"{py} \"print(open('z.txt').read())\""
+    (top / "z.txt").write_text("".join(f"old {n}\n" for n in range(40)), encoding="utf-8")
+    store(top, "many", many)
+    (top / "z.txt").write_text("".join(f"new {n}\n" for n in range(40)), encoding="utf-8")
+    long = [l for l in "\n".join(check(top)).splitlines() if "many.txt" in l or l.startswith("  ")]
+    bad += [f"a long diff was not cut to {SHOWN} lines and a count: {len(long)} lines"] * (
+        len(long) != SHOWN + 2 or not long[-1].strip().endswith("more lines"))
+    here = HERE / "install.py"       # in GithubMaster: install copies the tool, wires the gate to run the check list at session end
+    if here.is_file():
+        import json, tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(here), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("golden_snap.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
+        wired = (repo / ".claude" / "settings.json").read_text(encoding="utf-8") if (repo / ".claude" / "settings.json").is_file() else ""
+        bad += ["install did not wire the gate to run the check list at session end"] * ("check_gate.py" not in wired)
+        listed = (repo / "config" / "checks.txt").read_text(encoding="utf-8") if (repo / "config" / "checks.txt").is_file() else ""
+        bad += ["install did not add the check line once"] * (listed.count("python -S -B .claude/hooks/golden_snap.py check") != 1)
+        allowed = (repo / "config" / "allowed-new.txt").read_text(encoding="utf-8") if (repo / "config" / "allowed-new.txt").is_file() else ""
+        bad += ["install did not allow new files in tests/golden/"] * ("tests/golden/*" not in allowed)
     return kit.report("GOLDEN SNAP", bad)
 
 

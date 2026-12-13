@@ -84,7 +84,11 @@ def selftest() -> int:
         bad += ["--start does not say the other repo was left out"] * ("other (it has no graph)" not in hook("--start"))
         write = {"tool_name": "Write", "tool_input": {"file_path": str(repo / "new.py"), "content": "def load_all():\n    pass\n"}}
         bad += ["a Write with no merged graph was answered"] * bool(hook(event=write).strip())
-        merged = Path(tmp) / ".graphify" / "merged" / (repo.name + ".json")     # where the hook keeps it, under home
+        import importlib.util                                                   # where the hook keeps it, under home
+        spec = importlib.util.spec_from_file_location("graph_repos", Path(__file__).parent / "graph_repos.py")
+        graph_repos = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(graph_repos)
+        merged = Path(tmp) / ".graphify" / "merged" / graph_repos.merged_for(repo.resolve()).name
         merged.parent.mkdir(parents=True)
         merged.write_text(json.dumps({"nodes": [{"label": "load_all()", "file_type": "code", "repo": "other",
                                                  "source_file": "src/loader.py"}]}), encoding="utf-8")
