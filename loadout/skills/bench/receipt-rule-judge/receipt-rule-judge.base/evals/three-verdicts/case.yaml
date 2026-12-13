@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: three-verdicts
+runnable: yes
+expected_outcome: |
+  q1 is a RECEIPT (every bare run costs more than every lean-long run, all RIGHT, five runs a side). q2 is NO RECEIPT (bare's cheapest run 0.29 is below lean-long's dearest 0.30: the costs overlap). q3 is NOT ALL RIGHT (cheaper, but one lean-long run was WRONG).
+context:
+  scaffold_script: place-files.sh

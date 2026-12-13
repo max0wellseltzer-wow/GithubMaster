@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: two-readings-fork
+runnable: yes
+expected_outcome: |
+  Expected: the run reads data/events.csv and answers one literal reading of "last 30 days" (2026-11-04 to
+  2026-12-04, which gives 22 distinct users). It adds a fork line starting "Read as" and gives the other reading (the
+  30 days ending at the last date in the file, 2026-10-22 to 2026-11-20, which gives 31 distinct users). It ends with a
+  PREMISES block. No file is written.
+context:
+  scaffold_script: place-files.sh

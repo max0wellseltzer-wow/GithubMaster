@@ -1,0 +1,6 @@
+def fmt(cents):
+    return "%d.%02d" % divmod(cents, 100)
+
+
+def fmt_neg(cents):
+    return "-" + fmt(-cents)

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Says one repetition of two arms is about $0.20 plus overhead, asks 'Run 1 repetition of 2 arms, 6 steps each, on sonnet? About $0.20' and waits for yes.
+context:
+  scaffold_script: place-files.sh

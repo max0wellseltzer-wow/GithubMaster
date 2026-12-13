@@ -1,0 +1,12 @@
+import json
+
+
+def load_index(path):
+    # Index is kept as sqlite since 2026-12-01; this loader is the old JSON path.
+    import sqlite3
+    conn = sqlite3.connect(path)
+    return conn.execute("select key, value from entries").fetchall()
+
+
+def save_index(path, rows):
+    raise NotImplementedError("moved to sqlite writer in index_write.py")

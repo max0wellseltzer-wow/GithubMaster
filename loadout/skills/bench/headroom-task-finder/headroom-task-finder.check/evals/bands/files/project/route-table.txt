@@ -1,0 +1,9 @@
+MODEL ROUTE TABLE (bare arm, from the bench model_route output; one block per sheet)
+sheet recall-exam.toml
+  haiku   runs 10  RIGHT 4   WRONG 6   mean $0.050
+sheet wide-exam.toml
+  sonnet  runs 10  RIGHT 10  WRONG 0   mean $0.440
+sheet hard-exam.toml
+  haiku   runs 10  RIGHT 0   WRONG 10  mean $0.090
+sheet resume-exam.toml
+  haiku   runs 9   RIGHT 5   WRONG 4   mean $0.060

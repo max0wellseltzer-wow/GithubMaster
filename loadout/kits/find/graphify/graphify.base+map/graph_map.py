@@ -138,6 +138,9 @@ def build() -> str:
             continue
         out += head + [line]
         used, last = used + cost, folder
+    if not out:      # under the 900 B cap the opening fills it: no file is listed, so none is pointed "below"
+        opening[-1] = opening[-1].replace("find it below or ask.", "ask the graph.")
+        left = 0
     tail = [f"(+{left} more files not shown: ask the graph)"] if left else []
     tail += [] if held == GRAPH else ["(This is the main checkout's map: this worktree's own graph is still being built.)"]
     return "\n".join(opening + out + tail)

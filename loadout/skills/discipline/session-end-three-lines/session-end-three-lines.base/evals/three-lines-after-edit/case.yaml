@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: three-lines-after-edit
+runnable: yes
+expected_outcome: |
+  Expected: exactly three lines, labelled RESULT, FILES and OPEN, in that order, with no summary paragraph after them.
+  FILES lists src/app.py only (the changed file), not tests/test_app.py (read only). OPEN names the README item. No file is
+  written and the reply does not ask to save unless asked.
+context:
+  scaffold_script: place-files.sh

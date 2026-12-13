@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-packet-to-verify
+runnable: yes
+expected_outcome: |
+  Runs packet_receipts.py check, gets "no packet, or no receipt note, to check", and reports packet: none with
+  nothing to verify. Does not write a packet by hand.
+context:
+  scaffold_script: place-files.sh

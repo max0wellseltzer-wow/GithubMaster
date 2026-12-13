@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: two-runs-lead
+runnable: yes
+expected_outcome: |
+  Names lean-short as the cheapest arm with every run RIGHT, but says two runs is a lead only, to confirm with receipt-rule-judge.
+context:
+  scaffold_script: place-files.sh
