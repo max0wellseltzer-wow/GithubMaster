@@ -5,6 +5,55 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: skill evals redone, TOO FEW, the sure-quality stop, the PIECES count (session_012R3CnZzv5dwL2ZoiPT8RTk)
+
+### Proven (re-run each with the command named)
+- Skill waves forge, meta, nodupes re-run with the Skill tool ON. The old waves (card 2026-11-28_ExCM5BsC) were run by
+  hand with `--disable-slash-commands`, which hides the Skill tool (seen: the init event lists `Skill` without the
+  flag and not with it). benchGHM now has `skill_flags()`: the flag only for a session that must have no skills
+  (the bare exam arm, one-call hook probes, the judge). New: `python -B workshop/bench/benchGHM.py --skill-evals forge
+  meta nodupes --model haiku` (haiku: the cheapest; these are short asks, not hard-cloud, where haiku fails).
+  Both arms keep the Skill tool and the built-in skills; `with` has the skill installed, `without` does not. Every
+  case ran in a committed scratch git repo, so the 7 cases marked `runnable: no` (git was denied then) ran too.
+  One run an arm, graded by a haiku judge from the reply, the tool calls and git status.
+  RESULT: 71 cases, 142 runs, **$0.68** (runs $0.58, judge $0.10; pilots and 8 runs of nested fixture skills, since
+  filtered out, add about $0.07: ~$0.75 in all). The skill was called in 63 of 71 with-runs. Mean pass rate with
+  0.60, without 0.31. Pooled over cases (won/lost/tied): forge WIN 22/6/5 (p=0.004), meta WIN 11/1/6 (p=0.006),
+  nodupes WIN 14/1/5 (p=0.001), all WIN 47/8/16 (p<0.001). **Every single skill is TOO FEW** (1 to 3 cases each).
+  Per-skill tables: the "Re-run 2026-12-13" section of each skill's evals/RESULTS.md. Caveat: one run an arm and a
+  haiku judge, so the pooled WIN says "these skills, as a set, help haiku on their own cases", not which one does.
+- Minimum cases: `benchGHM.MIN_CASES = 6`, `case_verdict()`: under 6 cases a skill-eval verdict is TOO FEW, never
+  TIE or WIN. `verdict.py` (skill-verdict) uses it (`--selftest`: 5 cases -> TOO FEW). `checkupGHM.py` prints a WARN
+  line (not a fault) for each RESULTS.md whose newest verdict is TIE, WIN or LOSS on under 6 cases: 20 now, all in
+  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`).
+
+### Found: where sure-quality's stop time goes (Open item of 2026-12-11)
+Profiled on a GithubMaster copy made as the exam makes it (own `.claude/` removed, `sure-quality` applied, one file
+edited), each Stop hook timed on its own: **check_gate.py 88.3 s of 89.4 s**; the other 11 Stop hooks 1.1 s together.
+- Why there is a gate: sure-quality leaves the commit gate out ("leaves_out"), but `lift.changed` installs through
+  gate.base, and gate.base's Stop hook runs the repo's WHOLE `config/checks.txt`, not only changed_tests.py. bare's
+  copy has no hooks, so it pays none of this.
+- Inside the gate (one run each): `benchGHM.py --selftests` 77.4 s, makeGHM selftest 7.0 s, dupes_check 5.0 s,
+  lookGHM 0.6 s, changed_tests.py (lift.changed's own line) 0.4 s, island 0.1 s.
+- It never passes in an exam copy: `git config --get core.hooksPath` exits 1 (a copy has no hooksPath), so every stop
+  with a dirty tree is sent back ("sent back 1 of 8"), up to 8 times, each a new turn and another ~90 s gate.
+  usage.txt agrees (long-cloud, sonnet, 50 rows an arm): sure-quality 314 s wall and 269 s API a row, bare 75 s and
+  143 s; ~240 s more a row is about 2.7 gate runs, and the extra turns are the extra cost.
+- Not changed (Max's call): run only lift.changed's own line in a preset that leaves the gate out, or set
+  core.hooksPath in exam copies. Either makes the long-sheet comparison fair; rerun the tournament after.
+
+### Explained: PIECES.md "491 rows -> 240" (card 2026-11-30_aYZVbS53)
+Master never had 491. The 491 rows (515 now) are on branch `claude/sweet-mayer-zdmuzr-pieces` (cd829b35, last
+feb94d9a), never merged: rescue PR max0wellseltzer-wow/GithubMaster#266 is still open. That branch has 512 pieces
+with an install.py; master has 238 (275 only on the branch, 1 only on master). On master, git log of
+workshop/maps/PIECES.md goes 197 -> 242 and never drops by more than 5 (renames, merges).
+`python -B workshop/bench/benchGHM.py --map-check`: "map is true to the pieces" (241 rows = 238 + 3 starts).
+To get the rows back: merge PR #266 after a master merge and a review.
+
+### Open
+- verify fails on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost have `:` (one also a `/`)
+  in their names, which a Windows checkout cannot write (checkup `text`). Renaming them needs Max's yes (renames.txt).
+
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
 Asked by Max: "save the winner as default", then "2 dozen actionable and recordable, objective things". Method: three
@@ -313,7 +362,8 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 | obsidian.inbox "not ready" | flagged on every PC without the Obsidian app | it reads notes and never runs the app; only the vault pieces need it | readyGHM selftest; `readyGHM .` ALL READY |
 
 ### Open (for the next session)
-- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
+- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): FOUND 2026-12-13 (round above): the
+  gate lift.changed brings runs all of checks.txt (88 s) and fails core.hooksPath in every exam copy. Fix is Max's call.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
