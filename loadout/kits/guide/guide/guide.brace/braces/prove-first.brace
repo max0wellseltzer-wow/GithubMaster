@@ -1,0 +1,5 @@
+#BRACE 1
+@when prove proof red green verify done passes checks hidden
+@do before the edit write the one command that shows the part done (grep -c, a test, --selftest) > run it: red > edit > same command: green > keep it in $TMPDIR/CHECKS.sh
+@check the command would fail on a wrong change? its output pasted, not described?
+@stop when CHECKS.sh runs green whole in one call. red twice: re-read the ask, not the code

@@ -1,0 +1,8 @@
+# The gentle models (workshop/lab/gentle/): they load, the offline ones run, and they call what they called.
+# python workshop/lab/labGHM.py workshop/lab/trials/gentle.txt   (writes gentle.md; no network, no tokens)
+#
+# subject | probe | want | note
+repo:. | run: python -B workshop/lab/gentle/gentleGHM.py --selftest | exit 0; has GENTLE HOLDS: 16 models | every model loads and the offline ones run
+repo:. | run: python -B workshop/lab/gentle/gentleGHM.py wald | exit 0; has : LESS | one flip at a time, stopping when sure, uses fewer flips
+repo:. | run: python -B workshop/lab/gentle/gentleGHM.py cliff | exit 0; has : MORE | a step past the cache window costs more, not less
+repo:. | run: python -B workshop/lab/gentle/gentleGHM.py nothing | exit 2; has no model called | an unknown name is refused

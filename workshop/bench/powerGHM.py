@@ -137,7 +137,7 @@ def selftest() -> bool:
             and abs(sign_test(6, 0) - 1 / 32) < 1e-12 and sign_test(5, 0) >= ALPHA)
     share, _ = power(200, 0.9, 0.75, 0.0, 400)
     search, got, _ = needed(0.9, 0.75, 0.0, 400)
-    rows = table(200, 0.05)
+    rows = table(20, 0.05)      # only its rows are checked here; 200 trials a row took 66 s on Max's Windows PC (2026-12-12)
     ok = (hand and search > 0 and got >= POWER and power(search - 1, 0.9, 0.75, 0.0, 400)[0] < POWER + 0.05
           and share > 0.5 and len(rows) == 2 + len(PLAUSIBLE))
     print(f"ok   the sign test by hand: 9-1 p=22/1024, 8-2 p=112/1024, 6-0 p=1/32, 5-0 never a WIN -> {hand}")

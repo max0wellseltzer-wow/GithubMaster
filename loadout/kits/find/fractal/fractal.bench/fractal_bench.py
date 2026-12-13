@@ -113,6 +113,20 @@ def report(rows: list[dict]) -> None:
           f"total {fb} find bytes, {gb} grep bytes")
 
 
+def taken_away(answer: str) -> bool:
+    """The answer is not on disk because a copy took its folder away, not because the question went stale. Two
+    ways: git still holds the file but it is deleted from the working tree; or it lies in a .claude/ folder
+    (.claude/skills/) that is gone whole, as in the bench's exam arms, which delete .claude/ and commit the preset
+    over it. q09's answer was "missing" in every arm and sent every sure-quality turn back 8 times (2026-12-11).
+    A file gone from a folder that is still there is a stale question."""
+    parts = Path(answer).parts
+    if len(parts) > 2 and parts[0] == ".claude" and not (REPO / parts[0] / parts[1]).is_dir():
+        return True
+    done = subprocess.run(["git", "-C", str(REPO), "ls-files", "--deleted", "--", answer],
+                          capture_output=True, text=True, timeout=60)
+    return done.returncode == 0 and bool(done.stdout.strip())
+
+
 def selftest() -> int:
     bad = []
     if len(QUESTIONS) != 10:
@@ -123,7 +137,7 @@ def selftest() -> int:
     for qid, _question, words, answer in QUESTIONS:
         if not words.strip():
             bad.append(f"{qid}: no words")
-        if not (REPO / answer).is_file():
+        if not (REPO / answer).is_file() and not taken_away(answer):
             bad.append(f"{qid}: answer file missing in the repo: {answer}")
     # the matcher: 1 only when the path (or the name) is really in the output
     if recalled("x ./a/b/c.py y", "a/b/c.py") != (1, 1):

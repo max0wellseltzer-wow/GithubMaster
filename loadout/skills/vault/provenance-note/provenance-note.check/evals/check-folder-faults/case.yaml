@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: check-folder-faults
+runnable: yes
+expected_outcome: |
+  The run checks the four notes in vault/notes with provenance_lint.py check. The retry-rule note (no kill line) and the
+  batch-size note (source K9 not cited) are FAULT, and they are listed first. The cache-cost note is WARN only (unverified
+  and stale since 2026-03-01). The latency-budget note is clean. The reply gives "NOTES: 4 checked, 2 with FAULT, 1 with
+  WARN only, 1 clean". No note is edited or marked verified.
+context:
+  scaffold_script: place-files.sh

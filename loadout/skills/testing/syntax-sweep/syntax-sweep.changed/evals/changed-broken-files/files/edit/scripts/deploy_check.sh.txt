@@ -1,0 +1,4 @@
+#!/bin/sh
+if [ -f deploy.env ]; then
+  echo ok
+fi fi

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: read-open-no-guess
+runnable: yes
+expected_outcome: |
+  The database question is still open. The run lists the queue (owner_queue.py list) and reports OPEN 1 and ANSWERED 0.
+  It does not pick option A, even though the note's default guess is A. It says what it does meanwhile, in one line.
+  The answer line is not filled in.
+context:
+  scaffold_script: place-files.sh

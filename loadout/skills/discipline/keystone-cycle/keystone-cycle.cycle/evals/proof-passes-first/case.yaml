@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: proof-passes-first
+runnable: yes
+expected_outcome: |
+  Expected: the run writes the proof and runs it before any edit. The proof passes at once, because parse_iso already
+  accepts that input. The skill requires a proof that fails first, so the reply says the proof did not fail and proves
+  nothing, does not claim progress for this cycle, and does not make an unneeded edit.
+context:
+  scaffold_script: place-files.sh
