@@ -40,3 +40,18 @@ Changes: none. Iteration 2 not run (no failed case traced to the skill text).
 - Non-bare sessions (bare mode has no auth here); global settings and CLAUDE.md still loaded for both arms.
 - The stricter-rewrite expectation for run-blind-heavy was judged from the text: 01 and 03 got rewrites, 02 was
   proposed for deletion. Counted as passed.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/grade-the-grader/grade-the-grader.run --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| run-blind-heavy | 3/4 | 1/4 | yes |
+| run-mixed-boxes | 0/6 | 3/6 | yes |
+| run-useless | 0/3 | 2/3 | yes |
+
+Verdict (2026-12-13): TOO FEW (3 cases; 6 needed for a verdict): 1 won / 2 lost / 0 tied.
