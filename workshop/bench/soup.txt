@@ -4,3 +4,12 @@
 {"t": "2026-12-13T07:16:55", "predict": "spark-long", "sheet": "headroom-exam", "cost_x": 0.676, "band": [0.628, 0.726], "right_pts": 11.2, "distance": 36}
 {"t": "2026-12-13T07:16:56", "predict": "soup-champion", "sheet": "headroom-exam", "cost_x": 0.523, "band": [0.446, 0.611], "right_pts": 10.4, "distance": 0}
 {"t": "2026-12-13T07:18:11", "predict": "soup-winner-2", "sheet": "", "cost_x": 0.321, "band": [0.307, 0.427], "right_pts": 20.0, "distance": 3}
+{"t": "2026-12-13T11:45:46", "values": {"Q1": 0.0124, "Q2": 0.5934, "Q3": 0.2863, "Q4": 1.0, "Q5": 3, "Q6": 14418.8571, "Q7": 0, "T1": 3081, "T2": 11, "T3": 17, "T4": 1.828, "T5": 0.9393, "T6": 429942.0762, "T7": 0.5989, "S1": 17218, "S2": 9418, "S3": 118871, "S4": 73.6429, "S5": 8133, "S6": 70, "S7": 241, "S8": 212, "S9": 27, "S10": 5611, "S11": 1.1877, "S12": 8196728, "S13": 0.453, "S14": 19.2484, "Q8": 1, "Q9": 0.39, "Q10": 48, "Q11": 2, "Q12": 0.0286, "Q13": 5, "Q14": 0.6447, "Q15": 81, "Q16": 0.2705, "Q17": 0.8119, "Q18": 0.8495, "T8": 0.0074, "T9": 0.0538, "T10": 0.1132, "T11": 10.7423, "T12": 9.7431, "T13": 6957.3945, "T14": 19451.306, "T15": 29.4431, "T16": 54.2797, "T17": 73.6231, "T18": 724.6384, "T19": 631, "T20": 22, "T21": 4, "Q19": 1.0, "Q20": 0.8}}
+{"t": "2026-12-13T11:52:43", "predict": "helix-recipes", "sheet": "headroom-exam", "cost_x": 0.543, "band": [0.461, 0.622], "right_pts": 13.2, "distance": 3}
+{"t": "2026-12-13T11:54:18", "predict": "helix-recipes", "sheet": "", "cost_x": 0.429, "band": [0.375, 0.518], "right_pts": 20.0, "distance": 3}
+{"t": "2026-12-13T11:54:20", "predict": "helix-cards", "sheet": "headroom-exam", "cost_x": 0.51, "band": [0.444, 0.589], "right_pts": 7.0, "distance": 2}
+{"t": "2026-12-13T11:55:54", "predict": "helix-cards", "sheet": "", "cost_x": 0.628, "band": [0.508, 0.732], "right_pts": 3.9, "distance": 2}
+{"t": "2026-12-13T11:55:55", "predict": "helix", "sheet": "headroom-exam", "cost_x": 0.515, "band": [0.445, 0.59], "right_pts": 7.5, "distance": 6}
+{"t": "2026-12-13T11:57:30", "predict": "helix", "sheet": "", "cost_x": 0.351, "band": [0.28, 0.458], "right_pts": 20.0, "distance": 6}
+{"t": "2026-12-13T12:17:43", "predict": "helix", "sheet": "headroom-exam", "cost_x": 0.513, "band": [0.446, 0.583], "right_pts": -1.8, "distance": 7}
+{"t": "2026-12-13T12:19:06", "predict": "helix", "sheet": "", "cost_x": 0.306, "band": [0.226, 0.45], "right_pts": 20.0, "distance": 7}

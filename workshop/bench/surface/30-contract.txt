@@ -63,6 +63,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm console` | interactive prompt |
 | `ghm spell '<a-b>=<word>' --meaning "<line>"` | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | slow; clone only |
+| `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).
 

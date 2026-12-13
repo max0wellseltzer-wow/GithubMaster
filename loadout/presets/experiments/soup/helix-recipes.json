@@ -1,0 +1,23 @@
+{
+  "name": "helix-recipes",
+  "for": "Bred from soup-champion (2026-12-13), not benched yet: soup-champion plus memory recipes (past routes kept as short notes). Guess first (`soupGHM.py predict helix-recipes --record`), then bench beside soup-champion.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean",
+    "memory.base",
+    "memory.recipes"
+  ],
+  "env": {},
+  "settings": {
+    "effortLevel": "low"
+  },
+  "workflow": [
+    "PRESET helix-recipes",
+    "1. One task per session.",
+    "2. Find before you open: one search, then read by line range.",
+    "3. Batch independent calls in one reply.",
+    "4. Claim only what a line you read or a command you ran shows.",
+    "5. A [memory.recipes] note is a past route: check it, then use it."
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

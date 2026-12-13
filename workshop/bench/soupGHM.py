@@ -29,8 +29,8 @@ The soup, in four steps. No model runs; it reads usage.txt (9k+ graded rows) and
   4. CONTEST every island's champion and the best existing presets meet on every bootstrap draw; wins are counted.
              `--write` saves the winner as loadout/presets/experiments/soup/soup-next.json, NOT use/: a preset
              moves to use/ only with its own bench rows (workshop/build/README.md). Bench it with
-             `benchGHM.py --exam <sheet> --arm soup-next`. (soup-champion, bred 2026-12-12, beat bare on
-             its bench but not x-apex; it is not the default, spark-long stays.)
+             `benchGHM.py --exam <sheet> --arm soup-next`. (soup-champion, bred 2026-12-12, beat bare on its bench and
+             is the default: Max, 2026-12-13.)
   `--sheet WORDS` (soup, genes): price genes on the rows of sheets whose name holds WORDS only, so a gene that pays
              on one kind of task is not averaged away by another.
 
@@ -129,7 +129,8 @@ def needs() -> dict[str, set[str]]:
         if len(cells) > 4 and cells[1].startswith("`") and "/" in cells[1]:
             dep = {d.strip().strip("`") for d in cells[3].split(",") if d.strip() and "folder" not in d}
             out[cells[1].strip("`").rsplit("/", 1)[-1]] = dep
-    return out
+    # the column also holds words ("not benched yet: run the full bench"): only names of pieces count
+    return {piece: {d for d in dep if d in out} for piece, dep in out.items()}
 
 
 def workflow_line(line: str) -> str:

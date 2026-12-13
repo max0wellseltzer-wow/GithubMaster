@@ -8,10 +8,13 @@ and how many times more than a bare session. Reads usage.txt only. No session, n
     python -B workshop/bench/yieldGHM.py workflows --apply    write those model choices into the scripts, then flowGHM check
     python -B workshop/bench/yieldGHM.py --selftest
 
-Why. The bench has 8,000+ graded runs, and nextGHM ranks arms within one model. Nothing put the two levers together:
-which preset AND which model. The spread is wide: on headroom-exam, bare on sonnet buys ~3.9 RIGHT per dollar and
-x-apex on haiku ~69; on recall-exam, haiku with low effort ~520. A session that is set up and routed by what the rows
-say, not by habit, multiplies what each dollar buys. Each multiplier printed is measured, never assumed.
+Why. The bench has about 8,700 graded rows (one per question asked), which make about 2,000 whole runs (x22GHM.runs_of
+per sheet, model and arm; counted 2026-12-13), and nextGHM ranks arms within one model. Nothing put the two levers
+together: which preset AND which model. The spread is wide: on headroom-exam (2026-12-13), bare on sonnet paid about
+$2.01 per RIGHT run and the best pick on haiku about $0.15, some 13x (at least 5x). Prices here are dollars per RIGHT
+run, not RIGHT rows per dollar; the pick changes as rows land, so run this for the current one. A session that is set
+up and routed by what the rows say, not by habit, multiplies what each dollar buys. Each multiplier printed is
+measured, never assumed.
 
 How. Each (sheet, model) is judged by nextGHM.judge: an arm's price per RIGHT answer, drawn from its rows (a cheap
 WRONG run is a loss, never a saving). Here those prices are put side by side across models. The baseline is `bare` on
@@ -23,6 +26,11 @@ even if the dice ran against the pick.
 What it cannot do: it knows only tasks someone wrote a sheet for; `pick` matches the task's words to the sheets' own
 first comment lines and questions, so a task unlike every sheet gets the nearest sheet and says how near. Models are compared on
 the questions each model ran, which can differ. Phases of a workflow are matched to sheets by their words, the same way.
+It sees only rows whose sheet label is the sheet's sha as it stands now (nextGHM.sheets_now): when a sheet is edited,
+every row it had drops out of the table until it is run again. long-cloud-exam is the plain case: about 4,000 rows,
+the most of any sheet, and none at its current sha (30ba7e2a13e8, 2026-12-13), so it has no line here at all. Rows
+graded before a key fix also keep their old verdicts (frugal's long-cloud tournament rows still read WRONG) until
+they are regraded on the fixed sheet.
 """
 from __future__ import annotations
 
