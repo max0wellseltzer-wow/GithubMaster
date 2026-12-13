@@ -94,7 +94,7 @@ def changed_lines(top: Path) -> int:
             path = top / rel
             if path.stat().st_size < 2_000_000:
                 total += path.read_bytes().count(b"\n")
-        except OSError:
+        except (OSError, ValueError):   # ValueError: a non-ASCII name the file system encoding cannot spell
             pass
     return total
 
