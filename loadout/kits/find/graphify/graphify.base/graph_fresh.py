@@ -324,13 +324,16 @@ def keep(wait: int = WAIT) -> str:
     end = time.time() + (0 if all(slow(kid, wait) for kid, b in started if b) else wait)   # every repo rebuilds at once: the session waits WAIT once, not once a repo
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
         time.sleep(0.5)
-    lines = [f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"]
+    news = []
     for kid, begun in started:
         turn(kid)
         said = told(*begun, 0) if begun else "it has no code files, so it has no code graph."
-        lines.append(f"  {kid.name}: " + (said or "The code graph is fresh."))
+        news += [f"  {kid.name}: {said}"] if said else []
     turn(home)
-    return "\n".join(lines)
+    # Silent when every repo's graph is fresh, as one repo's start is: "fresh" changes nothing a session does, and it
+    # was said at every start of the cloud folder of repos (2026-12-12), beside graph_map's line about the same repos.
+    head = f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"
+    return "\n".join([head] + news) if news else ""
 
 
 def slow(kid: Path, wait: int) -> bool:
@@ -471,7 +474,7 @@ def selftest() -> int:
         bad += [f"a lock another hook holds was waited on ({clock:.2f} s) or rebuilt anyway"] * (clock > 0.5 or slept != [] or len(spawned) != ran)
         bad += [f"the folder of repos was not kept: {said!r}"] * ("NOT REBUILT" in said or said.count("was rebuilt") != 2)
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
-        bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)
+        bad += [f"a folder of fresh graphs was not silent: {again!r}"] * (again != "")
         bad += ["the folder itself was given a graph"] * (top / "graphify-out").exists()
     if os.name == "posix":
         bad += shrink_selftest(tempfile)

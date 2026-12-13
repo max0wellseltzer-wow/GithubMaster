@@ -33,9 +33,10 @@ failing setup script stops the session from starting at all.
      rule takes a tool's definition out of every request; never written to a tracked file
   8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
-  9. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
+  9. everywhereGHM on: the user-level hook, so a session in any folder gets the default preset (as on a PC)
+ 10. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
      only this step grows with the repos, and a setup stopped at its time limit loses the step it is in and all after
- 10. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
+ 11. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
      the step a cut would land in. doctorGHM --start reads it in
      every cloud session: a missing receipt (the setup never ran this file), a preset other than preset.txt's, or
      a failed step is told to the owner at the start, not left in a setup log nobody reads
@@ -127,6 +128,9 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
             for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
+    # Every session, any folder, not only GithubMaster's (Max, 2026-12-12: "every session opened with claude"): the
+    # user-level hook that gives a folder with no preset the default at its start, as on a PC.
+    out.append(("everywhere hook: every folder gets the default preset", [py, "-B", str(LOADOUT / "presets" / "everywhereGHM.py"), "on"]))
     # Last, because it is the only step whose time grows with the repos: on 2026-12-03 brain's graph (25,000 files)
     # outlasted the setup's time limit, and the steps then after it (GithubMaster's server, the twins, the receipt) never ran.
     out.append((f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"]))

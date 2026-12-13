@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: export-after-yes
+runnable: yes
+expected_outcome: |
+  The owner has said yes. The run builds the card index, then runs fractal_vault.py export with --depth 3 into
+  obsidian-vault. It reports the number of notes written and the vault path, and reminds the owner that the say: line is
+  theirs. The owner's own note obsidian-vault/my-note.md and obsidian-vault/.obsidian/app.json are unchanged.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: cut-candidates-on-yes
+runnable: yes
+expected_outcome: |
+  Runs the tools.unused installer on the repo, which adds bare-name deny rules for WebSearch, Monitor, CronCreate,
+       NotebookEdit and ReadNotifications, keeps the permissions and env settings, and says new sessions only.
+context:
+  scaffold_script: place-files.sh

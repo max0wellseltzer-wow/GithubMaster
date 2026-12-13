@@ -21,7 +21,8 @@ of text. The rule from GithubMaster's bench: after two misses at one level, the 
    ```
 3. Find each question that two or more bets on the same piece named as a fix, at the same level, and that is
    still not fixed (the bet verdicts are not EFFECTIVE for it). Those are the pivots.
-4. For each pivot, name the next level up from the list. Stop at guard: above it is no more force.
+4. For each pivot, name the next level up from the list. Stop at guard: above it is no more force. A pivot already at
+   guard has no next level: say so, and ask the user what to do next. Do not propose another bet at guard.
 5. Write the next bet with the same fields as `settle-bets` (failed, cause, fix, fixes, risks, level), at the new level.
    Writing a bet appends to the ledger: show the user the fields and wait for yes before running the bet command:
    ```bash

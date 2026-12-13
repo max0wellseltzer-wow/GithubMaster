@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: pause-3-minutes-short-session
+runnable: yes
+expected_outcome: |
+  Reads the transcript, finds 21,400 tokens of context, says a 3-minute pause costs nothing extra because it is
+       shorter than the 5-minute cache life, and gives the return dollars as about $0.08 (5-minute) and $0.13 (1-hour).
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: cause-from-transcripts
+runnable: yes
+expected_outcome: |
+  Cause: the new run chose a file from its name without opening worker.py, while the old run read the loop in worker.py. Evidence: transcripts/new-wrong.txt, the line saying it did not open worker.py.
+context:
+  scaffold_script: place-files.sh

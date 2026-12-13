@@ -1,0 +1,2 @@
+def render(invoice):
+    return b'%PDF-1.4'

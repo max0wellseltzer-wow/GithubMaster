@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: table-claimed-built-not-in-repo
+runnable: yes
+expected_outcome: |
+  The survey says finding 1 was built last week as ledger.run. The repo has no such piece. The run searches for it, and
+  the became cell for finding 1 says "left: <reason>" (not a backticked built name). Finding 2 names
+  loadout/skills/vault/wayfinder-ticket/ticket.py. The run runs piece_table.py check. It asks before saving and writes
+  no file.
+context:
+  scaffold_script: place-files.sh

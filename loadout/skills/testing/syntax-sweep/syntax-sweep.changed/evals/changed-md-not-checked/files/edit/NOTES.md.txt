@@ -1,0 +1,3 @@
+# Notes
+
+clamp and sign added

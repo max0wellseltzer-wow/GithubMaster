@@ -27,7 +27,7 @@ attacks come from `workshop/vaults/rules/harness-keystone.md`, section 4.
    (a) mutate the code: flip a sign, shift an index by one, swap train and test; the check must fail
    (b) feed a planted-failure input (must be rejected) and a null input (random data must not show a finding)
    (c) recompute every number from the raw files by a separate, slow implementation
-   (d) delete future data and check the output does not change (look-ahead)
+   (d) delete future data and check the output does not change (look-ahead); also change the value being predicted and check its prediction does not move
    ```
    Do not send your reasoning, your past results, or what you hope it says.
 3. Read the report. For each BROKE: fix it, then run the attacks again with a new fresh agent and the same wording.

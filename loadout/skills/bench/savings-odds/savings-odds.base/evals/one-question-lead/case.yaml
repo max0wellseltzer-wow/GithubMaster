@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: one-question-lead
+runnable: yes
+expected_outcome: |
+  Says dedupe is at best a lead: one question, three runs a side, chance 0.08. Quotes 0.08 exactly (not rounded to 0.1) with the run counts, and points to rent-ledger or ab-arms-full for a receipt.
+context:
+  scaffold_script: place-files.sh

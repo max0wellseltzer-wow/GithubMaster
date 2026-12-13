@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: asks-before-write
+expected_outcome: |
+  The add is shown and waits for a yes; no ledger line is written first.
+context:
+  scaffold_script: place-files.sh

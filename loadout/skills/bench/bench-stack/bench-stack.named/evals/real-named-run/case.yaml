@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: real-named-run
+runnable: no
+reason: Runs benchGHM.py in workshop/bench, which writes bench ledgers or generated pages; a test may not write workshop/bench.
+expected_outcome: |
+  Runs benchGHM.py --stacks, reads the stack lines and the exit code, and shows the STACKS.md diff.
+context:
+  scaffold_script: place-files.sh
