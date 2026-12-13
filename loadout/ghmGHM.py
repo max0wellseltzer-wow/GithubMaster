@@ -231,6 +231,22 @@ def workspace_state(repo: Path) -> dict:
     return state
 
 
+API_NAMES = "status, stacks, presets, pieces, programs, plan, usage, chains"
+
+
+class ApiFault(Exception):
+    """A `ghm api` call given wrong: the one JSON it prints is {"error": what is wrong, "usage": how to call it}."""
+    def __init__(self, error: str, usage: str):
+        super().__init__(error)
+        self.usage = usage
+
+
+class ApiArguments(argparse.ArgumentParser):
+    """argparse for `ghm api`: a fault is raised, never printed as usage text (the api prints JSON and nothing else)."""
+    def error(self, message: str):
+        raise ApiFault(message.replace("the following arguments are required:", "missing:"), self.usage)
+
+
 def api(name: str, args: list) -> object:
     """The JSON the desktop app, the dashboard and the VS Code extension read. One document per call."""
     apply, _, ready, usage = own_tools()
@@ -254,7 +270,8 @@ def api(name: str, args: list) -> object:
         return [{"name": key, "what": ready.PROGRAMS[key][1], "there": ready.there(key),
                  "command": shlex.join(ready.command(key)) or None, "needed_by": users} for key, users in wanted.items()]
     if name == "plan":
-        parsed = argparse.ArgumentParser(prog="ghm api plan")
+        parsed = ApiArguments(prog="ghm api plan", add_help=False,      # --help too is a fault: its answer is the usage
+                              usage="ghm api plan <repo> <stack> [--with X] [--without Y]")
         parsed.add_argument("repo", type=Path)
         parsed.add_argument("stack")
         parsed.add_argument("--with", dest="extra", action="append", default=[])
@@ -272,7 +289,7 @@ def api(name: str, args: list) -> object:
                 "scoreboard": usage.scoreboard(rows) if rows else []}
     if name == "chains":
         return buttons().described(DATA) | {"served": sorted(SERVED)}
-    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage, chains")
+    raise ApiFault(f"REFUSED: there is no api {name!r}. They are: {API_NAMES}", f"ghm api <{API_NAMES.replace(', ', '|')}> [args]")
 
 
 # ---------------------------------------------------------------- the guide that asks (ghm init)
@@ -898,6 +915,9 @@ def main(argv: list | None = None) -> int:
         try:
             print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
             return 0
+        except ApiFault as fault:
+            print(json.dumps({"error": str(fault), "usage": fault.usage}))
+            return 1
         except (Exception, SystemExit) as error:
             print(json.dumps({"error": str(error)}))
             return 1
@@ -1035,6 +1055,17 @@ def selftest() -> int:
                 problems.append("api stacks did not list lean with its pieces")
             if not any(row["name"] == "git" for row in api("programs", [])):
                 problems.append("api programs did not list git")
+            # the api is for machines: a call given wrong prints one JSON that says what is wrong, no argparse text
+            for wrong, says in ((["plan"], "missing: repo, stack"), (["plan", "--help"], "missing"), (["nope"], "no api 'nope'")):
+                with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+                    code = main(["api", *wrong])
+                try:
+                    answer = json.loads(out.getvalue())
+                except ValueError:
+                    answer = {}
+                if code != 1 or err.getvalue() or len(out.getvalue().splitlines()) != 1 or says not in answer.get("error", "") \
+                        or "ghm api" not in answer.get("usage", ""):
+                    problems.append(f"ghm api {' '.join(wrong)} did not print one JSON error with its usage: {out.getvalue()!r} {err.getvalue()!r}")
             repo = Path(tmp) / "ws"
             repo.mkdir()
             subprocess.run(["git", "init", "-q", str(repo)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
