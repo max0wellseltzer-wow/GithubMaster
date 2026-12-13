@@ -27,7 +27,11 @@ gene). Fixed the same day: workflow lines are genes now (`wf:<line>`, numbers of
 x-apex is always in the contest field. Rerun: x-apex is priced 0.54x bare's cost and +7.2 RIGHT points, still behind the
 bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 300000 + shutdown.stub, predicted 0.32x
 bare. It is NOT written over soup-champion.json, so the benched champion keeps its rows; `soup --write` writes it.
-Open: the new winner benched against x-apex.
+Kept so it is not lost: the new winner is saved as presets/experiments/soup/soup-winner-2.json (its `for` line holds
+the bench command). Ideas from this round not built yet: breed on measured arms only (no additive model) once each arm
+has 6+ runs; price a gene per sheet, not across sheets; add T22 (live start tokens) to `metrics --save`.
+Lesson: a claim about a preset needs its own rows AND a clean-worktree repeat before it is written here.
+Open: soup-winner-2 benched against x-apex.
 
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
