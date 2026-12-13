@@ -531,6 +531,59 @@ def console(data: Path, folder: Path, lines=None, runner=None) -> int:
 
 # ---------------------------------------------------------------- the commands
 
+def chain_run(data: Path, rest: list) -> int:
+    """ghm chain run NAME [FOLDER] [--json] [--all]: run a button and print each step and the verdict."""
+    ap = argparse.ArgumentParser(prog="ghm chain run")
+    ap.add_argument("name")
+    ap.add_argument("folder", nargs="?", default=".")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--all", action="store_true", help="every workspace this PC tracks")
+    given = ap.parse_args(rest)
+    chains = every(data)
+    if given.name not in chains:
+        raise SystemExit(f"REFUSED: no button named {given.name!r}. They are: {', '.join(chains)}")
+    label, steps = chains[given.name]
+    if not given.folder.strip():
+        raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
+    if given.all:
+        return on_each(data, given.name, tracked(data), given.json)
+    done = run(steps, Path(given.folder).resolve())
+    said = verdict(done, steps)
+    note_run(data, given.name, Path(given.folder).resolve(), said)
+    if given.json:
+        print(json.dumps({"name": given.name, "label": label, "state": said, "steps": done, "of": len(steps)}))
+    else:
+        for row in done:
+            print(f"--- {row['phrase']}: {row['state']}\n{row['output']}")
+        print(f"=== {label}: {said.upper()}" + (f" at step {len(done)} of {len(steps)}" if said == "stopped" else ""))
+    return ("ok", "findings", "stopped").index(said)
+
+
+def chain_switch(data: Path, word: str, rest: list) -> int:
+    """ghm chain on|off NAME [FOLDER]: run a button at every session start in a folder, or stop."""
+    folder = Path(rest[1] if len(rest) > 1 else ".").resolve()
+    if not folder.is_dir() or (len(rest) > 1 and not rest[1].strip()):
+        raise SystemExit(f"REFUSED: the folder {folder} is not there, or no workspace was named")
+    if word == "on":
+        set_trigger(data, rest[0], folder, True)         # refused here before the workspace is touched
+        code = subprocess.run([sys.executable, "-B", str(LOADOUT / "applyGHM.py"), str(folder), "--with", PIECE],
+                              stdin=subprocess.DEVNULL).returncode
+        if code:
+            set_trigger(data, rest[0], folder, False)
+            raise SystemExit(f"REFUSED: the start hook could not be added to {folder} (see above), so nothing was "
+                             "switched on. A folder with no stack gets one first: ghm init")
+    else:
+        set_trigger(data, rest[0], folder, False)
+        if not any(where == folder for _, where in triggers(data)):       # the last one here: the hook goes too
+            subprocess.run([sys.executable, "-B", str(LOADOUT / "mirrorGHM.py"), "unapply", str(folder), PIECE, "--yes"],
+                           stdin=subprocess.DEVNULL, capture_output=True)
+            sys.path.insert(0, str(LOADOUT))             # unapply takes the record's line; the piece ships no
+            import settings_merge                        # script of its own, so its one hook is taken out by name
+            settings_merge.unhook(folder, Path(__file__).name)
+    print(f"{rest[0]} is {'now run' if word == 'on' else 'no longer run'} at every session start in {folder}")
+    return 0
+
+
 def main(argv: list | None = None, data: Path | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
@@ -553,30 +606,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         print("".join(block(name, label, steps) for name, (label, steps) in every(data).items()), end="")
         return 0
     if word == "run":
-        ap = argparse.ArgumentParser(prog="ghm chain run")
-        ap.add_argument("name")
-        ap.add_argument("folder", nargs="?", default=".")
-        ap.add_argument("--json", action="store_true")
-        ap.add_argument("--all", action="store_true", help="every workspace this PC tracks")
-        given = ap.parse_args(rest)
-        chains = every(data)
-        if given.name not in chains:
-            raise SystemExit(f"REFUSED: no button named {given.name!r}. They are: {', '.join(chains)}")
-        label, steps = chains[given.name]
-        if not given.folder.strip():
-            raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
-        if given.all:
-            return on_each(data, given.name, tracked(data), given.json)
-        done = run(steps, Path(given.folder).resolve())
-        said = verdict(done, steps)
-        note_run(data, given.name, Path(given.folder).resolve(), said)
-        if given.json:
-            print(json.dumps({"name": given.name, "label": label, "state": said, "steps": done, "of": len(steps)}))
-        else:
-            for row in done:
-                print(f"--- {row['phrase']}: {row['state']}\n{row['output']}")
-            print(f"=== {label}: {said.upper()}" + (f" at step {len(done)} of {len(steps)}" if said == "stopped" else ""))
-        return ("ok", "findings", "stopped").index(said)
+        return chain_run(data, rest)
     if word == "show" and rest:
         chains = every(data)
         if rest[0] not in chains:
@@ -597,27 +627,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         print(f"deleted {rest[0]}")
         return 0
     if word in ("on", "off") and rest:
-        folder = Path(rest[1] if len(rest) > 1 else ".").resolve()
-        if not folder.is_dir() or (len(rest) > 1 and not rest[1].strip()):
-            raise SystemExit(f"REFUSED: the folder {folder} is not there, or no workspace was named")
-        if word == "on":
-            set_trigger(data, rest[0], folder, True)         # refused here before the workspace is touched
-            code = subprocess.run([sys.executable, "-B", str(LOADOUT / "applyGHM.py"), str(folder), "--with", PIECE],
-                                  stdin=subprocess.DEVNULL).returncode
-            if code:
-                set_trigger(data, rest[0], folder, False)
-                raise SystemExit(f"REFUSED: the start hook could not be added to {folder} (see above), so nothing was "
-                                 "switched on. A folder with no stack gets one first: ghm init")
-        else:
-            set_trigger(data, rest[0], folder, False)
-            if not any(where == folder for _, where in triggers(data)):       # the last one here: the hook goes too
-                subprocess.run([sys.executable, "-B", str(LOADOUT / "mirrorGHM.py"), "unapply", str(folder), PIECE, "--yes"],
-                               stdin=subprocess.DEVNULL, capture_output=True)
-                sys.path.insert(0, str(LOADOUT))             # unapply takes the record's line; the piece ships no
-                import settings_merge                        # script of its own, so its one hook is taken out by name
-                settings_merge.unhook(folder, Path(__file__).name)
-        print(f"{rest[0]} is {'now run' if word == 'on' else 'no longer run'} at every session start in {folder}")
-        return 0
+        return chain_switch(data, word, rest)
     if word == "clinic":
         ap = argparse.ArgumentParser(prog="ghm clinic")
         ap.add_argument("folder", nargs="?", default=".")

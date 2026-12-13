@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 36 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 38 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,7 +6,7 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+  Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           windows
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
@@ -306,6 +306,32 @@ def proof() -> list:
     out = [f"stack {name} has no row in STACKS.md: run the bench" for name in STACKS
            if name != "project" and f"**stack {name}**" not in proven]
     return out + [f"STACKS.md records a failure: {line[:90]}" for line in proven.splitlines() if "✗" in line]
+
+
+def default() -> list:
+    """The preset every session gets (everywhereGHM's DEFAULT) beats bare on the bench's own rows: 6+ runs beside bare,
+    cheaper, RIGHT share no more than a point under (soupGHM.proven). A default is a claim; rows back it or it is not one."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    name = soupGHM.everywhere_default()
+    ok, m = soupGHM.proven(name)
+    return [] if ok else [f"the default preset {name or '(none)'} is not proven by bench rows {m}: bench it beside bare "
+                          f"(soupGHM.py proven {name})"]
+
+
+def needs() -> list:
+    """Every preset in use/ and in experiments/soup/ (the default's folder) lists each piece's "refuses to go without"
+    (PIECES.md) before it: a preset that misses one stops at apply (helix, 2026-12-13: packet.handbrief without
+    packet.state), and the bench round it was in ran nothing."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    need, out = soupGHM.needs(), []
+    for path in sorted([*(G / "presets" / "use").glob("*.json"), *(G / "presets" / "experiments" / "soup").glob("*.json")]):
+        got = [str(spec).split()[0] for spec in json.loads(path.read_text(encoding="utf-8")).get("pieces") or []]
+        out += [f"preset {path.stem}: {piece} refuses to go without {req}, which is not listed before it"
+                for i, piece in enumerate(got) for req in sorted(need.get(piece, ()))
+                if not any(h == req or h.split("+")[0] == req for h in got[:i])]
+    return out
 
 
 def incidents() -> list:
@@ -633,14 +659,37 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
-def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None) -> list:
-    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every surface
+def dispatched(source: str) -> set:
+    """The verbs ghmGHM.py's main() answers: the keys of its `passing` and `doors` dicts and every string `word` is
+    compared to (`word == "x"`, `word in ("x", "y")`), minus the help and version flags."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) \
+                and any(isinstance(t, ast.Name) and t.id in ("passing", "doors") for t in node.targets):
+            found |= {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        elif isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "word" \
+                and isinstance(node.ops[0], (ast.Eq, ast.In)):
+            right = node.comparators[0]
+            found |= {c.value for c in ([right] if isinstance(right, ast.Constant) else getattr(right, "elts", []))
+                      if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return found - {"help", "--help", "-h", "--version", "--selftest"}
+
+
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None,
+             main: str | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every verb its
+    main() dispatches is in that docstring and has a row (2026-12-13: `ghm away` was wired but on neither), every surface
     case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
     The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
     text = read("CONTRACT.md") if text is None else text
     if not text:
         return ["CONTRACT.md is missing: the outside of ghm has no page"]
-    door = (ast.get_docstring(ast.parse(read("loadout/ghmGHM.py"))) or "") if door is None else door
+    source = read("loadout/ghmGHM.py")
+    door = (ast.get_docstring(ast.parse(source)) or "") if door is None else door
+    if main is None:
+        tree = ast.parse(source)
+        main = next((ast.get_source_segment(source, f) or "" for f in tree.body
+                     if isinstance(f, ast.FunctionDef) and f.name == "main"), "")
     verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
              for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
     folder = GM / "workshop" / "bench" / "surface"
@@ -649,7 +698,9 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
                  if line.strip() and not line.lstrip().startswith("#")]
     saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
              for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
-    out = [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs) if f"`ghm {v}" not in text]
+    wired = dispatched(main) if main else set()
+    out = [f"ghm {v} is dispatched but not in the help" for v in sorted(wired - verbs)]
+    out += [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs | wired) if f"`ghm {v}" not in text]
     out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
     out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
     out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
@@ -657,14 +708,18 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
 
 
 def contract_selftest() -> bool:
-    """A true page passes; a command with no row, a case with no row, a case with no snapshot and a stray snapshot
-    are each a fault."""
+    """A true page passes; a command with no row, a dispatched verb missing from the help (and from the page), a case
+    with no row, a case with no snapshot and a stray snapshot are each a fault."""
     door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
-    return (contract(page, door, ["01-x"], {"01-x"}) == []
-            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}))
-            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}))
-            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set()))
-            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"})))
+    main = ('def main(argv):\n    word = argv[0]\n    if word in ("-h", "--version", "a"):\n        return 0\n'
+            '    if word == "go":\n        return 0\n    passing = {"b": "b.py"}\n    doors = {"go": go}\n')
+    unseen = " ".join(contract(page, door, ["01-x"], {"01-x"}, main.replace('"b.py"}', '"b.py", "far": "f.py"}')))
+    return (contract(page, door, ["01-x"], {"01-x"}, main) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}, main))
+            and "ghm far is dispatched but not in the help" in unseen and "ghm far has no row" in unseen
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}, main))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set(), main))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"}, main)))
 
 
 def constitution_selftest() -> bool:
@@ -679,7 +734,7 @@ def constitution_selftest() -> bool:
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, installed, native_prompt, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
+          stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, contract, hooks]
 
 
