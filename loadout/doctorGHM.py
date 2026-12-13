@@ -118,6 +118,22 @@ def dead_hooks(entries: list, files: list[Path]) -> list[str]:
     return sorted(set(out))
 
 
+def hooks_off(repo: Path, home: Path | None = None) -> list[str]:
+    """`disableAllHooks: true` in the repo's settings, its settings.local.json or the user's own settings turns every hook
+    off, so no piece runs however well it is wired (2026-12-13: the doctor said ALIVE over it; apply only warned)."""
+    out = []
+    for where, path in ((".claude/settings.json", repo / ".claude" / "settings.json"),
+                        (".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
+                        ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
+        try:
+            held = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        except (ValueError, OSError):
+            continue                           # a file that does not parse is another fault's to tell
+        if isinstance(held, dict) and held.get("disableAllHooks") is True:
+            out.append(f"off         {where} sets disableAllHooks: no hook runs, so no piece here works")
+    return out
+
+
 def user_servers(repo: Path, config: Path | None = None) -> str:
     """" graph_serve" when ~/.claude.json starts graphify's MCP server for this folder, else "". graphify.cloud
     registers the server there, as `python -m graphify.serve` (graph_serve.py's own job, done by graph_serve's
@@ -146,6 +162,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         parsed = None
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
+    out += hooks_off(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -623,6 +640,15 @@ def selftest() -> int:
         cases += [("an identical command in both files runs once, so is not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
         cases += [("two different scripts are not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        cases += [("hooks left on: no fault says they are off", not any(f.startswith("off") for f in faults(plain)))]
+        (plain / ".claude" / "settings.local.json").write_text('﻿{"disableAllHooks": true}\r\n', encoding="utf-8")
+        cases += [("disableAllHooks in settings.local.json is a fault, so the doctor cannot say ALIVE",
+                   any(f.startswith("off") and "settings.local.json" in f for f in faults(plain)))]
+        (plain / ".claude" / "settings.local.json").unlink()
+        (Path(tmp) / ".claude").mkdir(exist_ok=True)
+        (Path(tmp) / ".claude" / "settings.json").write_text('{"disableAllHooks": true}', encoding="utf-8")
+        cases += [("disableAllHooks in the user's own settings is a fault too", any("settings.json" in f for f in hooks_off(plain, home=Path(tmp)))),
+                  ("disableAllHooks false is no fault", not hooks_off(repo, home=repo))]
         hooks, name = repo / ".claude" / "hooks", next(iter(sorted(SHIPPED)))
         hooks.mkdir(parents=True)
         (hooks / name).write_text("old", encoding="utf-8")
