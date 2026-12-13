@@ -28,5 +28,5 @@ def install(repo: Path) -> None:
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(subprocess.run([sys.executable, "-B", str(G / "coronerGHM.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("coroner.base installed")
