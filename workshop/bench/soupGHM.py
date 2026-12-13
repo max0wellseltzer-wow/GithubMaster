@@ -1,6 +1,6 @@
-"""soupGHM.py: where GithubMaster stands on 53 numbers, and a primordial soup that breeds stackables against the bench.
+"""soupGHM.py: where GithubMaster stands on 55 numbers, and a primordial soup that breeds stackables against the bench.
 
-    python -B workshop/bench/soupGHM.py metrics              the 53 numbers: 7 quality, 7 token, 39 more; each with its way
+    python -B workshop/bench/soupGHM.py metrics              the 55 numbers: 7 quality, 7 token, 39 more; each with its way
     python -B workshop/bench/soupGHM.py metrics --save       ... and append the snapshot to soup.txt (the scoreboard)
     python -B workshop/bench/soupGHM.py metrics --live       ... plus the start tokens of a real one-turn haiku session here
     python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
@@ -8,6 +8,7 @@
                                                              breed, cross, mutate; a tournament; the champion preset
     python -B workshop/bench/soupGHM.py predict PRESET [--sheet WORDS] [--record]   the soup's guess, kept in soup.txt
     python -B workshop/bench/soupGHM.py calibrate            every kept guess against what the bench measured after it
+    python -B workshop/bench/soupGHM.py proven [PRESET]      exit 0 only if its rows beat bare (default: the everywhere one)
     python -B workshop/bench/soupGHM.py --selftest
 
 Why (Max, 2026-12-12): "githubmaster has added too much too fast". 240 pieces, 203 presets, 26 stacks, 1,561 commits
@@ -494,6 +495,22 @@ def run_noise(rows: list[dict]) -> float:
     return statistics.median(sds) if sds else 0.0
 
 
+def everywhere_default() -> str:
+    """The preset every session on a PC gets (everywhereGHM.DEFAULT), read from the file, not imported."""
+    text = (REPO / "loadout" / "presets" / "everywhereGHM.py").read_text(encoding="utf-8")
+    found = re.search(r'^DEFAULT = "([^"]+)"', text, re.M)
+    return found.group(1) if found else ""
+
+
+def proven(name: str, min_runs: int = 6) -> tuple[bool, dict]:
+    """A preset earns a word like "default" or "better" only from rows: min_runs+ runs where bare ran too, cheaper per
+    run than bare, and RIGHT share no more than one point under bare's. (2026-12-12: a claim was written about a preset
+    from its name and a sheet, not from its rows. This is the check that would have stopped it.)"""
+    m = measured(name)
+    ok = m["runs"] >= min_runs and m["cost_x"] < 1.0 and m["right_pts"] >= 100 * QUALITY_FLOOR
+    return ok, m
+
+
 def calibrate() -> list[str]:
     """Every recorded guess against what the bench measured after it. Two bands: the soup's own (doubt about the gene
     prices only) and that band widened by run noise for the runs actually measured (1.28 sd: the same 80%)."""
@@ -533,7 +550,7 @@ def git(*args: str) -> str:
 
 
 def measure(live: bool = False) -> list[dict]:
-    """The 53 numbers. Each: id, group, name, value, better (up/down), target (core only), how."""
+    """The 55 numbers. Each: id, group, name, value, better (up/down), target (core only), how."""
     tracked = [f for f in git("ls-files").splitlines()]
     live_files = [f for f in tracked if not f.startswith("workshop/archived/")]
     py = [REPO / f for f in live_files if f.endswith(".py") and (REPO / f).is_file()]
@@ -670,6 +687,13 @@ def measure(live: bool = False) -> list[dict]:
         ("T20", "tokens", "skills listed at start", skills, "down", ".claude/skills folders (each adds a listing line)"),
         ("T21", "tokens", "agents listed at start", agents, "down", ".claude/agents"),
     ]
+    default_ok, _ = proven(everywhere_default())
+    graded = [line for line in calibrate()[1:-1] if "no runs yet" not in line]
+    more += [
+        ("Q19", "quality", "the everywhere default beats bare on rows", float(default_ok), "up", "soupGHM proven DEFAULT"),
+        ("Q20", "quality", "soup guesses inside their noisy band", sum(line.endswith("yes") for line in graded)
+         / (len(graded) or 1), "up", "soupGHM calibrate: graded guesses, run-noise band"),
+    ]
     for mid, group, name, value, better, how in more:
         add(mid, group, name, value, better, how)
     if live:
@@ -780,6 +804,12 @@ def main(argv: list[str]) -> int:
                 f.write(json.dumps(guess) + "\n")
             print(f"recorded in {SNAPSHOTS.relative_to(REPO).as_posix()}: `soup calibrate` grades it after the next bench run")
         return 0
+    if cmd == "proven":
+        name = argv[1] if len(argv) > 1 and not argv[1].startswith("-") else everywhere_default()
+        ok, m = proven(name)
+        print(f"{'PROVEN' if ok else 'NOT PROVEN'}: {name}: {json.dumps(m)} (needs 6+ runs beside bare, cheaper, RIGHT "
+              "no more than 1 point under)")
+        return 0 if ok else 1
     if cmd == "calibrate":
         print("\n".join(calibrate()))
         return 0
