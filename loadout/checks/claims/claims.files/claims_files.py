@@ -24,7 +24,8 @@ import hookkit as kit  # noqa: E402
 
 CLAIM = re.compile(r"\b(?:created|wrote|added|saved|updated|edited|changed|made)\b[^`\n]{0,40}`([^`\s]+)`", re.I)
 PATHY = re.compile(r"/|\.[A-Za-z0-9]{1,6}$")
-POINTER = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,6}):(\d+)(?:-\d+)?(?::\d+)?`")
+POINTER = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,6}):(\d+)(?:-(\d+))?(?::\d+)?`")
+FENCE = re.compile(r"^```.*?^```", re.S | re.M)   # a code block quotes; it does not point
 
 
 def last_text(lines: list) -> str:
@@ -62,7 +63,8 @@ def past_end(text: str, places: list) -> list:
     soup (workshop/research/2026-12-14_primordial-soup): this check crossed with deck's remember/anchors.py, which
     follows a pointer across edits. A missing file is missing()'s business, not this one's."""
     out = []
-    for name, n in dict.fromkeys(POINTER.findall(text)):
+    for name, start, end in dict.fromkeys(POINTER.findall(FENCE.sub("", text))):
+        n = max(int(start), int(end or 0))   # a range is past the end when its last line is
         for base in places:
             f = Path(name) if Path(name).is_absolute() else base / name.lstrip("/")
             if f.is_file():
@@ -114,6 +116,8 @@ def selftest() -> int:
              "a pointer with no claim": ("The bug is at `src/a.py:40-44`.", True),
              "a pointer in range, no claim": ("See `src/a.py:1`.", False),
              "a pointer to a missing file": ("See `src/zzz.py:3`.", False),
+             "a range whose end is past the end": ("Edited `src/a.py:1-40`.", True),
+             "a pointer inside a code fence": ("Run this:\n```\nprint(`src/a.py:12`)\n```\nDone.", False),
              "not a path": ("I added `--verbose` and changed `foo`.", False),
              "no claim": ("See `src/zzz.py` later.", False),
              "a deeper folder's path": ("I changed `a.log/evals/R.md`.", False),

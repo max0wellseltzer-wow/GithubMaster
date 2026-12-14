@@ -23,7 +23,10 @@
    with it is selfing by construction.
 10. **Plain soup stagnates.** FOUND. Seed 13 plain: best fitness 0.393 from generation 1 to 12, never beaten.
     Hybrid seed 14 broke its ceiling at generation 10 (0.414) with higher mean novelty (0.576 vs 0.537).
-    One seed each: a lead, not a proof.
+    One seed each: a lead, not a proof. REFUTED by the correctness judge (`../judging/kill-correctness.md`): plain
+    matter-1 also broke its ceiling; the hybrid's record is a one-step inversion of CONSTITUTION.md available from
+    generation 1 and owes nothing to the hybrid organs; the hybrid's fitness carries an antibody penalty, so its
+    "best" is on another scale.
 11. **Pantry count bug.** FIXED. The pot shared the pantry list, so cut-offs inflated the reported food size
     (`food` 724 = `food_end` 724 in seed 11; true pantry 664). The pot now copies the list.
 

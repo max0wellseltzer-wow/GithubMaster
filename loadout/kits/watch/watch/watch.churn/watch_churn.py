@@ -82,24 +82,27 @@ def put(top, rel, text, msg, date=None, who=None) -> None:
 
 
 def reedited(top, last=10, least=2) -> list:
-    """[(commits, file)]: files still here that are in `least` or more of the last `last` commits, most first.
-    A file touched again soon is the best guess at the next one touched (primordial soup 2026-12-14: on held-out
-    GithubMaster history this beat plain size 8x)."""
-    again = Counter(f for c in history(top, limit=last) for f in set(c["files"]))
+    """[(commits, file)]: files still here that are in `least` or more of the last `last` commits that changed files
+    (merges list none and do not count), most first. What it predicts: the file is edited again soon (held out on
+    GithubMaster's newer history, about 7x the rate of other files). It says little about bugs: among files edited
+    again, the next touch is a fix only 1.35x more often (primordial-soup/judging/, two skeptics, 2026-12-14)."""
+    real = [c for c in history(top, limit=last * 3) if c["files"]][:last]
+    again = Counter(f for c in real for f in set(c["files"]))
     return [(n, f) for f, n in again.most_common() if n >= least and count(top, f)][:TOP]
 
 
 def table(top, days) -> str:
     seen = Counter(f for c in history(top, days) for f in c["files"])
     rows = sorted(((n * count(top, f), n, count(top, f), f) for f, n in seen.items() if count(top, f)), reverse=True)
-    # no relative-churn column (Nagappan & Ball 2005): on GithubMaster's own last 400 commits, held out, it ranked
-    # files later fixed worse than chance (AUC 0.30; absolute churn 0.74). primordial-soup/tasks55/wonders.md item 5
+    # no relative-churn column (Nagappan & Ball 2005): on GithubMaster's last 400 commits, held out, it ranked files
+    # later fixed in reverse (AUC 0.30-0.38 in two independent scripts) because dividing by size flips size, and size
+    # alone ranks best (0.83; absolute churn 0.74). primordial-soup/tasks55/wonders.md item 5, judging/
     out = [f"[watch.churn] hotspots, last {days} days: commits x lines"]
     out += [f"  {n:3d} x {size:5d} = {score:6d}  {f}" for score, n, size, f in rows[:TOP]]
     if not rows:
         return "\n".join(out + ["  no changed files"])
     hot = reedited(top)
-    out += ["", "[watch.churn] re-edited: in 2+ of the last 10 commits (likely next to change)"]
+    out += ["", "[watch.churn] re-edited: in 2+ of the last 10 commits (likely to be edited again)"]
     out += [f"  {n:3d} of 10  {f}" for n, f in hot] or ["  none"]
     return "\n".join(out)
 
@@ -122,6 +125,9 @@ def selftest() -> int:
     bad += ["history lost the subject"] * (history(top, limit=1)[0]["subject"] != "big" or len(history(top)) != 8)
     bad += ["sample missed the biggest"] * (sample(top, 1) != ["big.py"])
     bad += ["blame wrong"] * (len(blame(top, "big.py")) != 50)
+    for i in range(6):                             # merges and empty commits change no file: they are not the window
+        kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", f"empty {i}")
+    bad += ["empty commits pushed files out of re-edited"] * (reedited(top)[:1] != [(3, "hot.py")])
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():
         import json as js

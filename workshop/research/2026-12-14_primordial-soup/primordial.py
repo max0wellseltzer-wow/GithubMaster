@@ -427,11 +427,12 @@ def probe(name: str, file: str | None) -> None:
 HATCH = '''"""{name}: a draft hook hatched from the primordial soup (workshop/research/2026-12-14_primordial-soup).
 DNA: {show}
 Past: fired {tn} times, a fix followed {tk} ({tp:.0%}). Future (held out): fired {fn}, a fix followed {fk} ({fp:.0%}),
-base rate {base:.0%}. Temperament: {temper}. A DRAFT: no bench rows; not installed anywhere.
+base rate {base:.1%}. Temperament: {temper}. A DRAFT: no bench rows; not installed anywhere.
 
 PostToolUse on Edit|Write: measures the edited file from git history the way the soup did and, when the DNA holds,
-adds one line of context. Atoms about the commit (its words, size, hour) are unknown mid-edit and do not block.
-Fails open.
+adds one line of context. `streak` and `added` are measured live (added: lines the working tree adds to the file
+against HEAD). An atom it cannot measure mid-edit (the commit's words, size, hour) counts as NOT holding: the hook
+stays quiet rather than guess (2026-12-14: a skeptic found the first draft fired on every edit). Fails open.
 """
 import json
 import os
@@ -457,7 +458,15 @@ def facts(rel):
     pos = [where[m.split("|", 1)[0]] for m in mine if m.split("|", 1)[0] in where]
     fixes = [where[m.split("|", 1)[0]] for m in mine if m.split("|", 1)[0] in where and FIX.search(m)]
     parts = rel.split("/")
-    return {{"churn50": sum(1 for i in pos if i < 50), "churn200": sum(1 for i in pos if i < 200),
+    try:
+        added = sum(int(r.split("\\t")[0]) for r in git("diff", "--numstat", "HEAD", "--", rel).splitlines()
+                    if r.split("\\t")[0].isdigit())
+        if not pos and not added and os.path.isfile(rel):
+            added = sum(1 for _ in open(rel, "rb"))
+    except Exception:
+        added = None
+    return {{"streak": sum(1 for i in pos if i < 10), **({{"added": added}} if added is not None else {{}}),
+            "churn50": sum(1 for i in pos if i < 50), "churn200": sum(1 for i in pos if i < 200),
             "since_last": (pos[0] + 1) if pos else 1000, "since_fix": (fixes[0] + 1) if fixes else 1000,
             "fixes_before": len(fixes), "born": not pos, "age": (pos[-1] + 1) if pos else 0,
             "top": parts[0] if len(parts) > 1 else "(root)", "sub": "/".join(parts[:2]) if len(parts) > 2 else parts[0],
@@ -490,11 +499,12 @@ def main():
         f = facts(rel)
         for neg, atom in DNA:
             h = holds(atom, f)
-            if h is not None and h == neg:
+            if h is None or h == neg:   # unknown is not a yes
                 return
         print(json.dumps({{"hookSpecificOutput": {{"hookEventName": "PostToolUse", "additionalContext":
-            "{name}: edits like this one to " + rel + " were followed by a fix within {horizon} commits "
-            "{fp:.0%} of the time in this repo's history (base {base:.0%}). Re-read the change and run its check."}}}}))
+            "{name}: in this repo's history, edits like this one to " + rel + " were followed within {horizon} commits "
+            "by a commit whose subject says fix {fp:.0%} of the time (base {base:.1%}); mostly because the file gets "
+            "edited again soon. Re-read the change and run its check."}}}}))
     except Exception:
         pass
 

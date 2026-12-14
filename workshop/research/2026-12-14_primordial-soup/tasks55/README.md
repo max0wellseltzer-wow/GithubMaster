@@ -12,7 +12,12 @@ or FIXED. Code changes went into existing pieces (red selftest first, then green
 | Watch, checks, guards | `watch.md` | watch.churn `reedited()` shared with watch.retro; layout guard names itself when it refuses |
 | Wonders (laws from the wide world) | `wonders.md`, `wonders.py` | measurements only; `python -B wonders.py` reprints every number |
 
-The bands checked each other. The sharpest catch: band 4 added a relative-churn column (Nagappan & Ball 2005) to
-watch.churn, and band 5 measured that same signal on GithubMaster's held-out history at AUC 0.30, worse than
-chance, against 0.74 for absolute churn. The column came back out. The streak gene held up from every angle:
-8 of 8 history soups evolved it, and the newest 300 commits give it 16x the base rate (wonders 10).
+The bands checked each other. Band 4 added a relative-churn column (Nagappan & Ball 2005) to watch.churn; band 5
+measured it on GithubMaster's held-out history at AUC 0.30, a reversed signal (dividing by size flips size, and
+size alone ranks best at 0.83). The column was taken out before any commit.
+
+Then three judges ran on all of it (`../judging/`, the saved workflow's Fascinate and Kill stages, by hand). What
+they changed: the streak gene predicts that a file is EDITED again (about 7x held out), not that it is fixed (a fix
+among those re-edits is only 1.35x likelier); "8 of 8 soups" is one history under 8 seeds, not 8 histories; the
+16x in wonders 10 uses a different base population (8.7x like for like) and an outcome that is not a fix. See
+`../judging/README.md`.

@@ -22,6 +22,8 @@ which says the L3 operators carry too much heredity (a lesson for the next boil,
 **WONDER (did not know it could exist).** Four history soups, four seeds, no shared organisms, and every one
 evolved the same gene on its own: `streak>=2`. Convergent evolution on git history: a file a session keeps coming
 back to is a file about to be fixed, 8x the base rate on commits the soup never saw.
+*Judged later the same day (`judging/`): weakened. The seeds share one history, so "convergent" is one signal found
+8 times; and the gene mostly predicts that the file is edited again (7x), with a fix among those only 1.35x likelier.*
 
 **ELEGANCE (two parts click into one obvious-afterwards whole).** claims.files x anchors. One check said "the file
 you claim exists"; deck's anchors said "a pointer moves when lines move". Crossed: "the line you point at exists".
@@ -29,6 +31,9 @@ Twenty lines, one regex, and every handoff that cites `file:line` gets a little 
 
 **PROPHECY (it predicts something measurable).** mizueth (`added>=4 & streak>=2`): 136 future fires, 24 followed by
 a fix (18% vs 1.5%). It is a number a bench can test: hatched as `births/mizueth.py`, waiting for its arm.
+*Judged: the numbers reproduce, but the 24 trace to 7 fix commits (5 of them review passes), and the first hatched
+hook fired on every edit (it could not compute its atoms and counted them as true). Rehatched: unknown atoms now
+keep it quiet; `streak` and `added` are measured live.*
 
 **DANGER (it shows a failure mode).** The inbreeding exploit. Given a fitness of "new to the food, close to the
 parent", the soup found that copies of copies score best and filled 123 of 160 places with them in twelve
