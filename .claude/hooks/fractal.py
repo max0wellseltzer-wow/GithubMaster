@@ -19,22 +19,37 @@ Every card has the same shape and the same hard size (CAP bytes), whatever it st
 
 A folder with more than FAN children gets groups between it and them (named first..last), so a card never
 grows and the depth grows with the logarithm of the repo. Descending costs one card per step. Nothing is
-summarised by a model: the cards are rebuilt from graph.json alone, in seconds, whenever it is newer.
-A find, open or root on a checkout that has graph.json but no usable cards, or cards older than graph.json, rebuilds
-them first, once: the answer never comes from an older graph, and a broken build says why (exit 2) instead of guessing.
+summarised by a model: the cards are rebuilt from graph.json and Max's notes (the `say:` lines and the kept words), in
+seconds, whenever either changes. A find, open or root on a checkout that has graph.json but no usable cards, or cards
+not built from the inputs on disk now, rebuilds them first, once. Freshness is the size and sha256 of graph.json, of the
+notes and of this builder's own source, never their mtimes: a copy or an unpack can keep an old mtime on new content.
+Each card and the fingerprint come from one read of those inputs, and every open checks the cards file against the
+sha256 sealed at its end when it was built, so a cut-short or torn cards file is rebuilt rather than answered from. With
+graph.json gone but the cards still there, the answer is refused (exit 2) rather than given from a graph that is no
+longer on disk. A broken build says why (exit 2) instead of guessing. An id escapes # and % inside a name (%23, %25), so
+# only ever separates a path from a symbol. A node whose text is not valid UTF-8 is left out, and a kept-words key that
+names no card is not dropped: build and the start hook both say which. A note or the kept words file is read as UTF-8 or
+as UTF-16 with its byte order mark; any other encoding is named as not read, never dropped in silence. A backslash in a
+graph's file name is a folder separator on Windows only: elsewhere pkg\\a.py is a file of its own.
 Standard library only.
 """
 
+import hashlib
 import json
 import os
 import math
 import re
-import sqlite3
 import subprocess
 import sys
 import time
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
+
+try:
+    import sqlite3
+except ImportError:          # a Python built without sqlite3 cannot read or write cards: main() says so, the hook costs nothing
+    sqlite3 = None
 
 CAP, FAN, TIES = 1200, 12, 5          # bytes per card, children per card, ties per card
 # The cards live beside the graph they are built from: a repo that allows graphify-out/ at its root needs nothing
@@ -47,6 +62,103 @@ DULL = {"the", "and", "for", "with", "from", "this", "that", "self", "none", "tr
 
 def words(text: str) -> list[str]:
     return [w.lower() for w in WORD.findall(text or "") if len(w) > 2 and w.lower() not in DULL]
+
+
+def nfc(text):
+    """The text in Unicode NFC. macOS hands file names back decomposed (NFD: 'ï' is 'i' and a combining mark), and a
+    query is typed composed. Every name is put in NFC on the way in (graph.json, notes, a query, an id), so one spelling
+    is stored, found and printed. A combining mark is not a letter to \\w, so without this an NFD name split into pieces."""
+    return unicodedata.normalize("NFC", text) if isinstance(text, str) else text
+
+
+def scripted(text: str) -> list[str]:
+    """The runs of letters, digits and combining marks written in a script WORD does not read (accents, CJK, Cyrillic,
+    Devanagari), lower-cased and kept whole. `words` reads ASCII only, so without this a folder named 文档 or a file
+    naïve_parser.py could never be found by the word the name is written in. A combining mark (category M) is part of
+    its word: \\w does not match it, so हिन्दी would split into single letters and match unrelated names (round-5 break).
+    Used the same way on the index side and on the query side."""
+    text = nfc(text or "").lower()
+    if text.isascii():
+        return []
+    runs, run = [], []
+    for ch in text:
+        if ch.isalnum() or ch == "_" or unicodedata.category(ch)[0] == "M":
+            run.append(ch)
+        elif run:
+            runs.append("".join(run))
+            run = []
+    if run:
+        runs.append("".join(run))
+    return [w for w in runs if not w.isascii()]
+
+
+def like_escaped(text: str) -> str:
+    """The text as a LIKE pattern body that matches it literally: % and _ are wildcards in SQL LIKE, and a query that
+    holds them must not match every row. Used with `escape '\\'` in every LIKE below."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+ESCAPE = {"%": "%25", "#": "%23", "\n": "%0A", "\r": "%0D", "\t": "%09"}
+UNESCAPE = {"25": "%", "23": "#", "0A": "\n", "0D": "\r", "09": "\t"}
+
+
+def ident(text: str) -> str:
+    """The text as it reads inside a card id. `#` only ever separates a path from a symbol, so a # in a file or symbol
+    name is written %23 (and % as %25). Without this the file a#b.py and the symbol b.py#c of the file a had one id, and
+    the second card overwrote the first (round-6 break). Line breaks and tabs are escaped too: a card is read line by line."""
+    return "".join(ESCAPE.get(ch, ch) for ch in text)
+
+
+def unident(text: str) -> str:
+    """The text an id was made from: the inverse of ident, for what a person reads (a path to Read, a label)."""
+    return re.sub(r"%(25|23|0A|0D|09)", lambda m: UNESCAPE[m.group(1)], text)
+
+
+def aliases(key: str) -> tuple:
+    """The card ids a kept-words key can name. A file or folder is written by its raw name, which ident turns into its id
+    (a raw # becomes %23 and a raw % becomes %25): so `src/a%23b.py` names the file with that literal name, never a#b.py
+    (round-7 break). A symbol or a group has its raw # (its id as `open` prints it), so a key with a # is taken as written
+    as well. ident is injective, so two keys never share an alias (build checks this)."""
+    return (key, ident(key)) if "#" in key else (ident(key),)
+
+
+def valid_text(value) -> bool:
+    """True when every string in `value` can be stored and printed as UTF-8. A lone surrogate (a name from a file system
+    that is not UTF-8, written as \\udc80 in graph.json) is neither, so the node that holds it is left out and named."""
+    try:
+        json.dumps(value, ensure_ascii=False).encode("utf-8")
+        return True
+    except UnicodeError:
+        return False
+
+
+def plain(text) -> str:
+    """The text as UTF-8 can hold it: a lone surrogate (a name from a file system that is not UTF-8, \\udc80 in the str) is
+    written as the four characters \\udc80. A message, a warning or a log line made from a file name is then always
+    storable and printable, so one odd name cannot stop the build (round-8 break: a warning with the raw name failed
+    sqlite and the log, and the whole index went with it)."""
+    return str(text).encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def posix_path(source: str) -> str:
+    """A graph's source_file with / between its parts. On Windows a backslash is the separator. Elsewhere it is a character
+    of the name: pkg\\a.py is one file, not pkg/a.py, so the two keep their own cards (round-8 break)."""
+    return source.replace("\\", "/") if os.name == "nt" else source
+
+
+def note_text(body: bytes):
+    """The text of a note or the kept words file, or None when its bytes are neither UTF-8 (with or without a byte order
+    mark) nor UTF-16 with its byte order mark, which is what Windows PowerShell 5 writes. The caller says so; nothing is
+    read as garbage (round-8 break: a UTF-16 note was read as text with no frontmatter and dropped in silence)."""
+    if body[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        try:
+            return body.decode("utf-16")
+        except UnicodeDecodeError:
+            return None
+    try:
+        return body.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
 
 
 def short(n: int) -> str:
@@ -62,28 +174,141 @@ def gist_of(counter: Counter, n: int = 6) -> str:
     return ", ".join(name for name, _ in counter.most_common(n))
 
 
-def build(repo: Path) -> dict:
-    """Read graph.json once, write every card and the word index. Returns the counts."""
-    started, repo = time.time(), Path(repo).resolve()
-    source = repo / GRAPH
-    if not source.is_file():                     # a fresh clone: graphify-out/ is not committed
-        raise SystemExit(f"fractal: no {GRAPH} here, and the cards are built from it. "
-                         "Run first: graphify update . --force   then: python fractal.py build")
-    stamp = str(source.stat().st_mtime_ns)       # taken before the read: an edit during the build leaves the index stale, not wrong
-    graph = json.loads(source.read_text(encoding="utf-8"))
+def builder_print() -> str:
+    """What built the cards: this file's own bytes. A change to how a card is written is a change to the cards, so an
+    index from another builder is rebuilt, never served as current (the round-2 break: an older builder's cards were
+    served with no rebuild, and every future builder fix would have stayed out of existing caches)."""
+    try:
+        return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    except OSError:
+        return "builder-unreadable"                  # the same value at build and at check: never a rebuild loop
+BUILDER = builder_print()
+
+
+def graph_print(data: bytes) -> str:
+    """What a graph.json holds: its size and the sha256 of its bytes. Never its mtime: an edit that keeps the old mtime
+    (cp -p, tar x, rsync -t) is still an edit, and the cards must answer from it."""
+    return f"{len(data)}:{hashlib.sha256(data).hexdigest()}"
+
+
+def note_key(path: Path, repo: Path) -> str:
+    """The name a note goes by: its path under the repo. A vault given as an absolute path that reaches the repo through a
+    link (or lies outside it) is named by its resolved path, or by the path as given, instead of failing the build."""
+    for candidate in (path, path.resolve()):
+        try:
+            return candidate.relative_to(repo).as_posix()
+        except ValueError:
+            continue
+    return path.as_posix()
+
+
+def read_inputs(repo: Path):
+    """Every input a card is built from, read once: (graph.json bytes or None, {name: bytes | None | OSError}). A note
+    maps to None when absent and to its OSError when unreadable. Each card and the fingerprint come from these same
+    bytes, so an edit made while a build runs leaves the cards stale against the disk, never fresh by mistake."""
+    repo = Path(repo).resolve()
+    try:
+        data = (repo / GRAPH).read_bytes()
+    except OSError:
+        data = None
+    notes = {}
+    for path in [repo / SAYS] + (sorted(p for p in (repo / VAULT).rglob("*") if p.suffix.lower() == ".md") if (repo / VAULT).is_dir() else []):
+        key = note_key(path, repo)
+        try:
+            notes[key] = path.read_bytes() if path.is_file() else None
+        except OSError as error:
+            notes[key] = error
+    return data, notes
+
+
+def notes_print(notes: dict) -> str:
+    """What Max wrote into the cards: the kept words file and every vault note, by name and bytes. Each one is an input
+    to a card's gist, so an edit to any of them makes the cards stale exactly as an edit to graph.json does. Absent,
+    empty and unreadable are three different inputs."""
+    digest = hashlib.sha256()
+    for name, body in notes.items():
+        # surrogatepass: a note whose file name is not UTF-8 (\udc80 in the str) still has bytes to hash (round-7 break)
+        if body is None:
+            digest.update(f"{name}\0absent\0".encode("utf-8", "surrogatepass"))
+        elif isinstance(body, OSError):
+            digest.update(f"{name}\0unreadable\0".encode("utf-8", "surrogatepass"))
+        else:
+            digest.update(f"{name}\0{len(body)}\0".encode("utf-8", "surrogatepass"))
+            digest.update(body)
+    return digest.hexdigest()
+
+
+def inputs_print(data: bytes, notes: dict) -> str:
+    """Everything the cards are built from: this builder, graph.json (the bytes in `data`) and Max's notes. Never mtimes."""
+    return f"{BUILDER}|{graph_print(data)}|{notes_print(notes)}"
+
+
+def inputs_now(repo: Path):
+    """The fingerprint of the inputs on disk right now, or None when there is no readable graph.json."""
+    data, notes = read_inputs(repo)
+    return None if data is None else inputs_print(data, notes)
+
+
+NAME_KEYS = ("source_file", "label", "community_name", "source_location")   # the node fields a card or a query is matched on
+
+
+def graph_nodes(graph):
+    """(nodes, links, warnings): the graph's nodes and links, once each has the shape the cards are built from. A shape
+    that is not a graphify graph is a one-line refusal (exit 2 from every verb), never a traceback and never a half-built
+    index. Text that is not valid UTF-8 cannot be stored or printed: that node or link is left out, and the warnings name
+    it, so one bad file name cannot disable the index for the whole repo (round-6 break)."""
     listed = graph.get("nodes") if isinstance(graph, dict) else None
     if not isinstance(listed, list):             # `{}` or `[]` once built an empty index and answered "nothing" with exit 0
         raise SystemExit(f"fractal: {GRAPH} has no node list, so it is not a graphify graph. "
                          "Run first: graphify update . --force")
+    nodes, warnings = [], []
+    for i, node in enumerate(listed):
+        if not isinstance(node, dict):
+            raise SystemExit(f"fractal: {GRAPH} node {i} is not an object, so it is not a graphify graph. "
+                             "Run first: graphify update . --force")
+        if node.get("source_file") and (not isinstance(node["source_file"], str)
+                                        or not isinstance(node.get("id"), (str, int))):
+            raise SystemExit(f"fractal: {GRAPH} node {i} needs a text source_file and an id. "
+                             "Run first: graphify update . --force")
+        if not valid_text(node):
+            bad = next((k for k, v in node.items() if not valid_text([k, v])), "id")
+            warnings.append(f"node {i} of {GRAPH} left out: its {bad} is not valid UTF-8 text "
+                            f"({ascii(node.get(bad, bad))[:80]})")
+            continue
+        nodes.append(node)
+    links = graph.get("links", graph.get("edges", []))
+    if not isinstance(links, list) or not all(isinstance(link, dict) for link in links):
+        raise SystemExit(f"fractal: {GRAPH} has no usable list of links. Run first: graphify update . --force")
+    usable = [link for link in links if valid_text(link)]
+    if len(usable) < len(links):
+        warnings.append(f"{len(links) - len(usable)} link(s) of {GRAPH} left out: their text is not valid UTF-8")
+    return nodes, usable, warnings
+
+
+def build(repo: Path) -> dict:
+    """Read graph.json once, write every card and the word index. Returns the counts."""
+    started, repo = time.time(), Path(repo).resolve()
+    data, notes = read_inputs(repo)              # one read of every input: the fingerprint, the parse and the notes are of the same bytes
+    if data is None:                             # a fresh clone: graphify-out/ is not committed
+        raise SystemExit(f"fractal: no {GRAPH} here, and the cards are built from it. "
+                         "Run first: graphify update . --force   then: python fractal.py build")
+    fingerprint = inputs_print(data, notes)
+    # a BOM (Windows tools write one) is not a reason to fail; a non-UTF-8 byte is kept as a surrogate and drops one node
+    graph = json.loads(data.decode("utf-8-sig", "surrogateescape"))
+    listed, links, warnings = graph_nodes(graph)
+    for n in listed:                                  # the names the cards hold are NFC, as a query is
+        for key in NAME_KEYS:
+            if isinstance(n.get(key), str):
+                n[key] = nfc(n[key])
     nodes = [n for n in listed if n.get("source_file")]
     if not nodes:
         raise SystemExit(f"fractal: {GRAPH} has {len(listed)} nodes and none with a source_file: nothing to index")
-    file_of = {n["id"]: n["source_file"].replace("\\", "/") for n in nodes}
+    file_of = {n["id"]: ident(posix_path(n["source_file"])) for n in nodes}           # a card id: # and % escaped
     degree, between = Counter(), defaultdict(Counter)       # between[file][(other file, relation)]
     near = defaultdict(Counter)                             # near[symbol id][(relation, other label)]
     label = {n["id"]: n.get("label") or n["id"] for n in nodes}
     refs = Counter()                                        # (referencing file, defining file, identifier): rank's edges
-    for link in graph.get("links", graph.get("edges", [])):
+    for link in links:
         a, b, rel = link.get("source"), link.get("target"), link.get("relation", "ties")
         degree[a] += 1
         degree[b] += 1
@@ -102,11 +327,20 @@ def build(repo: Path) -> dict:
         files[file_of[n["id"]]].append(n)
 
     cards, terms = {}, []                                   # id -> [kind, parent, text]; (word, id)
-    said_by_max = says(repo)
+    said_kept, note_warnings = says_in(notes)                  # Max's words, by the key they were written under
+    warnings.extend(note_warnings)
+    said_by_max = {}
+    for key, kept_words in said_kept.items():
+        for alias in aliases(key):
+            if said_by_max.get(alias, kept_words) != kept_words:      # cannot happen (aliases are injective): said, not silent
+                raise SystemExit(f"fractal: kept words under {key!r} collide with other words for the card {alias!r}. "
+                                 f"Fix {SAYS}, then: python fractal.py build")
+            said_by_max[alias] = kept_words
     kids, stats, topics = defaultdict(set), {}, {}          # per folder: children, (files, syms), Counter of topics
 
-    for path, members in files.items():
-        base = path.rsplit("/", 1)[-1]
+    for path, members in files.items():                     # path: its card id, so # and % are escaped already
+        raw = unident(path)
+        base = raw.rsplit("/", 1)[-1]
         page = next((n for n in members if n.get("label") == base or n.get("node_kind") == "page"), None)
         syms = sorted((n for n in members if n is not page), key=lambda n: (-degree[n["id"]], n.get("label", "")))
         topic = Counter(n["community_name"] for n in members if named(n.get("community_name")))
@@ -129,17 +363,29 @@ def build(repo: Path) -> dict:
             lines.append(f"> +{len(syms) - FAN} more symbols: find \"<name>\"")
         lines += [f"~ {other}\t{rel}x{count}" for (other, rel), count in between[path].most_common(TIES)]
         cards[path] = ["file", parent_of(path), cut(lines)]
-        terms += [(w, path) for w in set(words(path) + words(gist) + [w for n in syms for w in words(n.get("label", ""))])]
+        names = " ".join([raw, gist] + [str(n.get("label", "")) for n in syms])
+        # the file's name as written, whole and without its extension: a basename made of DULL words (main.py, init.py)
+        # has no other term, so `find main.py` found nothing (round-8 break)
+        stem = base.rsplit(".", 1)[0] if "." in base else ""
+        names_of_file = {base.lower(), stem.lower()} - {""}
+        terms += [(w, path) for w in set(words(raw) + words(gist) + [w for n in syms for w in words(n.get("label", ""))]
+                                         + scripted(names) + list(names_of_file))]
         for n in syms:
             sid = sym_id(path, n)
+            if sid in cards:                                  # two symbols with one name and line: the first keeps the id, said
+                warnings.append(f"{unident(sid)} is in {GRAPH} twice; its card shows the first one")
+                continue
             what = "class" if n.get("_callable_class") else "callable" if n.get("_callable") else n.get("file_type", "node")
             line = (n.get("source_location") or "L1").lstrip("L")
-            body = [f"@ {sid}  symbol  {what}", f"= {clip(n.get('community_name') or n.get('label', ''), 120)}", f"^ {path}",
-                    f"src {path}:{line}  (Read with offset={line}, limit=60)" if n.get("file_type") != "document" else
-                    f"src {path}:{line}  (graphify section \"{clip(n.get('label', ''), 60)}\" --max-chars 3000, or Read offset={line} limit=60)"]
+            body = [f"@ {sid}  symbol  {what}",
+                    f"= {told(said_by_max, sid, clip(n.get('community_name') or n.get('label', ''), 120))}", f"^ {path}",
+                    f"src {raw}:{line}  (Read with offset={line}, limit=60)" if n.get("file_type") != "document" else
+                    f"src {raw}:{line}  (graphify section \"{clip(n.get('label', ''), 60)}\" --max-chars 3000, or Read offset={line} limit=60)"]
             body += [f"~ {clip(other, 60)}\t{rel}x{count}" for (rel, other), count in near[n["id"]].most_common(8)]
             cards[sid] = ["symbol", path, cut(body)]
-            terms += [(w, sid) for w in {*words(n.get("label", "")), str(n.get("label", "")).lower()[:80]}]
+            said_here = said_by_max.get(sid, "")               # Max's words for this symbol are findable like any card's
+            terms += [(w, sid) for w in {*words(n.get("label", "")), *scripted(str(n.get("label", ""))),
+                                         str(n.get("label", "")).lower()[:80], *words(said_here), *scripted(said_here)}]
         folder = parent_of(path)
         kids[folder].add(path)
         while folder != ".":
@@ -208,7 +454,7 @@ def build(repo: Path) -> dict:
             children = groups
         count, syms = stats[cid]
         big = sorted(children, key=lambda c: -stats[c][0] * 1000 - stats[c][1])[:5]
-        gist = clip(", ".join(name_of(c) for c in big) + (" [" + gist_of(topics[cid], 3) + "]" if topics[cid] else ""), 220)
+        gist = clip(", ".join(unident(name_of(c)) for c in big) + (" [" + gist_of(topics[cid], 3) + "]" if topics[cid] else ""), 220)
         gist = told(said_by_max, cid, gist)
         lines = [f"@ {cid}  {shown}  {short(count)} files {short(syms)} syms", f"= {gist}", f"^ {parent}"]
         room = max(30, (CAP - 420) // max(1, len(children)) - 28)
@@ -218,12 +464,24 @@ def build(repo: Path) -> dict:
         if shown != "group":
             lines += ties_of(cid)
         cards[cid] = [shown, parent, cut(lines)]
-        terms.extend((w, cid) for w in set(words(cid) + words(gist)))
+        terms.extend((w, cid) for w in set(words(unident(cid)) + words(gist) + scripted(unident(cid) + " " + gist)))
 
     roll(".")
     for folder in sorted(kids, key=lambda f: -f.count("/")):          # deepest first, so a child's gist exists
         order = sorted(kids[folder], key=lambda c: (not c.endswith("/"), c.lower()))
         emit(folder, parent_of(folder) if folder != "." else "", order, "repo" if folder == "." else "dir")
+    for key in sorted(said_kept):                                      # a key that names no card is said, never dropped silently
+        hits = sorted({alias for alias in aliases(key) if alias in cards})
+        if len(hits) > 1:                                              # one spelling must not reach two cards (round-7 break)
+            raise SystemExit(f"fractal: kept words for {key!r} name two cards ({' and '.join(map(repr, hits))}). "
+                             f"Write the key as the one meant, then: python fractal.py build")
+        if not hits:
+            hint = ""
+            if key in cards:                                           # a card id, written as open prints it: not a name
+                hint = f" ({key!r} is the card id of the name {unident(key)!r}: write the name)"
+            elif ident(key + "/") in cards:
+                hint = f" (a folder's card id ends with /: did you mean {key + '/'!r}?)"
+            warnings.append(f"kept words for {key!r} match no card, so no card shows them{hint}")
 
     out = repo / OUT
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -236,12 +494,19 @@ def build(repo: Path) -> dict:
     number = {cid: i for i, cid in enumerate(cards)}
     db.executemany("insert into cards values(?,?,?,?,?)", [(number[cid], cid, *row) for cid, row in cards.items()])
     db.executemany("insert or ignore into terms values(?,?)", [(w, number[cid]) for w, cid in terms])
-    info = {"graph_mtime": stamp, "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
-            "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}"}
+    info = {"inputs_fingerprint": fingerprint, "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
+            "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}",
+            "warnings": "\n".join(plain(w) for w in warnings)}     # what was left out or matched nothing: said by build and by the hook
     db.executemany("insert into refs values(?,?,?,?)", [(*key, n) for key, n in refs.items()])
     db.executemany("insert into meta values(?,?)", info.items())
     db.commit()
+    checked = db.execute("pragma quick_check").fetchone()[0]     # the build checks its own output before it is published
     db.close()
+    if checked != "ok":
+        fresh.unlink(missing_ok=True)
+        raise SystemExit(f"fractal: the cards built from {GRAPH} failed their own check ({checked}); nothing was written")
+    with fresh.open("ab") as handle:                         # the seal goes last, inside the one file, so one swap publishes both
+        handle.write(seal(fresh.read_bytes()))
     for attempt in range(20):                                # a reader never sees a half-written index;
         try:                                                 # on Windows the swap waits for a reader to close
             os.replace(fresh, out)
@@ -251,6 +516,23 @@ def build(repo: Path) -> dict:
     else:
         raise SystemExit(f"fractal: {out} is held open by another program; the new cards are in {fresh.name}")
     return info
+
+
+SEAL = b"FRACTAL-SHA256 "
+SEAL_SIZE = len(SEAL) + 64 + 1                           # the seal: a line of this many bytes at the very end of the file
+
+
+def seal(body: bytes) -> bytes:
+    """The last line of a cards file: the sha256 of every byte before it. SQLite ignores bytes after its last page."""
+    return SEAL + hashlib.sha256(body).hexdigest().encode("ascii") + b"\n"
+
+
+def sealed(data: bytes) -> bool:
+    """True when `data` is a cards file as build wrote it: its seal matches every byte before the seal."""
+    if len(data) <= SEAL_SIZE:
+        return False
+    body, tail = data[:-SEAL_SIZE], data[-SEAL_SIZE:]
+    return tail == seal(body)
 
 
 LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
@@ -286,31 +568,110 @@ def layout_files(repo: Path, known: set) -> list[tuple[str, str]]:
 
 
 def sym_id(path: str, n: dict) -> str:
-    name = " ".join(str(n.get("label") or n["id"]).split())[:80]
-    return f"{path}#{name}@{n.get('source_location', '')}"
+    """A symbol's id: its file's card id, `#`, the name, `@`, the line. The name is escaped, so its # cannot be taken for
+    the separator, and the line has no @, so the last @ ends the name whatever the name holds."""
+    name = ident(" ".join(str(n.get("label") or n["id"]).split())[:80])
+    loc = ident(str(n.get("source_location", ""))).replace("@", "%40")
+    return f"{path}#{name}@{loc}"
+
+
+def symbol_tail(cid: str, kind: str) -> str:
+    """The name a card is known by, lower-cased, for matching a query word: a symbol's name sits between its # and its
+    last @, so a name with @ or / in it is still whole."""
+    if kind == "symbol":
+        return cid.split("#", 1)[1].rsplit("@", 1)[0].lower()
+    return name_of(cid).lower()
 
 
 SAYS, VAULT = ".claude/fractal-says.json", "fractal-vault"
 
 
-def says(repo: Path) -> dict:
-    """What Max wrote about a card: `say:` in a vault note's frontmatter wins, then the kept file. The one
-    place a person's words enter the cards; everything else is rebuilt from the graph."""
-    repo, kept = Path(repo), {}
-    file = repo / SAYS
-    if file.is_file():
-        try:
-            kept = {str(k): str(v) for k, v in json.loads(file.read_text(encoding="utf-8")).items()}
-        except ValueError:
-            kept = {}
-    for note in sorted((repo / VAULT).glob("*.md")) if (repo / VAULT).is_dir() else []:
-        head = note.read_text(encoding="utf-8", errors="replace").split("\n---", 1)[0]
+def no_repeats(pairs) -> dict:
+    """json object_pairs_hook: a key written twice is refused, not the first or last one kept without a word."""
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"the key {key!r} is written twice")
+        out[key] = value
+    return out
+
+
+def says_in(notes: dict) -> tuple:
+    """(kept, warnings): what Max wrote about a card, from the notes read for this build (never a second read of the disk).
+    The kept file is one JSON object; a vault note counts only through its frontmatter (the --- block at the top), and its
+    `say:` wins over the kept file. Two spellings of one key, or two notes for one card, fail the build with the reason:
+    one of Max's words is never dropped without a word (round-7 breaks). The keys are the text as written, not yet matched
+    to a card: build matches them (see aliases)."""
+    kept, from_note, warnings = {}, {}, []
+    for name, body in notes.items():
+        if isinstance(body, OSError):
+            raise body                           # an unreadable note fails the build, loudly, through autobuild
+        if not body:
+            continue
+        if name == SAYS:                         # a typo here fails the build with the reason: never a card without Max's words, silently
+            fix = f"Fix {SAYS}, then: python fractal.py build"
+            text = note_text(body)
+            if text is None:
+                raise SystemExit(f"fractal: {SAYS} is neither UTF-8 nor UTF-16 text (with its byte order mark). "
+                                 f"Save it as UTF-8, then: python fractal.py build")
+            try:
+                words_by_card = json.loads(text, object_pairs_hook=no_repeats)
+            except ValueError as error:
+                raise SystemExit(f"fractal: {SAYS} is not valid JSON ({error}). {fix}")
+            if not isinstance(words_by_card, dict):
+                raise SystemExit(f"fractal: {SAYS} must be one JSON object of card id to words. {fix}")
+            for k, v in words_by_card.items():
+                if not isinstance(v, str):
+                    raise SystemExit(f"fractal: {SAYS} gives {k!r} a value that is not text (null, a number or a list). {fix}")
+                if not valid_text([k, v]):
+                    raise SystemExit(f"fractal: {SAYS} has text that is not valid UTF-8 ({ascii(k)}). {fix}")
+            spelled = {}
+            for k, v in words_by_card.items():           # a key with a stray space still names its card; two spellings of one key do not
+                key = nfc(k).strip()
+                if key in spelled:
+                    raise SystemExit(f"fractal: {SAYS} gives {spelled[key]!r} and {k!r} words for the same card ({key!r}); "
+                                     f"keep one. {fix}")
+                spelled[key] = k
+                kept[key] = nfc(v)
+            continue
+        # the frontmatter is the lines between the --- at the top and the next --- line; prose after it, or a note with
+        # no frontmatter at all, is never read for card: or say: (round-7 break: prose lines began "card:" and "say:")
+        text = note_text(body)
+        if text is None or "\x00" in text:           # not UTF-8 or UTF-16 text (UTF-16 without its byte order mark has NULs)
+            warnings.append(f"{name} is not UTF-8 or UTF-16 (with its byte order mark) text, so its card: and say: are not read")
+            continue
+        text = text.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff")
+        lines = text.split("\n")
+        if lines[0].strip() != "---":
+            continue
+        close = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+        if close is None:
+            warnings.append(f"{name} opens a frontmatter block (---) that never closes, so its card: and say: are not read")
+            continue
+        head = "\n".join(lines[1:close])
         card_id = re.search(r"^card: (.+)$", head, re.M)
         say = re.search(r"^say: (.*)$", head, re.M)
+        if (card_id is None or say is None) and re.search(r"^[ \t]*(card|cards|say)[ \t]*:", head, re.M | re.I):
+            warnings.append(f"{name} has a card: or say: line that is not spelled exactly 'card: ID' and 'say: WORDS' "
+                            "(lower case, one space after the colon, both lines), so its words are not read")
         if card_id and say is not None:
-            text = say.group(1).strip().strip('"')
-            kept[card_id.group(1).strip().strip('"')] = text
-    return {k: v for k, v in kept.items() if v}
+            key = nfc(card_id.group(1).strip().strip('"'))
+            words = nfc(say.group(1).strip().strip('"'))
+            if not words:
+                continue
+            if key in from_note:                 # two notes for one card: which words? Said, not dropped
+                raise SystemExit(f"fractal: {from_note[key]} and {name} both say what card {key!r} holds; keep one of them, "
+                                 "then: python fractal.py build")
+            from_note[key] = name
+            kept[key] = words
+    return {k: v for k, v in kept.items() if v}, warnings
+
+
+def says(repo: Path) -> dict:
+    """What Max wrote about a card, by the key it was written under: `say:` in a vault note's frontmatter, then the kept
+    file. The public form other pieces call with a repo folder (fractal.obsidian, route.card); build uses says_in on the
+    bytes it already read. A note problem is raised as SystemExit, as before."""
+    return says_in(read_inputs(repo)[1])[0]
 
 
 def told(said: dict, cid: str, gist: str) -> str:
@@ -347,19 +708,79 @@ def first_line_gist(cards: dict, topics: dict, cid: str) -> str:
 
 
 def cut(lines: list[str]) -> str:
-    """Hold the card to CAP bytes: ties go first, then the last children, never the three head lines."""
-    lines = [line if len(line.encode()) <= 380 else line.encode()[:377].decode("utf-8", "ignore") + "…" for line in lines]
+    """Hold the card to CAP bytes: ties go first, then the last children, never the three head lines. No line is clipped:
+    an id clipped on a card is an id `open` cannot find, so a long path costs bytes on its card, never a wrong answer.
+    Free text is already clipped where it is written (gists, child gists)."""
     while len("\n".join(lines).encode()) > CAP and len(lines) > 3:
         lines.pop()
     return "\n".join(lines)
 
 
+def discover(start) -> "Path | None":
+    """The folder whose cards answer for `start`, or None. That is `start` itself when it holds graph.json or the cards;
+    otherwise the nearest folder above it that holds them AND owns `start` (see `owns`). A session that has cd'ed into
+    src/ of its repo asks for the repo's cards without naming the root, and they are at the root (round-4 break). But a
+    new project with no graph of its own, inside a folder that has one, is not part of that repo: its session must not
+    be answered from the enclosing repo's cards, and no build may start there (round-5 break)."""
+    here = Path(start).resolve()
+    if (here / GRAPH).is_file() or (here / OUT).is_file():
+        return here
+    for folder in here.parents:
+        if ((folder / GRAPH).is_file() or (folder / OUT).is_file()) and owns(folder, here):
+            return folder
+    return None
+
+
+def indexed_paths(folder: Path) -> set:
+    """The files the cards of `folder` list: the source files in its graph.json, else the file cards of its cards file."""
+    graph_file = folder / GRAPH
+    if graph_file.is_file():
+        try:
+            graph = json.loads(graph_file.read_bytes().decode("utf-8-sig", "surrogateescape"))
+        except (OSError, ValueError):
+            return set()
+        listed = graph.get("nodes") if isinstance(graph, dict) else None
+        return {ident(posix_path(nfc(n["source_file"]))) for n in (listed if isinstance(listed, list) else [])
+                if isinstance(n, dict) and isinstance(n.get("source_file"), str)}
+    db = connect(folder)
+    if db is None:
+        return set()
+    try:
+        return {row[0] for row in db.execute("select id from cards where kind='file'")}
+    finally:
+        db.close()
+
+
+def owns(folder: Path, here: Path, limit: int = 5000) -> bool:
+    """True when the cards of `folder` describe `here`: a file under `here` is one they list, or `here` holds no file at
+    all yet (an empty src/ inside the repo). A folder with files of its own that the cards do not list is a project of
+    its own, and the enclosing repo's cards must not answer for it. Reads at most `limit` entries of the tree."""
+    listed, own, seen = indexed_paths(folder), 0, 0
+    for root, dirs, files in os.walk(here):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for name in files:
+            if ident(nfc(Path(root, name).relative_to(folder).as_posix())) in listed:
+                return True
+            own += 1
+        seen += len(dirs) + len(files)
+        if seen >= limit:
+            break
+    return own == 0
+
+
 def connect(repo: Path):
-    """The open index, or None when there is none or it is not an index (an empty or damaged file)."""
+    """The open index, or None when there is none or it is not the file build wrote. Every open checks the cards file
+    against the sha256 sealed at its end when it was built: a file cut short or torn mid-write keeps its meta row, and a
+    zero-filled tail passes sqlite's own structure check, so neither can be trusted by content alone."""
     path = Path(repo).resolve() / OUT
     if not path.is_file():
         return None
-    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    try:
+        if not sealed(path.read_bytes()):
+            return None
+        db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    except (OSError, sqlite3.Error):
+        return None
     try:
         tables = db.execute("select count(*) from sqlite_master where type='table' and name in ('cards','terms','meta')").fetchone()
         if tables[0] == 3:
@@ -370,42 +791,84 @@ def connect(repo: Path):
     return None
 
 
-def indexed_mtime(db) -> str:
-    """The graph.json mtime the index was built from, or '' when it does not say."""
-    row = db.execute("select v from meta where k='graph_mtime'").fetchone()
+class Damaged(Exception):
+    """The cards open and pass their structure check, but a row a query needs is not there."""
+
+
+def indexed_fingerprint(db) -> str:
+    """The inputs fingerprint the index was built from, or '' when it does not say (an index from an older build)."""
+    row = db.execute("select v from meta where k='inputs_fingerprint'").fetchone()
     return row[0] if row else ""
 
 
 def current_index(repo: Path):
-    """The open index, only if it was built from the graph.json on disk now. Anything else is None."""
+    """The open index, only if it was built from the graph.json and notes on disk now, byte for byte. Anything else is None."""
     db = connect(repo)
-    if db and indexed_mtime(db) == str((Path(repo).resolve() / GRAPH).stat().st_mtime_ns):
+    if db and indexed_fingerprint(db) == inputs_now(repo):
         return db
     if db:
         db.close()
     return None
 
 
-def autobuild(repo: Path, why: str = "no cards yet"):
-    """Build the cards now, once: a fresh checkout, a damaged index, or cards older than graph.json. Returns the open
-    index, or None when the build failed; the reason is printed either way, so no caller answers from an old index."""
+def explain(error: BaseException) -> str:
+    """The one line a failed build prints: the reason as written, or the error named in one line."""
+    return plain(error) if isinstance(error, SystemExit) else plain(f"fractal: could not build the cards from {GRAPH}: {error}")
+
+
+def record(repo: Path, text: str) -> None:
+    """Write the outcome of the last build to LOG: its reason, or nothing when it built. Never raises: a log that cannot
+    be written is said by the hook at the next start, and a build must not fail because of its log."""
+    path = repo / LOG
+    if path.parent.is_dir():
+        try:
+            path.write_text(plain(text), encoding="utf-8")
+        except OSError:
+            pass
+
+
+def built(repo: Path) -> dict:
+    """build(), with its outcome recorded in LOG: a success clears the last failure (round-5 break: a fixed graph and a
+    manual find left the old error for the next session to report), a failure keeps its reason for the next session."""
     try:
         info = build(repo)
+    except (Exception, SystemExit) as error:
+        record(repo, explain(error) + "\n")
+        raise
+    record(repo, "")
+    return info
+
+
+def autobuild(repo: Path, why: str = "no cards yet"):
+    """Build the cards now, once: a fresh checkout, a damaged index, or cards not built from the graph on disk. Returns
+    the open index, or None when the build failed; the reason is printed either way, so no caller answers from an old index."""
+    try:
+        info = built(repo)
     except (Exception, SystemExit) as error:               # a broken graph costs the message, not a traceback
-        reason = str(error) if isinstance(error, SystemExit) else f"fractal: could not build the cards from {GRAPH}: {error}"
-        print(reason, file=sys.stderr)
+        print(explain(error), file=sys.stderr)
         return None
     print(f"fractal: built {info['cards']} cards from {GRAPH} in {info['seconds']} s ({why})", file=sys.stderr)
+    for line in info["warnings"].splitlines():
+        print(f"fractal: {line}", file=sys.stderr)
     return connect(repo)
 
 
-def card(db, cid: str) -> str:
+def lookup(db, cid: str):
+    """The text of one card: the exact id, else the shortest id that holds the text (a partial name). None when no card
+    matches, so a caller can fail loudly instead of printing some other card."""
     row = db.execute("select text from cards where id=?", (cid,)).fetchone()
-    if not row and cid not in (".", ""):
-        like = db.execute("select id, text from cards where id like ? order by length(id) limit 2",
-                          ("%" + cid.strip("/") + "%",)).fetchall()
-        row = (like[0][1],) if like else None
-    return row[0] if row else f"no card `{cid}`. Try: find \"{name_of(cid)}\""
+    if row:
+        return row[0]
+    if cid in (".", "") or not cid.strip("/"):     # the root is never a partial name: a miss on "." is a miss
+        return None
+    like = db.execute("select text from cards where id like ? escape '\\' order by length(id) limit 2",
+                      ("%" + like_escaped(cid.strip("/")) + "%",)).fetchall()
+    return like[0][0] if like else None
+
+
+def card(db, cid: str) -> str:
+    text = lookup(db, cid)
+    return text if text is not None else f"no card `{cid}`. Try: find \"{unident(name_of(cid))}\""
 
 
 def find(db, query: str, budget: int = 1500) -> str:
@@ -413,11 +876,12 @@ def find(db, query: str, budget: int = 1500) -> str:
     A file outranks its own symbols when both match, so the answer starts at the highest card that fits."""
     total = db.execute("select v from meta where k='cards'").fetchone()
     total = int(total[0]) if total else 1
-    score, asked = Counter(), {*words(query), *query.lower().split()}
+    score, asked = Counter(), {*words(query), *query.lower().split(), *scripted(query)}
     for term in sorted(asked):                   # sorted: which 300 candidates survive the cut must not depend on the hash seed
-        hits =[r[0] for r in db.execute("select n from terms where term=?", (term,))]
+        hits = [r[0] for r in db.execute("select n from terms where term=?", (term,))]
         if not hits:
-            hits = [r[0] for r in db.execute("select n from terms where term like ? limit 400", (term + "%",))]
+            hits = [r[0] for r in db.execute("select n from terms where term like ? escape '\\' limit 400",
+                                             (like_escaped(term) + "%",))]
         for cid in hits:
             score[cid] += 1.0 + (total / (1 + len(hits))) ** 0.5 / 10
     rank = {"repo": 0.3, "dir": 0.25, "group": 0.0, "file": 0.2, "symbol": 0.0}
@@ -433,9 +897,13 @@ def find(db, query: str, budget: int = 1500) -> str:
         score[n] += named_.get(n, 0)
     rows = []
     for cid, value in score.most_common(300):
-        cid, kind, text = db.execute("select id, kind, text from cards where n=?", (cid,)).fetchone()
-        rows.append((-(value + rank.get(kind, 0)), len(cid), cid, kind, text.split("\n", 2)[1][2:]))
-    exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", name_of(r[2]).split("#")[-1].split("@")[0].lower())[0] in asked]
+        row = db.execute("select id, kind, text from cards where n=?", (cid,)).fetchone()
+        if row is None:
+            raise Damaged(f"a term names card {cid}, which is not in the index")
+        cid, kind, text = row
+        full = value + rank.get(kind, 0) + (0.6 if re.split(r"[.(]", symbol_tail(cid, kind))[0] in asked else 0)
+        rows.append((-full, len(cid), cid, kind, text.split("\n", 2)[1][2:]))
+    exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", symbol_tail(r[2], r[3]))[0] in asked]
     if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
         rest = [f"{k[:3]}  {c}\t{clip(g, 70)}" for _, _, c, k, g in sorted(rows) if c != exact[0][2]][:2]
         return "\n".join([db.execute("select text from cards where id=?", (exact[0][2],)).fetchone()[0], *rest])
@@ -459,7 +927,11 @@ def find(db, query: str, budget: int = 1500) -> str:
         out.append(line)
         seen.add(cid)
         used += len(line) + 1
-    return "\n".join(out) if len(out) > 1 else f"find: {query}\nnothing. The index holds names, not file text: try a symbol or folder name, or grep."
+    if len(out) > 1:
+        return "\n".join(out)
+    said = warnings_of(db).splitlines()[:3]              # a note the index could not read is named here, not only at a build
+    return "\n".join([f"find: {query}", "nothing. The index holds names, not file text: try a symbol or folder name, or grep.",
+                      *(f"(fractal: {line})" for line in said)])
 
 
 TOP = 8      # a where-is answer counts when its file is in the first TOP lines find prints (a session reads that far)
@@ -608,12 +1080,47 @@ def rank_map(db, prompt: str, budget: int = 1024) -> str:
 # the card bought no saving on lookups, 11/12 right vs bare 12/12); otherwise it is the first tool, as before.
 GRAPH_FIRST = "Card index for folders, files and notes (code names: graphify first, as the preset says). Before ls, find or Glob, run:\n"
 HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
-       "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
-       "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
+       "  python \"{me}\" find \"<names or words>\"   (folders, files and symbols in one call)\n" \
+       "  python \"{me}\" open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
 
 
 TOLD = "graphify-out/.fractal-told"   # the sessions already shown the root card (last 50 ids)
+LOG = "graphify-out/fractal-build.log"   # what the last background build wrote to stderr: empty when it built
+
+
+def warnings_of(db) -> str:
+    """What the last build left out or could not match, one line each (see build): '' when nothing was."""
+    row = db.execute("select v from meta where k='warnings'").fetchone()
+    return row[0] if row else ""
+
+
+def last_build_error(repo: Path) -> str:
+    """The last line the last background build wrote to LOG, or '' when it built (or has not run). The hook reads it so a
+    build that fails every session says so every session, instead of 'in a minute' for ever (the round-4 break)."""
+    try:
+        lines = (repo / LOG).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    return next((line.strip() for line in reversed(lines) if line.strip()), "")
+
+
+def start_rebuild(repo: Path) -> str:
+    """Start the background build of the cards. Returns '' when it started, else the one line of why it could not: the
+    session is told that, with the cards it has, instead of no output at all (round-5 break: a log that could not be
+    opened made the hook exit 0 with nothing). The build writes its own outcome to LOG, so the log is only tested here."""
+    try:
+        with (repo / LOG).open("a", encoding="utf-8"):      # append: nothing is erased before the build has its say
+            pass
+    except OSError as error:
+        return f"{LOG} cannot be written ({error.strerror or error})"
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    try:
+        subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    except OSError as error:
+        return f"the build did not start ({error.strerror or error})"
+    return ""
 
 
 def helped(repo: Path) -> str:
@@ -627,56 +1134,92 @@ def helped(repo: Path) -> str:
 def hook() -> int:
     """SessionStart: the root card and nothing else. A stale index is rebuilt behind the session's back.
     On resume a session that was shown the card still holds it (hook text is replayed with the conversation), so
-    it gets one line instead: bench 2026-11-25, 6-step lean-long sessions, the card came again at every resume,
+    it gets one line instead, and if the cards have gone stale since, that line says the card is out of date and
+    names the command for the current one: bench 2026-11-25, 6-step lean-long sessions, the card came again at every resume,
     2.6k of the 6k bytes all start hooks said per session. With one line instead, lean-long, 4 runs each:
     haiku -6% tokens -8% $, sonnet -9% tokens -12% $ (workshop/research/2026-11-25_harness-stacking). That the
     first card is still there was checked live: a code only a startup hook printed was quoted after --resume, 3/3.
     /clear and a compaction drop it, so those (and a resume of a session never shown it) get it whole.
     A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) is told the card but starts no rebuild: the
     session's own start does that."""
+    raw = sys.stdin.buffer.read() if sys.stdin is not None else b""     # Claude Code writes UTF-8 whatever the locale is
     try:
-        told = json.loads(sys.stdin.read() or "{}")
+        told = json.loads(raw.decode("utf-8-sig", "replace") or "{}")
     except ValueError:
         told = {}
     told = told if isinstance(told, dict) else {}
     under = os.environ.get("GHM_SUBAGENT") == "1"
-    repo = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
     here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
+    guess = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
     if told.get("source") not in ("resume", "fork"):         # they print one line, so they have no graph to wait for
         try:                                                 # wait for graph_fresh.py as graph_map.py does: start hooks
             sys.path[:0] = [str(here.parent), str(here.parents[2] / "graphify" / "graphify.base")]   # run at once, and
             import graph_fresh                               # a fresh clone has no graph.json until it has built one
-            if graph_fresh.aim({"cwd": str(repo)}).resolve() == repo:
+            if graph_fresh.aim({"cwd": str(guess)}).resolve() == guess:
                 graph_fresh.keep()                           # its own hook prints what happened; here it only has to end
         except Exception:
             pass
-    source, db = repo / GRAPH, connect(repo)
-    if not source.is_file():
+    found = [discover(Path(p)) for p in (os.environ.get("CLAUDE_PROJECT_DIR"), told.get("cwd")) if p]
+    repo = next((f for f in found if f), None)               # the project's root, from its folder or any folder under it
+    if repo is None or not (repo / GRAPH).is_file():
         return 0                                             # no graph, nothing to say, no tokens spent
+    source, db = repo / GRAPH, connect(repo)
     if not db:                                               # the first build took 0.3 s over 753 files (GithubMaster,
         try:                                                 # 2026-11-28): built now, the first session gets its card,
             build(repo)                                      # where "in a minute" left it with none
             db = connect(repo)
         except Exception:
             db = None
-    seen = indexed_mtime(db) if db else ""
-    stale = seen != str(source.stat().st_mtime_ns)
-    if stale and not under:
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-        subprocess.Popen([sys.executable, "-S", "-B", str(here), "build", str(repo)], creationflags=flags,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
-    me = here.relative_to(repo).as_posix() if here.is_relative_to(repo) else here.as_posix()
+    seen = indexed_fingerprint(db) if db else ""
+    stale = seen != inputs_now(repo)
+    failed = last_build_error(repo)                          # what the previous build said before it failed, if it failed
+    problem = start_rebuild(repo) if stale and not under else ""   # "" when a background build started, else why it could not
+    me = here.as_posix()                                     # absolute: a session that has cd'ed into a subfolder can run it
     told_file, sid = repo / TOLD, str(told.get("session_id") or "")
-    shown = told_file.read_text(encoding="utf-8").split() if told_file.is_file() else []
+    shown, told_problem = [], ""
+    try:
+        shown = told_file.read_text(encoding="utf-8").split() if told_file.is_file() else []
+    except (OSError, ValueError) as error:                   # an unreadable record: the card is shown in full, and the session is told
+        told_problem = f"{TOLD} cannot be read ({error.strerror or error})"
     if db and sid and told.get("source") == "resume" and sid in shown:
-        print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` for folders and files)")
+        if not stale:
+            print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` for folders and files)")
+            return 0
+        # the card in context was built before graph.json, a note or fractal.py changed (round-8 break: this line said it
+        # still held, and the session kept the old tree). Say so, and point at the command that rebuilds and answers now.
+        status = f"not being rebuilt: {problem}" if problem else "a rebuild is under way"
+        print(f"(card index: the root card above is OUT OF DATE: graph.json, a note of Max's or fractal.py changed since it "
+              f"was shown, so it lists what was there before; {status}. Run `python {me} root` for the current root card "
+              f"before relying on it, and `python {me} find \"<words>\"` for anything new.)"
+              + (f"\n(the last rebuild failed: {failed})" if failed else ""))
         return 0
     if db and sid and sid not in shown:
-        told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
+        try:
+            told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
+        except OSError as error:                             # failing to remember that it was told must not lose the card (round-6 break)
+            told_problem = told_problem or f"{TOLD} cannot be written ({error.strerror or error})"
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
-    else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
-        print(f"fractal: first build started; `python {me} root` in a minute.")
+        if not stale or under:
+            note = ""
+        elif problem:
+            note = f"\n(cards are stale and not being rebuilt: {problem}. The cards above are from before the last change.)"
+        else:
+            note = "\n(cards are being rebuilt: graph.json, a note of Max's or fractal.py changed since they were built. The root card above is from before that change; `root` gives the new one)"
+        if told_problem:
+            note += f"\n(fractal: {told_problem}, so this card is shown in full at every start)"
+        said = warnings_of(db).splitlines()
+        notes_said = "".join(f"\n(fractal: {line})" for line in said[:5]) + (f"\n(fractal: and {len(said) - 5} more)" if len(said) > 5 else "")
+        print(card(db, ".") + note
+              + (f"\n(the last rebuild failed: {failed}. The cards above are from before it.)" if failed and stale else "")
+              + "\n" + helped(repo).format(me=me) + notes_said)
+    elif problem:
+        print(f"fractal: the cards could not be built: {problem}\n"
+              f"(fix that, or run `python \"{me}\" build` to see the whole reason)")
+    elif failed:
+        print(f"fractal: the cards could not be built: {failed}\n"
+              f"(a new build started; fix {GRAPH} or run `python \"{me}\" build` to see the whole reason)")
+    else:
+        print(f"fractal: first build started; `python \"{me}\" root` in a minute.")
     preset = repo / ".claude" / "preset.md"
     if preset.is_file():                                     # kept 1,200 (brain's 2026-11-30 choice); the kit's 900 (2026-11-27 path move, no reason given) dropped
         print(preset.read_text(encoding="utf-8", errors="replace").strip()[:1200])   # the steps: 1,200 bytes
@@ -935,7 +1478,7 @@ def selftest() -> int:
     sure = helped(tmp)
     bad += ["a graph-first preset was told fractal comes before any grep"] * ("graphify first" not in frugal or "BEFORE any grep" in frugal)
     bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
-    bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
+    bad += ["the two openings lost the commands"] * (not all('"{me}" find' in t and '"{me}" open' in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
     return 1 if bad else 0
 
@@ -944,57 +1487,133 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    if sqlite3 is None:                                      # the one line says why; the start hook still costs nothing
+        message = ("fractal: this Python has no sqlite3 module, so the cards cannot be read or built. "
+                   "Run the same command with a Python that has it.")
+        if argv[0] == "hook":
+            print(message)
+            return 0
+        print(message, file=sys.stderr)
+        return 2
     if argv[0] == "--selftest":
         return selftest()
     if argv[0] == "hook":
         try:
             return hook()
-        except Exception:                                    # a start hook that fails must cost nothing
+        except Exception as error:                           # a start hook must not block the session, but must not fail silently
+            print(f"fractal: the card index could not start: {error}")
             return 0
     budget = 1500
     if "--budget" in argv:
         at = argv.index("--budget")
-        budget, argv = int(argv[at + 1]), argv[:at] + argv[at + 2:]
-    verb, rest = argv[0], argv[1:]
-    part, by = "", "find"
-    if "--part" in rest:
-        at = rest.index("--part")
-        part, rest = rest[at + 1], rest[:at] + rest[at + 2:]
-    if "--by" in rest:
-        at = rest.index("--by")
-        by, rest = rest[at + 1], rest[:at] + rest[at + 2:]
-    needs = 1 if verb in ("open", "find", "exam", "rank") else 0
-    repo = Path(rest[needs] if len(rest) > needs else ".")
-    if verb == "build":
-        info = build(repo)
-        print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
-        return 0
-    if verb in ("find", "open", "root", "exam", "rank") and (repo / GRAPH).is_file():
-        db = current_index(repo)
-        if db and verb in ("rank", "exam") and not db.execute("select 1 from sqlite_master where name='refs'").fetchone():
-            db.close()                                       # cards built before rank stored its edges
-            db = None
-        if db is None:                                       # missing, damaged or older than graph.json: build, do not answer from it
-            why = "no cards yet" if not (repo / OUT).exists() else "cards were damaged or older than graph.json"
-            db = autobuild(repo, why)
-            if db is None:
-                return 2                                     # autobuild printed the reason
-    else:
-        db = connect(repo)
-    if not db:
-        first = "" if (repo / GRAPH).is_file() else "graphify update . --force   then: "
-        print(f"fractal: no {OUT} here. Run: {first}python fractal.py build")
+        try:
+            budget, argv = int(argv[at + 1]), argv[:at] + argv[at + 2:]
+        except (IndexError, ValueError):
+            print("fractal: --budget needs a number of bytes, e.g. --budget 1500", file=sys.stderr)
+            return 2
+    if not argv:
+        print("fractal: no verb. Run: python fractal.py find \"<names or words>\"   (or open, root, build, hook)", file=sys.stderr)
         return 2
+    verb, rest = argv[0], argv[1:]
+    part, by = "", "find"                                    # exam only: which half of the questions, and find or rank
+    for flag in ("--part", "--by"):
+        if flag in rest:
+            at = rest.index(flag)
+            if at + 1 >= len(rest):
+                print(f"fractal: {flag} needs a value", file=sys.stderr)
+                return 2
+            value, rest = rest[at + 1], rest[:at] + rest[at + 2:]
+            part, by = (value, by) if flag == "--part" else (part, value)
+    if verb not in ("build", "find", "open", "root", "exam", "rank"):
+        print(f"fractal: no verb `{verb}`. Run: python {Path(__file__).name} find \"<names or words>\"   (or open, root, build, hook, exam, rank)",
+              file=sys.stderr)
+        return 2
+    needs = 1 if verb in ("open", "find", "exam", "rank") else 0
+    if len(rest) > needs:
+        repo = Path(rest[needs])
+    else:                                                    # no folder named: the repo this command is run in, from any subfolder
+        repo = discover(Path.cwd()) or Path(".")
+    if verb not in ("build", "root") and not (rest[:1] and rest[0].strip()):   # a usage error before any rebuild or write
+        print(f"fractal: {verb} needs {'an id from a card' if verb == 'open' else 'names or words'}. "
+              f"Run: python {Path(__file__).name} {verb} \"{'<id>' if verb == 'open' else '<names or words>'}\"", file=sys.stderr)
+        return 2
+    if verb in ("find", "open") and not valid_text(rest[0]):   # bytes that are not UTF-8 name no card: one line, not a traceback
+        print(f"fractal: the {'id' if verb == 'open' else 'query'} given to {verb} is not valid UTF-8 text ({ascii(rest[0])[:60]}), "
+              "so no card can have that name. Give it as UTF-8.", file=sys.stderr)
+        return 2
+    if verb == "build":
+        try:
+            info = built(repo)
+        except (Exception, SystemExit) as error:             # the same one line and exit 2 as find, open and root
+            print(explain(error), file=sys.stderr)
+            return 2
+        print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
+        for line in info["warnings"].splitlines():
+            print(f"fractal: {line}", file=sys.stderr)
+        return 0
+    return serve(repo, verb, rest, budget, part, by)
+
+
+def answer(db, verb: str, rest: list[str], budget: int, part: str = "", by: str = "find") -> int:
+    """Print the answer to one find, open or root from an index already known to be sound. Returns the exit code."""
+    if verb in ("open", "root"):
+        cid = "." if verb == "root" else nfc(rest[0])        # an id typed decomposed (macOS) is looked up composed
+        text = lookup(db, cid)
+        if text is None:                                     # a miss is a failure, never another card's text with exit 0
+            print(f"no card `{cid}`. Try: find \"{unident(name_of(cid))}\"")
+            return 2
+        print(text)
+        return 0
     if verb == "exam":
         right, count, missed = exam(db, Path(rest[0]), part, by)
         print("".join(f"  missed: {m}\n" for m in missed) + f"fractal exam: {right}/{count} right{f' ({part})' if part else ''}"
               + (" by rank" if by == "rank" else ""))
         return 0
     if verb == "rank":
-        print(rank_map(db, rest[0], budget if "--budget" in sys.argv else 1024))
+        print(rank_map(db, nfc(rest[0]), budget if "--budget" in sys.argv else 1024))
         return 0
-    print(card(db, ".") if verb == "root" else card(db, rest[0]) if verb == "open" else find(db, rest[0], budget))
+    print(find(db, nfc(rest[0]), budget))
     return 0
+
+
+def serve(repo: Path, verb: str, rest: list[str], budget: int, part: str = "", by: str = "find") -> int:
+    """find, open or root: answer from cards built from the graph and notes on disk now. Missing, damaged or stale cards
+    are rebuilt first; an index that fails while it is read is rebuilt once more; a failure says why and exits 2."""
+    has_graph = (repo / GRAPH).is_file()
+    if not has_graph and (repo / OUT).exists():          # the cards outlive their graph: say so, never answer from them
+        print(f"fractal: {GRAPH} is gone, but {OUT} was built from it, so an answer would come from a graph that is "
+              "no longer on disk. Restore graph.json, or run: graphify update . --force   then: python fractal.py build",
+              file=sys.stderr)
+        return 2
+    db = current_index(repo) if has_graph else connect(repo)
+    if db and verb in ("rank", "exam") and not db.execute("select 1 from sqlite_master where name='refs'").fetchone():
+        db.close()                                       # cards built before rank stored its edges
+        db = None
+    if db is None and has_graph:                         # missing, damaged or not built from the graph and notes on disk
+        why = "no cards yet" if not (repo / OUT).exists() else "cards were damaged or not built from the graph, notes or builder on disk"
+        db = autobuild(repo, why)
+        if db is None:
+            return 2                                     # autobuild printed the reason
+    if db is None:
+        print(f"fractal: no {OUT} here. Run: {'' if has_graph else 'graphify update . --force   then: '}python fractal.py build")
+        return 2
+    try:
+        return answer(db, verb, rest, budget, part, by)
+    except (sqlite3.DatabaseError, Damaged) as error:
+        db.close()
+        if not has_graph:
+            print(f"fractal: {OUT} is damaged ({error}) and {GRAPH} is gone, so it cannot be rebuilt. "
+                  "Restore graph.json, or run: graphify update . --force   then: python fractal.py build", file=sys.stderr)
+            return 2
+        db = autobuild(repo, "cards were damaged while being read")
+        if db is None:
+            return 2
+        try:
+            return answer(db, verb, rest, budget, part, by)
+        except (sqlite3.DatabaseError, Damaged) as again:
+            print(f"fractal: the cards are still unreadable after a rebuild ({again}). Run: python fractal.py build",
+                  file=sys.stderr)
+            return 2
 
 
 if __name__ == "__main__":

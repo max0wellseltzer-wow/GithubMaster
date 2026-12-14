@@ -9,6 +9,7 @@ changes. The hook runs python3, or python when there is no python3, and says so 
 It needs graphify.base: with no graphify-out/graph.json the hook prints nothing and costs nothing.
 The cards are rebuilt from the graph into graphify-out/fractal-cards.db, beside it, and never committed
 (graphify-out/ is ignored, as graphify.base ignores it).
+test_autobuild.py is the piece's own test (python -I -B test_autobuild.py); it is not copied into a workspace.
 Stacks on anything. Safe to run again.
 """
 
