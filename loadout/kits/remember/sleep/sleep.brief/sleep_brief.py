@@ -26,7 +26,8 @@ OUT = "ghm-night/handbrief.md"
 
 
 def tail(decided: list) -> str:
-    return f"check: {len(decided)} decisions, numbers sum {sum(int(n) for d in decided for n in re.findall(r'\d+', d))}"
+    total = sum(int(n) for d in decided for n in re.findall(r"\d+", d))     # out of the f-string: 3.11 refuses a backslash there
+    return f"check: {len(decided)} decisions, numbers sum {total}"
 
 
 def build(top: Path) -> str:
