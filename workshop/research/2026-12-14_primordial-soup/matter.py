@@ -4,6 +4,7 @@
     python -B matter.py boil [--seed N] [--gens 12] [--brood 600] [--keep 160] [--top 40] [--ops a,b,...] [--ideas DIR]
                                                      breed, judge, cull; the nursery, the lineage, the operator census
                      [--matches 6]                   each of the 22 curated pairings (MATCHES) bred N times a generation
+                     [--hybrid]                      the four hybrid organs: immune memory, oscillator, cut-off, rootstock
     python -B matter.py operators                    the 22 reproduction operators, one line each, and their pairing
     python -B matter.py --selftest
 
@@ -39,7 +40,7 @@ Each generation: a brood is bred from the living (food + survivors), judged, and
 food ancestors) and novelty against the living as well as the food: the first boil (2026-12-14) was taken over by
 inversions of inversions, new to the food and near-identical to their parent, which scored high on both. Survivors mate again next generation, so a child of a child of a skill and a hook can appear.
 
-Writes beside this file: nursery/NN-<name>.md (the top --top children, lineage and scores in a comment) and
+Writes beside this file: nursery/seed-<seed>/NN-<name>.md (the top --top children, lineage and scores in a comment) and
 matter-<seed>.json (every survivor's lineage, the per-generation log, deaths by cause, the operator census).
 A child is a SPEC to read, not a piece: nothing is installed or run. Standard library only.
 """
@@ -49,6 +50,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import math
 import random
 import re
 import sys
@@ -130,14 +132,14 @@ def read(p: Path) -> str:
 def pantry(ideas: Path | None = None) -> list[dict]:
     out = []
     for p in sorted((GHM / ".claude" / "hooks").glob("*.py")):
-        out.append(creature("ghm", "hook:" + p.stem, "py", read(p)))
+        out.append(dict(creature("ghm", "hook:" + p.stem, "py", read(p)), path=p.relative_to(GHM).as_posix()))
     for p in sorted((GHM / "loadout").glob("*/*/*/install.py")):
         try:
             d = ast.get_docstring(ast.parse(read(p))) or ""
         except SyntaxError:
             d = ""
         if len(d) > 200:
-            out.append(creature("ghm", "piece:" + p.parent.name, "md", d))
+            out.append(dict(creature("ghm", "piece:" + p.parent.name, "md", d), path=p.parent.relative_to(GHM).as_posix()))
     wf = []
     for p in sorted((GHM / "loadout" / "presets").rglob("*.json")):
         try:
@@ -146,7 +148,8 @@ def pantry(ideas: Path | None = None) -> list[dict]:
             continue
         steps = j.get("workflow") if isinstance(j, dict) else None
         if isinstance(steps, list) and steps:
-            wf.append(creature("ghm", "preset:" + p.stem, "md", "\n".join(str(s) for s in steps)))
+            wf.append(dict(creature("ghm", "preset:" + p.stem, "md", "\n".join(str(s) for s in steps)),
+                           path=p.relative_to(GHM).as_posix()))
     out += wf[:60]
     if (GHM / "CONSTITUTION.md").exists():
         out.append(creature("ghm", "constitution", "md", read(GHM / "CONSTITUTION.md")))
@@ -409,6 +412,35 @@ MATCHES = [
 ]
 
 
+# ---- the hybrid organs (--hybrid; Max, 2026-12-14: "use your favorite harnesses and /skills to combine into a
+# hybrid system"). Each comes from one source and can be switched off alone by leaving --hybrid out.
+#   IMMUNE MEMORY + RED QUEEN  (skills immune-memory, red-queen): every generation's champion becomes an antibody;
+#                              a later child that looks like one (word-5-gram Jaccard j) keeps (1 - 0.7 j) of its
+#                              fitness, so the soup must keep moving to stay in place.
+#   MUTATION OSCILLATOR        (Max's idea file: "Mutation oscilator"): the share of mutating operators in a brood
+#                              swings 0.1..0.9 on a sine of period 6 generations; crossing ones take the rest.
+#   CUT-OFF FEEDBACK           (Max's idea file: "claude gets cut off at random times and then fed its own entire
+#                              answer ... as the next prompt"): the top 5 survivors are cut at a random line and the
+#                              cut text goes back into the FOOD as source `soup`; the soup eats its own answers.
+#   PROPHECY ROOTSTOCK         (the history soup: files edited 2+ times in 10 commits get fixed 8x more): a GHM parent
+#                              is drawn with weight 1 / (1 + its edits in the last 50 commits): stable rootstock first.
+MUTATORS = {"point", "transposon", "duplication", "frameshift", "inversion", "parthenogenesis", "apoptosis", "neoteny",
+            "mediant"}
+
+
+def stability(orgs: list[dict]) -> dict[str, float]:
+    """name -> 1 / (1 + edits in the last 50 commits), for food that knows its path (GHM's); from primordial.py."""
+    from primordial import history
+    commits = history(GHM)[-50:]
+    edits = Counter(f for c in commits for f, _, _ in c["files"])
+    out = {}
+    for o in orgs:
+        if o.get("path"):
+            n = sum(v for f, v in edits.items() if f == o["path"] or f.startswith(o["path"] + "/"))
+            out[o["name"]] = 1 / (1 + n)
+    return out
+
+
 # ---- the pot -----------------------------------------------------------------------------------------------------
 class Pot:
     def __init__(self, orgs: list[dict], rng: random.Random):
@@ -421,6 +453,7 @@ class Pot:
         self.living = list(orgs)
         self.by_name = {o["name"]: o for o in orgs}
         self.alive_sh: list = []
+        self.hybrid, self.antibodies, self.stable = False, [], {}
 
     def mate(self, opname: str, parents: list[str] | None = None) -> dict | None:
         fn, n, level, _ = OPS[opname]
@@ -437,7 +470,11 @@ class Pot:
             groups.setdefault(o["repo"], []).append(o)
         P = []
         while len(P) < n:
-            o = self.rng.choice(groups[self.rng.choice(sorted(groups))])
+            group = groups[self.rng.choice(sorted(groups))]
+            if self.stable and group[0]["repo"] == "ghm":
+                o = self.rng.choices(group, weights=[self.stable.get(x["name"], 0.5) for x in group])[0]
+            else:
+                o = self.rng.choice(group)
             if o not in P:
                 P.append(o)
         if opname == "horizontal":
@@ -486,15 +523,25 @@ class Pot:
         her = max(0.0, 1 - ncd(t, parents)) if parents else 0.3
         dens = min(0.5, 1 - zsize(t.encode()) / max(1, b))
         out = 0.15 if len(ch["repos"]) > 1 else 0.0
+        immune = 1.0
+        if self.antibodies:
+            j = max(len(sh & a) / max(1, len(sh | a)) for a in self.antibodies)
+            immune = 1 - 0.7 * j
         ch.update(novelty=round(nov, 3), heredity=round(her, 3), density=round(dens, 3), outcross=out,
-                  fitness=round(nov * her * (0.6 + dens) * (1 + out), 4))
+                  immune=round(immune, 3), fitness=round(nov * her * (0.6 + dens) * (1 + out) * immune, 4))
         return ch["fitness"]
 
     def boil(self, gens: int, brood: int, keep: int, ops: list[str], quiet: bool = False, matches: int = 0):
         log, survivors, deaths = [], [], Counter()
         for g in range(gens):
             kids = []
-            plan = [(op, None) for op in (self.rng.choice(ops) for _ in range(brood))]
+            pmut = 0.5 + 0.4 * math.sin(2 * math.pi * g / 6) if self.hybrid else None
+            muts, crosses = [o for o in ops if o in MUTATORS], [o for o in ops if o not in MUTATORS]
+            def draw():
+                if pmut is None or not muts or not crosses:
+                    return self.rng.choice(ops)
+                return self.rng.choice(muts if self.rng.random() < pmut else crosses)
+            plan = [(op, None) for op in (draw() for _ in range(brood))]
             plan += [(op, ps) for op, ps, _ in MATCHES if op in ops for _ in range(matches)]
             for op, ps in plan:
                 ch = self.mate(op, ps)
@@ -522,16 +569,36 @@ class Pot:
                              organs=md_organs(c["text"]),
                              words=sorted(set(re.findall(r"[a-z][a-z0-9_]{3,20}", c["text"].lower()))))
                     self.by_name[c["name"]] = c
+            cuts = 0
+            if self.hybrid and survivors:
+                self.antibodies.append(shingles(survivors[0]["text"]))
+                for c in survivors[:5]:
+                    ls = c["text"].splitlines()
+                    if len(ls) > 6:
+                        cut = creature("soup", f"cut:{c['name']}:g{g + 1}", "md",
+                                       "\n".join(ls[: self.rng.randint(3, len(ls) - 2)]))
+                        if cut["lines"] and cut["name"] not in self.by_name:
+                            cut["roots"] = c["roots"]
+                            self.food.append(cut)
+                            self.food_sh.append((cut, shingles(cut["text"])))
+                            for gram in self.food_sh[-1][1]:
+                                self.index.setdefault(gram, []).append(len(self.food_sh) - 1)
+                            self.by_name[cut["name"]] = cut
+                            cuts += 1
             self.living = self.food + [c for c in survivors if c["lines"]]
             self.alive_sh = [(c, shingles(c["text"])) for c in survivors]
             best = survivors[0] if survivors else None
             log.append({"gen": g + 1, "born": len(kids), "alive": len(survivors),
                         "best": best["fitness"] if best else 0,
                         "deepest": max((c["gen"] for c in survivors), default=0),
-                        "ops": dict(Counter(c["op"] for c in survivors))})
+                        "ops": dict(Counter(c["op"] for c in survivors)),
+                        **({"p_mutate": round(pmut, 2), "antibodies": len(self.antibodies), "cut_fed": cuts}
+                           if self.hybrid else {})})
             if not quiet:
                 print(f"  gen {g + 1:2d}  born {len(kids):4d}  alive {len(survivors):4d}  best {log[-1]['best']:.3f}  "
-                      f"deepest lineage {log[-1]['deepest']}  {best['op'] + ' ' + best['title'] if best else ''}",
+                      f"deepest lineage {log[-1]['deepest']}  " + (f"p_mut {pmut:.2f} antibodies "
+                      f"{len(self.antibodies)} cut-fed {cuts}  " if self.hybrid else "") +
+                      f"{best['op'] + ' ' + best['title'] if best else ''}",
                       flush=True)
         return survivors, log, deaths
 
@@ -548,7 +615,10 @@ def boil(args: dict) -> dict:
     orgs = pantry(Path(args["ideas"]) if isinstance(args.get("ideas"), str) else None)
     census(orgs)
     ops = [o for o in str(args.get("ops", "")).split(",") if o in OPS] or list(OPS)
-    surv, log, deaths = Pot(orgs, rng).boil(int(args.get("gens", 12)), int(args.get("brood", 600)),
+    pot = Pot(orgs, rng)
+    if args.get("hybrid"):
+        pot.hybrid, pot.stable = True, stability(orgs)
+    surv, log, deaths = pot.boil(int(args.get("gens", 12)), int(args.get("brood", 600)),
                                             int(args.get("keep", 160)), ops, bool(args.get("quiet")),
                                             int(args.get("matches", 6)))
     fams, top = set(), []
@@ -558,8 +628,10 @@ def boil(args: dict) -> dict:
             fams.add(f)
             top.append(c)
     top = top[: int(args.get("top", 40))]
-    nur = HERE / "nursery"
-    nur.mkdir(exist_ok=True)
+    # each seed keeps its own nursery: a later boil never overwrites the children an earlier one cited
+    # (seed 7's children stay at nursery/*.md, where FASCINATIONS.md cites them by number)
+    nur = HERE / "nursery" / f"seed-{args.get('seed', 1)}"
+    nur.mkdir(parents=True, exist_ok=True)
     for old in nur.glob("*.md"):
         old.unlink()
     for rank, c in enumerate(top, 1):
@@ -570,7 +642,7 @@ def boil(args: dict) -> dict:
     opsurv = Counter(c["op"] for c in surv)
     out = {"args": args, "food": len(orgs), "food_by_source": dict(Counter(o["repo"] for o in orgs)), "log": log,
            "deaths": dict(deaths), "operators": {op: opsurv.get(op, 0) for op in OPS},
-           "curated_alive": sum(1 for c in surv if c.get("curated")),
+           "hybrid": bool(args.get("hybrid")), "food_end": len(pot.food), "curated_alive": sum(1 for c in surv if c.get("curated")),
            "survivors": [{k: c[k] for k in ("name", "title", "op", "level", "gen", "parents", "roots", "repos", "curated", "fitness",
                                              "novelty", "heredity", "density")} for c in surv]}
     (HERE / f"matter-{args.get('seed', 1)}.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")

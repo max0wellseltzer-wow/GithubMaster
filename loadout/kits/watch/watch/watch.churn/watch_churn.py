@@ -85,7 +85,15 @@ def table(top, days) -> str:
     rows = sorted(((n * count(top, f), n, count(top, f), f) for f, n in seen.items() if count(top, f)), reverse=True)
     out = [f"[watch.churn] hotspots, last {days} days: commits x lines"]
     out += [f"  {n:3d} x {size:5d} = {score:6d}  {f}" for score, n, size, f in rows[:TOP]]
-    return "\n".join(out if rows else out + ["  no changed files"])
+    if not rows:
+        return "\n".join(out + ["  no changed files"])
+    # a file touched again within the last 10 commits is the best guess at the next one touched
+    # (primordial soup 2026-12-14: on held-out GithubMaster history this beat plain size 8x)
+    again = Counter(f for c in history(top, limit=10) for f in set(c["files"]))
+    hot = [(n, f) for f, n in again.most_common(TOP) if n >= 2 and count(top, f)]
+    out += ["", "[watch.churn] re-edited: in 2+ of the last 10 commits (likely next to change)"]
+    out += [f"  {n:3d} of 10  {f}" for n, f in hot] or ["  none"]
+    return "\n".join(out)
 
 
 def selftest() -> int:
@@ -98,6 +106,8 @@ def selftest() -> int:
     rows = [r for r in text.splitlines() if ".py" in r]
     bad = ["hotspot not first"] * (not rows or "big.py" not in rows[0])
     bad += ["commit count wrong"] * ("  3 x    12" not in text)
+    bad += ["re-edited list missed hot.py"] * ("re-edited" not in text or "hot.py" not in text.split("re-edited")[1])
+    bad += ["re-edited list named cold.py"] * ("cold.py" in text.split("re-edited")[-1])
     bad += ["history lost the subject"] * (history(top, limit=1)[0]["subject"] != "big" or len(history(top)) != 6)
     bad += ["sample missed the biggest"] * (sample(top, 1) != ["big.py"])
     bad += ["blame wrong"] * (len(blame(top, "big.py")) != 50)
