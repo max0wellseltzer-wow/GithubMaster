@@ -1,5 +1,6 @@
 {
   "name": "spark-long",
+  "start_bytes": 2000,
   "for": "The universal preset for long projects and sessions with giant contexts (Max, 2026-12-12: \"beautifully organize our latest universal preset ... longer projects and claude sessions with giant contexts\"). frugal's measured core, plus the spark layer (rule braces), plus what keeps a giant context honest: compaction near 300k with the rulings, rejected approaches and files read kept by code, a state packet that a /clear gives back, and a line when a fresh start is cheaper. Answers the outside systems found 2026-12-12 (claude-mem, mem0, token-optimizer, handoff-instead-of-compact) with pieces that run in code and add no model calls. Family spark; see SPARK.md.",
   "pieces": [
     "deny.base",

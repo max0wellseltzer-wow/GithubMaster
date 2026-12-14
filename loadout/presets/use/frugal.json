@@ -1,5 +1,6 @@
 {
   "name": "frugal",
+  "start_bytes": 1800,
   "for": "The conservative default for every folder on a PC (Max, 2026-12-10: \"yes replace\" sure-quality as the everywhere preset; goal: usage per finished task at 60% of today's or less). The frugal stack's pieces, each aimed at a measured cost: the graph asked first from the shell, memory notes, one goal per session, a resume note, a line when a fresh start is cheaper, unused plugins and tools off. Nothing sends a session back for another reply. The limits and settings are lean-long's, without its git-instructions cut.",
   "pieces": [
     "deny.base",

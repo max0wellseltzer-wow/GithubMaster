@@ -505,9 +505,10 @@ def event_payload(repo: Path, event: str, tool: str = "") -> dict:
             {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
 
 
-def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
+def run_hooks(repo: Path, event: str, tool: str = "", texts: list | None = None) -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
-    Returns (hooks run, bytes printed, milliseconds, how many refused)."""
+    Returns (hooks run, bytes printed, milliseconds, how many refused). `texts`, when given, is filled with
+    (command, what it printed) for each hook of the last run: start_bytes compares two starts byte for byte."""
     wired = repo / ".claude/settings.json"          # a stack that wires no hook (skills.lang alone) writes none
     settings = json.loads(wired.read_text(encoding="utf-8")) if wired.is_file() else {}
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
@@ -519,6 +520,8 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
     best = None
     for _ in range(3):                       # the fastest of three: one run mostly measures what else the PC is doing
         count = size = refused = 0
+        if texts is not None:
+            texts.clear()
         began = time.perf_counter()
         for group in settings.get("hooks", {}).get(event, []):
             if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
@@ -531,6 +534,8 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                 done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
+                if texts is not None:
+                    texts.append((hook["command"], done.stdout))
         took = (time.perf_counter() - began) * 1000
         best = best if best and best[2] <= took else (count, size, took, refused)
         if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
@@ -2363,18 +2368,27 @@ def start_bytes(repo: Path) -> dict:
     # A hook may print less on its first run in a fresh repo (fractal: "first build started" while its index builds in
     # the background; ticket 24: deep-read 3,803 once, 4,212 four times). So run until two runs in a row print the
     # same size: that is what a session in a settled workspace is told.
-    hooks = run_hooks(repo, "SessionStart")[1]
+    # Settled means the same BYTES, not only the same size: the prompt cache keeps a prefix only while it is identical,
+    # so a counter or a clock in start text makes every session pay for all that follows it again (cache writes cost
+    # 1.25x, reads 0.1x). A hook still printing something new after 10 starts is named in `unstable`.
+    before: list = []
+    hooks = run_hooks(repo, "SessionStart", texts=before)[1]
     for _ in range(10):
         time.sleep(0.5)
-        again = run_hooks(repo, "SessionStart")[1]
-        settled, hooks = again == hooks, again
+        now: list = []
+        hooks = run_hooks(repo, "SessionStart", texts=now)[1]
+        settled, unstable, before = now == before, [c for (c, a), (_, b) in zip(now, before) if a != b], now
         if settled:
             break
     skills = sum(skill_bytes(head) for head in model_skills(repo).values())
+    # each subagent's name and description is in the Agent tool's listing at every start, as a skill's is in the skill list
+    agents = sum(skill_bytes(match.group(1)) for page in sorted((repo / ".claude" / "agents").glob("*.md"))
+                 if (match := re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)))
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
-    return {"hooks": hooks, "skills": skills, "rules": rules, "claude_md": claude, "total": hooks + skills + rules + claude}
+    return {"hooks": hooks, "skills": skills, "agents": agents, "rules": rules, "claude_md": claude,
+            "total": hooks + skills + agents + rules + claude, "unstable": [] if settled else unstable}
 
 
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
@@ -2405,7 +2419,11 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
                 os.close(kept)
                 os.close(quiet)
             parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
-        said = f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})"
+        said = (f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, agents {parts['agents']:,}, "
+                f"rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})")
+        for command in parts["unstable"]:
+            faults.append(f"{name}: a start hook prints different bytes at every start, so no session can reuse the cached "
+                          f"prefix after it: {command[:90]}")
         if budget is None:
             lines.append(said + " | no budget set")
         elif parts["total"] > budget:
@@ -2455,6 +2473,7 @@ def startgate_selftest() -> bool:
         for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
                            (".claude/skills/hid/SKILL.md", '---\nname: hid\ndescription: "user only, never listed"\ndisable-model-invocation: true\n---\nz'),
                            (".claude/skills/off/SKILL.md", '---\nname: off\ndescription: "overridden to user only"\n---\nz'),
+                           (".claude/agents/r.md", '---\nname: r\ndescription: "five"\ntools: Read\n---\nbody ' + "v" * 300),
                            (".claude/rules/always.md", "z" * 40), (".claude/rules/scoped.md", '---\npaths:\n  - "src/**"\n---\n' + "w" * 400), ("CLAUDE.md", "q" * 7)):
             (repo / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).write_text(text, encoding="utf-8")
@@ -2465,9 +2484,12 @@ def startgate_selftest() -> bool:
         (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
             "import pathlib\nm = pathlib.Path(__file__).with_name('seen')\nprint('x' * (99 if m.exists() else 5))\nm.touch()\n", encoding="utf-8")
         first = start_bytes(repo)["hooks"]
+        (repo / ".claude" / "hooks" / "say.py").write_text("import time\nprint(time.time_ns())\n", encoding="utf-8")   # a clock
+        clock = start_bytes(repo)["unstable"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
+                                         "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
@@ -4093,6 +4115,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
     ap.add_argument("--startgate", nargs="*", metavar="PRESET", help="what each preset's own files put in front of every session, "
                     "in bytes, against the budget its json names (`start_bytes`); every preset when none is named. No tokens")
+    ap.add_argument("--budgeted", action="store_true", help="with --startgate and no names: only the presets that set "
+                    "`start_bytes` (12, about 2 minutes; every preset is 217 and half an hour). verifyGHM runs this")
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                     "(usage.txt rows; --model narrows it)")
@@ -4284,7 +4308,8 @@ def main() -> int:
     if a.refs:
         return refs_main(a.refs)
     if a.startgate is not None:
-        lines, faults = startgate(a.startgate or None)
+        known = preset_tool().presets() if a.budgeted and not a.startgate else {}
+        lines, faults = startgate(a.startgate or sorted(n for n, p in known.items() if p.get("start_bytes")) or None)
         print("\n".join(lines + faults))
         return 1 if faults else 0
     if a.paired:

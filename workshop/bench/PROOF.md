@@ -5,6 +5,28 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
+
+### Proven (re-run each with the command named)
+- Every preset with a `start_bytes` budget holds it, now counting subagent descriptions too, and runs in verify:
+  `python -B workshop/bench/benchGHM.py --startgate --budgeted` (12 presets, ~100 s). The first run that counted
+  agents found lean-long 2,209 and lean-short 2,210 B against 2,200: the 449 B of the apex-reader/apex-worker
+  descriptions had loaded at every start and were never counted. Budgets raised to 2,300 on purpose (the text
+  routes the x-apex arm; not trimmed without a bench run). spark-long (1,633 B) and frugal (1,419 B) had no budget:
+  2,000 and 1,800 now.
+- Start text is the same bytes at every settled start, for all 12: `start_bytes` now settles on identical text,
+  not equal size, and names a hook that never settles (the prompt cache reuses a prefix only while it is identical).
+  The bench selftest plants a clock and sees it named. GithubMaster's own 16 start hooks: 5,169 B, identical on
+  two runs in a row (`python loadout/physiotherapistGHM.py --show SessionStart .`).
+- After a compaction the state comes back: the Stop hook's packet is returned as `additionalContext` on a
+  SessionStart with source `compact` (state_packet.py, run live here, and `--selftest`), and the owner's typed
+  words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
+
+### Open
+- Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
+  of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
+- The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
+
 ## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
 
 - Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
