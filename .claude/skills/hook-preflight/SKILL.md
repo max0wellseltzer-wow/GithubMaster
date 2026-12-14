@@ -30,6 +30,7 @@ hook section. This skill makes that hand check one command.
 
 ## The tool
 ```
+python .claude/skills/hook-preflight/hook_preflight.py .claude/settings.json   # GithubMaster: FAIL 0 (2026-12-13)
 python hook_preflight.py C:/Autotrade/.claude/settings.json --cases examples/autotrade_cases.json
 python hook_preflight.py SETTINGS.json --no-run              # static checks only
 python hook_preflight.py --selftest

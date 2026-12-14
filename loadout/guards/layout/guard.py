@@ -433,6 +433,8 @@ def place(target: str, base):
     A relative path lands under the folder the shell is in (`base`); when that folder is not known, nowhere
     that can be named: None."""
     target = os.path.expanduser(target) if target.startswith("~") else target
+    if os.name != "nt" and re.match(r"[A-Za-z]:[\\/]", target):
+        target = "/" + target[0] + "/" + target[3:].replace("\\", "/")   # a Windows drive path is outside the repo
     drive = re.match(r"^/([A-Za-z])(?=/|$)", target) if os.name == "nt" else None
     path = Path(drive.group(1).upper() + ":" + (target[2:] or "/")) if drive else Path(target)
     return path if path.is_absolute() else None if base is None else base / path
@@ -569,6 +571,11 @@ def closing(text: str, at: int) -> int:
     return len(text)
 
 
+def envvar(name: str):
+    """The environment's value; Windows has no HOME, so it reads USERPROFILE."""
+    return os.environ.get(name) or (os.environ.get("USERPROFILE") if name == "HOME" else None)
+
+
 def spell(word: str, known: dict) -> list:
     """Each way a word can read once its variables are filled in, from what the command set or the environment;
     None where that cannot be known (a $(...), an unset or computed variable, $1, ${X:-y})."""
@@ -581,7 +588,7 @@ def spell(word: str, known: dict) -> list:
     if not found:
         return [word]
     name = found.group(1) or found.group(2)
-    values = known[name] if name in known else [os.environ[name]] if name in os.environ else [None]
+    values = known[name] if name in known else [envvar(name)] if envvar(name) else [None]
     tails = spell(word[found.end():], known)
     return [None if value is None or tail is None else head + value + tail for value in values[:16] for tail in tails]
 
@@ -601,7 +608,7 @@ def remember(raw: list, known: dict) -> None:
             name, value = word.split("=", 1)
             known[name] = spell(value, known)
         else:
-            known.setdefault(word, [os.environ[word]] if word in os.environ else [None])
+            known.setdefault(word, [envvar(word)] if envvar(word) else [None])
 
 
 def lands_in(args: list, base, known: dict) -> tuple:
