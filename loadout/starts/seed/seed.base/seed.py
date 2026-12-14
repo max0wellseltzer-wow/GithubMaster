@@ -124,6 +124,13 @@ ALLOWED = (
 )
 
 
+def portable_corpus(live) -> int:
+    """The corpus cases every system runs: the Windows-only drive cases are left out, so the count reads the same
+    everywhere (an older guard has no DRIVE_SHELL)."""
+    return (len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL)
+            - len(getattr(live, "DRIVE_SHELL", ())))
+
+
 def check_guard() -> tuple:
     """Is it the guard that was stamped, does its logic hold, and does the hook run?
 
@@ -160,7 +167,7 @@ def check_guard() -> tuple:
             wrong.append(("allowed " if should else "refused ") + label)
     if wrong:
         return False, "the guard is not working: " + "; ".join(wrong)
-    return True, ("stamp matches, corpus of " + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
+    return True, ("stamp matches, corpus of " + str(portable_corpus(live))
                   + " holds, and it refuses " + str(len(BATTERY)) + " live payloads")
 
 
@@ -730,7 +737,9 @@ def doctor(folder: Path) -> int:
     print("  stamp        " + ("matches" if stamp == now else
                                ("MISSING" if not stamp else "DOES NOT MATCH - the guard changed")))
     problems = live.self_check()
-    print("  corpus       " + ("holds (" + str(len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL))
+    portable = (len(live.REFUSE_SHELL) + len(live.ALLOW_SHELL) + len(live.FOLDER_SHELL)
+                - len(getattr(live, "DRIVE_SHELL", ())))   # the same count on every system, as tools/check.py prints
+    print("  corpus       " + ("holds (" + str(portable)
                                + " cases)" if not problems else
                                str(len(problems)) + " FAILING: " + "; ".join(problems[:3])))
     stray, misplaced = live.sweep(), live.audit()
@@ -753,7 +762,9 @@ def doctor(folder: Path) -> int:
 
 def selftest() -> int:
     """Build a repo in a temp folder, try to make a mess in it, and report."""
+    import contextlib
     import importlib.util
+    import io
 
     warm = Path(__file__).resolve().parents[3] / "warmrun.py"          # ~40 python runs here: each forked warm, where it can be
     if warm.is_file() and not _WARM:
@@ -765,8 +776,13 @@ def selftest() -> int:
     problems = []
     try:
         made = seed(repo, "a seed self-test", "widget")
-        if check(repo) != 0:
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            checked = check(repo)
+        if checked != 0:
             problems.append("tools/check.py did not pass on a fresh repo")
+        if not said.getvalue().strip():
+            problems.append("check() did not pass on what tools/check.py printed")
 
         spec = importlib.util.spec_from_file_location("guard", repo / ".claude" / "guard.py")
         guard = importlib.util.module_from_spec(spec)
@@ -826,12 +842,21 @@ def selftest() -> int:
             problems.append("the guard's own corpus fails: " + "; ".join(corpus[:3]))
         if live.stamped() != live.actual_hash():
             problems.append("the integrity stamp does not match a freshly written guard")
-        if doctor(repo) != 0:
+        told = io.StringIO()
+        with contextlib.redirect_stdout(told):
+            healthy = doctor(repo)
+        if healthy != 0:
             problems.append("--doctor is unhappy with a freshly seeded repo")
+        for want in ("doctor: " + str(repo), "stamp        matches", " bytes read before a session starts", "healthy"):
+            if want not in told.getvalue():
+                problems.append("--doctor did not print " + repr(want))
 
         (repo / "LEFTOVER.md").write_text("no hook saw this\n", encoding="utf-8")
         (repo / "scratch" / "fine.md").write_text("allowed\n", encoding="utf-8")
         stray = guard.sweep()
+        with contextlib.redirect_stdout(io.StringIO()):
+            if doctor(repo) != 1:
+                problems.append("--doctor called a repo with a stray file healthy")
         if "LEFTOVER.md" not in stray:
             problems.append("the sweep missed a file a script wrote at the root")
         if "scratch/fine.md" in stray:
@@ -872,6 +897,13 @@ def selftest() -> int:
         (pair / "tests" / "test_second_one.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
         if check(pair) == 0:
             problems.append("the second package's failing tests did not fail the gate")
+
+        guard_file = pair / ".claude" / "guard.py"
+        guard_file.write_text(guard_file.read_text(encoding="utf-8") + "\n# edited\n", encoding="utf-8", newline="\n")
+        told = io.StringIO()
+        with contextlib.redirect_stdout(told):
+            if doctor(pair) != 1 or "DOES NOT MATCH" not in told.getvalue():
+                problems.append("--doctor called a guard that no longer matches its stamp healthy")
 
         me = [sys.executable, "-B", str(Path(__file__).resolve())]
 

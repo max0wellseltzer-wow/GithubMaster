@@ -119,6 +119,22 @@ def dead_hooks(entries: list, files: list[Path]) -> list[str]:
     return sorted(set(out))
 
 
+def hooks_off(repo: Path, home: Path | None = None) -> list[str]:
+    """`disableAllHooks: true` in the repo's settings, its settings.local.json or the user's own settings turns every hook
+    off, so no piece runs however well it is wired (2026-12-13: the doctor said ALIVE over it; apply only warned)."""
+    out = []
+    for where, path in ((".claude/settings.json", repo / ".claude" / "settings.json"),
+                        (".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
+                        ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
+        try:
+            held = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        except (ValueError, OSError):
+            continue                           # a file that does not parse is another fault's to tell
+        if isinstance(held, dict) and held.get("disableAllHooks") is True:
+            out.append(f"off         {where} sets disableAllHooks: no hook runs, so no piece here works")
+    return out
+
+
 def user_servers(repo: Path, config: Path | None = None) -> str:
     """" graph_serve" when ~/.claude.json starts graphify's MCP server for this folder, else "". graphify.cloud
     registers the server there, as `python -m graphify.serve` (graph_serve.py's own job, done by graph_serve's
@@ -135,6 +151,24 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
     return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
+def runners(repo: Path) -> str:
+    """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
+    start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    settings = repo / ".claude" / "settings.json"
+    return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
+        settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
+        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo)
+
+
+def not_run(path: Path, runs: str) -> bool:
+    """Nothing runs this hook file: no runner names it, no other hook file imports or calls it, and it is not one a
+    person runs by hand (BY_HAND)."""
+    whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
+    return path.name not in BY_HAND and not whole.search(runs) and not any(
+        whole.search(other.read_text(encoding="utf-8", errors="replace")) for other in path.parent.glob("*.py") if other != path)
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -147,6 +181,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         parsed = None
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
+    out += hooks_off(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -154,14 +189,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         sys.path.insert(0, str(repo / "workshop" / "bench"))
         import checkupGHM
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
-    checks = repo / "config" / "checks.txt"
-    # what runs a copied file: a hook, a check, a server .mcp.json starts (graph_serve.py), or a person by hand
-    # settings.local.json too: a --local apply wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)
-    runs = wired + "".join(place.read_text(encoding="utf-8", errors="replace")
-                           for place in (checks, repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-                                         repo / ".claude" / "briefs.json") if place.is_file())   # briefs.base runs the start hooks it holds
+    runs = runners(repo)
     kept = kept_local(hooks)
-    runs += user_servers(repo)   # graphify.cloud starts the graph server from ~/.claude.json: graph_serve.py's job
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
         if path.name in RENAMED and not ours(path, source):
@@ -173,9 +202,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             elif merged != fingerprint(source):
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
-        whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
-        if source and path.name not in BY_HAND and not whole.search(runs) and not any(whole.search(other.read_text(encoding="utf-8", errors="replace"))
-                                                         for other in hooks.glob("*.py") if other != path):
+        if source and not_run(path, runs):
             out.append(f"not run     {path.name} is installed and nothing runs it")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
@@ -340,6 +367,24 @@ def preset_fault(repo: Path) -> list[str]:
         return [f"preset      .claude/preset.txt names {name[0].strip()}: {error}. No apply of it can run"]
 
 
+def preset_differs(repo: Path, got: dict, named: str) -> str:
+    """The cloud row for a setup that applied another preset than preset.txt names now, with the line that fixes it.
+    When the receipt's commit is not this checkout's, the setup ran on an older clone (a cloud container can move
+    to the branch's newest commit after its setup ran), and that is said: the receipt is right about its commit."""
+    fix = "`python3 -B loadout/cloudGHM.py .` applies it now; the next session starts with it"
+    head = str(got.get("head") or "")
+    try:
+        now = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                             timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        now = ""
+    if head and now and head != now:
+        return (f"cloud       the cloud setup ran at commit {head[:8]}, an older checkout than this one ({now[:8]}): it "
+                f"applied {got.get('preset')}, and .claude/preset.txt names {named} now. {fix}")[:400]
+    return (f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: "
+            f"{got.get('told', '')}"[:300] + f". {fix}")
+
+
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
     repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a receipt naming a
@@ -361,8 +406,7 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
         return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) is not a JSON object"]
     record = Path(repo) / ".claude" / "preset.txt"
     named = (record.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0].strip() if record.is_file() else ""
-    out = [f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: {got.get('told', '')}"[:300]
-           ] if named and got.get("preset") != named and (got.get("preset") or not got.get("cut")) else []
+    out = [preset_differs(repo, got, named)] if named and got.get("preset") != named and (got.get("preset") or not got.get("cut")) else []
     out += [f"cloud       the cloud setup was cut during '{got['cut']}' (stopped from outside, its time limit most likely): "
             "that step and every one after it did not finish. `python3 -B loadout/cloudGHM.py <folder>` runs them now"] if got.get("cut") else []
     why = got.get("why") if isinstance(got.get("why"), dict) else {}
@@ -491,27 +535,27 @@ def refresh(repo: Path) -> list[str]:
     return put
 
 
-SERVED = ("graph_serve.py",)    # a script only a .mcp.json server runs
-
-
 def unserved(repo: Path) -> list[str]:
-    """Take out each carried copy of a script only .mcp.json runs (graph_serve.py) when nothing here names it: a cloud
-    setup that ran presetGHM from before 2026-12-13 carried it for graphify.nomcp's stack, and every session after was
-    told `graph_serve.py is installed and nothing runs it` (card 2026-11-28_BKGcobXG). Only GithubMaster's copy byte for
-    byte, and only when git does not track it: a tracked or edited copy is the repo's own, and stays told."""
-    hooks, gone = Path(repo) / ".claude" / "hooks", []
-    runners = "".join(place.read_text(encoding="utf-8", errors="replace") for place in (
-        Path(repo) / ".mcp.json", Path(repo) / ".claude" / "settings.json", Path(repo) / ".claude" / "settings.local.json")
-        if place.is_file())
-    for name in SERVED:
-        path, source = hooks / name, SHIPPED.get(name)
-        if not path.is_file() or not source or name in runners or name in kept_local(hooks):
+    """Take out each carried hook copy nothing here runs. A preset applied --local carries the hook files of its
+    pieces; a later preset, or a cloud setup run on an older checkout, leaves the ones it does not want behind, and
+    every session after was told `<name> is installed and nothing runs it` (graph_serve.py, card 2026-11-28_BKGcobXG;
+    obsidian_inbox.py, after a cloud setup applied frugal and the checkout moved on to spark-long, 2026-12-13).
+    Only GithubMaster's copy byte for byte, not kept local on purpose, and only when git does not track it: a tracked
+    or edited copy is the repo's own, and stays told."""
+    repo = Path(repo)
+    hooks, gone = repo / ".claude" / "hooks", []
+    if not hooks.is_dir():
+        return gone
+    runs, kept = runners(repo), kept_local(hooks)
+    for path in sorted(hooks.glob("*.py")):
+        source = SHIPPED.get(path.name)
+        if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
             continue
         if path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             continue
-        if subprocess.run(["git", "ls-files", "--error-unmatch", name], cwd=hooks, capture_output=True).returncode:
+        if subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True).returncode:
             path.unlink()
-            gone.append(name)
+            gone.append(path.name)
     return gone
 
 
@@ -615,6 +659,10 @@ def selftest() -> int:
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": ["rtk (cargo)"],
                                                                  "why": {"rtk (cargo)": "no cargo"}}), encoding="utf-8")
         cases += [("a failed step's reason is told", any("rtk (cargo) (no cargo)" in f for f in cloud_fault(repo, remote=True)))]
+        (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "frugal", "failed": [], "head": "0" * 40}), encoding="utf-8")
+        said_old = cloud_fault(repo, remote=True)
+        cases += [("a setup run on an older checkout is told so, with the fix line",
+                   any("older checkout" in f and "cloudGHM.py ." in f for f in said_old) if (repo / ".git").exists() else True)]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
         cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
                   ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]
@@ -624,6 +672,15 @@ def selftest() -> int:
         cases += [("an identical command in both files runs once, so is not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
         cases += [("two different scripts are not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        cases += [("hooks left on: no fault says they are off", not any(f.startswith("off") for f in faults(plain)))]
+        (plain / ".claude" / "settings.local.json").write_text('﻿{"disableAllHooks": true}\r\n', encoding="utf-8")
+        cases += [("disableAllHooks in settings.local.json is a fault, so the doctor cannot say ALIVE",
+                   any(f.startswith("off") and "settings.local.json" in f for f in faults(plain)))]
+        (plain / ".claude" / "settings.local.json").unlink()
+        (Path(tmp) / ".claude").mkdir(exist_ok=True)
+        (Path(tmp) / ".claude" / "settings.json").write_text('{"disableAllHooks": true}', encoding="utf-8")
+        cases += [("disableAllHooks in the user's own settings is a fault too", any("settings.json" in f for f in hooks_off(plain, home=Path(tmp)))),
+                  ("disableAllHooks false is no fault", not hooks_off(repo, home=repo))]
         hooks, name = repo / ".claude" / "hooks", next(iter(sorted(SHIPPED)))
         hooks.mkdir(parents=True)
         (hooks / name).write_text("old", encoding="utf-8")
@@ -667,6 +724,22 @@ def selftest() -> int:
         tracked_stays = unserved(repo) == [] and serve.is_file()
         subprocess.run(["git", "rm", "-q", "--cached", ".claude/hooks/graph_serve.py"], cwd=repo, capture_output=True)
         taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports
+        inbox.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
+        kit.write_bytes(SHIPPED["memory_links.py"].read_bytes())
+        (hooks / "uses_kit.py").write_text("import memory_links\n", encoding="utf-8")
+        local = repo / ".claude" / "settings.local.json"
+        local.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command":
+                         'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py"'}]}]}}), encoding="utf-8")
+        wired_stays = "obsidian_inbox.py" not in unserved(repo) and inbox.is_file()
+        local.unlink()
+        left_taken = "obsidian_inbox.py" in unserved(repo) and not inbox.exists()
+        library_stays = kit.is_file()
+        (hooks / "uses_kit.py").unlink()
+        kit.unlink(missing_ok=True)
+        cases += [("a hook another preset left, which a hook here runs, stays", wired_stays),
+                  ("a hook another preset left, which nothing runs, is taken out", left_taken),
+                  ("a library another hook imports stays", library_stays)]
         cases += [("a graph_serve.py .mcp.json runs stays", run_by_mcp),
                   ("an edited graph_serve.py stays", edited),
                   ("a tracked graph_serve.py stays", tracked_stays),
@@ -717,7 +790,7 @@ if __name__ == "__main__":
             found = faults(repo, starting=True) if repo else []
             busy = "\n".join(line for line in (
                 f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "",
-                f"doctorGHM: took out {', '.join(unrun)}: an older setup carried it and nothing here runs it" if unrun else "",
+                f"doctorGHM: took out {', '.join(unrun)}: an older setup or another preset carried it, and nothing here runs it" if unrun else "",
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
                 "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
                 if gone else "") if line)

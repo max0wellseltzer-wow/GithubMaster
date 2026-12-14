@@ -110,12 +110,12 @@ def run_all() -> int:
     failed, listed = 0, commands()
     with ThreadPoolExecutor(max(1, int(os.environ.get("GHM_GATE_JOBS") or 1))) as pool:
         results = list(pool.map(run, listed))
-    for command, (ok, tail) in zip(listed, results):
-        print(("ok      " if ok else "FAILED  ") + command)
-        if not ok:
+    for command, (passed, tail) in zip(listed, results):
+        print(("ok      " if passed else "FAILED  ") + command)
+        if not passed:
             failed += 1
             print("\n".join("    " + line for line in tail.splitlines()))
-    print(f"GATE {'FAILED' if failed else 'OK'} ({len(listed)} checks)")
+    print(f"GATE FAILED ({failed} of {len(listed)} checks)" if failed else f"GATE OK ({len(listed)} checks)")
     return 1 if failed else 0
 
 
