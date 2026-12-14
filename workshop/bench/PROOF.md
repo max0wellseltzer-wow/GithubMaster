@@ -41,6 +41,25 @@ meanwhile, before it fails (benchGHM re-runs pool failures alone for the same re
 Open: the budget is one Linux cloud box's (4 CPUs). Windows CI and slower boxes ride on the factor alone; first
 `SPEED FAILED` there that is not a real regression: compare its machine factor, then widen `rule` in the file.
 Re-run: `python -B workshop/bench/speedGHM.py check`; rewrite after a deliberate slowdown: `speedGHM.py update`.
+## Round 2026-12-13 (session_012R3CncuErjcuyqaTJUhDYJ): after PR 307's handoff; condense step 1, graphify gaps closed
+
+1. Bench of helix, helix-recipes vs soup-champion: NOT RUN. The plan guard stopped it again (seven_day 75%, at or
+   over --plan-stop 70%; probe 2026-12-13 16:34). Not overridden. `soupGHM.py calibrate` / `proven helix` wait for it.
+2. fractal `find` (code-search cards), measured on a where-is test written before any change:
+   `python -B loadout/kits/find/fractal/fractal.base/fractal.py exam loadout/kits/find/fractal/fractal.base/where-exam.txt --part held`
+   (new `exam` verb; 28 questions, odd lines tuned on, even lines held out; right = the file in the first 8 lines).
+   Held out 5/14 -> 8/14; dev 9/14 -> 11/14. Two changes: byte copies (.claude/hooks/x.py of loadout's x.py) take one
+   line naming both (the copy was a second line saying nothing new), and a file named for a word asked
+   (doctorGHM.py for "doctor") gets a name weight before the cut to 300 candidates, not after it. Selftest
+   `named_selftest` fails with either change off. Missed still (held): soupGHM, renames.txt, hook_time, PIECES.md,
+   install.sh, cloud-setup.sh: words that are in the file's text, not its name or gist.
+3. Graphify gaps (handoff job 3): a subagent's graph_fresh says one line when the graph is behind and it skips the
+   rebuild (`graph_fresh.py --selftest` fails with the line removed); checkup `text` flags a drive-letter path in
+   .mcp.json and `installed` flags brain's graph_fresh.py when it differs from loadout's (`neighbours_selftest`, run
+   by benchGHM's selftests). brain's stale copy was the first thing it found; brain carries loadout's copy now
+   (brain branch claude/exciting-sagan-tx0sok).
+Open: the bench round (job 1); graph.json (26.9 MB) is still the biggest thing to shrink; a cross-repo root card.
+
 ## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
 
 - Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
