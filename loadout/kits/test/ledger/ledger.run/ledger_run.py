@@ -17,9 +17,7 @@ Measured: not measured.
 from __future__ import annotations
 
 import importlib.util
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +49,8 @@ def main(argv: list[str]) -> int:
 
 
 def selftest() -> int:
+    import subprocess                            # the selftest's alone: each of its 36 runs, and every real add,
+    import tempfile                              # skips their import
     bad, tmp = [], Path(tempfile.mkdtemp())
     ledger_file = tmp / "ledger.md"
     me = [sys.executable, "-B", str(Path(__file__).resolve()), "add", "--file", str(ledger_file), "--task", "t", "--model", "m", "--verdict", "RIGHT"]

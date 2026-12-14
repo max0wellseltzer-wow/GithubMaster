@@ -508,7 +508,8 @@ ENV_VALUES = ["", "0", "1", "2", "3", "-1", "abc", "2.5", " 4 ", "99999999999999
               "+2", "1e3", "0x10"]
 LIMIT = 1_000_000
 # hooks that by design answer only one way (never speak, or speak every time): their non-vacuity is their state
-ONE_OUTCOME = {"save_point": "never speaks: saves the tree as a ref", "undo_edit": "never speaks: keeps copies"}
+ONE_OUTCOME = {"save_point": "never speaks: saves the tree as a ref", "undo_edit": "never speaks: keeps copies",
+               "sweep_pycache": "never speaks: deletes __pycache__ folders (state is the tree left)"}
 # hooks that answer only at the end of a run of events: their answers count from the case's own events run among
 # the changed ones (after the first), so the state the fuzz left is proven to still reach an answer
 RUN_OF = {"loop_cycle": "the 4th write of a content held 3 times", "breaker_trip": "the 3rd same failure in a row",

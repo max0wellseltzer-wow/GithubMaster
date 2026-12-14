@@ -71,6 +71,7 @@ G = Path(__file__).resolve().parents[2] / "loadout"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
+WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
 SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
@@ -754,8 +755,29 @@ def selftests_in() -> list[tuple[str, bool]]:
     # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
     from concurrent.futures import ThreadPoolExecutor
     jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
+    # Longest first, by the last run's times (the pool's wall time is the longest test started last: everywhereGHM
+    # was 28 s of a 91 s run, and in file order it started late). Results stay in file order.
+    took_file = Path.home() / ".cache" / "ghm" / "selftest-seconds.json"
+    try:
+        took = json.loads(took_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        took = {}
+    seconds: dict = {}
+
+    def timed(path):
+        started = time.monotonic()
+        result = one(path)
+        seconds[str(path.relative_to(G.parent))] = round(time.monotonic() - started, 2)
+        return result
+    order = sorted(paths, key=lambda path: -float(took.get(str(path.relative_to(G.parent)), 1.0)))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        ran = list(pool.map(one, paths))
+        done_by = dict(zip(order, pool.map(timed, order)))
+    ran = [done_by[path] for path in paths]
+    try:
+        took_file.parent.mkdir(parents=True, exist_ok=True)
+        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
     for i, (path, done) in enumerate(ran):
         # The standard stays the serial one: a piece passes when its selftest passes run alone. A selftest that times
         # its own hooks (physiotherapistGHM's 600 ms 'heavy' line) failed on Windows CI under the pool's load, where serial
@@ -825,6 +847,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup neighbours, .mcp.json drive letters", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                        "import checkupGHM; sys.exit(not checkupGHM.neighbours_selftest())", str(here)],
+                                                       capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True, **ALONE).returncode == 0))
@@ -835,6 +860,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                    capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup windows order", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.win_order_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
@@ -1872,7 +1900,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
-                       **({"key_fail": failed} if q.get("build") and failed else {}),
+                       **({"key_fail": key_fail(failed)} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
@@ -2294,18 +2322,45 @@ def armer_selftest() -> bool:
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
-def model_skills(repo: Path) -> dict[str, tuple[str, str]]:
-    """{skill folder: (name, description)} for each `.claude/skills/*/SKILL.md` the model is shown at start: one with
-    `disable-model-invocation: true` or marked `user-invocable-only` in skillOverrides is left out. The one counter
-    is acupuncturistGHM.listed_skills (a multi-line description counts whole), so the bench and the start check agree."""
-    sys.path.insert(0, str(G))
-    import acupuncturistGHM
-    return acupuncturistGHM.listed_skills(repo)
+def model_skills(repo: Path) -> dict[str, str]:
+    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
+    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
+    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
+    try:
+        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
+    except (OSError, ValueError, AttributeError):
+        overrides = {}
+    seen = {}
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        lines = head.group(1).splitlines() if head else []
+        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
+        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
+            continue
+        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
+            continue
+        seen[page.parent.name] = "\n".join(lines)
+    return seen
+
+
+def skill_bytes(head: str) -> int:
+    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
+    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
+    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
+    plus one byte for the space or newline that joins it."""
+    total, on = 0, False
+    for line in head.splitlines():
+        if line[:1] in (" ", "\t") or (on and not line.strip()):
+            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
+            continue
+        on = line.startswith(("name:", "description:"))
+        total += len(line.encode()) if on else 0
+    return total
 
 
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
-    SessionStart hooks print, the name and whole description of each skill the model is shown (`model_skills`: one
+    SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
     with `disable-model-invocation: true` or marked `user-invocable-only` is not listed, so costs nothing at start;
     counted since 2026-12-13, all skills before), its rules that have no `paths:`
     (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
@@ -2321,7 +2376,7 @@ def start_bytes(repo: Path) -> dict:
         settled, hooks = again == hooks, again
         if settled:
             break
-    skills = sum(len(f"{name}: {text}".encode()) for name, text in model_skills(repo).values())
+    skills = sum(skill_bytes(head) for head in model_skills(repo).values())
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
@@ -2419,7 +2474,7 @@ def startgate_selftest() -> bool:
         first = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (first == 100 and parts == {"hooks": 100, "skills": len("a: twelve chars"), "rules": 40, "claude_md": 7, "total": 162} and listed == ["a"]
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
@@ -3751,22 +3806,61 @@ def base_selftest() -> bool:
             sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
 
 
+def packed(head: str, items: list[str], tail: str = ".", width: int = WRAP) -> list[str]:
+    """`head` then the items, comma-joined, as lines of at most `width` characters (an item longer than that
+    gets a line of its own). Markdown joins the lines back into one paragraph; Read sees each line whole."""
+    lines, line = [], head
+    for item in items:
+        if line != head and len(line) + len(item) + 2 > width:
+            lines.append(line + ",")
+            line = item
+        else:
+            line = (line + ", " if line != head else line + " ") + item
+    return lines + [line + tail]
+
+
+def key_fail(failed: dict[str, str], budget: int = 800) -> dict[str, str]:
+    """The last lines each failed key printed, each cut from the front until all of them, as JSON, fit in
+    `budget` characters: the rest of a usage.txt row is about 900, and a row over 2000 is cut off by Read."""
+    keep = {work: text[-400:] for work, text in failed.items()}
+    while len(json.dumps(keep)) > budget and any(keep.values()):
+        longest = max(keep, key=lambda work: len(keep[work]))
+        keep[longest] = keep[longest][max(len(keep[longest]) // 4, 1):]
+    return keep
+
+
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
+    """The pair grid as tables of as many columns as fit in WRAP characters a line. Every table has every row,
+    so a piece's row is its line in each table, read table after table."""
     lines = ["Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
              "first was dropped or overwritten, a second install changed nothing, and the start's own check "
-             "still passes.", "",
-             "| first \\ then | " + " | ".join(short(n) for n in names) + " |",
-             "|---|" + "---|" * len(names)]
-    for first in names:
-        row = cells[first, names[0]]
-        if row.startswith("first:"):
-            lines.append(f"| **{short(first)}** | " + f"cannot go first: {row[6:]} |" + " |" * (len(names) - 1))
-            continue
-        lines.append(f"| **{short(first)}** | " + " | ".join(
-            "✓" if cells[first, t] == "ok" else "✗ " + cells[first, t] for t in names) + " |")
+             "still passes. The columns run on in the next table when they do not fit in one line.", ""]
+    shown = {(f, t): "✓" if cells[f, t] == "ok" else "✗ " + cells[f, t] for f in names for t in names
+             if not cells[f, names[0]].startswith("first:")}
+    lead = max([len("| first \\ then |")] + [
+        len(f"| **{short(f)}** | cannot go first: {cells[f, names[0]][6:]} |") if cells[f, names[0]].startswith("first:")
+        else len(f"| **{short(f)}** |") for f in names])
+    blocks, block, used = [], [], lead
+    for then in names:
+        width = max([len(short(then))] + [len(shown[f, then]) for f in names if (f, then) in shown]) + 3
+        if block and used + width > WRAP:
+            blocks.append(block)
+            block, used = [], lead
+        block.append(then)
+        used += width
+    blocks += [block] if block else []
+    for number, block in enumerate(blocks):
+        lines += ([""] if number else []) + ["| first \\ then | " + " | ".join(short(n) for n in block) + " |",
+                                             "|---|" + "---|" * len(block)]
+        for first in names:
+            row = cells[first, names[0]]
+            if row.startswith("first:"):
+                lines.append(f"| **{short(first)}** | " + f"cannot go first: {row[6:]} |" + " |" * (len(block) - 1))
+                continue
+            lines.append(f"| **{short(first)}** | " + " | ".join(shown[first, t] for t in block) + " |")
     no_installer = sorted(p.relative_to(G).as_posix() for kind in KINDS
                           for p in (G / kind).glob("*/*") if p.is_dir() and not (p / "install.py").is_file())
-    return lines + ["", "No `install.py`, so not in the grid: " + (", ".join(f"`{p}`" for p in no_installer) or "none") + "."]
+    return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
 def render_stacks(results: dict) -> list[str]:
@@ -3801,10 +3895,12 @@ def saved_grid() -> dict[tuple[str, str], str]:
     table = [line for line in text[max(text.find("## Every pair"), 0):].splitlines() if line.startswith("| ")]
     if len(table) < 2:
         return {}
-    full, cells = {short(piece): piece for piece in pieces()}, {}
-    then = [cell.strip() for cell in table[0].strip().strip("|").split("|")][1:]
-    for line in table[1:]:
+    full, cells, then = {short(piece): piece for piece in pieces()}, {}, []
+    for line in table:                 # a header line starts each table; the columns run on table after table
         parts = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if parts[0] == "first \\ then":
+            then = parts[1:]
+            continue
         first, row = parts[0].strip("*"), parts[1:] + [""] * len(then)
         for name, cell in zip(then, row):
             if first in full and name in full:
@@ -4139,8 +4235,11 @@ def prove_all(a) -> int:
     print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     wrong = []
-    if a.stacks and "## Every pair" in old:
-        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
+    if a.stacks and "## Every pair" in old:      # the last full run's grid, laid out again as render_grid lays it out
+        cells = saved_grid()
+        names = list(dict.fromkeys(then for _, then in cells))
+        pairs = (["## Every pair", ""] + render_grid(names, cells) if names
+                 else old[old.index("## Every pair"):].rstrip().splitlines())
     else:
         names = pieces()
         cells = grid(names)
@@ -4149,7 +4248,7 @@ def prove_all(a) -> int:
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            *packed("Selftests:", [f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests]), "",
             f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
             "a workspace with its config files gone, its graph broken and its git folder gone. "
             + ("No hook crashed, refused without saying why, or began refusing because of the damage."

@@ -28,7 +28,7 @@ Points, by meridian (each line reads `<point>  <what is blocked>  needle: <comma
   usage
     claude.md   CLAUDE.md and .claude/CLAUDE.md together are over CLAUDE_MAX bytes: they ride in every request
     rules       the rules in .claude/rules/ with no `paths:` (those load at every start) are over RULES_MAX bytes
-    swelled     the start load this counts (CLAUDE.md, those rules, each listed skill's name and whole description) grew
+    swelled     the start load this counts (CLAUDE.md, those rules, each skill's name and description line) grew
                 by SWELL_PART and SWELL_BYTES or more since the last session start that was examined here
   disk
     scratch     scratch/ holds over SCRATCH_MAX bytes: trimmed outputs and leftovers no one reads again
@@ -73,6 +73,27 @@ def git(repo: Path, *args: str) -> tuple[str, int]:
         return "", 1
 
 
+def ask(repo: Path, *args: str) -> subprocess.Popen | None:
+    """Start git in `repo` without waiting: answer() reads what git() would have returned. Questions asked
+    together run side by side (each git start is ~10 ms here, more on a busy PC)."""
+    try:
+        return subprocess.Popen(["git", *args], cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def answer(run: subprocess.Popen | None) -> tuple[str, int]:
+    if run is None:
+        return "", 1
+    try:
+        return run.communicate(timeout=20)[0].strip(), run.returncode
+    except subprocess.SubprocessError:
+        run.kill()
+        run.communicate()
+        return "", 1
+
+
 def gitdir(repo: Path) -> Path | None:
     """This checkout's own git folder (a worktree has its own; HEAD, the index and a rebase live there)."""
     out, code = git(repo, "rev-parse", "--absolute-git-dir")
@@ -100,50 +121,6 @@ def kb(n: float) -> str:
     return f"{n / 1_000_000:.1f} MB" if n >= 1_000_000 else f"{n / 1000:.1f} KB"
 
 
-def front(text: str) -> dict:
-    """A SKILL.md's front matter as {key: value}, with a value that runs over several lines joined the way YAML
-    reads it: `description: >-` (folded) or `|` (literal) and its indented lines, or a plain value whose indented
-    lines go on. Before 2026-12-14 only the `description:` line itself was counted, so semgrep's folded
-    description counted 28 bytes while the model was shown 714."""
-    head = re.match(r"\A\ufeff?---\n(.*?)\n---", text.replace("\r\n", "\n"), re.S)
-    out, key = {}, ""
-    for line in (head.group(1).splitlines() if head else []):
-        m = re.match(r"([A-Za-z][\w-]*):[ \t]*(.*)$", line)
-        if m and not line[:1].isspace():
-            key, value = m.group(1), m.group(2).strip()
-            out[key] = "" if re.fullmatch(r"[>|][+-]?", value) else value
-        elif key and line.strip():
-            out[key] = (out[key] + " " + line.strip()).strip()
-    for key, value in out.items():
-        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
-            out[key] = value[1:-1].replace('\\"', '"')
-    return out
-
-
-def listed_skills(repo: Path) -> dict:
-    """{skill folder: (name, description)} for each .claude/skills/*/SKILL.md the model is shown at start. Left out:
-    one whose front matter says `disable-model-invocation: true`, and one marked `user-invocable-only` (or "off")
-    in skillOverrides of .claude/settings.json or settings.local.json (the local file wins): those stay in the /
-    menu but cost nothing at start. benchGHM.model_skills reads this, so the bench and this count the same."""
-    overrides = {}
-    for name in ("settings.json", "settings.local.json"):
-        try:
-            got = json.loads((repo / ".claude" / name).read_text(encoding="utf-8")).get("skillOverrides")
-        except (OSError, ValueError, AttributeError):
-            got = None
-        overrides.update(got if isinstance(got, dict) else {})
-    seen = {}
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        head = front(page.read_text(encoding="utf-8", errors="replace"))
-        name = head.get("name") or page.parent.name
-        if str(head.get("disable-model-invocation", "")).lower() == "true":
-            continue
-        if {overrides.get(name), overrides.get(page.parent.name)} & {"user-invocable-only", "off"}:
-            continue
-        seen[page.parent.name] = (name, head.get("description", ""))
-    return seen
-
-
 def load(repo: Path) -> dict:
     """The start load this can count without starting a session, in bytes, by part (benchGHM.start_bytes counts
     the same parts and runs the start hooks too, which costs a start; this must stay cheap)."""
@@ -152,7 +129,11 @@ def load(repo: Path) -> dict:
     for page in sorted((repo / ".claude" / "rules").glob("**/*.md")):
         if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes()[:4000], re.S):
             rules += page.stat().st_size
-    skills = sum(len(f"{name}: {text}".encode()) for name, text in listed_skills(repo).values())
+    # benchGHM's own count (one copy, 2026-12-14): only skills the model is listed (no disable-model-invocation,
+    # not user-invocable-only), and a folded description in full. Imported, not run: no session, no hooks.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workshop" / "bench"))
+    import benchGHM
+    skills = sum(benchGHM.skill_bytes(head) for head in benchGHM.model_skills(repo).values())
     return {"claude.md": claude, "rules": rules, "skills": skills}
 
 
@@ -177,24 +158,29 @@ def git_points(repo: Path, now: float) -> list[str]:
             end = "`git bisect reset`" if verb == "bisect" else f"`git {verb} --continue` or `git {verb} --abort`"
             found.append(f"midway      {what} was started and not finished  needle: `git status`, then {end}")
             break
-    branch, code = git(repo, "symbolic-ref", "-q", "--short", "HEAD")
-    has_commit = git(repo, "rev-parse", "-q", "--verify", "HEAD")[1] == 0
+    asked = {name: ask(repo, *args) for name, args in (       # every question below at once; each is read once
+        ("branch", ("symbolic-ref", "-q", "--short", "HEAD")), ("head", ("rev-parse", "-q", "--verify", "HEAD")),
+        ("remote", ("remote",)), ("upstream", ("rev-list", "--count", "@{upstream}..HEAD")),
+        ("stash", ("stash", "list")), ("others", ("ls-files", "-z", "--others", "--exclude-standard")))}
+    branch, code = answer(asked["branch"])
+    has_commit = answer(asked["head"])[1] == 0
     if code != 0 and has_commit and not rebasing:
         found.append("detached    HEAD is on no branch: what is committed now belongs to nothing  "
                      "needle: `git switch -c <name>`")
-    if code == 0 and has_commit and git(repo, "remote")[0]:
-        ahead, ok = git(repo, "rev-list", "--count", "@{upstream}..HEAD")
+    remote, upstream = answer(asked["remote"]), answer(asked["upstream"])
+    if code == 0 and has_commit and remote[0]:
+        ahead, ok = upstream
         if ok != 0:                                         # no upstream: what no remote branch holds
             ahead = git(repo, "rev-list", "--count", "HEAD", "--not", "--remotes")[0]
         if ahead.isdigit() and int(ahead) > 0:
             n = int(ahead)
             found.append(f"unpushed    {n} commit{'s' if n > 1 else ''} on {branch} {'are' if n > 1 else 'is'} on no remote "
                          f"and would be lost with this machine  needle: `git push -u origin {branch}`")
-    stashes = git(repo, "stash", "list")[0].splitlines()
+    stashes = answer(asked["stash"])[0].splitlines()
     if len(stashes) >= STASH_MAX:
         found.append(f"stash       {len(stashes)} stashes are set aside  needle: `git stash list`, then "
                      "`git stash drop <entry>` for each one no longer wanted")
-    for line in git(repo, "ls-files", "-z", "--others", "--exclude-standard")[0].split("\0"):
+    for line in answer(asked["others"])[0].split("\0"):
         try:
             big = (repo / line).stat().st_size if line else 0
         except OSError:
@@ -343,6 +329,21 @@ def selftest() -> int:
         (repo / ".claude" / "rules" / "b.md").write_text("---\npaths: src/**\n---\n" + "x" * (RULES_MAX + 1))
         points(repo, remember=True)
         cases.append(("an unconditional rule counts, a `paths:` rule does not", names() == ["rules"]))
+        sk = repo / ".claude" / "skills"
+        for name, head in (("hid", "name: hid\ndescription: " + "h" * 50 + "\ndisable-model-invocation: true"),
+                           ("off", "name: off\ndescription: " + "o" * 50),
+                           ("shown", "name: shown\ndescription: >-\n  " + "f" * 40 + "\n  " + "g" * 40)):
+            if name == "shown":
+                cases.append(("a skill hidden from the model is not counted", load(repo)["skills"] == 0))
+            (sk / name).mkdir(parents=True)
+            (sk / name / "SKILL.md").write_text(f"---\n{head}\nother: 1\n---\nbody", encoding="utf-8")
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"skillOverrides": {"off": "user-invocable-only"}}))
+        cases.append(("a folded description counts in full",
+                      load(repo)["skills"] == len("name: shown") + len("description: >-") + 2 * (40 + 1)))
+        for name in ("shown", "hid", "off"):
+            (sk / name / "SKILL.md").unlink()
+            (sk / name).rmdir()
+        (repo / ".claude" / "settings.json").unlink()
         (repo / "scratch").mkdir()
         (repo / "scratch" / "x").write_bytes(b"\0" * (SCRATCH_MAX + 1))
         cases.append(("a heavy scratch/ is found", "scratch" in names()))
@@ -350,15 +351,6 @@ def selftest() -> int:
         first, second = report(repo, found), report(repo, found)
         later = report(repo, found, now=time.time() + REMIND + 1)
         cases.append(("a start tells a point once, and again a day later", bool(first) and second == "" and bool(later)))
-        sk = Path(tmp) / "skills"
-        for folder, head in (("fold", "name: fold\ndescription: >-\n  one two\n  three"), ("plain", 'name: plain\ndescription: "say \\"hi\\""'),
-                             ("off", "name: off\ndescription: gone\ndisable-model-invocation: true"), ("shelved", "name: shelved\ndescription: gone")):
-            (sk / ".claude" / "skills" / folder).mkdir(parents=True)
-            (sk / ".claude" / "skills" / folder / "SKILL.md").write_text(f"---\n{head}\n---\nbody\n")
-        (sk / ".claude" / "settings.json").write_text('{"skillOverrides": {"shelved": "user-invocable-only"}}')
-        cases.append(("a folded description counts whole; a hidden skill counts nothing",
-                      listed_skills(sk) == {"fold": ("fold", "one two three"), "plain": ("plain", 'say "hi"')}
-                      and load(sk)["skills"] == len("fold: one two three") + len('plain: say "hi"')))
         plain = Path(tmp) / "plain"
         plain.mkdir()
         cases.append(("a folder that is no git checkout is examined without error", points(plain) == []))

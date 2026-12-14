@@ -136,3 +136,7 @@ for the lists sheet.
 - When I stopped the first exam, `pkill -f "claude -p"` was run machine-wide. At that moment `pgrep` showed only
   this worker's exam, but a `claude -p` of another worker on this machine may have been stopped too. Not checked.
 - That `--closed` (a new draw) and `--close` give the same sheet for a real repo: checked on the made-up repo only.
+
+- 2026-12-13: both sheets were written again by `sheetsGHM.py --reformat` (each key on many lines, so no line is
+  over 2000 characters; every value parses the same). `ace02f5cf631` is now `692502b8ab72` and `2110f48aa6eb` is
+  now `6ae65b218c54`: same questions, same keys; rows in usage.txt under the old labels are the same sheets.

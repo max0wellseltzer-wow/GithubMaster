@@ -4,6 +4,7 @@
     python fractal.py root   [repo]            the repo's card (what a session is shown at start)
     python fractal.py open   <id> [repo]       one card: a folder, a group, a file or a symbol
     python fractal.py find   "<words>" [repo] [--budget BYTES]   the best cards at every scale at once
+    python fractal.py exam   <file> [repo] [--part dev|held]   where-is questions: how many `find` answers (README)
     python fractal.py hook                     SessionStart hook: prints the root card, rebuilds when stale
     python fractal.py --selftest
 
@@ -412,27 +413,64 @@ def find(db, query: str, budget: int = 1500) -> str:
         for cid in hits:
             score[cid] += 1.0 + (total / (1 + len(hits))) ** 0.5 / 10
     rank = {"repo": 0.3, "dir": 0.25, "group": 0.0, "file": 0.2, "symbol": 0.0}
+    named_ = {}                                  # the name bonus counts before the cut to 300: a common word
+    pool = list(score)                           # ("doctor") must not drop the file named for it (doctorGHM.py)
+    for at in range(0, len(pool), 900):
+        chunk = pool[at:at + 900]
+        for n, cid in db.execute(f"select n, id from cards where n in ({','.join('?' * len(chunk))})", chunk):
+            stem = re.split(r"[.(]", name_of(cid).split("#")[-1].split("@")[0])[0]
+            parts = set(words(stem)) - {"ghm"} if " " not in stem.strip() else set()   # a name, not a heading; GHM names no topic
+            named_[n] = 0.6 if stem.lower() in asked else 2.0 * len(parts & asked) / len(parts) if parts else 0
+    for n in score:
+        score[n] += named_.get(n, 0)
     rows = []
     for cid, value in score.most_common(300):
         cid, kind, text = db.execute("select id, kind, text from cards where n=?", (cid,)).fetchone()
-        full = value + rank.get(kind, 0) + (0.6 if re.split(r"[.(]", name_of(cid).split("#")[-1].split("@")[0].lower())[0] in asked else 0)
-        rows.append((-full, len(cid), cid, kind, text.split("\n", 2)[1][2:]))
+        rows.append((-(value + rank.get(kind, 0)), len(cid), cid, kind, text.split("\n", 2)[1][2:]))
     exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", name_of(r[2]).split("#")[-1].split("@")[0].lower())[0] in asked]
     if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
         rest = [f"{k[:3]}  {c}\t{clip(g, 70)}" for _, _, c, k, g in sorted(rows) if c != exact[0][2]][:2]
         return "\n".join([db.execute("select text from cards where id=?", (exact[0][2],)).fetchone()[0], *rest])
-    out, used, seen = [f"find: {query}"], 0, set()
+    out, used, seen, twins = [f"find: {query}"], 0, set(), {}
     for _, _, cid, kind, gist in sorted(rows):
         if kind == "symbol" and cid.split("#")[0] in seen and len(seen) > 3:
+            continue
+        twin = (kind, name_of(cid).split("/")[-1], gist.split(";")[0])        # a byte copy (.claude/hooks/x.py of loadout's x.py)
+        if kind in ("file", "symbol") and twin in twins:         # has the same name and gist: one line, both paths
+            at = twins[twin]
+            if "\t= " not in out[at] and used + len(cid) + 3 <= budget:
+                out[at] += f"\t= {cid}"
+                used += len(cid) + 3
+            seen.add(cid)
             continue
         line = f"{kind[:3]}  {cid}\t{clip(gist, 90)}"
         if used + len(line) + 1 > budget:
             out.append(f"(+{len(rows) - len(out) + 1} more; narrow the words or `open` a card above)")
             break
+        twins.setdefault(twin, len(out))
         out.append(line)
         seen.add(cid)
         used += len(line) + 1
     return "\n".join(out) if len(out) > 1 else f"find: {query}\nnothing. The index holds names, not file text: try a symbol or folder name, or grep."
+
+
+TOP = 8      # a where-is answer counts when its file is in the first TOP lines find prints (a session reads that far)
+
+
+def exam(db, questions: Path, part: str = "") -> tuple[int, int, list[str]]:
+    """Ask each `words<TAB>file` line of `questions`; right when the file's card, or one of its symbols, is in the
+    first TOP lines. part "dev" keeps the 1st, 3rd, ... question, "held" the 2nd, 4th, ...: tune on dev, report held."""
+    asked = [line.split("\t") for line in questions.read_text(encoding="utf-8").splitlines() if "\t" in line and not line.startswith("#")]
+    asked = asked[{"dev": 0, "held": 1}.get(part, 0)::2 if part in ("dev", "held") else 1]
+    right, missed = 0, []
+    for words_, path in asked:
+        shown = {part.removeprefix("= ").split("  ", 1)[-1].split("#")[0].strip()
+                 for line in find(db, words_).splitlines()[1:TOP + 1] for part in line.split("\t")[:1] + line.split("\t")[2:]}
+        if path.strip() in shown:
+            right += 1
+        else:
+            missed.append(f"{words_} -> {path.strip()}")
+    return right, len(asked), missed
 
 
 # The first find tool is the preset's to name, and this hook prints the preset right under HELP. frugal's step 2 says
@@ -516,6 +554,34 @@ def hook() -> int:
     return 0
 
 
+def named_selftest(tmp: Path) -> list:
+    """A file named for a word asked (doctorGHM.py for "doctor") is shown though ten files hold the words in their
+    symbols; two byte copies with one name and gist take one line that names both, and exam counts either path."""
+    nodes, links = [{"id": "doc", "label": "doctorGHM.py", "source_file": "tools/doctorGHM.py"},
+                     {"id": "doc_s", "label": "heal", "source_file": "tools/doctorGHM.py", "_callable": True}], []
+    links.append({"source": "doc", "target": "doc_s", "relation": "contains"})
+    for i in range(10):
+        path = f"notes/n{i}.py"
+        nodes += [{"id": f"n{i}", "label": f"n{i}.py", "source_file": path},
+                  {"id": f"n{i}s", "label": f"the doctor examines case {i}", "source_file": path}]
+        links.append({"source": f"n{i}", "target": f"n{i}s", "relation": "contains"})
+    for at in (".claude/hooks/kit.py", "loadout/kits/kit.py"):
+        nodes += [{"id": at, "label": "kit.py", "source_file": at}, {"id": at + "s", "label": "read_event", "source_file": at, "_callable": True}]
+        links.append({"source": at, "target": at + "s", "relation": "contains"})
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
+    build(tmp)
+    db = connect(tmp)
+    top = "\n".join(find(db, "doctor examines").splitlines()[1:TOP + 1])
+    kit = [line for line in find(db, "kit").splitlines() if line.startswith("fil")]
+    (tmp / "q.txt").write_text("kit\tloadout/kits/kit.py\nkit\t.claude/hooks/kit.py\ndoctor examines\ttools/doctorGHM.py\n", encoding="utf-8")
+    right = exam(db, tmp / "q.txt")[0]
+    db.close()
+    return (["a file named for the word asked was not in the first lines"] * ("tools/doctorGHM.py" not in top)
+            + [f"two byte copies did not share one line: {kit}"] * (len(kit) != 1 or "\t= " not in kit[0])
+            + [f"exam did not count a twin's path or the named file: {right}/3"] * (right != 3))
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
@@ -567,6 +633,7 @@ def selftest() -> int:
     bad += ["Max's words made a card too big"] * (len(card(db, "pkg07/").encode()) > CAP)
     bad += ["find went over its budget"] * (len(find(db, "parse ledger", 400).encode()) > 520)
     bad += ["find on nonsense claims a hit"] * ("nothing" not in find(db, "zzzqqq"))
+    bad += named_selftest(Path(tempfile.mkdtemp()))
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
@@ -713,13 +780,17 @@ def main(argv: list[str]) -> int:
         at = argv.index("--budget")
         budget, argv = int(argv[at + 1]), argv[:at] + argv[at + 2:]
     verb, rest = argv[0], argv[1:]
-    needs = 1 if verb in ("open", "find") else 0
+    part = ""
+    if "--part" in rest:
+        at = rest.index("--part")
+        part, rest = rest[at + 1], rest[:at] + rest[at + 2:]
+    needs = 1 if verb in ("open", "find", "exam") else 0
     repo = Path(rest[needs] if len(rest) > needs else ".")
     if verb == "build":
         info = build(repo)
         print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
         return 0
-    if verb in ("find", "open", "root") and (repo / GRAPH).is_file():
+    if verb in ("find", "open", "root", "exam") and (repo / GRAPH).is_file():
         db = current_index(repo)
         if db is None:                                       # missing, damaged or older than graph.json: build, do not answer from it
             why = "no cards yet" if not (repo / OUT).exists() else "cards were damaged or older than graph.json"
@@ -732,6 +803,10 @@ def main(argv: list[str]) -> int:
         first = "" if (repo / GRAPH).is_file() else "graphify update . --force   then: "
         print(f"fractal: no {OUT} here. Run: {first}python fractal.py build")
         return 2
+    if verb == "exam":
+        right, count, missed = exam(db, Path(rest[0]), part)
+        print("".join(f"  missed: {m}\n" for m in missed) + f"fractal exam: {right}/{count} right{f' ({part})' if part else ''}")
+        return 0
     print(card(db, ".") if verb == "root" else card(db, rest[0]) if verb == "open" else find(db, rest[0], budget))
     return 0
 

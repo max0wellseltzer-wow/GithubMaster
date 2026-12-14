@@ -14,6 +14,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 | `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function; mainpush_refuse reads with it |
 | `find.cpp` | ghm-find's hooks but read_outline (it reads .py files with Python's `ast`) |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |
+| `lean.cpp` | ghm-lean's hottest hooks: watch_silence (PostToolUse, every tool call), trim_predict (every Bash call; it prints its SessionStart rule as plain text) and sweep_pycache (every Bash call; its case writes the tree left after each command into `.git` so parity compares what was deleted); the other lean hooks are Python still |
 | `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program. `--fuzz [N] [--seed S]`: N changed events per hook (sizes, paths, odd types and text, env), answers, exit codes and state compared after each; the first disagreement per case is shrunk and printed; a hook must both answer and keep silent (or be named in `ONE_OUTCOME`). Ends `FUZZ OK` |
 | `cases_<plugin>.py` | the parity events for that plugin's ports; a case whose script is absent is skipped |
 

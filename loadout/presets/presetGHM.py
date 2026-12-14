@@ -50,7 +50,7 @@ MEMORY_SET = ["memory.base", "memory.graph", "memory.tiers", "memory.clock", "me
 CHECK_SET = ["claims.tests", "claims.files", "review.diff",
              # Max, 2026-11-30, "build the list that is worth building": the pieces that already did a quality idea
              "lift.changed", "lift.decider", "tests.lastfail", "memory.errors", "compact.rejected", "memory.recipes",
-             "cache.handoff", "guide.whyline", "tests.near", "deep.check",
+             "guide.whyline", "tests.near", "deep.check",
              # 2026-12-02: lean-talk, the one preset holding it, went to the archive; a prompt asking how still
              # gets numbered steps, and what only the person can do goes under YOUR TURN
              "caveman.steps",
@@ -118,12 +118,13 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
     if missing:
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
-    for folder, options in found:
-        # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
-        if subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options],
-                          env=settings_merge.unsigned()).returncode:
-            raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
-        said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    import warmrun      # each in a child forked from one warm interpreter: ~60 ms less a piece (warmrun.py)
+    with warmrun.Runner(settings_merge.unsigned()) as run:
+        for folder, options in found:
+            # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
+            if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
+                raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
+            said.append(f"installed  {folder.relative_to(root).as_posix()}")
     sys.path.insert(0, str(G))
     import readyGHM as ready
     ready.apply.settings_merge.start_hook(repo, ready.G / "readyGHM.py")
@@ -363,6 +364,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             shutil.copyfile(item, target)
             carried.append(rel_name)
         said += remove_left_hooks(name, repo, stage, root, without)   # carrying only adds: what a later piece took out goes
+        # and what an earlier preset carried that this one does not run (obsidian_inbox.py after frugal, 2026-12-13)
+        from doctorGHM import unserved
+        local.parent.mkdir(exist_ok=True)
+        local.write_text(json.dumps(mine, indent=2) + "\n", encoding="utf-8")   # written below too: unserved reads it
+        said += [f"removed    .claude/hooks/{gone}: an earlier preset carried it, and nothing here runs it" for gone in unserved(repo)]
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
                        if p.name not in (".claude", ".git")})
         text = json.dumps(mine, indent=2) + "\n"

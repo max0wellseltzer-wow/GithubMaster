@@ -38,6 +38,7 @@ import json
 import shutil
 import sys
 import tempfile
+import textwrap
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -228,7 +229,9 @@ def page(name: str, module, got: dict) -> str:
                      + f". Counted: {got['unit']}")
     else:
         lines.append(f"  {got['verdict']}. Counted: {got['unit']}")
-    lines += [f"  price: {got['price']}"] + ([f"  where it turns: {got['edge']}"] if got.get("edge") else [])
+    lines += [f"  price: {got['price']}"]           # wrapped: Read cuts a line of RESULTS.md at 2000 characters
+    lines += textwrap.wrap(f"  where it turns: {got['edge']}", 1000, subsequent_indent="    ",
+                           break_long_words=False, break_on_hyphens=False) if got.get("edge") else []
     lines += [f"    {label}: {value}" for label, value in got.get("rows") or []]
     lines.append(f"  for a session's thinking: {module.MEANS}")
     return "\n".join(lines)

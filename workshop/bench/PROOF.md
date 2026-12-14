@@ -5,6 +5,25 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13 (session_012R3CncuErjcuyqaTJUhDYJ): after PR 307's handoff; condense step 1, graphify gaps closed
+
+1. Bench of helix, helix-recipes vs soup-champion: NOT RUN. The plan guard stopped it again (seven_day 75%, at or
+   over --plan-stop 70%; probe 2026-12-13 16:34). Not overridden. `soupGHM.py calibrate` / `proven helix` wait for it.
+2. fractal `find` (code-search cards), measured on a where-is test written before any change:
+   `python -B loadout/kits/find/fractal/fractal.base/fractal.py exam loadout/kits/find/fractal/fractal.base/where-exam.txt --part held`
+   (new `exam` verb; 28 questions, odd lines tuned on, even lines held out; right = the file in the first 8 lines).
+   Held out 5/14 -> 8/14; dev 9/14 -> 11/14. Two changes: byte copies (.claude/hooks/x.py of loadout's x.py) take one
+   line naming both (the copy was a second line saying nothing new), and a file named for a word asked
+   (doctorGHM.py for "doctor") gets a name weight before the cut to 300 candidates, not after it. Selftest
+   `named_selftest` fails with either change off. Missed still (held): soupGHM, renames.txt, hook_time, PIECES.md,
+   install.sh, cloud-setup.sh: words that are in the file's text, not its name or gist.
+3. Graphify gaps (handoff job 3): a subagent's graph_fresh says one line when the graph is behind and it skips the
+   rebuild (`graph_fresh.py --selftest` fails with the line removed); checkup `text` flags a drive-letter path in
+   .mcp.json and `installed` flags brain's graph_fresh.py when it differs from loadout's (`neighbours_selftest`, run
+   by benchGHM's selftests). brain's stale copy was the first thing it found; brain carries loadout's copy now
+   (brain branch claude/exciting-sagan-tx0sok).
+Open: the bench round (job 1); graph.json (26.9 MB) is still the biggest thing to shrink; a cross-repo root card.
+
 ## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
 
 - Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
@@ -313,7 +332,7 @@ On this sheet no stack beat bare on quality or cost. frugal is level with bare. 
 sure-quality about 25% more (both p < 0.11, not proven). sure-quality's gate runs the checks at every stop, which
 makes it 4x slower. This is one sheet and only 5 runs each, and the sheet measures recall and building inside one
 long session. It does not measure savings across sessions (memory, handoffs), which is what lean-long and frugal are
-for, so no stack is retired. Next: rerun frugal on the fixed sheet, and run longhaul on Max's PC for cross-session data.
+for, so no stack is retired. frugal rerun on the fixed exam (2026-12-12): 10/10 checks on all 5 builds, 30/30. Next: longhaul on Max's PC for cross-session data.
 
 ### 4. Holes poked and fixed
 Ten helpers each attacked one area (about 12 aspects each, ~190 attempts on the guards), proved every hole on a
@@ -372,7 +391,7 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 | gate --commits on a repo with its own pre-commit | REFUSED, which stopped any stack | the old hook runs after the checks pass (`pre-commit.theirs`, edit-protected); husky or non-git: told, Stop gate only | gate.base selftest (fails on the old code); 4 repo kinds applied |
 | unsaved pieces | 92 of 237 in no stack or preset | 9 new stacks: history, scouts, probes, trims, keepers, reins, quiet, marathon, lab; recall.focus stays documented in memory-lab (it needs a first note) | each STACK OK alone and all together; `benchGHM --stacks --only` rows in STACKS.md |
 | sure-quality 4x slower | 3140 s against 746 s a run | the Stop gate skips a tree it already passed (the list is about 94 s on GithubMaster) | sure-quality copy: 104 s, then 0.17 s; the selftest fails on the old gate |
-| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix; rerun below |
+| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix. Rerun (5 runs, sonnet): every build 10/10 checks, questions 30/30; $0.90, 1038 s, 2.69M tokens a run |
 | breath.ladder held case | a `claude -p` child with an ask rule on `git commit` could be held forever | any rule matching the save means told, never held | save_ladder selftest (both new cases fail on the old code) |
 | `ghm api` given wrong | usage text, then `{"error": "2"}` | one JSON object: `{"error", "usage"}` | ghmGHM selftest, surface 30-contract |
 | apps/desktop | no tests | 31 Rust unit tests, a CI job; an override path with spaces now works | `cargo test` 31 passed |

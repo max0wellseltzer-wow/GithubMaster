@@ -17,6 +17,7 @@ pytest is there and collects a test in it, else `python <file>`. Exit 1 names ea
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -55,6 +56,7 @@ def changed() -> list[str]:
     return sorted(found)
 
 
+@functools.cache                                          # asked twice a run (to choose, to count): one git call
 def tests() -> list[Path]:
     listed = git("ls-files", "-z", "-co", "--exclude-standard")
     paths = [Path(p) for p in listed] if listed is not None else [

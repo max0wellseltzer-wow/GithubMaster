@@ -103,9 +103,14 @@ every session start (`--start`), where a finding is told once a day.
 | somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
 | pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
 | optometrist | eyesight: what Read and Grep see badly | on demand |
-| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
+| physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says | on demand |
 | allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
+| audiologist | hearing: which start and prompt hook messages sessions acted on; a voice nobody heeds still costs its bytes | on demand |
+| gastroenterologist | digestion: files read into context and never named again; a session that read most for nothing | on demand |
+
+The nurse measures and never finds: `python loadout/nurseGHM.py <repo> [--record | --history]` prints one line of
+vital signs (commits in 24 h, start load, hearing, digestion, error share) and what moved since the last kept line.
 
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
@@ -115,8 +120,8 @@ sets for each hook it runs. Without it the shell makes the path `/loadout/...`, 
 prints nothing (an audit on 2026-12-13 took all 13 start hooks for silent this way). Set it, or let the
 physiotherapist run them the way Claude Code does:
 
+    python loadout/physiotherapistGHM.py --show SessionStart <repo>   # each hook's bytes, exit and output, and the total
     CLAUDE_PROJECT_DIR="$PWD" bash -c '<the hook command>' < event.json
-    python loadout/physiotherapistGHM.py --all <repo>
 
 ## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
 
