@@ -67,6 +67,11 @@ A session that wants one of these extends the file named, in place. A second one
 | a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
 | make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
+| ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
+| gate, commit named files, merge base, push, draft PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
+| pass a fact (SHA, number, path) to later sessions | `memory.py add facts` (memory.base, `memory/facts/`); one PC only: brain `fractal-memory/bus.py` |
+| a session's start size, by repo | `loadout/kits/limit/cache/cache.probe/cache_probe.py --by-folder ~/.claude/projects` |
+| a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
 
 ## The doctor
 
@@ -100,12 +105,20 @@ every session start (`--start`), where a finding is told once a day.
 | somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
 | pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
 | optometrist | eyesight: what Read and Grep see badly | on demand |
-| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
+| physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says | on demand |
 | allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
 
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
+
+A hook run by hand needs `CLAUDE_PROJECT_DIR`. Every hook command names `$CLAUDE_PROJECT_DIR`, which Claude Code
+sets for each hook it runs. Without it the shell makes the path `/loadout/...`, python finds no file, and the hook
+prints nothing (an audit on 2026-12-13 took all 13 start hooks for silent this way). Set it, or let the
+physiotherapist run them the way Claude Code does:
+
+    python loadout/physiotherapistGHM.py --show SessionStart <repo>   # each hook's bytes, exit and output, and the total
+    CLAUDE_PROJECT_DIR="$PWD" bash -c '<the hook command>' < event.json
 
 ## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
 

@@ -71,6 +71,7 @@ G = Path(__file__).resolve().parents[2] / "loadout"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
+WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
 SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
@@ -751,8 +752,29 @@ def selftests_in() -> list[tuple[str, bool]]:
     # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
     from concurrent.futures import ThreadPoolExecutor
     jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
+    # Longest first, by the last run's times (the pool's wall time is the longest test started last: everywhereGHM
+    # was 28 s of a 91 s run, and in file order it started late). Results stay in file order.
+    took_file = Path.home() / ".cache" / "ghm" / "selftest-seconds.json"
+    try:
+        took = json.loads(took_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        took = {}
+    seconds: dict = {}
+
+    def timed(path):
+        started = time.monotonic()
+        result = one(path)
+        seconds[str(path.relative_to(G.parent))] = round(time.monotonic() - started, 2)
+        return result
+    order = sorted(paths, key=lambda path: -float(took.get(str(path.relative_to(G.parent)), 1.0)))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        ran = list(pool.map(one, paths))
+        done_by = dict(zip(order, pool.map(timed, order)))
+    ran = [done_by[path] for path in paths]
+    try:
+        took_file.parent.mkdir(parents=True, exist_ok=True)
+        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
     for i, (path, done) in enumerate(ran):
         # The standard stays the serial one: a piece passes when its selftest passes run alone. A selftest that times
         # its own hooks (physiotherapistGHM's 600 ms 'heavy' line) failed on Windows CI under the pool's load, where serial
@@ -796,6 +818,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
     out.append(("bench sprt", sprt_selftest()))
+    out.append(("rent: a crashed API call is no run", rent_crash_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -805,6 +828,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
+    out.append(("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest()))
+    out.append(("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -830,9 +855,18 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup windows order", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.win_order_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                      "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
+                                                     capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup PATH is the machine's", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                                 "import checkupGHM; sys.exit(not checkupGHM.machine_only_selftest())", str(here)],
+                                                                capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -1860,7 +1894,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
-                       **({"key_fail": failed} if q.get("build") and failed else {}),
+                       **({"key_fail": key_fail(failed)} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
@@ -2303,6 +2337,21 @@ def model_skills(repo: Path) -> dict[str, str]:
     return seen
 
 
+def skill_bytes(head: str) -> int:
+    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
+    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
+    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
+    plus one byte for the space or newline that joins it."""
+    total, on = 0, False
+    for line in head.splitlines():
+        if line[:1] in (" ", "\t") or (on and not line.strip()):
+            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
+            continue
+        on = line.startswith(("name:", "description:"))
+        total += len(line.encode()) if on else 0
+    return total
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
     SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
@@ -2321,8 +2370,7 @@ def start_bytes(repo: Path) -> dict:
         settled, hooks = again == hooks, again
         if settled:
             break
-    skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
-                 if line.startswith(("name:", "description:")))
+    skills = sum(skill_bytes(head) for head in model_skills(repo).values())
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
@@ -2425,6 +2473,7 @@ def startgate_selftest() -> bool:
 
 
 ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
+MIN_CASES = 6    # fewer cases than this: no verdict at all, TOO FEW (5 of 5 won gives p=0.0625; a TIE "by construction" says nothing)
 
 
 def sign_test(wins: int, losses: int) -> float:
@@ -2434,11 +2483,205 @@ def sign_test(wins: int, losses: int) -> float:
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
 
 
+def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) -> str:
+    """WIN, LOSS, TIE or TOO FEW for paired cases (a skill eval: with the skill against without). Under MIN_CASES
+    cases no sign test can be under ALPHA, so a TIE there is a property of the count, not of the skill: it is
+    TOO FEW, never TIE or WIN (card 2026-11-28_ExCM5BsC: every 2-case verdict was a TIE by construction)."""
+    if wins + losses + ties < MIN_CASES:
+        return f"TOO FEW ({wins + losses + ties} cases; {MIN_CASES} needed for a verdict)"
+    p = sign_test(wins, losses)
+    if wins + losses and p < alpha:
+        return "WIN" if wins > losses else "LOSS"
+    return f"TIE (p={p:.3f})"
+
+
+def case_verdict_selftest() -> bool:
+    return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
+            and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
+
+
+def skill_flags(has_skills: bool) -> list[str]:
+    """`--disable-slash-commands` hides the Skill tool and every skill and command. Pass it only for a session that
+    must have none: the bare exam arm, a one-call hook probe. A skill eval's with-skill arm never gets it (card
+    2026-11-28_ExCM5BsC: waves forge, meta and nodupes ran with it, so the skill was never loadable), and its
+    without arm does not need it either: the skill is simply not installed, so both arms see the same built-ins."""
+    return [] if has_skills else ["--disable-slash-commands"]
+
+
+def eval_cases(targets: list[str]) -> list[tuple[Path, Path]]:
+    """(variant folder, case folder) for every case under the named themes, ideas or variant folders of
+    loadout/skills. A case.yaml's `runnable: no` is not obeyed: every one says git was denied in the session that
+    wrote it, and each run here is a committed git repo."""
+    root, out = G / "skills", []
+    for target in targets:
+        base = Path(target) if Path(target).is_absolute() else (root / target if (root / target).exists() else Path(target).resolve())
+        for case_file in sorted(base.rglob("evals/*/case.yaml")):
+            if "evals" in case_file.relative_to(root).parts[:-3]:    # a fixture skill inside another skill's eval files
+                continue
+            out.append((case_file.parents[2], case_file.parent))
+    return out
+
+
+def front(text: str) -> tuple[dict, str]:
+    """A prompt.md's front matter (only `key: value` and `key: [a, b]` lines) and its body."""
+    head, body = {}, text
+    if text.startswith("---"):
+        _, raw, body = text.split("---", 2)
+        for line in raw.splitlines():
+            key, _, value = line.partition(":")
+            value = value.strip()
+            if key.strip():
+                head[key.strip()] = [v.strip() for v in value.strip("[]").split(",") if v.strip()] if value.startswith("[") else value
+    return head, body.strip()
+
+
+def stream_facts(stdout: str) -> dict:
+    """From a stream-json run: the reply, cost, turns, every tool call (name and a short input) and whether the
+    Skill tool was offered and called."""
+    facts = {"reply": "", "cost": 0.0, "calls": [], "skill_offered": False, "skill_called": False, "error": ""}
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            facts["skill_offered"] = "Skill" in (event.get("tools") or [])
+        elif event.get("type") == "assistant":
+            for part in (event.get("message") or {}).get("content") or []:
+                if isinstance(part, dict) and part.get("type") == "tool_use":
+                    facts["calls"].append(f"{part.get('name')}: {json.dumps(part.get('input'), default=str)[:300]}")
+                    facts["skill_called"] |= part.get("name") == "Skill"
+        elif event.get("type") == "result":
+            facts.update(reply=str(event.get("result") or ""), cost=float(event.get("total_cost_usd") or 0),
+                         error="" if event.get("subtype") == "success" else str(event.get("subtype")))
+    return facts
+
+
+def grade_run(case: Path, facts: dict, changed: str, model: str) -> tuple[list[bool], float]:
+    """Each grader of the case, judged by one tool-less session that sees only the reply, the tool calls and what
+    changed in the work tree. (passed per grader, judge cost)."""
+    graders = [front(g.read_text(encoding="utf-8"))[1] for g in sorted((case / "graders").glob("*.md"))]
+    if not graders:
+        return [], 0.0
+    ask_ = ("Grade one test run. Judge only from the evidence below, never from what the run meant to do.\n\n"
+            f"TASK GIVEN:\n{front((case / 'prompt.md').read_text(encoding='utf-8'))[1]}\n\n"
+            f"TOOL CALLS (in order):\n" + ("\n".join(facts["calls"])[:12000] or "(none)") +
+            f"\n\nWORK TREE CHANGES (git status after the run):\n{changed or '(none)'}\n\n"
+            f"FINAL REPLY:\n{facts['reply'][:8000] or '(empty)'}\n\nASSERTIONS:\n" +
+            "\n".join(f"{n + 1}. {g}" for n, g in enumerate(graders)) +
+            f"\n\nAnswer with one JSON list of {len(graders)} booleans, true when the assertion holds, and nothing else.")
+    for _ in range(2):
+        done = subprocess.run([shutil.which("claude") or "claude", "-p", ask_, "--model", model, "--max-turns", "1",
+                               "--output-format", "json", "--no-session-persistence", "--setting-sources", "project",
+                               "--strict-mcp-config", *skill_flags(False), "--tools", ""], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=600,
+                              cwd=tempfile.gettempdir(), **CHILD, env=SHORT_CACHE)
+        try:
+            out = json.loads(done.stdout)
+            found = re.search(r"\[[^\[\]]*\]", str(out.get("result") or ""))
+            got = json.loads(found.group(0)) if found else None
+            if isinstance(got, list) and len(got) == len(graders):
+                return [bool(v) for v in got], float(out.get("total_cost_usd") or 0)
+        except ValueError:
+            pass
+    return [], 0.0
+
+
+def eval_run(variant: Path, case: Path, arm: str, model: str) -> dict:
+    """One run of one case: a fresh repo, the case's files placed, committed; for arm `with` the skill installed
+    by skillsGHM. The session keeps its skills in both arms (skill_flags(True)); then graded."""
+    sys.path.insert(0, str(G))
+    import skillsGHM
+    name = skillsGHM.skill_name(variant)
+    head, body = front((case / "prompt.md").read_text(encoding="utf-8"))
+    work = Path(tempfile.mkdtemp(prefix=f"skilleval-{arm}-"))
+    quiet = {"capture_output": True, "text": True, "cwd": work,
+             "env": {k: v for k, v in os.environ.items() if k not in GIT_REPO_VARS}}
+    if (case / "place-files.sh").is_file():
+        subprocess.run(["sh", str(case / "place-files.sh")], **quiet)
+    elif (case / "files").is_dir():                  # no script: skill-creator's way, files/ copied as it is
+        shutil.copytree(case / "files", work, dirs_exist_ok=True)
+        for kept in work.rglob("*.py.txt"):
+            kept.rename(kept.with_suffix(""))
+    subprocess.run(["git", "init", "-q"], **quiet)
+    if arm == "with":
+        subprocess.run([sys.executable, "-B", str(G / "skillsGHM.py"), "install", str(work), name], **quiet)
+    subprocess.run(["git", "add", "-A"], **quiet)
+    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "commit", "-qm", "case"], **quiet)
+    tools = head.get("allowed_tools") or ["Read", "Glob", "Grep", "Skill", "Write", "Edit", "Bash"]
+    try:
+        done = subprocess.run([shutil.which("claude") or "claude", "-p", body, "--model", model, "--setting-sources", "project",
+                               "--allowedTools", *tools, "--output-format", "stream-json", "--verbose", "--max-turns",
+                               str(head.get("max_turns") or 20), "--no-session-persistence", "--strict-mcp-config",
+                               *skill_flags(True)], cwd=work, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", stdin=subprocess.DEVNULL, timeout=int(head.get("timeout_seconds") or 600),
+                              env=SHORT_CACHE, **CHILD)
+        facts = stream_facts(done.stdout)
+    except subprocess.TimeoutExpired:
+        facts = {**stream_facts(""), "error": "timeout"}
+    changed = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], **quiet).stdout.strip()
+    passed, judge_cost = grade_run(case, facts, changed, "haiku")
+    shutil.rmtree(work, ignore_errors=True)
+    return {"skill": name, "case": case.name, "arm": arm, "model": model, "rate": (sum(passed) / len(passed)) if passed else None,
+            "passed": passed, "cost": round(facts["cost"], 5), "judge_cost": round(judge_cost, 5), "error": facts["error"],
+            "skill_offered": facts["skill_offered"], "skill_called": facts["skill_called"]}
+
+
+def eval_verdicts(rows: list[dict]) -> list[str]:
+    """Per skill and pooled over all: cases won, lost, tied by pass rate (with against without), and
+    case_verdict over them. A case either arm could not grade is left out and counted."""
+    by: dict = {}
+    for row in rows:
+        by.setdefault(row["skill"], {}).setdefault(row["case"], {})[row["arm"]] = row["rate"]
+    lines, total = [], [0, 0, 0]
+    for skill in sorted(by):
+        w = l = t = gone = 0
+        for arms in by[skill].values():
+            a, b = arms.get("with"), arms.get("without")
+            if a is None or b is None:
+                gone += 1
+                continue
+            w, l, t = w + (a > b), l + (a < b), t + (a == b)
+        total = [total[0] + w, total[1] + l, total[2] + t]
+        lines.append(f"{skill}: {case_verdict(w, l, t)}: {w} won / {l} lost / {t} tied" + (f", {gone} ungraded" if gone else ""))
+    w, l, t = total
+    return [f"ALL: {case_verdict(w, l, t)}: {w} won / {l} lost / {t} tied, sign test p={sign_test(w, l):.3f}"] + lines
+
+
+def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[dict], list[str]]:
+    """Run every case under `targets` with and without its skill (one run an arm), grade, and judge."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(variant, case, arm) for variant, case in eval_cases(targets) for arm in ("with", "without")]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(lambda job: eval_run(*job, model), jobs))
+    return rows, eval_verdicts(rows)
+
+
+def skill_evals_selftest() -> bool:
+    head, body = front("---\nmax_turns: 5\nallowed_tools: [Read, Skill]\n---\n\nDo it.\n")
+    facts = stream_facts("\n".join(json.dumps(e) for e in (
+        {"type": "system", "subtype": "init", "tools": ["Read", "Skill"]},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "x"}}]}},
+        {"type": "result", "subtype": "success", "result": "done", "total_cost_usd": 0.01})))
+    rows = [{"skill": "s", "case": f"c{n}", "arm": arm, "rate": 1.0 if arm == "with" else 0.5} for n in range(6) for arm in ("with", "without")]
+    few = [r for r in rows if r["case"] in ("c0", "c1")]
+    cases = eval_cases([str(G / "skills" / "nodupes" / "twin-check" / "twin-check.new")])
+    nested = [v.name for v, _ in eval_cases(["forge/grade-the-grader"])]
+    return (head == {"max_turns": "5", "allowed_tools": ["Read", "Skill"]} and body == "Do it."
+            and facts["skill_offered"] and facts["skill_called"] and facts["reply"] == "done" and facts["cost"] == 0.01
+            and skill_flags(True) == [] and skill_flags(False) == ["--disable-slash-commands"]
+            and eval_verdicts(rows)[0].startswith("ALL: WIN") and eval_verdicts(few)[0].startswith("ALL: TOO FEW")
+            and [c.name for _, c in cases] == ["new-not-installed", "new-pair-reported"]
+            and nested and all(name.startswith("grade-the-grader.") for name in nested))
+
+
 SPRT_P0, SPRT_P1, SPRT_ALPHA, SPRT_BETA = 0.5, 0.8, 0.05, 0.05   # H0: the arm is cheaper in half the rounds; H1: in 80%
 
 
 def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P1,
-         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA) -> tuple[str, float, int]:
+         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA, margin: float = 0.0,
+         draws: bool = False) -> tuple[str, float, int]:
     """Wald's sequential probability ratio test over (arm row, bare row) rounds of one question: (word, log ratio, rounds used).
 
     A second verdict beside rent()'s receipt, for when runs are bought one round at a time and the buying should stop as
@@ -2446,14 +2689,21 @@ def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P
     arm when the arm's row is RIGHT and costs less (all_cost) than the bare row, against it when it costs the same or
     more; a WRONG arm row ends it at once as "not better". Words: "better" (the log ratio passed the upper line),
     "not better" (the lower one), "undecided" (neither yet: run another round). Origin: Forge (max0wellseltzer-wow/forge),
-    forge/bench.py sprt, Wald 1945."""
+    forge/bench.py sprt, Wald 1945.
+
+    Two knobs for a simplification test (Stockfish's Fishtest asks of a removal "no worse than a small loss?", which
+    needs fewer games than proving a gain): `margin` lets the arm cost up to that share more than the base and still
+    count for it; `draws` skips a round both sides got WRONG (it says nothing about which is better) and ends the test
+    only when the arm is WRONG and the base RIGHT. Both off by default: the test above is unchanged."""
     upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
     win, lose = math.log(p1 / p0), math.log((1 - p1) / (1 - p0))
     llr = 0.0
     for n, (arm, bare) in enumerate(pairs, 1):
         if arm.get("verdict") != "RIGHT":
+            if draws and bare.get("verdict") != "RIGHT":
+                continue
             return "not better", llr, n
-        llr += win if all_cost(arm) < all_cost(bare) else lose
+        llr += win if all_cost(arm) < all_cost(bare) * (1 + margin) else lose
         if llr >= upper:
             return "better", llr, n
         if llr <= lower:
@@ -2481,7 +2731,11 @@ def sprt_selftest() -> bool:
             and sprt(dear)[0] == "not better" and sprt(dear)[2] == 4 and sprt(dear[:3])[0] == "undecided"
             and sprt([(row("a", 1, ok=False), row("bare", 2))] + cheap) == ("not better", 0.0, 1)
             and sprt([]) == ("undecided", 0.0, 0)
-            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2)
+            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2
+            # simplification (Fishtest): within the margin counts for the arm; both WRONG is a draw, skipped
+            and sprt([(row("a", 1.05), row("bare", 1))] * 7, margin=0.10)[0] == "better"
+            and sprt([(row("a", 1.05), row("bare", 1))] * 7)[0] == "not better"
+            and sprt([(row("a", 1, ok=False), row("bare", 1, ok=False))] + cheap, draws=True) == ("better", 7 * math.log(1.6), 8))
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -2588,6 +2842,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    rows = [r for r in rows if r.get("stop") != "api_error"]      # a crashed API call is no run (rent_crash_selftest)
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
@@ -3181,6 +3436,16 @@ def ttl_selftest() -> bool:
             and abs(got["cost_5m"] - (12.5 + 10 + 150)) < 1e-9)
 
 
+def rent_crash_selftest() -> bool:
+    """A session that stopped on an API error is no run of either side (2026-12-13: 101 such sessions, graded WRONG at
+    about $0, sat in usage.txt; nextGHM.graded and paired() already left them out, rent_sides did not)."""
+    row = lambda arm, stop: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "verdict": "WRONG",  # noqa: E731
+                             "cost_list_usd": 0, "stop": stop}
+    sides = rent_sides([row("p", "completed"), row("p~k", "api_error"), row("p~k", "completed")])
+    pairs = [pair for _, ps in sides for pair in ps]
+    return len(pairs) == 1 and len(pairs[0][2]) == 1
+
+
 def rent_selftest() -> bool:
     """The rent ledger and the start-load table on made-up rows: no session, no tokens."""
     row = lambda arm, cost, cw, right="RIGHT": {"sheet": "s", "q": "x", "model": "m", "arm": arm,  # noqa: E731
@@ -3534,22 +3799,61 @@ def base_selftest() -> bool:
             sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
 
 
+def packed(head: str, items: list[str], tail: str = ".", width: int = WRAP) -> list[str]:
+    """`head` then the items, comma-joined, as lines of at most `width` characters (an item longer than that
+    gets a line of its own). Markdown joins the lines back into one paragraph; Read sees each line whole."""
+    lines, line = [], head
+    for item in items:
+        if line != head and len(line) + len(item) + 2 > width:
+            lines.append(line + ",")
+            line = item
+        else:
+            line = (line + ", " if line != head else line + " ") + item
+    return lines + [line + tail]
+
+
+def key_fail(failed: dict[str, str], budget: int = 800) -> dict[str, str]:
+    """The last lines each failed key printed, each cut from the front until all of them, as JSON, fit in
+    `budget` characters: the rest of a usage.txt row is about 900, and a row over 2000 is cut off by Read."""
+    keep = {work: text[-400:] for work, text in failed.items()}
+    while len(json.dumps(keep)) > budget and any(keep.values()):
+        longest = max(keep, key=lambda work: len(keep[work]))
+        keep[longest] = keep[longest][max(len(keep[longest]) // 4, 1):]
+    return keep
+
+
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
+    """The pair grid as tables of as many columns as fit in WRAP characters a line. Every table has every row,
+    so a piece's row is its line in each table, read table after table."""
     lines = ["Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
              "first was dropped or overwritten, a second install changed nothing, and the start's own check "
-             "still passes.", "",
-             "| first \\ then | " + " | ".join(short(n) for n in names) + " |",
-             "|---|" + "---|" * len(names)]
-    for first in names:
-        row = cells[first, names[0]]
-        if row.startswith("first:"):
-            lines.append(f"| **{short(first)}** | " + f"cannot go first: {row[6:]} |" + " |" * (len(names) - 1))
-            continue
-        lines.append(f"| **{short(first)}** | " + " | ".join(
-            "✓" if cells[first, t] == "ok" else "✗ " + cells[first, t] for t in names) + " |")
+             "still passes. The columns run on in the next table when they do not fit in one line.", ""]
+    shown = {(f, t): "✓" if cells[f, t] == "ok" else "✗ " + cells[f, t] for f in names for t in names
+             if not cells[f, names[0]].startswith("first:")}
+    lead = max([len("| first \\ then |")] + [
+        len(f"| **{short(f)}** | cannot go first: {cells[f, names[0]][6:]} |") if cells[f, names[0]].startswith("first:")
+        else len(f"| **{short(f)}** |") for f in names])
+    blocks, block, used = [], [], lead
+    for then in names:
+        width = max([len(short(then))] + [len(shown[f, then]) for f in names if (f, then) in shown]) + 3
+        if block and used + width > WRAP:
+            blocks.append(block)
+            block, used = [], lead
+        block.append(then)
+        used += width
+    blocks += [block] if block else []
+    for number, block in enumerate(blocks):
+        lines += ([""] if number else []) + ["| first \\ then | " + " | ".join(short(n) for n in block) + " |",
+                                             "|---|" + "---|" * len(block)]
+        for first in names:
+            row = cells[first, names[0]]
+            if row.startswith("first:"):
+                lines.append(f"| **{short(first)}** | " + f"cannot go first: {row[6:]} |" + " |" * (len(block) - 1))
+                continue
+            lines.append(f"| **{short(first)}** | " + " | ".join(shown[first, t] for t in block) + " |")
     no_installer = sorted(p.relative_to(G).as_posix() for kind in KINDS
                           for p in (G / kind).glob("*/*") if p.is_dir() and not (p / "install.py").is_file())
-    return lines + ["", "No `install.py`, so not in the grid: " + (", ".join(f"`{p}`" for p in no_installer) or "none") + "."]
+    return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
 def render_stacks(results: dict) -> list[str]:
@@ -3584,10 +3888,12 @@ def saved_grid() -> dict[tuple[str, str], str]:
     table = [line for line in text[max(text.find("## Every pair"), 0):].splitlines() if line.startswith("| ")]
     if len(table) < 2:
         return {}
-    full, cells = {short(piece): piece for piece in pieces()}, {}
-    then = [cell.strip() for cell in table[0].strip().strip("|").split("|")][1:]
-    for line in table[1:]:
+    full, cells, then = {short(piece): piece for piece in pieces()}, {}, []
+    for line in table:                 # a header line starts each table; the columns run on table after table
         parts = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if parts[0] == "first \\ then":
+            then = parts[1:]
+            continue
         first, row = parts[0].strip("*"), parts[1:] + [""] * len(then)
         for name, cell in zip(then, row):
             if first in full and name in full:
@@ -3807,6 +4113,10 @@ def build_parser() -> argparse.ArgumentParser:
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
                     "throwaway worktree of it; prints a table, writes nothing")
+    ap.add_argument("--skill-evals", nargs="+", metavar="THEME|FOLDER", help="every runnable eval case of these "
+                    "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
+                    "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
+    ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
     return ap
 
 
@@ -3918,8 +4228,11 @@ def prove_all(a) -> int:
     print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     wrong = []
-    if a.stacks and "## Every pair" in old:
-        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
+    if a.stacks and "## Every pair" in old:      # the last full run's grid, laid out again as render_grid lays it out
+        cells = saved_grid()
+        names = list(dict.fromkeys(then for _, then in cells))
+        pairs = (["## Every pair", ""] + render_grid(names, cells) if names
+                 else old[old.index("## Every pair"):].rstrip().splitlines())
     else:
         names = pieces()
         cells = grid(names)
@@ -3928,7 +4241,7 @@ def prove_all(a) -> int:
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            *packed("Selftests:", [f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests]), "",
             f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
             "a workspace with its config files gone, its graph broken and its git folder gone. "
             + ("No hook crashed, refused without saying why, or began refusing because of the damage."
@@ -3953,6 +4266,15 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = build_parser()
     a = ap.parse_args()
+    if a.skill_evals:
+        rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
+        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        cost = sum(row["cost"] + row["judge_cost"] for row in rows)
+        print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
+              f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "
+              f"of {sum(r['arm'] == 'with' for r in rows)} with-runs; rows: {kept}")
+        return 0
     if a.meter:
         lines = meter(Path(a.meter))
         print("\n".join(lines))
@@ -4047,4 +4369,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     # an exam runs real claude sessions, which keep their own state under TMPDIR: it is left as it is
-    sys.exit(main() if "--exam" in sys.argv else in_scratch(main))
+    sys.exit(main() if "--exam" in sys.argv or "--skill-evals" in sys.argv else in_scratch(main))

@@ -1486,3 +1486,8 @@
 2026-12-13T08:11 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 4,060,493 tokens | 1183 s | $0.16 | headroom-exam.toml d0d6ea331103 | arm spark-long
 2026-12-13T08:24 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,562,948 tokens | 680 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm soup-winner-2
 2026-12-13T08:54 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 5,048,120 tokens | 1818 s | $0.17 | headroom-exam.toml d0d6ea331103 | arm spark-long
+2026-12-12T18:58 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,277,830 tokens | 1035 s | $0.76 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
+2026-12-12T19:21 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,054,722 tokens | 1069 s | $0.72 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
+2026-12-12T19:44 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,462,067 tokens | 1122 s | $1.21 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
+2026-12-12T20:03 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,584,796 tokens | 865 s | $0.86 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
+2026-12-12T20:26 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,077,233 tokens | 1099 s | $0.94 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal

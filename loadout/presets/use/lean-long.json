@@ -16,6 +16,7 @@
     "packet.state",
     "compact.window",
     "cache.keep",
+    "cache.handoff",
     "compact.base",
     "compact.indra",
     "subagents.base",

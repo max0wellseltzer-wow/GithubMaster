@@ -408,7 +408,8 @@ def selftest() -> int:
                 bad += [f"{what}: warm {warm!r}, python {cold!r}"] * (warm != cold)
             warm, cold = both("stdin", stdin_null=True)
             bad += [f"stdin: warm {warm!r}, python {cold!r}"] * (warm != cold)
-            bad += ["the server did not start"] * (runner.server is None)
+            warmable = bool(usable([sys.executable, "-B", script], env, None))    # False on Windows: plain runs, by design
+            bad += ["the server did not start"] * (warmable and runner.server is None)
             warm = runner.run([sys.executable, "-B", script, "stdin"], cwd=folder, capture=True, input="a\nb\u00e9")
             cold = subprocess.run([sys.executable, "-B", script, "stdin"], cwd=folder, env=env, capture_output=True,
                                   input="a\nb\u00e9", encoding="utf-8", errors="replace")
@@ -430,9 +431,11 @@ def selftest() -> int:
             bad += ["a -c command was taken"] * bool(usable([sys.executable, "-c", "pass"], env, None))
             with open(script, "w", encoding="utf-8") as handle:      # edited: run anew, not from the kept compile;
                 handle.write("def f(x: undefined_name): pass\nprint('edited')\n")   # and no `from __future__` of ours
+            cold = subprocess.run([sys.executable, "-B", script], cwd=folder, env=env, capture_output=True,
+                                  encoding="utf-8", errors="replace")    # NameError before 3.14, which defers annotations
             warm = runner.run([sys.executable, "-B", script], cwd=folder, capture=True)
             bad += [f"an edited script ran as before, or with our __future__: {warm.stdout!r} {warm.stderr[-80:]!r}"] * (
-                warm.returncode != 1 or "NameError" not in warm.stderr)
+                (warm.returncode, warm.stdout, warm.stderr) != (cold.returncode, cold.stdout, cold.stderr))
     for item in bad:
         print("  " + item)
     print("WARMRUN FAILED" if bad else "WARMRUN OK (exit codes, output, captured output, cwd, stdin, input, timeout and fallbacks as plain python)")
