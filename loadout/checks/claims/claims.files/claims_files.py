@@ -5,7 +5,8 @@
 
 claims.tests' twin: that one checks "tests pass", this one checks "I created `x`". The last assistant text is
 searched for created / wrote / added / saved / updated / edited / changed / made followed by a path in backticks
-(`src/a.py`, `notes/x.md`). A path is judged when it has a / or a file extension; it is looked up from the
+(`src/a.py`, `notes/x.md`). Any backticked `path:N` pointer (`src/a.py:40`, `:40-44`, `:40:7`) to a file that exists
+but has fewer than N lines is sent back too (since 2026-12-14). A path is judged when it has a / or a file extension; it is looked up from the
 event's cwd and from the checkout's top. Any named file that is in neither place: sent back with the names.
 The record's type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
 """
@@ -23,6 +24,7 @@ import hookkit as kit  # noqa: E402
 
 CLAIM = re.compile(r"\b(?:created|wrote|added|saved|updated|edited|changed|made)\b[^`\n]{0,40}`([^`\s]+)`", re.I)
 PATHY = re.compile(r"/|\.[A-Za-z0-9]{1,6}$")
+POINTER = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,6}):(\d+)(?:-\d+)?(?::\d+)?`")
 
 
 def last_text(lines: list) -> str:
@@ -55,6 +57,25 @@ def missing(text: str, places: list) -> list:
     return gone
 
 
+def past_end(text: str, places: list) -> list:
+    """`path:N` pointers (claimed or not) to a file that exists but has fewer than N lines. Bred in the primordial
+    soup (workshop/research/2026-12-14_primordial-soup): this check crossed with deck's remember/anchors.py, which
+    follows a pointer across edits. A missing file is missing()'s business, not this one's."""
+    out = []
+    for name, n in dict.fromkeys(POINTER.findall(text)):
+        for base in places:
+            f = Path(name) if Path(name).is_absolute() else base / name.lstrip("/")
+            if f.is_file():
+                try:
+                    count = len(f.read_bytes().splitlines())
+                except OSError:
+                    break
+                if int(n) > count:
+                    out.append(f"{name}:{n} (it has {count} lines)")
+                break
+    return out
+
+
 def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active"):
         return None
@@ -63,10 +84,15 @@ def reply(ev: dict) -> dict | None:
     except OSError:
         return None
     here = Path(str(ev.get("cwd") or ".")).resolve()
-    gone = missing(last_text(lines), [here, kit.root(ev)])
+    text, places = last_text(lines), [here, kit.root(ev)]
+    gone = missing(text, places)
     if gone:
         return kit.block(f"[claims.files] You said you created or changed {', '.join(gone[:5])}, but no such file "
                          "exists. Make it, or correct what you said.")
+    stale = past_end(text, places)
+    if stale:
+        return kit.block(f"[claims.files] You pointed at {', '.join(stale[:5])}: past the end of the file. "
+                         "Find the line again and correct the pointer.")
     return None
 
 
@@ -83,7 +109,11 @@ def selftest() -> int:
     (top / "skills" / "old" / "D.md").unlink()                # tracked, then deleted: git still lists it
     cases = {"real file": ("I created `src/a.py`.", False),
              "missing file": ("I created `src/b.py` and updated `README.md`.", True),
-             "line suffix": ("Edited `src/a.py:12`.", False),
+             "line suffix past the end": ("Edited `src/a.py:12`.", True),
+             "line suffix in range": ("Edited `src/a.py:1`.", False),
+             "a pointer with no claim": ("The bug is at `src/a.py:40-44`.", True),
+             "a pointer in range, no claim": ("See `src/a.py:1`.", False),
+             "a pointer to a missing file": ("See `src/zzz.py:3`.", False),
              "not a path": ("I added `--verbose` and changed `foo`.", False),
              "no claim": ("See `src/zzz.py` later.", False),
              "a deeper folder's path": ("I changed `a.log/evals/R.md`.", False),

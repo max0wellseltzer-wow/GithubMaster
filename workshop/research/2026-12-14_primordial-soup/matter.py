@@ -3,7 +3,8 @@
     python -B matter.py census [--ideas DIR]          what went into the pot, by source and by level
     python -B matter.py boil [--seed N] [--gens 12] [--brood 600] [--keep 160] [--top 40] [--ops a,b,...] [--ideas DIR]
                                                      breed, judge, cull; the nursery, the lineage, the operator census
-    python -B matter.py operators                    the 22 reproduction operators, one line each
+                     [--matches 6]                   each of the 22 curated pairings (MATCHES) bred N times a generation
+    python -B matter.py operators                    the 22 reproduction operators, one line each, and their pairing
     python -B matter.py --selftest
 
 Its sibling `primordial.py` is the HISTORY soup (hook organisms judged by whether git history punished their edits).
@@ -34,7 +35,9 @@ Judgement of a child (all at L0-L2, all mechanical):
     outcross   +0.15 when its parents come from different sources (the cross-repo matings Max asked for)
     fitness    novelty * heredity * (0.6 + density) * (1 + outcross); density = 1 - compressed/raw, at most 0.5
 Each generation: a brood is bred from the living (food + survivors), judged, and all but --keep are culled
-(APOPTOSIS). Survivors mate again next generation, so a child of a child of a skill and a hook can appear.
+(APOPTOSIS); no operator may hold more than 3/22 of the places. Heredity is measured against a child's ROOTS (its
+food ancestors) and novelty against the living as well as the food: the first boil (2026-12-14) was taken over by
+inversions of inversions, new to the food and near-identical to their parent, which scored high on both. Survivors mate again next generation, so a child of a child of a skill and a hook can appear.
 
 Writes beside this file: nursery/NN-<name>.md (the top --top children, lineage and scores in a comment) and
 matter-<seed>.json (every survivor's lineage, the per-generation log, deaths by cause, the operator census).
@@ -70,7 +73,7 @@ naming-analyzer red-team-tactics adversary-eye attack-tree-construction anti-pla
 phase-transition-claim-test phase-fold immune-memory crispr-errata-immunity prompt-fossil-record sediment symbiosis
 brood-parasite-check lsystem-grow-structure seed-crystal-playbook crystallize living-prompt primordial-soup-other-side
 reproductive-strategy soup-fate-assent-audit plant-breeder""".split()
-GOO = re.compile(r"(shutil\.copy\w*\(\s*__file__|open\(\s*__file__\s*,\s*['\"][wa]|write_text\([^)]*__file__|"
+GOO = re.compile(r"(shutil\.copy\w*\(\s*__file__|open\(\s*__file__\s*,\s*['\"][wa]|write_text\([^)]*__file__|"  # gray-goo: allow (the detector's own pattern / its selftest bait)
                  r"settings\.json['\"]\s*\)\s*\.write|Path\(__file__\)\.write)")
 SECRET = re.compile(r"(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|[A-Za-z0-9+/]{40,}|\b[\w.+-]+@[\w-]+\.\w+)")
 
@@ -378,6 +381,34 @@ OPS = {
 }
 
 
+# ---- the matchmaker: one signature pairing per operator (Claude's picks, 2026-12-14; Max: "you get to creatively
+# choose your favorite mating pairings so nothing gets swamped"). Each breeds --matches times every generation.
+MATCHES = [
+    ("crossover", ["idea:Skills_and_claudefile_ideas", "skill:word-sex"], "Max's WordChimeras meet the word breeder"),
+    ("mediant", ["hook:save_ladder", "skill:rhythm-sense"], "when to save, tuned by a sense of rhythm"),
+    ("heterosis", ["piece:breaker.trip", "skill:immune-memory"], "a circuit breaker that remembers its antigens"),
+    ("pollination", ["skill:gray-goo-guard", "deck:lace/laws.py"], "the replication cap carried onto every deck law"),
+    ("graft", ["idea:STOCHASTIC_PARALLAX", "hook:fractal"], "the tri-lens (micro/meso/macro) on the card index"),
+    ("conjugation", ["deck:remember/knot.py", "hook:memory"], "deck's knot passed whole into GHM's memory"),
+    ("reassortment", ["deckdoc:HARNESS", "idea:HARNESS_COMPENDIUM_1"], "two harness books swap chapters"),
+    ("symbiogenesis", ["hook:rejected", "skill:idea-kill-log"], "the rejected-ideas hook swallows the kill log"),
+    ("meiosis", ["constitution", "deckdoc:CONTRACT"], "GHM's 18 rules and deck's contract, cores only"),
+    ("point", ["preset:spark-noether", "skill:dream-logic"], "a proven preset dreams one word at a time"),
+    ("transposon", ["deck:lace/prophet.py", "piece:claims.ahead"], "deck's prophet jumps into the claims check"),
+    ("duplication", ["hook:goal_line", "skill:living-prompt"], "the goal line doubled; its twin becomes a living prompt"),
+    ("horizontal", ["piece:loop.repeat", "skill:red-queen", "deck:handoff/spine.py"], "a loop guard learns the red queen's race"),
+    ("polyploidy", ["skill:seed-crystal-playbook", "hook:fresh_start", "deck:handoff/spine.py"], "three ways to start clean"),
+    ("apoptosis", ["idea:activation-prompt-stack-v2-hardened"], "the hardened stack with its redundant half killed"),
+    ("inversion", ["piece:dusk.promises"], "the end-of-day promise check run backwards: promises first"),
+    ("frameshift", ["skill:metaphor-to-algorithm", "deck:lace/think.py"], "metaphors read with deck's thinking verbs"),
+    ("chimera", ["skill:symbiosis", "deck:companions/twins.py"], "symbiosis and the twin detector, block by block"),
+    ("parthenogenesis", ["idea:MATH_DISCOVERY_SPARK_v0_1_1"], "the math spark breeds alone"),
+    ("convergence", ["skill:prompt-fossil-record", "deck:handoff/recorder.py"], "what the fossil record and the recorder both say"),
+    ("epigenetic", ["piece:paidfuse.fuse", "skill:phase-transition-claim-test"], "the paid fuse, expressed only at phase transitions"),
+    ("neoteny", ["deckdoc:LACE"], "LACE as a juvenile: headings only"),
+]
+
+
 # ---- the pot -----------------------------------------------------------------------------------------------------
 class Pot:
     def __init__(self, orgs: list[dict], rng: random.Random):
@@ -389,9 +420,15 @@ class Pot:
                 self.index.setdefault(g, []).append(k)
         self.living = list(orgs)
         self.by_name = {o["name"]: o for o in orgs}
+        self.alive_sh: list = []
 
-    def mate(self, opname: str) -> dict | None:
+    def mate(self, opname: str, parents: list[str] | None = None) -> dict | None:
         fn, n, level, _ = OPS[opname]
+        if parents:
+            P = [self.by_name[p] for p in parents if p in self.by_name]
+            if len(P) != len(parents):
+                return None
+            return self.birth(opname, fn, level, P, curated=True)
         if n > len(self.living):
             return None
         # A source first, then one of its organisms: deck's 440 modules must not drown 14 idea files.
@@ -407,17 +444,21 @@ class Pot:
             others = [o for o in self.food if o["repo"] != P[0]["repo"]]
             if others:
                 P[-1] = self.rng.choice(others)
+        return self.birth(opname, fn, level, P)
+
+    def birth(self, opname, fn, level, P, curated: bool = False) -> dict | None:
         try:
             body = fn(P, self.rng)
         except (ValueError, IndexError):
             return None
         if not body:
             return None
-        words = [w for o in P for w in re.findall(r"[a-z]{4,}", o["name"].split(":")[-1])] or ["blob"]
+        roots = sorted({r for o in P for r in o.get("roots", [o["name"]])})
+        words = [w for r in roots for w in re.findall(r"[a-z]{4,}", r.split(":")[-1].split("/")[-1])] or ["blob"]
         title = splice_word(self.rng.choice(words), self.rng.choice(words), self.rng)
         return {"text": f"# {title}\n" + "\n".join(body) + "\n", "op": opname, "level": level, "title": title,
                 "parents": [o["name"] for o in P], "repos": sorted({r for o in P for r in o["repo"].split("+")}),
-                "gen": 1 + max(o.get("gen", 0) for o in P)}
+                "gen": 1 + max(o.get("gen", 0) for o in P), "curated": curated, "roots": roots}
 
     def judge(self, ch: dict) -> float:
         t = ch["text"]
@@ -436,7 +477,12 @@ class Pot:
         near = [self.food_sh[k] for k in top]
         jac = jacs[0][0] if jacs else 0.0
         nov = (1 - jac) * min(ncd(t, o["text"]) for o, _ in near)
-        parents = "\n".join(self.by_name[p]["text"][:4000] for p in ch["parents"] if p in self.by_name)
+        if self.alive_sh:  # novelty against the living too: a clone of a survivor is not new
+            j2, o2 = max(((len(sh & s2) / max(1, len(sh | s2)), o) for o, s2 in self.alive_sh), key=lambda x: x[0])
+            nov = min(nov, (1 - j2) * ncd(t, o2["text"]))
+        # Heredity against the ROOTS (food ancestors), not the parent: a child of a child that only reshuffles its
+        # parent scored as both new and hereditary (the inbreeding exploit of the first boil, 2026-12-14).
+        parents = "\n".join(self.by_name[p]["text"][:4000] for p in ch["roots"][:4] if p in self.by_name)
         her = max(0.0, 1 - ncd(t, parents)) if parents else 0.3
         dens = min(0.5, 1 - zsize(t.encode()) / max(1, b))
         out = 0.15 if len(ch["repos"]) > 1 else 0.0
@@ -444,12 +490,14 @@ class Pot:
                   fitness=round(nov * her * (0.6 + dens) * (1 + out), 4))
         return ch["fitness"]
 
-    def boil(self, gens: int, brood: int, keep: int, ops: list[str], quiet: bool = False):
+    def boil(self, gens: int, brood: int, keep: int, ops: list[str], quiet: bool = False, matches: int = 0):
         log, survivors, deaths = [], [], Counter()
         for g in range(gens):
             kids = []
-            for _ in range(brood):
-                ch = self.mate(self.rng.choice(ops))
+            plan = [(op, None) for op in (self.rng.choice(ops) for _ in range(brood))]
+            plan += [(op, ps) for op, ps, _ in MATCHES if op in ops for _ in range(matches)]
+            for op, ps in plan:
+                ch = self.mate(op, ps)
                 if ch is None:
                     deaths["failed mating"] += 1
                 elif self.judge(ch) < 0:
@@ -462,8 +510,12 @@ class Pot:
                 if k not in seen:
                     seen.add(k)
                     pool.append(c)
-            deaths["apoptosis (culled)"] += max(0, len(pool) - keep)
-            survivors = pool[:keep]
+            cap, per, survivors = max(2, keep * 3 // 22), Counter(), []
+            for c in pool:  # no operator holds more than 3/22 of the places: one exploit cannot take the pot
+                if per[c["op"]] < cap and len(survivors) < keep:
+                    survivors.append(c)
+                    per[c["op"]] += 1
+            deaths["apoptosis (culled)"] += len(pool) - len(survivors)
             for c in survivors:
                 if "name" not in c:
                     c.update(name=christen(c["text"]), repo="+".join(c["repos"]), lines=l2_atoms(c["text"]),
@@ -471,6 +523,7 @@ class Pot:
                              words=sorted(set(re.findall(r"[a-z][a-z0-9_]{3,20}", c["text"].lower()))))
                     self.by_name[c["name"]] = c
             self.living = self.food + [c for c in survivors if c["lines"]]
+            self.alive_sh = [(c, shingles(c["text"])) for c in survivors]
             best = survivors[0] if survivors else None
             log.append({"gen": g + 1, "born": len(kids), "alive": len(survivors),
                         "best": best["fitness"] if best else 0,
@@ -496,8 +549,15 @@ def boil(args: dict) -> dict:
     census(orgs)
     ops = [o for o in str(args.get("ops", "")).split(",") if o in OPS] or list(OPS)
     surv, log, deaths = Pot(orgs, rng).boil(int(args.get("gens", 12)), int(args.get("brood", 600)),
-                                            int(args.get("keep", 160)), ops, bool(args.get("quiet")))
-    top = surv[: int(args.get("top", 40))]
+                                            int(args.get("keep", 160)), ops, bool(args.get("quiet")),
+                                            int(args.get("matches", 6)))
+    fams, top = set(), []
+    for c in surv:  # the nursery keeps the best child of each family (same roots, same operator)
+        f = (c["op"], tuple(c["roots"]))
+        if f not in fams:
+            fams.add(f)
+            top.append(c)
+    top = top[: int(args.get("top", 40))]
     nur = HERE / "nursery"
     nur.mkdir(exist_ok=True)
     for old in nur.glob("*.md"):
@@ -505,20 +565,21 @@ def boil(args: dict) -> dict:
     for rank, c in enumerate(top, 1):
         (nur / f"{rank:02d}-{c['name']}.md").write_text(
             f"<!-- rank {rank}; operator {c['op']} ({c['level']}); generation {c['gen']}; parents: "
-            f"{' x '.join(c['parents'])}; fitness {c['fitness']} = novelty {c['novelty']} x heredity {c['heredity']}"
+            f"{' x '.join(c['parents'])}; roots: {', '.join(c['roots'])}; fitness {c['fitness']} = novelty {c['novelty']} x heredity {c['heredity']}"
             f" x (0.6 + density {c['density']}) x (1 + outcross {c['outcross']}) -->\n" + c["text"], encoding="utf-8")
     opsurv = Counter(c["op"] for c in surv)
     out = {"args": args, "food": len(orgs), "food_by_source": dict(Counter(o["repo"] for o in orgs)), "log": log,
            "deaths": dict(deaths), "operators": {op: opsurv.get(op, 0) for op in OPS},
-           "survivors": [{k: c[k] for k in ("name", "title", "op", "level", "gen", "parents", "repos", "fitness",
+           "curated_alive": sum(1 for c in surv if c.get("curated")),
+           "survivors": [{k: c[k] for k in ("name", "title", "op", "level", "gen", "parents", "roots", "repos", "curated", "fitness",
                                              "novelty", "heredity", "density")} for c in surv]}
     (HERE / f"matter-{args.get('seed', 1)}.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print("\ndeaths: " + ", ".join(f"{k} {v}" for k, v in deaths.most_common()))
     print("operator census (survivors): " + ", ".join(f"{k} {v}" for k, v in opsurv.most_common()))
     print(f"\nNURSERY (top {len(top)} of {len(surv)}):")
     for rank, c in enumerate(top[:25], 1):
-        print(f"  {rank:2d} {c['name']:10} {c['title'][:18]:18} {c['op']:15} g{c['gen']} fit {c['fitness']:.3f}  "
-              f"{' x '.join(p.split(':', 1)[-1][:22] for p in c['parents'])}")
+        print(f"  {rank:2d}{'*' if c.get('curated') else ' '}{c['name']:10} {c['title'][:18]:18} {c['op']:15} g{c['gen']} fit {c['fitness']:.3f}  "
+              f"{' x '.join(r.split(':', 1)[-1][:24] for r in c['roots'][:4])}")
     return out
 
 
@@ -538,10 +599,12 @@ def selftest() -> int:
             fn([a, b, c] if n == 3 else [a, b], rng)
         except Exception as e:  # noqa: BLE001
             bad.append(f"{name}: {e!r}")
+    if sorted(op for op, _, _ in MATCHES) != sorted(OPS) or any(len(ps) != OPS[op][1] for op, ps, _ in MATCHES):
+        bad.append("MATCHES: not one pairing per operator with the operator's parent count")
     if len(OPS) != 22:
         bad.append(f"{len(OPS)} operators, not 22")
     pot = Pot([a, b, c], rng)
-    goo = {"text": "# x\nimport shutil\nshutil.copy(__file__, 'y')\n" +
+    goo = {"text": "# x\nimport shutil\nshutil.copy(__file__, 'y')\n" +  # gray-goo: allow (the detector's own pattern / its selftest bait)
            "\n".join(f"distinct line {i} of a self copier body" for i in range(12)), "parents": [], "repos": ["ghm"]}
     if pot.judge(goo) >= 0 or "GRAY GOO" not in goo.get("death", ""):
         bad.append(f"gray goo lived: {goo.get('death')}")
@@ -577,7 +640,8 @@ def main(argv: list[str]) -> int:
         census(pantry(Path(opts["ideas"]) if isinstance(opts.get("ideas"), str) else None))
     elif cmd == "operators":
         for k, (name, (_, n, lvl, d)) in enumerate(OPS.items(), 1):
-            print(f"  {k:2d} {name:16} {lvl}  {n} parent(s)  {d}")
+            pair = next((f"{' x '.join(ps)}: {why}" for op, ps, why in MATCHES if op == name), "")
+            print(f"  {k:2d} {name:16} {lvl}  {n} parent(s)  {d}\n      pairing: {pair}")
     elif cmd == "boil":
         boil(opts)
     else:

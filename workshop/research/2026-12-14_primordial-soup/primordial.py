@@ -434,6 +434,7 @@ adds one line of context. Atoms about the commit (its words, size, hour) are unk
 Fails open.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -485,7 +486,7 @@ def main():
         root = git("rev-parse", "--show-toplevel").strip().replace("\\\\", "/")
         if not path or not root:
             return
-        rel = path.replace("\\\\", "/").replace(root + "/", "")
+        rel = os.path.realpath(path).replace("\\\\", "/").replace(os.path.realpath(root).replace("\\\\", "/") + "/", "")
         f = facts(rel)
         for neg, atom in DNA:
             h = holds(atom, f)
