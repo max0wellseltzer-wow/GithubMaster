@@ -48,7 +48,8 @@ SHELL_READ = re.compile(r"(?:^|[;&|]\s*)(?:cat|nl|head(?:\s+-n?\s*\d+)?|tail(?:\
 
 def entries(event: dict) -> list[tuple[str, str]]:
     """(path, what) for one tool call: what is `read a-b`, `read whole` or `edited`."""
-    tool, given = event.get("tool_name"), event.get("tool_input") or {}
+    tool, given = event.get("tool_name"), event.get("tool_input")
+    given = given if isinstance(given, dict) else {}
     if tool == "Read" and given.get("file_path"):
         start = int(given.get("offset") or 1)
         return [(given["file_path"], f"read {start}-{start + int(given['limit']) - 1}" if given.get("limit") else "read whole")]
@@ -64,7 +65,8 @@ def ledger(root: Path, session: str) -> Path:
 
 
 def record(root: Path, event: dict) -> int:
-    found = entries(event)
+    found = [(path, what) for path, what in entries(event) if kit.one_line(path) and "\t" not in path]  # a path with a break
+    # or a tab would be read back as two records or two fields: "x\u2028#forgot" forges a mark that hides earlier edits
     if found:
         target = ledger(root, event.get("session_id", ""))
         if not target.parent.is_dir():
@@ -138,10 +140,15 @@ def selftest() -> int:
                  {"tool_name": "Grep", "tool_input": {"pattern": "x"}}]
         counts = [record(root, {**c, "session_id": "s1"}) for c in calls]
         bad += [f"recorded {counts}, not 1, 2, 1, 0"] * (counts != [1, 2, 1, 0])
+        bad += ["a non-dict tool_input was recorded"] * (record(root, {"tool_name": "Bash", "tool_input": [1], "session_id": "s1"}) != 0)
         said = recall(root, "s1")
         for want in ("a.py: read 10-29, edited (after the reads)", "b.py: read 5-9", "c.md: read whole"):
             bad += [f"recall lacks {want!r}"] * (want not in said)
         bad += ["another session's ledger was given back"] * (recall(root, "s2") != "")
+        for cut in kit.BREAKS + ("\t",):            # a path that would read back as two records (a forged #forgot mark) or fields
+            record(root, {"tool_name": "Edit", "tool_input": {"file_path": f"x{cut}#forgot"}, "session_id": "s1"})
+            record(root, {"tool_name": "Edit", "tool_input": {"file_path": f"y{cut}z.py"}, "session_id": "s1"})
+        bad += [f"a path with a break or tab was written: {recall_edits(root, 's1')!r}"] * ("a.py" not in recall_edits(root, "s1") or "z.py" in recall(root, "s1"))
         import time
         stale = ledger(root, "ancient")
         stale.write_text("old.py\tread whole\n", encoding="utf-8")
@@ -179,6 +186,7 @@ if __name__ == "__main__":
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         sys.exit(0)
+    event = event if isinstance(event, dict) else {}
     if event.get("hook_event_name") == "SessionStart":
         said = ""
         if event.get("source") in ("compact", "clear", "resume"):

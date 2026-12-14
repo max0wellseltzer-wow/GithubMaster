@@ -80,6 +80,14 @@ def selftest() -> int:
     for hole in ("sk-proj-" + "Ab1_" * 15, "ghs_" + "a" * 36, "ghu_" + "a" * 36, "ASIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----",
                  "https://hooks.slack.com/services/T01234567/B01234567/" + "a" * 24, "glpat-" + "a" * 20, "npm_" + "a" * 36):
         bad += [f"missed {hole[:9]}"] * (reply({"tool_input": {"content": hole}}) is None)     # real key shapes the list once missed
+    edge = {"AWS access key": ("AKIA", "A", 16), "GitHub token": ("ghp_", "a", 20), "GitHub token pat": ("github_pat_", "a", 20),
+            "Slack token": ("xoxb-", "1", 10), "Anthropic key": ("sk-ant-", "a", 10), "OpenAI-style key": ("sk-", "a", 32)}
+    for want, (pre, ch, n) in edge.items():     # the shortest token each pattern takes, and one char under
+        bad += [f"missed at minimum {want}"] * (reply({"tool_input": {"content": pre + ch * n}}) is None)
+        bad += [f"flagged below minimum {want}"] * (reply({"tool_input": {"content": pre + ch * (n - 1)}}) is not None)
+    secret = "ghp_" + "a" * 36
+    bad += ["flagged a secret only in old_string"] * (reply({"tool_input": {"old_string": secret, "new_string": "x"}}) is not None)
+    bad += ["missed a secret in a later edit"] * (reply({"tool_input": {"edits": [{"new_string": "x"}, {"new_string": "y"}, {"new_string": secret}]}}) is None)
     for ok in ("disk-image-with-a-very-long-name-for-backups", "sk-proj-short", "ghost_" + "a" * 30, "ASIA" + "IOSFODNN7EXAMPLE", "API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
                "postgres://user:password@localhost/db", "postgres://u:${PGPASS}@h/db", "redis://:<pw>@h:6379",
                "https://example.com:8080/x", "postgresql://postgres:postgres@localhost/t",

@@ -66,12 +66,17 @@ def selftest() -> int:
     rows += [row("good", c) for c in (0.5, 0.6, 0.7)]
     rows += [row("wrong", c, "WRONG" if i == 0 else "RIGHT") for i, c in enumerate((0.5, 0.6, 0.7))]
     rows += [row("overlap", c) for c in (1.05, 0.9, 1.3)]
+    rows += [row("tie", c, q="q4") for c in (1.0, 0.5, 0.6)] + [row("bare", c, q="q4") for c in (1.0, 1.1, 1.2)]      # arm max == bare min: a tie is no receipt
+    rows += [row("under", c, q="q5") for c in (0.99, 0.5, 0.6)] + [row("bare", c, q="q5") for c in (1.0, 1.1, 1.2)]  # just under bare min: a receipt
     rows += [row("short", c, q="q2") for c in (0.1, 0.2)] + [row("bare", c, q="q2") for c in (1.0, 1.0, 1.0)]
     rows += [row("good", 9.0, "NO KEY", q="q3")]
     out = "\n".join(judge(rows))
     bad = []
     for want in ("RECEIPT", "NOT ALL RIGHT", "NO RECEIPT", "TOO FEW"):
         bad += [] if want in out else [f"missing verdict {want}"]
+    got = {line[15:37].strip(): line[:14].strip() for line in judge(rows) if "runs 3/3" in line}
+    for arm_, want_ in (("good", "RECEIPT"), ("wrong", "NOT ALL RIGHT"), ("overlap", "NO RECEIPT"), ("tie", "NO RECEIPT"), ("under", "RECEIPT")):
+        bad += [] if got.get(arm_) == want_ else [f"arm {arm_}: want {want_}, got {got.get(arm_)}"]
     bad += [] if "NO KEY" not in out else ["a NO KEY row was judged"]
     print("\n".join(bad) or "RECEIPT JUDGE OK")
     return 1 if bad else 0

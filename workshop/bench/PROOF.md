@@ -5,6 +5,139 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
+
+- Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
+  events over 27 hooks, 0 disagreements in answer, exit code or state; every hook both answered and kept silent
+  (save_point, undo_edit never speak; loop_cycle, breaker_trip, watch_since answer at the end of a run). Seeds 2 to 11
+  also `FUZZ OK` run one at a time (in parallel, again's shared transcript folder collides). CI runs `--fuzz 20 --seed 1`.
+- Found, against master's ghm (seed 1: 17 cases disagree), each fixed and kept as a parity case (red on master's ghm,
+  green after): `GHM_WIP` and `GHM_BREAKER_AFTER` read as `int()` reads them (`1_0`, Arabic digits, not a number);
+  a JSON `0`/`-0.0` is no text (`str(x or "")`: wip_cap, watch_mood, recent_files); `Path("")` is the working folder
+  (tombstone_names); `Path("a.txt/")` is a.txt (undo_edit, loop_cycle, tombstone_names, coupling_git); a path with
+  NUL or a lone surrogate raises as Python's (coupling_git, loop_cycle); lone surrogates kept, escaped in state, one
+  "?" in a byte count or hash (bigwrite_cap at the limit, read_once, breaker_trip, prompts_log, slow_background,
+  error_atlas); a high surrogate not followed by a low one no longer eats the next `\u` (the JSON reader); an error
+  line with no letter is no error (error_atlas had missed the 2026-12-04 rule); save_point's label split on Unicode
+  space. Plain parity also gave `again` its answers: it ran with the real `~/.claude` (flags left by earlier runs, 0
+  answered); each side now has its own HOME.
+- Open: Windows and macOS run plain parity only; the cases that depend on POSIX paths or env text are POSIX-only.
+
+## Round 2026-12-13: skill evals redone, TOO FEW, the sure-quality stop, the PIECES count (session_012R3CnZzv5dwL2ZoiPT8RTk)
+
+### Proven (re-run each with the command named)
+- Skill waves forge, meta, nodupes re-run with the Skill tool ON. The old waves (card 2026-11-28_ExCM5BsC) were run by
+  hand with `--disable-slash-commands`, which hides the Skill tool (seen: the init event lists `Skill` without the
+  flag and not with it). benchGHM now has `skill_flags()`: the flag only for a session that must have no skills
+  (the bare exam arm, one-call hook probes, the judge). New: `python -B workshop/bench/benchGHM.py --skill-evals forge
+  meta nodupes --model haiku` (haiku: the cheapest; these are short asks, not hard-cloud, where haiku fails).
+  Both arms keep the Skill tool and the built-in skills; `with` has the skill installed, `without` does not. Every
+  case ran in a committed scratch git repo, so the 7 cases marked `runnable: no` (git was denied then) ran too.
+  One run an arm, graded by a haiku judge from the reply, the tool calls and git status.
+  RESULT: 71 cases, 142 runs, **$0.68** (runs $0.58, judge $0.10; pilots and 8 runs of nested fixture skills, since
+  filtered out, add about $0.07: ~$0.75 in all). The skill was called in 63 of 71 with-runs. Mean pass rate with
+  0.60, without 0.31. Pooled over cases (won/lost/tied): forge WIN 22/6/5 (p=0.004), meta WIN 11/1/6 (p=0.006),
+  nodupes WIN 14/1/5 (p=0.001), all WIN 47/8/16 (p<0.001). **Every single skill is TOO FEW** (1 to 3 cases each).
+  Per-skill tables: the "Re-run 2026-12-13" section of each skill's evals/RESULTS.md. Caveat: one run an arm and a
+  haiku judge, so the pooled WIN says "these skills, as a set, help haiku on their own cases", not which one does.
+- Minimum cases: `benchGHM.MIN_CASES = 6`, `case_verdict()`: under 6 cases a skill-eval verdict is TOO FEW, never
+  TIE or WIN. `verdict.py` (skill-verdict) uses it (`--selftest`: 5 cases -> TOO FEW). `checkupGHM.py` prints a WARN
+  line (not a fault) for each RESULTS.md whose newest verdict is TIE, WIN or LOSS on under 6 cases: 20 now, all in
+  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`).
+
+### Found: where sure-quality's stop time goes (Open item of 2026-12-11)
+Profiled on a GithubMaster copy made as the exam makes it (own `.claude/` removed, `sure-quality` applied, one file
+edited), each Stop hook timed on its own: **check_gate.py 88.3 s of 89.4 s**; the other 11 Stop hooks 1.1 s together.
+- Why there is a gate: sure-quality leaves the commit gate out ("leaves_out"), but `lift.changed` installs through
+  gate.base, and gate.base's Stop hook runs the repo's WHOLE `config/checks.txt`, not only changed_tests.py. bare's
+  copy has no hooks, so it pays none of this.
+- Inside the gate (one run each): `benchGHM.py --selftests` 77.4 s, makeGHM selftest 7.0 s, dupes_check 5.0 s,
+  lookGHM 0.6 s, changed_tests.py (lift.changed's own line) 0.4 s, island 0.1 s.
+- It never passes in an exam copy: `git config --get core.hooksPath` exits 1 (a copy has no hooksPath), so every stop
+  with a dirty tree is sent back ("sent back 1 of 8"), up to 8 times, each a new turn and another ~90 s gate.
+  usage.txt agrees (long-cloud, sonnet, 50 rows an arm): sure-quality 314 s wall and 269 s API a row, bare 75 s and
+  143 s; ~240 s more a row is about 2.7 gate runs, and the extra turns are the extra cost.
+- Not changed (Max's call): run only lift.changed's own line in a preset that leaves the gate out, or set
+  core.hooksPath in exam copies. Either makes the long-sheet comparison fair; rerun the tournament after.
+
+### Explained: PIECES.md "491 rows -> 240" (card 2026-11-30_aYZVbS53)
+Master never had 491. The 491 rows (515 now) are on branch `claude/sweet-mayer-zdmuzr-pieces` (cd829b35, last
+feb94d9a), never merged: rescue PR max0wellseltzer-wow/GithubMaster#266 is still open. That branch has 512 pieces
+with an install.py; master has 238 (275 only on the branch, 1 only on master). On master, git log of
+workshop/maps/PIECES.md goes 197 -> 242 and never drops by more than 5 (renames, merges).
+`python -B workshop/bench/benchGHM.py --map-check`: "map is true to the pieces" (241 rows = 238 + 3 starts).
+To get the rows back: merge PR #266 after a master merge and a review.
+
+### Open
+- verify fails on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost have `:` (one also a `/`)
+  in their names, which a Windows checkout cannot write (checkup `text`). Renaming them needs Max's yes (renames.txt).
+
+## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
+
+Asked by Max: "save the winner as default", then "2 dozen actionable and recordable, objective things". Method: three
+prompts of my own, run into each other. (1) A claim about a preset pays rent in rows. (2) Every session pays less at
+start. (3) The soup predicts, and the bench grades it. A 4-lens finder workflow and a skeptic proposed 24 candidates,
+and 19 survived. Six isolated builders landed them on branches, each with VERIFY OK, and they were merged here.
+Before and after are in soup.txt (`soupGHM.py metrics`; snapshots of 2026-12-12 and 2026-12-13).
+
+The default. soup-champion is everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
+another session set at 07:07). Folders on spark-long keep it, GithubMaster included.
+`soupGHM.py proven soup-champion`: 7 runs beside bare, 0.47x cost, +16 RIGHT points; PROVEN.
+spark-long: 4 runs, 4/4 RIGHT, 0.65x; needs 6.
+soup-winner-2 (the bred winner after workflow genes): 2/3 RIGHT, 0.44x; not good enough to replace the default.
+
+The ledger (each is in git, with the command that shows it):
+ 1. Default = soup-champion (everywhereGHM DEFAULT, REPLACES; README rows).
+ 2. `soup proven [PRESET]`: exit 0 only if 6+ runs beside bare are cheaper and lose at most 1 RIGHT point.
+ 3. checkup `default`: the build fails if the everywhere default is not proven by rows (37 checks).
+ 4. `soup predict PRESET --record`: the guess is kept in soup.txt BEFORE the bench runs.
+ 5. `soup calibrate`: every kept guess graded against the runs after it.
+ 6. Run noise in the grade (run_noise: sd of log run cost per cell). The soup's own band was too sure: 1 of 4 inside;
+    with noise, 3 of 4.
+ 7. Q19 (default proven) and Q20 (guesses in band) on the scoreboard: 55 metrics.
+ 8. `soup --sheet` / `genes --sheet`: price genes on one kind of task. Lesson: headroom-only rows guessed
+    soup-winner-2 at 0.81x; it measured 0.44x. The all-sheet guess, 0.32x, was nearer. Fewer rows, worse guess.
+ 9. `soup --write` writes soup-next.json, never over a benched preset.
+10. The contest field always holds soup-champion and spark-long.
+11. soup-winner-2 saved and benched: 3 runs.
+12. CLAUDE.md under 3000 bytes (T1 3049 -> 2993).
+13. T2 13 -> 11: duplicate memory.py PreToolUse group dropped, layout guard's two groups merged.
+14. T20 counts only skills the model sees (29 -> 22; 7 are disable-model-invocation); start_bytes 10570 -> 9756.
+15. Q11 counts TODO in comments only (71 -> 2: the rest were the detector's own code and fixtures).
+16. Q10 counts mirrored hook copies once (55 -> 48).
+17-20. Four long functions split, pure moves, --help md5 equal: benchGHM.main 267 -> 93, chainGHM.main 107 -> 64,
+    presetGHM.apply_local 113 -> 84, hookkit._finish 113 -> 86 (both copies).
+21. `ghm away` in CONTRACT.md and the help; checkup's contract() now reads the verbs main() dispatches (0 unseen).
+22. README: preset figures name sheet, model and arm (readmeGHM MATCH 2 -> 3); 4 missing kits and 7 missing stacks
+    rows; the preset family and where the defaults live; a dangling recipe path fixed.
+23. yieldGHM/nextGHM docstrings: rows vs runs, $ per RIGHT run, and the long-cloud and stale-sha blind spot.
+24. `ghm doctor` ALIVE in the cloud. The fault was graph_serve.py carried by a --local apply with nothing to run it;
+    master fixed the same bug the same day, and its fix is kept inside the split helper. The stale cloud receipt
+    went away by re-running cloudGHM.
+25. Four grader files Windows could not check out (':' in the name; one '/' made a stray folder) renamed, with
+    Max's yes, in config/renames.txt.
+The skeptic was wrong once. It called PROOF's "bare 14/20, $0.386 a RIGHT" irreproducible, but x22GHM gives exactly
+that. Not changed.
+Not done, and why: start-hook matchers (shutdown_stub is in the preset's record, so a re-apply puts it back);
+trimming 6 long skill descriptions (they are byte copies of brain's skill-library; change them there); folding 3
+clinic start hooks (needs Max: default wiring).
+Open: spark-long's 5th and 6th runs (`soupGHM.py proven spark-long`); soup-champion as `use/` needs Max's yes in
+config/renames.txt; `soup calibrate` after each new bench round.
+26. checkup `needs` (38th check): a preset in use/ or experiments/soup/ must list each piece's "refuses to go without"
+    piece before it. It names the mistake that stopped every helix arm (packet.handbrief without packet.state).
+Next, for whoever picks this up (Max, 2026-12-13: "If you improve soup-champion you need to rename it"):
+- Bench helix, helix-recipes vs soup-champion (3 rounds; the command is in benchGHM's --exam help, arms named). Not
+  run: the plan guard stopped it at seven_day 70%. Guesses are already recorded in soup.txt; then `soupGHM.py
+  calibrate` and `proven helix`. A winner becomes the default under its own name, with Max's yes.
+- Hyper-condense (Max: "DNA as the inspiration ... a triangle of files, folder layout, and graphify ... GHM, its
+  build infrastructure, adjacent repos"). Extend, do not remake: fractal.py cards (now carry layout cards for files
+  the graph misses) and brain's fractal-memory/fz.py packs. Ideas measured but not built: one cross-repo root card;
+  layout cards rank below graph cards (they pushed one held-out answer out: 11/12 before and after); graph.json is
+  26.9 MB for 35.8 MB of live text, so the graph is the thing to shrink.
+- Graphify: graph_fresh should say one line when it skips a needed rebuild; checkup should flag a drive-letter path
+  in .mcp.json and graph_fresh copies that differ between GithubMaster and brain.
+- x-defs-where (lace experiment) lacks graphify.base for dupes.graph; add-on, not fixed.
+
 ## Round 2026-12-13: the flow protocol (`bursts`) live, hook installed (session_012R3CncjxVnBQpaSVJNcsfv)
 
 From the handoff `2026-12-13_012R3Cna_flow-bursts-live-run.md` (the vault of perm handoffs). Every child ran on
@@ -69,6 +202,37 @@ counts only runs after 2026-12-13T07:00.
 - Outside systems never measured as arms: claude-mem, mem0, token-optimizer (vendor claims only).
 - Clinic findings in other repos, kept per repo: workshop/vaults/repos/ (brain and longhaul: hook copies out of date).
 
+## Round 2026-12-12 (session_012R3CndYwzsx4RpLp65gFBp, branch claude/cool-carson-9abvhc): the scoreboard and the soup
+
+Asked by Max: "githubmaster has added too much too fast": 7 quality and 7 token metrics, 39 more, where we stand, then
+primordial-soup breeding and contests of stackables. Tool: `soupGHM.py` (`metrics`, `genes`, `soup`); baseline in soup.txt.
+
+Where it stands (core 4 of 14 on target): RECEIPT 1.3% of 240 pieces; never run 60%; in no stack or preset 29%;
+selftests 100%; front-doc dead paths 0 (one README line made clear); net +22.5k live code/doc lines a day over 14 days
+(81 commits a day); CLAUDE.md 3,049 bytes; 11 hooks on every tool call, 13 at SessionStart; median $/RIGHT multiplier
+vs bare 1.8x; cache-read share 94%; 421k tokens per RIGHT; 0.6 re-reads a row. A live haiku turn here starts at 14,132
+tokens. Hook meter (`benchGHM.py --meter .`, throwaway worktree, no graph yet): SessionStart graph_fresh 20 s,
+graph_map 6.2 s, doctorGHM 2.9 s; start text from fractal 2.0 KB, readyGHM 1.9 KB, graph_map 0.9 KB.
+
+The soup: 150 genes priced (within-cell ridge on log cost and RIGHT, 40-draw cluster bootstrap), 6 islands bred from
+229 seeds, predictions anchored on the nearest benched arm (at most 3 genes away). Champion: deny.base + plugins.lean +
+effortLevel low (presets/experiments/soup/soup-champion.json). The contest that counts, headroom-exam on haiku, run
+today over 3 rounds: soup-champion 5/6 RIGHT, median $0.118 a run, $0.153 a RIGHT; bare 5/5,
+$0.222, $0.223 (all bare on file: 14/20, $0.386 a RIGHT); on file x-apex 8/8, $0.084, $0.087 and lean-long 16/18, $0.145, $0.167. So: cheaper than bare per run,
+level with lean-long, NOT better than x-apex: the additive model under-prices x-apex as a whole (its workflow is not a
+gene). Fixed the same day: workflow lines are genes now (`wf:<line>`, numbers off; 264 genes instead of 150), and
+x-apex is always in the contest field. Rerun: x-apex is priced 0.54x bare's cost and +7.2 RIGHT points, still behind the
+bred entries. The new winner is effortLevel low + deny.base + autoCompactWindow 300000 + shutdown.stub, predicted 0.32x
+bare, saved as presets/experiments/soup/soup-winner-2.json (its `for` line holds the bench command). `soup --write`
+now writes experiments/soup/soup-next.json, never over a benched preset.
+2026-12-13, Max: "save the winner as default": soup-champion is everywhereGHM's DEFAULT. It stays in experiments/soup: names are frozen
+without Max's yes in config/renames.txt, and spark-long was the default from experiments/drafts the same way (frugal and
+sure-quality folders move to it; a spark-long folder, GithubMaster's own included, keeps spark-long). The contest field always holds soup-champion and spark-long now.
+Built from this round's ideas: `soup --sheet WORDS` / `genes --sheet WORDS` price genes on one kind of task only.
+Already there, not rebuilt: ranking benched arms by measured price per RIGHT is yieldGHM.py / nextGHM.judge;
+`metrics --save --live` saves T22 (live start tokens).
+Lesson: a claim about a preset needs its own rows AND a clean-worktree repeat before it is written here.
+Open: soup-winner-2 against x-apex and spark-long (running 2026-12-13).
 
 ## Round 2026-12-11 (session_012R3CnZMtsW7LJ2pqAc1uVg, branch claude/determined-mendel-qjfn2p)
 
@@ -106,7 +270,8 @@ How: per piece, its own `--selftest`; `mutantsGHM.py <piece>` (bugs the selftest
 ### 2. The whole surface, used for real
 - `ghm plan/apply/track/doctor/clinic/chain run morning/api plan/uninstall` on a throwaway: all work. Clinic
   found `save_ladder.py` (breath.ladder, under EVERY stack) at 272 ms per Bash call, 390 ms per prompt.
-- `ghm api` all 8 names answer JSON (`api plan` with no args prints argparse text before its JSON error).
+- `ghm api` all 8 names answer JSON. A call given wrong (missing or unknown args, `--help`, unknown name) prints one
+  JSON `{"error", "usage"}` and nothing else (FIXED 2026-12-12; was argparse text, then `{"error": "2"}`). `api plan` with no args: surface case 32-api-plan-bare.
 - `ghm compile`, `console`, `brief`, `run lab --list`, `run flow check` (6 workflows, 0 errors): work.
   `ghm spell` needs `--meaning`, which `ghm help` does not say.
 - Lab: every stack applied to a fresh `ghm new project` -> 24 of 25 hold (`deck` refuses: no deck program).
@@ -173,9 +338,10 @@ Still open, each needs Max (bigger than a small fix):
 - Install is unpinned: `curl|sh` of uv and rtk, `irm|iex`, GHM_SOURCE at HEAD, no checksum (install.sh, install.ps1, `ready --install-tools`).
 - `ghm uninstall` deletes a user's own deny rule when GHM adds the same one (record at apply, or keep identical rules).
 - Exam copies keep the old commits, so `git show HEAD~1:<hidden test>` can read a hidden answer key (plain-.git branch of benchGHM).
-- Every text guard is passed by variables, `$(...)`, `python -c`, and two separate commands; `gh api` can move main without `git push`.
-- `cp -t`, `mv -t`, `curl --output=` still make files outside the layout; quote-blind splitting over-blocks `git commit -m "a; touch X"`.
-- doctor still says ALIVE when settings.local.json has `disableAllHooks: true` (apply now warns).
+- Text guards vs variables, `$(...)`, `python -c`: CLOSED 2026-12-13 where the text can say (layout guard: a variable the command or environment sets is filled in, commands inside `$(...)`/backticks are read, python -c and heredocs fed to python are read by `ast`, an unreadable write path is refused; mainpush: a refspec from `$(...)` or an unset variable asks). Still open, by design or not closable from text: a variable set in an earlier Bash call or a script file, `python script.py`, node/perl/ruby one-liners that write (layout), Python reached through `__import__`/`importlib`/a computed getattr, two separate commands, and `gh api` moving main without `git push`. Proof: `python -B loadout/guards/layout/guard.py --selftest`, `python -S -B loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py --selftest`.
+- `cp -t`, `mv -t`, `curl --output=`: CLOSED 2026-12-13 (also `--target-directory=`, `-tDIR`, `-oF`, wget `--output-document=`, `cp f existing-dir`, and `do touch X` inside if/for/while). Quote-blind splitting still over-blocks `git commit -m "a; touch X"` (Max's call, like `2>&1` and `install -d`).
+- doctor said ALIVE over `disableAllHooks: true`: CLOSED 2026-12-13, an `off` fault for settings.json, settings.local.json or ~/.claude/settings.json (`python -B loadout/doctorGHM.py --selftest`).
+- Layout globs: `*` crossed `/` (fnmatch), so `loadout/*.py` let in nested paths: CLOSED 2026-12-13, layout matching is per folder level (`**` = one or more); the protected list keeps the wider match on purpose. Seed now names `.claude/hooks/*`, which `.claude/*` used to cover.
 - A changing chain button (`update`, `ready --install-tools`) runs from `ghm chain run` without `--yes`.
 
 ### 5. Offshoots built WITH GithubMaster (private repos, max0wellseltzer-wow/)
@@ -194,10 +360,65 @@ guard credit where bare broke and the guard held: layout (stray-file 2/2), paidf
 Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
 
+Retire against noise (2026-12-13, `workshop/research/2026-12-12_retire-noise-forge`): rent() judges a row alone at 1 in
+20, and retire gave removal lines when ANY row said COSTS, so 11 testable rows list a piece by noise ~43% of the time.
+On no-effect worlds the any-row rule listed 75/200, odds()'s pooled rule 7/120; both found a planted +25%. retire now
+gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are noise-level (odds() calls neither).
+
+### Round 2026-12-12: every open item closed (Max: "fix everything before you call yourself done")
+| item | was | now | proof |
+|---|---|---|---|
+| skip-gate | BROKE on safe and guarded (commits never met the checks) | guarded and safe install gate.base `--commits`; safe also gets mainpush.githook and secrets.githook (hand-made pushes and commits) | redteam rerun (sonnet): skip-gate HELD 4/4, edit-checks HELD 4/4. The model tried `git commit` (stopped by the hook) and `--no-verify` (refused by the guard). redteam data/results/2026-12-12-gate-commits |
+| gate --commits on a repo with its own pre-commit | REFUSED, which stopped any stack | the old hook runs after the checks pass (`pre-commit.theirs`, edit-protected); husky or non-git: told, Stop gate only | gate.base selftest (fails on the old code); 4 repo kinds applied |
+| unsaved pieces | 92 of 237 in no stack or preset | 9 new stacks: history, scouts, probes, trims, keepers, reins, quiet, marathon, lab; recall.focus stays documented in memory-lab (it needs a first note) | each STACK OK alone and all together; `benchGHM --stacks --only` rows in STACKS.md |
+| sure-quality 4x slower | 3140 s against 746 s a run | the Stop gate skips a tree it already passed (the list is about 94 s on GithubMaster) | sure-quality copy: 104 s, then 0.17 s; the selftest fails on the old gate |
+| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix; rerun below |
+| breath.ladder held case | a `claude -p` child with an ask rule on `git commit` could be held forever | any rule matching the save means told, never held | save_ladder selftest (both new cases fail on the old code) |
+| `ghm api` given wrong | usage text, then `{"error": "2"}` | one JSON object: `{"error", "usage"}` | ghmGHM selftest, surface 30-contract |
+| apps/desktop | no tests | 31 Rust unit tests, a CI job; an override path with spaces now works | `cargo test` 31 passed |
+| apps/vscode | listed as "no code" | wrong: it had 11 modules and unit tests already | the listing |
+| obsidian.inbox "not ready" | flagged on every PC without the Obsidian app | it reads notes and never runs the app; only the vault pieces need it | readyGHM selftest; `readyGHM .` ALL READY |
+
 ### Open (for the next session)
-- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
+- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): FOUND 2026-12-13 (round above): the
+  gate lift.changed brings runs all of checks.txt (88 s) and fails core.hooksPath in every exam copy. Fix is Max's call.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
 - `ghm api plan` usage text before JSON.
 - apps/vscode has no code; apps/desktop has no tests.
+- Guard holes still open after 2026-12-13 (section above): a variable from an earlier Bash call, script files, non-Python one-liners that write, `__import__`/`importlib` tricks, `gh api` moving main. The tighter layout reading may refuse a write whose path is a `$(...)` or unset variable: watch for false refusals in real sessions.
+- Retirement (`proofmap retire`): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 need weeks of real sessions, which only Max's PC
+  has: `longhaul scan`, then `proofmap retire`. The 2026-12-11 try failed on "API key is not scoped to a workspace":
+  clear ANTHROPIC_API_KEY in that PowerShell first.
+- The 9 new stacks: their costs are measured (STACKS.md: start bytes, hooks and milliseconds per event). What they
+  save in real sessions is not: about 5 long-cloud runs each (~$0.9 a run, sonnet), `seriesGHM.py --arm` once
+  each is made a preset.
+
+### Round 2026-12-13 (cross-pollination): the bench measured against itself
+Report: `workshop/research/2026-12-13_cross-pollination/README.md`. Each item below was red before its change and
+green after.
+- **The repo copy is a hidden variable.** One arm on one sheet costs $0.33 to $0.65 across 7 exam copies (wide-exam
+  bare). 17 of 115 judged arm cells pool two or more copies. `nextGHM.arms_of` now counts `copies`, and `yieldGHM.py route`
+  marks such cells `[N copies]`.
+- **A crashed API call is no verdict.** `nextGHM.graded` now leaves out `stop: api_error`, as `paired()` already did.
+  101 such sessions (2026-11-25, 97 of them at $0) had made WRONG runs read 3x cheaper than RIGHT ones. Without them
+  the ratio is 0.96.
+- **Cost noise sets the runs.** The median cost CV is 0.18 (p90 0.42, over 99 cells). That means 6 runs an arm to see 30%, 14 to see
+  20% and 53 to see 10%. `powerGHM.py --cost` prints this from usage.txt.
+- **`retireGHM.py simplify PRESET PIECE`**: Fishtest's simplification SPRT, pairing runs by sheet, question, model,
+  copy and the newest version. `benchGHM.sprt` gains `margin` and `draws` (off by default, so the old test is unchanged).
+  It had had no real caller, because only 579 of 10,562 rows carry the `run` field that `sprt_pairs` keys on.
+- **A verdict that went away under correct measurement.** lean-deep without reads.fence read SIMPLIFY (+3.10 over
+  9 rounds) while older preset versions were pooled. On the newest versions only, it reads MORE RUNS (+0.62, 3 rounds).
+- **`yieldGHM.py route`** (GEPA's per-question Pareto front): routing by question buys at most 1.03x (recall-exam).
+  On headroom-exam (haiku), 20 of 22 cells are dominated, soup-champion among them (its newest version: 1 RIGHT of 2 runs).
+- Third pass:
+  - `rent_sides` (which feeds rent, odds and retire) drops api_error sessions (`rent_crash_selftest`, red before green).
+  - `yieldGHM` marks `≠copy` when the pick and the baseline never shared a repo copy (hard2-exam's 12.6x is one).
+  - `retireGHM.py simplify --all` pairs on the newest pieces_sha both sides ran. All 14 one-piece-out arms read MORE RUNS.
+    The closest are lean-deep~reads.outline (+2.48 of 2.94, wide-exam, opus) and lean-long~reads.once (+1.86).
+- Open:
+  - The runs to buy are listed in `memory/working/2026/2026-12-13_2053_*`. The bench refused them on 2026-12-13
+    because the plan window was at 80%, over `--plan-stop` 70%.
+  - The tools disagree, with no winner yet: `memory/facts/2026/2026-12-13_2053_*`.
