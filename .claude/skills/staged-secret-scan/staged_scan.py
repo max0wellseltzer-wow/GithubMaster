@@ -117,7 +117,7 @@ def report(found, files, binary) -> int:
     return 1 if found else 0
 
 
-def _selftest() -> bool:
+def selftest() -> bool:
     import tempfile
     ok: dict[str, bool] = {}
     key = _A + "Z" * 16
@@ -141,6 +141,8 @@ def _selftest() -> bool:
     found, files, binary = run([("a.bin", b"\0\1" + key.encode()), ("b.txt", key.encode())])
     ok["binary blob skipped and counted"] = (files, binary, [f[2] for f in found]) == (2, 1, ["K-AWS"])
     if shutil.which("git"):
+        import os   # the fixture repo answers to no machine's git config (the bench plays a hostile one: autocrlf, hooks)
+        os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
         d = Path(tempfile.mkdtemp(prefix="staged_scan_selftest_"))
         try:
             subprocess.run(["git", "init", "-q", str(d)], check=True, capture_output=True)
@@ -168,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
         if reconf is not None:
             reconf(errors="backslashreplace")
     if argv[:1] == ["--selftest"]:
-        return 0 if _selftest() else 1
+        return 0 if selftest() else 1
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=".")
     ap.add_argument("--range", help="scan files changed in this commit range, e.g. origin/main..HEAD")
