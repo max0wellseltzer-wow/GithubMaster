@@ -849,6 +849,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup neighbours, .mcp.json drive letters", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                        "import checkupGHM; sys.exit(not checkupGHM.neighbours_selftest())", str(here)],
+                                                       capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True, **ALONE).returncode == 0))

@@ -303,7 +303,57 @@ def installed() -> list:
     return [f"{name} differs from {rel(sources[Path(name).name][0])}: copy it over (an apply of the preset does)"
             for name in git("ls-files", ".claude/hooks", ".claude/bin").splitlines()
             if name.endswith(".py") and len(sources.get(Path(name).name, [])) == 1 and (GM / name).is_file()
-            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()]
+            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()] + neighbours()
+
+
+NEIGHBOUR_COPIES = {".claude/hooks/graph_fresh.py": "kits/find/graphify/graphify.base/graph_fresh.py"}
+
+
+def neighbours(near: Path | None = None) -> list:
+    """brain, beside GithubMaster (cloud /home/user/brain, PC C:\\brain), runs its own copy of graphify's graph_fresh.py.
+    One that differs from loadout's is the graph kept by older rules there, and every session start's doctor finds
+    an older copy carried (2026-12-13: brain's lacked a fix GithubMaster had). No neighbour on this disk: nothing to say.
+    The last `if said:` block is left out: brain prints to the owner only, never to the model (Max, 2026-12-05)."""
+    near = GM.parent / "brain" if near is None else near
+    body = lambda path: path.read_bytes().rsplit(b"\n    if said:", 1)[0]
+    return [f"{near.name}'s {name} differs from {rel(G / source)}: copy it over in {near.name}" for name, source in NEIGHBOUR_COPIES.items()
+            if (near / name).is_file() and (G / source).is_file() and body(near / name) != body(G / source)]
+
+
+DRIVE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]")
+
+
+def drive_letters(raw: str, name: str = ".mcp.json") -> list:
+    """A path that starts with a drive letter (C:\\...) in a file every checkout reads runs on one PC only: on any
+    other PC or in the cloud that MCP server does not start, and nothing says why."""
+    try:
+        data = json.loads(raw or "{}")
+    except ValueError:
+        return []                       # text() says the JSON does not parse
+    found, todo = [], [data]
+    while todo:
+        item = todo.pop()
+        todo += list(item.values()) if isinstance(item, dict) else item if isinstance(item, list) else []
+        found += [item] if isinstance(item, str) and DRIVE.search(item) else []
+    return [f"{name} names a drive-letter path ({value[:60]}): it starts on one PC only; use a path in the repo" for value in sorted(set(found))]
+
+
+def neighbours_selftest() -> bool:
+    """A neighbour's graph_fresh.py that differs is a fault, the same bytes or no neighbour are none; a drive-letter
+    path anywhere in .mcp.json is a fault, a repo-relative path or a URL is none."""
+    import tempfile
+    near = Path(tempfile.mkdtemp()) / "brain"
+    (near / ".claude" / "hooks").mkdir(parents=True)
+    copy = near / ".claude" / "hooks" / "graph_fresh.py"
+    copy.write_bytes((G / NEIGHBOUR_COPIES[".claude/hooks/graph_fresh.py"]).read_bytes())
+    same = neighbours(near)
+    copy.write_bytes(copy.read_bytes().rsplit(b"\n    if said:", 1)[0] + b"\n    if said:      # owner only\n        print(1)\n")
+    owner = neighbours(near)
+    copy.write_text("old\n", encoding="utf-8")
+    good = '{"mcpServers": {"g": {"command": "python", "args": ["tools/g.py", "https://x.io/a"]}}}'
+    bad = '{"mcpServers": {"g": {"command": "C:\\\\Python\\\\python.exe", "args": ["d:/brain/x.py"]}}}'
+    return (same == [] and owner == [] and "differs" in " ".join(neighbours(near)) and neighbours(near.parent / "none") == []
+            and drive_letters(good) == [] and len(drive_letters(bad)) == 2 and drive_letters("{") == [])
 
 
 def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
@@ -607,6 +657,7 @@ def text() -> list:
             json.loads(read(name) or "{}")
         except ValueError:
             out.append(f"{name} is not valid JSON")
+    out += drive_letters(read(".mcp.json"))
     return out + windows_unsafe(p for p in git(*ASKED[4]).split("\0") if p)
 
 

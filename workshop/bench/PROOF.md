@@ -26,6 +26,44 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
 - Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
   of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
 - The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
+## Round 2026-12-13: warm pytest runs (session_012R3Cnc9QcKs8PEVD2yJcnL, on top of PR #332's warmrun)
+
+### Proven (re-run each with the command named)
+- `python -B -m pytest ARGS` forked from warmrun's pytest server gives what a fresh run gives: exit code, stdout and
+  stderr (times and addresses masked), and the modules loaded when the conftest runs, on passing, failing, erroring
+  (fixture), uncollectable, empty (-k) and bad-option runs, with a conftest found from a subfolder, after the code
+  under test is edited, with a test's leftover state, and with PYTHONDONTWRITEBYTECODE (no __pycache__ in either):
+  `python -B loadout/warmrun.py --selftest` (13 pairs; warm 1.9 s against plain 3.3 s). Its module check was seen
+  red with an extra module imported in the server. A cwd holding a file named like a server module (pluggy.py) goes plain.
+- Selftest times, this machine (warm, then `GHM_WARMRUN=0`): deep.check 3.7 s against 5.4-5.8 s (6.9 s before any
+  change). lift.changed `install.py --selftest` 3.8 s before, 2.1 s after: its selftest runs the installed copy, which
+  has no warmrun; the gain is the `import pytest` probe, now asked only when a pytest run exits 1 with nothing on
+  stdout. Run from loadout/ with two tests or more it runs warm; old and new gave the same report with pytest broken
+  and with three tests, one failing (compared by hand).
+
+### Open
+- Installed copies (.claude/hooks/) run pytest plainly: no installer places warmrun.py beside them.
+- A forked child keeps the server's hash seed, so set-order flakiness shows only between a warm run and a plain one;
+  twice.diff's second run stays plain for that reason.
+
+## Round 2026-12-13 (session_012R3CncuErjcuyqaTJUhDYJ): after PR 307's handoff; condense step 1, graphify gaps closed
+
+1. Bench of helix, helix-recipes vs soup-champion: NOT RUN. The plan guard stopped it again (seven_day 75%, at or
+   over --plan-stop 70%; probe 2026-12-13 16:34). Not overridden. `soupGHM.py calibrate` / `proven helix` wait for it.
+2. fractal `find` (code-search cards), measured on a where-is test written before any change:
+   `python -B loadout/kits/find/fractal/fractal.base/fractal.py exam loadout/kits/find/fractal/fractal.base/where-exam.txt --part held`
+   (new `exam` verb; 28 questions, odd lines tuned on, even lines held out; right = the file in the first 8 lines).
+   Held out 5/14 -> 8/14; dev 9/14 -> 11/14. Two changes: byte copies (.claude/hooks/x.py of loadout's x.py) take one
+   line naming both (the copy was a second line saying nothing new), and a file named for a word asked
+   (doctorGHM.py for "doctor") gets a name weight before the cut to 300 candidates, not after it. Selftest
+   `named_selftest` fails with either change off. Missed still (held): soupGHM, renames.txt, hook_time, PIECES.md,
+   install.sh, cloud-setup.sh: words that are in the file's text, not its name or gist.
+3. Graphify gaps (handoff job 3): a subagent's graph_fresh says one line when the graph is behind and it skips the
+   rebuild (`graph_fresh.py --selftest` fails with the line removed); checkup `text` flags a drive-letter path in
+   .mcp.json and `installed` flags brain's graph_fresh.py when it differs from loadout's (`neighbours_selftest`, run
+   by benchGHM's selftests). brain's stale copy was the first thing it found; brain carries loadout's copy now
+   (brain branch claude/exciting-sagan-tx0sok).
+Open: the bench round (job 1); graph.json (26.9 MB) is still the biggest thing to shrink; a cross-repo root card.
 
 ## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
 
