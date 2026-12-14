@@ -117,7 +117,7 @@ def spelled(spec: str) -> str | None:
     spec = HERE_BRANCH.sub("HEAD", spec)
     if "$(" in spec or "`" in spec:
         return None
-    spec = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: os.environ.get(m.group(1) or m.group(2), "\0"), spec)
+    spec = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: os.environ.get(m.group(1) or m.group(2)) or (os.environ.get("USERPROFILE") if "HOME" in m.groups() else None) or "\0", spec)
     return None if "$" in spec or "\0" in spec else spec
 
 
