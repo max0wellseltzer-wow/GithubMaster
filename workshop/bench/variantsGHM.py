@@ -19,6 +19,15 @@
                                                                          earns / does NOT earn its bytes / too few (idea 10)
     python -B workshop/bench/variantsGHM.py plan BASE --sheet X.toml --model haiku [--runs 3] [--since T] [--kind K]
                                                                          [--write]  an open tournament file of BASE, bare and every draft
+    python -B workshop/bench/variantsGHM.py screen BASE [--fold] [--keep PIECE ...] --sheet X.toml --model haiku [--runs 1] [--since T] [--write]
+                                                                         a Plackett-Burman screen: N arms (N the multiple of 4
+                                                                         above the piece count), each BASE~off~pieces; main effects
+                                                                         of k pieces from ~k+1 arms; --fold doubles it to free them
+                                                                         from two-piece interactions; --keep (repeatable) holds a
+                                                                         piece on in every arm (a guard). Plan only: an open tournament
+    python -B workshop/bench/variantsGHM.py screen BASE --read [--fold] [--sheet WORDS]
+                                                                         each piece's main effect on cost and RIGHT from the screen's
+                                                                         rows, Lenth's margin from the dummy columns; missing arms named
     python -B workshop/bench/variantsGHM.py --selftest
 
 Reads: loadout/presets (all presets, via soupGHM.all_presets), workshop/bench/usage.txt (armsGHM.load, whole_sessions).
@@ -270,6 +279,129 @@ def vx_plan(base: str, presets: dict, sheet: str, model: str, runs: int, since: 
             f"verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.\n")
 
 
+# ---- screen: a Plackett-Burman sheet of arms, and its main effects ----------------------------------------------
+# Knocking out k pieces one at a time takes k arms and says nothing of pairs; every pair adds k(k-1)/2 more. A
+# two-level screening design (Plackett & Burman 1946, "The design of optimum multifactorial experiments", Biometrika
+# 33(4):305-325; NIST/SEMATECH e-Handbook of Statistical Methods 5.3.3.5, "Plackett-Burman designs", unchecked) runs
+# N arms (N a multiple of 4, N > k) in which each piece is ON in half the arms and OFF in the other half, and every two
+# pieces are on together in a quarter: each piece's main effect is the mean of the ON arms minus the mean of the OFF
+# arms, and each estimate uses all N arms. N is the smallest of 4, 8, 12, 16, 20, 24 above k: 8 arms for 7 pieces,
+# where knockouts and pairs would take 7 + 21 = 28. The price: a main effect is aliased with two-piece interactions
+# (partially, in the 12/20/24 runs), so a big interaction can lean on a main effect; `--fold` adds the mirror image
+# (every sign flipped, 2N arms), after which no main effect is aliased with any two-piece interaction (resolution IV;
+# Box, Hunter & Hunter, Statistics for Experimenters, 2nd ed. 2005, ch. 6 and 7, unchecked). A column no piece uses is
+# a dummy: its "effect" is pure noise, and Lenth's method (R. V. Lenth 1989, "Quick and easy analysis of unreplicated
+# factorials", Technometrics 31(4):469-473, unchecked) reads the noise from all the contrasts: s0 = 1.5 median |c|,
+# PSE = 1.5 median of the |c| < 2.5 s0, margin of error t(0.975, m/3) * PSE over m contrasts.
+# An arm is BASE with the OFF pieces knocked out, `BASE~a~b` (benchGHM.apply_arm takes any number of `~piece`).
+
+PB_GENERATORS = {4: "++-", 8: "+++-+--", 12: "++-+++---+-", 16: "++++-+-++--+---",
+                 20: "++--++++-+-+----++-", 24: "+++++-+-++--++--+-+----"}
+
+
+def vx_pb_matrix(k: int, fold: bool = False) -> list[list[int]]:
+    """N rows of +1/-1 for k pieces (and N - 1 - k dummy columns): cyclic shifts of the generator, then a row of -1.
+    With fold, the N mirror rows follow."""
+    n = min((n for n in PB_GENERATORS if n > k), default=None)
+    if n is None:
+        raise SystemExit(f"screen: {k} pieces is more than 23; split the preset")
+    gen = [1 if c == "+" else -1 for c in PB_GENERATORS[n]]
+    rows = [gen[-i:] + gen[:-i] if i else gen[:] for i in range(n - 1)] + [[-1] * (n - 1)]
+    return rows + [[-x for x in r] for r in rows] if fold else rows
+
+
+def vx_screen_plan(base: str, preset: dict, fold: bool = False, keep: tuple = ()) -> tuple[list[str], list[str], list[list[int]]]:
+    """(pieces, arms, design): one arm per design row, the OFF pieces knocked out. The last row has every piece OFF
+    (BASE's workflow alone); without --fold no row has every piece ON, so BASE itself is not an arm of the screen."""
+    pieces = [str(p).split()[0] for p in preset.get("pieces") or [] if str(p).split()[0] not in keep]
+    design = vx_pb_matrix(len(pieces), fold)
+    arms = [base + "".join(f"~{p}" for p, x in zip(pieces, row) if x < 0) for row in design]
+    return pieces, arms, design
+
+
+def vx_lenth(contrasts: list[float]) -> float:
+    """Lenth's margin of error for these contrasts at 95% (t on m/3 degrees of freedom, from creditGHM's table)."""
+    a = sorted(abs(c) for c in contrasts)
+    if not a:
+        return float("nan")
+    med = lambda xs: (xs[(len(xs) - 1) // 2] + xs[len(xs) // 2]) / 2  # noqa: E731
+    s0 = 1.5 * med(a)
+    trimmed = [x for x in a if x < 2.5 * s0] or a
+    import creditGHM
+    return creditGHM.t975(max(2, round(len(a) / 3)) + 1) * 1.5 * med(trimmed)
+
+
+def vx_screen_read(rows: list[dict], base: str, preset: dict, fold: bool = False, sheet: str = "", keep: tuple = ()) -> list[str]:
+    """Main effects from the rows of the screen's arms: per arm the mean log list price of a whole session and the
+    share RIGHT; per piece (and dummy column) the mean over ON arms minus the mean over OFF arms, among arms with rows.
+    Cost is shown as a percent (exp of the log difference, minus 1), RIGHT in points. A piece is ACTIVE when its
+    contrast leaves Lenth's margin (dummies included in the margin). Arms with no rows break the balance: said plainly."""
+    import math
+    import armsGHM
+    pieces, arms, design = vx_screen_plan(base, preset, fold, keep)
+    rows = [r for r in rows if sheet.lower() in str(r.get("sheet", "")).lower() and r.get("stop") != "api_error"]
+    seen = {}
+    for arm in set(arms):
+        ses = armsGHM.whole_sessions([r for r in rows if r.get("arm") == arm])
+        costs = [armsGHM.cost(s) for s in ses if armsGHM.cost(s) > 0]
+        if ses and costs:
+            seen[arm] = (sum(math.log(c) for c in costs) / len(costs), sum(s.get("verdict") == "RIGHT" for s in ses) / len(ses), len(ses))
+    have = [i for i, a in enumerate(arms) if a in seen]
+    out = [f"screen of {base}: {len(pieces)} pieces, {len(arms)} arms ({'folded ' if fold else ''}Plackett-Burman); "
+           f"{len(have)} of {len(arms)} arms have rows" + (f" on sheets matching '{sheet}'" if sheet else "")]
+    if len(have) < len(arms):
+        out.append(f"  MISSING arms: {len(arms) - len(have)}. The design is balanced only when every arm has rows: "
+                   f"effects below are contrasts over the arms that ran, and lean on each other until the rest run.")
+    if len(have) < 2:
+        return out + ["  too few arms with rows for any effect"]
+    names = pieces + [f"(dummy {j + 1})" for j in range(len(design[0]) - len(pieces))]
+    eff = []
+    for j, name in enumerate(names):
+        on = [seen[arms[i]] for i in have if design[i][j] > 0]
+        off = [seen[arms[i]] for i in have if design[i][j] < 0]
+        if not on or not off:
+            eff.append((name, None, None, len(on), len(off)))
+            continue
+        dc = sum(v[0] for v in on) / len(on) - sum(v[0] for v in off) / len(off)
+        dr = sum(v[1] for v in on) / len(on) - sum(v[1] for v in off) / len(off)
+        eff.append((name, dc, dr, len(on), len(off)))
+    full = len(have) == len(arms)
+    mc = vx_lenth([e[1] for e in eff if e[1] is not None]) if full else float("nan")
+    mr = vx_lenth([e[2] for e in eff if e[2] is not None]) if full else float("nan")
+    out.append(f"  {'piece':34} {'cost when ON':>13} {'RIGHT when ON':>14}  arms on/off  call")
+    for name, dc, dr, n_on, n_off in eff:
+        if dc is None:
+            out.append(f"  {name[:34]:34} {'-':>13} {'-':>14}  {n_on:>3}/{n_off:<3}    no contrast: every arm that ran has it on, or every one off")
+            continue
+        calls = [w for w, hit in (("COSTS" if dc > 0 else "SAVES", abs(dc) > mc), ("HELPS RIGHT" if dr > 0 else "HURTS RIGHT", abs(dr) > mr)) if hit]
+        call = ", ".join(calls) if full else "unbalanced: no call"
+        out.append(f"  {name[:34]:34} {math.exp(dc) - 1:>+13.0%} {dr * 100:>+13.0f}p  {n_on:>3}/{n_off:<3}    {call or 'inside the noise'}")
+    if full:
+        out.append(f"  Lenth margin (95%): cost {math.exp(mc) - 1:+.0%}, RIGHT {mr * 100:.0f} points; dummies measure noise only")
+    out.append("  main effects are aliased with two-piece interactions" + ("" if fold else ": run with --fold to free them"))
+    return out
+
+
+def vx_screen_text(base: str, preset: dict, fold: bool, sheet: str, model: str, runs: int, since: str, keep: tuple = ()) -> str:
+    """The open tournament file of a screen (seriesGHM.tournament_series reads its `series:` line)."""
+    pieces, arms, design = vx_screen_plan(base, preset, fold, keep)
+    k = len(pieces)
+    day = date.today().isoformat()
+    grid = "\n".join(f"#   {''.join('+' if x > 0 else '-' for x in row[:k])}  {arm}" for row, arm in zip(design, arms))
+    args = " ".join(f"--arm {a}" for a in dict.fromkeys(arms))
+    return (f"# {day} screen of {base}: {k} pieces in {len(arms)} arms ({'folded ' if fold else ''}Plackett-Burman); "
+            f"knockouts and pairs would take {k + k * (k - 1) // 2}\n"
+            f"why: each piece's main effect on cost and RIGHT from {len(arms)} arms (variantsGHM.py screen).\n"
+            f"# design, one column per piece in order: {' '.join(pieces)}\n{grid}\n"
+            + (f"# always on (--keep): {' '.join(keep)}\n" if keep else "") +
+            f"score: python -B workshop/bench/variantsGHM.py screen {base} --read{' --fold' if fold else ''}"
+            + "".join(f" --keep {p}" for p in keep) + "\n"
+            f"resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/{day}_screen-{base}.txt\n"
+            f"status only: add --status. NOT STARTED: no run was paid for.\n"
+            f"series: --sheet {sheet} --model {model} --runs {runs}" + (f" --since {since}" if since else "") + f" {args}\n"
+            f"verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.\n")
+
+
 # ---- command line -----------------------------------------------------------------------------------------------
 
 
@@ -280,7 +412,7 @@ def vx_flag(argv: list[str], name: str, default):
 def vx_main(argv: list[str]) -> int:
     import soupGHM
     import armsGHM
-    if not argv or argv[0] not in (*KINDS, "read", "price", "plan"):
+    if not argv or argv[0] not in (*KINDS, "read", "price", "plan", "screen"):
         print(__doc__)
         return 2
     verb, rest = argv[0], argv[1:]
@@ -294,6 +426,29 @@ def vx_main(argv: list[str]) -> int:
         return 2
     if verb == "read":
         print("\n".join(vx_read(armsGHM.load(), presets, base, vx_flag(rest, "--kind", ""), vx_flag(rest, "--sheet", ""))))
+        return 0
+    if verb == "screen":
+        fold = "--fold" in rest
+        keep = tuple(rest[i + 1] for i, a in enumerate(rest[:-1]) if a == "--keep")
+        owned = {str(p).split()[0] for p in presets[base].get("pieces") or []}
+        if any(k not in owned for k in keep):
+            print(f"--keep names no piece of {base}: {' '.join(k for k in keep if k not in owned)}", file=sys.stderr)
+            return 2
+        if "--read" in rest:
+            print("\n".join(vx_screen_read(armsGHM.load(), base, presets[base], fold, vx_flag(rest, "--sheet", ""), keep)))
+            return 0
+        text = vx_screen_text(base, presets[base], fold, vx_flag(rest, "--sheet", "X.toml"), vx_flag(rest, "--model", "haiku"),
+                              vx_flag(rest, "--runs", 1), vx_flag(rest, "--since", ""), keep)
+        if "--write" not in rest:
+            print(text + "(dry run: add --write to save it to tournaments/open/)")
+            return 0
+        path = OPEN / f"{date.today().isoformat()}_screen-{base}.txt"
+        OPEN.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            print(f"exists, kept: {path}")
+            return 1
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path}")
         return 0
     if verb == "plan":
         text = vx_plan(base, presets, vx_flag(rest, "--sheet", "X.toml"), vx_flag(rest, "--model", "haiku"),
@@ -376,6 +531,46 @@ def selftest() -> int:
     one = tournament_series(plan)
     assert len(one) == 1 and one[0].sheet == "dir/x.toml", one
     assert "--arm bare" in plan and "--arm p-knockout3" in plan and "--arm p~c.z" in plan, plan
+    # screen: every design is balanced and orthogonal (each column half +; any two columns agree in exactly half)
+    for k in (2, 3, 7, 11, 15, 19, 23):
+        for fold in (False, True):
+            m = vx_pb_matrix(k, fold)
+            cols = list(zip(*m))
+            assert all(sum(c) == 0 for c in cols), (k, fold)
+            assert all(sum(a * b for a, b in zip(cols[i], cols[j])) == 0 for i in range(len(cols)) for j in range(i)), (k, fold)
+    assert len(vx_pb_matrix(7)) == 8 and len(vx_pb_matrix(8)) == 12 and len(vx_pb_matrix(7, fold=True)) == 16
+    # resolution IV after folding: every main-effect column is orthogonal to every two-column product
+    fm = list(zip(*vx_pb_matrix(7, fold=True)))
+    assert all(sum(a * b * c for a, b, c in zip(fm[i], fm[j], fm[h])) == 0 for i in range(7) for j in range(7) for h in range(7)
+               if len({i, j, h}) == 3), "fold must free main effects from two-piece interactions"
+    seven = {"pieces": [f"k{i}" for i in range(7)], "workflow": []}
+    ps, sarms, design = vx_screen_plan("s", seven)
+    assert sarms[-1] == "s~k0~k1~k2~k3~k4~k5~k6" and len(set(sarms)) == 8, sarms
+    assert sum(1 for a in sarms if a.count("~") == 3) == 7, sarms       # each PB-8 row but the last has 4 ON, 3 OFF
+    # planted rows: k1 doubles the cost when ON, k4 turns RIGHT into WRONG half the time; the rest do nothing
+    import math as _m
+    planted, rng = [], random.Random(3)
+    for arm, row in zip(sarms, design):
+        for q in range(4):
+            cost = 0.10 * (2.0 if row[1] > 0 else 1.0) * _m.exp(rng.gauss(0, 0.05))
+            ok = not (row[4] > 0 and q % 2)
+            planted.append({"arm": arm, "sheet": "s.toml 1", "model": "haiku", "q": f"q{q}", "verdict": "RIGHT" if ok else "WRONG",
+                            "cost_list_usd": cost, "t": f"2026-12-14T00:0{q}:00"})
+    sr = vx_screen_read(planted, "s", seven)
+    k1 = next(x for x in sr if x.strip().startswith("k1 "))
+    k4 = next(x for x in sr if x.strip().startswith("k4 "))
+    k2 = next(x for x in sr if x.strip().startswith("k2 "))
+    assert "COSTS" in k1 and 0.9 < float(k1.split()[1].strip("+%")) / 100 < 1.1, sr   # about +100%
+    assert "HURTS RIGHT" in k4 and "-50p" in k4, sr
+    assert "inside the noise" in k2, sr
+    assert "8 of 8 arms have rows" in sr[0], sr
+    gap = vx_screen_read([r for r in planted if r["arm"] != sarms[0]], "s", seven)
+    assert "MISSING arms: 1" in "\n".join(gap) and "unbalanced: no call" in "\n".join(gap), gap
+    st = vx_screen_text("s", seven, False, "dir/x.toml", "haiku", 1, "")
+    got = tournament_series(st)
+    kept = vx_screen_text("s", seven, False, "dir/x.toml", "haiku", 1, "", keep=("k0",))
+    assert "6 pieces in 8 arms" in kept and "~k0" not in kept.split("series:")[1] and "--keep k0" in kept, kept
+    assert len(got) == 1 and "knockouts and pairs would take 28" in st and "--arm s~k0~k1~k2~k3~k4~k5~k6" in st, st
     print("variantsGHM selftest OK")
     return 0
 
