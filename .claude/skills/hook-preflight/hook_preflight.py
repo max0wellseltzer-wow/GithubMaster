@@ -226,7 +226,7 @@ def report(findings) -> int:
     return 1 if fails else 0
 
 
-def _selftest() -> bool:
+def selftest() -> bool:
     ok: dict[str, bool] = {}
     root = Path(tempfile.mkdtemp(prefix="hook_preflight_selftest_"))
     try:
@@ -279,6 +279,9 @@ def _selftest() -> bool:
             and any(a == "PASS" and "fixture ok: exit 0" in b for a, b in f))
         f2 = preflight(s, cases=cases, run=False)
         ok["--no-run runs nothing"] = not any(a == "PASS" for a, _ in f2)
+        found, argv = check_command('F="$CLAUDE_PROJECT_DIR/x.py"; [ -f "$F" ] && python "$F" || true', root, None)
+        ok["shell compound is run through sh, not FAIL"] = (not any(lv == "FAIL" for lv, _ in found)
+                                                            and bool(argv) and argv[1:2] == ["-c"])
         cfg_ok = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": good}]}]}}
         s.write_text(json.dumps(cfg_ok), encoding="utf-8")
         import contextlib
@@ -299,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
         if reconf is not None:
             reconf(errors="backslashreplace")
     if argv[:1] == ["--selftest"]:
-        return 0 if _selftest() else 1
+        return 0 if selftest() else 1
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("settings")
     ap.add_argument("--project", help="value for $CLAUDE_PROJECT_DIR (default: the folder holding .claude/)")
