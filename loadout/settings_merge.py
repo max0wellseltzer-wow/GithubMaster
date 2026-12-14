@@ -57,7 +57,8 @@ from pathlib import Path
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
-PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
+PYTHON_FLAGS = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
+WARM_HOOK = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" '    # loadout/hookd: the hook runs in a warm server
 SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
@@ -194,6 +195,9 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
                 continue                                      # it already runs where it lives: no copy beside it
+            if same and all(old.get("command", "") == WARM_HOOK + new.get("command", "") for old, new in
+                            zip(have[same[0]].get("hooks", []), group.get("hooks", []))):
+                continue                                      # it already runs warm (hookd): kept as wired
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
                     if "timeout" in old:
@@ -753,6 +757,10 @@ def selftest() -> int:
         merge(repo, {"PreToolUse": [old, b]})
         if merge(repo, {"PreToolUse": [new]})["hooks"]["PreToolUse"] != [new, b]:
             problems.append("a hook given new python flags was doubled or moved")
+        warm = {"matcher": "Bash", "hooks": [{"type": "command", "command": WARM_HOOK + new["hooks"][0]["command"]}]}
+        merge(repo, {"PreToolUse": [warm, b]})
+        if merge(repo, {"PreToolUse": [json.loads(json.dumps(new))]})["hooks"]["PreToolUse"] != [warm, b]:
+            problems.append("a hook wired warm (hookd) was doubled, moved or unwired by its plain form")
         check(repo, ["python t.py"], "kit")
         check(repo, ["python t.py", "python u.py"], "kit")
         listed = [line for line in (repo / CHECKS).read_text(encoding="utf-8").splitlines() if line[:1] not in "#"]
