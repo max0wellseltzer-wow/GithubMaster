@@ -89,7 +89,7 @@ CASES = {
             ["\u0663b", "Error \u0661\u0662.\u0663 at d\u00e9j\u00e0/f\u00e9.py", "fail '\u00e9' 0x1f \u00e9abcdef1"])],
                                                            NO_PROJECT),
     # str.lower() of an error line: Python turns \u0130 into i and a combining dot; the port left it.
-    "error_atlas (fuzz: \u0130)": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, lambda t: [
+    "error_atlas (fuzz: capital I with dot above)": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, lambda t: [
         tool("PostToolUseFailure", error=e, sid=f"n{i}") for i, e in enumerate(
             ["\u0130", "\u00c9CHEC \u0130stanbul", "Error: \u0130\u0307 x"])], NO_PROJECT),
     # A cwd Python's Path() refuses (a number, a list, True: TypeError) or cannot resolve (a NUL, a lone surrogate on
@@ -114,8 +114,8 @@ CASES = {
             ["\u0663", "0", "12 3.4", "__ 7", "-- \u00b2", "\u00e9 1"])], NO_PROJECT),
     # GHM_BREAKER_AFTER as Python reads it: str.isdigit() and int(), so an Arabic-Indic 2 is 2, and a superscript 2
     # (a digit to isdigit, not to int) makes the hook fail and say nothing. The port knew only ASCII digits.
-    "breaker_trip (fuzz: GHM_BREAKER_AFTER=\u0662)": (BREAKER, [], plain, lambda t: [fail(), fail(), bash("pytest -q")],
+    "breaker_trip (fuzz: GHM_BREAKER_AFTER an Arabic-Indic digit)": (BREAKER, [], plain, lambda t: [fail(), fail(), bash("pytest -q")],
                                                     {"GHM_BREAKER_AFTER": "\u0662"}),
-    "breaker_trip (fuzz: GHM_BREAKER_AFTER=\u00b2)": (BREAKER, [], plain, lambda t: [fail(), fail(), bash("pytest -q")],
+    "breaker_trip (fuzz: GHM_BREAKER_AFTER a superscript two)": (BREAKER, [], plain, lambda t: [fail(), fail(), bash("pytest -q")],
                                                     {"GHM_BREAKER_AFTER": "\u00b2"}),
 }

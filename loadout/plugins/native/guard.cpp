@@ -455,6 +455,7 @@ GHM_HOOK(loop_cycle) {
     if (!files.is_obj()) files = Json::object();
     bool ok = false;
 #ifdef _WIN32
+    if (kit::unencodable(file.string())) throw 0;                 // a NUL: read_text() raises ValueError, nothing kept
     const fs::path& on_disk = file;
 #else
     fs::path on_disk = kit::fs_bytes(file.string());              // a path Python cannot encode raises: nothing kept
