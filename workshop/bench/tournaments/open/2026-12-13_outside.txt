@@ -1,0 +1,10 @@
+# 2026-12-13 outside: claude-mem and token-optimizer (outside systems) against spark-long on long-cloud
+why: Max's Q7 yes (session hdtESZis): "run it as soon as we are done with everything". PROOF.md listed them as never
+measured as arms (vendor claims only); their only rows are single 2026-11-24 runs on an older long-cloud sheet.
+arms: t20-plug-claude-mem (archive/t20: t20-pc plus claude-mem@thedotmack), t20-tokenopt (archive/t20), spark-long.
+mem0 is not an arm: it needs its hosted service and an API key, which only Max can give.
+score: questions right (usage.txt checks), then cost. spark-long's runs since 07:00 count here too (same sheet, since).
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-13_outside.txt -- --plan-stop 0.85
+status only: add --status. Runs resume from exams.txt; a worker restart costs only the run in flight.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 3 --since 2026-12-13T07:00 --arm t20-plug-claude-mem --arm t20-tokenopt --arm spark-long
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

@@ -10,20 +10,20 @@ restarted 2026-12-13T07:00: every earlier preset-arm row lost repo.selftests to 
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-13T11:26Z
+status at 2026-12-14T05:44Z
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-13T07:00):
-  spark-long: 4/5 runs; checks 10/10, 10/10, 10/10, 10/10; cost $0.88, $0.92, $0.83, $1.22
-  frugal: 3/5 runs; checks 10/10, 10/10, 10/10; cost $0.77, $0.92, $0.88
-  NO VERDICT YET: under 5 counted runs for spark-long, frugal (rule 2)
+  spark-long: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.88, $0.92, $0.83, $1.22, $0.85
+  frugal: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.77, $0.92, $0.88, $0.83, $0.85
+  VERDICT: tie at the top: spark-long, frugal (the sheet cannot rank them)
 hard-cloud-exam.toml (haiku, 3 runs an arm, since 2026-12-13T07:00):
-  bare: 0/3 runs; checks -; cost -
-  spark-sublime: 0/3 runs; checks -; cost -
-  frugal: 0/3 runs; checks -; cost -
-  spark-genome: 0/3 runs; checks -; cost -
-  spark-noether: 0/3 runs; checks -; cost -
-  spark-boss: 0/3 runs; checks -; cost -
-  spark-darkframe: 0/3 runs; checks -; cost -
-  spark-telephoto: 0/3 runs; checks -; cost -
+  bare: 2/3 runs; checks 11/15, 13/15; cost $0.15, $0.15
+  spark-sublime: 2/3 runs; checks 13/15, 14/15; cost $0.15, $0.16
+  frugal: 1/3 runs; checks 14/15; cost $0.13
+  spark-genome: 1/3 runs; checks 13/15; cost $0.11
+  spark-noether: 1/3 runs; checks 15/15; cost $0.17
+  spark-boss: 1/3 runs; checks 14/15; cost $0.17
+  spark-darkframe: 1/3 runs; checks 13/15; cost $0.14
+  spark-telephoto: 1/3 runs; checks 13/15; cost $0.17
   NO VERDICT YET: under 3 counted runs for bare, spark-sublime, frugal, spark-genome, spark-noether, spark-boss, spark-darkframe, spark-telephoto (rule 2)
 OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
 <!-- /status -->
