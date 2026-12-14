@@ -68,6 +68,8 @@ A session that wants one of these extends the file named, in place. A second one
 | ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
 | gate, commit named files, merge base, push, draft PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
 | pass a fact (SHA, number, path) to later sessions | `memory.py add facts` (memory.base, `memory/facts/`); one PC only: brain `fractal-memory/bus.py` |
+| which memory notes helped or hurt the sessions that saw them | `memory.py list` (+helpful -harmful of uses, ACE's counters from transcripts), `memory.py prune` (a report, never deletes) |
+| a start map for a prompt in a token budget (Aider's repo map) | `fractal.py rank "<prompt>" --budget TOKENS` (personalized PageRank over graphify's def-ref edges); `fractal.py exam ... --by rank` |
 | a session's start size, by repo | `loadout/kits/limit/cache/cache.probe/cache_probe.py --by-folder ~/.claude/projects` |
 | a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
 
@@ -103,7 +105,7 @@ every session start (`--start`), where a finding is told once a day.
 | somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
 | pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
 | optometrist | eyesight: what Read and Grep see badly | on demand |
-| physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says | on demand |
+| physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says; `--prefix <repo>` (or `--prefix --preset NAME`) starts it three times and names each SessionStart hook whose bytes change between starts (a prompt-cache miss) | on demand |
 | allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
 | audiologist | hearing: which start and prompt hook messages sessions acted on; a voice nobody heeds still costs its bytes | on demand |
@@ -115,10 +117,14 @@ every session start (`--start`), where a finding is told once a day.
 The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on. The
 confession hook (`loadout/checks/claims/claims.confess`, not installed here) asks a session once at its end which rule
 it broke; `claims_confess.py --read <repo>` groups the answers. `memory.py search WORDS` logs a search that finds
-nothing, and `memory.py misses` groups those into gaps.
+nothing, and `memory.py misses` groups those into gaps. `audiologistGHM.py <repo> --aid` writes, for each deaf, faint or
+still-unheard voice, a draft one-line rewrite (its first ask first) and the bytes it would save a session, to
+a `<repo>.hearing-aid.md` in `workshop/vaults/repos/`; it never edits a hook.
 
 The nurse measures and never finds: `python loadout/nurseGHM.py <repo> [--record | --history]` prints one line of
 vital signs (commits in 24 h, start load, hearing, digestion, error share) and what moved since the last kept line.
+`--chart [OUT.html]` draws them over time as sparklines in one self-contained page (workshop/maps/pictures/ecg.html
+here), with the bench's dead share, vaccine held share and historyGHM's learning curves when the repo has a bench.
 
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
@@ -129,6 +135,7 @@ prints nothing (an audit on 2026-12-13 took all 13 start hooks for silent this w
 physiotherapist run them the way Claude Code does:
 
     python loadout/physiotherapistGHM.py --show SessionStart <repo>   # each hook's bytes, exit and output, and the total
+    python loadout/physiotherapistGHM.py --prefix <repo>             # the same three starts in a row: which hook's bytes vary
     CLAUDE_PROJECT_DIR="$PWD" bash -c '<the hook command>' < event.json
 
 ## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
