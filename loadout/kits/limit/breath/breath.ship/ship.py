@@ -86,12 +86,19 @@ def settings(top: Path) -> dict:
     return got if isinstance(got, dict) else {}
 
 
+def slug_of(url: str):
+    """(owner, repo) from a remote URL, or None. A Windows path remote (C:\\...\\me\\proj.git) is read with / for \\:
+    GitHub URLs never hold a backslash, and on Windows a local origin does (CI 2026-12-14)."""
+    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url.replace("\\", "/"))
+    return (found.group(1), found.group(2)) if found else None
+
+
 def slug(top: Path) -> tuple[str, str]:
     url = git(top, "remote", "get-url", "origin").stdout.strip()
-    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url)
+    found = slug_of(url)
     if not found:
         raise Stop(f"origin's URL names no GitHub owner/repo: {url!r}")
-    return found.group(1), found.group(2)
+    return found
 
 
 def api(path: str, *fields: str, method: str = "GET"):
@@ -348,6 +355,10 @@ def selftest() -> int:
     import tempfile
     global gh, ask, sleep
     bad: list = []
+    bad += [f"slug_of misread {u!r}" for u, want in (("git@github.com:me/proj.git", ("me", "proj")),
+                                                       ("https://github.com/me/proj", ("me", "proj")),
+                                                       ("C:\\T\\o\\me\\proj.git", ("me", "proj")), ("proj", None))
+            if slug_of(u) != want]
     sleep = lambda s: None                                              # noqa: E731
     keep = os.getcwd()
     with tempfile.TemporaryDirectory() as t:
