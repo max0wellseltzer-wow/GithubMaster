@@ -3,6 +3,8 @@ the bench's own rows. Reads only. No session, no tokens.
 
     python -B workshop/bench/itemsGHM.py                 every question with enough runs, worst first
     python -B workshop/bench/itemsGHM.py wide-exam       only exams whose file name holds this
+    python -B workshop/bench/itemsGHM.py --dead [WORDS]  only the dead questions, `dead <exam>:<q>`, one a line (for
+                                                         seriesGHM and nextGHM, which warn before buying runs of them)
     python -B workshop/bench/itemsGHM.py --arms [WORDS]  each exam's arms by ability (a Rasch fit), strongest first
     python -B workshop/bench/itemsGHM.py --selftest
 
@@ -17,6 +19,7 @@ For each item with MIN_RUNS or more runs from MIN_RESPONDENTS or more respondent
   rest    the correlation, over its runs, of RIGHT with the respondent's shrunk RIGHT rate on the exam's OTHER
           items (classical corrected item-total discrimination; `-` when the exam has one item, or no respondent ran
           another): does passing it go with being a stronger arm?
+  cost p  p of a Kruskal-Wallis test that every respondent's runs of it cost alike (small: it parts arms on cost)
   b       its Rasch difficulty (higher is harder), fitted with every respondent's ability on the exam
 
 Verdicts (each line reads `<verdict>  <exam>:<q>  <figures>  needle: <what to do>`):
@@ -27,6 +30,8 @@ Verdicts (each line reads `<verdict>  <exam>:<q>  <figures>  needle: <what to do
             from proofs that compare arms
   sharp     spread p < ALPHA and rest, where there is one, >= REST: it parts arms. keep
   thin      none of these yet: more runs decide
+A ceiling, floor or blind question whose cost p is under ALPHA still parts arms on COST, so it is kept for cost
+proofs (needle says so). It is DEAD only when it parts arms on neither RIGHT nor cost: a run of it buys no proof.
 The figures are fitted and judged on the same rows; with few runs a verdict is a lead, not a ruling.
 `--arms` gives each exam's respondents by Rasch ability, which, unlike a plain RIGHT share, allows for which
 questions each arm happened to be asked. It always exits 0: a reading, not a gate.
@@ -60,6 +65,37 @@ def item_rows(rows: list[dict]) -> list[tuple[str, str, str, int]]:
         exam = str(row["sheet"]).split()[0].removesuffix(".toml")
         out.append((exam, str(row["q"]), f"{row.get('model')}/{row['arm']}", int(row["verdict"] == "RIGHT")))
     return out
+
+
+def item_costs(rows: list[dict]) -> dict:
+    """{(exam, item): {respondent: [cost of each whole session graded RIGHT or WRONG]}} (armsGHM.cost: lead and helpers)."""
+    out: dict = defaultdict(lambda: defaultdict(list))
+    for row in armsGHM.whole_sessions(rows):
+        if row.get("verdict") not in ("RIGHT", "WRONG") or not row.get("q"):
+            continue
+        exam = str(row["sheet"]).split()[0].removesuffix(".toml")
+        out[(exam, str(row["q"]))][f"{row.get('model')}/{row['arm']}"].append(armsGHM.cost(row))
+    return out
+
+
+def cost_spread_p(cells: dict[str, list[float]]) -> float:
+    """p that every respondent's runs of this item cost alike (Kruskal-Wallis H on ranks, ties averaged, against
+    chi-square with respondents - 1 degrees). Ranks, so one runaway session does not decide it."""
+    groups = [v for v in cells.values() if v]
+    values = sorted(x for v in groups for x in v)
+    n = len(values)
+    if len(groups) < 2 or n < 3 or values[0] == values[-1]:
+        return 1.0
+    rank: dict[float, float] = {}
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and values[j + 1] == values[i]:
+            j += 1
+        rank[values[i]] = (i + j) / 2 + 1
+        i = j + 1
+    h = 12 / (n * (n + 1)) * sum(sum(rank[x] for x in v) ** 2 / len(v) for v in groups) - 3 * (n + 1)
+    return chi2_sf(h, len(groups) - 1)
 
 
 def sigmoid(x: float) -> float:
@@ -147,10 +183,13 @@ def item_verdict(rate: float, p: float, rest: float | None) -> str:
 NEEDLE = {"ceiling": "harden it or retire it", "floor": "read its grader before buying another run",
           "backward": "read its grader", "blind": "retire it from proofs that compare arms", "sharp": "keep",
           "thin": "more runs decide"}
+COST_NEEDLE = "it parts arms on cost only: keep it for cost proofs, harden it for quality proofs"
+DEAD = ("ceiling", "floor", "blind")
 
 
-def items_report(rows: list[tuple[str, str, str, int]], words: str = "") -> list[dict]:
-    """One record per judged item: exam, item, runs, respondents, rate, p, rest, b, verdict."""
+def items_report(rows: list[tuple[str, str, str, int]], words: str = "", costs: dict | None = None) -> list[dict]:
+    """One record per judged item: exam, item, runs, respondents, rate, p, rest, b, cost_p, verdict. `dead`: it
+    parts arms neither on RIGHT nor (where costs are given) on cost, so a run of it buys no proof of either."""
     by_exam = defaultdict(list)
     for exam, item, who, y in rows:
         if words in exam:
@@ -167,8 +206,11 @@ def items_report(rows: list[tuple[str, str, str, int]], words: str = "") -> list
                 continue
             rate = sum(sum(v) for v in table.values()) / runs
             p, rest = spread_p(table), rest_corr(item, data)
+            cost_p = cost_spread_p((costs or {}).get((exam, item), {})) if costs is not None else None
+            verdict = item_verdict(rate, p, rest)
             out.append({"exam": exam, "item": item, "runs": runs, "who": len(table), "rate": rate, "p": p,
-                        "rest": rest, "b": diff[item], "verdict": item_verdict(rate, p, rest)})
+                        "rest": rest, "b": diff[item], "cost_p": cost_p, "verdict": verdict,
+                        "dead": verdict in DEAD and (cost_p is None or cost_p >= ALPHA)})
     out.sort(key=lambda r: (ORDER.index(r["verdict"]), r["exam"], r["item"]))
     return out
 
@@ -177,15 +219,19 @@ def report_lines(found: list[dict]) -> list[str]:
     lines = []
     for r in found:
         rest = "-" if r["rest"] is None else f"{r['rest']:+.2f}"
+        cost = "" if r.get("cost_p") is None else f", cost p {r['cost_p']:.3f}"
+        needle = COST_NEEDLE if r["verdict"] in DEAD and not r.get("dead", True) else NEEDLE[r["verdict"]]
         lines.append(f"{r['verdict']:<9} {r['exam']}:{r['item']}  rate {r['rate']:.0%} of {r['runs']} runs, "
-                     f"{r['who']} arms, spread p {r['p']:.3f}, rest {rest}, b {r['b']:+.1f}  needle: {NEEDLE[r['verdict']]}")
+                     f"{r['who']} arms, spread p {r['p']:.3f}, rest {rest}, b {r['b']:+.1f}{cost}  needle: {needle}")
     counts = defaultdict(int)
     for r in found:
         counts[r["verdict"]] += 1
     runs = sum(r["runs"] for r in found)
-    dead = sum(r["runs"] for r in found if r["verdict"] in ("ceiling", "floor", "blind"))
+    quality = sum(r["runs"] for r in found if r["verdict"] in DEAD)
+    dead = sum(r["runs"] for r in found if r.get("dead", r["verdict"] in DEAD))
     lines.append(f"ITEMS {len(found)} judged: " + ", ".join(f"{counts[v]} {v}" for v in ORDER if counts[v])
-                 + (f"; {dead} of {runs} runs ({dead / runs:.0%}) went to questions that part no arms" if runs else ""))
+                 + (f"; {quality} of {runs} runs ({quality / runs:.0%}) went to questions that part no arms on RIGHT, "
+                    f"{dead} ({dead / runs:.0%}) on neither RIGHT nor cost" if runs else ""))
     return lines
 
 
@@ -235,9 +281,17 @@ def selftest() -> int:
     cases.append(("the chi-square tail is near its table", abs(chi2_sf(5.991, 2) - 0.05) < 0.01
                   and abs(chi2_sf(3.841, 1) - 0.05) < 0.02))
     cases.append(("one item alone has no rest", rest_corr("x", [("x", "a", 1), ("x", "b", 0), ("x", "c", 1)]) is None))
+    costs = {("e", "easy"): {strong: [0.1] * 10, mid: [0.1] * 10, weak: [0.1] * 10},
+             ("e", "coin"): {strong: [0.1] * 10, mid: [0.5] * 10, weak: [0.9] * 10}}
+    priced = {r["item"]: r for r in items_report(rows, costs=costs)}
+    cases.append(("a ceiling question costing alike is dead", priced["easy"]["dead"] and priced["easy"]["cost_p"] == 1.0))
+    cases.append(("a blind question that parts arms on cost is not dead", not priced["coin"]["dead"]
+                  and priced["coin"]["cost_p"] < ALPHA))
+    cases.append(("its needle says keep it for cost", COST_NEEDLE in "\n".join(report_lines(list(priced.values())))))
+    cases.append(("Kruskal-Wallis sees no spread in one value", cost_spread_p({"a": [1, 1], "b": [1, 1]}) == 1.0))
     lines = report_lines(items_report(rows))
     cases.append(("the last line counts runs spent on nothing", lines[-1].startswith("ITEMS 6 judged")
-                  and "part no arms" in lines[-1] and lines[0].startswith("backward")))
+                  and "part no arms on RIGHT" in lines[-1] and lines[0].startswith("backward")))
     cases.append(("--arms ranks strongest first", arms_lines(rows)[0].startswith(f"e: {strong}")))
     real = [{"arm": "a", "model": "m", "sheet": "x.toml 1", "q": "q", "verdict": "RIGHT", "cost_list_usd": 0.1},
             {"arm": "a", "model": "m", "sheet": "x.toml 1", "q": "q", "verdict": "ERROR", "cost_list_usd": 0.1}]
@@ -255,6 +309,12 @@ if __name__ == "__main__":
     if "--selftest" in argv:
         sys.exit(selftest())
     words = " ".join(a for a in argv if not a.startswith("--"))
-    data = item_rows(armsGHM.load())
-    print("\n".join(arms_lines(data, words) if "--arms" in argv else report_lines(items_report(data, words))))
+    data = item_rows(armsGHM.load()) if "--arms" in argv else []
+    if "--arms" in argv:
+        print("\n".join(arms_lines(data, words)))
+    else:
+        rows = armsGHM.load()
+        found = items_report(item_rows(rows), words, item_costs(rows))
+        print("\n".join([f"dead {r['exam']}:{r['item']}" for r in found if r["dead"]] if "--dead" in argv
+                        else report_lines(found)))
     sys.exit(0)
