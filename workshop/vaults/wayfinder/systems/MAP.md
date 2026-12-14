@@ -37,3 +37,4 @@ Waves (each a fresh session; start one with `python -B workshop/build/makeGHM.py
 - [05-claim-check](05-claim-check.md): built as claims.numbers (no model), calibrated 2 of 32 sent back
 - [10-start-meter](10-start-meter.md): cache_probe --by-folder: start size per repo from transcripts
 - [11-fact-board](11-fact-board.md): exists: memory.py add facts (+ bus.py on one PC); nothing built
+- [03-card-writer](03-card-writer.md): built card.py (cache.handoff): facts by code, one haiku call for title/status/Done/Left/Ideas/Lessons; 10-card diff check needs transcripts not in the cloud (wave 5)
