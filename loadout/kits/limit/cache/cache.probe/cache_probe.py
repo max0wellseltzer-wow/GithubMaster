@@ -1,6 +1,10 @@
 """How much of a session's start was read from a cache an earlier session wrote? Request 1 of each transcript.
 
     python cache_probe.py <transcript or folder> ...    one line a session, oldest first, then the share over all
+    python cache_probe.py --by-folder <folder> ...      start size by project: sessions, median / min / max tokens of
+                                                        request 1, share read from cache. Helpers (subagents/) left out.
+                                                        On ~/.claude/projects it is every repo's start, measured by code
+                                                        (12 session cards measured it by hand, one "ok" turn each)
     python cache_probe.py --drift <request_a.json> <request_b.json>   two API request bodies (from a logging proxy):
                                                         where their cached prefix first differs and how much follows
     python cache_probe.py --rows <usage.txt>            the bench's rows that name a transcript still on disk: request
@@ -69,6 +73,30 @@ def probe(paths: list[Path]) -> list[str]:
     return lines
 
 
+def project(path: Path) -> str:
+    """The project a transcript belongs to: the folder under ~/.claude/projects (its name), else its own folder."""
+    for folder in Path(path).parents:
+        if folder.parent.name == "projects":
+            return folder.name
+    return Path(path).parent.name
+
+
+def by_folder(paths: list[Path]) -> list[str]:
+    """Start size per project: request 1 of each session (helpers left out), as sent: read, written and fresh."""
+    groups: dict = {}
+    for path in dict.fromkeys(Path(p).resolve() for p in paths):
+        if "subagents" in path.parts or not (got := opening(path)):
+            continue
+        groups.setdefault(project(path), []).append(got[1])
+    lines = []
+    for name, turns in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        sizes = sorted(bill.held(t) for t in turns)
+        read = sum(t["read"] for t in turns) / max(1, sum(sizes))
+        lines.append(f"{name}: {len(sizes)} sessions, start median {sizes[len(sizes) // 2]:,} tokens "
+                     f"(min {sizes[0]:,}, max {sizes[-1]:,}), {read:.1%} read from cache")
+    return lines or ["no session transcripts found"]
+
+
 def rows(usage: Path) -> tuple[list[str], int]:
     """Request 1 of every row whose transcript is on disk, by arm; and each row's counts against its transcript's.
     A blank, damaged or non-object line is no row."""
@@ -132,6 +160,12 @@ if __name__ == "__main__":
         if len(sys.argv) != 4:
             sys.exit(__doc__)
         print("\n".join(drift(*(json.loads(Path(x).read_text(encoding="utf-8")) for x in sys.argv[2:4]))))
+        sys.exit(0)
+    if sys.argv[1:2] == ["--by-folder"]:
+        found = [Path(arg) for arg in sys.argv[2:]]
+        if not found or any(not arg.exists() for arg in found):
+            sys.exit(__doc__ if not found else "REFUSED: not found: " + ", ".join(str(a) for a in found if not a.exists()))
+        print("\n".join(by_folder([p for arg in found for p in (sorted(arg.rglob("*.jsonl")) if arg.is_dir() else [arg])])))
         sys.exit(0)
     rowed = sys.argv[1:2] == ["--rows"]
     given = [Path(arg) for arg in sys.argv[1 + rowed:]]

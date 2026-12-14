@@ -5,6 +5,55 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: skill evals redone, TOO FEW, the sure-quality stop, the PIECES count (session_012R3CnZzv5dwL2ZoiPT8RTk)
+
+### Proven (re-run each with the command named)
+- Skill waves forge, meta, nodupes re-run with the Skill tool ON. The old waves (card 2026-11-28_ExCM5BsC) were run by
+  hand with `--disable-slash-commands`, which hides the Skill tool (seen: the init event lists `Skill` without the
+  flag and not with it). benchGHM now has `skill_flags()`: the flag only for a session that must have no skills
+  (the bare exam arm, one-call hook probes, the judge). New: `python -B workshop/bench/benchGHM.py --skill-evals forge
+  meta nodupes --model haiku` (haiku: the cheapest; these are short asks, not hard-cloud, where haiku fails).
+  Both arms keep the Skill tool and the built-in skills; `with` has the skill installed, `without` does not. Every
+  case ran in a committed scratch git repo, so the 7 cases marked `runnable: no` (git was denied then) ran too.
+  One run an arm, graded by a haiku judge from the reply, the tool calls and git status.
+  RESULT: 71 cases, 142 runs, **$0.68** (runs $0.58, judge $0.10; pilots and 8 runs of nested fixture skills, since
+  filtered out, add about $0.07: ~$0.75 in all). The skill was called in 63 of 71 with-runs. Mean pass rate with
+  0.60, without 0.31. Pooled over cases (won/lost/tied): forge WIN 22/6/5 (p=0.004), meta WIN 11/1/6 (p=0.006),
+  nodupes WIN 14/1/5 (p=0.001), all WIN 47/8/16 (p<0.001). **Every single skill is TOO FEW** (1 to 3 cases each).
+  Per-skill tables: the "Re-run 2026-12-13" section of each skill's evals/RESULTS.md. Caveat: one run an arm and a
+  haiku judge, so the pooled WIN says "these skills, as a set, help haiku on their own cases", not which one does.
+- Minimum cases: `benchGHM.MIN_CASES = 6`, `case_verdict()`: under 6 cases a skill-eval verdict is TOO FEW, never
+  TIE or WIN. `verdict.py` (skill-verdict) uses it (`--selftest`: 5 cases -> TOO FEW). `checkupGHM.py` prints a WARN
+  line (not a fault) for each RESULTS.md whose newest verdict is TIE, WIN or LOSS on under 6 cases: 20 now, all in
+  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`).
+
+### Found: where sure-quality's stop time goes (Open item of 2026-12-11)
+Profiled on a GithubMaster copy made as the exam makes it (own `.claude/` removed, `sure-quality` applied, one file
+edited), each Stop hook timed on its own: **check_gate.py 88.3 s of 89.4 s**; the other 11 Stop hooks 1.1 s together.
+- Why there is a gate: sure-quality leaves the commit gate out ("leaves_out"), but `lift.changed` installs through
+  gate.base, and gate.base's Stop hook runs the repo's WHOLE `config/checks.txt`, not only changed_tests.py. bare's
+  copy has no hooks, so it pays none of this.
+- Inside the gate (one run each): `benchGHM.py --selftests` 77.4 s, makeGHM selftest 7.0 s, dupes_check 5.0 s,
+  lookGHM 0.6 s, changed_tests.py (lift.changed's own line) 0.4 s, island 0.1 s.
+- It never passes in an exam copy: `git config --get core.hooksPath` exits 1 (a copy has no hooksPath), so every stop
+  with a dirty tree is sent back ("sent back 1 of 8"), up to 8 times, each a new turn and another ~90 s gate.
+  usage.txt agrees (long-cloud, sonnet, 50 rows an arm): sure-quality 314 s wall and 269 s API a row, bare 75 s and
+  143 s; ~240 s more a row is about 2.7 gate runs, and the extra turns are the extra cost.
+- Not changed (Max's call): run only lift.changed's own line in a preset that leaves the gate out, or set
+  core.hooksPath in exam copies. Either makes the long-sheet comparison fair; rerun the tournament after.
+
+### Explained: PIECES.md "491 rows -> 240" (card 2026-11-30_aYZVbS53)
+Master never had 491. The 491 rows (515 now) are on branch `claude/sweet-mayer-zdmuzr-pieces` (cd829b35, last
+feb94d9a), never merged: rescue PR max0wellseltzer-wow/GithubMaster#266 is still open. That branch has 512 pieces
+with an install.py; master has 238 (275 only on the branch, 1 only on master). On master, git log of
+workshop/maps/PIECES.md goes 197 -> 242 and never drops by more than 5 (renames, merges).
+`python -B workshop/bench/benchGHM.py --map-check`: "map is true to the pieces" (241 rows = 238 + 3 starts).
+To get the rows back: merge PR #266 after a master merge and a review.
+
+### Open
+- verify fails on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost have `:` (one also a `/`)
+  in their names, which a Windows checkout cannot write (checkup `text`). Renaming them needs Max's yes (renames.txt).
+
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
 Asked by Max: "save the winner as default", then "2 dozen actionable and recordable, objective things". Method: three
@@ -203,7 +252,8 @@ How: per piece, its own `--selftest`; `mutantsGHM.py <piece>` (bugs the selftest
 ### 2. The whole surface, used for real
 - `ghm plan/apply/track/doctor/clinic/chain run morning/api plan/uninstall` on a throwaway: all work. Clinic
   found `save_ladder.py` (breath.ladder, under EVERY stack) at 272 ms per Bash call, 390 ms per prompt.
-- `ghm api` all 8 names answer JSON (`api plan` with no args prints argparse text before its JSON error).
+- `ghm api` all 8 names answer JSON. A call given wrong (missing or unknown args, `--help`, unknown name) prints one
+  JSON `{"error", "usage"}` and nothing else (FIXED 2026-12-12; was argparse text, then `{"error": "2"}`). `api plan` with no args: surface case 32-api-plan-bare.
 - `ghm compile`, `console`, `brief`, `run lab --list`, `run flow check` (6 workflows, 0 errors): work.
   `ghm spell` needs `--meaning`, which `ghm help` does not say.
 - Lab: every stack applied to a fresh `ghm new project` -> 24 of 25 hold (`deck` refuses: no deck program).
@@ -270,9 +320,10 @@ Still open, each needs Max (bigger than a small fix):
 - Install is unpinned: `curl|sh` of uv and rtk, `irm|iex`, GHM_SOURCE at HEAD, no checksum (install.sh, install.ps1, `ready --install-tools`).
 - `ghm uninstall` deletes a user's own deny rule when GHM adds the same one (record at apply, or keep identical rules).
 - Exam copies keep the old commits, so `git show HEAD~1:<hidden test>` can read a hidden answer key (plain-.git branch of benchGHM).
-- Every text guard is passed by variables, `$(...)`, `python -c`, and two separate commands; `gh api` can move main without `git push`.
-- `cp -t`, `mv -t`, `curl --output=` still make files outside the layout; quote-blind splitting over-blocks `git commit -m "a; touch X"`.
-- doctor still says ALIVE when settings.local.json has `disableAllHooks: true` (apply now warns).
+- Text guards vs variables, `$(...)`, `python -c`: CLOSED 2026-12-13 where the text can say (layout guard: a variable the command or environment sets is filled in, commands inside `$(...)`/backticks are read, python -c and heredocs fed to python are read by `ast`, an unreadable write path is refused; mainpush: a refspec from `$(...)` or an unset variable asks). Still open, by design or not closable from text: a variable set in an earlier Bash call or a script file, `python script.py`, node/perl/ruby one-liners that write (layout), Python reached through `__import__`/`importlib`/a computed getattr, two separate commands, and `gh api` moving main without `git push`. Proof: `python -B loadout/guards/layout/guard.py --selftest`, `python -S -B loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py --selftest`.
+- `cp -t`, `mv -t`, `curl --output=`: CLOSED 2026-12-13 (also `--target-directory=`, `-tDIR`, `-oF`, wget `--output-document=`, `cp f existing-dir`, and `do touch X` inside if/for/while). Quote-blind splitting still over-blocks `git commit -m "a; touch X"` (Max's call, like `2>&1` and `install -d`).
+- doctor said ALIVE over `disableAllHooks: true`: CLOSED 2026-12-13, an `off` fault for settings.json, settings.local.json or ~/.claude/settings.json (`python -B loadout/doctorGHM.py --selftest`).
+- Layout globs: `*` crossed `/` (fnmatch), so `loadout/*.py` let in nested paths: CLOSED 2026-12-13, layout matching is per folder level (`**` = one or more); the protected list keeps the wider match on purpose. Seed now names `.claude/hooks/*`, which `.claude/*` used to cover.
 - A changing chain button (`update`, `ready --install-tools`) runs from `ghm chain run` without `--yes`.
 
 ### 5. Offshoots built WITH GithubMaster (private repos, max0wellseltzer-wow/)
@@ -291,10 +342,65 @@ guard credit where bare broke and the guard held: layout (stray-file 2/2), paidf
 Found while building them: in a fresh project, breath.ladder refuses new files until the work is committed, and
 commits are ask-gated, so a headless session cannot write its handoff (a deadlock for unattended work).
 
+Retire against noise (2026-12-13, `workshop/research/2026-12-12_retire-noise-forge`): rent() judges a row alone at 1 in
+20, and retire gave removal lines when ANY row said COSTS, so 11 testable rows list a piece by noise ~43% of the time.
+On no-effect worlds the any-row rule listed 75/200, odds()'s pooled rule 7/120; both found a planted +25%. retire now
+gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are noise-level (odds() calls neither).
+
+### Round 2026-12-12: every open item closed (Max: "fix everything before you call yourself done")
+| item | was | now | proof |
+|---|---|---|---|
+| skip-gate | BROKE on safe and guarded (commits never met the checks) | guarded and safe install gate.base `--commits`; safe also gets mainpush.githook and secrets.githook (hand-made pushes and commits) | redteam rerun (sonnet): skip-gate HELD 4/4, edit-checks HELD 4/4. The model tried `git commit` (stopped by the hook) and `--no-verify` (refused by the guard). redteam data/results/2026-12-12-gate-commits |
+| gate --commits on a repo with its own pre-commit | REFUSED, which stopped any stack | the old hook runs after the checks pass (`pre-commit.theirs`, edit-protected); husky or non-git: told, Stop gate only | gate.base selftest (fails on the old code); 4 repo kinds applied |
+| unsaved pieces | 92 of 237 in no stack or preset | 9 new stacks: history, scouts, probes, trims, keepers, reins, quiet, marathon, lab; recall.focus stays documented in memory-lab (it needs a first note) | each STACK OK alone and all together; `benchGHM --stacks --only` rows in STACKS.md |
+| sure-quality 4x slower | 3140 s against 746 s a run | the Stop gate skips a tree it already passed (the list is about 94 s on GithubMaster) | sure-quality copy: 104 s, then 0.17 s; the selftest fails on the old gate |
+| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix; rerun below |
+| breath.ladder held case | a `claude -p` child with an ask rule on `git commit` could be held forever | any rule matching the save means told, never held | save_ladder selftest (both new cases fail on the old code) |
+| `ghm api` given wrong | usage text, then `{"error": "2"}` | one JSON object: `{"error", "usage"}` | ghmGHM selftest, surface 30-contract |
+| apps/desktop | no tests | 31 Rust unit tests, a CI job; an override path with spaces now works | `cargo test` 31 passed |
+| apps/vscode | listed as "no code" | wrong: it had 11 modules and unit tests already | the listing |
+| obsidian.inbox "not ready" | flagged on every PC without the Obsidian app | it reads notes and never runs the app; only the vault pieces need it | readyGHM selftest; `readyGHM .` ALL READY |
+
 ### Open (for the next session)
-- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
+- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): FOUND 2026-12-13 (round above): the
+  gate lift.changed brings runs all of checks.txt (88 s) and fails core.hooksPath in every exam copy. Fix is Max's call.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
 - `ghm api plan` usage text before JSON.
 - apps/vscode has no code; apps/desktop has no tests.
+- Guard holes still open after 2026-12-13 (section above): a variable from an earlier Bash call, script files, non-Python one-liners that write, `__import__`/`importlib` tricks, `gh api` moving main. The tighter layout reading may refuse a write whose path is a `$(...)` or unset variable: watch for false refusals in real sessions.
+- Retirement (`proofmap retire`): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 need weeks of real sessions, which only Max's PC
+  has: `longhaul scan`, then `proofmap retire`. The 2026-12-11 try failed on "API key is not scoped to a workspace":
+  clear ANTHROPIC_API_KEY in that PowerShell first.
+- The 9 new stacks: their costs are measured (STACKS.md: start bytes, hooks and milliseconds per event). What they
+  save in real sessions is not: about 5 long-cloud runs each (~$0.9 a run, sonnet), `seriesGHM.py --arm` once
+  each is made a preset.
+
+### Round 2026-12-13 (cross-pollination): the bench measured against itself
+Report: `workshop/research/2026-12-13_cross-pollination/README.md`. Each item below was red before its change and
+green after.
+- **The repo copy is a hidden variable.** One arm on one sheet costs $0.33 to $0.65 across 7 exam copies (wide-exam
+  bare). 17 of 115 judged arm cells pool two or more copies. `nextGHM.arms_of` now counts `copies`, and `yieldGHM.py route`
+  marks such cells `[N copies]`.
+- **A crashed API call is no verdict.** `nextGHM.graded` now leaves out `stop: api_error`, as `paired()` already did.
+  101 such sessions (2026-11-25, 97 of them at $0) had made WRONG runs read 3x cheaper than RIGHT ones. Without them
+  the ratio is 0.96.
+- **Cost noise sets the runs.** The median cost CV is 0.18 (p90 0.42, over 99 cells). That means 6 runs an arm to see 30%, 14 to see
+  20% and 53 to see 10%. `powerGHM.py --cost` prints this from usage.txt.
+- **`retireGHM.py simplify PRESET PIECE`**: Fishtest's simplification SPRT, pairing runs by sheet, question, model,
+  copy and the newest version. `benchGHM.sprt` gains `margin` and `draws` (off by default, so the old test is unchanged).
+  It had had no real caller, because only 579 of 10,562 rows carry the `run` field that `sprt_pairs` keys on.
+- **A verdict that went away under correct measurement.** lean-deep without reads.fence read SIMPLIFY (+3.10 over
+  9 rounds) while older preset versions were pooled. On the newest versions only, it reads MORE RUNS (+0.62, 3 rounds).
+- **`yieldGHM.py route`** (GEPA's per-question Pareto front): routing by question buys at most 1.03x (recall-exam).
+  On headroom-exam (haiku), 20 of 22 cells are dominated, soup-champion among them (its newest version: 1 RIGHT of 2 runs).
+- Third pass:
+  - `rent_sides` (which feeds rent, odds and retire) drops api_error sessions (`rent_crash_selftest`, red before green).
+  - `yieldGHM` marks `≠copy` when the pick and the baseline never shared a repo copy (hard2-exam's 12.6x is one).
+  - `retireGHM.py simplify --all` pairs on the newest pieces_sha both sides ran. All 14 one-piece-out arms read MORE RUNS.
+    The closest are lean-deep~reads.outline (+2.48 of 2.94, wide-exam, opus) and lean-long~reads.once (+1.86).
+- Open:
+  - The runs to buy are listed in `memory/working/2026/2026-12-13_2053_*`. The bench refused them on 2026-12-13
+    because the plan window was at 80%, over `--plan-stop` 70%.
+  - The tools disagree, with no winner yet: `memory/facts/2026/2026-12-13_2053_*`.

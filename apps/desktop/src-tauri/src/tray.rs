@@ -83,6 +83,16 @@ pub fn refresh_tray<R: Runtime>(app: &AppHandle<R>, list: &[WorkspaceView]) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
+    let (tooltip, state) = tray_summary(list);
+    if let Ok(menu) = build_menu(app, list) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    let _ = tray.set_tooltip(Some(tooltip));
+    let _ = tray.set_icon(Some(status_icon(state)));
+}
+
+/// The tooltip and the icon state for a workspace list: None (grey) when empty, Some(true) (green) with no faults.
+fn tray_summary(list: &[WorkspaceView]) -> (String, Option<bool>) {
     let faults: usize = list.iter().map(WorkspaceView::fault_count).sum();
     let broken = list.iter().filter(|w| !w.healthy).count();
     let tooltip = if list.is_empty() {
@@ -93,11 +103,7 @@ pub fn refresh_tray<R: Runtime>(app: &AppHandle<R>, list: &[WorkspaceView]) {
         format!("GithubMaster: {faults} fault(s) in {broken} workspace(s)")
     };
     let state = if list.is_empty() { None } else { Some(faults == 0) };
-    if let Ok(menu) = build_menu(app, list) {
-        let _ = tray.set_menu(Some(menu));
-    }
-    let _ = tray.set_tooltip(Some(tooltip));
-    let _ = tray.set_icon(Some(status_icon(state)));
+    (tooltip, state)
 }
 
 /// Shows the dashboard window, bringing it up from the tray or from the background.
@@ -118,5 +124,55 @@ fn on_menu_pick(app: &AppHandle, id: &str) {
         }
         "quit" => app.exit(0),
         _ => show_dashboard(app),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ws(path: &str, alive: bool, faults: &[&str]) -> WorkspaceView {
+        let faults: Vec<String> = faults.iter().map(|f| f.to_string()).collect();
+        WorkspaceView {
+            path: path.to_string(),
+            name: path.to_string(),
+            alive,
+            healthy: alive && faults.is_empty(),
+            faults,
+        }
+    }
+
+    #[test]
+    fn no_workspaces_is_grey() {
+        assert_eq!(tray_summary(&[]), ("GithubMaster: no workspaces tracked".to_string(), None));
+    }
+
+    #[test]
+    fn all_healthy_is_green() {
+        let (tip, state) = tray_summary(&[ws("/a", true, &[]), ws("/b", true, &[])]);
+        assert_eq!(tip, "GithubMaster: all 2 workspace(s) healthy");
+        assert_eq!(state, Some(true));
+    }
+
+    #[test]
+    fn faults_are_counted_and_red() {
+        // Two fault lines in /a, and /c is not alive with no lines, which counts as one.
+        let list = [ws("/a", true, &["x", "y"]), ws("/b", true, &[]), ws("/c", false, &[])];
+        let (tip, state) = tray_summary(&list);
+        assert_eq!(tip, "GithubMaster: 3 fault(s) in 2 workspace(s)");
+        assert_eq!(state, Some(false));
+    }
+
+    #[test]
+    fn the_icon_is_a_disc_in_the_state_colour() {
+        let size = ICON_SIZE as usize;
+        let mid = (size / 2 * size + size / 2) * 4;
+        for (state, rgb) in [(Some(true), [22, 163, 74]), (Some(false), [220, 38, 38]), (None, [120, 120, 120])] {
+            let icon = status_icon(state);
+            let px = icon.rgba();
+            assert_eq!(px.len(), size * size * 4);
+            assert_eq!(&px[mid..mid + 4], &[rgb[0], rgb[1], rgb[2], 255]);
+            assert_eq!(&px[0..4], &[0, 0, 0, 0], "corners are transparent");
+        }
     }
 }
