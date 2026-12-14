@@ -1900,8 +1900,10 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
-                       **({"key_fail": key_fail(failed)} if q.get("build") and failed else {}),
+                       **({"key_fail": failed} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
+                if "key_fail" in row:        # what the rest of the row leaves of 1900: Read cuts a line at 2000
+                    row["key_fail"] = key_fail(failed, 1900 - len(json.dumps({**row, "key_fail": {}})))
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
@@ -3821,7 +3823,7 @@ def packed(head: str, items: list[str], tail: str = ".", width: int = WRAP) -> l
 
 def key_fail(failed: dict[str, str], budget: int = 800) -> dict[str, str]:
     """The last lines each failed key printed, each cut from the front until all of them, as JSON, fit in
-    `budget` characters: the rest of a usage.txt row is about 900, and a row over 2000 is cut off by Read."""
+    `budget` characters (the row writer passes what the rest of the row leaves of 1900: Read cuts a line at 2000)."""
     keep = {work: text[-400:] for work, text in failed.items()}
     while len(json.dumps(keep)) > budget and any(keep.values()):
         longest = max(keep, key=lambda work: len(keep[work]))
@@ -4028,6 +4030,27 @@ def hostile() -> tuple[int, list[str]]:
     return runs, found
 
 
+def relay_stacks() -> str:
+    """--relay: STACKS.md laid out again as prove_all writes it, from what it already says. A Selftests line written
+    whole is packed into lines; the pair grid is read back (saved_grid) and rendered again. No result changes: the
+    grid read back after is the grid read back before, or nothing is written."""
+    old = OUT.read_text(encoding="utf-8")
+    if "## Every pair" not in old:
+        return "STACKS.md has no pair grid: nothing laid out"
+    head, before = old[:old.index("## Every pair")].split("\n"), saved_grid()
+    for i, line in enumerate(head):
+        if line.startswith("Selftests: ") and len(line) > WRAP:
+            head[i:i + 1] = packed("Selftests:", line.removeprefix("Selftests: ").removesuffix(".").split(", "))
+            break
+    names = list(dict.fromkeys(then for _, then in before))
+    text = "\n".join(head) + "\n".join(["## Every pair", ""] + render_grid(names, before)) + "\n"
+    OUT.write_text(text, encoding="utf-8", newline="\n")
+    if saved_grid() != before:
+        OUT.write_text(old, encoding="utf-8", newline="\n")
+        raise SystemExit("--relay: the grid read back changed; STACKS.md left as it was")
+    return f"laid out STACKS.md again: {len(names)} pieces, longest line {max(map(len, text.splitlines()))}"
+
+
 def prove_only(wanted: list) -> int:
     """--stacks --only: prove the named stacks and put just their rows into STACKS.md, in name order."""
     names = [n for n in STACKS if n in wanted or n.removeprefix("stack ") in wanted]
@@ -4064,6 +4087,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
     ap.add_argument("--stacks", action="store_true", help="only the named stacks; keep the grid already in STACKS.md")
     ap.add_argument("--only", nargs="+", metavar="STACK", help="with --stacks: prove only these stacks (`foolproof` or `stack foolproof`) and swap only their rows in STACKS.md; every other row stays as it was (seconds, not minutes, and a PC missing rtk or graphify cannot mark other stacks failed)")
+    ap.add_argument("--relay", action="store_true", help="lay STACKS.md out again as this bench writes it (selftests list "
+                    "and pair grid wrapped), proving nothing: every result stays the one already written (under a second)")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
     ap.add_argument("--crlf", action="store_true", help="with --selftests: every Path.write_text writes \\r\\n, as on "
                     "Windows, so a Linux run finds the newline bugs only Windows showed (deep.check, 2026-12-02)")
@@ -4336,6 +4361,9 @@ def main() -> int:
         return 0
     if a.exam:
         return exam_main(a)
+    if a.relay:
+        print(relay_stacks())
+        return 0
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:
