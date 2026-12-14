@@ -213,11 +213,17 @@ def _child(request: dict) -> None:
         sys.path[:] = [os.path.dirname(os.path.abspath(script))] + BASE_PATH
         if not os.path.abspath(script).startswith(os.path.dirname(HERE) + os.sep):
             sys.modules.pop("settings_merge", None)     # another tree's script imports its own copy, not this one
-        import runpy
-        read = getattr(runpy, "_get_code_from_file", None)
-        if request.get("code") is not None and read is not None:     # compiled in the server, from these same bytes
-            runpy._get_code_from_file = lambda fname: request["code"] if fname == script else read(fname)
-        runpy.run_path(script, run_name="__main__")
+        if request.get("code") is None:
+            import runpy
+            runpy.run_path(script, run_name="__main__")
+        else:       # compiled in the server, from these same bytes: run as `python script` runs it, in a fresh
+            import builtins     # __main__ (not through runpy's private reader, whose arguments change between versions)
+            import types
+            main = types.ModuleType("__main__")
+            main.__dict__.update(__file__=script, __cached__=None, __loader__=None, __package__=None, __spec__=None,
+                                 __builtins__=builtins)
+            sys.modules["__main__"] = main
+            exec(request["code"], main.__dict__)
     except SystemExit as stop:
         if stop.code is None:
             code = 0
@@ -382,8 +388,11 @@ def selftest() -> int:
             with open(script, "w", encoding="utf-8") as handle:      # edited: run anew, not from the kept compile;
                 handle.write("def f(x: undefined_name): pass\nprint('edited')\n")   # and no `from __future__` of ours
             warm = runner.run([sys.executable, "-B", script], cwd=folder, capture=True)
+            cold = subprocess.run([sys.executable, "-B", script], cwd=folder, env=env, capture_output=True,
+                                  encoding="utf-8", errors="replace")    # NameError before 3.14, which defers annotations
+            last = lambda text: (text.strip().splitlines() or [""])[-1]     # noqa: E731   the traceback's frames differ
             bad += [f"an edited script ran as before, or with our __future__: {warm.stdout!r} {warm.stderr[-80:]!r}"] * (
-                warm.returncode != 1 or "NameError" not in warm.stderr)
+                (warm.returncode, warm.stdout, last(warm.stderr)) != (cold.returncode, cold.stdout, last(cold.stderr)))
     for item in bad:
         print("  " + item)
     print("WARMRUN FAILED" if bad else "WARMRUN OK (exit codes, output, captured output, cwd, stdin, input, timeout and fallbacks as plain python)")
