@@ -1,9 +1,0 @@
-[
- ["if in_open is not None and level <= in_open:", "if in_open is not None and level < in_open:"],
- ["if in_open is None and OPEN_HEADING.search(h.group(2)) and not CLOSED.search(h.group(2)):", "if in_open is None and OPEN_HEADING.search(h.group(2)):"],
- ["if (in_open is not None and not (CLOSED.search(text) and not marked)) or marked:", "if in_open is not None or marked:"],
- ["out += found if every else found[-1:]", "out += found"],
- ["key=lambda f: f.stat().st_mtime", "key=lambda f: f.name"],
- ["|\\bnot yet\\b|", "|"],
- ["^\\s*[-*] \\[ \\]|", ""]
-]

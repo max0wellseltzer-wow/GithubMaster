@@ -1,8 +1,0 @@
-#BRACE 1
-@from found catalogue: session-guard (wshobson/agents, MIT) - mechanism only
-@when long session compaction compacted drift forgot rules many tool calls quality degrade
-@do over 40 tool calls: write a 5-line checkpoint (goal, done, open, rules in force, next) > recite Max's live rules
-@do over 60 tool calls or after compaction: re-read root CLAUDE.md + newest handoff key (fz.py find handoffs.fzm), not whole files
-@do task changed: /clear and start from the checkpoint; no model/effort switch mid-task (it breaks the cache)
-@check am I contradicting an earlier decision? -> re-read its source, do not guess
-@stop when the checkpoint names one next step

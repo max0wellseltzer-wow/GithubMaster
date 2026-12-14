@@ -1,8 +1,0 @@
-#BRACE 1
-@from skill-library/token-thrift + skill-library/memory-tiers-map
-@when save tokens usage context cost cheap short long session big file usage limit
-@do answer first > check data can answer before analysing > drop any action not asked for
-@do load core only (fz.py peek) > fz.py find WORDS > fz.py get KEY for just the nodes needed
-@do big file: grep or read with offset/limit, never cat whole
-@check every planned step: asked for? improves the software? answers the question? no -> drop
-@stop when the ask is answered. no recap, no method tour

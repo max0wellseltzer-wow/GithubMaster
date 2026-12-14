@@ -1,8 +1,0 @@
-DEV finder top1 top3 pool [13, 22, 37] of 49
-intents 0.0: top1 19 top3 22 pool 40 (of 49)
-intents 0.5: top1 14 top3 21 pool 40 (of 49)
-intents 1.0: top1 11 top3 23 pool 39 (of 49)
-intents 2.0: top1 11 top3 19 pool 40 (of 49)
-DEV finder top1 top3 pool [13, 22, 37] of 49
-intents 0.5: top1 14 top3 22 pool 40 (of 49)
-intents 1.0: top1 11 top3 24 pool 39 (of 49)

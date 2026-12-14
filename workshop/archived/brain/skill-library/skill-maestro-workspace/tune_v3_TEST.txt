@@ -1,4 +1,0 @@
-TEST sha 944fe0b7b7be n 29 | DEV n 49
-weights {'raw': 1.0, 'lexicon': 0.0, 'feedback': 0.0, 'network': 0.5, 'body': 1.0}
-TEST finder  top1 5/29 top3 7/29 pool 21/29
-TEST maestro top1 4/29 top3 7/29 pool 23/29

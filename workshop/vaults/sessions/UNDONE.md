@@ -218,7 +218,7 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - A STACKS.md table row has fewer cells than its header (tables check). ([GitHub master merge coordination](cards/2026-12-01_w7mrsK3F.md), 2026-12-01)
 - Run the incidents through the lab (costs tokens, not run). ([Review of built work](cards/2026-11-30_qqkWEqLS.md), 2026-11-30)
 - Outcome of the 8 favorite tasks (2026-12-04): not seen. ([Handoff written and pushed](cards/2026-11-30_mj9cAZig.md), 2026-11-30)
-- Retired tests in `workshop/archived/` fail (missing packages): get them running or delete them (session's own pick, not done). ([Advanced software architecture](cards/2026-11-30_kTrZUNJv.md), 2026-11-30)
+- Retired tests in workshop/archived/ (now on branch `archive/workshop-archived`) fail (missing packages): get them running or delete them (session's own pick, not done). ([Advanced software architecture](cards/2026-11-30_kTrZUNJv.md), 2026-11-30)
 - About 73 cards (batches 12-19) still unbuilt; 46 pieces short of 537, 35 stacks short of 63, 20 presets short of 30. ([Stackable-map-present table expansion](cards/2026-11-30_aYZVbS53.md), 2026-11-30)
 - Check whether the `c9fd52fc` changes reached master another way. ([deny.tools loadout piece](cards/2026-11-30_Xcmj7yYw.md), 2026-11-30)
 - Re-measure the five stale bench leaders: `python -B workshop/bench/nextGHM.py` lists them; costs money, not started. ([Creative tasks from GitHub Master spirit](cards/2026-11-30_TaTTq1ut.md), 2026-11-30)

@@ -1,8 +1,0 @@
-[
- ["if line in text:\n        return False", "if False:\n        return False"],
- ["(\"\" if text.endswith(\"\\n\") else \"\\n\")", "\"\""],
- ["if not ledger.is_file():", "if False:"],
- ["return SECRET.sub(\"<redacted>\", ASSIGNED.sub(lambda m: m.group(1) + \"<redacted>\", text))", "return SECRET.sub(\"<redacted>\", text)"],
- ["if not prompts or prompts[-1][1] != t:", "if True:"],
- ["said[-last:]", "said[:1]"]
-]

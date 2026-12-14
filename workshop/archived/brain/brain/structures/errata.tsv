@@ -1,6 +1,0 @@
-file	entries	entered	names_check	dated	classes	skills_aimed
-brace/errata.md	1	0	1	1	PLATFORM:1	0
-tv-desk/errata.md	6	0	3	6	DOC:3 TEST-GAP:2 CRASH:1	5
-tv-exec/errata.md	16	0	11	12	untagged:16	0
-tv-forge/errata.md	73	0	30	57	TEST-GAP:18 TRUST:17 CONTRACT:11 DATA:6 DOC:5 CRASH:5 SCOPE:4 CONCURRENCY:4 LOOKAHEAD:2 untagged:1	8
-tv-lens/errata.md	24	0	15	16	CONTRACT:5 DATA:5 TRUST:4 DOC:2 TEST-GAP:2 PLATFORM:2 ENCODING:1 TIME:1 SCOPE:1 CONCURRENCY:1	13

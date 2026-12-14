@@ -1,7 +1,0 @@
-﻿PASS iid noise scores H ~ 0.5 (no memory)
-PASS a wandering/integrated series scores H > 0.6 (persistent)
-PASS persistent regime is labeled trending
-PASS an anti-correlated series scores H < 0.45
-PASS anti-persistent regime is labeled mean-reverting
-PASS too-short series is reported, not guessed
-  iid H=0.5615  wandering H=0.9862  anti-correlated H=0.3379
