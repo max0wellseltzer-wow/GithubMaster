@@ -105,6 +105,14 @@ every session start (`--start`), where a finding is told once a day.
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
 
+A hook run by hand needs `CLAUDE_PROJECT_DIR`. Every hook command names `$CLAUDE_PROJECT_DIR`, which Claude Code
+sets for each hook it runs. Without it the shell makes the path `/loadout/...`, python finds no file, and the hook
+prints nothing (an audit on 2026-12-13 took all 13 start hooks for silent this way). Set it, or let the
+physiotherapist run them the way Claude Code does:
+
+    CLAUDE_PROJECT_DIR="$PWD" bash -c '<the hook command>' < event.json
+    python loadout/physiotherapistGHM.py --all <repo>
+
 ## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
 
 A path answers three questions on its own: what kind of record, about what, and whether it is still live.

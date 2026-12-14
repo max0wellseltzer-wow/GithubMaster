@@ -225,6 +225,16 @@ lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each t
 | the default (Max, 2026-12-13): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
 | long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `loadout/presets/use/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 4 headroom-exam haiku runs on 2026-12-13, 4/4 RIGHT, 0.65x bare's cost a run; soup-champion is 0.47x on the same sheet (7 runs) |
 
+The goal line (more than 50% fewer billed tokens than bare, answers still right, proven 5 v 5) is not met.
+The best so far, 5 v 5 on one long task (ticket 43; medians, as above):
+
+| Preset | Against bare, 5 v 5 |
+|---|---|
+| `lean-bone` | against bare, billed tokens -31%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-skeleton` | against bare, billed tokens -30%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-long` | against bare, billed tokens -20%, dollars -17% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-short` | against bare, billed tokens -19%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 4/5 right; 2026-12-04); one answer wrong, so it earns nothing |
+
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
 Archived 2026-11-29 (`loadout/presets/archive/`, still applied by name): `lean-talk` (lean-long + caveman@githubmaster:

@@ -426,6 +426,14 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+def carried(repo: Path, lost: set) -> set:
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    folded = repo / ".claude" / "briefs.json"
+    kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
+        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+
+
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -440,7 +448,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if before_entries - entries(repo):
+            if carried(repo, before_entries - entries(repo)):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -788,6 +796,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
+    out.append(("bench sprt", sprt_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -822,6 +831,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                    capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
@@ -1707,6 +1719,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     apply_arm(arm, copy)
+                    own = copy / "loadout/presets/use" / f"{re.split('[~@]', arm)[0]}.json"
+                    if own.parent.is_dir() and not own.is_file():
+                        # A copy of GithubMaster at the sheet's base cannot know a preset made since: its pieces stay,
+                        # the record naming it goes, else the copy's own cloudGHM selftest fails on it (frugal, made
+                        # after the long-cloud base, lost the build check in all 10 of its runs: 2026-12-12)
+                        (copy / ".claude/preset.txt").unlink(missing_ok=True)
                 if (copy / ".git").is_dir():
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
@@ -2296,7 +2314,16 @@ def start_bytes(repo: Path) -> dict:
     (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
     definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
     16), the system prompt, plugins and connectors."""
+    # A hook may print less on its first run in a fresh repo (fractal: "first build started" while its index builds in
+    # the background; ticket 24: deep-read 3,803 once, 4,212 four times). So run until two runs in a row print the
+    # same size: that is what a session in a settled workspace is told.
     hooks = run_hooks(repo, "SessionStart")[1]
+    for _ in range(10):
+        time.sleep(0.5)
+        again = run_hooks(repo, "SessionStart")[1]
+        settled, hooks = again == hooks, again
+        if settled:
+            break
     skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
                  if line.startswith(("name:", "description:")))
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
@@ -2390,9 +2417,12 @@ def startgate_selftest() -> bool:
             {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]},
             "skillOverrides": {"off": "user-invocable-only"}}), encoding="utf-8")
         parts, listed = start_bytes(repo), sorted(model_skills(repo))
+        (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
+            "import pathlib\nm = pathlib.Path(__file__).with_name('seen')\nprint('x' * (99 if m.exists() else 5))\nm.touch()\n", encoding="utf-8")
+        first = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
@@ -2405,6 +2435,56 @@ def sign_test(wins: int, losses: int) -> float:
     two arms was a coin toss. Questions on which the arms did the same say nothing and are left out."""
     n, k = wins + losses, min(wins, losses)
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+
+
+SPRT_P0, SPRT_P1, SPRT_ALPHA, SPRT_BETA = 0.5, 0.8, 0.05, 0.05   # H0: the arm is cheaper in half the rounds; H1: in 80%
+
+
+def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P1,
+         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA) -> tuple[str, float, int]:
+    """Wald's sequential probability ratio test over (arm row, bare row) rounds of one question: (word, log ratio, rounds used).
+
+    A second verdict beside rent()'s receipt, for when runs are bought one round at a time and the buying should stop as
+    soon as the answer is clear. It changes no receipt: rent() and receiptsGHM do not call it. Each round counts for the
+    arm when the arm's row is RIGHT and costs less (all_cost) than the bare row, against it when it costs the same or
+    more; a WRONG arm row ends it at once as "not better". Words: "better" (the log ratio passed the upper line),
+    "not better" (the lower one), "undecided" (neither yet: run another round). Origin: Forge (max0wellseltzer-wow/forge),
+    forge/bench.py sprt, Wald 1945."""
+    upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
+    win, lose = math.log(p1 / p0), math.log((1 - p1) / (1 - p0))
+    llr = 0.0
+    for n, (arm, bare) in enumerate(pairs, 1):
+        if arm.get("verdict") != "RIGHT":
+            return "not better", llr, n
+        llr += win if all_cost(arm) < all_cost(bare) else lose
+        if llr >= upper:
+            return "better", llr, n
+        if llr <= lower:
+            return "not better", llr, n
+    return "undecided", llr, len(pairs)
+
+
+def sprt_pairs(rows: list[dict], arm: str, base: str = "bare") -> list[tuple[dict, dict]]:
+    """Each row of `arm` with the `base` row of the same sheet, question, model and run number, in file order."""
+    key = lambda r: (r.get("sheet"), r.get("q"), r.get("model"), r.get("run"))  # noqa: E731
+    bare = {key(r): r for r in rows if r.get("arm") == base}
+    return [(r, bare[key(r)]) for r in rows if r.get("arm") == arm and key(r) in bare]
+
+
+def sprt_selftest() -> bool:
+    """sprt on made-up rounds, worked by hand: a cheaper round adds ln(0.8/0.5) = 0.47, a dearer one ln(0.2/0.5) = -0.92;
+    the lines are ln(19) = 2.94 and -2.94. So six cheaper rounds (2.82) are undecided and the seventh decides "better";
+    the fourth dearer round (-3.67; three are -2.75) decides "not better"."""
+    row = lambda arm, cost, ok=True, run=1: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "run": run,  # noqa: E731
+                                              "cost_list_usd": cost, "verdict": "RIGHT" if ok else "WRONG"}
+    cheap = [(row("a", 1), row("bare", 2))] * 7
+    dear = [(row("a", 2), row("bare", 1))] * 4
+    rows = [row("bare", 2, run=1), row("a", 1, run=1), row("a", 1, run=2), row("bare", 3, run=2)]
+    return (sprt(cheap[:6])[0] == "undecided" and sprt(cheap) == ("better", 7 * math.log(1.6), 7)
+            and sprt(dear)[0] == "not better" and sprt(dear)[2] == 4 and sprt(dear[:3])[0] == "undecided"
+            and sprt([(row("a", 1, ok=False), row("bare", 2))] + cheap) == ("not better", 0.0, 1)
+            and sprt([]) == ("undecided", 0.0, 0)
+            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2)
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -2671,13 +2751,20 @@ def power_selftest() -> bool:
 
 def stray_selftest() -> bool:
     """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
-    may leave anything behind. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
+    may leave anything behind. One that takes its repo through repo_arg is also run with no argument, and each of the
+    three must exit 1 with REFUSED and its usage lines. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
     other pieces copied their files into the folder a mistyped path named."""
     from concurrent.futures import ThreadPoolExecutor
 
+    import ast
+
+    def takes(script: Path) -> bool:          # its repo comes through repo_arg: refused with exit 1 and its usage too
+        return any(isinstance(node, ast.Attribute) and node.attr == "repo_arg"
+                   for node in ast.walk(ast.parse(script.read_text(encoding="utf-8"))))
+
     scripts = [G / piece / "install.py" for piece in APPLY.installable()]
     with ThreadPoolExecutor(8) as pool:
-        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=False), scripts))
+        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=takes(script)), scripts))
     for script, bad in zip(scripts, found):
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
