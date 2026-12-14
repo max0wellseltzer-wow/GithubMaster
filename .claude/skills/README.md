@@ -34,14 +34,34 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
 | already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
 | is-it-working | proving GithubMaster or ANY thing works: the owner's definition of working first (locked), then claims run, `WORKING` / `NOT WORKING`; `working.py`, saved definitions in `workshop/bench/working/` | this repo |
+| staged-secret-scan | before a push: scans the staged blobs or `origin/master..HEAD` for keys and emails, masked; `staged_scan.py` | brain |
+| hook-preflight | before a hook goes live: interpreter on PATH, matcher, script paths, then runs it (exit 0 / exit 2); `hook_preflight.py`; checkup runs it statically | brain |
+| brittle-test-audit | tests that break when nothing that matters changed (reordered defs, renamed locals, hash seed, TZ); `brittle_audit.py` | brain |
+| flaky-test-verdict | a test that passes on retry: decide flaky or broken by a counted run rate | brain |
+| semgrep | a Semgrep security scan, rulesets approved first, results merged to SARIF | trailofbits/skills (CC BY-SA 4.0) |
+| agentic-actions-auditor | GitHub Actions that run AI agents: prompt-injection paths from attacker-controlled input | trailofbits/skills (CC BY-SA 4.0) |
+| block-no-verify-hook | a PreToolUse hook that stops `--no-verify` and other git-hook bypasses | wshobson/agents (MIT) |
+| python-testing-patterns | pytest fixtures, mocking, parametrize for the bench | wshobson/agents (MIT) |
+| python-performance-optimization | profiling Python (cProfile, memory) once profile-first has named the slow part | wshobson/agents (MIT) |
+| changelog-automation | changelogs and release notes from commits (Keep a Changelog) | wshobson/agents (MIT) |
+| commit-work | splitting changes into clean commits with clear messages | davila7/claude-code-templates (MIT) |
+| agent-md-refactor | shrinking a bloated CLAUDE.md / AGENTS.md by progressive disclosure | davila7/claude-code-templates (MIT) |
+| crafting-effective-readmes | writing a README matched to its reader | davila7/claude-code-templates (MIT) |
+| powershell-windows | PowerShell pitfalls on Max's PC (`C:\brain`, `C:\deck`) | davila7/claude-code-templates (MIT) |
+| token-usage-guide | pricing a model switch, /clear, /compact or a cheaper subagent against staying put | brain |
 
 When they come up: `.claude/hooks/skill_cue.py` (UserPromptSubmit, PostToolUse Bash, PreToolUse Edit) adds one line
-pointing at steward, profile-first or already-done the moment each is needed, once per session; it does the same
+pointing at steward, profile-first, already-done, hook-preflight (editing a hook), staged-secret-scan (after a commit) or
+flaky-test-verdict the moment each is needed, once per session; it does the same
 for each installed plugin skill (braid, receipt-cage, sutra, sutra-glyph, longrun, indra, indra-corpus, ops-lean,
 deck-hold-andon, gentle-self: words in its `PLUGINS`), when that plugin is on disk under `~/.claude/plugins`;
+a plugin installed later is cued on its own `/name`, `plugin:name` and quoted phrases. `skill_cue.py --plugins`
+lists how each installed plugin skill is cued; `--audit` counts, over past transcripts, cues given and cues used;
 `merge_queue_nudge.py` does the same for merge-queue. The bench's `--selftests` (the gate and CI) runs every
 `.claude/hooks/*.py` and `.claude/skills/*/*.py` selftest.
 
+Changed from the source copies: staged-secret-scan and hook-preflight examples run from here; `hook_preflight.py` runs a
+shell-compound hook (`F=...; [ -f "$F" ] && ...`) through sh; each shipped script's `selftest()` runs in the bench.
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
 `librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.

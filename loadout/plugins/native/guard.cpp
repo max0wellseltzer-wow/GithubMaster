@@ -11,7 +11,7 @@ using kit::Json;
 
 namespace {
 
-const std::string& path_of(const Json& ev) { return ev["tool_input"]["file_path"].str; }
+std::string path_of(const Json& ev) { return ev["tool_input"]["file_path"].text(); }   // str(... or "")
 
 bool word_char(char c, const char* extra) {
     return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || std::strchr(extra, c);
@@ -110,10 +110,8 @@ GHM_HOOK(bigwrite_cap) {
     if (ask["content"].is_str()) body += ask["content"].str;
     if (ask["new_string"].is_str()) body += ask["new_string"].str;
     for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
-    size_t bytes = body.size();                      // encode("utf-8", "replace"): a lone surrogate (ED A0..BF ..) is one "?"
-    for (size_t i = 0; i + 2 < body.size(); ++i)
-        if (static_cast<unsigned char>(body[i]) == 0xED && (static_cast<unsigned char>(body[i + 1]) & 0xE0) == 0xA0) bytes -= 2, i += 2;
-    std::string why = bytes > 1000000 ? "over 1,000,000 bytes"
+    size_t size = kit::encoded(body).size();         // encode("utf-8", "replace"): a lone surrogate is one "?"
+    std::string why = size > 1000000 ? "over 1,000,000 bytes"
                     : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
     if (why.empty()) return Json();
     fs::path top = kit::root(ev), path = path_of(ev);
@@ -293,8 +291,8 @@ GHM_HOOK(wip_cap) {
     std::string path = path_of(ev);
     if (path.empty()) return Json();
     fs::path top = kit::root(ev);
-    long long cap = 12;                              // int(GHM_WIP or 12): int() refuses it, the hook fails, no answer
-    if (!py::to_int(kit::getenv_or("GHM_WIP", "12"), &cap)) throw 0;
+    long long cap = 0;                               // int(GHM_WIP or 12): where int() raises, the hook says nothing
+    if (!py::to_int(kit::getenv_or("GHM_WIP", "12"), &cap)) return Json();
     std::vector<std::string> files;
     std::istringstream lines(kit::git(top, "status --porcelain -uall"));
     for (std::string line; std::getline(lines, line);) {
@@ -308,15 +306,14 @@ GHM_HOOK(wip_cap) {
     }
     bool inside = false;
     std::string rel = kit::rel_to(fs::path(path).is_absolute() ? fs::path(path) : top / path, top, &inside);
-    if (!inside || long(files.size()) <= cap || std::find(files.begin(), files.end(), rel) != files.end()) return Json();
+    if (!inside || (long long)files.size() <= cap || std::find(files.begin(), files.end(), rel) != files.end()) return Json();
     return kit::deny("[wip.cap] " + std::to_string(files.size()) + " files are uncommitted: commit a savepoint before "
                      "touching another file.");
 }
 
 // ---- kits/remember/tombstone/tombstone.names --------------------------------------------------------------
 GHM_HOOK(tombstone_names) {
-    std::string given = ev["tool_input"]["file_path"].text();
-    fs::path target = given.empty() ? "." : given, top = kit::root(ev);        // Path(""): the working folder
+    fs::path target = kit::pathlib(ev["tool_input"]["file_path"].text()), top = kit::root(ev);   // Path(str(...))
     bool inside = false;
     std::string rel = kit::rel_to(target, top, &inside);
     if (!inside) return Json();
@@ -371,7 +368,7 @@ GHM_HOOK(tombstone_names) {
 GHM_HOOK(undo_edit) {
     std::string given = ev["tool_input"]["file_path"].text();
     if (given.empty()) return Json();
-    fs::path top = kit::root(ev), path = given;
+    fs::path top = kit::root(ev), path = kit::pathlib(given);     // as Path(str(...)): "a.txt/" is a.txt
     std::error_code e;
     if (!fs::is_regular_file(path, e) || fs::file_size(path, e) >= 2u * 1024 * 1024) return Json();
     Json data = kit::load(top, "undo-edit.json");
@@ -451,13 +448,18 @@ GHM_HOOK(loop_cycle) {
     if ((tool != "Edit" && tool != "Write" && tool != "MultiEdit") || (event != "PreToolUse" && event != "PostToolUse") ||
         !ask["file_path"].truthy())
         return Json();
-    if (kit::unencodable(ask["file_path"].text())) throw 0;     // read_text() raises before the state is written
-    fs::path file = ask["file_path"].text(), state = kit::temp_dir() / "ghm-loop-cycle" / kit::session_file(ev);
+    fs::path file = kit::pathlib(ask["file_path"].text()),       // Path(str(...)): "a.txt/" is a.txt
+             state = kit::temp_dir() / "ghm-loop-cycle" / kit::session_file(ev);
     Json files;
     try { files = kit::parse(kit::read_file(state)); } catch (...) {}
     if (!files.is_obj()) files = Json::object();
     bool ok = false;
-    std::string raw = kit::read_file(file, &ok), text;           // read_text(): \r\n and a lone \r read as \n
+#ifdef _WIN32
+    const fs::path& on_disk = file;
+#else
+    fs::path on_disk = kit::fs_bytes(file.string());              // a path Python cannot encode raises: nothing kept
+#endif
+    std::string raw = kit::read_file(on_disk, &ok), text;        // read_text(): \r\n and a lone \r read as \n
     for (size_t i = 0; ok && i < raw.size(); ++i) {
         if (raw[i] != '\r') text += raw[i];
         else if (i + 1 >= raw.size() || raw[i + 1] != '\n') text += '\n';
@@ -515,7 +517,7 @@ std::string blur(const std::string& error) {                  // sha256 of re.su
         if (j > i) { out += '#'; i = j; }
         else kit::Reader::utf8(out, unsigned(t[i++]));
     }
-    return kit::sha256(out).substr(0, 16);
+    return kit::sha256(kit::encoded(out)).substr(0, 16);              // .encode("utf-8", "replace")
 }
 
 std::string dict_key(const Json& v) {                  // as a dict's key: 1, 1.0 and true are one key, a list is none
@@ -729,8 +731,7 @@ GHM_HOOK(slow_background) {
     if (started.obj.size() > 50) started.obj.erase(started.obj.begin(), started.obj.end() - 50);
     state.set("started", started);
     double took = state["took"][key].truthy() ? state["took"][key].num() : 0;
-    if (kit::has_surrogate(command)) throw 0;           // command.encode("utf-8") raises before the state is saved
-    std::string sign = kit::sha1(command).substr(0, 12);
+    std::string sign = kit::sha1(kit::encoded(command, true)).substr(0, 12);   // .encode("utf-8"): a lone surrogate raises
     double limit = (ask["timeout"].truthy() ? std::atof(ask["timeout"].text().c_str()) : 120000) / 1000;
     bool refused_before = false;
     for (auto& r : state["refused"].arr) refused_before = refused_before || r.str == sign;
@@ -780,7 +781,7 @@ GHM_HOOK(save_point) {
     char when[32];
     std::time_t t = std::time(nullptr);
     std::strftime(when, sizeof when, "%m-%d %H:%M", std::localtime(&t));
-    std::string label = kit::cut_chars(kit::join(kit::words(std::string(when) + " " + ev["prompt"].text())), 100);
+    std::string label = kit::cut_chars(kit::join(py::split(std::string(when) + " " + ev["prompt"].text())), 100);  // str.split()
     fs::path note = fs::path(folder) / "ghm-savepoint.msg";                // -F, not -m: any prompt text, any shell
     kit::write_file(note, (label.empty() ? std::string("savepoint") : label) + "\n");
     std::string commit = kit::strip(kit::git(repo, "commit-tree " + tree + (head.empty() ? "" : " -p " + head) +

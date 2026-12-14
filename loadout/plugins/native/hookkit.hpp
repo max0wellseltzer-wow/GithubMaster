@@ -22,6 +22,7 @@
 #include <map>
 #include <regex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -339,30 +340,78 @@ inline std::string git(const fs::path& top, const std::string& args) {
     return run("git -C " + arg(top.string()) + " " + args + QUIET);
 }
 
-// A path Python cannot hand to the system: one with a NUL; on POSIX it encodes a path with surrogateescape, so a lone surrogate from
-// \udc80 to \udcff is a raw byte and any other one raises UnicodeEncodeError (the hook fails, no answer). The JSON
-// reader keeps a lone surrogate as ED A0..BF ..; on Windows Python passes it on as UTF-16 and nothing raises.
-inline bool has_surrogate(const std::string& s) {        // str.encode("utf-8") raises: it holds a lone surrogate
-    for (size_t i = 0; i + 2 < s.size(); ++i)
-        if (static_cast<unsigned char>(s[i]) == 0xED && (static_cast<unsigned char>(s[i + 1]) & 0xE0) == 0xA0) return true;
-    return false;
-}
-
-inline bool unencodable(const std::string& path) {          // and a NUL, on every system: ValueError
-    if (path.find('\0') != std::string::npos) return true;
-#ifdef _WIN32
-    return false;
+inline std::string pathlib(const std::string& s) {         // str(Path(s)) on POSIX: no empty or "." parts, no "/" at
+#ifdef _WIN32                                                // the end ("a.txt/" is a.txt); "" is "."
+    return s;
 #else
-    for (size_t i = 0; i + 2 < path.size(); ++i) {
-        unsigned char a = static_cast<unsigned char>(path[i]), b = static_cast<unsigned char>(path[i + 1]);
-        if (a == 0xED && (b & 0xE0) == 0xA0 && !(b == 0xB2 || b == 0xB3)) return true;    // not \udc80..\udcff
+    std::string out = s.rfind("//", 0) == 0 && s.rfind("///", 0) != 0 ? "//" : s.rfind("/", 0) == 0 ? "/" : "";
+    size_t lead = out.size();
+    std::string part;
+    for (size_t i = 0; i <= s.size(); ++i) {
+        if (i < s.size() && s[i] != '/') { part += s[i]; continue; }
+        if (!part.empty() && part != ".") out += (out.size() > lead ? "/" : "") + part;
+        part.clear();
     }
-    return false;
+    return out.empty() ? "." : out;
 #endif
 }
 
-inline fs::path resolve(const fs::path& p) {                 // Path.resolve(): absolute, links followed, need not exist
+inline bool lone_at(const std::string& s, size_t i) {      // a lone surrogate (ED A0..BF xx, as parse keeps it) at i
+    return (unsigned char)s[i] == 0xED && i + 2 < s.size() && (s[i + 1] & 0xE0) == 0xA0;
+}
+
+inline std::string encoded(const std::string& s, bool strict = false) {   // str.encode("utf-8", "replace"): a lone
+    std::string out;                                                      // surrogate is "?"; strict: it raises
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (!lone_at(s, i)) { out += s[i]; continue; }
+        if (strict) throw std::invalid_argument("surrogates not allowed");
+        out += '?';
+        i += 2;
+    }
+    return out;
+}
+
+inline std::string fs_bytes(const std::string& s) {         // os.fsencode: a lone surrogate (as parse keeps it)
+    std::string out;                                         // U+DC80..DCFF is the byte it stands for; others raise
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (lone_at(s, i)) {
+            int cp = 0xD000 | ((s[i + 1] & 0x3F) << 6) | (s[i + 2] & 0x3F);
+            if (cp < 0xDC80 || cp > 0xDCFF) throw std::invalid_argument("surrogates not allowed");
+            out += char(cp & 0xFF);
+            i += 2;
+        } else if (s[i] == '\0') {
+            throw std::invalid_argument("embedded null byte");          // os.fspath's ValueError
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
+inline bool has_surrogate(const std::string& s) {           // str.encode("utf-8") raises: it holds a lone surrogate
+    for (size_t i = 0; i < s.size(); ++i) if (lone_at(s, i)) return true;
+    return false;
+}
+
+inline bool unencodable(const std::string& path) {          // os.fsencode raises: a NUL; on POSIX a surrogate outside
+#ifdef _WIN32                                                // \udc80..\udcff (Windows passes any on as UTF-16)
+    return path.find('\0') != std::string::npos;
+#else
+    try { fs_bytes(path); return false; } catch (const std::invalid_argument&) { return true; }
+#endif
+}
+
+inline fs::path resolve(const fs::path& given) {             // Path.resolve(): absolute, links followed, need not exist
     std::error_code e;
+#ifdef _WIN32
+    const fs::path& p = given;
+#else
+    fs::path p = fs_bytes(given.string());
+#endif
+    if (p.empty()) {                                           // Path("").resolve(): the working folder
+        fs::path here = fs::current_path(e);
+        return e ? fs::path() : resolve(here);
+    }
     fs::path got = fs::weakly_canonical(fs::absolute(p, e), e);
     if (e) got = fs::absolute(p).lexically_normal();
     if (!got.has_filename() && got.has_relative_path()) got = got.parent_path();    // no trailing slash, as Python
@@ -420,11 +469,17 @@ inline void save(const fs::path& top, const std::string& name, const Json& value
 }
 
 inline std::string rel_to(const fs::path& path, const fs::path& top, bool* inside) {   // relative_to().as_posix()
-    fs::path a = resolve(path), b = resolve(top);
+    fs::path a, b;
+    try {
+        a = resolve(path), b = resolve(top);
+    } catch (const std::invalid_argument&) {               // a path Python cannot encode: its ValueError, caught
+        *inside = false;
+        return "";
+    }
     auto ai = a.begin(), bi = b.begin();
     for (; bi != b.end(); ++ai, ++bi) if (ai == a.end() || *ai != *bi) { *inside = false; return ""; }
     fs::path rest;
-    for (; ai != a.end(); ++ai) rest /= *ai;
+    for (; ai != a.end(); ++ai) if (!ai->empty()) rest /= *ai;   // "a.py/" ends in an empty part: pathlib has none
     *inside = true;
     return rest.generic_string().empty() ? "." : rest.generic_string();
 }

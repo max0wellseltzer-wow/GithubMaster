@@ -51,7 +51,7 @@ def more(repo: Path, git, files: dict) -> list:
 
     (repo / "src/b.py").write_text(files["src/b.py"], encoding="utf-8")
     (repo / "tests/test_b.py").write_text(files["tests/test_b.py"].replace("== 3", "== 2"), encoding="utf-8")
-    done = check()
+    done = check(".", "--dry")      # --dry: these two read the choice alone; the runs are checked above and below
     bad += [f"a test that changed itself was not run: {done.stdout!r}"] * ("1 of 2 tests import them: tests/test_b.py" not in done.stdout)
     news = {"pkg/__init__.py": "", "pkg/land.py": "def one():\n    return 1\n", "src/caf\u00e9.py": "v = 1\n",
             "tests/test_land.py": "from pkg import land\nassert land.one() == 1\n",
@@ -61,7 +61,7 @@ def more(repo: Path, git, files: dict) -> list:
         path = Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + name.encode("utf-8")))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
-    done = check()
+    done = check(".", "--dry")
     bad += [f"new untracked files did not choose their new tests: {done.stdout!r}"] * (
         "tests/test_cafe.py" not in done.stdout or "tests/test_land.py" not in done.stdout)
     remote = Path(tempfile.mkdtemp())

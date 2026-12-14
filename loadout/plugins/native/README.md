@@ -8,15 +8,16 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 
 | File | What |
 |---|---|
-| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()`, `split()`, `str()` of any JSON value, `int()`, `isdigit()`, and `shadow`/`sub`/`search` for a `std::regex` that must read Unicode as `re` does (tables in `guide.cpp`) |
+| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()` and `split()` (tables in `guide.cpp`) |
 | `ghm.cpp` | `main`: `ghm <name> [args] < event.json` runs one hook; `ghm --list` prints the names it holds |
 | `guard.cpp` | ghm-guard's hooks but envdump_refuse (it reads Python code with Python's `ast`) |
 | `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function; mainpush_refuse reads with it |
 | `find.cpp` | ghm-find's hooks but read_outline (it reads .py files with Python's `ast`) |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |
-| `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program |
-| `cases_<plugin>.py` | the parity events for that plugin's ports; a case whose script is absent is skipped. `cases_fuzz.py`: the smallest events the fuzz found drifts with, kept |
-| `fuzz.py` | `parity.py --fuzz [N] [--seed S]`'s generators: N random events per port, its fixed cases' events bent (keys dropped, odd types, Unicode edges, paths in and out of the repo) plus each hook's own edges (bigwrite: sizes around 1,000,000 bytes split across fields; again: HOME unset or elsewhere, `~/.claude` there or not; numbers in GHM_WIP and GHM_BREAKER_AFTER). A mismatch is shrunk to a small reproduction; a port none of whose events answered (or kept state), or none passed unanswered, fails (the fuzz tested nothing). Every setup a port's fixed cases use is fuzzed, both sides at one path by turns |
+| `lean.cpp` | ghm-lean's hottest hooks: watch_silence (PostToolUse, every tool call), trim_predict (every Bash call; it prints its SessionStart rule as plain text) and sweep_pycache (every Bash call; its case writes the tree left after each command into `.git` so parity compares what was deleted); the other lean hooks are Python still |
+| `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program. `--fuzz [N] [--seed S]`: N changed events per hook (sizes, paths, odd types and text, env), answers, exit codes and state compared after each; the first disagreement per case is shrunk and printed; a hook must both answer and keep silent (or be named in `ONE_OUTCOME`). Ends `FUZZ OK` |
+| `cases_<plugin>.py` | the parity events for that plugin's ports; a case whose script is absent is skipped |
+| `cases_fuzz.py` | drifts a fuzz found (non-str prompt and cwd, lone surrogates, NUL paths, Unicode digits and letters, odd env numbers), each the shrunk event, kept as a fixed case |
 
 ## How it runs (nothing to set up)
 
@@ -36,9 +37,8 @@ Turn it off: `GHM_NATIVE=0` in the environment.
    Copy the Python logic line by line: same state file names and keys, same message text.
 2. Add a case to `CASES` in `cases_<plugin>.py`: events that reach every branch, with a setup when state or a repo is
    needed. A port with no case fails parity.
-3. Build and prove: `python -B loadout/plugins/native/parity.py`. It must end `PARITY OK`. Then
-   `python -B loadout/plugins/native/parity.py --fuzz 40 --seed 0` must end `FUZZ OK`; a drift it finds goes into
-   `cases_fuzz.py` as the reproduction it prints, red before the fix and green after.
+3. Build and prove: `python -B loadout/plugins/native/parity.py`. It must end `PARITY OK`; then
+   `... --exe <it> --fuzz 40 --only <stem>` must end `FUZZ OK` (each disagreement it finds: its event as a case).
    A change to `hookkit.py`'s `commands()` or what it calls needs the same change in `shell.cpp`, and a command
    that reaches it in `PUSHES` (parity.py).
 4. Build with warnings on for each compiler you have:
@@ -47,9 +47,8 @@ Turn it off: `GHM_NATIVE=0` in the environment.
 
 ## Known differences from Python (none reached by parity's events)
 
-- Text is bytes in find's word matching: a `\w` outside ASCII is not read as Python reads it. Where a port runs a
-  `std::regex` through `py::shadow`/`py::sub`/`py::search` (dry_switch, scope_path, error_atlas), `\w \d \s \b` are
-  Python's; `re.I` there still folds ASCII only (a long s is not an s).
+- Text is bytes: a lowercase or `\d` outside ASCII (the error fingerprints of error_atlas, find's word matching) is
+  not folded as Python does.
 - `py::lower` gives a word's last capital sigma the usual small one, not the final one (breaker.trip's fingerprints).
 - `shell.cpp`: `\N{NAME}` in an echo or `$'...'` is left as written; base64 with text after its `=` padding is read
   as Python 3.13.18 reads it (older Pythons stop at the padding); `$((` nested 900 deep is not read.
@@ -57,7 +56,10 @@ Turn it off: `GHM_NATIVE=0` in the environment.
 - On Windows, file times have whole seconds only (recent_files).
 - A file with bytes that are not UTF-8 is hashed as is; Python first replaces them (loop.cycle).
 - A state file whose JSON has the wrong shape: Python's hook fails silently, the port uses what it can read.
-- A lone surrogate (`\ud800` in an event) is kept as the bytes ED A0 80; a file holding those bytes, read other than
-  through `text_of`, is read as that surrogate where Python reads three U+FFFD.
-- again: HOME set but empty is the temp folder; Python's `Path.home()` is then `/`, so `/.claude` would be used.
+- A field that should be text but holds a list or an object that is not empty: Python reads its repr, the port
+  nothing (or its JSON). A number's text is as JSON wrote it (`1.50`, Python `1.5`). The fuzz keeps to empty ones.
+- A lone surrogate (JSON `\udxxx`) is kept as bytes ED A0..BF xx: so a file whose bytes are those is read as that
+  surrogate, where Python reads three U+FFFD. On Windows a path with one is not checked as Python's ValueError.
+- `GHM_BREAKER_AFTER` of digits that are not decimal (`²`): Python's hook fails (silent), the port uses 3. On
+  Windows, env text outside the ANSI code page is not read as Python reads it.
 - `save_point list|diff|restore` and `undo_edit list|restore` stay in Python: only the hook is ported.

@@ -1,7 +1,7 @@
 # For a workspace laid out as a project (starts/project/project.base makes one): its layout held, its checks
 # gated, nothing built twice.
 guards/layout/layout.project
-checks/gate/gate.base
+checks/gate/gate.base --commits
 checks/sweep/sweep.project
 guards/rules/rules.base
 kits/find/graphify/graphify.base
