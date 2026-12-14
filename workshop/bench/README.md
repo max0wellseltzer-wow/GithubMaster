@@ -11,6 +11,8 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |
 | `trimGHM.py` | trim loop: what a session carries at start |
 | `soupGHM.py` | the scoreboard and the soup: 53 numbers (7 quality, 7 token, 39 more; `metrics --save` appends to `soup.txt`), and a breeding contest that prices every gene from usage.txt and breeds stackables; `soup --write` saves the champion to `presets/experiments/soup/` |
+| `personaGHM.py` | a character sheet per arm: its means (turns, tools, out, thinking, wall, cost, rereads, denials, helpers, right) and traits against the field (wordy, fast, delegating, cautious...). Reads usage.txt, writes nothing |
+| `forecastGHM.py` | forecast market: `bet WHO ARM SHEET P_RIGHT COST` before a run (`forecasts.txt`), `score` after: Brier, cost error, calibration per predictor |
 | `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts (splits the bench's preset runs per piece; names the next run that settles a tangle) |
 | `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
 Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`, `soup.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.

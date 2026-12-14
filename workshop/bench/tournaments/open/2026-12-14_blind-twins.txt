@@ -1,0 +1,9 @@
+# 2026-12-14 blind twins: frugal against its own copy, on recall-exam (idea 27)
+why: how much two IDENTICAL presets differ on a bench by luck alone. Every "arm A beat arm B by X" in PROOF.md should be read against this gap.
+arms: frugal and frugal-twin (loadout/presets/experiments/drafts/frugal-twin.json: same pieces, env, settings; only the name differs), bare as a reference.
+score: right per arm (usage.txt checks), then cost. Measures run noise only. It does NOT say a preset is good. The twin shows gap size; the verdict is whether the gap between twins is as wide as the gaps already called wins.
+needs: if benchGHM cannot apply frugal-twin from drafts/, the plan is blocked; ask Max before putting a twin in use/.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-14_blind-twins.txt
+status only: add --status. Runs resume from exams.txt.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 8 --since 2026-12-14T00:00 --arm frugal --arm frugal-twin --arm bare
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

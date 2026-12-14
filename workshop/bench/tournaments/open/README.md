@@ -5,4 +5,10 @@ What lives here: a tournament still running or waiting: exam, model, arms, runs,
 Name rule: YYYY-MM-DD_NAME.txt. The layout guard refuses any other new name here; the commit gate faults a tracked one.
 
 - 2026-12-12_spark.txt: 2026-12-12 spark: six spark presets and spark-long against frugal and bare, on the two hardest cl...
+- 2026-12-14_blind-twins.txt: 2026-12-14 blind twins: frugal against its own copy, on recall-exam (idea 27)
+- 2026-12-14_newcomer-stopwatch.txt: 2026-12-14 newcomer stopwatch: how long a session with no help takes to answer (idea 35)
+- 2026-12-14_outside-invaders.txt: 2026-12-14 outside invaders: presets from other families on exams they were not tuned for (idea 13)
+- 2026-12-14_simulated-max.txt: 2026-12-14 simulated Max: the recall questions asked vaguely (idea 34)
+- 2026-12-14_specialists.txt: 2026-12-14 specialists per setting: does a preset made for one kind of work win only there (idea 14)
+- 2026-12-14_telephone.txt: 2026-12-14 telephone: what survives a handoff from one session to the next (idea 29)
 <!-- /home -->
