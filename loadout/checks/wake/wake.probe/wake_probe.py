@@ -77,11 +77,10 @@ def note(logs: Path, what: str, **fields) -> None:
             lock.unlink(missing_ok=True)
         except OSError:                                 # Windows: another process has it open; the row still goes in
             pass
-    for _ in range(200):
-        if (held := take()) is not None:
-            break
+    until = time.monotonic() + 2                        # a clock, not a count of sleeps: macOS oversleeps 10 ms
+    while (held := take()) is None and time.monotonic() < until:
         time.sleep(0.01)
-    else:
+    if held is None:
         drop()                                          # stale (a write takes microseconds, not 2 s): removed, then taken
         held = take()
     try:
