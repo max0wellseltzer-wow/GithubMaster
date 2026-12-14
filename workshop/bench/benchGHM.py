@@ -523,6 +523,9 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
         for group in settings.get("hooks", {}).get(event, []):
             if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                 continue
+            if event == "SessionStart" and group.get("matcher") not in (None, "", "*") and \
+                    not re.fullmatch(group["matcher"], payload["source"]):   # a `compact` group never runs at a startup
+                continue
             for hook in group.get("hooks", []):
                 line = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
                 # Claude Code runs a hook through a shell: a line with ; && || (budget.fresh's guard) needs one here too
@@ -2462,7 +2465,8 @@ def startgate_selftest() -> bool:
             (repo / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).write_text(text, encoding="utf-8")
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]},
+            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]},
+            {"matcher": "compact", "hooks": [{"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]},
             "skillOverrides": {"off": "user-invocable-only"}}), encoding="utf-8")
         parts, listed = start_bytes(repo), sorted(model_skills(repo))
         (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
