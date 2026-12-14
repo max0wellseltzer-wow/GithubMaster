@@ -31,3 +31,5 @@ loadout/skills/cost/cache-cost-advisor/cache-cost-advisor.pause/evals/pause-30-m
 loadout/skills/cost/price-before-task/price-before-task.base/evals/no-similar-history/graders/02-the-reply-says-no-comparison:-no-earlier.md -> loadout/skills/cost/price-before-task/price-before-task.base/evals/no-similar-history/graders/02-the-reply-says-no-comparison-no-earlier.md
 loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-the-repo's-claude/settingsjson-is-unchanged:-no-deny.md -> loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-the-repo's-claude/settingsjson-is-unchanged-no-deny.md
 loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question:.md -> loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question.md
+# 2026-12-14, Max (PR 350 follow-up): "what are you waiting for" to deleting the now-identical Windows twin
+workshop/bench/surface/16-new-seed.windows.txt -> (deleted)

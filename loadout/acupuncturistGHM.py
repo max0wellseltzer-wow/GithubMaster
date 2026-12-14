@@ -129,12 +129,11 @@ def load(repo: Path) -> dict:
     for page in sorted((repo / ".claude" / "rules").glob("**/*.md")):
         if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes()[:4000], re.S):
             rules += page.stat().st_size
-    skills = 0
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        text = page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
-        head = re.match(r"\A﻿?---\n(.*?)\n---", text, re.S)
-        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else [])
-                      if line.startswith(("name:", "description:")))
+    # benchGHM's own count (one copy, 2026-12-14): only skills the model is listed (no disable-model-invocation,
+    # not user-invocable-only), and a folded description in full. Imported, not run: no session, no hooks.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workshop" / "bench"))
+    import benchGHM
+    skills = sum(benchGHM.skill_bytes(head) for head in benchGHM.model_skills(repo).values())
     return {"claude.md": claude, "rules": rules, "skills": skills}
 
 
@@ -330,6 +329,21 @@ def selftest() -> int:
         (repo / ".claude" / "rules" / "b.md").write_text("---\npaths: src/**\n---\n" + "x" * (RULES_MAX + 1))
         points(repo, remember=True)
         cases.append(("an unconditional rule counts, a `paths:` rule does not", names() == ["rules"]))
+        sk = repo / ".claude" / "skills"
+        for name, head in (("hid", "name: hid\ndescription: " + "h" * 50 + "\ndisable-model-invocation: true"),
+                           ("off", "name: off\ndescription: " + "o" * 50),
+                           ("shown", "name: shown\ndescription: >-\n  " + "f" * 40 + "\n  " + "g" * 40)):
+            if name == "shown":
+                cases.append(("a skill hidden from the model is not counted", load(repo)["skills"] == 0))
+            (sk / name).mkdir(parents=True)
+            (sk / name / "SKILL.md").write_text(f"---\n{head}\nother: 1\n---\nbody", encoding="utf-8")
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"skillOverrides": {"off": "user-invocable-only"}}))
+        cases.append(("a folded description counts in full",
+                      load(repo)["skills"] == len("name: shown") + len("description: >-") + 2 * (40 + 1)))
+        for name in ("shown", "hid", "off"):
+            (sk / name / "SKILL.md").unlink()
+            (sk / name).rmdir()
+        (repo / ".claude" / "settings.json").unlink()
         (repo / "scratch").mkdir()
         (repo / "scratch" / "x").write_bytes(b"\0" * (SCRATCH_MAX + 1))
         cases.append(("a heavy scratch/ is found", "scratch" in names()))

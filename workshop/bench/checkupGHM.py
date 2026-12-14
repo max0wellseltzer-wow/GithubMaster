@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 39 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 41 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -7,7 +7,7 @@ The bench proves pieces stack by installing them (minutes). This reads the repo 
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          windows, hooks, preflight, argv repo
+          windows, win order, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
@@ -303,7 +303,57 @@ def installed() -> list:
     return [f"{name} differs from {rel(sources[Path(name).name][0])}: copy it over (an apply of the preset does)"
             for name in git("ls-files", ".claude/hooks", ".claude/bin").splitlines()
             if name.endswith(".py") and len(sources.get(Path(name).name, [])) == 1 and (GM / name).is_file()
-            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()]
+            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()] + neighbours()
+
+
+NEIGHBOUR_COPIES = {".claude/hooks/graph_fresh.py": "kits/find/graphify/graphify.base/graph_fresh.py"}
+
+
+def neighbours(near: Path | None = None) -> list:
+    """brain, beside GithubMaster (cloud /home/user/brain, PC C:\\brain), runs its own copy of graphify's graph_fresh.py.
+    One that differs from loadout's is the graph kept by older rules there, and every session start's doctor finds
+    an older copy carried (2026-12-13: brain's lacked a fix GithubMaster had). No neighbour on this disk: nothing to say.
+    The last `if said:` block is left out: brain prints to the owner only, never to the model (Max, 2026-12-05)."""
+    near = GM.parent / "brain" if near is None else near
+    body = lambda path: path.read_bytes().rsplit(b"\n    if said:", 1)[0]
+    return [f"{near.name}'s {name} differs from {rel(G / source)}: copy it over in {near.name}" for name, source in NEIGHBOUR_COPIES.items()
+            if (near / name).is_file() and (G / source).is_file() and body(near / name) != body(G / source)]
+
+
+DRIVE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]")
+
+
+def drive_letters(raw: str, name: str = ".mcp.json") -> list:
+    """A path that starts with a drive letter (C:\\...) in a file every checkout reads runs on one PC only: on any
+    other PC or in the cloud that MCP server does not start, and nothing says why."""
+    try:
+        data = json.loads(raw or "{}")
+    except ValueError:
+        return []                       # text() says the JSON does not parse
+    found, todo = [], [data]
+    while todo:
+        item = todo.pop()
+        todo += list(item.values()) if isinstance(item, dict) else item if isinstance(item, list) else []
+        found += [item] if isinstance(item, str) and DRIVE.search(item) else []
+    return [f"{name} names a drive-letter path ({value[:60]}): it starts on one PC only; use a path in the repo" for value in sorted(set(found))]
+
+
+def neighbours_selftest() -> bool:
+    """A neighbour's graph_fresh.py that differs is a fault, the same bytes or no neighbour are none; a drive-letter
+    path anywhere in .mcp.json is a fault, a repo-relative path or a URL is none."""
+    import tempfile
+    near = Path(tempfile.mkdtemp()) / "brain"
+    (near / ".claude" / "hooks").mkdir(parents=True)
+    copy = near / ".claude" / "hooks" / "graph_fresh.py"
+    copy.write_bytes((G / NEIGHBOUR_COPIES[".claude/hooks/graph_fresh.py"]).read_bytes())
+    same = neighbours(near)
+    copy.write_bytes(copy.read_bytes().rsplit(b"\n    if said:", 1)[0] + b"\n    if said:      # owner only\n        print(1)\n")
+    owner = neighbours(near)
+    copy.write_text("old\n", encoding="utf-8")
+    good = '{"mcpServers": {"g": {"command": "python", "args": ["tools/g.py", "https://x.io/a"]}}}'
+    bad = '{"mcpServers": {"g": {"command": "C:\\\\Python\\\\python.exe", "args": ["d:/brain/x.py"]}}}'
+    return (same == [] and owner == [] and "differs" in " ".join(neighbours(near)) and neighbours(near.parent / "none") == []
+            and drive_letters(good) == [] and len(drive_letters(bad)) == 2 and drive_letters("{") == [])
 
 
 def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
@@ -546,6 +596,57 @@ def windows_selftest() -> bool:
             and len(windows_unsafe(["x/05-nothing:-no-file.md", "aux.txt", "dir./f", "a/b?.md", "COM3"])) == 5)
 
 
+# Windows compares paths without case (PureWindowsPath sorts lower-cased parts), Linux and macOS by the bytes, so a
+# sorted(folder.iterdir()) written into a page reads as stale on one of them: the layout guard's home index listed
+# SPARK.md first on Linux and last on Windows, and every Windows CI job failed (2026-12-13). win_order runs each
+# generator's check with Path ordered as Windows orders it, so the class shows on Linux before Windows CI meets it.
+WIN_ORDER = ("import pathlib, runpy, sys\n"
+             "key = lambda p: p.as_posix().lower().split('/')\n"
+             "for op in ('__lt__', '__le__', '__gt__', '__ge__'):\n"
+             "    setattr(pathlib.PurePath, op, (lambda cmp: lambda a, b: cmp(key(a), key(b))"
+             " if isinstance(b, pathlib.PurePath) else NotImplemented)(getattr(list, op)))\n"
+             "sys.argv = sys.argv[1:]\n"
+             "sys.path.insert(0, str(pathlib.Path(sys.argv[0]).resolve().parent))\n"
+             "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+ORDERED = (("loadout/guards/layout/guard.py", "--homes"),            # each home's README index
+           ("loadout/guards/layout/guard.py", "--selftest"),         # its "home index order" case, made to bite on Linux
+           ("workshop/bench/benchGHM.py", "--map-check"))           # workshop/maps/PIECES.md and pieces.canvas
+
+
+def win_order(scripts=ORDERED, top: Path = GM) -> list:
+    """Each generator whose page is committed (ORDERED) still finds its page true when paths sort as Windows sorts
+    them, case ignored: a sorted(Path...) that reaches committed text sorts by text (key=lambda p: p.name)."""
+    out = []
+    for script, *args in scripts:
+        done = subprocess.run([sys.executable, "-S", "-B", "-c", WIN_ORDER, str(top / script), *args], cwd=top,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        if done.returncode != 0:
+            last = ((done.stdout + done.stderr).strip().splitlines() or ["no output"])[-1][:140]
+            out.append(f"`python {script} {' '.join(args)}` fails when paths sort as on Windows (case ignored): {last}. "
+                       "Sort what reaches the page by text: sorted(..., key=lambda p: p.name)")
+    return out
+
+
+def win_order_selftest() -> bool:
+    """A generator that lists sorted(folder.iterdir()) against its committed page holds on Linux and is caught here;
+    the same one sorting by name holds both ways."""
+    import tempfile
+    gen = ("import sys; from pathlib import Path\nhere = Path(sys.argv[0]).resolve().parent / 'box'\n"
+           "listed = [p.name for p in sorted(here.iterdir(){key})]\n"
+           "sys.exit(listed != (here.parent / 'PAGE.txt').read_text().split())\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        top = Path(tmp)
+        (top / "box").mkdir()
+        for name in ("SPARK.md", "b.md", "spark-a.json"):
+            (top / "box" / name).write_text("x", encoding="utf-8")
+        (top / "PAGE.txt").write_text("SPARK.md b.md spark-a.json", encoding="utf-8")
+        (top / "old.py").write_text(gen.replace("{key}", ""), encoding="utf-8")
+        (top / "new.py").write_text(gen.replace("{key}", ", key=lambda p: p.name"), encoding="utf-8")
+        plain = subprocess.run([sys.executable, "-S", "-B", str(top / "old.py")], cwd=top).returncode
+        return (plain == 0 or sys.platform == "win32") and len(   # on Windows the plain sort already ignores case
+               win_order((("old.py",),), top)) == 1 and win_order((("new.py",),), top) == []
+
+
 def text() -> list:
     """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, the JSON parses,
     and no path git tracks is one a Windows checkout cannot write (windows_unsafe)."""
@@ -556,6 +657,7 @@ def text() -> list:
             json.loads(read(name) or "{}")
         except ValueError:
             out.append(f"{name} is not valid JSON")
+    out += drive_letters(read(".mcp.json"))
     return out + windows_unsafe(p for p in git(*ASKED[4]).split("\0") if p)
 
 
@@ -853,7 +955,7 @@ def small_verdicts_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, preflight, argv_repo]
+          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
