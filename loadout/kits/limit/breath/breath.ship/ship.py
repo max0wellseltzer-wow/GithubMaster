@@ -294,6 +294,56 @@ def look(top: Path) -> tuple[str, str]:
     return "WAITING", f"flaky job(s) re-run once: look again later ({url})"
 
 
+def merge_watchers() -> set:
+    """PR numbers that a running `queue_status.py ... --merge` loop is waiting on (Linux /proc; elsewhere none)."""
+    found: set = set()
+    for cmd in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            words = cmd.read_bytes().decode("utf-8", "replace").split("\0")
+        except OSError:
+            continue
+        if any(w.endswith("queue_status.py") for w in words) and "--merge" in words:
+            found |= {int(w) for w in words if w.isdigit()}
+    return found
+
+
+def ci_nudge(top: Path, hook: dict, watchers=merge_watchers) -> str:
+    """Stop hook (`ship.py --stop`): the reason to send the session back, or "" to let it stop.
+    Max, 2026-12-14: "We have to make using tools to get this stuff checked always, not just when I have to beg".
+    A non-draft open PR of this branch whose CI is red, or is running or green with no merge loop on it, sends the
+    session back once per PR head and state. Drafts are work in progress: silent. Never on a turn already sent back."""
+    if hook.get("stop_hook_active"):
+        return ""
+    try:
+        name = branch(top)
+        owner, repo = slug(top)
+    except Stop:
+        return ""
+    if name in ("master", "main"):
+        return ""
+    open_ = api(f"repos/{owner}/{repo}/pulls?head={owner}:{name}&state=open") or []
+    if not open_ or open_[0].get("draft"):
+        return ""
+    n, sha = open_[0]["number"], open_[0]["head"]["sha"]
+    runs = (api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or []
+    failed = [r for r in runs if r.get("conclusion") in FAILED]
+    state = "red" if failed else "running" if any(r.get("status") != "completed" for r in runs) else "green"
+    memo = hookkit.load(top, STATE, {})
+    key = f"{n}:{sha}:{state}"
+    if key in memo.get("nudged", []) or (state != "red" and n in watchers()):
+        return ""
+    memo["nudged"] = (memo.get("nudged", []) + [key])[-50:]
+    hookkit.save(top, STATE, memo)
+    loop = (f"python -B .claude/skills/merge-queue/queue_status.py {owner}/{repo} {n} --merge"
+            if (top / ".claude" / "skills" / "merge-queue" / "queue_status.py").is_file() else "")
+    start = (f"start `{loop}` as a BACKGROUND task (it merges on READY and wakes you on red), then go on"
+             if loop else "merge it when every check is green")
+    if state == "red":
+        return (f"PR #{n}: {', '.join(r['name'] for r in failed[:3])} failed on {sha[:8]}. Read the job log "
+                f"({failed[0].get('details_url') or open_[0]['html_url']}), fix the root cause, push, then {start}.")
+    return f"PR #{n} is ready and its CI is {state}, but nothing is merging it: {start}."
+
+
 def everything(top: Path, files: list, message: str, trailers: tuple) -> tuple[str, str]:
     if files:
         save(top, files, message, trailers)   # a local commit only: nothing leaves the checkout before the gate
@@ -312,6 +362,16 @@ def main(argv: list) -> int:
         return 0
     if argv == ["--selftest"]:
         return selftest()
+    if argv == ["--stop"]:
+        try:
+            hook = json.loads(sys.stdin.read() or "{}")
+        except ValueError:
+            hook = {}
+        top = Path(git(Path(hook.get("cwd") or Path.cwd()), "rev-parse", "--show-toplevel").stdout.strip() or ".")
+        why = ci_nudge(top, hook if isinstance(hook, dict) else {})
+        if why:
+            print(json.dumps(hookkit.block(why)))
+        return 0
     verb, rest = argv[0], argv[1:]
     message, title, body, trailers, files = "", "", "", [], []
     while rest:
@@ -465,6 +525,20 @@ def selftest() -> int:
         replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"}]}
         bad += ["a real failure did not stop"] * (look(top)[0] != "STOP")
         del os.environ["GHM_ASK_STUB"]
+        # ci_nudge (the --stop hook): red always nudges, once per head; running nudges only with no merge loop
+        ready = {"number": 7, "draft": False, "html_url": "u/7", "head": {"sha": head}}
+        running = [{**job, "status": "in_progress", "conclusion": None}]
+        red = [{**job, "conclusion": "failure"}]
+        for name, prs, runs, loops, hook, want in (
+                ("red", [ready], red, {7}, {}, "failed"), ("running, no loop", [ready], running, set(), {}, "nothing is merging it"),
+                ("running, loop", [ready], running, {7}, {}, ""), ("draft", [{**ready, "draft": True}], red, set(), {}, ""),
+                ("no PR", [], red, set(), {}, ""), ("sent back already", [ready], red, set(), {"stop_hook_active": 1}, "")):
+            hookkit.save(top, STATE, {})
+            replies["repos/me/proj/pulls?head"], replies["repos/me/proj/commits"] = prs, {"check_runs": runs}
+            got = ci_nudge(top, hook, lambda loops=loops: loops)
+            bad += [f"ci_nudge {name}: {got!r}"] * (not (want in got and got) if want else got != "")
+        first = ci_nudge(top, {}, lambda: set())
+        bad += ["ci_nudge said red twice for one head"] * (not first or bool(ci_nudge(top, {}, lambda: set())))
     os.chdir(keep)
     return hookkit.report("SHIP", bad)
 

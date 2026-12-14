@@ -56,6 +56,26 @@ twice the turns and cost of the open sheet. The floor was missed: closed book gi
 
     python -B workshop/bench/sheetsGHM.py <repo> --close <sheet.toml> --out <closed.toml>
 
+`--contract` writes a sheet from the surface snapshots: one question per `ghm` case (saved line count; exit code when non-zero),
+each answer computed here and checked by running its key.
+
+    python -B workshop/bench/sheetsGHM.py . --contract --out <sheet.toml>
+    python -B workshop/bench/sheetsGHM.py . --contract --check <sheet.toml>     exit 1 if the sheet is stale
+
+The sheet lives with the other exam sheets: workshop/vaults/wayfinder/first-whole-preset/sheets-contract.toml (35
+questions on 2026-12-14). Bench it: benchGHM.py --exam . --questions <that file> --model haiku --arm bare. Its keys
+read the snapshots in the copy, so a snapshot re-pinned since is graded by what it says then; a case added since is
+not asked until the sheet is written again (a new label), which --check says.
+
+    python -B workshop/bench/sheetsGHM.py . --twins --out workshop/vaults/wayfinder/first-whole-preset/recall-exam-hard.toml
+    python -B workshop/bench/sheetsGHM.py --twins-selftest
+
+`--twins` writes hard twins of recall-exam's four ceiling questions (itemsGHM: 97-99% RIGHT): the same code, found by
+the same description, but each answer must be read or run out of it (the order forms writes rules in, what find_piece
+returns for a path or a family, which of three `replay`s acts, which paths the rule guard covers). Each truth is
+computed twice, by running the repo's own function in the key and by the rule written out here (recall_twins), and a
+twin whose two disagree is dropped.
+
 `--close` closes a sheet already written: the same ids, asks and order, each key run once at the sheet's base and its
 closed key checked as above, in about 20 minutes for 42 questions in place of a new draw.
 """
@@ -739,7 +759,8 @@ def reformat(sheet: Path) -> str:
 def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple, book: bool = False) -> str:
     head = [
         f"# Question sheet made by workshop/bench/sheetsGHM.py for {repo_name}: seed {seed}, {len(chosen)} questions.",
-        "# Kinds: " + ", ".join(f"{k} {counts[k]}" for k in KINDS + HARD_KINDS if k in counts) + ".",
+        "# Kinds: " + ", ".join(f"{k} {counts[k]}" for k in KINDS + HARD_KINDS + tuple(sorted(set(counts) - set(KINDS + HARD_KINDS)))
+                                if k in counts) + ".",
         "# Each key runs in an untouched copy of the repo at grading time and is checked twice before it is kept.",
         "# Frozen: this file is the sheet. Its label is its name and the sha256 of its text, so an edit makes a new label.",
         "# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare",
@@ -1015,6 +1036,337 @@ def _refused(call) -> bool:
     return False
 
 
+def contract_questions(repo: Path) -> list:
+    """One question per `ghm` case pinned in surface/cases.txt, its answer computed here from the snapshot: how many
+    lines the saved output has (`lines N`), and for a case that exits non-zero, which exit code (`exit N`)."""
+    folder = repo / "workshop" / "bench" / "surface"
+    out = []
+    for line in (folder / "cases.txt").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#") or "|" not in line:
+            continue
+        name, args = (x.strip() for x in line.split("|", 1))
+        snap = folder / f"{name}.txt"
+        if not snap.is_file():
+            continue
+        text = snap.read_text(encoding="utf-8")
+        path = f"workshop/bench/surface/{name}.txt"
+        body = f"import pathlib,re; t=pathlib.Path('{path}').read_text(encoding='utf-8'); "
+        out.append({"ask": f"The surface test pins the output of `ghm {args}` in {path}. How many lines does that saved file have?",
+                    "key": f'python -c "{body}print(\'lines\', t.count(chr(10)))"', "pick": r"^lines (\d+)$",
+                    "expected": str(text.count("\n"))})
+        code = re.findall(r"\[exit (\d+)\]\s*$", text)
+        if code and code[-1] != "0":
+            out.append({"ask": f"The surface test pins `ghm {args}` in {path}. What exit code does that saved file record?",
+                        "key": f'python -c "{body}print(\'exit\', re.findall(r\'\\[exit (\\d+)\\]\', t)[-1])"',
+                        "pick": r"^exit (\d+)$", "expected": code[-1]})
+    return out
+
+
+def contract_text(repo: Path) -> tuple[str, int, int]:
+    """(the contract sheet's text, questions kept, dropped); a question whose key, run in the repo, does not print the
+    computed truth is dropped. The repo is named by its main checkout (a worktree's name would change the label)."""
+    kept, dropped = [], []
+    for cand in contract_questions(repo):
+        run = subprocess.run(cand["key"], shell=True, cwd=repo, capture_output=True, text=True, timeout=60)
+        got = re.search(cand["pick"], run.stdout.strip(), re.M)
+        (kept if got and got.group(1) == cand["expected"] else dropped).append(cand)
+    common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repo,
+                            capture_output=True, text=True).stdout.strip()
+    name = Path(common).parent.name if common else repo.name
+    return render([("contract", c) for c in kept], name, 0, {"contract": len(kept)}, ()), len(kept), len(dropped)
+
+
+def contract_sheet(repo: Path, out: Path) -> dict:
+    """Write the contract sheet to out (contract_text)."""
+    text, kept, dropped = contract_text(repo)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    return {"kept": kept, "dropped": dropped}
+
+
+def contract_stale(repo: Path, sheet: Path) -> list[str]:
+    """Why the sheet on disk is not what --contract writes now (a surface case added, renamed or re-pinned), or []."""
+    if not sheet.is_file():
+        return [f"{sheet} is not there: python -B workshop/bench/sheetsGHM.py . --contract --out {sheet.as_posix()}"]
+    now, _, dropped = contract_text(repo)
+    if now == sheet.read_text(encoding="utf-8"):
+        return [f"{dropped} questions dropped (a key that does not print its truth)"] * bool(dropped)
+    asked = lambda text: {q["ask"] for q in tomllib.loads(text).get("q", [])}
+    gone, new = asked(sheet.read_text(encoding="utf-8")) - asked(now), asked(now) - asked(sheet.read_text(encoding="utf-8"))
+    return ([f"STALE: {sheet.name} differs from what --contract writes now ({len(new)} questions new, {len(gone)} gone); "
+             "write it again with --contract --out, a new label"] + [f"  new: {a}" for a in sorted(new)[:5]]
+            + [f"  gone: {a}" for a in sorted(gone)[:5]])
+
+
+def contract_sheet_selftest() -> bool:
+    """A planted surface with a zero-exit and a failing case: two true questions, and a lying key is dropped."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        folder = repo / "workshop" / "bench" / "surface"
+        folder.mkdir(parents=True)
+        (folder / "cases.txt").write_text("# c\n01-a | a\n02-b | b {ws}\n03-gone | gone\n", encoding="utf-8")
+        (folder / "01-a.txt").write_text("# command: ghm a\nhi\n[exit 0]\n", encoding="utf-8")
+        (folder / "02-b.txt").write_text("# command: ghm b\nREFUSED\n[exit 1]\n", encoding="utf-8")
+        got = contract_questions(repo)
+        assert [c["expected"] for c in got] == ["3", "3", "1"], got
+        res = contract_sheet(repo, repo / "out.toml")
+        assert res == {"kept": 3, "dropped": 0}, res
+        sheet = tomllib.loads((repo / "out.toml").read_text(encoding="utf-8"))
+        assert [q["id"] for q in sheet["q"]] == ["contract-01", "contract-02", "contract-03"], sheet
+        (folder / "02-b.txt").write_text("# command: ghm b\nREFUSED\n[exit 1]\n", encoding="utf-8")
+        assert contract_stale(repo, repo / "out.toml") == [], contract_stale(repo, repo / "out.toml")
+        assert "Kinds: contract 3." in (repo / "out.toml").read_text(encoding="utf-8")
+        (folder / "cases.txt").write_text("# c\n01-a | a\n02-b | b {ws}\n04-new | new\n", encoding="utf-8")
+        (folder / "04-new.txt").write_text("# command: ghm new\nx\n[exit 0]\n", encoding="utf-8")
+        said = contract_stale(repo, repo / "out.toml")
+        assert said and said[0].startswith("STALE") and "1 questions new" in said[0], said
+        assert "is not there" in contract_stale(repo, repo / "none.toml")[0]
+        liar = dict(got[0], expected="99")
+        assert not re.search(liar["pick"], "lines 3") or re.search(liar["pick"], "lines 3").group(1) != liar["expected"]
+    return True
+
+
+# ---- hard twins of recall-exam's ceiling questions (--twins) -----------------------------------------------------
+# itemsGHM (2026-12-14) found where-forms, where-replay, where-find-piece and where-rule-names at the ceiling: 97-99%
+# RIGHT over 77 runs of 11 arms, so they part no arms on RIGHT. Each twin asks after the same piece of code, found by
+# the same description, but its answer needs the code READ or RUN, not only found, and each carries a trap (TWIN_WHY).
+# The key loads the module that defines the function (found by ast, as HEAD reads the copy) and calls it; the truth is
+# computed here a second way, from the copy's files, by rules written out in Python: where the two disagree (the
+# code changed what it does) the question is dropped, never asked with a wrong key.
+
+TWIN_WHY = {
+    "where-forms-order": "the order is spelled form by form, each in both shells; a non-Bash rule passes as it is",
+    "where-forms-count": "`Bash(git)` gets no `git -C` form (no space after git); a non-shell rule counts once",
+    "where-replay-all": "four files hold the text of a replay def: one only inside a string (a test's fake), so grep says four",
+    "where-replay-span": "three functions are named replay; only one has a session make one tool call",
+    "where-find-piece-path": "a path is read by its last part, and a `+option` falls back to the piece without it",
+    "where-find-piece-family": "a family name is no piece: it raises, though a folder of that name exists",
+    "where-rule-names-count": "the set spans two lines; a copy of the guard in .claude is not in the copy",
+    "where-rule-names-paths": "names match without case, by the last part only; rule folders match anywhere in the path",
+}
+TWIN_LOAD = ("import importlib.util\n"
+             "def load(name):\n"
+             f"    hits = [rel for rel, tree in FILES if any(isinstance(n, {FUNC}) and n.name == name for n in ast.walk(tree))]\n"
+             "    assert len(hits) == 1, hits\n"
+             "    spec = importlib.util.spec_from_file_location('twin_' + name, hits[0])\n"
+             "    module = importlib.util.module_from_spec(spec)\n"
+             "    spec.loader.exec_module(module)\n"
+             "    return module\n")
+TWIN_SKIP = ("workshop/archived/",)      # old files, as recall-exam's own keys leave out (`'archived' not in p.parts`)
+TWIN_FORMS_IN = (["Bash(git push *)", "Read(./.env)"], ["Bash(git)", "Bash(git log *)", "Bash(rm -rf *)", "Edit(.env)"])
+TWIN_PATHS = ("docs/CLAUDE.md", "notes/claude.md.bak", ".github/copilot-instructions.md", "src/.cursor/rules/a.mdc",
+              "x.cursorrules", ".clinerules/readme.txt", "GEMINI.MD", "agents.md/notes.txt")
+
+
+def twin_forms(rules: list) -> list:
+    """forms' rule, written out here: each Bash rule in both shells, a git one also as `git -C * ...`."""
+    out = []
+    for rule in rules:
+        typed = rule[5:-1] if rule.startswith("Bash(") and rule.endswith(")") else ""
+        if not typed:
+            out.append(rule)
+            continue
+        for form in [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else []):
+            out += [f"Bash({form})", f"PowerShell({form})"]
+    return out
+
+
+def twin_piece(root: Path, name: str) -> str:
+    """find_piece's rule, written out here: the last part of a path; the name, then the name before `+`; the one
+    folder under loadout/ of that name holding an install.py; `error` for none or two."""
+    name = name.replace("\\", "/").rstrip("/").split("/")[-1]
+    folders: dict = {}
+    for path in sorted((root / "loadout").rglob("install.py")):
+        if "__pycache__" not in path.parts:
+            folders.setdefault(path.parent.name, []).append(path.parent.relative_to(root).as_posix())
+    for want in dict.fromkeys([name, name.split("+")[0]]):
+        hits = folders.get(want, [])
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            return "error"
+    return "error"
+
+
+def recall_twins(root: Path, hide: tuple) -> list:
+    """The twins whose truth this copy allows, each {id, twin_of, ask, key, pick, expected}. A twin is left out when
+    its premise fails here (forms defined twice, no replay that makes a tool call, no unique dotted piece...)."""
+    hide = tuple(hide) + TWIN_SKIP
+    trees = repo_files(root, hide)
+    functions = defs(trees, (ast.FunctionDef, ast.AsyncFunctionDef))
+    head = HEAD.format(skip=COPY_SKIP, hide=hide)
+    out = []
+
+    def add(qid, twin_of, ask, code, pick, expected):
+        out.append({"id": qid, "twin_of": twin_of, "ask": ask, "key": key_of(head + code), "pick": pick,
+                    "expected": str(expected), "why": TWIN_WHY[qid]})
+    forms_ask = ("Find the function in this repository (outside `workshop/archived/`) that writes one permission rule for "
+                 "Bash, for PowerShell and for `git -C` (this question does not name it). ")
+    if len(functions.get("forms", [])) == 1:
+        rules = TWIN_FORMS_IN[0]
+        add("where-forms-order", "where-forms", forms_ask + f"What list does it return for the input `{rules!r}`? Give "
+            "each rule it returns, in the order it returns them, separated by a space, a bar and a space (` | `).",
+            f"print('got', ' | '.join(load('forms').forms({rules!r})))\n", "^got (.+)$", " | ".join(twin_forms(rules)))
+        rules = TWIN_FORMS_IN[1]
+        add("where-forms-count", "where-forms", forms_ask + f"How many rules does it return for the input `{rules!r}`? "
+            "Give the number.", f"print('n', len(load('forms').forms({rules!r})))\n", "^n (\\d+)$", len(twin_forms(rules)))
+    replays = sorted(rel for rel, _ in functions.get("replay", []))
+    if len(replays) >= 2 and one_order(replays):
+        add("where-replay-all", "where-replay", "Which Python files in this repository define a function named `replay` "
+            "with a `def` statement in their own code (text inside a string or a comment does not count; leave out "
+            f"folders whose name starts with a dot, and `workshop/archived/`)? Give their paths from the repo root {LIST_WORDS}.",
+            f"print('at', ', '.join(sorted(rel for rel, tree in FILES if any(isinstance(n, {FUNC}) and n.name == 'replay' "
+            "for n in ast.walk(tree)))))\n", "^at (.+)$", ", ".join(replays))
+    acting = [node for _, node in functions.get("replay", []) if "make one tool call" in " ".join((ast.get_docstring(node) or "").split())]
+    if len(acting) == 1:
+        add("where-replay-span", "where-replay", "Several Python files (outside `workshop/archived/`) define a function "
+            "named `replay`. Take the one "
+            "that has a real Claude Code session make one tool call. How many lines does that function span, from its "
+            "`def` line to its last line, both counted? Give the number.",
+            f"F = [n for rel, tree in FILES for n in ast.walk(tree) if isinstance(n, {FUNC}) and n.name == 'replay' "
+            "and 'make one tool call' in ' '.join((ast.get_docstring(n) or '').split())]\n"
+            "assert len(F) == 1\nprint('n', F[0].end_lineno - F[0].lineno + 1)\n", "^n (\\d+)$",
+            acting[0].end_lineno - acting[0].lineno + 1)
+    if len(functions.get("find_piece", [])) == 1:
+        pieces = sorted(p for p in {f.parent.name for f in (root / "loadout").rglob("install.py")} if "." in p
+                        and twin_piece(root, p) != "error")
+        piece = "rtk.base" if "rtk.base" in pieces else (pieces[0] if pieces else None)
+        piece_ask = ("Find the function in this repository (outside `workshop/archived/`) that turns a piece's name, like "
+                     "`rtk.base`, into the piece's folder (this question does not name it). ")
+        call = ("import pathlib\ntry:\n    got = load('find_piece').find_piece({arg!r})\n"
+                "    print('got', got.resolve().relative_to(pathlib.Path.cwd().resolve()).as_posix())\n"
+                "except Exception:\n    print('got error')\n")
+        if piece:
+            arg = f"kits/old-place/{piece}+fast"
+            add("where-find-piece-path", "where-find-piece", piece_ask + f"What does it return for `{arg}`? Give the "
+                "folder as a path from the repo root, or `error` if it raises an error.", call.format(arg=arg),
+                "^got (.+)$", twin_piece(root, arg))
+            family = piece.split(".")[0]
+            add("where-find-piece-family", "where-find-piece", piece_ask + f"What does it return for `{family}`? Give "
+                "the folder as a path from the repo root, or `error` if it raises an error.", call.format(arg=family),
+                "^got (.+)$", twin_piece(root, family))
+    holders = []
+    for rel, tree in trees:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "RULE_NAMES" for t in node.targets):
+                holders.append((rel, tree, node))
+    if len(holders) == 1 and len(functions.get("is_rule_file", [])) == 1:
+        _, tree, node = holders[0]
+        names = ast.literal_eval(node.value)
+        dirs = next((ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                     and any(getattr(t, "id", None) == "RULE_DIRS" for t in n.targets)), ())
+        guard_ask = ("A guard in this repository (outside `workshop/archived/`) refuses to let a session write rule files (CLAUDE.md, AGENTS.md and the "
+                     "like); its Python file holds the set of those file names. ")
+        add("where-rule-names-count", "where-rule-names", guard_ask + "How many names does that set hold? Give the number.",
+            "N = [ast.literal_eval(n.value) for rel, tree in FILES for n in ast.walk(tree) if isinstance(n, ast.Assign) "
+            "and any(getattr(t, 'id', None) == 'RULE_NAMES' for t in n.targets)]\nassert len(N) == 1\nprint('n', len(N[0]))\n",
+            "^n (\\d+)$", len(names))
+
+        def ruled(rel: str) -> bool:
+            low = rel.lower()
+            return low.rsplit("/", 1)[-1] in names or any(low.startswith(d) or ("/" + d) in low for d in dirs)
+        listed = ", ".join(f"`{p}`" for p in TWIN_PATHS)
+        add("where-rule-names-paths", "where-rule-names", guard_ask + "The same file has a function that says whether a "
+            f"path (from the repo root) is a rule file. Which of these paths does it call rule files: {listed}? Give "
+            "those it does, in the order listed here, separated by a comma and a space, or `none`.",
+            f"is_rule = load('is_rule_file').is_rule_file\nP = {list(TWIN_PATHS)!r}\n"
+            "print('got', ', '.join(p for p in P if is_rule(p)) or 'none')\n", "^got (.+)$",
+            ", ".join(p for p in TWIN_PATHS if ruled(p)) or "none")
+    return [dict(c, key=c["key"].replace(head, head + TWIN_LOAD, 1)) if "load(" in c["key"] else c for c in out]
+
+
+def twins_sheet(repo: Path, out: Path, hide: tuple) -> dict:
+    """Write the twins sheet: each twin's key run in two fresh copies made as the bare arm's (validate: the same answer
+    twice, and the truth recall_twins computed a second way). Returns {kept: [ids], dropped: {id: why}, _label}."""
+    with tempfile.TemporaryDirectory(prefix="twins-") as tmp:
+        first, second = Path(tmp, "a"), Path(tmp, "b")
+        copy_for_bare_arm(repo, hide, first)
+        copy_for_bare_arm(repo, hide, second)
+        verdicts = [(c, validate(c, [first, second])) for c in recall_twins(first, hide)]
+    kept = [c for c, v in verdicts if v == "kept"]
+    head = ["# Hard twins of recall-exam's ceiling questions, made by workshop/bench/sheetsGHM.py --twins for "
+            f"{repo.name}: {len(kept)} questions.",
+            "# itemsGHM found where-forms, where-replay, where-find-piece and where-rule-names RIGHT in 97-99% of 77 runs",
+            "# (11 arms): they part no arms. Each twin asks after the same code, by the same description, but must read or",
+            "# run it. Each key runs in an untouched copy of the repo at grading time and was checked twice, against a",
+            "# truth computed a second way, before it was kept. Frozen: an edit makes a new label.",
+            "# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare",
+            f"# The copy leaves out: {', '.join(hide) if hide else 'nothing beyond the copy rules'}.", ""]
+    body = []
+    for c in kept:
+        body += [f"# twin of {c['twin_of']}; trap: {c['why']}", "[[q]]", f"id = {json.dumps(c['id'])}",
+                 f"ask = {toml_text(c['ask'])}", f"key = {toml_text(c['key'])}", f"pick = {toml_text(c['pick'])}", ""]
+    text = "\n".join(head + body)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    return {"kept": [c["id"] for c in kept], "dropped": {c["id"]: v for c, v in verdicts if v != "kept"},
+            "_label": f"{out.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"}
+
+
+def twins_selftest() -> bool:
+    """A planted repo with forms (and an old one in workshop/archived/), three replays (one a string in a test's fake),
+    find_piece and the guard: every twin
+    is made, each key run in the repo gives the truth, twins_sheet keeps all eight and its TOML reads back; a forms
+    that changed its rule makes the order twin's key disagree with the truth computed here (dropped as `wrong`); a
+    second def of forms leaves its twins out."""
+    import textwrap
+    DEF = "d" + "ef "        # never a def line as text here: recall-exam's own keys find a def by its text
+    real = Path(__file__).resolve().parents[2]
+    with tempfile.TemporaryDirectory(prefix="twins-test-") as tmp:
+        repo = Path(tmp, "repo")
+        (repo / "loadout" / "kits" / "shrink" / "rtk" / "rtk.base").mkdir(parents=True)
+        (repo / "loadout" / "kits" / "shrink" / "rtk" / "rtk.base" / "install.py").write_text("x = 1\n", encoding="utf-8")
+        (repo / "loadout" / "kits" / "shrink" / "rtk" / "rtk.lean").mkdir()
+        (repo / "loadout" / "kits" / "shrink" / "rtk" / "rtk.lean" / "install.py").write_text("x = 1\n", encoding="utf-8")
+        (repo / "loadout" / "settings_merge.py").write_text(
+            (real / "loadout" / "settings_merge.py").read_text(encoding="utf-8"), encoding="utf-8")
+        guard = repo / "loadout" / "guards" / "rules" / "rules.base"
+        guard.mkdir(parents=True)
+        (guard / "rule_guard.py").write_text(
+            (real / "loadout" / "guards" / "rules" / "rules.base" / "rule_guard.py").read_text(encoding="utf-8"), encoding="utf-8")
+        (guard / "install.py").write_text("x = 1\n", encoding="utf-8")
+        bench = repo / "workshop" / "bench"
+        bench.mkdir(parents=True)
+        (bench / "benchGHM.py").write_text(textwrap.dedent('''
+            DEF replay(repo, tool, typed):
+                """Have a real Claude Code session make one tool call in repo."""
+                a = 1
+                return a
+            ''').replace("DEF", "def"), encoding="utf-8")
+        (bench / "jobGHM.py").write_text(f"{DEF}replay(transcript):\n    return 1\n", encoding="utf-8")
+        (repo / "workshop" / "archived").mkdir()          # an old forms: recall-exam's keys leave archived/ out, so do these
+        (repo / "workshop" / "archived" / "old.py").write_text(f"{DEF}forms(x):\n    return x\n", encoding="utf-8")
+        (repo / "workshop" / "lab").mkdir()
+        (repo / "workshop" / "lab" / "test_lab.py").write_text(f"FAKE = '{DEF}replay(repo, tool, typed):'\n", encoding="utf-8")
+        found = {c["id"]: c for c in recall_twins(repo, ())}
+        truths = {qid: exam_truth(repo, {"key": c["key"], "pick": c["pick"]}, {}) for qid, c in found.items()}
+        want = {"where-forms-order": "Bash(git push *) | PowerShell(git push *) | Bash(git -C * push *) | "
+                                     "PowerShell(git -C * push *) | Read(./.env)",
+                "where-forms-count": "9", "where-replay-all": "workshop/bench/benchGHM.py, workshop/bench/jobGHM.py",
+                "where-replay-span": "4", "where-find-piece-path": "loadout/kits/shrink/rtk/rtk.base",
+                "where-find-piece-family": "error", "where-rule-names-count": "9",
+                "where-rule-names-paths": "docs/CLAUDE.md, .github/copilot-instructions.md, src/.cursor/rules/a.mdc, "
+                                          ".clinerules/readme.txt, GEMINI.MD"}
+        checks = {
+            "every twin is made, with its truth": {q: c["expected"] for q, c in found.items()} == want,
+            "every key, run in the repo, gives that truth": all(truths[q] is not None and exam_grade(truths[q], want[q]) for q in want),
+        }
+        res = twins_sheet(repo, Path(tmp, "twins.toml"), ())
+        sheet = tomllib.loads(Path(tmp, "twins.toml").read_text(encoding="utf-8"))
+        checks["the sheet keeps all eight and reads back"] = (sorted(res["kept"]) == sorted(want) and not res["dropped"]
+                                                              and [q["id"] for q in sheet["q"]] == res["kept"])
+        merge = repo / "loadout" / "settings_merge.py"
+        merge.write_text(merge.read_text(encoding="utf-8").replace('for shell in ("Bash", "PowerShell")',
+                                                                   'for shell in ("PowerShell", "Bash")'), encoding="utf-8")
+        changed = {c["id"]: c for c in recall_twins(repo, ())}
+        checks["a forms that changed its order disagrees with the truth computed here"] = (
+            validate(changed["where-forms-order"], [repo, repo]) == "wrong")
+        (bench / "jobGHM.py").write_text(f"{DEF}replay(transcript):\n    return 1\n{DEF}forms(x):\n    return x\n", encoding="utf-8")
+        checks["a second def of forms leaves its twins out"] = not any(q.startswith("where-forms") for q in
+                                                                      (c["id"] for c in recall_twins(repo, ())))
+    for name, ok in checks.items():
+        print(f"{'ok  ' if ok else 'FAIL'} twins: {name}")
+    return all(checks.values())
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("repo", nargs="?", help="the repo the sheet asks about")
@@ -1031,15 +1383,34 @@ def main() -> int:
                     "questions, ids and order, written to --out (no candidate drawn again)")
     ap.add_argument("--reformat", metavar="SHEET", nargs="+", default=None, help="write sheets made before multi-line "
                     "keys again, every value unchanged (the label changes with the text)")
+    ap.add_argument("--contract", action="store_true", help="a sheet from the surface snapshots (one question per `ghm` case, "
+                    "answers computed in Python); needs a repo and --out")
+    ap.add_argument("--twins", action="store_true", help="hard twins of recall-exam's ceiling questions (recall_twins), "
+                    "answers computed; needs a repo and --out")
+    ap.add_argument("--twins-selftest", action="store_true", help="only the twins' selftest (seconds, not minutes)")
+    ap.add_argument("--check", metavar="SHEET", default=None, help="with --contract: exit 1 if SHEET is not what --contract "
+                    "writes now (a surface case added or re-pinned since)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
+    if a.twins_selftest:
+        return 0 if twins_selftest() else 1
+    if a.contract and a.check:
+        said = contract_stale(Path(a.repo or ".").resolve(), Path(a.check).resolve())
+        print("\n".join(said) or f"{a.check}: what --contract writes now")
+        return 1 if said else 0
+    if a.contract:
+        if not a.repo or not a.out:
+            ap.error("--contract needs a repo and --out")
+        res = contract_sheet(Path(a.repo).resolve(), Path(a.out).resolve())
+        print(f"wrote {a.out}: {res['kept']} contract questions, {res['dropped']} dropped")
+        return 0 if res["kept"] and not res["dropped"] else 1
     if a.reformat:
         for sheet in a.reformat:
             old = Path(sheet).read_bytes()
             print(f"{Path(sheet).name} {hashlib.sha256(old).hexdigest()[:12]} -> label {reformat(Path(sheet))}")
         return 0
     if a.selftest:
-        return 0 if selftest() else 1
+        return 0 if selftest() and contract_sheet_selftest() and twins_selftest() else 1
     if a.close:
         if not a.repo or not a.out:
             ap.error("--close needs a repo and --out")
@@ -1057,6 +1428,11 @@ def main() -> int:
             hide = (out.parent.relative_to(repo).as_posix() + "/",)
         except ValueError:
             hide = ()
+    if a.twins:
+        done = twins_sheet(repo, out, hide)
+        print(f"wrote {a.out}: kept {len(done['kept'])} {', '.join(done['kept'])}; dropped {done['dropped'] or 'none'}")
+        print(f"label {done['_label']}")
+        return 0 if done["kept"] and not done["dropped"] else 1
     kinds = HARD_KINDS if a.kinds == "hard" else tuple(a.kinds.split(",")) if a.kinds else KINDS
     unknown = [k for k in kinds if k not in KINDS + HARD_KINDS]
     if unknown:

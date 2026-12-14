@@ -4,6 +4,9 @@
     python -B workshop/bench/retireGHM.py simplify PRESET PIECE [--margin 0.10] [--model M] [--sheet WORDS]
                                                           Fishtest's simplification test: is PRESET~PIECE no worse
     python -B workshop/bench/retireGHM.py simplify --all [--margin 0.10]   every PRESET~PIECE arm the bench has rows for
+    python -B workshop/bench/retireGHM.py simplify PRESET PIECE --gsprt [--delta 0.15] [--tie 0.10] [--model M] [--sheet WORDS]
+                                                          the same question by Fishtest's GSPRT: ties counted, not
+                                                          dropped (trinomial); --penta pairs two rounds of a question
     python -B workshop/bench/retireGHM.py --selftest
 
 CONSTITUTION article 11 promised this: "a piece whose measured rent is a cost is not yet taken out by anything".
@@ -218,6 +221,141 @@ def simplify_all(rows: list, margin: float = 0.10) -> list:
                   "SIMPLIFY is no worse without it, not proof it costs: taking it out is Max's call."]
 
 
+# ---- simplify --gsprt: Fishtest's generalized SPRT, trinomial or pentanomial --------------------------------------
+# The binomial test above throws ties away and ends at the first round without-it WRONG and with-it RIGHT: one
+# unlucky run decides. Fishtest (official-stockfish/fishtest, server/fishtest/stats/LLRcalc.py, read 2026-12-14)
+# scores each game L/D/W = 0, 1/2, 1 (trinomial), or each game PAIR LL, LD+DL, LW+DD+WL, DW+WD, WW = 0..1 in quarters
+# (pentanomial), and runs a generalized SPRT on the mean score s: H0 s = s0 against H1 s = s1, the log likelihood ratio
+# being N * sum_i phat_i log(p1_i / p0_i), where p_j is the most likely distribution over the same outcomes with mean
+# s_j given the observed frequencies phat: p_j,i = phat_i / (1 + x (a_i - s_j)), x the root of the secular equation
+# sum_i phat_i (a_i - s_j) / (1 + x (a_i - s_j)) = 0 (M. Van den Bergh, "Maximum likelihood estimation for multinomial
+# distributions with given mean", cantate.be/Fishtest/support_MLE_multinomial.pdf, Prop. 1.1; empty cells get 1e-3,
+# as LLRcalc.regularize does). Bounds are Wald's: ln(beta/(1-alpha)) and ln((1-beta)/alpha). Ties are not thrown
+# away: a draw sits between s0 and s1's winning and losing outcomes and moves the ratio little, while it narrows the
+# variance, which is why draws make Fishtest tests shorter. The pentanomial pairs two rounds of one question in one
+# repo copy: it uses their correlation (a hard question is hard for both arms) instead of pretending rounds are apart.
+# A simplification test sets H0 "without it is worse by delta" (s0 = 1/2 - delta) against H1 "no worse" (s1 = 1/2):
+# accepting H1 (SIMPLIFY) needs far fewer rounds than proving a saving, because the piece has to show it is not
+# worse, not that it is better by a margin it does not have. Fishtest's simplification bounds are [-1.75, 0.25]
+# normalized Elo; here delta is in score units (0.15: without-it wins 35 rounds in 100 where it would have won 50).
+# A round, scored from without-it's side: RIGHT against WRONG wins, WRONG against RIGHT loses, both WRONG draws; both
+# RIGHT: cheaper by more than `tie` wins, dearer by more than `tie` loses, else a draw (a cost difference inside the
+# bench's own noise says nothing).
+
+SIMPLIFY_DELTA, SIMPLIFY_TIE = 0.15, 0.10
+LOADED: dict = {}      # benchGHM, loaded once (4k lines) for its all_cost; GSPRT ratios by (counts, delta), solved once
+
+
+def simplify_score(without: dict, base: dict, tie: float = SIMPLIFY_TIE) -> float:
+    """One round from the without-it side: 1 win, 0.5 draw, 0 loss (the rule above)."""
+    bench = LOADED.setdefault("bench", None) or LOADED.update(bench=retire_bench()) or LOADED["bench"]
+    a, b = without.get("verdict") == "RIGHT", base.get("verdict") == "RIGHT"
+    if a != b:
+        return 1.0 if a else 0.0
+    if not a:
+        return 0.5
+    ca, cb = bench.all_cost(without), bench.all_cost(base)
+    return 1.0 if ca * (1 + tie) < cb else 0.0 if ca > cb * (1 + tie) else 0.5
+
+
+def simplify_mle(pdf: list, s: float) -> list:
+    """The distribution nearest `pdf` (max likelihood) on the same outcomes with mean s (Van den Bergh Prop. 1.1).
+    pdf: [(score, share)], shares > 0. Solved by bisection, so no scipy."""
+    shifted = [(a - s, p) for a, p in pdf]
+    lo_a, hi_a = min(a for a, _ in shifted), max(a for a, _ in shifted)
+    if lo_a >= 0 or hi_a <= 0:          # s outside the observed range: only reachable as a limit; push to the edge
+        return pdf
+    lo, hi = -1 / hi_a + 1e-12, -1 / lo_a - 1e-12
+    f = lambda x: sum(p * a / (1 + x * a) for a, p in shifted)  # noqa: E731  (decreasing in x)
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if f(mid) > 0 else (lo, mid)
+    x = (lo + hi) / 2
+    return [(a + s, p / (1 + x * a)) for a, p in shifted]
+
+
+def simplify_llr(counts: list, s0: float, s1: float) -> float:
+    """Fishtest's generalized log likelihood ratio of H1 (mean s1) against H0 (mean s0) for outcome counts on the
+    evenly spaced scores 0..1 (3 counts: L, D, W; 5 counts: pentanomial pairs). Zero counts get 1e-3."""
+    reg = [c if c else 1e-3 for c in counts]
+    n = sum(reg)
+    pdf = [(i / (len(reg) - 1), c / n) for i, c in enumerate(reg)]
+    p0, p1 = simplify_mle(pdf, s0), simplify_mle(pdf, s1)
+    import math
+    return n * sum(ph * (math.log(b) - math.log(a)) for (_, ph), (_, a), (_, b) in zip(pdf, p0, p1))
+
+
+def simplify_gsprt(scores: list, delta: float = SIMPLIFY_DELTA, penta: bool = False, alpha: float = 0.05,
+                   beta: float = 0.05) -> tuple:
+    """(word, llr, rounds used, counts) over round scores in time order (pentanomial: consecutive scores are pairs, a
+    lone last round waits). Checked after every round (every pair): SIMPLIFY at the upper line, KEEP at the lower."""
+    import math
+    upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
+    size = 5 if penta else 3
+    counts, llr = [0] * size, 0.0
+    step = 2 if penta else 1
+    for n in range(step, len(scores) + 1, step):
+        score = sum(scores[n - step:n]) / step
+        counts[round(score * (size - 1))] += 1
+        key = (tuple(counts), delta)
+        llr = LOADED.setdefault(key, None)
+        if llr is None:             # the same counts recur across simulated tests: solve each once
+            llr = LOADED[key] = simplify_llr(counts, 0.5 - delta, 0.5)
+        if llr >= upper:
+            return "SIMPLIFY", llr, n, counts
+        if llr <= lower:
+            return "KEEP", llr, n, counts
+    return "MORE RUNS", llr, len(scores) - len(scores) % step, counts
+
+
+def simplify_rounds(rows: list, preset: str, piece: str, model: str = "", sheet: str = "", tie: float = SIMPLIFY_TIE,
+                    penta: bool = False) -> list:
+    """Round scores of PRESET~PIECE against PRESET, as simplify_pairs pairs them. Pentanomial: the two rounds of a pair
+    come from the same sheet, question, model and copy (rounds of a group with an odd count lose their last one)."""
+    rounds = simplify_pairs(rows, preset, piece, model, sheet)[0]
+    if not penta:
+        return [simplify_score(a, b, tie) for a, b in rounds]
+    from evolveGHM import qname
+    groups: dict = {}
+    for a, b in rounds:
+        groups.setdefault((a.get("sheet"), qname(a), a.get("model"), a.get("repo")), []).append((a, b))
+    pairs = []
+    for rs in groups.values():
+        pairs += [rs[i:i + 2] for i in range(0, len(rs) - 1, 2)]
+    pairs.sort(key=lambda two: two[1][0].get("t", ""))
+    return [simplify_score(a, b, tie) for two in pairs for a, b in two]
+
+
+def simplify_gsprt_lines(rows: list, preset: str, piece: str, delta: float = SIMPLIFY_DELTA, tie: float = SIMPLIFY_TIE,
+                         penta: bool = False, model: str = "", sheet: str = "") -> list:
+    scores = simplify_rounds(rows, preset, piece, model, sheet, tie, penta)
+    word, llr, used, counts = simplify_gsprt(scores, delta, penta)
+    import math
+    kind = "pentanomial (pairs LL, LD, LW+DD, DW, WW)" if penta else "trinomial (L, D, W)"
+    mean = sum(scores[:used]) / used if used else float("nan")
+    return [f"{preset} without {piece}: {word} (GSPRT log ratio {llr:+.2f}, lines +-{math.log(19):.2f}; {used} of {len(scores)} rounds)",
+            f"  {kind} counts {counts}; mean score without-it {mean:.2f}; H0 {0.5 - delta:.2f} (worse by {delta}), H1 0.50 (no worse)",
+            f"  a round: RIGHT beats WRONG; both RIGHT, cheaper/dearer by more than {tie:.0%} wins/loses, else a draw; both WRONG a draw",
+            "  SIMPLIFY means no worse without it: taking it out is Max's call (article 12). Nothing is edited."]
+
+
+def simplify_sim(true_s: float, draw: float, delta: float = SIMPLIFY_DELTA, penta: bool = False, runs: int = 300,
+                 cap: int = 600, seed: int = 7) -> tuple:
+    """Simulated tests: rounds drawn with win/draw/loss shares (true_s - draw/2, draw, rest). Returns (share that
+    said SIMPLIFY, share KEEP, mean rounds to a decision). For error rates against alpha and beta."""
+    import random
+    rng = random.Random(seed)
+    w = true_s - draw / 2
+    said = {"SIMPLIFY": 0, "KEEP": 0, "MORE RUNS": 0}
+    used = 0
+    for _ in range(runs):
+        scores = [1.0 if u < w else 0.5 if u < w + draw else 0.0 for u in (rng.random() for _ in range(cap))]
+        word, _, n, _ = simplify_gsprt(scores, delta, penta)
+        said[word] += 1
+        used += n
+    return said["SIMPLIFY"] / runs, said["KEEP"] / runs, used / runs
+
+
 def retire_main() -> int:
     argv = sys.argv[1:]
     if argv[:2] == ["simplify", "--all"]:
@@ -225,6 +363,13 @@ def retire_main() -> int:
         sys.path.insert(0, str(HERE))
         from nextGHM import graded
         print("\n".join(simplify_all(graded(), float(opt("--margin", 0.10)))))
+        return 0
+    if argv[:1] == ["simplify"] and len(argv) >= 3 and ("--gsprt" in argv or "--penta" in argv):
+        opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
+        sys.path.insert(0, str(HERE))
+        from nextGHM import graded
+        print("\n".join(simplify_gsprt_lines(graded(), argv[1], argv[2], float(opt("--delta", SIMPLIFY_DELTA)),
+                                             float(opt("--tie", SIMPLIFY_TIE)), "--penta" in argv, opt("--model", ""), opt("--sheet", ""))))
         return 0
     if argv[:1] == ["simplify"] and len(argv) >= 3:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
@@ -299,6 +444,29 @@ def retire_selftest() -> int:
     every = simplify_all(same + [run("q", 1.0, i=i) for i in range(3)], 0.10)
     bad += ["simplify --all missed a one-piece-out arm"] * (not any(line.startswith("p without k: SIMPLIFY") for line in every))
     bad += ["runs on two repo copies were paired"] * (simplify_pairs(apart, "p", "k")[0] != [])
+    # GSPRT: the MLE keeps the mean it was asked for; the ratio is 0 when s0 = s1; known decisions on planted runs
+    near = simplify_mle([(0.0, 0.3), (0.5, 0.4), (1.0, 0.3)], 0.4)
+    bad += ["the constrained MLE missed its mean"] * (abs(sum(a * p for a, p in near) - 0.4) > 1e-9 or abs(sum(p for _, p in near) - 1) > 1e-9)
+    bad += ["the GSPRT ratio is not 0 for equal hypotheses"] * (abs(simplify_llr([3, 5, 4], 0.4, 0.4)) > 1e-9)
+    bad += ["a piece that changes nothing was not SIMPLIFY (GSPRT)"] * ("SIMPLIFY" not in simplify_gsprt_lines(same, "p", "k")[0])
+    bad += ["a piece whose absence costs 50% was not KEEP (GSPRT)"] * ("KEEP" not in simplify_gsprt_lines(dear, "p", "k")[0])
+    lone_loss = [0.0] + [0.5, 1.0, 0.5, 0.0, 0.5, 1.0] * 8
+    bad += ["one WRONG round still ends the GSPRT"] * (simplify_gsprt(lone_loss)[0] != "SIMPLIFY")
+    bad += ["pentanomial pairs were not counted in fifths"] * (simplify_gsprt([1.0, 0.0, 0.5, 0.5, 1.0, 1.0], penta=True)[3] != [0, 0, 2, 0, 1])
+    # error rates on simulated sequences, draws 40% (alpha = beta = 0.05; the GSPRT is approximate, so "roughly": under 0.10)
+    for penta in (False, True):
+        fa, _, n0 = simplify_sim(0.5 - SIMPLIFY_DELTA, 0.4, penta=penta)      # truly worse: SIMPLIFY is a false accept
+        _, fr, n1 = simplify_sim(0.5, 0.4, penta=penta, seed=8)              # truly no worse: KEEP is a false reject
+        tag = "penta" if penta else "tri"
+        print(f"  GSPRT {tag}: false SIMPLIFY {fa:.3f} (alpha 0.05, {n0:.0f} rounds), false KEEP {fr:.3f} (beta 0.05, {n1:.0f} rounds)")
+        bad += [f"GSPRT {tag} false SIMPLIFY {fa:.3f} above 0.10"] * (fa > 0.10)
+        bad += [f"GSPRT {tag} false KEEP {fr:.3f} above 0.10"] * (fr > 0.10)
+    # the point of a simplification test: a piece whose removal saves a little (true score 0.575, half of delta) is
+    # accepted as "no worse" quickly, while proving that saving (H0 0.5 against H1 0.5 + delta) sits at its slowest
+    simp = simplify_sim(0.5 + SIMPLIFY_DELTA / 2, 0.4, seed=9)[2]
+    prove = simplify_sim(0.5 - SIMPLIFY_DELTA / 2, 0.4, seed=10)[2]     # mirrored: the saving test on the other side
+    print(f"  rounds to decide on a piece whose removal saves {SIMPLIFY_DELTA / 2}: SIMPLIFY {simp:.0f}; prove the saving {prove:.0f}")
+    bad += ["simplifying was not faster than proving a saving"] * (simp >= prove)
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 

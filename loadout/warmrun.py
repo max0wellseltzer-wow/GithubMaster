@@ -29,6 +29,7 @@ from __future__ import annotations
 import sys
 
 AT_START = frozenset(sys.modules)        # what the interpreter itself imported before this file ran
+PYTEST_WARM: frozenset = frozenset()     # the pytest server's modules once pytest was imported (serve() sets it)
 
 import json  # noqa: E402
 import os  # noqa: E402
@@ -386,6 +387,10 @@ def _child(request: dict) -> None:
 
 def _pytest_child(request: dict) -> None:
     """`python [-B] -m pytest ARGV` in this forked child of the pytest server, as runpy runs a module."""
+    # what the server imported for its own work after pytest was warm leaves: on 3.14 socket.recv_fds imports
+    # `array` at its first call, which `python -m pytest` never has (CI py3.14, 2026-12-14)
+    for name in set(sys.modules) - PYTEST_WARM if PYTEST_WARM else ():
+        del sys.modules[name]
     os.environ.clear()
     os.environ.update(request["env"])           # pytest and the tests read it now, as a fresh process would
     sys.dont_write_bytecode = bool(request["no_bytecode"] or request["env"].get("PYTHONDONTWRITEBYTECODE"))
@@ -442,7 +447,7 @@ def compiled(request: dict):
 
 
 def serve(sock_fd: int, kind: str = "script") -> int:
-    global BASE_PATH
+    global BASE_PATH, PYTEST_WARM
     import socket
     import importlib
     BASE_PATH = list(sys.path[0 if sys.flags.safe_path else 1:])    # the interpreter's own, without this file's folder
@@ -458,6 +463,7 @@ def serve(sock_fd: int, kind: str = "script") -> int:
             importlib.import_module("pytest")
         except Exception:
             pytest_ok = False           # every request goes plain: the child would fail as plain python fails
+        PYTEST_WARM = frozenset(sys.modules)
     else:
         sys.path.insert(0, HERE)
         for name in WARM:
