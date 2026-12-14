@@ -9,7 +9,17 @@ new piece could remove. The classification is by words in the subject, so it is 
 
     python -B workshop/bench/historyGHM.py                 per kind: commits, the piece, present or not; then the totals
     python -B workshop/bench/historyGHM.py --list <kind>   the subjects of one kind
+    python -B workshop/bench/historyGHM.py --learning      per kind: is GHM learning? (a power-law learning curve)
     python -B workshop/bench/historyGHM.py --selftest
+
+--learning puts the non-merge commits in order, oldest first (x = 1, 2, ... N: age counted in commits, so a busy day
+is not mistaken for a sloppy one) and, per kind, fits the cumulative count of that kind's commits as a power law,
+count(x) = a * x^alpha (least squares on log count against log x, one point at each commit of the kind). Its rate per
+commit then goes as x^-(1-alpha): b = 1 - alpha is the learning exponent, the analogue of Wright's law (cost of the
+x-th unit = K * x^-b; T. P. Wright 1936) and of the power law of practice (Newell and Rosenbloom 1981). b > 0: that
+kind of fix gets rarer as the repo ages (LEARNING); b < 0: more frequent (WORSENING); within 2 standard errors of 0:
+FLAT. The cumulative points are not independent, so the error is too small: read a verdict as a lead. A kind with
+under MIN_LEARN commits reads `thin`. nurseGHM --chart plots these curves (learning_points).
 
 Reads: git log (non-merge subjects), workshop/maps/PIECES.md. Writes: nothing.
 """
@@ -20,6 +30,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import math
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -36,6 +48,7 @@ RULES = [   # (kind, regex on the subject, piece that stands against it, proof w
     ("docs/handoff", r"handoff|readme|docs?\b|map|note", "deck handoff + readmeGHM", "handoff"),
 ]
 OTHER = "other"
+MIN_LEARN = 8
 
 
 def classify(subject: str) -> str:
@@ -72,6 +85,59 @@ def subjects_of(repo: Path) -> list:
     return [x for x in got.stdout.splitlines() if x.strip()]
 
 
+def dated_subjects(repo: Path) -> list:
+    """[(day, subject)] of the non-merge commits, oldest first."""
+    got = subprocess.run(["git", "log", "--no-merges", "--reverse", "--format=%cs %s"], cwd=repo, capture_output=True, text=True)
+    return [(x[:10], x[11:]) for x in got.stdout.splitlines() if len(x) > 11]
+
+
+def learning_points(subjects: list) -> dict:
+    """{kind: [(x, cumulative count)]}: x is the commit's place (1 = oldest) among all subjects, oldest first."""
+    out: dict = {}
+    for x, s in enumerate(subjects, 1):
+        pts = out.setdefault(classify(s), [])
+        pts.append((x, len(pts) + 1))
+    return out
+
+
+def learning_fit(points: list) -> dict | None:
+    """Least squares of log count on log x: {alpha, b, se, a, n, verdict}; None under 3 distinct x."""
+    if len({x for x, _ in points}) < 3:
+        return None
+    lx = [math.log(x) for x, _ in points]
+    ly = [math.log(y) for _, y in points]
+    n = len(points)
+    mx, my = sum(lx) / n, sum(ly) / n
+    sxx = sum((v - mx) ** 2 for v in lx)
+    alpha = sum((u - mx) * (v - my) for u, v in zip(lx, ly)) / sxx
+    a = math.exp(my - alpha * mx)
+    resid = sum((v - (my + alpha * (u - mx))) ** 2 for u, v in zip(lx, ly))
+    se = math.sqrt(resid / max(1, n - 2) / sxx)
+    b = 1 - alpha
+    verdict = "thin" if n < MIN_LEARN else "LEARNING" if b - 2 * se > 0 else "WORSENING" if b + 2 * se < 0 else "FLAT"
+    return {"alpha": alpha, "b": b, "se": se, "a": a, "n": n, "verdict": verdict}
+
+
+def learning_lines(subjects: list) -> list:
+    """One line a kind, biggest first: count, alpha, b +- se, verdict, and the share of the first and last half."""
+    pts, total = learning_points(subjects), len(subjects)
+    lines = []
+    for kind, p in sorted(pts.items(), key=lambda kv: -len(kv[1])):
+        fit = learning_fit(p)
+        if not fit:
+            lines.append(f"{kind:18} {len(p):4} commits  too few to fit")
+            continue
+        early = sum(x <= total // 2 for x, _ in p)
+        lines.append(f"{kind:18} {len(p):4} commits  alpha {fit['alpha']:.2f}  b {fit['b']:+.2f} +- {fit['se']:.2f}  "
+                     f"{fit['verdict']:9}  first half {early}, second half {len(p) - early}")
+    fits = [learning_fit(p) for k, p in pts.items() if k != OTHER]
+    learn = sum(1 for f in fits if f and f["verdict"] == "LEARNING")
+    worse = sum(1 for f in fits if f and f["verdict"] == "WORSENING")
+    lines.append(f"LEARNING {learn} of {len(fits)} kinds get rarer as the repo ages, {worse} get more frequent "
+                 f"(b = 1 - alpha; rate per commit ~ x^-b; {total} non-merge commits)")
+    return lines
+
+
 def selftest() -> int:
     assert classify("Pieces work on Windows: nap.lock") == "windows" and classify("Stale copy of the hook") == "stale copy"
     assert classify("Writers keep lines under 2000 characters") == "long lines" and classify("zzz qqq") == OTHER
@@ -79,6 +145,22 @@ def selftest() -> int:
     rows = tally(["Windows path", "Windows CI", "zzz"], "| `x/trim.pointer` |", ROOT)
     assert rows[0][:2] == ("windows", 2) and rows[-1][:3] == (OTHER, 1, "none named"), rows
     assert present("trim.pointer", "a trim.pointer b", ROOT) and not present("nonexistent-xyz", "", ROOT)
+    # learning: windows fixes thin out (at 1, 2, 4, 8, ... 512), stale copies come every 10th commit throughout
+    plant = ["zzz"] * 600
+    for i in range(10):
+        plant[2 ** i - 1] = "Windows path"
+    for i in range(9, 600, 10):
+        plant[i] = "Stale copy"
+    pts = learning_points(plant)
+    assert pts["windows"][:3] == [(1, 1), (2, 2), (4, 3)], pts["windows"][:3]
+    fw, fs = learning_fit(pts["windows"]), learning_fit(pts["stale copy"])
+    assert fw["verdict"] == "LEARNING" and fw["b"] > 0.5, fw
+    assert fs["verdict"] == "FLAT" and abs(fs["b"]) < 0.1, fs
+    late = ["zzz"] * 300 + ["Stale copy" if i % 3 == 0 else "zzz" for i in range(300)]
+    assert learning_fit(learning_points(late)["stale copy"])["verdict"] == "WORSENING"
+    assert learning_fit([(1, 1), (1, 2)]) is None
+    lines = learning_lines(plant)
+    assert lines[-1].startswith("LEARNING 1 of 2 kinds") and any(x.startswith("windows") and "LEARNING" in x for x in lines), lines
     print("historyGHM selftest ok")
     return 0
 
@@ -87,6 +169,9 @@ def main(argv: list) -> int:
     if "--selftest" in argv:
         return selftest()
     subjects = subjects_of(ROOT)
+    if "--learning" in argv:
+        print("\n".join(learning_lines([s for _, s in dated_subjects(ROOT)])))
+        return 0
     if "--list" in argv:
         want = " ".join(argv[argv.index("--list") + 1:])
         print("\n".join(s for s in subjects if classify(s) == want) or f"no commits of kind {want!r}")

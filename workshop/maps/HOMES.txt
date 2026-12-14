@@ -16,3 +16,4 @@ workshop/vaults/repos | NAME.md | one repo's clinic findings and defects, kept f
 workshop/vaults/sessions/cards | YYYY-MM-DD_ID8.md | one session's card: asked, done, left undone, lessons (collect.py builds UNDONE.md from them) | rule
 loadout/presets/experiments/drafts | NAME.json, *.md | a preset being measured before it earns presets/use/, and its notes | index
 workshop/vaults/notes | YYYY-MM-DD.txt | notes readers left on files ("this confused me"), one JSON line a note; notesGHM.py gather turns them into doc-fix candidates | rule
+workshop/maps/pictures | NAME.html, NAME.svg | pictures GHM draws of itself (nurseGHM --chart: ecg.html; lineageGHM svg: tree-of-life.svg), rebuilt on demand, never tracked (.gitignore) | rule

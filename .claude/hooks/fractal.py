@@ -4,7 +4,8 @@
     python fractal.py root   [repo]            the repo's card (what a session is shown at start)
     python fractal.py open   <id> [repo]       one card: a folder, a group, a file or a symbol
     python fractal.py find   "<words>" [repo] [--budget BYTES]   the best cards at every scale at once
-    python fractal.py exam   <file> [repo] [--part dev|held]   where-is questions: how many `find` answers (README)
+    python fractal.py rank   "<prompt>" [repo] [--budget TOKENS]   a start map: Aider's repo map (rank_map)
+    python fractal.py exam   <file> [repo] [--part dev|held] [--by find|rank]   where-is questions: how many it answers
     python fractal.py hook                     SessionStart hook: prints the root card, rebuilds when stale
     python fractal.py --selftest
 
@@ -26,6 +27,7 @@ Standard library only.
 
 import json
 import os
+import math
 import re
 import sqlite3
 import subprocess
@@ -80,6 +82,7 @@ def build(repo: Path) -> dict:
     degree, between = Counter(), defaultdict(Counter)       # between[file][(other file, relation)]
     near = defaultdict(Counter)                             # near[symbol id][(relation, other label)]
     label = {n["id"]: n.get("label") or n["id"] for n in nodes}
+    refs = Counter()                                        # (referencing file, defining file, identifier): rank's edges
     for link in graph.get("links", graph.get("edges", [])):
         a, b, rel = link.get("source"), link.get("target"), link.get("relation", "ties")
         degree[a] += 1
@@ -88,6 +91,8 @@ def build(repo: Path) -> dict:
         if fa and fb and fa != fb:
             between[fa][(fb, rel)] += 1
             between[fb][(fa, rel)] += 1
+            if rel in REF_RELATIONS:
+                refs[(fa, fb, " ".join(str(label.get(b, b)).split())[:80])] += 1
         if rel != "contains" and a in label and b in label:
             near[a][(rel, label[b])] += 1
             near[b][(rel + "<", label[a])] += 1
@@ -226,12 +231,14 @@ def build(repo: Path) -> dict:
     db = sqlite3.connect(fresh)
     db.executescript("create table cards(n integer primary key, id text unique, kind text, parent text, text text);"
                      "create table terms(term text, n integer, primary key(term, n)) without rowid;"
-                     "create table meta(k text primary key, v text);")
+                     "create table meta(k text primary key, v text);"
+                     "create table refs(src text, dst text, ident text, n integer);")
     number = {cid: i for i, cid in enumerate(cards)}
     db.executemany("insert into cards values(?,?,?,?,?)", [(number[cid], cid, *row) for cid, row in cards.items()])
     db.executemany("insert or ignore into terms values(?,?)", [(w, number[cid]) for w, cid in terms])
     info = {"graph_mtime": stamp, "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
             "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}"}
+    db.executemany("insert into refs values(?,?,?,?)", [(*key, n) for key, n in refs.items()])
     db.executemany("insert into meta values(?,?)", info.items())
     db.commit()
     db.close()
@@ -247,6 +254,7 @@ def build(repo: Path) -> dict:
 
 
 LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
+REF_RELATIONS = {"calls", "references", "imports", "imports_from", "indirect_call", "inherits", "uses"}   # a def-ref edge
 
 
 def layout_files(repo: Path, known: set) -> list[tuple[str, str]]:
@@ -457,20 +465,141 @@ def find(db, query: str, budget: int = 1500) -> str:
 TOP = 8      # a where-is answer counts when its file is in the first TOP lines find prints (a session reads that far)
 
 
-def exam(db, questions: Path, part: str = "") -> tuple[int, int, list[str]]:
+def exam(db, questions: Path, part: str = "", by: str = "find") -> tuple[int, int, list[str]]:
     """Ask each `words<TAB>file` line of `questions`; right when the file's card, or one of its symbols, is in the
-    first TOP lines. part "dev" keeps the 1st, 3rd, ... question, "held" the 2nd, 4th, ...: tune on dev, report held."""
+    first TOP lines. part "dev" keeps the 1st, 3rd, ... question, "held" the 2nd, 4th, ...: tune on dev, report held.
+    by "rank" asks rank_map (budget 4096 tokens, so the cut is TOP lines, as for find) instead of find."""
+    ask = (lambda q: rank_map(db, q, 4096)) if by == "rank" else (lambda q: find(db, q))
     asked = [line.split("\t") for line in questions.read_text(encoding="utf-8").splitlines() if "\t" in line and not line.startswith("#")]
     asked = asked[{"dev": 0, "held": 1}.get(part, 0)::2 if part in ("dev", "held") else 1]
     right, missed = 0, []
     for words_, path in asked:
         shown = {part.removeprefix("= ").split("  ", 1)[-1].split("#")[0].strip()
-                 for line in find(db, words_).splitlines()[1:TOP + 1] for part in line.split("\t")[:1] + line.split("\t")[2:]}
+                 for line in ask(words_).splitlines()[1:TOP + 1] for part in line.split("\t")[:1] + line.split("\t")[2:]}
         if path.strip() in shown:
             right += 1
         else:
             missed.append(f"{words_} -> {path.strip()}")
     return right, len(asked), missed
+
+
+RANK_ALPHA, RANK_SHARP, RANK_NAMED = 0.5, 2.0, 10.0      # tuned on the where-exam dev half only (Aider: 0.85)
+
+
+def personal_pagerank(edges: dict, seeds: dict, alpha: float = 0.85, rounds: int = 50) -> dict:
+    """PageRank by power iteration, restarting at `seeds` (the personalization) instead of at every node. edges:
+    src -> {dst: weight}. A node with no out-edge gives its rank back to the seeds, as networkx's pagerank does when
+    given a personalization (and no dangling vector). No seeds: the plain, uniform PageRank."""
+    nodes = sorted(set(seeds) | set(edges) | {d for out in edges.values() for d in out})
+    if not nodes:
+        return {}
+    total = sum(seeds.values())
+    restart = {n: seeds.get(n, 0) / total for n in nodes} if total > 0 else {n: 1 / len(nodes) for n in nodes}
+    out_weight = {n: sum(out.values()) for n, out in edges.items()}
+    rank = dict(restart)
+    for _ in range(rounds):
+        nxt = {n: (1 - alpha) * restart[n] for n in nodes}
+        lost = 0.0
+        for n, value in rank.items():
+            if out_weight.get(n):
+                share = alpha * value / out_weight[n]
+                for dst, weight in edges[n].items():
+                    nxt[dst] += share * weight
+            else:
+                lost += alpha * value
+        for n, value in restart.items():
+            if value:
+                nxt[n] += lost * value
+        moved = sum(abs(nxt[n] - rank[n]) for n in nodes)
+        rank = nxt
+        if moved < 1e-10:
+            break
+    return rank
+
+
+def fit_budget(render, count: int, budget: int) -> tuple[int, str]:
+    """The largest n <= count whose render(n) fits `budget` tokens (bytes / 4), found by binary search, as Aider fits
+    its repo map. Returns n and the text."""
+    lo, hi, best = 0, count, (0, render(0))
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        text = render(mid)
+        if -(-len(text.encode()) // 4) <= budget:
+            best, lo = (mid, text), mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
+def rank_map(db, prompt: str, budget: int = 1024) -> str:
+    """Aider's repo map on the cards: files are nodes, each def-ref edge (graphify's calls, references, imports ...)
+    runs from the file that refers to the file that defines, weighted as Aider weighs it (x10 an identifier the prompt
+    names, x10 a long snake/camel one, x0.1 a _private one or one defined in more than 5 files; sqrt of the count).
+    Personalized PageRank restarts at the SEEDS: files the prompt names, files defining an identifier it names (Aider's
+    two), and, so plain words count too, files whose cards hold the prompt's words (weighted by rarity; not Aider's).
+    Each file's rank flows to the identifiers it refers to; files print by rank with their top identifiers, as many as
+    fit `budget` tokens (binary search on the count of files). Aider: aider/repomap.py and aider.chat/2023/10/22/repomap.html
+    (from memory, unchecked). Measured on where-exam.txt (2026-12-14): held 8/14 against find's 9/14, so find does not use it."""
+    raw = {t.lower().strip(".-") for t in re.findall(r"[A-Za-z_][\w.-]*", prompt)}
+    asked = set(words(prompt)) | {t for t in raw if len(t) > 2 and t not in DULL}
+    rows = db.execute("select src, dst, ident, n from refs").fetchall()
+    defined: dict[str, set] = defaultdict(set)
+    for _, dst, ident, _ in rows:
+        defined[ident].add(dst)
+    gist = {cid: text.split("\n", 2)[1][2:] for cid, text in db.execute("select id, text from cards where kind='file'")}
+    seeds: Counter = Counter()
+    for path in gist:                                            # 1. a file the prompt names (doctorGHM.py for "doctor")
+        base = path.rsplit("/", 1)[-1].lower()
+        parts = set(words(base.split(".")[0])) - {"ghm"}
+        if base in raw or base.split(".")[0] in raw:
+            seeds[path] += RANK_NAMED
+        elif parts & asked:
+            seeds[path] += RANK_NAMED * len(parts & asked) / len(parts)
+    for ident, where in defined.items():                         # 2. a file that defines an identifier the prompt names
+        if ident.lower() in raw and len(ident) > 3:
+            for path in where:
+                seeds[path] += 3.0 / len(where)
+    for term in sorted(asked):                                   # 3. a file whose cards hold a word (rare words count most)
+        hit = {cid.split("#")[0] for (cid,) in db.execute(
+            "select c.id from terms t join cards c on c.n = t.n where t.term = ? and c.kind in ('file', 'symbol')", (term,))}
+        for path in hit & gist.keys():
+            seeds[path] += math.log(len(gist) / len(hit))
+    seeds = Counter({path: value ** RANK_SHARP for path, value in seeds.items()})   # the files that match most lead
+    edges: dict[str, Counter] = defaultdict(Counter)
+    for src, dst, ident, n in rows:
+        mul = 1.0
+        if ident.lower() in raw:
+            mul *= 10
+        if len(ident) >= 8 and ("_" in ident or re.search(r"[a-z][A-Z]", ident)):
+            mul *= 10
+        if ident.startswith("_"):
+            mul *= 0.1
+        if len(defined[ident]) > 5:
+            mul *= 0.1
+        edges[src][(dst, ident)] += mul * math.sqrt(n)
+    file_edges = {src: Counter() for src in edges}
+    for src, out in edges.items():
+        for (dst, _), weight in out.items():
+            file_edges[src][dst] += weight
+    rank = personal_pagerank(file_edges, dict(seeds), RANK_ALPHA)
+    told: dict[str, Counter] = defaultdict(Counter)              # each file's rank flows to what it refers to
+    for src, out in edges.items():
+        total = sum(out.values())
+        for (dst, ident), weight in out.items():
+            told[dst][ident] += rank.get(src, 0) * weight / total
+    order = sorted((p for p in rank if p in gist and rank[p] > 0), key=lambda p: (-rank[p], p))
+
+    def render(n: int) -> str:
+        lines = [f"rank: {prompt}"]
+        for path in order[:n]:
+            top = ", ".join(ident for ident, _ in told[path].most_common(3))
+            lines.append(f"fil  {path}\t{clip(gist[path], 70)}" + (f"\t: {clip(top, 80)}" if top else ""))
+        return "\n".join(lines)
+    n, text = fit_budget(render, len(order), budget)
+    if not order:
+        return f"rank: {prompt}\nnothing: the graph has no file to rank. Try find, or grep."
+    plain = "" if seeds else "no file is named, defined or worded like it: the plain PageRank (most referred-to files); "
+    return text + f"\n({plain}{n} of {len(order)} ranked files in ~{budget} tokens; `open` a card, or raise --budget)"
 
 
 # The first find tool is the preset's to name, and this hook prints the preset right under HELP. frugal's step 2 says
@@ -582,6 +711,52 @@ def named_selftest(tmp: Path) -> list:
             + [f"exam did not count a twin's path or the named file: {right}/3"] * (right != 3))
 
 
+def rank_selftest(tmp: Path) -> list:
+    """rank: PageRank restarts at its seeds and flows along def-ref edges; the map fits its token budget; exam --by rank."""
+    bad = []
+    pr = personal_pagerank({"a": {"b": 1.0}, "c": {"a": 1.0}}, {"a": 1.0})
+    bad += [f"personalized PageRank did not favour the seed's neighbour over a stranger: {pr}"] * (
+        not pr["a"] > pr["b"] > pr["c"] or abs(sum(pr.values()) - 1) > 1e-6)
+    flat = personal_pagerank({"a": {"b": 1.0}, "b": {"a": 1.0}}, {})
+    bad += [f"PageRank with no seeds was not uniform on a symmetric pair: {flat}"] * (abs(flat["a"] - flat["b"]) > 1e-9)
+    n, text = fit_budget(lambda k: "x" * (40 * k), 10, 50)                     # 40 bytes = 10 tokens a line
+    bad += [f"fit_budget did not find the largest count that fits: {n}"] * (n != 5 or len(text) != 200)
+    nodes = [{"id": "app", "label": "app.py", "source_file": "src/app.py"},
+             {"id": "app_main", "label": "start_app", "source_file": "src/app.py", "_callable": True},
+             {"id": "led", "label": "ledger.py", "source_file": "src/ledger.py"},
+             {"id": "led_p", "label": "parse_ledger", "source_file": "src/ledger.py", "_callable": True},
+             {"id": "deep", "label": "deep.py", "source_file": "src/deep.py"},
+             {"id": "deep_f", "label": "read_bytes_fast", "source_file": "src/deep.py", "_callable": True}]
+    links = [{"source": "app", "target": "app_main", "relation": "contains"},
+             {"source": "led", "target": "led_p", "relation": "contains"},
+             {"source": "deep", "target": "deep_f", "relation": "contains"},
+             {"source": "app_main", "target": "led_p", "relation": "calls"},
+             {"source": "led_p", "target": "deep_f", "relation": "calls"}]
+    for i in range(12):                                                         # strangers: files nobody asked for
+        nodes += [{"id": f"o{i}", "label": f"other{i}.py", "source_file": f"misc/other{i}.py"},
+                  {"id": f"o{i}s", "label": f"helper_number{i}", "source_file": f"misc/other{i}.py", "_callable": True}]
+        links.append({"source": f"o{i}", "target": f"o{i}s", "relation": "contains"})
+        links.append({"source": f"o{i}s", "target": f"o{(i + 1) % 12}s", "relation": "calls"})
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
+    build(tmp)
+    db = connect(tmp)
+    shown = [line.split("\t")[0][5:] for line in rank_map(db, "fix start_app in app.py", 4096).splitlines()[1:-1]]
+    bad += [f"rank did not put the named file, then what it refers to, then what that refers to, first: {shown[:3]}"] * (
+        shown[:3] != ["src/app.py", "src/ledger.py", "src/deep.py"])
+    small = rank_map(db, "fix start_app in app.py", 20)
+    body = small.rsplit("\n", 1)[0]
+    bad += [f"rank went over its token budget: {len(body.encode())} bytes for 20 tokens"] * (len(body.encode()) > 80)
+    bad += ["rank under a small budget printed no file, or all of them"] * (body.count("\nfil  ") not in range(1, len(shown)))
+    bad += ["rank of a word no card holds did not say it fell back to the plain PageRank"] * (
+        "plain PageRank" not in rank_map(db, "zzqqxx", 400))
+    (tmp / "q.txt").write_text("start_app app.py\tsrc/ledger.py\nzzqqxx\tsrc/nowhere.py\n", encoding="utf-8")
+    right = exam(db, tmp / "q.txt", by="rank")
+    bad += [f"exam --by rank did not count the file rank shows, and only it: {right[:2]}"] * (right[:2] != (1, 2))
+    db.close()
+    return bad
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
@@ -634,6 +809,7 @@ def selftest() -> int:
     bad += ["find went over its budget"] * (len(find(db, "parse ledger", 400).encode()) > 520)
     bad += ["find on nonsense claims a hit"] * ("nothing" not in find(db, "zzzqqq"))
     bad += named_selftest(Path(tempfile.mkdtemp()))
+    bad += rank_selftest(Path(tempfile.mkdtemp()))
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
@@ -780,18 +956,24 @@ def main(argv: list[str]) -> int:
         at = argv.index("--budget")
         budget, argv = int(argv[at + 1]), argv[:at] + argv[at + 2:]
     verb, rest = argv[0], argv[1:]
-    part = ""
+    part, by = "", "find"
     if "--part" in rest:
         at = rest.index("--part")
         part, rest = rest[at + 1], rest[:at] + rest[at + 2:]
-    needs = 1 if verb in ("open", "find", "exam") else 0
+    if "--by" in rest:
+        at = rest.index("--by")
+        by, rest = rest[at + 1], rest[:at] + rest[at + 2:]
+    needs = 1 if verb in ("open", "find", "exam", "rank") else 0
     repo = Path(rest[needs] if len(rest) > needs else ".")
     if verb == "build":
         info = build(repo)
         print(f"fractal: {info['cards']} cards over {info['files']} files in {info['seconds']} s -> {OUT}")
         return 0
-    if verb in ("find", "open", "root", "exam") and (repo / GRAPH).is_file():
+    if verb in ("find", "open", "root", "exam", "rank") and (repo / GRAPH).is_file():
         db = current_index(repo)
+        if db and verb in ("rank", "exam") and not db.execute("select 1 from sqlite_master where name='refs'").fetchone():
+            db.close()                                       # cards built before rank stored its edges
+            db = None
         if db is None:                                       # missing, damaged or older than graph.json: build, do not answer from it
             why = "no cards yet" if not (repo / OUT).exists() else "cards were damaged or older than graph.json"
             db = autobuild(repo, why)
@@ -804,8 +986,12 @@ def main(argv: list[str]) -> int:
         print(f"fractal: no {OUT} here. Run: {first}python fractal.py build")
         return 2
     if verb == "exam":
-        right, count, missed = exam(db, Path(rest[0]), part)
-        print("".join(f"  missed: {m}\n" for m in missed) + f"fractal exam: {right}/{count} right{f' ({part})' if part else ''}")
+        right, count, missed = exam(db, Path(rest[0]), part, by)
+        print("".join(f"  missed: {m}\n" for m in missed) + f"fractal exam: {right}/{count} right{f' ({part})' if part else ''}"
+              + (" by rank" if by == "rank" else ""))
+        return 0
+    if verb == "rank":
+        print(rank_map(db, rest[0], budget if "--budget" in sys.argv else 1024))
         return 0
     print(card(db, ".") if verb == "root" else card(db, rest[0]) if verb == "open" else find(db, rest[0], budget))
     return 0

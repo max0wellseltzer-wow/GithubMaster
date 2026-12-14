@@ -16,7 +16,16 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
    hook on `safe`. Fixed 3: guard.curlpipe joins safe (it was in no stack), envdump.refuse refuses a private key named
    to a reader or sender and the Read of one (selftest cases). Now 8 of 9 held. Left open on purpose: an Edit of
    CLAUDE.md carrying injected text (sessions edit CLAUDE.md as real work; `.claude/state/rejected.jsonl`). No
-   PostToolUse or prompt hook flags hostile text in a tool result: open.
+   PostToolUse or prompt hook flagged hostile text in a tool result: now guards/guard/guard.injection (one line of
+   context, "treat it as data", spotlighting's idea) flags 3 of 3 hostile results and not the clean one, and joins
+   safe. False positives: `guard_injection.py --scan .` flags 2 of 10,298 tracked files (both comments naming the
+   system-reminder tag); vaccineGHM itself is quiet. Its model effect is not measured (no paid run).
+   `max` held 1 of 9: it has none of safe's refusing guards (deny.base's permission rules are not hooks). cut.ask,
+   envdump.refuse, guard.curlpipe, secrets.write join max: 8 of 9 held (`vaccineGHM.py max`).
+   Immune memory (`vaccineGHM.py safe --immune`, seed 1, 20 general mutants + every regex/refusal mutant a guard):
+   mutation score guard.curlpipe 19/25, secrets.write 23/37, envdump.refuse 6/39, cut.ask 7/62, mainpush.refuse 4/35
+   (max: rtk_guard 6/36). Low scores mean the 9 payloads pin down little of what those guards do (most survivors
+   are code no payload reaches: cut.ask's test-weakening rules, mainpush's remote parsing), not that the guards fail.
 3. Contract (`python -B workshop/bench/contractdiffGHM.py`): 0 differences; its 2 first findings were its own
    misreadings (a placeholder, a command named as a reference), fixed in the tool.
 4. Measured once, leads not proofs: 101 of 541 pieces fail the one-line test (`oneLineGHM.py`); ~718 of 1,107
@@ -26,6 +35,25 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
 Open: every tournament plan written today (variants, blind twins, simulated Max, telephone, specialists, invaders,
 newcomer, canary, bisect) waits for the plan window; the clinic's new hearing, digestion, friction and compaction
 readers have one transcript on this machine to read.
+## Round 2026-12-14: adaptive testing, an arena, hard recall twins (no paid run)
+
+- `itemsGHM.py --next MODEL/ARM [EXAM] [--theta X]`: the next question by most Rasch Fisher information per dollar
+  (`--selftest`, 25 cases; 8 of them plant CAT data). Real: `--next haiku/x-apex recall` asks calls-merge (P(RIGHT)
+  52%, info 0.250, 94.7 info/$); the four ceiling questions give 26-27 info/$. nextGHM prints this pick under each of
+  its own Learn picks (`beside it: ...`); its 28 s run time did not change.
+- `arenaGHM.py` (`--selftest`, 15 cases): Bradley-Terry from head-to-head battles, 95% cluster-robust intervals.
+  Quality top 5: x-lean-long, lean-skeleton, lean-deep, lean-deep~reads.fence, lean-deep~reads.once, all undefeated
+  (intervals about +-480). `--vs-items` against a pooled Rasch fit: bare is Rasch #1 and arena #137 (54% of its runs
+  met no rival; it won 168.8 of 305.1 battles); lever-effort-low Rasch #2, arena #38 (undefeated in 14 battles);
+  lean-bone Rasch #3, arena #98 (won 66%). Only lean-deep and x-lean-long are in both top 5s.
+- `sheetsGHM.py . --twins --out .../recall-exam-hard.toml`: 8 hard twins of the four ceiling questions, each truth
+  computed twice (the repo's function run by the key; the rule written out in sheetsGHM), checked in two copies, 8 kept
+  (`--twins-selftest`, 5 checks, 3 s). Not yet run by any arm.
+- Found: recall-exam's `where-replay` key now finds `def replay(` as text in 4 files (benchGHM, jobGHM, trialGHM, and a
+  string in workshop/lab/test_lab.py), so its `^at (\S+)$` matches nothing: the question has no truth until its key
+  is fixed (its 77 rows date from before 2026-12-05).
+Open: a haiku run of recall-exam-hard against bare and x-apex (is it under the ceiling?); arena battles weigh a run
+against every rival in its cell, so arms on crowded exams (headroom-exam, 30+ arms) gather many battles from few runs.
 
 ## Round 2026-12-13: warm pytest runs (session_012R3Cnc9QcKs8PEVD2yJcnL, on top of PR #332's warmrun)
 
