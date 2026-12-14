@@ -65,7 +65,9 @@ SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folde
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
 # One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
 # (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
-LONGER = {'idle_handoff.py" --wait': 3600}
+LONGER = {'idle_handoff.py" --wait': 3600,
+          # run.long's long: message runs a whole leanp job inside the hook (route job: minutes), so it too gets an hour
+          'long_mode.py"': 3600}
 
 
 def limit(event: str, hook: dict) -> int:
@@ -112,8 +114,10 @@ def save(target: Path, settings: dict) -> None:
 
 
 def usage_lines(doc: str | None) -> str:
-    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring."""
-    lines = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
+    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring. Python 3.13
+    strips a docstring's common indent at compile time, so where the usage lines are the only indented ones they
+    arrive at column 0 (2026-12-13: four installers printed no usage on 3.13 only); a line is told by its words."""
+    lines = [line.strip() for line in (doc or "").splitlines() if line.lstrip().startswith("python ")]
     return "\nusage: " + "\n       ".join(lines) if lines else ""
 
 
@@ -653,6 +657,9 @@ def selftest() -> int:
 
     global OWNER_FILE
     problems = []
+    problems += ["usage lines lost to 3.13's docstring dedent"] * (usage_lines("a: b.\n\npython -B install.py <repo>   x\n")
+                                                                    != "\nusage: python -B install.py <repo>   x")
+    problems += ["prose read as usage"] * (usage_lines("a: b.\n\n    python x\nthe python way\n") != "\nusage: python x")
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
     os.environ.update(GIT_DIR="x/.git", GIT_PREFIX="a/")
     own_repo()                                          # the repo of a commit under way stays out too, when a hook runs this

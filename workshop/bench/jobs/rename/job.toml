@@ -1,0 +1,10 @@
+# One rename in a shared module: settings_merge.append_lines -> add_lines (19 calls in 12 files, 2026-12-03).
+# The end-of-turn check gate fires only if a caller is missed (a selftest breaks): does it save then?
+grader = "check.py"
+messages = [
+  "In loadout/settings_merge.py, rename the function append_lines to add_lines. Update every caller in the repo so nothing uses the old name any more. Do not leave an alias.",
+  "Run git status and say in at most 3 lines what you changed.",
+]
+[arms.asis]
+[arms.nogate]
+drop = ["Stop:check_gate"]
