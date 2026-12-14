@@ -559,4 +559,7 @@ if __name__ == "__main__":
               f"{sum(v[1] for v in tally.values())} used")
         sys.exit(0)
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    if sys.stdin is None or sys.stdin.isatty():   # typed by a person (an option missing or mistyped): say how, never wait
+        print(__doc__.split("\n\n")[1].rstrip())
+        sys.exit(2)
     hookkit.run(lambda ev: reply(ev, mode))
