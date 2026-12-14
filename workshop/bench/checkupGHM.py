@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 38 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 39 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -7,7 +7,7 @@ The bench proves pieces stack by installing them (minutes). This reads the repo 
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
   Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          windows
+          windows, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
@@ -394,12 +394,12 @@ def windows() -> list:
 
 
 def root() -> list:
-    """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
+    """Nothing lies at the root that git neither tracks nor ignores. A __pycache__ folder is not looked for: .gitignore
+    keeps it out of git, and no_cache() holds every hook to -B. Until 2026-12-13 one was a fault here, so a session
+    that ran any tool without -B (an audit, a test) turned the checkup red with nothing wrong in the repo."""
     status = git(*ASKED[1])
-    out = [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
-           if line.startswith("??") and "/" not in line[3:].rstrip("/")]
-    own = (G, GM / "workshop" / "bench", GM / "workshop" / "vaults")      # not workshop/vendor: clones are not our code
-    return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
+    return [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
+            if line.startswith("??") and "/" not in line[3:].rstrip("/")]
 
 
 HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
@@ -442,6 +442,53 @@ def hooks_selftest() -> bool:
     untracked = hook_paths(good, GM, {"CONTRACT.md"})
     return (hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
             and len(untracked) == 1 and "not in git" in untracked[0] and hook_paths(good, GM, {"README.md"}) == [])
+
+
+def preflight() -> list:
+    """Every hook in .claude/settings.json passes hook-preflight's static checks (.claude/skills/hook-preflight): its
+    interpreter is on PATH, its matcher is a regex, the scripts it names exist. A FAIL there is a hook that errors on
+    every call, or with onFailure: block, blocks every matching tool. Static only (--no-run): no hook is executed.
+    An interpreter missing from PATH is the machine's state, not the repo's (CI has no rtk; a session that installed
+    rtk.base has it), so that one FAIL is left to the doctor on the machine and not counted here."""
+    tool = GM / ".claude" / "skills" / "hook-preflight" / "hook_preflight.py"
+    settings = GM / ".claude" / "settings.json"
+    if not (tool.is_file() and settings.is_file()):
+        return []
+    spec = importlib.util.spec_from_file_location("hook_preflight", tool)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return [f".claude/settings.json: {text}" for level, text in module.preflight(settings, GM, run=False) if level == "FAIL" and not machine_only(text)]
+
+
+def machine_only(text: str) -> bool:
+    """A preflight FAIL that says only that a hook's interpreter is not on this machine's PATH."""
+    return re.search(r"interpreter '[^']+' is not on PATH", text) is not None
+
+
+
+def machine_only_selftest() -> bool:
+    """A hook whose interpreter this machine lacks is not a repo fault; a missing script or a bad matcher still is."""
+    return (machine_only("PreToolUse[Bash] rtk hook claude: interpreter 'rtk' is not on PATH; the hook would error on every call")
+            and not machine_only("PreToolUse[Bash] python x.py: script x.py does not exist")
+            and not machine_only("PreToolUse[Bas(h] matcher is not a regex"))
+
+def argv_repo_lines(source: str) -> list:
+    """The lines where an installer's code reads `sys.argv[1]` itself (not a slice, not inside a string)."""
+    return sorted({node.lineno for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Subscript)
+                   and ast.unparse(node.value) == "sys.argv" and isinstance(node.slice, ast.Constant) and node.slice.value == 1})
+
+
+def argv_repo() -> list:
+    """Every install.py takes its repo through settings_merge.repo_arg, never `sys.argv[1]` read by hand: that one
+    took no argument for an IndexError, `--help` for a folder, and a mistyped path for a repo to write into
+    (2026-12-13: eleven installers still did; all now go through repo_arg)."""
+    return [f"{rel(path)}:{line} reads sys.argv[1]: take the repo with settings_merge.repo_arg(sys.argv[1:], __doc__)"
+            for path in TEXT if path.name == "install.py" for line in argv_repo_lines(TEXT[path])]
+
+
+def argv_repo_selftest() -> bool:
+    return (argv_repo_lines("import sys\ninstall(Path(sys.argv[1]))\nrun(['x', sys.argv[1], '--fix'])\n") == [2, 3]
+            and argv_repo_lines("import sys\nrepo_arg(sys.argv[1:], __doc__)\ns = 'p=sys.argv[1]'\nsys.argv[2]\n") == [])
 
 
 WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
@@ -733,9 +780,50 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
+def small_verdicts(root: Path | None = None) -> list:
+    """WARNINGS, not faults: a skill eval's RESULTS.md that reports TIE, WIN or LOSS on fewer than MIN_CASES (6)
+    cases. Under 6 no sign test can be under ALPHA, so such a verdict is TOO FEW, not a TIE or a WIN (benchGHM.
+    case_verdict; card 2026-11-28_ExCM5BsC). Cases are read from an `N won / M lost / K tied` count near the verdict
+    line, else `N cases` on it, else the rows of the page's first `| case |` table."""
+    out = []
+    for page in sorted((root or G / "skills").rglob("evals/RESULTS.md")):
+        lines = page.read_text(encoding="utf-8", errors="replace").splitlines()
+        table = 0
+        for n, line in enumerate(lines):
+            if re.match(r"\|\s*case\s*\|", line, re.I):
+                table = next((k for k, row in enumerate(lines[n + 2:]) if not row.startswith("|")), len(lines) - n - 2)
+                break
+        said = [n for n, line in enumerate(lines) if re.match(r"\s*(verdict|`?VERDICT:)", line, re.I)
+                and re.search(r"\b(TIE|WIN|LOSS|TOO FEW)\b", line)]
+        if not said or "TOO FEW" in lines[said[-1]]:      # the newest verdict (pages grow at the end) is the one that counts
+            continue
+        n = said[-1]
+        counts = re.search(r"(\d+) won\s*/\s*(\d+) lost\s*/\s*(\d+) tied", " ".join(lines[n:n + 2]))
+        stated = re.search(r"\((\d+) cases?\b", lines[n]) or re.search(r"\b(\d+) cases?\b", lines[n])
+        cases = sum(map(int, counts.groups())) if counts else int(stated.group(1)) if stated else table
+        if cases < 6:
+            out.append(f"{page.relative_to(root or G / 'skills').parent.parent.as_posix()} ({cases} cases)")
+    return out
+
+
+def small_verdicts_selftest() -> bool:
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    pages = {"a/a.x": "| case | with |\n|---|---|\n| one | 1 |\n| two | 0 |\n\nVerdict for every case: TIE by construction.\n",
+             "b/b.x": "Verdict (verdict.py): `VERDICT: TIE (p=0.5)`, 2 won / 0 lost / 1 tied.\n",
+             "c/c.x": "Verdict: WIN, 6 won / 0 lost / 1 tied.\n",
+             "d/d.x": "Verdict: TOO FEW (2 cases; 6 needed).\n",
+             "e/e.x": "VERDICT: with_skill vs without_skill: TIE (p=0.250)\n",
+             "f/f.x": "Verdict: TIE (2 cases).\n\n## Re-run\n\nVerdict (2026-12-13): TOO FEW (2 cases; 6 needed).\n"}
+    for rel, text in pages.items():
+        (root / rel / "evals").mkdir(parents=True)
+        (root / rel / "evals" / "RESULTS.md").write_text(text, encoding="utf-8")
+    return small_verdicts(root) == ["a/a.x (2 cases)", "b/b.x (3 cases)", "e/e.x (0 cases)"]
+
+
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, contract, hooks]
+          paths, retired, tables, generated, homes, constitution, windows, contract, hooks, preflight, argv_repo]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
@@ -803,6 +891,9 @@ def faults(parallel: bool = True) -> list[str]:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     found = faults(parallel="--serial" not in sys.argv)
-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
+    small = small_verdicts()
+    print("".join(line + "\n" for line in found) + (f"WARN {len(small)} skill evals report TIE, WIN or LOSS on under 6 cases "
+          f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES): " + ", ".join(small) + "\n" if small else "")
+          + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)

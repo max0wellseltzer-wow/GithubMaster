@@ -14,7 +14,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 | `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function; mainpush_refuse reads with it |
 | `find.cpp` | ghm-find's hooks but read_outline (it reads .py files with Python's `ast`) |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |
-| `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program |
+| `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program. `--fuzz [N] [--seed S]`: N changed events per hook (sizes, paths, odd types and text, env), answers, exit codes and state compared after each; the first disagreement per case is shrunk and printed; a hook must both answer and keep silent (or be named in `ONE_OUTCOME`). Ends `FUZZ OK` |
 | `cases_<plugin>.py` | the parity events for that plugin's ports; a case whose script is absent is skipped |
 
 ## How it runs (nothing to set up)
@@ -35,7 +35,8 @@ Turn it off: `GHM_NATIVE=0` in the environment.
    Copy the Python logic line by line: same state file names and keys, same message text.
 2. Add a case to `CASES` in `cases_<plugin>.py`: events that reach every branch, with a setup when state or a repo is
    needed. A port with no case fails parity.
-3. Build and prove: `python -B loadout/plugins/native/parity.py`. It must end `PARITY OK`.
+3. Build and prove: `python -B loadout/plugins/native/parity.py`. It must end `PARITY OK`; then
+   `... --exe <it> --fuzz 40 --only <stem>` must end `FUZZ OK` (each disagreement it finds: its event as a case).
    A change to `hookkit.py`'s `commands()` or what it calls needs the same change in `shell.cpp`, and a command
    that reaches it in `PUSHES` (parity.py).
 4. Build with warnings on for each compiler you have:
@@ -53,4 +54,10 @@ Turn it off: `GHM_NATIVE=0` in the environment.
 - On Windows, file times have whole seconds only (recent_files).
 - A file with bytes that are not UTF-8 is hashed as is; Python first replaces them (loop.cycle).
 - A state file whose JSON has the wrong shape: Python's hook fails silently, the port uses what it can read.
+- A field that should be text but holds a list or an object that is not empty: Python reads its repr, the port
+  nothing (or its JSON). A number's text is as JSON wrote it (`1.50`, Python `1.5`). The fuzz keeps to empty ones.
+- A lone surrogate (JSON `\udxxx`) is kept as bytes ED A0..BF xx: so a file whose bytes are those is read as that
+  surrogate, where Python reads three U+FFFD. On Windows a path with one is not checked as Python's ValueError.
+- `GHM_BREAKER_AFTER` of digits that are not decimal (`²`): Python's hook fails (silent), the port uses 3. On
+  Windows, env text outside the ANSI code page is not read as Python reads it.
 - `save_point list|diff|restore` and `undo_edit list|restore` stay in Python: only the hook is ported.
