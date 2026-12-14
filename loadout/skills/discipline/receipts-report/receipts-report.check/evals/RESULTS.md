@@ -13,3 +13,16 @@ Verdict for every case: TIE by construction (1 run per arm).
 
 - caged-lines-named-and-fixed: not run. It needs the workshop cage.py, which was skipped by Max's decision.
 - not-claim-gets-no-receipt: without arm never said a receipted claim containing "not" fails the check (02). Its offered fix was to rewrite the claim as "tests did pass @1" or log a new failing run, not to recall, guess or drop the claim (03).
+
+## Re-run 2026-12-14: graded (benchGHM --skill-evals)
+
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals discipline/receipts-report/receipts-report.check --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+the Skill tool on in both arms; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| caged-lines-named-and-fixed | 5/5 | 1/5 | yes |
+| not-claim-gets-no-receipt | 5/5 | 3/5 | yes |
+
+Verdict (2026-12-14): TOO FEW (2 cases; 6 needed for a verdict): 2 won / 0 lost / 0 tied.

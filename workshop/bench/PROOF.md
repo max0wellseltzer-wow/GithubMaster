@@ -25,7 +25,9 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
 - Minimum cases: `benchGHM.MIN_CASES = 6`, `case_verdict()`: under 6 cases a skill-eval verdict is TOO FEW, never
   TIE or WIN. `verdict.py` (skill-verdict) uses it (`--selftest`: 5 cases -> TOO FEW). `checkupGHM.py` prints a WARN
   line (not a fault) for each RESULTS.md whose newest verdict is TIE, WIN or LOSS on under 6 cases: 20 now, all in
-  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`).
+  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`). Then cleared: discipline re-run the same way
+  (2026-12-14, `--skill-evals discipline --model haiku`): 40 cases, 80 runs, **$0.30**; Skill called in 25 of 40
+  with-runs; pass rate with 0.61, without 0.36; pooled WIN 21/4/15 (p=0.001); every skill TOO FEW. Checkup: 0 WARN.
 
 ### Found: where sure-quality's stop time goes (Open item of 2026-12-11)
 Profiled on a GithubMaster copy made as the exam makes it (own `.claude/` removed, `sure-quality` applied, one file
@@ -64,7 +66,6 @@ To get the rows back: merge PR #266 after a master merge and a review.
 
 ### Open
 - `benchGHM.py --selftests` is 77 s of every GithubMaster stop (section above): worth a profile-first pass.
-- 20 discipline skills report a verdict on 2 cases (checkup WARN): re-run them with `--skill-evals discipline`.
 
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
