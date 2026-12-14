@@ -525,6 +525,20 @@ def selftest() -> int:
         replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"}]}
         bad += ["a real failure did not stop"] * (look(top)[0] != "STOP")
         del os.environ["GHM_ASK_STUB"]
+        # ci_nudge (the --stop hook): red always nudges, once per head; running nudges only with no merge loop
+        ready = {"number": 7, "draft": False, "html_url": "u/7", "head": {"sha": head}}
+        running = [{**job, "status": "in_progress", "conclusion": None}]
+        red = [{**job, "conclusion": "failure"}]
+        for name, prs, runs, loops, hook, want in (
+                ("red", [ready], red, {7}, {}, "failed"), ("running, no loop", [ready], running, set(), {}, "nothing is merging it"),
+                ("running, loop", [ready], running, {7}, {}, ""), ("draft", [{**ready, "draft": True}], red, set(), {}, ""),
+                ("no PR", [], red, set(), {}, ""), ("sent back already", [ready], red, set(), {"stop_hook_active": 1}, "")):
+            hookkit.save(top, STATE, {})
+            replies["repos/me/proj/pulls?head"], replies["repos/me/proj/commits"] = prs, {"check_runs": runs}
+            got = ci_nudge(top, hook, lambda loops=loops: loops)
+            bad += [f"ci_nudge {name}: {got!r}"] * (not (want in got and got) if want else got != "")
+        first = ci_nudge(top, {}, lambda: set())
+        bad += ["ci_nudge said red twice for one head"] * (not first or bool(ci_nudge(top, {}, lambda: set())))
     os.chdir(keep)
     return hookkit.report("SHIP", bad)
 
