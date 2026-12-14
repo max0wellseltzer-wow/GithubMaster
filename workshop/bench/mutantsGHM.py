@@ -26,7 +26,10 @@ Runs: each piece's selftest files (every .py with `def selftest(`) are run as `p
 copy. A mutant is CAUGHT when any of them exits non-zero (a timeout counts as caught and is counted apart). The
 copy holds the piece, `loadout/settings_merge.py` and the pieces the piece names by string (found with
 settings_merge.find_piece). Nothing in the repo is written. A piece whose selftest fails before any mutant is
-planted is reported as BASELINE FAILS, with no score. A selftest over 60 seconds is SKIPPED.
+planted is reported as BASELINE FAILS, with no score. A selftest over 60 seconds is SKIPPED. Then the CANARY: a
+comment added to every file of the piece, nothing else. A selftest that fails on it checks bytes (a hash, a copy
+compared) or is flaky, so its catches say nothing: CANARY FAILS, no score (2026-12-14: a hash-only selftest scored
+8 of 8 before). Each share is printed with its 95% Wilson interval: 2 caught of 3 is 21%-94%.
 
 Why: three reviews of new pieces found bugs by reading that their selftests missed (ticket 19, "Corrections").
 A selftest that passes proves nothing until a planted bug makes it fail. Standard library only, and
@@ -45,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import random
@@ -72,6 +76,7 @@ JOIN = re.compile(r"\b(?:and|or)\b")
 NOT = re.compile(r"not[ \t]*")
 SIMPLE = (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.Return, ast.Assert, ast.Raise)
 KINDS = ("cmp", "not", "num", "andor", "retnone", "cond", "stmt")
+CANARY = "# mutantsGHM canary: a comment, no behaviour\n"
 
 
 def is_main_guard(node: ast.If) -> bool:
@@ -270,6 +275,16 @@ def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> 
         if status != "pass":
             return {**result, "status": "baseline fails in the copy: " + why}
         texts = {copy_of[p]: p.read_text(encoding="utf-8", errors="strict") for p in own}
+        # The canary: a comment added to every file of the piece, nothing else. A selftest that fails on it checks the
+        # piece's bytes (a hash, a copy compared) or is flaky, so every mutant it "catches" says nothing.
+        for path, text in texts.items():
+            path.write_text(text + ("" if text.endswith("\n") else "\n") + CANARY, encoding="utf-8", newline="")
+        verdict, _, why = run_selftest(defs, timeout=min(CUT, max(10.0, 4 * secs + 2)))
+        for path, text in texts.items():
+            path.write_text(text, encoding="utf-8", newline="")
+        if verdict != "pass":
+            return {**result, "status": f"canary fails: the selftest fails when only a comment is added ({why or verdict}); no score"}
+        result["canary"] = "pass"
         pool = []
         for path in sorted(texts, key=lambda q: q.as_posix()):
             for a, b, kind, repl in sites_of(texts[path]):
@@ -315,6 +330,17 @@ def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> 
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def wilson(caught: int, tried: int) -> tuple[float, float]:
+    """The 95% Wilson interval of a caught share: what `caught of tried` says about the share of ALL sites. A sample of
+    3 caught 2 is (0.21, 0.94), so a weakest-link table on 3 mutants a piece ranks guesses, not grades."""
+    if not tried:
+        return 0.0, 1.0
+    z, p = 1.96, caught / tried
+    mid, half = p + z * z / (2 * tried), z * ((p * (1 - p) + z * z / (4 * tried)) / tried) ** 0.5
+    lo, hi = (mid - half) / (1 + z * z / tried), (mid + half) / (1 + z * z / tried)
+    return max(0.0, lo), (1.0 if caught == tried else min(1.0, hi))
+
+
 def units_with_selftest(root: Path = LOADOUT) -> list[Path]:
     found = {unit_of(p) for p in root.rglob("*.py") if "__pycache__" not in p.parts and has_selftest(p)}
     return sorted(found, key=rel_of)
@@ -332,7 +358,7 @@ def report(res: dict) -> None:
     print(f"piece: {res['piece']}  ({res['status']}; selftest {res['base_secs']} s)")
     if res["status"] != "scored":
         return
-    share = "n/a" if res["share"] is None else "{:.0%}".format(res["share"])
+    share = "n/a" if res["share"] is None else "{:.0%}, 95% {:.0%}-{:.0%}".format(res["share"], *wilson(res["caught"], res["tried"]))
     print(f"sites: {res['sites']}   tried: {res['tried']}   caught: {res['caught']} ({share}; "
           f"timeouts counted caught: {res['timeouts']})   dropped as not compiling: {res['invalid']}"
           + ("   BUDGET: partial" if res["partial"] else ""))
@@ -346,10 +372,11 @@ def report(res: dict) -> None:
 
 def table(results: list[dict]) -> None:
     scored = [r for r in results if r["status"] == "scored"]
-    print(f"{'piece':52} {'tried':>5} {'caught':>6} {'share':>6} {'surv':>4}  status")
+    print(f"{'piece':52} {'tried':>5} {'caught':>6} {'share':>6} {'95%':>7} {'surv':>4}  status")
     for r in sorted(results, key=lambda r: r["piece"]):
         share = "" if r.get("share") is None else "{:.0%}".format(r["share"])
-        print(f"{r['piece']:52} {r['tried']:>5} {r['caught']:>6} {share:>6} {len(r['survivors']):>4}  "
+        band = "" if r.get("share") is None else "{:.0f}-{:.0f}".format(*(100 * x for x in wilson(r["caught"], r["tried"])))
+        print(f"{r['piece']:52} {r['tried']:>5} {r['caught']:>6} {share:>6} {band:>7} {len(r['survivors']):>4}  "
               f"{'' if r['status'] == 'scored' else r['status']}")
     tried = sum(r["tried"] for r in scored)
     caught = sum(r["caught"] for r in scored)
@@ -439,6 +466,24 @@ if __name__ == "__main__":
 '''
 
 
+# A piece whose selftest only checks the bytes of logic.py (GOLD is its sha256): every mutant fails it.
+FROZEN_INSTALL = '''"""Made-up install file: its selftest compares logic.py's bytes to a hash, and tests nothing."""
+import hashlib
+import sys
+from pathlib import Path
+
+
+def selftest() -> int:
+    data = (Path(__file__).parent / "logic.py").read_bytes()
+    return 0 if hashlib.sha256(data).hexdigest() == "GOLD" else 1
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+'''
+
+
 def selftest() -> int:
     problems = []
     tmp = Path(tempfile.mkdtemp(prefix="mutants-selftest-"))
@@ -494,6 +539,23 @@ def selftest() -> int:
                 if not ms or not all(m["caught"] for m in ms):
                     problems.append(f"{name} mutants not all caught by the piece's selftest: {len(ms)} planted, "
                                     f"{sum(not m['caught'] for m in ms)} survived")
+        # A selftest that checks the piece's bytes, not its behaviour, "catches" every mutant. The canary (a comment
+        # added, nothing else) must fail it, and the piece gets no score (2026-12-14, Goodhart audit of this tool).
+        frozen = tmp / "frozen"
+        frozen.mkdir()
+        (frozen / "logic.py").write_text(TWO_HOOK, encoding="utf-8", newline="\n")
+        gold = hashlib.sha256(TWO_HOOK.encode("utf-8")).hexdigest()
+        (frozen / "install.py").write_text(FROZEN_INSTALL.replace("GOLD", gold), encoding="utf-8", newline="\n")
+        res3 = score(frozen, sample=0, seed=1)
+        if not res3["status"].startswith("canary"):
+            problems.append(f"a selftest that only hashes the file was scored: {res3['status']}, "
+                            f"{res3['caught']} of {res3['tried']} caught")
+        if res.get("canary") != "pass":
+            problems.append(f"the fixture's canary did not pass: {res.get('canary')}")
+        # The caught share of a few mutants is a guess: its 95% interval is printed beside it.
+        lo, hi = wilson(2, 3)
+        if not (0.15 < lo < 0.25 and 0.9 < hi < 0.97) or wilson(0, 0) != (0.0, 1.0) or wilson(25, 25)[1] != 1.0:
+            problems.append(f"wilson(2, 3) = {(lo, hi)}, want about (0.21, 0.94)")
         print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

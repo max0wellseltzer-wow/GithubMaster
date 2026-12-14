@@ -162,7 +162,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
 | `kits/find/recall/recall.halflife` | recall.halflife: card 205. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  | keepers, spark |
-| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call, with hookkit beside it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse and PostToolUseFailure hook on every tool call, with hookkit. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.orphan` | recall.orphan: copies orphan.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.pack` | recall.pack: Packs the best 1,500 tokens for a question from ranked passages: drops repeats, fills the budget, prints the bundle. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.palimpsest` | recall.palimpsest: copies palimpsest.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |

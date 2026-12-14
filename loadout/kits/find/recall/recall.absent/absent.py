@@ -9,12 +9,15 @@ existed, the function it grepped for under three names, the test folder it globb
 the same thing, searches again, and each empty answer is a turn read back on every later one. This hook writes down
 each search that found nothing: a Glob or a Grep with no file and no line (the tool and its pattern, path, glob and
 type), and a Read of a file that does not exist (PostToolUseFailure). The same search finding something later, or the
-missing file appearing, takes it off. At SessionStart (startup, clear, compact) the session is given the newest
-SHOWN of them, each with its date, in one block, as a lead: what was absent then may exist now, and one search shows
-it. An absence older than DAYS days is dropped. Silent when there is none. Kept in .claude/absent.jsonl in the repo.
+missing file appearing, takes it off; so does the tree changing between sessions: at start a Glob is matched again
+against the file list and a Grep against the files changed since it (300 at most). At SessionStart (startup, clear,
+compact) the session is given the newest SHOWN of them, each with its date, in one block, as a lead: what was absent
+then may exist now, and one search shows it. An absence older than DAYS days is dropped. Silent when there is none.
+Kept in .claude/absent.jsonl in the repo.
 nearest: recall.ledger (what this session read and edited, given back after a compaction); delta: here it is what
 was not found, and it outlives the session. Cost every session: the block at start, SHOWN lines at most (none when
-nothing was missed); one hook process after every search. Standard library only.
+nothing was missed); one hook process after every search; one walk of the tree at start (about 0.1 s for 27k
+files). Standard library only.
 """
 from __future__ import annotations
 
@@ -57,6 +60,55 @@ def empty(tool: str, out) -> bool:
     return not out.get("filenames") and not out.get("numFiles") and not str(out.get("content") or "").strip()
 
 
+def tree_files(root: Path) -> list[tuple[str, float]]:
+    """Every file under root (no .git, node_modules), relative posix path and mtime: one walk, about 0.1 s for 27k."""
+    found = []
+    for top, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "__pycache__")]
+        for name in files:
+            full = os.path.join(top, name)
+            try:
+                found.append((Path(full).relative_to(root).as_posix(), os.path.getmtime(full)))
+            except (OSError, ValueError):
+                pass
+    return found
+
+
+def still_absent(row: dict, root: Path, files: list[tuple[str, float]]) -> bool:
+    """False when the tree now holds what the search missed: a Glob's file, or a Grep's text in a file changed since."""
+    import fnmatch
+    import re
+    pattern, under = str(row.get("pattern") or ""), str(row.get("path") or "")
+    if under:
+        try:
+            under = Path(under).resolve().relative_to(root.resolve()).as_posix() if os.path.isabs(under) else under
+        except ValueError:
+            return True                                      # outside this repo: not ours to check
+        under = under.strip("./").rstrip("/")
+    inside = [(rel, when) for rel, when in files if not under or rel == under or rel.startswith(under + "/")]
+    if row["tool"] == "Glob":
+        tail = [rel[len(under) + 1:] if under else rel for rel, _ in inside]
+        loose = pattern[3:] if pattern.startswith("**/") else None
+        return not any(fnmatch.fnmatch(rel, pattern) or (loose and fnmatch.fnmatch(rel, loose)) for rel in tail)
+    if row["tool"] != "Grep":
+        return True
+    since = row.get("at") or time.mktime(time.strptime(row.get("date", "1970-01-01"), "%Y-%m-%d"))
+    try:
+        rx = re.compile(pattern)
+    except re.error:
+        rx = re.compile(re.escape(pattern))
+    only = row.get("glob")
+    changed = [rel for rel, when in inside if when >= since - 2
+               and (not only or fnmatch.fnmatch(rel.rsplit("/", 1)[-1], only) or fnmatch.fnmatch(rel, only))]
+    for rel in changed[:300]:                    # bounded: an old store after a fresh clone reads 300 at most
+        try:
+            if rx.search((root / rel).read_bytes()[:1_000_000].decode("utf-8", "replace")):
+                return False
+        except OSError:
+            pass
+    return True
+
+
 def describe(row: dict) -> str:
     if row["tool"] == "Read":
         return f"file {row.get('file_path')} did not exist"
@@ -73,6 +125,9 @@ def reply(told: dict, root: Path | None = None, now: float | None = None) -> str
         edge = time.strftime("%Y-%m-%d", time.localtime(now - DAYS * 86400))
         rows = [row for row in load(path) if row.get("date", "") >= edge
                 and not (row["tool"] == "Read" and Path(str(row.get("file_path"))).exists())]
+        if any(row["tool"] != "Read" for row in rows):        # files change between sessions: re-check, forget found
+            files = [f for f in tree_files(path.parent.parent) if f[0] != ".claude/absent.jsonl"]   # not our own store
+            rows = [row for row in rows if row["tool"] == "Read" or still_absent(row, path.parent.parent, files)]
         if not rows:
             return ""
         save(path, rows)
@@ -82,11 +137,11 @@ def reply(told: dict, root: Path | None = None, now: float | None = None) -> str
     if tool not in ("Glob", "Grep", "Read"):
         return ""
     ask = ask_of(tool, given)
-    rows = [row for row in load(path) if {k: v for k, v in row.items() if k != "date"} != ask]
+    rows = [row for row in load(path) if {k: v for k, v in row.items() if k not in ("date", "at")} != ask]
     missing = ((event == "PostToolUseFailure" and tool == "Read" and "not exist" in str(told.get("error") or "").lower())
                or (event == "PostToolUse" and tool != "Read" and empty(tool, told.get("tool_response"))))
     if missing:
-        rows.append({**ask, "date": time.strftime("%Y-%m-%d", time.localtime(now))})
+        rows.append({**ask, "date": time.strftime("%Y-%m-%d", time.localtime(now)), "at": int(now)})
     if missing or len(rows) != len(load(path)):
         save(path, rows[-200:])
     return ""
@@ -116,6 +171,15 @@ def selftest() -> int:
     (root / "config").mkdir()
     Path(gone).write_text("x = 1\n", encoding="utf-8")
     bad += ["a file that now exists was still told missing"] * ("app.toml" in start())
+    search("Glob", "**/conftest.py", {"filenames": [], "numFiles": 0})
+    (root / "tests").mkdir()
+    (root / "tests" / "conftest.py").write_text("import pytest\n", encoding="utf-8")   # made outside any search
+    bad += ["a Glob whose file now exists was still told"] * ("conftest.py" in start())
+    (root / "src").mkdir()
+    (root / "src" / "cfg.py").write_text("def load_config():\n    pass\n", encoding="utf-8")
+    bad += ["a Grep whose text was since written was still told"] * ("load_config" in start())
+    search("Grep", "def never_here", {"mode": "content", "content": "", "numFiles": 0})
+    bad += ["a Grep still absent was dropped"] * ("never_here" not in start())
     bad += ["an absence past DAYS was still told"] * bool(start(time.time() + (DAYS + 2) * 86400))
     for item in bad:
         print("  " + item)
