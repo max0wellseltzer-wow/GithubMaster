@@ -842,6 +842,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup PATH is the machine's", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                                 "import checkupGHM; sys.exit(not checkupGHM.machine_only_selftest())", str(here)],
+                                                                capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
