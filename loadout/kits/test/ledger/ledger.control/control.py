@@ -16,7 +16,6 @@ Measured: not measured.
 
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 
@@ -34,6 +33,7 @@ def mark(args: list[str], here: Path) -> int:
 
 
 def selftest() -> int:
+    import tempfile                              # the selftest's alone: a run does not pay its import
     tmp, bad = Path(tempfile.mkdtemp()), []
     bad += ["ran with no bench"] * (mark(["--rent"], tmp) != 2)
     stub = tmp / "workshop" / "bench"

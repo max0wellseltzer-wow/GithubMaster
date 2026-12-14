@@ -751,8 +751,29 @@ def selftests_in() -> list[tuple[str, bool]]:
     # looked like a hang (2026-12-04). GHM_SELFTEST_JOBS=1 runs them one at a time again.
     from concurrent.futures import ThreadPoolExecutor
     jobs = int(os.environ.get("GHM_SELFTEST_JOBS") or min(8, (os.cpu_count() or 2) * 2))
+    # Longest first, by the last run's times (the pool's wall time is the longest test started last: everywhereGHM
+    # was 28 s of a 91 s run, and in file order it started late). Results stay in file order.
+    took_file = Path.home() / ".cache" / "ghm" / "selftest-seconds.json"
+    try:
+        took = json.loads(took_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        took = {}
+    seconds: dict = {}
+
+    def timed(path):
+        started = time.monotonic()
+        result = one(path)
+        seconds[str(path.relative_to(G.parent))] = round(time.monotonic() - started, 2)
+        return result
+    order = sorted(paths, key=lambda path: -float(took.get(str(path.relative_to(G.parent)), 1.0)))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        ran = list(pool.map(one, paths))
+        done_by = dict(zip(order, pool.map(timed, order)))
+    ran = [done_by[path] for path in paths]
+    try:
+        took_file.parent.mkdir(parents=True, exist_ok=True)
+        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
     for i, (path, done) in enumerate(ran):
         # The standard stays the serial one: a piece passes when its selftest passes run alone. A selftest that times
         # its own hooks (physiotherapistGHM's 600 ms 'heavy' line) failed on Windows CI under the pool's load, where serial
@@ -2315,6 +2336,21 @@ def model_skills(repo: Path) -> dict[str, str]:
     return seen
 
 
+def skill_bytes(head: str) -> int:
+    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
+    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
+    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
+    plus one byte for the space or newline that joins it."""
+    total, on = 0, False
+    for line in head.splitlines():
+        if line[:1] in (" ", "\t") or (on and not line.strip()):
+            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
+            continue
+        on = line.startswith(("name:", "description:"))
+        total += len(line.encode()) if on else 0
+    return total
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
     SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
@@ -2333,8 +2369,7 @@ def start_bytes(repo: Path) -> dict:
         settled, hooks = again == hooks, again
         if settled:
             break
-    skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
-                 if line.startswith(("name:", "description:")))
+    skills = sum(skill_bytes(head) for head in model_skills(repo).values())
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())

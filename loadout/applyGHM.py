@@ -270,10 +270,16 @@ def stop_tree(job: subprocess.Popen) -> None:
 def run_installer(command: list[str], timeout: float | None = None) -> int:
     """Run one piece's installer in a process group of its own; past the time limit (or on Ctrl+C) the whole group
     is stopped, then subprocess.TimeoutExpired (or KeyboardInterrupt) is raised. Returns the exit code."""
+    limit = INSTALL_TIMEOUT if timeout is None else timeout
+    import warmrun      # a child forked from one warm interpreter where it can be (~60 ms less a piece), in a session
+    script = warmrun.usable(command, settings_merge.unsigned(), None)   # of its own all the same; else a fresh process
+    if script and os.name != "nt":
+        return warmrun.shared().run(command, env=settings_merge.unsigned(), stdin_null=True, new_session=True,
+                                    timeout=limit).returncode
     group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     job = subprocess.Popen(command, stdin=subprocess.DEVNULL, env=settings_merge.unsigned(), **group)
     try:
-        return job.wait(timeout=INSTALL_TIMEOUT if timeout is None else timeout)
+        return job.wait(timeout=limit)
     except BaseException:
         stop_tree(job)
         raise
