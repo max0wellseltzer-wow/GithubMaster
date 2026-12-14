@@ -78,7 +78,7 @@ BROKE = ("Traceback (most recent call last)", "REFUSED:", "STOPPED:")    # a lin
 CHAIN_WORDS = ("list", "run", "show", "save", "delete", "on", "off")                       # what may follow `ghm chain`
 WORKSHOP = ("bench", "lab", "flow")             # the console's short names for `ghm run bench|lab|flow`
 CLINICIANS = ("acupuncturist", "pharmacist", "optometrist", "physiotherapist", "allergist", "coroner", "somnologist",
-              "pulmonologist", "audiologist", "gastroenterologist")
+              "pulmonologist", "audiologist", "gastroenterologist", "orthopedist", "neurologist", "hospitalist")
 LOOSE = {"merge": "mergeGHM.py", "score": "scoreGHM.py", "skills": "skillsGHM.py", "mirror": "mirrorGHM.py",
          "bless": "blessGHM.py", "rename": "renameGHM.py", "pushcheck": "pushcheckGHM.py", "cloud": "cloudGHM.py"}
 

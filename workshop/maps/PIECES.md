@@ -18,6 +18,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/claims/claims.ahead` | claims.ahead: Flags outcome claims made before any tool result in the turn. | not benched yet: run the full bench |  |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |
 | `checks/claims/claims.carry` | claims.carry: Quote a claim together with its limit, or NO LIMIT. | not benched yet: run the full bench |  |
+| `checks/claims/claims.confess` | claims.confess: asks a session once at its end which rule it broke or nearly broke, and logs the answer. | not benched yet: run the full bench |  |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
 | `checks/claims/claims.label` | claims.label: Card 102, bred from `claim-status-labels` x `ledger.grades` (graft). | not benched yet: run the full bench |  |
 | `checks/claims/claims.lineage` | claims.lineage: List ledger rows whose cited file is newer than the row. | not benched yet: run the full bench |  |
