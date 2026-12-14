@@ -21,6 +21,9 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `forecastGHM.py` | forecast market: `bet WHO ARM SHEET P_RIGHT COST` before a run (`forecasts.txt`), `score` after: Brier, cost error, calibration per predictor |
 | `variantsGHM.py` | draft preset variants of one preset (verbs placebo, nocebo, dose, order, knockout, anti; `--write` saves to drafts/), `read` (per-arm behaviour deltas vs base: calls, turns, rereads, denials, $ per RIGHT), `price` ($ per RIGHT with vs without each workflow line, from usage.txt) and `plan` (an open tournament file); no paid run |
 | `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts (splits the bench's preset runs per piece; names the next run that settles a tangle) |
+| `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts (splits the bench's preset runs per piece; `--pairs` fusion candidates, `--parasites`; names the next run that settles a tangle) |
+| `lineageGHM.py` | family tree of pieces from git (born, moved, retired, extinct worth re-testing on the newest model); `stale`: pieces and notes with no proof in N days |
+| `modelsGHM.py` | pieces against models: `map` (piece x model, per-model piece list), `watch` (what a newer model made pointless; `--log`), `canary` and `bisect` (write an open tournament plan, never run it) |
 | `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
 Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`, `soup.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.

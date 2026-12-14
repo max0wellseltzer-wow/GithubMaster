@@ -4,6 +4,9 @@ Reads only. No session, no tokens.
     python -B workshop/bench/creditGHM.py              every piece the runs can tell apart: cost and RIGHT-rate effect
     python -B workshop/bench/creditGHM.py --exact      only runs whose pieces_sha is the preset as it is now (fewer, surer)
     python -B workshop/bench/creditGHM.py --md         the same as a markdown table
+    python -B workshop/bench/creditGHM.py --pairs      the always-together groups ("a + b") as fusion candidates (idea 15)
+    python -B workshop/bench/creditGHM.py --parasites  pieces that cost more while a piece beside them in a preset is
+                                                       called SAVES or HELPS RIGHT: they may ride on its credit (idea 16)
     python -B workshop/bench/creditGHM.py --selftest   fake runs with known piece effects: must find them, and must
                                                        refuse to split two pieces that are always on together
 
@@ -295,6 +298,38 @@ def next_runs(out: list, rows: list, presets: dict, sd: float, top: int = 10) ->
     return [s for _, s in sorted(said, key=lambda t: -t[0])[:top]] or ["  none: every column is judged"]
 
 
+def credit_fusions(out: list, presets: dict) -> list:
+    """Lines for every always-on-together group: one fusion candidate each, with the presets that hold it and its verdict."""
+    lines = []
+    for d in out:
+        if " + " not in d["piece"]:
+            continue
+        names = d["piece"].split(" + ")
+        held = sorted(p for p, v in presets.items() if set(names) <= {x.split()[0] for x in v.get("pieces", []) if x.split()})
+        lines.append(f"  FUSE {d['piece']}   ({len(names)} pieces, one verdict: {d['verdict']}; in {len(held)} presets: {', '.join(held[:4])})")
+    return lines or ["  none: no two pieces are always on together"]
+
+
+def credit_parasites(out: list, presets: dict, bar: float = math.log(1.05)) -> list:
+    """Lines for pieces whose cost effect is up (point estimate over `bar`, not tangled) and that sit in a preset beside
+    a piece called SAVES or HELPS RIGHT. A reading of rows, not a proof: the benefit may be theirs and the cost real."""
+    def members(col: str) -> set:
+        return set(col.split(" + "))
+    good = {d["piece"] for d in out if d["verdict"].split(" (")[0].split(", ")[0] in ("SAVES", "HELPS RIGHT")}
+    lines = []
+    for d in out:
+        c = d["cost"]
+        if not c or c[2] > VIF_MAX or c[0] <= bar or d["piece"] in good:
+            continue
+        mine = members(d["piece"])
+        near = sorted({g for g in good for v in presets.values()
+                       for held in [{x.split()[0] for x in v.get("pieces", []) if x.split()}]
+                       if mine & held and members(g) & held})
+        if near:
+            lines.append(f"  PARASITE? {d['piece']}: cost {math.exp(c[0]) - 1:+.0%} ({d['verdict']}), beside {', '.join(near[:4])}")
+    return lines or ["  none: no costing piece sits beside a saving or helping one"]
+
+
 def selftest() -> int:
     rng = random.Random(7)
     presets = {"P1": {"pieces": ["a", "b"]}, "P2": {"pieces": ["a", "c"]}, "P3": {"pieces": ["b", "c", "d"]},
@@ -342,6 +377,14 @@ def selftest() -> int:
         problems.append("the run with an unknown preset was not counted as left out")
     if not any("~f" in line and "split f + g" in line for line in lines):
         problems.append("NEXT does not name the run that splits f + g")
+    fz = credit_fusions(out, presets)
+    if not any("FUSE f + g" in x and "P4" in x for x in fz) or len(fz) != 1:
+        problems.append(f"fusions must list f + g only: {fz}")
+    pz = credit_parasites(out, presets)
+    if not any("PARASITE? c:" in x and "beside" in x and "a" in x for x in pz) or any("PARASITE? a" in x for x in pz):
+        problems.append(f"c costs +28% beside a (SAVES) and must be a parasite, a not: {pz}")
+    if credit_parasites([{"piece": "x", "verdict": "NO CLEAR EFFECT", "cost": (0.3, 0.1, 1.0, 9)}], {"P": {"pieces": ["x"]}})[0].strip()[:4] != "none":
+        problems.append("a costing piece with no saving beside it is no parasite")
     if invert([[2.0, 1.0], [1.0, 3.0]])[0][0] - 0.6 > 1e-9:
         problems.append("invert is wrong")
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "CREDIT " + ("FAILED" if problems else "OK"))
@@ -366,7 +409,9 @@ def main(argv: list) -> int:
                 exact[name] = bench.pieces_sha(name)
             except Exception:           # a preset naming a piece that is gone: none of its runs can match
                 exact[name] = None
-    lines, _ = report(rows, presets, exact, md="--md" in argv)
+    lines, out = report(rows, presets, exact, md="--md" in argv)
+    if "--pairs" in argv or "--parasites" in argv:
+        lines = (credit_fusions(out, presets) if "--pairs" in argv else []) + (credit_parasites(out, presets) if "--parasites" in argv else [])
     print("\n".join(lines))
     return 0
 
