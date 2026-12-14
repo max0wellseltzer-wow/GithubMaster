@@ -1,0 +1,260 @@
+"""itemsGHM.py: which exam questions part good arms from bad ones, and which only cost runs. Item response theory on
+the bench's own rows. Reads only. No session, no tokens.
+
+    python -B workshop/bench/itemsGHM.py                 every question with enough runs, worst first
+    python -B workshop/bench/itemsGHM.py wide-exam       only exams whose file name holds this
+    python -B workshop/bench/itemsGHM.py --arms [WORDS]  each exam's arms by ability (a Rasch fit), strongest first
+    python -B workshop/bench/itemsGHM.py --selftest
+
+A question every arm passes, or none does, or that arms pass by luck, buys no proof: each run of it is money that
+moves no verdict. This reads usage.txt (armsGHM.load), makes each session one row (armsGHM.whole_sessions), keeps
+rows graded RIGHT or WRONG, and treats each (model, arm) as a RESPONDENT and each (exam file, q) as an ITEM. Exam
+versions (the sheet's sha) are pooled: a question whose text changed between versions is read as one.
+
+For each item with MIN_RUNS or more runs from MIN_RESPONDENTS or more respondents:
+  rate    its share of RIGHT runs
+  spread  p of a chi-square test that every respondent has the same RIGHT rate on it (small: it parts arms)
+  rest    the correlation, over its runs, of RIGHT with the respondent's shrunk RIGHT rate on the exam's OTHER
+          items (classical corrected item-total discrimination; `-` when the exam has one item, or no respondent ran
+          another): does passing it go with being a stronger arm?
+  b       its Rasch difficulty (higher is harder), fitted with every respondent's ability on the exam
+
+Verdicts (each line reads `<verdict>  <exam>:<q>  <figures>  needle: <what to do>`):
+  ceiling   rate >= CEILING: every arm passes. needle: harden it or retire it
+  floor     rate <= FLOOR: no arm passes. needle: read its grader before buying another run
+  backward  spread p < ALPHA and rest <= -REST: stronger arms fail it more. needle: read its grader
+  blind     spread p >= BLIND_P (and rest, where there is one, under REST): arms score alike. needle: retire it
+            from proofs that compare arms
+  sharp     spread p < ALPHA and rest, where there is one, >= REST: it parts arms. keep
+  thin      none of these yet: more runs decide
+The figures are fitted and judged on the same rows; with few runs a verdict is a lead, not a ruling.
+`--arms` gives each exam's respondents by Rasch ability, which, unlike a plain RIGHT share, allows for which
+questions each arm happened to be asked. It always exits 0: a reading, not a gate.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import armsGHM  # noqa: E402
+
+MIN_RUNS = 10
+MIN_RESPONDENTS = 3
+CEILING, FLOOR = 0.95, 0.05
+ALPHA, BLIND_P = 0.05, 0.5
+REST = 0.2
+RIDGE = 0.5               # pull of every ability and difficulty toward 0, so an arm with all RIGHT stays finite
+ORDER = ("backward", "floor", "ceiling", "blind", "thin", "sharp")
+
+
+def item_rows(rows: list[dict]) -> list[tuple[str, str, str, int]]:
+    """(exam, item, respondent, 1 RIGHT / 0 WRONG) for every whole session graded RIGHT or WRONG."""
+    out = []
+    for row in armsGHM.whole_sessions(rows):
+        if row.get("verdict") not in ("RIGHT", "WRONG") or not row.get("q"):
+            continue
+        exam = str(row["sheet"]).split()[0].removesuffix(".toml")
+        out.append((exam, str(row["q"]), f"{row.get('model')}/{row['arm']}", int(row["verdict"] == "RIGHT")))
+    return out
+
+
+def sigmoid(x: float) -> float:
+    return 1 / (1 + math.exp(-max(-30.0, min(30.0, x))))
+
+
+def rasch_fit(data: list[tuple[str, str, int]], rounds: int = 60) -> tuple[dict, dict]:
+    """(ability by respondent, difficulty by item) for P(RIGHT) = sigmoid(ability - difficulty), by alternating
+    one-parameter Newton steps on the ridge-penalized likelihood."""
+    theta = {r: 0.0 for _, r, _ in data}
+    diff = {i: 0.0 for i, _, _ in data}
+    by_r, by_i = defaultdict(list), defaultdict(list)
+    for i, r, y in data:
+        by_r[r].append((i, y))
+        by_i[i].append((r, y))
+    for _ in range(rounds):
+        for r, seen in by_r.items():
+            ps = [sigmoid(theta[r] - diff[i]) for i, _ in seen]
+            grad = sum(y - p for (_, y), p in zip(seen, ps)) - RIDGE * theta[r]
+            theta[r] += grad / (sum(p * (1 - p) for p in ps) + RIDGE)
+        for i, seen in by_i.items():
+            ps = [sigmoid(theta[r] - diff[i]) for r, _ in seen]
+            grad = -sum(y - p for (_, y), p in zip(seen, ps)) - RIDGE * diff[i]
+            diff[i] += grad / (sum(p * (1 - p) for p in ps) + RIDGE)
+    return theta, diff
+
+
+def chi2_sf(x: float, df: int) -> float:
+    """P(chi-square with df degrees > x), by the Wilson-Hilferty normal approximation (good to a few % for df >= 2)."""
+    if df <= 0:
+        return 1.0
+    if x <= 0:
+        return 1.0
+    z = ((x / df) ** (1 / 3) - (1 - 2 / (9 * df))) / math.sqrt(2 / (9 * df))
+    return 0.5 * math.erfc(z / math.sqrt(2))
+
+
+def spread_p(cells: dict[str, list[int]]) -> float:
+    """p that every respondent has one RIGHT rate on this item (Pearson chi-square on the respondent x verdict table)."""
+    n = sum(len(v) for v in cells.values())
+    right = sum(sum(v) for v in cells.values())
+    if not n or right in (0, n):
+        return 1.0
+    stat = 0.0
+    for v in cells.values():
+        for observed, share in ((sum(v), right / n), (len(v) - sum(v), 1 - right / n)):
+            expected = len(v) * share
+            stat += (observed - expected) ** 2 / expected
+    return chi2_sf(stat, len(cells) - 1)
+
+
+def rest_corr(item: str, data: list[tuple[str, str, int]]) -> float | None:
+    """Correlation over the item's runs of RIGHT with the respondent's shrunk RIGHT rate on the exam's other items."""
+    other = defaultdict(lambda: [0, 0])
+    for i, r, y in data:
+        if i != item:
+            other[r][0] += y
+            other[r][1] += 1
+    pairs = [(y, (other[r][0] + 1) / (other[r][1] + 2)) for i, r, y in data if i == item and other[r][1]]
+    if len(pairs) < 3:
+        return None
+    ys, xs = [p[0] for p in pairs], [p[1] for p in pairs]
+    my, mx = sum(ys) / len(ys), sum(xs) / len(xs)
+    sy = math.sqrt(sum((y - my) ** 2 for y in ys))
+    sx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+    if not sy or not sx:
+        return None
+    return sum((y - my) * (x - mx) for y, x in pairs) / (sy * sx)
+
+
+def item_verdict(rate: float, p: float, rest: float | None) -> str:
+    if rate >= CEILING:
+        return "ceiling"
+    if rate <= FLOOR:
+        return "floor"
+    if p < ALPHA and rest is not None and rest <= -REST:
+        return "backward"
+    if p < ALPHA and (rest is None or rest >= REST):
+        return "sharp"
+    if p >= BLIND_P and (rest is None or rest < REST):
+        return "blind"
+    return "thin"
+
+
+NEEDLE = {"ceiling": "harden it or retire it", "floor": "read its grader before buying another run",
+          "backward": "read its grader", "blind": "retire it from proofs that compare arms", "sharp": "keep",
+          "thin": "more runs decide"}
+
+
+def items_report(rows: list[tuple[str, str, str, int]], words: str = "") -> list[dict]:
+    """One record per judged item: exam, item, runs, respondents, rate, p, rest, b, verdict."""
+    by_exam = defaultdict(list)
+    for exam, item, who, y in rows:
+        if words in exam:
+            by_exam[exam].append((item, who, y))
+    out = []
+    for exam, data in sorted(by_exam.items()):
+        _, diff = rasch_fit(data)
+        cells = defaultdict(lambda: defaultdict(list))
+        for item, who, y in data:
+            cells[item][who].append(y)
+        for item, table in sorted(cells.items()):
+            runs = sum(len(v) for v in table.values())
+            if runs < MIN_RUNS or len(table) < MIN_RESPONDENTS:
+                continue
+            rate = sum(sum(v) for v in table.values()) / runs
+            p, rest = spread_p(table), rest_corr(item, data)
+            out.append({"exam": exam, "item": item, "runs": runs, "who": len(table), "rate": rate, "p": p,
+                        "rest": rest, "b": diff[item], "verdict": item_verdict(rate, p, rest)})
+    out.sort(key=lambda r: (ORDER.index(r["verdict"]), r["exam"], r["item"]))
+    return out
+
+
+def report_lines(found: list[dict]) -> list[str]:
+    lines = []
+    for r in found:
+        rest = "-" if r["rest"] is None else f"{r['rest']:+.2f}"
+        lines.append(f"{r['verdict']:<9} {r['exam']}:{r['item']}  rate {r['rate']:.0%} of {r['runs']} runs, "
+                     f"{r['who']} arms, spread p {r['p']:.3f}, rest {rest}, b {r['b']:+.1f}  needle: {NEEDLE[r['verdict']]}")
+    counts = defaultdict(int)
+    for r in found:
+        counts[r["verdict"]] += 1
+    runs = sum(r["runs"] for r in found)
+    dead = sum(r["runs"] for r in found if r["verdict"] in ("ceiling", "floor", "blind"))
+    lines.append(f"ITEMS {len(found)} judged: " + ", ".join(f"{counts[v]} {v}" for v in ORDER if counts[v])
+                 + (f"; {dead} of {runs} runs ({dead / runs:.0%}) went to questions that part no arms" if runs else ""))
+    return lines
+
+
+def arms_lines(rows: list[tuple[str, str, str, int]], words: str = "") -> list[str]:
+    by_exam = defaultdict(list)
+    for exam, item, who, y in rows:
+        if words in exam:
+            by_exam[exam].append((item, who, y))
+    lines = []
+    for exam, data in sorted(by_exam.items()):
+        theta, _ = rasch_fit(data)
+        runs = defaultdict(int)
+        for _, who, _ in data:
+            runs[who] += 1
+        lines.append(f"{exam}: " + ", ".join(f"{who} {theta[who]:+.1f} ({runs[who]})"
+                                             for who in sorted(theta, key=lambda w: -theta[w])))
+    return lines
+
+
+def selftest() -> int:
+    """Planted items of each verdict; a Rasch fit that orders arms and items; the chi-square tail."""
+    cases = []
+    rows = []
+
+    def add(item, who, ys, exam="e"):
+        rows.extend((exam, item, who, y) for y in ys)
+
+    strong, mid, weak = "m/strong", "m/mid", "m/weak"
+    for who, k in ((strong, 9), (mid, 5), (weak, 1)):          # sharp: tracks strength
+        add("sharp", who, [1] * k + [0] * (10 - k))
+        add("easy", who, [1] * 10)                               # ceiling
+        add("hard", who, [0] * 10)                               # floor
+        add("coin", who, [1, 0] * 5)                             # blind: same for all
+        add("back", who, [1] * (10 - k) + [0] * k)               # backward
+        add("also", who, [1] * k + [0] * (10 - k))               # a second sharp item, so rest has company
+    add("few", strong, [1, 0])                                   # too few runs: not judged
+    found = {r["item"]: r for r in items_report(rows)}
+    cases.append(("a question every arm passes is ceiling", found["easy"]["verdict"] == "ceiling"))
+    cases.append(("a question no arm passes is floor", found["hard"]["verdict"] == "floor"))
+    cases.append(("a question that tracks strength is sharp", found["sharp"]["verdict"] == "sharp"))
+    cases.append(("a coin-flip question is blind", found["coin"]["verdict"] == "blind"))
+    cases.append(("a question stronger arms fail is backward", found["back"]["verdict"] == "backward"))
+    cases.append(("too few runs is not judged", "few" not in found))
+    theta, diff = rasch_fit([(i, w, y) for _, i, w, y in rows])
+    cases.append(("Rasch orders the arms", theta[strong] > theta[mid] > theta[weak]))
+    cases.append(("Rasch orders the items", diff["hard"] > diff["sharp"] > diff["easy"]))
+    cases.append(("the chi-square tail is near its table", abs(chi2_sf(5.991, 2) - 0.05) < 0.01
+                  and abs(chi2_sf(3.841, 1) - 0.05) < 0.02))
+    cases.append(("one item alone has no rest", rest_corr("x", [("x", "a", 1), ("x", "b", 0), ("x", "c", 1)]) is None))
+    lines = report_lines(items_report(rows))
+    cases.append(("the last line counts runs spent on nothing", lines[-1].startswith("ITEMS 6 judged")
+                  and "part no arms" in lines[-1] and lines[0].startswith("backward")))
+    cases.append(("--arms ranks strongest first", arms_lines(rows)[0].startswith(f"e: {strong}")))
+    real = [{"arm": "a", "model": "m", "sheet": "x.toml 1", "q": "q", "verdict": "RIGHT", "cost_list_usd": 0.1},
+            {"arm": "a", "model": "m", "sheet": "x.toml 1", "q": "q", "verdict": "ERROR", "cost_list_usd": 0.1}]
+    cases.append(("ungraded rows are dropped, the sheet's sha too", item_rows(real) == [("x", "q", "m/a", 1)]))
+    problems = [label for label, held in cases if not held]
+    for p in problems:
+        print("  " + p, file=sys.stderr)
+    print("ITEMS " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    argv = sys.argv[1:]
+    if "--selftest" in argv:
+        sys.exit(selftest())
+    words = " ".join(a for a in argv if not a.startswith("--"))
+    data = item_rows(armsGHM.load())
+    print("\n".join(arms_lines(data, words) if "--arms" in argv else report_lines(items_report(data, words))))
+    sys.exit(0)
