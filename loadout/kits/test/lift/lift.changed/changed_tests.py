@@ -194,8 +194,8 @@ def rel(name: str) -> str:
 
 if __name__ == "__main__":
     import argparse
-    for stream in (sys.stdout, sys.stderr):     # an ASCII locale: a non-ASCII file name is escaped, not a crash
-        stream.reconfigure(errors="backslashreplace")
+    for stream in (sys.stdout, sys.stderr):     # UTF-8 everywhere, as Claude Code reads a hook: Windows' cp1252 wrote
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")   # café as 0xe9, which a reader cannot decode (2026-12-14)
     ap = argparse.ArgumentParser()
     ap.add_argument("--changed", nargs="+", metavar="FILE")
     ap.add_argument("--dry", action="store_true")
