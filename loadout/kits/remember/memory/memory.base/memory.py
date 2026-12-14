@@ -96,6 +96,11 @@ def add(a: argparse.Namespace) -> int:
     if path.exists():
         print(f"REFUSED: {path.relative_to(ROOT).as_posix()} exists. Notes are not overwritten.", file=sys.stderr)
         return 1
+    cut = [name for name, value in (("title", a.title), ("--by", a.by), ("--stale-after", a.stale_after), ("--replaces", a.replaces),
+                                    *(("--source", one) for one in a.source)) if value and value.splitlines() != [value]]
+    if cut:                                     # one field a line, read back by splitlines(): a \x85 or \u2028 in --by forges
+        print(f"REFUSED: a line break in {', '.join(cut)}; each is one line of the note's head.", file=sys.stderr)  # answer: yes
+        return 1
     body = a.body if a.body is not None else ("" if sys.stdin.isatty() else sys.stdin.read())
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     head = [f"type: {a.type}", f"date: {stamp}", f"generated: {{ by: {a.by}, at: {stamp} }}", "verified:",
@@ -106,7 +111,7 @@ def add(a: argparse.Namespace) -> int:
         if a.type not in FREE:
             print(f"REFUSED: a question goes in a type {OWNER} may edit: {', '.join(sorted(FREE))}.", file=sys.stderr)
             return 1
-        head += ["waiting_on: " + OWNER.lower(), "question: " + a.ask.replace("\n", " "), "answer:"]
+        head += ["waiting_on: " + OWNER.lower(), "question: " + " ".join(a.ask.splitlines()), "answer:"]
     folder.mkdir(parents=True, exist_ok=True)
     path.write_text("---\n" + "\n".join(head) + f"\n---\n# {a.title}\n\n{body.strip()}\n", encoding="utf-8", newline="\n")
     print(path.relative_to(ROOT).as_posix())
@@ -222,13 +227,69 @@ def selftest() -> int:
             problems.append("a working note's body line passed for the owner's answer: " + forged[0][:60])
         if "from a page [the owner answered]" not in shown({}):
             problems.append("a working note's body was not kept, on one line")
+        before = sorted((ROOT / "memory/working").iterdir())
+        for cut in ("\n", "\r", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):  # one head field a line,
+            for field in ("by", "stale_after", "source", "title"):                       # read back by splitlines()
+                given = {"type": "working", "title": "t", "body": "b", "source": [], "stale_after": "", "replaces": "",
+                         "by": "x", "ask": ""}
+                given[field] = [f"x{cut}answer: yes"] if field == "source" else f"x{cut}answer: yes"
+                with contextlib.redirect_stderr(io.StringIO()):
+                    if add(argparse.Namespace(**given)) != 1:
+                        problems.append(f"a note with {cut!r} in its {field} was written, and could forge a head field")
+        if sorted((ROOT / "memory/working").iterdir()) != before:
+            problems.append("a refused note was still written")
         seen_file().unlink(missing_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            if start({"session_id": "s9"}) != 0:
+                problems.append("start did not return 0")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         # a folder the preset reached without config/ (a cloud session's folder of repos: apply_local leaves config/
         # out): `add` refuses every type there, so the start line must not offer it (it said "types: )", 2026-12-11)
         ROOT = Path(tmp).resolve()
         if shown({"session_id": "s3", "source": "startup"}):
             problems.append("a folder with no memory types was told to add notes")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:      # add, list, guard and edited, on a copy of this file
+        ROOT = Path(tmp).resolve()
+        (ROOT / ".claude" / "hooks").mkdir(parents=True)
+        (ROOT / ".claude" / "hooks" / "memory.py").write_bytes(HERE.read_bytes())
+        (ROOT / "config").mkdir()
+        (ROOT / TYPES).write_text("working = memory/working\nfacts = memory/facts\n", encoding="utf-8")
+        cli = lambda *args, stdin="": subprocess.run([sys.executable, "-B", str(ROOT / ".claude" / "hooks" / "memory.py"), *args],
+                                                     cwd=ROOT, capture_output=True, text=True, input=stdin, encoding="utf-8")
+        one = cli("add", "facts", "First fact", "--body", "hello", "--source", "s1", "--stale-after", "2000-01-01")
+        first = one.stdout.strip()
+        if one.returncode != 0 or not first.startswith("memory/facts/") or not (ROOT / first).is_file():
+            problems.append("add did not write a note and print its path")
+        else:
+            text = (ROOT / first).read_text(encoding="utf-8")
+            if "hello" not in text or "type: facts" not in text or "sources:\n  - s1" not in text:
+                problems.append("add did not write the body, the type and the sources")
+        two = cli("add", "facts", "Second fact", "--body", "b", "--replaces", first)
+        if two.returncode != 0 or ("replaces: " + first) not in (ROOT / two.stdout.strip()).read_text(encoding="utf-8"):
+            problems.append("add --replaces did not write the replaces line")
+        if cli("add", "working", "Q", "--ask", "why?").returncode != 0 or cli("add", "facts", "Q2", "--ask", "why?").returncode != 1:
+            problems.append("--ask must be accepted for a free type and refused (exit 1) for another")
+        full = cli("list", "--all").stdout.splitlines()
+        if not any("First fact" in line and "REPLACED" in line and "STALE" not in line for line in full) or \
+                any("Second fact" in line and "REPLACED" in line for line in full):
+            problems.append("list --all must mark a replaced note REPLACED, never STALE, and no other")
+        shown_list = cli("list", "working")
+        if shown_list.returncode != 0 or "First fact" in shown_list.stdout or "Q" not in shown_list.stdout:
+            problems.append("list <type> did not show only that type")
+        if "First fact" in cli("list").stdout:
+            problems.append("list showed a replaced note without --all")
+        quiet = io.StringIO()
+        with contextlib.redirect_stderr(quiet):
+            if guard({"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / TYPES)}}) != 2:
+                problems.append("an edit of the types file was not refused with exit 2")
+        subprocess.run(["git", "init", "-q"], cwd=ROOT, check=True)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"], cwd=ROOT, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "commit", "-qm", "t"], cwd=ROOT, check=True, capture_output=True)
+        if edited() != []:
+            problems.append("edited() named a note that was not changed")
+        (ROOT / first).write_text("changed\n", encoding="utf-8")
+        if edited() != [first]:
+            problems.append("edited() did not name the one note changed since the commit")
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "MEMORY START " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

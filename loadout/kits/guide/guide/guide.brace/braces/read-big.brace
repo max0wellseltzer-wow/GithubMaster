@@ -1,0 +1,5 @@
+#BRACE 1
+@when summarize summarise overview audit walkthrough architecture
+@do grep the headings first > Read offset/limit under 80 lines around the ones that matter > never Read a whole big file
+@check does every claim cite a line you read?
+@stop when each claim has its line. name what was not read

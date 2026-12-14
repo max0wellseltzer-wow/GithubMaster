@@ -833,6 +833,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup windows order", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.win_order_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))

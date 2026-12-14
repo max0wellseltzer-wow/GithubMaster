@@ -137,6 +137,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. |  | scouts |
 | `kits/find/reads/reads.budget` | reads.budget: wires reads_budget.py as a PreToolUse hook on Read, with hookkit and reads.outline's outline beside it. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
+| `kits/find/reads/reads.hash` | Refuse a Read of a file part whose bytes are unchanged since this session last read it (and no compaction since). | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.limit` | reads.limit: a Read of a file over 400 lines with no limit is read to 400 lines, with a note (card 238). | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.logtail` | reads.logtail: a Read of a big log file starts at its tail and lists the lines that match the task's words. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
@@ -215,6 +216,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. |  | history |
 | `kits/guide/guide/guide.whyline` | Install guide_whyline.py: a tool that says why some lines of a file exist, from git blame. |  | orbit |
 | `kits/guide/guide/guide.yes` | guide.yes: a yes the owner gives without reading cannot lower quality. | not benched yet: run the full bench | foolproof |
+| `kits/limit/agent/agent.lead` | Run a repo's main session as a lead agent with a short tool list, so the tool definitions every request carries are only the ones it uses. | not benched yet: run the full bench |  |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
 | `kits/limit/breath/breath.ladder` | Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of workspace. | not benched yet: run the full bench | reins |
 | `kits/limit/breath/breath.ship` | breath.ship: one command for the save-and-ship cycle (gate, commit named files, sync base, push, draft PR, one look at CI) that stops only where a person or a real fix is needed. | not benched yet: run the full bench | systems |
@@ -279,6 +281,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | frugal, full, knowing, lean, max, recall, swarm, talk |
 | `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
 | `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench | reins |
+| `kits/limit/run/run.hint` | run.hint: when Max asks a one-line lookup question, the session is told run.lean's leanp can answer it cheaply. | not benched yet: run the full bench |  |
 | `kits/limit/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). |  | reins |
 | `kits/limit/run/run.long` | run.long: lean-long mode. | not benched yet: run the full bench |  |
 | `kits/limit/scope/scope.onething` | scope.onething: holds the one thing a build must do well and names scope creep against it. | not benched yet: run the full bench | craft |
