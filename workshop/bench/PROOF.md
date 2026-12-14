@@ -35,12 +35,19 @@ edited), each Stop hook timed on its own: **check_gate.py 88.3 s of 89.4 s**; th
   copy has no hooks, so it pays none of this.
 - Inside the gate (one run each): `benchGHM.py --selftests` 77.4 s, makeGHM selftest 7.0 s, dupes_check 5.0 s,
   lookGHM 0.6 s, changed_tests.py (lift.changed's own line) 0.4 s, island 0.1 s.
-- It never passes in an exam copy: `git config --get core.hooksPath` exits 1 (a copy has no hooksPath), so every stop
-  with a dirty tree is sent back ("sent back 1 of 8"), up to 8 times, each a new turn and another ~90 s gate.
-  usage.txt agrees (long-cloud, sonnet, 50 rows an arm): sure-quality 314 s wall and 269 s API a row, bare 75 s and
-  143 s; ~240 s more a row is about 2.7 gate runs, and the extra turns are the extra cost.
-- Not changed (Max's call): run only lift.changed's own line in a preset that leaves the gate out, or set
-  core.hooksPath in exam copies. Either makes the long-sheet comparison fair; rerun the tournament after.
+- The gate runs at every stop with a dirty tree or unpushed commits, which is every stop of a build phase.
+  usage.txt (long-cloud, sonnet, 50 rows an arm, all after 0632cd90 set core.hooksPath in gate arms' copies):
+  sure-quality 314 s wall and 269 s API a row, bare 75 s and 143 s; ~240 s more a row is about 2.7 gate runs. The
+  API time is higher too: a check that fails after the session's edits sends it back for more turns (the transcripts
+  of those runs were on another machine, so how many send-backs each had is not known).
+- Corrected the same day: a first draft said core.hooksPath fails in every exam copy; the profile copy here lacked
+  it, but the bench sets it for gate arms since 2026-12-11 13:19, before every sure-quality row.
+- Decision (Max, 2026-12-14: "you decide, for the good of Githubmaster"): NO change to sure-quality or lift.changed.
+  The 88 s is GithubMaster's OWN checks.txt, which every real GithubMaster checkout already runs at each stop
+  (.claude/settings.json); bare escapes it only because the exam strips the copy's `.claude/`. In any other repo
+  lift.changed's gate runs only its own line (0.4 s). So the long sheet charges sure-quality for GithubMaster's own
+  gate: read its time and cost there as "GithubMaster's gate, on", not as the preset's price. The real lever is
+  `benchGHM.py --selftests` (77 s of every GithubMaster stop): Max's checks.txt, which sessions cannot edit.
 
 ### Explained: PIECES.md "491 rows -> 240" (card 2026-11-30_aYZVbS53)
 Master never had 491. The 491 rows (515 now) are on branch `claude/sweet-mayer-zdmuzr-pieces` (cd829b35, last
@@ -50,9 +57,14 @@ workshop/maps/PIECES.md goes 197 -> 242 and never drops by more than 5 (renames,
 `python -B workshop/bench/benchGHM.py --map-check`: "map is true to the pieces" (241 rows = 238 + 3 starts).
 To get the rows back: merge PR #266 after a master merge and a review.
 
+### Fixed
+- verify failed on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost had `:` (one also a
+  `/`) in their names, which a Windows checkout cannot write (checkup `text`). Renamed under Max's 2026-12-14 yes
+  (config/renames.txt); `python -B workshop/bench/verifyGHM.py` prints VERIFY OK again.
+
 ### Open
-- verify fails on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost have `:` (one also a `/`)
-  in their names, which a Windows checkout cannot write (checkup `text`). Renaming them needs Max's yes (renames.txt).
+- `benchGHM.py --selftests` is 77 s of every GithubMaster stop (section above): worth a profile-first pass.
+- 20 discipline skills report a verdict on 2 cases (checkup WARN): re-run them with `--skill-evals discipline`.
 
 ## Round 2026-12-12 to 13: spark (session_012R3Cnbeq9LpaU4hdtESZis)
 
@@ -212,7 +224,7 @@ commits are ask-gated, so a headless session cannot write its handoff (a deadloc
 
 ### Open (for the next session)
 - sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): FOUND 2026-12-13 (round above): the
-  gate lift.changed brings runs all of checks.txt (88 s) and fails core.hooksPath in every exam copy. Fix is Max's call.
+  gate lift.changed brings runs GithubMaster's own checks.txt (88 s a stop), which bare's stripped copy skips. Kept.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
