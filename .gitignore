@@ -13,3 +13,7 @@ scratch/
 # added by budget.fresh: the sessions already told, this clone's own
 .claude/fresh-start.said
 .claude/error-atlas.jsonl
+
+# pictures GHM draws of itself (workshop/maps/HOMES.txt): rebuilt on demand, never committed
+workshop/maps/pictures/*.html
+workshop/maps/pictures/*.svg

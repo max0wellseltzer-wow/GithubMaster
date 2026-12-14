@@ -37,7 +37,7 @@ contest decided Nov 24 2026 on clean copies (82 runs, 36 arms, sonnet, wide task
 [hazard-resume] 1 of 10 resume runs searched ~/.claude/projects for session 1's brief instead of the handoff (graded WRONG); not fixed; check each resume transcript for `.claude/projects`
 [applied] contest results in use: cloud start = lean-long/lean-talk; lean-short = the winner as a named preset (another session, on master); each contest preset's `for` states its clean-contest result (Nov 27); 4 losers retired on master (race-helper, race-indra, race-resume, race-rtk)
 [playbook] ticket 23: 80% is a routing result, not a trimming one; one model + lean setup floors at -40%; sonnet+lean-long vs opus bare = -80% on the wide task (1 clean opus run: lead)
-[next] ticket 23 build steps 2-7 (route.model first, floor = the headroom task); long work unproven for all but lean-long
+[next] ticket 23 build steps 2-7 (route.model first, floor = the headroom task); long work unproven for all but lean-long; still open 2026-12-04: no route.model piece (find loadout -ipath '*route*' gives only route.allowance, route.card, model-router; grep route.model only hits tickets/cards/TESTS, git log has no route.model commit)
 [other-session] session 012R3Cndw8 re-runs the read-saver arms on the fixed bench (opus, 5 runs an arm), branch claude/bold-mccarthy-bjymxy, a draft PR against this branch; do not re-run them here (src: its message Nov 24 08:34)
 [caveat-r2] round 2 runs on a repo with 14 more presets than round 1 (same sheet label a0e042b033ff); the grade was re-proven on it with the reference solution before the round
 index: rounds grades machines
@@ -62,6 +62,7 @@ index: rounds grades machines
 2026-11-24|hidden_test_wide.py, hidden_test_rent_csv.py|7 fixes: only the named check runs, rent order, uneven run counts, seed refusals, Windows cleanup and sort order, selftests|a review found false passes and Windows traps (commit dc3a97c)
 2026-11-24|wide-exam.toml, wide-resume-exam.toml (the ask)|a name with a `+` is a piece of its own|the contest's preset race-map made `graphify.base+map` ambiguous; a fair reading was graded WRONG (commit 114e610)
 
+[compact-exam] rounds 3-7, sonnet, 5 runs an arm, 1 compaction a run, all 20/20 RIGHT: cx-plain median 2.111 (2.104-2.119), cx-keep 2.128 (2.111-2.154) = TIE with plain, cx-memory 2.178 (2.169-2.186) = costs more than plain in every run, no saving; cx-ceiling round 3 void (cache.handoff hold, 20 turns graded WRONG), ceiling without it 2.327 (2.317-2.376, 4 runs); graded 2026-12-04, see speed-waves.md row 42
 ### [machines] what differs
 cloud (Linux container): rtk and graphify installed by the environment's setup script; no user settings, no plugins; a session's copy is gone at its end
 PC (Windows, C:/GithubMaster): Max's user settings and plugins; the long tasks (C:/Autotrade.3) run only here

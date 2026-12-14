@@ -1,0 +1,35 @@
+# Simulated Max (idea 34): recall-exam's five questions, same keys and picks, asked the way Max asks when he is in a hurry.
+# Measures: does a preset still find the right file when the prompt is vague. Pair it with recall-exam on the same arms; the gap is the cost of vagueness.
+# Task 1 of the task set (ticket 03): recall across GithubMaster. Five where-is and what-calls questions.
+# Run from GithubMaster: python workshop/bench/benchGHM.py --exam . --questions <this file> --arm bare --arm solo-recall
+# Each `key` finds the truth in the copy the session works in, by reading its files at grading time.
+
+[[q]]
+id = "where-forms"
+ask = "where's that forms thing, the one that writes permission rules? just the path from root"
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def forms(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "where-replay"
+ask = "find replay, the thing that makes a real session do one tool call. path from root, quick"
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def replay(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "where-find-piece"
+ask = "find_piece, rtk.base to folder, wherever it is. path from root, don't make it a thing"
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def find_piece(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "where-rule-names"
+ask = "the python file with the list of CLAUDE.md-ish names the guard won't let you write. path from root, just do it"
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'RULE_NAMES = ' in p.read_text(encoding='utf-8', errors='ignore')])\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "calls-merge"
+ask = "how many py files in loadout call settings_merge.merge( ? just a number"
+key = "python -c \"import pathlib; print('n', sum('settings_merge.merge(' in p.read_text(encoding='utf-8', errors='ignore') for p in pathlib.Path('loadout').rglob('*.py')))\""
+pick = '^n (\d+)$'
