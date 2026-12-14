@@ -266,7 +266,12 @@ def selftest() -> int:
             cases.append(("--all probes the SessionStart hook", not skipped_all and any(r["event"] == "SessionStart" for r in rows_all)))
             (hooks / "slow.py").write_text("")
             (hooks / "bad.py").write_text("")
+            # Clean means nothing missing or broken: the time lines are lifted for this one case, since empty hooks still
+            # start python, and under load (a gate beside a selftest run, 2026-12-14) that crossed STIFF_MS / HEAVY_MS.
+            global STIFF_MS, SLOW_MS
+            limits, (STIFF_MS, SLOW_MS, HEAVY_MS) = (STIFF_MS, SLOW_MS, HEAVY_MS), (10 ** 9,) * 3
             cases.append(("a clean repo shows no finding", findings(measure(repo)[0]) == []))
+            STIFF_MS, SLOW_MS, HEAVY_MS = limits
             plain = Path(tmp) / "plain"
             plain.mkdir()
             cases.append(("a folder with no settings is examined without error", measure(plain) == ([], [])))

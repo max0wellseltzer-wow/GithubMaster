@@ -110,7 +110,7 @@ def run_all() -> int:
         if not passed:
             failed += 1
             print("\n".join("    " + line for line in tail.splitlines()))
-    print(f"GATE {'FAILED' if failed else 'OK'} ({len(commands())} checks)")
+    print(f"GATE FAILED ({failed} of {len(commands())} checks)" if failed else f"GATE OK ({len(commands())} checks)")
     return 1 if failed else 0
 
 
