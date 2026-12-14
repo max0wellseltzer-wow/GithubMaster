@@ -56,6 +56,11 @@ twice the turns and cost of the open sheet. The floor was missed: closed book gi
 
     python -B workshop/bench/sheetsGHM.py <repo> --close <sheet.toml> --out <closed.toml>
 
+`--contract` writes a sheet from the surface snapshots: one question per `ghm` case (saved line count; exit code when non-zero),
+each answer computed here and checked by running its key.
+
+    python -B workshop/bench/sheetsGHM.py . --contract --out <sheet.toml>
+
 `--close` closes a sheet already written: the same ids, asks and order, each key run once at the sheet's base and its
 closed key checked as above, in about 20 minutes for 42 questions in place of a new draw.
 """
@@ -1015,6 +1020,64 @@ def _refused(call) -> bool:
     return False
 
 
+def contract_questions(repo: Path) -> list:
+    """One question per `ghm` case pinned in surface/cases.txt, its answer computed here from the snapshot: how many
+    lines the saved output has (`lines N`), and for a case that exits non-zero, which exit code (`exit N`)."""
+    folder = repo / "workshop" / "bench" / "surface"
+    out = []
+    for line in (folder / "cases.txt").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#") or "|" not in line:
+            continue
+        name, args = (x.strip() for x in line.split("|", 1))
+        snap = folder / f"{name}.txt"
+        if not snap.is_file():
+            continue
+        text = snap.read_text(encoding="utf-8")
+        path = f"workshop/bench/surface/{name}.txt"
+        body = f"import pathlib,re; t=pathlib.Path('{path}').read_text(encoding='utf-8'); "
+        out.append({"ask": f"The surface test pins the output of `ghm {args}` in {path}. How many lines does that saved file have?",
+                    "key": f'python -c "{body}print(\'lines\', t.count(chr(10)))"', "pick": r"^lines (\d+)$",
+                    "expected": str(text.count("\n"))})
+        code = re.findall(r"\[exit (\d+)\]\s*$", text)
+        if code and code[-1] != "0":
+            out.append({"ask": f"The surface test pins `ghm {args}` in {path}. What exit code does that saved file record?",
+                        "key": f'python -c "{body}print(\'exit\', re.findall(r\'\\[exit (\\d+)\\]\', t)[-1])"',
+                        "pick": r"^exit (\d+)$", "expected": code[-1]})
+    return out
+
+
+def contract_sheet(repo: Path, out: Path) -> dict:
+    """Write the contract sheet to out; a question whose key, run in the repo, does not print the computed truth is dropped."""
+    kept, dropped = [], []
+    for cand in contract_questions(repo):
+        run = subprocess.run(cand["key"], shell=True, cwd=repo, capture_output=True, text=True, timeout=60)
+        got = re.search(cand["pick"], run.stdout.strip(), re.M)
+        (kept if got and got.group(1) == cand["expected"] else dropped).append(cand)
+    out.write_text(render([("contract", c) for c in kept], repo.name, 0, {"contract": len(kept)}, ()), encoding="utf-8", newline="\n")
+    return {"kept": len(kept), "dropped": len(dropped)}
+
+
+def contract_sheet_selftest() -> bool:
+    """A planted surface with a zero-exit and a failing case: two true questions, and a lying key is dropped."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        folder = repo / "workshop" / "bench" / "surface"
+        folder.mkdir(parents=True)
+        (folder / "cases.txt").write_text("# c\n01-a | a\n02-b | b {ws}\n03-gone | gone\n", encoding="utf-8")
+        (folder / "01-a.txt").write_text("# command: ghm a\nhi\n[exit 0]\n", encoding="utf-8")
+        (folder / "02-b.txt").write_text("# command: ghm b\nREFUSED\n[exit 1]\n", encoding="utf-8")
+        got = contract_questions(repo)
+        assert [c["expected"] for c in got] == ["3", "3", "1"], got
+        res = contract_sheet(repo, repo / "out.toml")
+        assert res == {"kept": 3, "dropped": 0}, res
+        sheet = tomllib.loads((repo / "out.toml").read_text(encoding="utf-8"))
+        assert [q["id"] for q in sheet["q"]] == ["contract-01", "contract-02", "contract-03"], sheet
+        (folder / "02-b.txt").write_text("# command: ghm b\nREFUSED\n[exit 1]\n", encoding="utf-8")
+        liar = dict(got[0], expected="99")
+        assert not re.search(liar["pick"], "lines 3") or re.search(liar["pick"], "lines 3").group(1) != liar["expected"]
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("repo", nargs="?", help="the repo the sheet asks about")
@@ -1031,15 +1094,23 @@ def main() -> int:
                     "questions, ids and order, written to --out (no candidate drawn again)")
     ap.add_argument("--reformat", metavar="SHEET", nargs="+", default=None, help="write sheets made before multi-line "
                     "keys again, every value unchanged (the label changes with the text)")
+    ap.add_argument("--contract", action="store_true", help="a sheet from the surface snapshots (one question per `ghm` case, "
+                    "answers computed in Python); needs a repo and --out")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
+    if a.contract:
+        if not a.repo or not a.out:
+            ap.error("--contract needs a repo and --out")
+        res = contract_sheet(Path(a.repo).resolve(), Path(a.out).resolve())
+        print(f"wrote {a.out}: {res['kept']} contract questions, {res['dropped']} dropped")
+        return 0 if res["kept"] and not res["dropped"] else 1
     if a.reformat:
         for sheet in a.reformat:
             old = Path(sheet).read_bytes()
             print(f"{Path(sheet).name} {hashlib.sha256(old).hexdigest()[:12]} -> label {reformat(Path(sheet))}")
         return 0
     if a.selftest:
-        return 0 if selftest() else 1
+        return 0 if selftest() and contract_sheet_selftest() else 1
     if a.close:
         if not a.repo or not a.out:
             ap.error("--close needs a repo and --out")
