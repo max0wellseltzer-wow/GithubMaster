@@ -28,7 +28,7 @@ Points, by meridian (each line reads `<point>  <what is blocked>  needle: <comma
   usage
     claude.md   CLAUDE.md and .claude/CLAUDE.md together are over CLAUDE_MAX bytes: they ride in every request
     rules       the rules in .claude/rules/ with no `paths:` (those load at every start) are over RULES_MAX bytes
-    swelled     the start load this counts (CLAUDE.md, those rules, each skill's name and description line) grew
+    swelled     the start load this counts (CLAUDE.md, those rules, each listed skill's name and whole description) grew
                 by SWELL_PART and SWELL_BYTES or more since the last session start that was examined here
   disk
     scratch     scratch/ holds over SCRATCH_MAX bytes: trimmed outputs and leftovers no one reads again
@@ -100,6 +100,50 @@ def kb(n: float) -> str:
     return f"{n / 1_000_000:.1f} MB" if n >= 1_000_000 else f"{n / 1000:.1f} KB"
 
 
+def front(text: str) -> dict:
+    """A SKILL.md's front matter as {key: value}, with a value that runs over several lines joined the way YAML
+    reads it: `description: >-` (folded) or `|` (literal) and its indented lines, or a plain value whose indented
+    lines go on. Before 2026-12-14 only the `description:` line itself was counted, so semgrep's folded
+    description counted 28 bytes while the model was shown 714."""
+    head = re.match(r"\A\ufeff?---\n(.*?)\n---", text.replace("\r\n", "\n"), re.S)
+    out, key = {}, ""
+    for line in (head.group(1).splitlines() if head else []):
+        m = re.match(r"([A-Za-z][\w-]*):[ \t]*(.*)$", line)
+        if m and not line[:1].isspace():
+            key, value = m.group(1), m.group(2).strip()
+            out[key] = "" if re.fullmatch(r"[>|][+-]?", value) else value
+        elif key and line.strip():
+            out[key] = (out[key] + " " + line.strip()).strip()
+    for key, value in out.items():
+        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            out[key] = value[1:-1].replace('\\"', '"')
+    return out
+
+
+def listed_skills(repo: Path) -> dict:
+    """{skill folder: (name, description)} for each .claude/skills/*/SKILL.md the model is shown at start. Left out:
+    one whose front matter says `disable-model-invocation: true`, and one marked `user-invocable-only` (or "off")
+    in skillOverrides of .claude/settings.json or settings.local.json (the local file wins): those stay in the /
+    menu but cost nothing at start. benchGHM.model_skills reads this, so the bench and this count the same."""
+    overrides = {}
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            got = json.loads((repo / ".claude" / name).read_text(encoding="utf-8")).get("skillOverrides")
+        except (OSError, ValueError, AttributeError):
+            got = None
+        overrides.update(got if isinstance(got, dict) else {})
+    seen = {}
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = front(page.read_text(encoding="utf-8", errors="replace"))
+        name = head.get("name") or page.parent.name
+        if str(head.get("disable-model-invocation", "")).lower() == "true":
+            continue
+        if {overrides.get(name), overrides.get(page.parent.name)} & {"user-invocable-only", "off"}:
+            continue
+        seen[page.parent.name] = (name, head.get("description", ""))
+    return seen
+
+
 def load(repo: Path) -> dict:
     """The start load this can count without starting a session, in bytes, by part (benchGHM.start_bytes counts
     the same parts and runs the start hooks too, which costs a start; this must stay cheap)."""
@@ -108,12 +152,7 @@ def load(repo: Path) -> dict:
     for page in sorted((repo / ".claude" / "rules").glob("**/*.md")):
         if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes()[:4000], re.S):
             rules += page.stat().st_size
-    skills = 0
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        text = page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
-        head = re.match(r"\A﻿?---\n(.*?)\n---", text, re.S)
-        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else [])
-                      if line.startswith(("name:", "description:")))
+    skills = sum(len(f"{name}: {text}".encode()) for name, text in listed_skills(repo).values())
     return {"claude.md": claude, "rules": rules, "skills": skills}
 
 
@@ -311,6 +350,15 @@ def selftest() -> int:
         first, second = report(repo, found), report(repo, found)
         later = report(repo, found, now=time.time() + REMIND + 1)
         cases.append(("a start tells a point once, and again a day later", bool(first) and second == "" and bool(later)))
+        sk = Path(tmp) / "skills"
+        for folder, head in (("fold", "name: fold\ndescription: >-\n  one two\n  three"), ("plain", 'name: plain\ndescription: "say \\"hi\\""'),
+                             ("off", "name: off\ndescription: gone\ndisable-model-invocation: true"), ("shelved", "name: shelved\ndescription: gone")):
+            (sk / ".claude" / "skills" / folder).mkdir(parents=True)
+            (sk / ".claude" / "skills" / folder / "SKILL.md").write_text(f"---\n{head}\n---\nbody\n")
+        (sk / ".claude" / "settings.json").write_text('{"skillOverrides": {"shelved": "user-invocable-only"}}')
+        cases.append(("a folded description counts whole; a hidden skill counts nothing",
+                      listed_skills(sk) == {"fold": ("fold", "one two three"), "plain": ("plain", 'say "hi"')}
+                      and load(sk)["skills"] == len("fold: one two three") + len('plain: say "hi"')))
         plain = Path(tmp) / "plain"
         plain.mkdir()
         cases.append(("a folder that is no git checkout is examined without error", points(plain) == []))
