@@ -68,12 +68,18 @@ def snapshot_of(path: Path):
     return text, int(code[-1]) if code else None
 
 
+PLACEHOLDERS = ("Label", "Name", "Folder", "Path")      # a word in a contract literal that stands for the real one
+
+
 def literal_in(lit: str, text: str) -> bool:
-    """A literal from the contract: `N` stands for digits, `...` and `[x]` for anything; fragments of stray backticks are skipped."""
-    if not re.match(r"[A-Za-z\[]", lit) or lit.endswith(" "):
+    """A literal from the contract: `N` stands for digits, `...` and `[x]` for anything, a PLACEHOLDER word (Label, name)
+    for any words; fragments of stray backticks are skipped, and so is a `ghm <word>` named as another command to use
+    (`paste into ghm compile` names a command, it is not output)."""
+    if not re.match(r"[A-Za-z\[]", lit) or lit.endswith(" ") or re.fullmatch(r"ghm [a-z][\w-]*", lit):
         return True
     pat = re.escape(lit).replace(r"\.\.\.", ".*")
     pat = re.sub(r"\\\[\w+\\\]", r"\\[[^\\]]*\\]", pat)
+    pat = re.sub(r"(?<![A-Za-z])(?:" + "|".join(PLACEHOLDERS) + r")(?![A-Za-z])", r"[^\\n]+", pat)
     pat = re.sub(r"(?<![A-Za-z])N(?![A-Za-z])", r"\\d+", pat)
     return re.search(pat, text) is not None
 
@@ -150,6 +156,8 @@ def selftest() -> int:
         assert any(w in g for g in got), (w, got)
     assert not any("05-four" in g or "HELLO" in g for g in got), got       # four's words match the `ghm four` row
     assert len(got) == len(want), got
+    assert literal_in("[name] Label", "[morning] Morning check\n") and not literal_in("[name] Label", "nothing here")
+    assert literal_in("ghm compile", "Friday: check health") and not literal_in("CLINIC CLEAR", "CLINIC FOUND")
     print("contractdiffGHM selftest ok")
     return 0
 
