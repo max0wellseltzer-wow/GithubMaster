@@ -1106,9 +1106,18 @@ def selftest() -> int:
     for command, lands in HOLES:                     # each was let through; each makes the file it names
         if lands not in [target_relative(t) for t in shell_targets(command, edits=True)]:
             problems.append("a hole is open: " + command)
-    for command in HOLES_OK:                         # must still pass: no stray file, no protected file
-        if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command) or None in shell_targets(command, edits=True):
-            problems.append("false positive on " + command)
+    # HOLES_OK name $HOME; a runner with no HOME (Windows CI) makes it unreadable, and the guard refuses that on purpose
+    held_home = os.environ.get("HOME")
+    os.environ["HOME"] = tempfile.gettempdir()
+    try:
+        for command in HOLES_OK:                     # must still pass: no stray file, no protected file
+            if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command) or None in shell_targets(command, edits=True):
+                problems.append("false positive on " + command)
+    finally:
+        if held_home is None:
+            os.environ.pop("HOME", None)
+        else:
+            os.environ["HOME"] = held_home
     for command in UNKNOWN:
         if None not in shell_targets(command, edits=True):
             problems.append("an unreadable write is not refused: " + command)
