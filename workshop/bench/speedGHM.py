@@ -138,9 +138,42 @@ def judge(budget: dict, measured: dict, factor: float, rule: dict = RULE) -> tup
     return offenders, new
 
 
-def report(budget: dict, measured: dict, factor: float, note: str = "") -> int:
+def alone(budget: dict, offenders: list) -> tuple[list, float]:
+    """Time each offender again by itself, the calibration sampled meanwhile, and judge it again: (still offenders,
+    machine factor). The pool's load is uneven: fractal.bench's selftest took 6.4 s among 843 and 0.66 s alone
+    (2026-12-14), which the pool-wide factor (1.16x) did not cover. benchGHM re-runs a pool failure alone for the
+    same reason; a real regression is slow both ways."""
+    selftests = [name for kind, name, _, _ in offenders if kind == "selftests"]
+    hooks = {name for kind, name, _, _ in offenders if kind == "hooks"}
+    took: dict = {"selftests": {}, "hooks": {}}
+    with Sampler() as sampler:
+        for name in selftests:
+            began = time.monotonic()
+            try:
+                subprocess.run([sys.executable, "-B", str(ROOT / name), "--selftest"], cwd=ROOT, capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=600)
+            except subprocess.TimeoutExpired:
+                pass
+            took["selftests"][name] = round(time.monotonic() - began, 2)
+        if hooks:
+            took["hooks"] = hook_times(lambda key: key in hooks)
+    factor = max(0.5, sampler.seconds() / budget["calibration"])
+    return judge(budget, took, factor, budget.get("rule", RULE))[0], factor
+
+
+def report(budget: dict, measured: dict, factor: float, note: str = "", again=None) -> int:
+    """Print the verdict; exit code. again(budget, offenders) -> (still offenders, factor) re-times the offenders
+    alone (alone() in a real run); one that is within budget then is a note, not a failure."""
     rule = budget.get("rule", RULE)
     offenders, new = judge(budget, measured, factor, rule)
+    if offenders and again:
+        still, alone_factor = again(budget, offenders)
+        kept = {(kind, name) for kind, name, _, _ in still}
+        for kind, name, took, allowed in offenders:
+            if (kind, name) not in kept:
+                print(f"note: {kind[:-1]} {name} took {took:.1f} s beside the others ({took / allowed:.1f}x budget) and "
+                      f"is within budget alone (machine {alone_factor:.2f}x): load-sensitive, not slower")
+        offenders = [o for o in offenders if (o[0], o[1]) in kept]
     for kind, name, took, allowed in offenders:
         print(f"SLOW  {kind[:-1]} {name}: {took:.1f} s, budget {allowed / factor:.1f} s x machine {factor:.2f} = "
               f"{allowed:.1f} s ({took / allowed:.1f}x)")
@@ -193,7 +226,7 @@ def check(args) -> int:
     measured, seconds, note = (measure_live(budget) if args.since is None else
                                measure(budget, args.since, Path(args.done) if args.done else None, args.wait))
     factor = max(0.5, seconds / budget["calibration"])
-    return report(budget, measured, factor, note)
+    return report(budget, measured, factor, note, again=alone)
 
 
 def update(args) -> int:
@@ -249,6 +282,20 @@ def selftest() -> bool:
     if normal != 0:
         print(f"FAIL a normal run did not pass: {took}")
         ok = False
+    with tempfile.TemporaryDirectory(prefix="speed-alone-") as tmp:       # the pool's load, then the same pieces alone
+        for name, sleep in (("loaded_piece.py", 0.0), ("slow_piece.py", 3.0)):
+            Path(tmp, name).write_text(PLANT.format(sleep=sleep), encoding="utf-8")
+        names = {name: str(Path(tmp, name)) for name in ("loaded_piece.py", "slow_piece.py")}
+        loaded = {"calibration": calibrate_once(), "rule": RULE, "hooks": {},
+                  "selftests": {names["loaded_piece.py"]: 0.3, names["slow_piece.py"]: 0.3}}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):   # both 9 s in the pool; alone, only the slow one is still slow
+            code = report(loaded, {"selftests": {names["loaded_piece.py"]: 9.0, names["slow_piece.py"]: 9.0}}, 1.0, again=alone)
+        said = out.getvalue()
+        if code != 1 or "load-sensitive" not in said or f"SPEED FAILED: {names['slow_piece.py']} " not in said \
+                or f"SLOW  selftest {names['loaded_piece.py']}" in said:
+            print("FAIL re-timed alone, the loaded piece should be a note and the slow one still fail:\n" + said)
+            ok = False
     cases = [   # (budget, took, factor, an offender?)
         (1.0, 2.9, 1.0, False),     # 2.9x but only 1.9 s over: noise on a short test
         (1.0, 3.1, 1.0, True),      # 3.1x and 2.1 s over
