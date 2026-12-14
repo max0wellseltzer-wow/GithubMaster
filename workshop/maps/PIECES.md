@@ -13,6 +13,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/chain/chain.start` | Install the buttons' start hook: a workspace's start buttons (`ghm chain on <name> <repo>`) are run at session start. |  | reins |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
+| `checks/claims/claims.numbers` | Install the number-claim check (claims_numbers.py): a figure in the last reply that no output ever showed is sent back once. | not benched yet: run the full bench | systems |
 | `checks/claims/claims.tests` | Install the test-claim check (claims_tests.py): "tests pass" is not said without a test run after the last edit. |  | foolproof, safe |
 | `checks/conflict/conflict.markers` | Install the conflict-marker check (conflict_markers.py): no merge-conflict marker left in a tracked file. |  | foolproof, safe |
 | `checks/coroner/coroner.base` | Install the coroner at session start: a new session is told how the last one here died, once. |  | max |
@@ -70,6 +71,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. |  | toolbox |
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. |  | scouts |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
+| `kits/find/reads/reads.hash` | Refuse a Read of a file part whose bytes are unchanged since this session last read it (and no compaction since). | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
 | `kits/find/reads/reads.outline` | A whole read of a big file (over 400 lines) is answered with its outline and line ranges, and one over 200 KB with no outline is refused; reads with an offset or limit pass. |  |  |
 | `kits/find/reads/reads.search` | A Glob or Grep asked again, with the same answer, in the same context: one line instead of the list. |  | trims |
@@ -92,8 +94,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. |  | history |
 | `kits/guide/guide/guide.whyline` | Install guide_whyline.py: a tool that says why some lines of a file exist, from git blame. |  | orbit |
 | `kits/guide/guide/guide.yes` | guide.yes: a yes the owner gives without reading cannot lower quality. | not benched yet: run the full bench | foolproof |
+| `kits/limit/agent/agent.lead` | Run a repo's main session as a lead agent with a short tool list, so the tool definitions every request carries are only the ones it uses. | not benched yet: run the full bench |  |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
 | `kits/limit/breath/breath.ladder` | Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of workspace. | not benched yet: run the full bench | reins |
+| `kits/limit/breath/breath.ship` | breath.ship: one command for the save-and-ship cycle (gate, commit named files, sync base, push, draft PR, one look at CI) that stops only where a person or a real fix is needed. | not benched yet: run the full bench | systems |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
 | `kits/limit/budget/budget.conductor` | budget.conductor: Conductor: attributes the usage-saving hooks' footprints in the session transcript, one owner meter line per Stop, and at most one cross-saver tip per reply. | not benched yet: run the full bench | meters |
@@ -126,6 +130,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | frugal, full, knowing, lean, max, recall, swarm, talk |
 | `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
 | `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench | reins |
+| `kits/limit/run/run.hint` | run.hint: when Max asks a one-line lookup question, the session is told run.lean's leanp can answer it cheaply. | not benched yet: run the full bench |  |
 | `kits/limit/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). |  | reins |
 | `kits/limit/scope/scope.path` | Install the path scope (scope_path.py): a prompt `scope: <path>` limits the session's edits to that path. |  | reins |
 | `kits/limit/skills/skills.base` | Connect a repo to the skill library GithubMaster holds: the skills its work needs are named to every session. |  | max |

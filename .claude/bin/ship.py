@@ -1,0 +1,473 @@
+"""ship: the save-and-ship cycle a session does by hand, done by code. A model is asked twice at most: the commit
+message when none is given, and whether a red CI job is a flake. Everything else is git and GitHub's REST API.
+
+    python .claude/bin/ship.py all [-m MSG] [--trailer T]... FILE...   save, sync, gate (once, after the merge), push, pr, look
+    python .claude/bin/ship.py gate                                   the repo's gate command (ship.json "gate")
+    python .claude/bin/ship.py save [-m MSG] [--trailer T]... FILE... stage the named files, commit
+    python .claude/bin/ship.py sync                                   merge the base branch in when behind
+    python .claude/bin/ship.py push                                   push, retrying, merging a moved remote branch
+    python .claude/bin/ship.py pr [--title T] [--body B]              the branch's open PR, or a new draft one
+    python .claude/bin/ship.py look                                   one look at the PR's checks (never waits)
+    python ship.py --selftest
+
+Why: in 192 carded sessions (workshop/vaults/sessions/cards, mined 2026-12-13) the routines done by hand most were
+run the gate before saying done (71 cards), watch CI and PRs (50), commit and push after a Stop-hook nag (42),
+merge master into a branch to unstick CI (16), re-run failed jobs (17), fix conflicts in generated files (22).
+Each took turns of a large model. Here they are one command; the session reads one line per step.
+
+The last line says what is next, and the exit code says the same:
+    SHIP READY: <url>             every check green. Merging stays a person's click: this never merges.  exit 0
+    SHIP WAITING: <what>          checks still running, or a flake re-run once. Look again later.          exit 0
+    SHIP STOP: <why>              a person or a real fix is needed; the lines above say which.             exit 2
+Never waits or polls: one look per call (a session is woken by PR events instead).
+
+Settings, all optional, in <repo>/.claude/ship.json:
+    {"gate": "python -B workshop/bench/verifyGHM.py",      the command that must pass first (none: gate skipped)
+     "regen": {"workshop/maps/PIECES.md": "python -B workshop/bench/benchGHM.py --map"},
+                                                            generated files: a merge conflict in one takes the base
+                                                            side and reruns the command, instead of stopping
+     "trailers": ["Co-Authored-By: ..."]}                   added to every commit ship makes
+Rules kept: never on the base branch; never merges a PR; never force-pushes; a failed CI run is re-run once at most
+(remembered in the git folder, ship.json); a red job judged REAL, or no model to judge, stops.
+State: <git folder>/ship.json. Cost: 0 to 2 small-model calls (hookkit.ask), about 2,000 tokens each. Not yet
+measured against a session doing the same by hand.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
+                                                         if p.name == "loadout"][:1]
+import hookkit  # noqa: E402
+
+gh = hookkit.gh            # a selftest replaces these names, not hookkit's
+ask = hookkit.ask
+sleep = time.sleep
+STATE = "ship.json"
+FAILED = ("failure", "timed_out", "startup_failure")
+SUBJECT = ("Write the git commit message for this change: one subject line in the imperative, under 72 characters, "
+           "then optionally a blank line and at most 3 short lines. Plain text: no quotes, no markdown, no trailers.")
+JUDGE = ("You read the end of a failed CI job's log. Answer with one line: 'FLAKE: <reason>' when the failure is "
+         "the runner, the network, a timeout or a service outage that a re-run would likely pass, else "
+         "'REAL: <the failing test or error>'.")
+
+
+class Stop(Exception):
+    """A step that needs a person or a real fix. Its text is the SHIP STOP line."""
+
+
+def say(text: str) -> None:
+    print(f"ship: {text}", flush=True)
+
+
+def run(top: Path, *args: str, check: bool = False) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("GIT_")}
+    done = subprocess.run(list(args), cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", env=env)
+    if check and done.returncode:
+        raise Stop(f"`{' '.join(args)}` failed: {(done.stderr or done.stdout).strip()[-400:]}")
+    return done
+
+
+def git(top: Path, *args: str, check: bool = False) -> subprocess.CompletedProcess:
+    return run(top, "git", *args, check=check)
+
+
+def settings(top: Path) -> dict:
+    try:
+        got = json.loads((top / ".claude" / "ship.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def origin_slug(url: str):
+    """(owner, repo) from a remote URL, or None. A Windows path remote (C:\\...\\me\\proj.git) is read with / for \\:
+    GitHub URLs never hold a backslash, and on Windows a local origin does (CI 2026-12-14)."""
+    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url.replace("\\", "/"))
+    return (found.group(1), found.group(2)) if found else None
+
+
+def slug(top: Path) -> tuple[str, str]:
+    url = git(top, "remote", "get-url", "origin").stdout.strip()
+    found = origin_slug(url)
+    if not found:
+        raise Stop(f"origin's URL names no GitHub owner/repo: {url!r}")
+    return found
+
+
+def api(path: str, *fields: str, method: str = "GET"):
+    out = gh(["api", "-X", method, path, *fields])
+    try:
+        return json.loads(out) if out.strip() else None
+    except ValueError:
+        return None
+
+
+def branch(top: Path) -> str:
+    name = git(top, "branch", "--show-current").stdout.strip()
+    if not name:
+        raise Stop("not on a branch (detached HEAD)")
+    return name
+
+
+def base(top: Path) -> str:
+    owner, repo = slug(top)
+    got = api(f"repos/{owner}/{repo}") or {}
+    if got.get("default_branch"):
+        return got["default_branch"]
+    head = git(top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").stdout.strip()
+    return head.split("/", 1)[1] if "/" in head else "master"
+
+
+def guard(top: Path) -> str:
+    name = branch(top)
+    if name in ("master", "main", base(top)):
+        raise Stop(f"on the base branch {name!r}: ship works on a session branch only")
+    return name
+
+
+# ---------------------------------------------------------------- steps
+
+def gate(top: Path) -> None:
+    command = settings(top).get("gate")
+    if not command:
+        say("gate     none set (.claude/ship.json \"gate\"), skipped")
+        return
+    done = subprocess.run(command, shell=True, cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+    tail = (done.stdout + done.stderr).strip().splitlines()[-15:]
+    if done.returncode:
+        for line in tail:
+            print("    " + line)
+        raise Stop(f"the gate failed (`{command}`, exit {done.returncode}): fix what it names, then ship again")
+    say(f"gate     passed ({tail[-1] if tail else command})")
+
+
+def save(top: Path, files: list, message: str = "", trailers: tuple = ()) -> None:
+    guard(top)
+    if not files:
+        raise Stop("save needs the files to commit, by name (nothing is added by -A)")
+    missing = [f for f in files if not (top / f).exists() and not git(top, "ls-files", "--error-unmatch", f).returncode == 0]
+    if missing:
+        raise Stop(f"no such file: {', '.join(missing)}")
+    git(top, "add", "--", *files, check=True)
+    if not git(top, "diff", "--cached", "--name-only").stdout.strip():
+        say("save     nothing staged changed; no commit")
+        return
+    if not message:
+        diff = git(top, "diff", "--cached", "--stat").stdout + git(top, "diff", "--cached").stdout[:6000]
+        message = (ask(diff, SUBJECT) or "").strip().strip("`").strip()
+        if not message:
+            names = git(top, "diff", "--cached", "--name-only").stdout.split()
+            message = f"Update {', '.join(Path(n).name for n in names[:4])}" + (" and more" * (len(names) > 4))
+    trailers = list(trailers) + list(settings(top).get("trailers") or [])
+    if trailers:
+        message = message.rstrip() + "\n\n" + "\n".join(trailers)
+    git(top, "commit", "-q", "-m", message, check=True)
+    say(f"save     {git(top, 'log', '-1', '--format=%h %s').stdout.strip()}")
+
+
+def regen_merge(top: Path, theirs: str) -> None:
+    """Merge `theirs` in. Conflicts only in generated files (ship.json "regen") are settled by taking `theirs`
+    side and rerunning their commands; any other conflict aborts the merge and stops."""
+    done = git(top, "merge", "--no-edit", theirs)
+    if done.returncode == 0:
+        return
+    conflicted = git(top, "diff", "--name-only", "--diff-filter=U").stdout.split()
+    if not conflicted:
+        git(top, "merge", "--abort")
+        raise Stop(f"merging {theirs} failed: {(done.stderr or done.stdout).strip()[-300:]}")
+    regen = settings(top).get("regen") or {}
+    hand = [f for f in conflicted if f not in regen]
+    if hand:
+        git(top, "merge", "--abort")
+        raise Stop(f"merging {theirs} conflicts in {', '.join(hand)}: settle these by hand, then ship again")
+    for f in conflicted:
+        git(top, "checkout", "--theirs", "--", f, check=True)
+    for command in dict.fromkeys(regen[f] for f in conflicted):
+        made = subprocess.run(command, shell=True, cwd=str(top), capture_output=True, text=True)
+        if made.returncode:
+            git(top, "merge", "--abort")
+            raise Stop(f"`{command}` failed while settling a generated file: {made.stderr.strip()[-300:]}")
+    git(top, "add", "--", *conflicted, check=True)
+    git(top, "commit", "-q", "--no-edit", check=True)
+    say(f"merge    {theirs}: regenerated {', '.join(conflicted)}")
+
+
+def sync(top: Path) -> bool:
+    """Merge the base branch in when behind. True when something was merged (so the gate must run again)."""
+    guard(top)
+    target = base(top)
+    git(top, "fetch", "-q", "origin", target)
+    behind = git(top, "rev-list", "--count", f"HEAD..origin/{target}").stdout.strip() or "0"
+    if behind == "0":
+        say(f"sync     up to date with {target}")
+        return False
+    regen_merge(top, f"origin/{target}")
+    say(f"sync     merged {behind} commit(s) of {target}")
+    return True
+
+
+def push(top: Path) -> None:
+    name = guard(top)
+    for wait in (0, 2, 4, 8, 16):
+        sleep(wait)
+        done = git(top, "push", "-u", "origin", name)
+        text = done.stderr + done.stdout
+        if done.returncode == 0:
+            say(f"push     {name} -> origin")
+            return
+        if "rejected" in text or "fetch first" in text or "non-fast-forward" in text:
+            git(top, "fetch", "-q", "origin", name, check=True)
+            regen_merge(top, "FETCH_HEAD")
+            say(f"push     origin/{name} had commits this checkout lacked: merged them, pushing again")
+            continue
+        if not any(word in text.lower() for word in ("could not", "timed out", "connection", "unable", "rpc", "reset")):
+            raise Stop(f"push refused: {text.strip()[-300:]}")
+    raise Stop("push failed 5 times on network errors")
+
+
+def pr(top: Path, title: str = "", body: str = "") -> dict:
+    name = guard(top)
+    owner, repo = slug(top)
+    open_ = api(f"repos/{owner}/{repo}/pulls?head={owner}:{name}&state=open")
+    if open_:
+        say(f"pr       #{open_[0]['number']} already open: {open_[0]['html_url']}")
+        return open_[0]
+    log = git(top, "log", "--format=%s", f"origin/{base(top)}..HEAD").stdout.splitlines()
+    title = title or (log[-1] if log else name)
+    body = body or "\n".join(f"- {line}" for line in reversed(log[:30]))
+    made = api(f"repos/{owner}/{repo}/pulls", "-f", f"title={title}", "-f", f"head={name}", "-f",
+               f"base={base(top)}", "-f", f"body={body}", "-F", "draft=true", method="POST")
+    if not made or "number" not in made:
+        raise Stop("GitHub did not open the PR (gh missing, no access, or nothing to compare)")
+    say(f"pr       #{made['number']} opened as a draft: {made['html_url']}")
+    return made
+
+
+def judge(owner: str, repo: str, run: dict) -> str:
+    job = re.search(r"/job/(\d+)", run.get("details_url") or "")
+    log = gh(["api", f"repos/{owner}/{repo}/actions/jobs/{job.group(1)}/logs"]) if job else ""
+    answer = (ask(log[-4000:] or run.get("name", ""), JUDGE) or "").strip() if log else ""
+    return answer.splitlines()[0] if answer else ""
+
+
+def look(top: Path) -> tuple[str, str]:
+    """One look at the PR's checks. Returns (READY|WAITING|STOP, text)."""
+    name = guard(top)
+    owner, repo = slug(top)
+    open_ = api(f"repos/{owner}/{repo}/pulls?head={owner}:{name}&state=open")
+    if not open_:
+        return "STOP", "no open PR for this branch: run `ship.py pr`"
+    url, sha = open_[0]["html_url"], open_[0]["head"]["sha"]
+    if git(top, "rev-parse", "HEAD").stdout.strip() != sha:
+        return "WAITING", f"GitHub's PR head is {sha[:8]}, not this checkout's HEAD: push first, or wait for it"
+    runs = (api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or []
+    if not runs:
+        return "WAITING", f"no checks on {sha[:8]} yet ({url}); a PR that conflicts with its base gets none"
+    pending = [r["name"] for r in runs if r.get("status") != "completed"]
+    failed = [r for r in runs if r.get("conclusion") in FAILED]
+    if not failed and pending:
+        return "WAITING", f"{len(pending)} of {len(runs)} checks still running ({', '.join(pending[:4])})"
+    if not failed:
+        return "READY", f"{len(runs)} checks green: {url}"
+    memo = hookkit.load(top, STATE, {})
+    reruns = memo.setdefault("reruns", [])
+    for bad in failed:
+        verdict = judge(owner, repo, bad)
+        say(f"red      {bad['name']}: {verdict or 'no log or no model to judge it'}")
+        run_id = re.search(r"/actions/runs/(\d+)", bad.get("details_url") or "")
+        if not verdict.startswith("FLAKE") or not run_id or (bad.get("app") or {}).get("slug") != "github-actions":
+            return "STOP", f"{bad['name']} failed and is not a known flake: read {bad.get('details_url') or url}"
+        if run_id.group(1) in reruns:
+            return "STOP", f"{bad['name']} failed again after one re-run: treat it as real ({bad.get('details_url')})"
+        gh(["api", "-X", "POST", f"repos/{owner}/{repo}/actions/runs/{run_id.group(1)}/rerun-failed-jobs"])
+        reruns.append(run_id.group(1))
+        hookkit.save(top, STATE, memo)
+        say(f"rerun    run {run_id.group(1)} (once; a second failure stops)")
+    return "WAITING", f"flaky job(s) re-run once: look again later ({url})"
+
+
+def everything(top: Path, files: list, message: str, trailers: tuple) -> tuple[str, str]:
+    if files:
+        save(top, files, message, trailers)   # a local commit only: nothing leaves the checkout before the gate
+    sync(top)
+    gate(top)            # once, after the merge, so it sees the base's code too (gate-then-merge missed 86 commits
+    push(top)            # live on 2026-12-13, and gating twice cost a second ~1.5 min run)
+    pr(top)
+    return look(top)
+
+
+# ---------------------------------------------------------------- command line
+
+def main(argv: list) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if argv == ["--selftest"]:
+        return selftest()
+    verb, rest = argv[0], argv[1:]
+    message, title, body, trailers, files = "", "", "", [], []
+    while rest:
+        word = rest.pop(0)
+        if word in ("-m", "--title", "--body", "--trailer") and rest:
+            value = rest.pop(0)
+            if word == "-m":
+                message = value
+            elif word == "--title":
+                title = value
+            elif word == "--body":
+                body = value
+            else:
+                trailers.append(value)
+        else:
+            files.append(word)
+    top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").stdout.strip() or ".")
+    try:
+        if verb == "all":
+            state, text = everything(top, files, message, tuple(trailers))
+        elif verb == "look":
+            state, text = look(top)
+        else:
+            steps = {"gate": lambda: gate(top), "save": lambda: save(top, files, message, tuple(trailers)),
+                     "sync": lambda: sync(top), "push": lambda: push(top), "pr": lambda: pr(top, title, body)}
+            if verb not in steps:
+                print(__doc__)
+                return 2
+            steps[verb]()
+            return 0
+    except Stop as why:
+        state, text = "STOP", str(why)
+    print(f"SHIP {state}: {text}")
+    return 2 if state == "STOP" else 0
+
+
+# ---------------------------------------------------------------- selftest
+
+def selftest() -> int:
+    import os
+    import tempfile
+    global gh, ask, sleep
+    bad: list = []
+    bad += [f"origin_slug misread {u!r}" for u, want in (("git@github.com:me/proj.git", ("me", "proj")),
+                                                       ("https://github.com/me/proj", ("me", "proj")),
+                                                       ("C:\\T\\o\\me\\proj.git", ("me", "proj")), ("proj", None))
+            if origin_slug(u) != want]
+    sleep = lambda s: None                                              # noqa: E731
+    keep = os.getcwd()
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        remote, top, other = t / "o" / "me" / "proj.git", t / "work", t / "other"
+        remote.parent.mkdir(parents=True)
+        git(t, "init", "-q", "--bare", "-b", "master", str(remote))
+        seed = hookkit.sandbox()
+        git(seed, "branch", "-M", "master")
+        git(seed, "remote", "add", "origin", str(remote))
+        git(seed, "push", "-q", "origin", "master")
+        for where in (top, other):
+            git(t, "clone", "-q", str(remote), str(where))
+            for key, value in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
+                git(where, "config", key, value)
+        calls: list = []
+        replies: dict = {"repos/me/proj": {"default_branch": "master"}}
+
+        def fake_gh(args):
+            calls.append(args)
+            path = next((a for a in args if a.startswith("repos/")), "")
+            got = next((v for k, v in replies.items() if path.startswith(k) and k != "repos/me/proj"), None)
+            got = replies["repos/me/proj"] if path == "repos/me/proj" else got
+            return got if isinstance(got, str) else json.dumps(got) if got is not None else ""
+        gh = fake_gh
+
+        def expect(what, fn, want_stop=False):
+            try:
+                fn()
+                if want_stop:
+                    bad.append(f"{what}: did not stop")
+            except Stop as why:
+                if not want_stop:
+                    bad.append(f"{what}: stopped: {why}")
+
+        expect("save on master", lambda: save(top, ["README.md"], "x"), want_stop=True)
+        git(top, "checkout", "-q", "-b", "claude/x")
+        (top / "a.py").write_text("print(1)\n")
+        (top / "stray.txt").write_text("not mine\n")
+        os.environ["GHM_ASK_STUB"] = "Add a.py"
+        ask = hookkit.ask
+        expect("save named file", lambda: save(top, ["a.py"], "", ("Co-Authored-By: t",)))
+        msg = git(top, "log", "-1", "--format=%B").stdout
+        bad += [f"model message not used: {msg!r}"] * ("Add a.py" not in msg or "Co-Authored-By: t" not in msg)
+        bad += ["save took a file it was not named"] * ("stray.txt" in git(top, "show", "--name-only", "HEAD").stdout)
+        expect("save with no files", lambda: save(top, [], "x"), want_stop=True)
+        # push, then the remote branch moves on, then push merges it
+        expect("first push", lambda: push(top))
+        git(other, "fetch", "-q", "origin", "claude/x")
+        git(other, "checkout", "-q", "-b", "claude/x", "origin/claude/x")
+        (other / "b.py").write_text("print(2)\n")
+        git(other, "add", "b.py")
+        git(other, "commit", "-q", "-m", "b")
+        git(other, "push", "-q", "origin", "claude/x")
+        (top / "c.py").write_text("print(3)\n")
+        expect("save c", lambda: save(top, ["c.py"], "c"))
+        expect("push after the remote moved", lambda: push(top))
+        bad += ["the remote's commit was not merged in"] * (not (top / "b.py").is_file())
+        # base moves with a conflict in a generated file: regenerated, not stopped
+        (top / ".claude").mkdir(exist_ok=True)
+        (top / ".claude" / "ship.json").write_text(json.dumps(
+            {"regen": {"MAP.md": "python -c \"open('MAP.md','w').write('regenerated\\n')\""}}))
+        git(other, "checkout", "-q", "master")
+        (other / "MAP.md").write_text("base side\n")
+        git(other, "add", "MAP.md")
+        git(other, "commit", "-q", "-m", "map on master")
+        git(other, "push", "-q", "origin", "master")
+        (top / "MAP.md").write_text("branch side\n")
+        expect("save map", lambda: save(top, ["MAP.md", ".claude/ship.json"], "map"))
+        expect("sync with a generated-file conflict", lambda: sync(top))
+        bad += ["the generated file was not regenerated"] * ((top / "MAP.md").read_text() != "regenerated\n")
+        # a conflict in a hand-written file stops and leaves no merge half done
+        (other / "a.py").write_text("print('master')\n")
+        git(other, "add", "a.py")
+        git(other, "commit", "-q", "-m", "a on master")
+        git(other, "push", "-q", "origin", "master")
+        (top / "a.py").write_text("print('branch')\n")
+        expect("save a", lambda: save(top, ["a.py"], "a"))
+        expect("sync with a real conflict", lambda: sync(top), want_stop=True)
+        bad += ["a stopped merge was left half done"] * bool(git(top, "diff", "--name-only", "--diff-filter=U").stdout)
+        # pr: opens a draft once
+        replies["repos/me/proj/pulls?head"] = []
+        replies["repos/me/proj/pulls"] = {"number": 7, "html_url": "u/7"}
+        expect("pr opens", lambda: pr(top))
+        bad += ["the PR was not a draft"] * (not any("draft=true" in a for c in calls for a in c))
+        # look: green, waiting, flake re-run once, real stops
+        head = git(top, "rev-parse", "HEAD").stdout.strip()
+        replies["repos/me/proj/pulls?head"] = [{"number": 7, "html_url": "u/7", "head": {"sha": head}}]
+        job = {"name": "ci", "status": "completed", "app": {"slug": "github-actions"},
+               "details_url": "https://github.com/me/proj/actions/runs/55/job/66"}
+        cases = [([{**job, "conclusion": "success"}], "READY"),
+                 ([{**job, "status": "in_progress", "conclusion": None}], "WAITING"),
+                 ([{**job, "conclusion": "failure"}], "WAITING"),        # flake: re-run once
+                 ([{**job, "conclusion": "failure"}], "STOP")]           # same run again: stop
+        replies["repos/me/proj/actions/jobs"] = "...\nError: The runner has received a shutdown signal\n"
+        os.environ["GHM_ASK_STUB"] = "FLAKE: runner shut down"
+        for runs, want in cases:
+            replies["repos/me/proj/commits"] = {"check_runs": runs}
+            got = look(top)[0]
+            bad += [f"look gave {got}, wanted {want}"] * (got != want)
+        bad += ["the flake was not re-run"] * (not any("rerun-failed-jobs" in a for c in calls for a in c))
+        hookkit.save(top, STATE, {})
+        os.environ["GHM_ASK_STUB"] = "REAL: test_x failed"
+        replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"}]}
+        bad += ["a real failure did not stop"] * (look(top)[0] != "STOP")
+        del os.environ["GHM_ASK_STUB"]
+    os.chdir(keep)
+    return hookkit.report("SHIP", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

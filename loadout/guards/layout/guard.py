@@ -184,8 +184,13 @@ FOLDER_SHELL = (   # (what, the shell's folder, the command, where it lands: Non
     ("pushd, then popd back", "", "pushd scratch && touch a.txt && popd && touch NOTES.md", "NOTES.md"),
     ("cd to somewhere the text does not say", "", 'cd "$ELSEWHERE" && touch NOTES.md', None),
     ("a full path, whatever folder the shell is in", "scratch", "touch " + shlex.quote(ROOT.as_posix() + "/NOTES.md"), "NOTES.md"),   # quoted when the path needs it (a space: 2026-12-04)
-) + ((("a drive written the Git Bash way", "scratch",
-       "touch " + shlex.quote("/" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md"), "NOTES.md"),) if ROOT.drive[1:] == ":" else ())
+)
+# Only where the root has a drive letter (Windows): kept apart so a count of the corpus every system runs reads the
+# same everywhere (a Windows-only count needed its own surface snapshot, which went stale: 2026-12-13).
+DRIVE_SHELL = ((("a drive written the Git Bash way", "scratch",
+                 "touch " + shlex.quote("/" + ROOT.drive[:1].lower() + ROOT.as_posix()[2:] + "/NOTES.md"), "NOTES.md"),)
+               if ROOT.drive[1:] == ":" else ())
+FOLDER_SHELL += DRIVE_SHELL
 INSIDE = ("src/pkg/core.py", "tests/test_pkg.py", "tools/check.py", "config/x.toml",
           "docs/30-reference/terms.md", "scratch/anything", "data/raw/f.csv") + (
           ("README.md", "CLAUDE.md", ".gitattributes") if PROFILE == "seed" else ())
@@ -433,6 +438,8 @@ def place(target: str, base):
     A relative path lands under the folder the shell is in (`base`); when that folder is not known, nowhere
     that can be named: None."""
     target = os.path.expanduser(target) if target.startswith("~") else target
+    if os.name != "nt" and re.match(r"[A-Za-z]:[\\/]", target):
+        target = "/" + target[0] + "/" + target[3:].replace("\\", "/")   # a Windows drive path is outside the repo
     drive = re.match(r"^/([A-Za-z])(?=/|$)", target) if os.name == "nt" else None
     path = Path(drive.group(1).upper() + ":" + (target[2:] or "/")) if drive else Path(target)
     return path if path.is_absolute() else None if base is None else base / path
@@ -569,6 +576,11 @@ def closing(text: str, at: int) -> int:
     return len(text)
 
 
+def envvar(name: str):
+    """The environment's value; Windows has no HOME, so it reads USERPROFILE."""
+    return os.environ.get(name) or (os.environ.get("USERPROFILE") if name == "HOME" else None)
+
+
 def spell(word: str, known: dict) -> list:
     """Each way a word can read once its variables are filled in, from what the command set or the environment;
     None where that cannot be known (a $(...), an unset or computed variable, $1, ${X:-y})."""
@@ -581,7 +593,7 @@ def spell(word: str, known: dict) -> list:
     if not found:
         return [word]
     name = found.group(1) or found.group(2)
-    values = known[name] if name in known else [os.environ[name]] if name in os.environ else [None]
+    values = known[name] if name in known else [envvar(name)] if envvar(name) else [None]
     tails = spell(word[found.end():], known)
     return [None if value is None or tail is None else head + value + tail for value in values[:16] for tail in tails]
 
@@ -601,7 +613,7 @@ def remember(raw: list, known: dict) -> None:
             name, value = word.split("=", 1)
             known[name] = spell(value, known)
         else:
-            known.setdefault(word, [os.environ[word]] if word in os.environ else [None])
+            known.setdefault(word, [envvar(word)] if envvar(word) else [None])
 
 
 def lands_in(args: list, base, known: dict) -> tuple:
