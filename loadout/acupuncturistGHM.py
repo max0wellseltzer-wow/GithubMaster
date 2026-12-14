@@ -73,6 +73,27 @@ def git(repo: Path, *args: str) -> tuple[str, int]:
         return "", 1
 
 
+def ask(repo: Path, *args: str) -> subprocess.Popen | None:
+    """Start git in `repo` without waiting: answer() reads what git() would have returned. Questions asked
+    together run side by side (each git start is ~10 ms here, more on a busy PC)."""
+    try:
+        return subprocess.Popen(["git", *args], cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def answer(run: subprocess.Popen | None) -> tuple[str, int]:
+    if run is None:
+        return "", 1
+    try:
+        return run.communicate(timeout=20)[0].strip(), run.returncode
+    except subprocess.SubprocessError:
+        run.kill()
+        run.communicate()
+        return "", 1
+
+
 def gitdir(repo: Path) -> Path | None:
     """This checkout's own git folder (a worktree has its own; HEAD, the index and a rebase live there)."""
     out, code = git(repo, "rev-parse", "--absolute-git-dir")
@@ -137,24 +158,29 @@ def git_points(repo: Path, now: float) -> list[str]:
             end = "`git bisect reset`" if verb == "bisect" else f"`git {verb} --continue` or `git {verb} --abort`"
             found.append(f"midway      {what} was started and not finished  needle: `git status`, then {end}")
             break
-    branch, code = git(repo, "symbolic-ref", "-q", "--short", "HEAD")
-    has_commit = git(repo, "rev-parse", "-q", "--verify", "HEAD")[1] == 0
+    asked = {name: ask(repo, *args) for name, args in (       # every question below at once; each is read once
+        ("branch", ("symbolic-ref", "-q", "--short", "HEAD")), ("head", ("rev-parse", "-q", "--verify", "HEAD")),
+        ("remote", ("remote",)), ("upstream", ("rev-list", "--count", "@{upstream}..HEAD")),
+        ("stash", ("stash", "list")), ("others", ("ls-files", "-z", "--others", "--exclude-standard")))}
+    branch, code = answer(asked["branch"])
+    has_commit = answer(asked["head"])[1] == 0
     if code != 0 and has_commit and not rebasing:
         found.append("detached    HEAD is on no branch: what is committed now belongs to nothing  "
                      "needle: `git switch -c <name>`")
-    if code == 0 and has_commit and git(repo, "remote")[0]:
-        ahead, ok = git(repo, "rev-list", "--count", "@{upstream}..HEAD")
+    remote, upstream = answer(asked["remote"]), answer(asked["upstream"])
+    if code == 0 and has_commit and remote[0]:
+        ahead, ok = upstream
         if ok != 0:                                         # no upstream: what no remote branch holds
             ahead = git(repo, "rev-list", "--count", "HEAD", "--not", "--remotes")[0]
         if ahead.isdigit() and int(ahead) > 0:
             n = int(ahead)
             found.append(f"unpushed    {n} commit{'s' if n > 1 else ''} on {branch} {'are' if n > 1 else 'is'} on no remote "
                          f"and would be lost with this machine  needle: `git push -u origin {branch}`")
-    stashes = git(repo, "stash", "list")[0].splitlines()
+    stashes = answer(asked["stash"])[0].splitlines()
     if len(stashes) >= STASH_MAX:
         found.append(f"stash       {len(stashes)} stashes are set aside  needle: `git stash list`, then "
                      "`git stash drop <entry>` for each one no longer wanted")
-    for line in git(repo, "ls-files", "-z", "--others", "--exclude-standard")[0].split("\0"):
+    for line in answer(asked["others"])[0].split("\0"):
         try:
             big = (repo / line).stat().st_size if line else 0
         except OSError:

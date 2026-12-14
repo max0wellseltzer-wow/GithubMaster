@@ -61,12 +61,13 @@ def sites(src: bytes) -> list:
     return sorted(set(found))
 
 
-def run_capped(command: str, timeout: float, env: dict | None = None) -> int | None:
+def run_capped(command: str, timeout: float, env: dict | None = None, outs: tuple | None = None) -> int | None:
     """The command's exit code, or None when it ran past `timeout`. On a timeout the whole process group is killed
-    (POSIX), not only the shell: a test runner left alive would keep reading a flipped file after it is put back."""
+    (POSIX), not only the shell: a test runner left alive would keep reading a flipped file after it is put back.
+    `outs`: two open files for stdout and stderr (deep.check keeps this run as twice.diff's first, 2026-12-13)."""
     posix = hasattr(os, "killpg")
-    proc = subprocess.Popen(command, shell=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            start_new_session=posix)
+    out, err = outs or (subprocess.DEVNULL, subprocess.DEVNULL)
+    proc = subprocess.Popen(command, shell=True, env=env, stdout=out, stderr=err, start_new_session=posix)
     try:
         return proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -78,8 +79,9 @@ def run_capped(command: str, timeout: float, env: dict | None = None) -> int | N
         return None
 
 
-def flip(path: Path, command: str, timeout: int = 600) -> tuple[list, int, str]:
-    """(survivors as (line, from, to), flips tried, problem or "")."""
+def flip(path: Path, command: str, timeout: int = 600, passed: bool = False) -> tuple[list, int, str]:
+    """(survivors as (line, from, to), flips tried, problem or ""). `passed`: the caller has just seen the command
+    pass on this very file, so the baseline run is skipped (deep.check, 2026-12-13: one pytest run less per file)."""
     original, stat = path.read_bytes(), path.stat()
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     def passes() -> bool:
@@ -88,7 +90,7 @@ def flip(path: Path, command: str, timeout: int = 600) -> tuple[list, int, str]:
     step = max(1, -(-len(found) // LIMIT))
     chosen, alive, problem = found[::step][:LIMIT], [], ""
     try:
-        if not passes():
+        if not passed and not passes():
             return [], 0, "the test command fails before any change: fix it first"
         for number, (at, op, line) in enumerate(chosen, 1):
             path.write_bytes(original[:at] + SWAP[op].encode() + original[at + len(op):])

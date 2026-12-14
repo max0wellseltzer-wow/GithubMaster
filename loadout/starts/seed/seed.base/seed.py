@@ -689,9 +689,19 @@ def add_package(folder: Path, package: str, purpose: str) -> list:
     return made + ["tests/test_" + package + ".py"]
 
 
+_WARM: list = []        # loadout/warmrun.py, put here by the selftest only: one `seed` run is one check, no server
+
+
+def python(command: list, cwd: Path, input: str | None = None, timeout: float | None = None):
+    """subprocess.run(command, cwd=, input=, timeout=, capture_output=True, text=True) for a `python -B script`; in the
+    selftest, in a child forked from one warm interpreter where that gives the same result (warmrun.py: ~60 ms less a run)."""
+    if _WARM and _WARM[0].usable(command, None, None):
+        return _WARM[0].shared().run(command, cwd=str(cwd), input=input, timeout=timeout, capture=True)
+    return subprocess.run(command, cwd=cwd, input=input, timeout=timeout, capture_output=True, text=True)
+
+
 def check(folder: Path) -> int:
-    done = subprocess.run([sys.executable, "-B", "tools/check.py"], cwd=folder,
-                          capture_output=True, text=True)
+    done = python([sys.executable, "-B", "tools/check.py"], folder)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
     return done.returncode
@@ -756,6 +766,11 @@ def selftest() -> int:
     import importlib.util
     import io
 
+    warm = Path(__file__).resolve().parents[3] / "warmrun.py"          # ~40 python runs here: each forked warm, where it can be
+    if warm.is_file() and not _WARM:
+        spec = importlib.util.spec_from_file_location("warmrun", warm)
+        _WARM.append(importlib.util.module_from_spec(spec))
+        spec.loader.exec_module(_WARM[0])
     base = Path(tempfile.mkdtemp(prefix="seed-selftest-")).resolve()   # the tool prints the real path of a folder behind a link
     repo = base / "widget"
     problems = []
@@ -774,9 +789,7 @@ def selftest() -> int:
         spec.loader.exec_module(guard)
 
         def refused(payload) -> bool:
-            done = subprocess.run([sys.executable, "-B", str(repo / ".claude" / "guard.py")],
-                                  cwd=repo, input=json.dumps(payload), capture_output=True,
-                                  text=True)
+            done = python([sys.executable, "-B", str(repo / ".claude" / "guard.py")], repo, json.dumps(payload))
             if done.returncode != 0:
                 problems.append("the guard CRASHED: " + done.stderr.strip()[-100:])
                 return False
@@ -861,8 +874,7 @@ def selftest() -> int:
             problems.append("rule_guard.py is not wired for SessionStart, PreToolUse and Stop")
 
         def rule_run(mode, payload):
-            return subprocess.run([sys.executable, "-B", str(rule_hook)] + mode, cwd=repo,
-                                  input=json.dumps(payload), capture_output=True, text=True)
+            return python([sys.executable, "-B", str(rule_hook)] + mode, repo, json.dumps(payload))
 
         if "deny" not in rule_run([], write_event("CLAUDE.md")).stdout:
             problems.append("the rule guard let the editing tools write a CLAUDE.md")
@@ -896,7 +908,7 @@ def selftest() -> int:
         me = [sys.executable, "-B", str(Path(__file__).resolve())]
 
         def cli(*words):
-            return subprocess.run([*me, *words], cwd=base, capture_output=True, text=True, timeout=300)
+            return python([*me, *words], base, timeout=300)
 
         def want(label, got, code, *inside, text="stdout"):
             said = getattr(got, text)
