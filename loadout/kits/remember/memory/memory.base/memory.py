@@ -8,6 +8,10 @@ Installed by memory.base as .claude/hooks/memory.py. Standard library only. It i
                                                    and the next session is shown it at start
                 python .claude/hooks/memory.py list [type] [--all]
                 python .claude/hooks/memory.py sweep        exit 1: a stale note, a broken link, an edited note
+                python .claude/hooks/memory.py search WORDS   the notes (title or body) holding every word, else any word;
+                                                   a search that finds none is logged to scratch/memory-misses.jsonl
+                python .claude/hooks/memory.py misses       the logged misses grouped into gaps (a word asked for in
+                                                   MISS_REPEAT or more misses): each is a note nobody wrote yet; exit 1 if any
   SessionStart  (--start) prints the short-term notes and the newest titles, at most CAP bytes. On a resume
                 or a fork the session already holds what it was shown, so when that is unchanged (a hash per
                 session, kept in the system temp folder) one line says so instead; as OpenAI Codex sends
@@ -39,6 +43,9 @@ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner i
 TYPES = "config/memory-types.txt"
 FREE = {"working", "drafts"}
 CAP = 2_000
+MISSES = "scratch/memory-misses.jsonl"      # scratch/ is never committed; one JSON line per search that found nothing
+MISS_REPEAT = 2
+STOP = {"the", "a", "an", "of", "to", "for", "and", "in", "on", "is", "how", "what", "do", "we", "it", "this", "that"}
 HEAD = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
@@ -189,6 +196,54 @@ def start(event: dict | None = None) -> int:
     return 0
 
 
+def search_notes(words: list[str], log: bool = True) -> list[dict]:
+    """Notes holding every word (title, body, case-blind), else any word; none found is logged as a miss."""
+    want = [w.lower() for w in words if w.lower() not in STOP and len(w) > 1] or [w.lower() for w in words]
+    scored = []
+    for note in notes():
+        if note["replaced"]:
+            continue
+        text = ((ROOT / note["path"]).read_text(encoding="utf-8", errors="replace") + " " + note["title"]).lower()
+        hit = sum(1 for w in want if w in text)
+        if hit:
+            scored.append((hit, note))
+    full = [n for hit, n in scored if hit == len(want)]
+    found = full or [n for hit, n in sorted(scored, key=lambda t: -t[0])]
+    if not found and log and want:
+        path = ROOT / MISSES
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"date": dt.date.today().isoformat(), "words": want}) + "\n")
+    return found
+
+
+def miss_gaps() -> list[str]:
+    """Lines `<word>  asked for in N misses  needle: ...`: the words that recur across misses, with their companions."""
+    path = ROOT / MISSES
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and isinstance(row.get("words"), list):
+            rows.append(row)
+    count: dict[str, int] = {}
+    for row in rows:
+        for w in set(map(str, row["words"])):
+            count[w] = count.get(w, 0) + 1
+    out, used = [], set()
+    for w, n in sorted(count.items(), key=lambda kv: (-kv[1], kv[0])):
+        if n < MISS_REPEAT or w in used:
+            continue
+        asked = [r for r in rows if w in r["words"]]
+        mates = sorted({x for r in asked for x in r["words"] if x != w and count.get(x, 0) >= MISS_REPEAT})
+        used.update([w] + mates)
+        out.append(f"{w + (' ' + ' '.join(mates) if mates else ''):<28}  searched in {n} misses, last {asked[-1]['date']}  "
+                   f"needle: python .claude/hooks/memory.py add facts \"{w}\" --body TEXT  (the note nobody wrote)")
+    return out
+
+
 def selftest() -> int:
     import contextlib
     import io
@@ -278,6 +333,21 @@ def selftest() -> int:
             problems.append("list <type> did not show only that type")
         if "First fact" in cli("list").stdout:
             problems.append("list showed a replaced note without --all")
+        if [n["title"] for n in search_notes(["second", "fact"])] != ["Second fact"]:
+            problems.append("a search did not find the note holding its words")
+        if (ROOT / MISSES).exists():
+            problems.append("a search that found a note was logged as a miss")
+        for ask in (["kubernetes", "cluster"], ["kubernetes", "upgrade"], ["zzz"]):
+            if search_notes(ask):
+                problems.append("a search for words in no note found one")
+        gaps = miss_gaps()
+        if len(gaps) != 1 or not gaps[0].startswith("kubernetes") or "needle:" not in gaps[0]:
+            problems.append("two misses sharing a word were not one gap")
+        if len((ROOT / MISSES).read_text(encoding="utf-8").splitlines()) != 3:
+            problems.append("each miss was not logged once")
+        if search_notes(["zzz"], log=False) or len((ROOT / MISSES).read_text(encoding="utf-8").splitlines()) != 3:
+            problems.append("log=False still logged")
+        (ROOT / MISSES).unlink()
         quiet = io.StringIO()
         with contextlib.redirect_stderr(quiet):
             if guard({"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / TYPES)}}) != 2:
@@ -346,11 +416,25 @@ def main() -> int:
     two.add_argument("type", nargs="?", default="")
     two.add_argument("--all", action="store_true", help="include replaced notes")
     sub.add_parser("sweep")
+    sub.add_parser("misses")
+    three = sub.add_parser("search")
+    three.add_argument("words", nargs="+")
     a = ap.parse_args()
     if a.command == "add":
         return add(a)
     if a.command == "sweep":
         return sweep()
+    if a.command == "misses":
+        gaps = miss_gaps()
+        print("\n".join(gaps) if gaps else "no gaps: no word recurs across logged misses")
+        return 1 if gaps else 0
+    if a.command == "search":
+        found = search_notes(a.words)
+        for note in found:
+            print(f"{note['date'][:10]}  {note['type']:10}  {note['title']}  ({note['path']})")
+        if not found:
+            print("nothing found (logged as a miss: `memory.py misses` groups them)")
+        return 0
     for note in notes(a.type):
         if a.all or not note["replaced"]:
             print(f"{note['date'][:10]}  {note['type']:10}  {note['title']}  ({note['path']})"
