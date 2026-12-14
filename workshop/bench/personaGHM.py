@@ -4,6 +4,8 @@
     python -B workshop/bench/personaGHM.py bare frugal           only these arms
     python -B workshop/bench/personaGHM.py --model haiku --min 5 --sheet recall    narrow the rows; fewer runs allowed
     python -B workshop/bench/personaGHM.py --usage FILE          read another usage file (the selftest does)
+    python -B workshop/bench/personaGHM.py party N [--for bug-swarm|preset-parliament] [--model M] [--min K]
+                                                                 N arms whose traits complement, and why
     python -B workshop/bench/personaGHM.py --selftest
 
 Reads: workshop/bench/usage.txt through armsGHM.load and armsGHM.whole_sessions (a session is one draw, cost = lead
@@ -18,6 +20,15 @@ said, at or below 20 the low word; between, nothing (an arm is not described by 
 "Cautious" is not a field: it is said when an arm is both rereader and accurate (it checks and it is right), and
 "reckless" when it is trusting and unreliable. Traits describe the sessions run, on the exams and models run, not the
 preset in the abstract; with few arms in the field a percentile is coarse. It says what the arm did, never why.
+
+`party N` picks N arms (only arms with graded runs) for a workflow in .claude/workflows/ whose roles want different
+characters (PARTY_WANTS): bug-swarm (scout, chasers, skeptics, judge, fixer) wants fast, accurate, cautious, reader,
+delegating; preset-parliament (speakers, hecklers, voters, critic) wants accurate, cautious, terse, reader, thrifty.
+A trait's strength in an arm is its percentile toward the word (1 at 80 or beyond; "cautious" = the lower of rereader
+and accurate). The party's score = sum over wanted traits of the STRONGEST member's strength (coverage: one member
+covering a trait is enough) + 2 x the members' mean shrunk RIGHT rate (k + 5 p0) / (graded + 5), p0 the field's rate
+- the members' mean cost percentile. Greedy picks, then swaps one member at a time while the score rises. It prints
+each member with the traits it is there for, its RIGHT and cost; a trait nobody covers is said.
 """
 import argparse
 import statistics
@@ -55,6 +66,7 @@ def persona_means(rows: list[dict]) -> dict:
         m = {f: statistics.fmean(persona_num(r, f) for r in rs) for f in FIELDS}
         graded = [r for r in rs if r.get("verdict")]
         m["right"] = sum(r["verdict"] == "RIGHT" for r in graded) / len(graded) if graded else None
+        m["graded"] = len(graded)
         calls = sum(sum((r.get("tools") or {}).values()) for r in rs)
         looks = sum(sum(n for t, n in (r.get("tools") or {}).items() if t in LOOKS) for r in rs)
         m["looks"] = looks / calls if calls else None
@@ -108,6 +120,63 @@ def persona_lines(sheets: list[dict]) -> list[str]:
     return lines
 
 
+PARTY_WANTS = {"bug-swarm": ("fast", "accurate", "cautious", "reader", "delegating"),
+               "preset-parliament": ("accurate", "cautious", "terse", "reader", "thrifty")}
+
+
+def party_strength(sheet: dict, word: str) -> float:
+    """0..1: how far the arm is toward a trait word; 1 at the 80th percentile (or 20th for a low word) or beyond."""
+    if word == "cautious":
+        return min(party_strength(sheet, "rereader"), party_strength(sheet, "accurate"))
+    for field, (hi, lo) in WORDS.items():
+        if word in (hi, lo) and field in sheet["pct"]:
+            pct = sheet["pct"][field] if word == hi else 100 - sheet["pct"][field]
+            return min(1.0, max(0.0, pct / 80))
+    return 0.0
+
+
+def persona_party(sheets: list[dict], n: int, wants: tuple) -> tuple:
+    """(members, score, why): N graded sheets maximizing coverage of wants + 2 x shrunk RIGHT - cost percentile."""
+    pool = [s for s in sheets if s["means"].get("right") is not None and s["means"].get("graded")]
+    if not pool:
+        return [], 0.0, {}
+    p0 = statistics.fmean(s["means"]["right"] for s in pool)
+    def shrunk(s):
+        g = s["means"]["graded"]
+        return (s["means"]["right"] * g + 5 * p0) / (g + 5)
+    def score(team):
+        if not team:
+            return 0.0
+        cover = sum(max(party_strength(s, w) for s in team) for w in wants)
+        return (cover + 2 * statistics.fmean(shrunk(s) for s in team)
+                - statistics.fmean(s["pct"].get("cost", 50) / 100 for s in team))
+    team: list = []
+    while len(team) < min(n, len(pool)):
+        team.append(max((s for s in pool if s not in team), key=lambda s: score(team + [s])))
+    better = True
+    while better:
+        better = False
+        for i in range(len(team)):
+            for s in pool:
+                if s not in team and score(team[:i] + [s] + team[i + 1:]) > score(team) + 1e-9:
+                    team, better = team[:i] + [s] + team[i + 1:], True
+    why = {w: max(team, key=lambda s: party_strength(s, w)) for w in wants} if team else {}
+    return team, score(team), {w: (s["arm"], s["model"], party_strength(s, w)) for w, s in why.items()}
+
+
+def party_lines(team: list, total: float, why: dict, flow: str) -> list:
+    lines = [f"party of {len(team)} for {flow} (score {total:.2f}; wants {', '.join(why)}):"]
+    for s in team:
+        brings = [f"{w} {st:.0%}" for w, (a, mo, st) in why.items() if (a, mo) == (s["arm"], s["model"]) and st > 0]
+        m = s["means"]
+        lines.append(f"  {s['arm']} ({s['model']}, {s['n']} sessions): brings {', '.join(brings) or 'RIGHT and cost only'}; "
+                     f"right {m['right']:.0%} of {m['graded']}, cost ${m['cost']:.3f} (pct {s['pct'].get('cost', 50):.0f}); "
+                     f"traits: {', '.join(s['traits']) or 'unremarkable'}")
+    gaps = [w for w, (_, _, st) in why.items() if st <= 0.5]
+    lines.append("uncovered (no member past half way): " + (", ".join(gaps) if gaps else "none"))
+    return lines
+
+
 def selftest() -> int:
     def row(arm, i, **kw):
         base = {"arm": arm, "model": "m", "sheet": "x.toml 1", "q": f"q{i}", "verdict": "RIGHT", "turns": 3,
@@ -132,6 +201,22 @@ def selftest() -> int:
           ("cautious from rereader and accurate", "cautious" in sheets["checker"]["traits"] or "accurate" not in sheets["checker"]["traits"]),
           ("only filter", [s["arm"] for s in persona_sheets(rows, minn=4, only=["boss"])] == ["boss"]),
           ("line carries the numbers", "out 900" in persona_lines([sheets["talker"]])[1])]
+    prow = []
+    for i in range(6):   # a party field: each arm strong in one wanted trait; "dud" is right but expensive and plain
+        prow.append(row("quick", i, wall_s=1, verdict="RIGHT" if i % 2 else "WRONG"))
+        prow.append(row("careful", i, rereads=9))
+        prow.append(row("chief", i, subagents=4, verdict="RIGHT" if i % 3 else "WRONG"))
+        prow.append(row("looker", i, tools={"Read": 3}, verdict="RIGHT" if i % 2 else "WRONG"))
+        prow.append(row("dud", i, cost_list_usd=5.0, verdict="RIGHT"))
+        prow.append(row("dud2", i, cost_list_usd=4.0, verdict="WRONG"))
+    psheets = persona_sheets(prow, minn=6)
+    team, total, why = persona_party(psheets, 3, ("fast", "cautious", "delegating"))
+    names = {s["arm"] for s in team}
+    ok += [("party covers the three wants", names == {"quick", "careful", "chief"}),
+           ("party says who brings what", why["fast"][0] == "quick" and why["delegating"][0] == "chief"),
+           ("party of 1 prefers the accurate cheap checker", [s["arm"] for s in persona_party(psheets, 1, ("cautious",))[0]] == ["careful"]),
+           ("party lines name the gaps", party_lines(*persona_party(psheets, 1, ("fast", "delegating")), "x")[-1] != "uncovered (no member past half way): none"),
+           ("ungraded arms never join", not persona_party(persona_sheets([row("a", i, verdict="") for i in range(4)] * 3, minn=1), 2, ("fast",))[0])]
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "u.txt"
         import json
@@ -150,9 +235,15 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--min", type=int, default=10)
     ap.add_argument("--usage", default=str(armsGHM.USAGE))
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--for", dest="flow", default="bug-swarm", choices=sorted(PARTY_WANTS))
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
+    if a.arms[:1] == ["party"]:
+        n = int(a.arms[1]) if len(a.arms) > 1 and a.arms[1].isdigit() else 3
+        sheets = persona_sheets(armsGHM.load(a.usage), a.model, a.sheet, a.min)
+        print("\n".join(party_lines(*persona_party(sheets, n, PARTY_WANTS[a.flow]), a.flow)))
+        return 0
     print("\n".join(persona_lines(persona_sheets(armsGHM.load(a.usage), a.model, a.sheet, a.min, a.arms))))
     return 0
 

@@ -6,6 +6,11 @@ the bench's own rows. Reads only. No session, no tokens.
     python -B workshop/bench/itemsGHM.py --dead [WORDS]  only the dead questions, `dead <exam>:<q>`, one a line (for
                                                          seriesGHM and nextGHM, which warn before buying runs of them)
     python -B workshop/bench/itemsGHM.py --arms [WORDS]  each exam's arms by ability (a Rasch fit), strongest first
+    python -B workshop/bench/itemsGHM.py --next MODEL/ARM [WORDS] [--theta X]
+                                                         which question to ask this arm next on each exam it ran (or,
+                                                         for a new arm, on the exams WORDS names, from ability X, else 0):
+                                                         computerized adaptive testing, the most Fisher information at its
+                                                         Rasch ability per dollar of a run (next_items)
     python -B workshop/bench/itemsGHM.py --selftest
 
 A question every arm passes, or none does, or that arms pass by luck, buys no proof: each run of it is money that
@@ -251,8 +256,133 @@ def arms_lines(rows: list[tuple[str, str, str, int]], words: str = "") -> list[s
     return lines
 
 
+def fisher_info(theta: float, b: float) -> float:
+    """What one run of an item of difficulty b tells about an ability theta, under Rasch: p (1 - p), p = P(RIGHT).
+    Largest (1/4) where the arm is as likely RIGHT as WRONG (Lord 1980, ch. 9) (from memory, unchecked)."""
+    p = sigmoid(theta - b)
+    return p * (1 - p)
+
+
+def next_items(rows: list[tuple[str, str, str, int]], costs: dict, who: str, words: str = "",
+               theta: float | None = None) -> list[dict]:
+    """The next question to ask respondent `who` (`model/arm`) on each exam whose name holds `words`, by computerized
+    adaptive testing: the item whose Fisher information at its current Rasch ability is highest per dollar of the run's
+    expected cost. One record per exam, `ranked` holding every item, best first.
+
+    Ability: fitted with the exam's rows (rasch_fit); for a respondent with no rows there, `theta` if given, else 0,
+    the ridge's own centre (a new arm is read as an average one until it has run). Expected cost of a run of the item:
+    `who`'s own mean cost on it if it ran it; else the item's mean over the respondents that ran it (each respondent's
+    mean once, so one arm's many runs do not set it) times `who`'s cost ratio (the geometric mean, over the items it
+    ran, of its mean over the item's mean), 1 for a new arm; an item no run of which has a cost is priced at the
+    exam's mean item cost times that ratio (said `no cost seen`). A free run is priced at MIN_USD so it cannot win by
+    dividing by zero. `se` is the ability's standard error from the runs it has (1 / sqrt(information + RIDGE)), and
+    `se_after` the same after one more run of the pick.
+
+    Method: maximum-information item selection (Lord 1980, "Applications of Item Response Theory to Practical Testing
+    Problems", ch. 9-10; Weiss 1982, Applied Psychological Measurement 6:473-492; Wainer et al. 2000, "Computerized
+    Adaptive Testing: A Primer") (from memory, unchecked), with information divided by expected cost, as cost- and
+    time-weighted selection does (van der Linden 2008, "Using response times for item selection in adaptive testing",
+    J. Educational and Behavioral Statistics 33:5-20, picks by information per expected second) (from memory,
+    unchecked). Unlike the GRE, a bench item may be asked again: a run is a fresh draw, not a remembered answer, so no
+    item is used up; Rasch's local independence is assumed across repeat runs, which is a lead, not a ruling."""
+    by_exam = defaultdict(list)
+    for exam, item, r, y in rows:
+        if words in exam:
+            by_exam[exam].append((item, r, y))
+    out = []
+    for exam, data in sorted(by_exam.items()):
+        known = any(r == who for _, r, _ in data)
+        if not known and theta is None and not words:
+            continue                                        # a new arm on every exam at once says nothing: name one
+        ability, diff = rasch_fit(data)
+        t = ability[who] if known else (theta or 0.0)
+        mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+        item_usd = {}
+        for item in diff:
+            cells = (costs or {}).get((exam, item), {})
+            item_usd[item] = mean([mean(v) for v in cells.values() if v]) if any(cells.values()) else None
+        own = {item: mean(v) for item in diff if (v := (costs or {}).get((exam, item), {}).get(who))}
+        logs = [math.log(own[i] / item_usd[i]) for i in own if item_usd.get(i) and own[i] > 0]
+        ratio = math.exp(mean(logs)) if logs else 1.0
+        seen = sum(fisher_info(t, diff[i]) for i, r, _ in data if r == who)
+        typical = [v for v in item_usd.values() if v]
+        ranked = []
+        for item, b in sorted(diff.items()):
+            priced = bool(own.get(item) or item_usd[item])
+            usd = own.get(item) or (item_usd[item] or (mean(typical) if typical else 1.0)) * ratio
+            info = fisher_info(t, b)
+            ranked.append({"item": item, "b": b, "p": sigmoid(t - b), "info": info, "usd": max(usd, MIN_USD),
+                           "per_usd": info / max(usd, MIN_USD), "priced": priced})
+        ranked.sort(key=lambda x: (-round(x["per_usd"], 9), x["item"]))
+        pick = ranked[0]
+        out.append({"exam": exam, "who": who, "theta": t, "known": known, "runs": sum(r == who for _, r, _ in data),
+                    "se": 1 / math.sqrt(seen + RIDGE), "se_after": 1 / math.sqrt(seen + pick["info"] + RIDGE),
+                    "pick": pick, "ranked": ranked, "ratio": ratio})
+    return out
+
+
+MIN_USD = 0.001           # the least a run is priced at by next_items
+
+
+def next_lines(found: list[dict], top: int = 3) -> list[str]:
+    """`next <exam> for <who> (...): ask <item> (...); then <item> <info/$>, ...` one line an exam."""
+    lines = []
+    for r in found:
+        p = r["pick"]
+        whose = f"{r['runs']} runs" if r["known"] else "new, prior"
+        rest = ", ".join(f"{x['item']} {x['per_usd']:.1f}/$" for x in r["ranked"][1:top])
+        lines.append(f"next {r['exam']} for {r['who']} (ability {r['theta']:+.2f} +- {r['se']:.2f}, {whose}): ask "
+                     f"{p['item']} (b {p['b']:+.2f}, P(RIGHT) {p['p']:.0%}, info {p['info']:.3f}, "
+                     f"${p['usd']:.4f} a run{'' if p['priced'] else ' (no cost seen)'}, {p['per_usd']:.1f} info/$; "
+                     f"se after {r['se_after']:.2f})" + (f"; then {rest}" if rest else ""))
+    return lines or ["next: no exam matches, or the arm has no rows there (name an exam, or give --theta for a new arm)"]
+
+
+def cat_phrase(found: list[dict]) -> str:
+    """The one clause nextGHM prints beside its own pick: which question CAT would ask first, and why."""
+    if not found:
+        return ""
+    p = found[0]["pick"]
+    return (f"itemsGHM CAT would ask {p['item']} (info {p['info']:.2f} at ability {found[0]['theta']:+.1f}, "
+            f"${p['usd']:.3f}, {p['per_usd']:.1f} info/$)")
+
+
+def cat_cases(rows: list, strong: str, mid: str, weak: str) -> list[tuple[str, bool]]:
+    """--next on the selftest's planted exam: the pick is the item nearest the arm's ability when runs cost alike, moves
+    when that item is made dear, follows a new arm's prior, and an arm's cheapness carries to items it never ran."""
+    cases = []
+    cases.append(("Fisher information peaks at 1/4 where ability meets difficulty", fisher_info(1.3, 1.3) == 0.25
+                  and abs(fisher_info(0, 2) - fisher_info(0, -2)) < 1e-12 and fisher_info(0, 2) < 0.25))
+    flat = {("e", i): {w: [0.1] * 3 for w in (strong, mid, weak)} for i in ("sharp", "easy", "hard", "coin", "back", "also")}
+    data = [(i, w, y) for _, i, w, y in rows]
+    ability, diff = rasch_fit(data)
+    for who in (strong, weak):
+        found = next_items(rows, flat, who)
+        near = min(diff, key=lambda i: (round(abs(ability[who] - diff[i]), 9), i))
+        cases.append((f"CAT asks {who} the item nearest its ability when runs cost alike",
+                      found[0]["pick"]["item"] == near and found[0]["se_after"] < found[0]["se"]))
+    first = next_items(rows, flat, strong)[0]["pick"]["item"]
+    dear = {**flat, ("e", first): {w: [5.0] * 3 for w in (strong, mid, weak)}}
+    cases.append(("an item 50 times dearer is not asked first", next_items(rows, dear, strong)[0]["pick"]["item"] != first))
+    hardest = max(diff, key=diff.get)
+    cases.append(("a new arm with a high prior is asked the hardest item", next_items(rows, flat, "m/new", "e", theta=diff[hardest])
+                  [0]["pick"]["item"] == hardest))
+    cases.append(("a new arm with no exam named and no prior asks nothing", next_items(rows, flat, "m/new") == []
+                  and next_lines([])[0].startswith("next: no exam")))
+    two = [("f", "i1", "a", 1), ("f", "i1", "a", 0), ("f", "i2", "a", 1), ("f", "i2", "a", 0), ("f", "i1", "b", 1), ("f", "i1", "b", 0)]
+    priced = {("f", "i1"): {"a": [1.0], "b": [0.5]}, ("f", "i2"): {"a": [1.0]}}
+    got = {x["item"]: x for x in next_items(two, priced, "b")[0]["ranked"]}
+    cases.append(("an arm half as dear on what it ran is priced so on what it did not", abs(got["i2"]["usd"] - 1.0 * 0.5 / 0.75) < 1e-9
+                  and got["i1"]["usd"] == 0.5))
+    line = next_lines(next_items(rows, flat, strong))[0]
+    cases.append(("--next prints one line an exam with the pick and its info per dollar", line.startswith(f"next e for {strong}")
+                  and f"ask {first}" in line and "info/$" in line and cat_phrase(next_items(rows, flat, strong)).startswith(
+                      f"itemsGHM CAT would ask {first}")))
+    return cases
+
+
 def selftest() -> int:
-    """Planted items of each verdict; a Rasch fit that orders arms and items; the chi-square tail."""
+    """Planted items of each verdict; a Rasch fit that orders arms and items; the chi-square tail; --next (cat_cases)."""
     cases = []
     rows = []
 
@@ -296,6 +426,7 @@ def selftest() -> int:
     real = [{"arm": "a", "model": "m", "sheet": "x.toml 1", "q": "q", "verdict": "RIGHT", "cost_list_usd": 0.1},
             {"arm": "a", "model": "m", "sheet": "x.toml 1", "q": "q", "verdict": "ERROR", "cost_list_usd": 0.1}]
     cases.append(("ungraded rows are dropped, the sheet's sha too", item_rows(real) == [("x", "q", "m/a", 1)]))
+    cases.extend(cat_cases(rows, strong, mid, weak))
     problems = [label for label, held in cases if not held]
     for p in problems:
         print("  " + p, file=sys.stderr)
@@ -308,9 +439,15 @@ if __name__ == "__main__":
     argv = sys.argv[1:]
     if "--selftest" in argv:
         sys.exit(selftest())
-    words = " ".join(a for a in argv if not a.startswith("--"))
+    words = " ".join(a for k, a in enumerate(argv) if not a.startswith("--") and not (k and argv[k - 1] in ("--next", "--theta")))
     data = item_rows(armsGHM.load()) if "--arms" in argv else []
-    if "--arms" in argv:
+    if "--next" in argv:
+        if argv.index("--next") + 1 >= len(argv):
+            sys.exit("usage: itemsGHM.py --next MODEL/ARM [WORDS] [--theta X]")
+        theta = float(argv[argv.index("--theta") + 1]) if "--theta" in argv[:-1] else None
+        rows = armsGHM.load()
+        print("\n".join(next_lines(next_items(item_rows(rows), item_costs(rows), argv[argv.index("--next") + 1], words, theta))))
+    elif "--arms" in argv:
         print("\n".join(arms_lines(data, words)))
     else:
         rows = armsGHM.load()
