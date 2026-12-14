@@ -109,6 +109,16 @@ def env_steps(t: Path) -> list:
     return out
 
 
+def edge_steps(t: Path) -> list:
+    """GHM_SILENCE_MINUTES=1: the limit is 60 s. Under (59), at (60.3: the hooks run a moment later) and over (62)."""
+    out = []
+    for k, ago in enumerate((59.0, 60.3, 62.0)):
+        path = t / f"edge{k}.jsonl"
+        out.append(lambda path=path, ago=ago: path.write_text(json.dumps(said(ago)), encoding="utf-8"))
+        out.append(post(path, f"edge{k}"))
+    return out
+
+
 PREDICT = "kits/shrink/trim/trim.predict/trim_predict.py"
 DOTS = "".join(f"tests/test_{k}.py ....\n" for k in range(20))
 
@@ -161,6 +171,18 @@ def predict_events(t: Path) -> list:
     return out
 
 
+def edge_predict(t: Path) -> list:
+    """Output size (stdout + newline + stderr, in bytes) at 299, 300 and 301; and a 199, 200 and 201 character piece."""
+    out = []
+    for size in (299, 300, 301):
+        out.append(bash_out("pytest -q # expect: 42 passed", "." * (size - 1 - len("42 passed")) + "42 passed"))
+        out.append(bash_out("pytest -q # expect: 42 passed", "." * (size - 2 - len("42 passed")) + "42 passed", stderr="e"))
+    for width in (199, 200, 201):
+        piece = "x" * width
+        out.append(bash_out(f"make # expect: {piece}", piece + "\n" + "." * 300))
+    return out
+
+
 SWEEP = "checks/sweep/sweep.pycache/sweep_pycache.py"
 TREE = ["a/__pycache__/x.cpython-312.pyc", "a/b/__pycache__/y.pyc", "venv/lib/__pycache__/z.pyc",
         "keep/__pycache__/notes.txt", "keep/__pycache__/x.pyc", ".git/__pycache__/q.pyc", "env2/pyvenv.cfg",
@@ -202,6 +224,8 @@ CASES = {
     "watch_silence (0.5)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "0.5"}),
     "watch_silence (word)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": "soon"}),
     "watch_silence (empty)": (SILENCE, [], plain, env_steps, {"GHM_SILENCE_MINUTES": ""}),
+    "watch_silence (edge)": (SILENCE, [], plain, edge_steps, {"GHM_SILENCE_MINUTES": "1"}),
     "trim_predict": (PREDICT, [], plain, predict_events, {}),
+    "trim_predict (edge)": (PREDICT, [], plain, edge_predict, {}),
     "sweep_pycache": (SWEEP, [], plain, sweep_events, {}),
 }
