@@ -20,6 +20,8 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
+    one_line(text)                   True when a value written one record a line reads back whole: str.splitlines()
+                                     cuts at \u2028, \x85, \x0b... as well as \n, and a cut value is another record
     ask(text, system)                one call to a small model (haiku) with nothing loaded but `system`: no tools,
                                      project, settings or session kept. None when it cannot be made, so the
                                      caller fails open. GHM_ASK_STUB=<answer> stands in for the model (selftests)
@@ -926,6 +928,15 @@ def lines(name: str, ask: dict) -> int:
     return 0
 
 
+BREAKS = ("\n", "\r", "\r\n", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e")  # every cut splitlines() makes
+
+
+def one_line(text: str) -> bool:
+    """A value a line-based file can hold: splitlines() gives it back whole ("" too). Judge it as given, before
+    Path.resolve(), which an ASCII locale cannot encode for \u2028. Refuse or escape what fails (chainGHM set_trigger)."""
+    return text == "" or text.splitlines() == [text]
+
+
 def sandbox() -> Path:
     top = Path(tempfile.mkdtemp(prefix="hookkit-"))
     for args in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t"),
@@ -950,6 +961,8 @@ def selftest() -> int:
     bad += ["root did not find the checkout"] * (root({"cwd": str(top)}).resolve() != top.resolve())
     bad += ["home is not the git folder"] * (home(top).name != ".git")
     save(top, "hookkit-test.json", {"a": 1})
+    bad += [f"one_line passed {cut!r}" for cut in BREAKS if one_line(f"a{cut}b") or one_line(f"a{cut}")]
+    bad += ["one_line refused a value with no break"] * (not (one_line("") and one_line("a\tb c") and one_line("é/ü")))
     bad += ["state did not round-trip"] * (load(top, "hookkit-test.json") != {"a": 1})
     bad += ["save left a temp file behind"] * bool(list(home(top).glob("hookkit-test.json.*.tmp")))
     bad += ["missing state is not {}"] * (load(top, "none.json") != {})
