@@ -224,7 +224,7 @@ def lin_main(argv: list) -> int:
         moved = sum(bool(v["moved_to"]) for v in tree.values())
         retired = sum(bool(v["retired"]) for v in tree.values())
         print(f"{len(tree)} pieces ever: {live} alive, {moved} moved on, {retired} retired to an archive, "
-              f"{sum(not v["alive"] and not v["moved_to"] for v in tree.values())} extinct")
+              f"{sum(not v['alive'] and not v['moved_to'] for v in tree.values())} extinct")
         model, since, got = lin_retest(tree, rows, num("--top", 15))
         print(f"newest model in the rows: {model} (first row {since}). Extinct before it, worth re-testing:")
         print("\n".join(f"  {s:5.1f}  {k}  ({b} .. {d})" for s, k, b, d in got) or "  none")

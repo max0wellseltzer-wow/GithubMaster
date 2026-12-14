@@ -114,7 +114,7 @@ def mdl_plan(day: str, title: str, why: str, series: list, extra: list = (), slu
     """A tournament file as the ones in tournaments/open/ are written."""
     head = [f"# {day} {title}", f"why: {why}",
             "score: questions right (usage.txt checks), then cost. No verdict until 5 counted runs an arm (rule 2).",
-            f"resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/{day}_{slug or title.split()[0].strip(":")}.txt",
+            f"resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/{day}_{slug or title.split()[0].strip(':')}.txt",
             "status only: add --status. Runs resume from exams.txt; a worker restart costs only the run in flight."]
     tail = ["verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/."]
     return "\n".join(head + list(extra) + [f"series: {s}" for s in series] + tail) + "\n"
