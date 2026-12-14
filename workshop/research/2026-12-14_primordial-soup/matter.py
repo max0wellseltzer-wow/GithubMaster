@@ -444,7 +444,7 @@ def stability(orgs: list[dict]) -> dict[str, float]:
 # ---- the pot -----------------------------------------------------------------------------------------------------
 class Pot:
     def __init__(self, orgs: list[dict], rng: random.Random):
-        self.food, self.rng = orgs, rng
+        self.food, self.rng = list(orgs), rng  # a copy: cut-offs feed the pot, not the pantry count
         self.food_sh = [(o, shingles(o["text"])) for o in orgs]
         self.index: dict[str, list[int]] = {}
         for k, (_, sh) in enumerate(self.food_sh):
@@ -534,7 +534,7 @@ class Pot:
     def boil(self, gens: int, brood: int, keep: int, ops: list[str], quiet: bool = False, matches: int = 0):
         log, survivors, deaths = [], [], Counter()
         for g in range(gens):
-            kids = []
+            kids, before = [], Counter(deaths)
             pmut = 0.5 + 0.4 * math.sin(2 * math.pi * g / 6) if self.hybrid else None
             muts, crosses = [o for o in ops if o in MUTATORS], [o for o in ops if o not in MUTATORS]
             def draw():
@@ -592,11 +592,16 @@ class Pot:
                         "best": best["fitness"] if best else 0,
                         "deepest": max((c["gen"] for c in survivors), default=0),
                         "ops": dict(Counter(c["op"] for c in survivors)),
+                        # Shannon bits of the operator census: log2(22) = 4.46 is every operator equal; a crash
+                        # toward 0 is one operator taking the pot (the inbreeding exploit, seen as a number)
+                        "entropy": round(-sum(n / len(survivors) * math.log2(n / len(survivors)) for n in
+                                              Counter(c["op"] for c in survivors).values()), 3) if survivors else 0,
+                        "killed": dict(deaths - before),  # the kill-count table: who died of what, this generation
                         **({"p_mutate": round(pmut, 2), "antibodies": len(self.antibodies), "cut_fed": cuts}
                            if self.hybrid else {})})
             if not quiet:
                 print(f"  gen {g + 1:2d}  born {len(kids):4d}  alive {len(survivors):4d}  best {log[-1]['best']:.3f}  "
-                      f"deepest lineage {log[-1]['deepest']}  " + (f"p_mut {pmut:.2f} antibodies "
+                      f"deepest lineage {log[-1]['deepest']}  entropy {log[-1]['entropy']:.2f}  " + (f"p_mut {pmut:.2f} antibodies "
                       f"{len(self.antibodies)} cut-fed {cuts}  " if self.hybrid else "") +
                       f"{best['op'] + ' ' + best['title'] if best else ''}",
                       flush=True)
@@ -687,6 +692,10 @@ def selftest() -> int:
     surv, log, deaths = pot.boil(2, 60, 20, list(OPS), quiet=True)
     if not surv:
         bad.append(f"nothing survived: {dict(deaths)}")
+    if not all(0 <= r["entropy"] <= math.log2(len(OPS)) + 1e-9 and "killed" in r for r in log):
+        bad.append("log lacks the census entropy or the per-generation kill count")
+    if sum(sum(r["killed"].values()) for r in log) != sum(deaths.values()):
+        bad.append("per-generation kill counts do not add up to the deaths")
     for p in bad:
         print("  -", p)
     print("MATTER OK" if not bad else "MATTER FAILED")
