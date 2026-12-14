@@ -365,7 +365,8 @@ def selftest() -> int:
                 bad += [f"{what}: warm {warm!r}, python {cold!r}"] * (warm != cold)
             warm, cold = both("stdin", stdin_null=True)
             bad += [f"stdin: warm {warm!r}, python {cold!r}"] * (warm != cold)
-            bad += ["the server did not start"] * (runner.server is None)
+            warmable = bool(usable([sys.executable, "-B", script], env, None))    # False on Windows: plain runs, by design
+            bad += ["the server did not start"] * (warmable and runner.server is None)
             warm = runner.run([sys.executable, "-B", script, "stdin"], cwd=folder, capture=True, input="a\nb\u00e9")
             cold = subprocess.run([sys.executable, "-B", script, "stdin"], cwd=folder, env=env, capture_output=True,
                                   input="a\nb\u00e9", encoding="utf-8", errors="replace")
