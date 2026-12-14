@@ -8,8 +8,8 @@ applied to the child processes the session left running).
 
 The session pid is this hook's parent (os.getppid()). Children are read from /proc: a child alive at both samples is
 listed with its command and its CPU ticks used between them. Nothing is written when none is alive; the file is then
-removed. Output goes to scratch/dusk/leaks.txt in the git folder, never tracked. Linux only: without /proc it writes
-nothing. Stdlib only.
+removed. Output goes to scratch/dusk/leaks.txt in the git folder, never tracked. Without /proc it reads ps (macOS); with neither
+it writes nothing. Stdlib only.
 Cost every session: 0 at start; one hook run of 2 s at the end, only when the session has children.
 Measured: not measured. Dies if two weeks pass with no leak found on real sessions.
 """
@@ -17,6 +17,8 @@ Measured: not measured. Dies if two weeks pass with no leak found on real sessio
 from __future__ import annotations
 
 import os
+import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -32,8 +34,37 @@ def leaks_where(top: Path) -> Path:
     return kit.home(top) / "scratch" / "dusk" / "leaks.txt"
 
 
+def ticks_of(cpu: str) -> int:
+    """ps cputime ([[dd-]hh:]mm:ss[.cc]) as hundredths of a second."""
+    days, _, clock = cpu.rpartition("-")
+    secs = 0.0
+    for part in clock.split(":"):
+        secs = secs * 60 + float(part)
+    return int((secs + 86400 * int(days or 0)) * 100)
+
+
+def children_via_ps(pid: int) -> dict:
+    """The same listing from ps, for systems with no /proc (macOS); {} where ps is missing too (Windows)."""
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,cputime=,command="], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    found = {}
+    for row in out.splitlines():
+        got = re.match(r"\s*(\d+)\s+(\d+)\s+(\S+)\s*(.*)$", row)
+        if got and int(got.group(2)) == pid:
+            try:
+                found[int(got.group(1))] = (got.group(4).strip() or f"[{got.group(1)}]", ticks_of(got.group(3)))
+            except ValueError:
+                continue
+    return found
+
+
 def children_of(pid: int) -> dict:
-    """pid -> (command, CPU ticks) for each direct child of pid, read from /proc."""
+    """pid -> (command, CPU ticks) for each direct child of pid, read from /proc (or from ps with no /proc)."""
+    if not Path("/proc").is_dir():
+        return children_via_ps(pid)
     found = {}
     for entry in Path("/proc").glob("[0-9]*"):
         try:
@@ -75,7 +106,9 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
-    import subprocess
+    if not Path("/proc").is_dir() and not children_via_ps(os.getppid()):
+        print("DUSK LEAKS: SKIPPED, no /proc and no ps on this system")
+        return 0
     top = kit.sandbox()
     bad = []
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
@@ -84,7 +117,8 @@ def selftest() -> int:
         bad += ["a live child was not listed"] * (child.pid not in [r[0] for r in rows])
         store(top, rows)
         bad += ["the listing file was not written"] * (not leaks_where(top).is_file())
-        bad += ["the listing has no command"] * ("time.sleep" not in leaks_where(top).read_text(encoding="utf-8"))
+        bad += ["the listing has no command"] * (not leaks_where(top).is_file()
+                                                 or "time.sleep" not in leaks_where(top).read_text(encoding="utf-8"))
     finally:
         child.kill()
         child.wait()

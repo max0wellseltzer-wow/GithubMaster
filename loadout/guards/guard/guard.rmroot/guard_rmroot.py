@@ -47,6 +47,8 @@ def doomed_paths(command: str) -> list[str]:
 
 def outside(path: str, top: Path) -> str:
     """Where a delete target lands when that is refused, or "" when it stays inside the checkout."""
+    home = str(Path.home())                       # Windows expandvars knows %HOME%, not $HOME
+    path = path.replace("${HOME}", home).replace("$HOME", home)
     landed = (top / os.path.expandvars(os.path.expanduser(path))).resolve()
     if landed == Path(landed.anchor):
         return "the filesystem root"

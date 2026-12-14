@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -53,6 +54,9 @@ def selftest() -> int:
     top = kit.sandbox()
     (top / ".claude").mkdir()
     moving, steady, writer = "date +%s%N", "echo steady text", f"echo x > {top}/side.txt"
+    if os.name == "nt":                                    # no date +%s%N in cmd: a python one-liner, allowed by name
+        moving = f'"{sys.executable}" -c "import time;print(time.time_ns())"'
+        (top / ".claude" / "cache-clock.allow").write_text(sys.executable + "\n", encoding="utf-8")
     (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
         {"hooks": [{"type": "command", "command": c} for c in (moving, steady, writer)]}]}}))
     unstable, stable, skipped = rerun(top)

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import statistics
 import subprocess
 import sys
@@ -74,8 +73,8 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     (repo / ".claude").mkdir()
-    py = shlex.quote(sys.executable)
-    settings = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f"{py} -c 'print(\"hi\")'"}]}]}}
+    command = f'"{sys.executable}" -c "print(\'hi\')"'            # double quotes: the same in sh and in cmd
+    settings = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]}}
     (repo / ".claude" / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
     before = sorted((p.name, p.stat().st_mtime_ns) for p in repo.rglob("*"))
     lines = report(repo)

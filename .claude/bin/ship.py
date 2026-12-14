@@ -88,7 +88,7 @@ def settings(top: Path) -> dict:
 
 def slug(top: Path) -> tuple[str, str]:
     url = git(top, "remote", "get-url", "origin").stdout.strip()
-    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url)
+    found = re.search(r"[:/\\]([^/:\\]+)[/\\]([^/\\]+?)(?:\.git)?[/\\]?$", url)
     if not found:
         raise Stop(f"origin's URL names no GitHub owner/repo: {url!r}")
     return found.group(1), found.group(2)

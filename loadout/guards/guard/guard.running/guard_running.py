@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,8 +28,25 @@ SPLIT = re.compile(r"\|\||&&|[;|\n]")
 SCHEDULERS = {"cron", "crond", "atd"}
 
 
+def ps_table() -> dict[int, tuple[int, str, str]]:
+    """The same table from ps, for systems with no /proc (macOS); {} where ps is missing too (Windows)."""
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    table = {}
+    for row in out.splitlines():
+        got = re.match(r"\s*(\d+)\s+(\d+)\s+(\S+)\s*(.*)$", row)
+        if got:
+            table[int(got.group(1))] = (int(got.group(2)), got.group(3), got.group(4))
+    return table
+
+
 def proc_table() -> dict[int, tuple[int, str, str]]:
-    """pid -> (parent pid, command name, command line) for every process /proc can show."""
+    """pid -> (parent pid, command name, command line) for every process /proc (or else ps) can show."""
+    if not Path("/proc").is_dir():
+        return ps_table()
     table = {}
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
@@ -107,7 +125,9 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
-    import subprocess
+    if not proc_table():
+        print("guard.running: SKIPPED, no /proc and no ps on this system")
+        return 0
     bad = []
     child = subprocess.Popen(["sleep", "30"])
     done = subprocess.Popen(["true"])

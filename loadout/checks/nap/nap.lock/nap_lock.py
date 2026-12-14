@@ -5,7 +5,7 @@
     python nap_lock.py --selftest
 
 Card 275, bred from sleep.runner x breaker.trip (symbiogenesis: the runner starts jobs, the child refuses a second one
-while the first lives). The lock is <git folder>/nap/NAME.pid. A pid counts as alive when /proc/<pid> exists; a lock
+while the first lives). The lock is <git folder>/nap/NAME.pid. A pid counts as alive when /proc/<pid> exists (os.kill(pid, 0) where there is no /proc, the Windows API on Windows); a lock
 whose pid is dead is cleared and taken again, so a crash never leaves a job locked out. Hooks call acquire before any
 detached job; a detached job passes its own pid. Silent when it takes the lock; prints one line when it refuses.
 Stdlib only; no model, no network. Cost every session: 0 bytes at start (it runs only when a hook calls it).
@@ -29,7 +29,29 @@ def lock_file(top: Path, name: str) -> Path:
 
 
 def alive(pid: int) -> bool:
-    return os.path.isdir(f"/proc/{pid}")
+    """True when pid is a running process: /proc where it exists, the Windows API on Windows, else signal 0."""
+    if pid <= 0:
+        return False
+    if os.path.isdir("/proc"):
+        return os.path.isdir(f"/proc/{pid}")
+    if os.name == "nt":
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        got = kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+        return bool(got) and code.value == 259                  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True                                             # alive, owned by another user
+    except (OSError, OverflowError):
+        return False
+    return True
 
 
 def take(top: Path, name: str, pid: int) -> tuple:
