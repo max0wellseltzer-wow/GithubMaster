@@ -80,3 +80,26 @@ e.g. "semgrep|static analysis|SAST", "changelog|release notes", "README", "GitHu
 1. Which skills to make cue-only (needs the skill_cue extension above) or remove.
 2. Whether to shorten the four long descriptions in the brain repo's `skill-library`.
 3. Whether the acupuncturist should count only listed skills, and count folded descriptions in full.
+
+## Done on 2026-12-14 (Max's answers)
+
+1. **Cue-only, yes.** `.claude/hooks/skill_cue.py` has a `HIDDEN` table: each skill gets match words and a short
+   summary that points to its SKILL.md. The cue costs 0 bytes at start and adds one line when a prompt fits. The 4
+   long ones (brittle-test-audit, staged-secret-scan, hook-preflight, token-usage-guide) and the 7 cue-only ones
+   are in it. Each has a prompt case in the selftest, and `--audit` counts its cues.
+2. **No shortening in the brain repo.** The short summaries live in `skill_cue.py`; the brain copies stay byte for
+   byte.
+3. **Byte counts fixed.**
+   - `acupuncturistGHM.listed_skills` is now the one counter. It leaves hidden skills out (skillOverrides in
+     settings.json or settings.local.json, or `disable-model-invocation`) and counts multi-line descriptions whole.
+   - `benchGHM.model_skills` and `start_bytes` read it.
+   - `benchGHM.run_hooks` no longer counts a SessionStart group whose matcher names another source (compact_keep's
+     `compact` group) at a startup.
+4. **Start data cleaned.**
+   - `rtk_guard --start` is silent while RTK is on, and still loud when it is off. It used to print "RTK is on: N
+     tokens saved" to every session.
+   - `shutdown_stub` no longer shows a "Ready to resume" card for a session that left nothing: 0 commits,
+     nothing uncommitted, no goal, no words on what is open.
+
+Hiding the 11 skills (`skillOverrides` "user-invocable-only" in `.claude/settings.json`) takes off 5,374 B more:
+skills drop from 15,508 B to about 10,134 B by the new count.
