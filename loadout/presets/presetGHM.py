@@ -363,6 +363,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             shutil.copyfile(item, target)
             carried.append(rel_name)
         said += remove_left_hooks(name, repo, stage, root, without)   # carrying only adds: what a later piece took out goes
+        # and what an earlier preset carried that this one does not run (obsidian_inbox.py after frugal, 2026-12-13)
+        from doctorGHM import unserved
+        local.parent.mkdir(exist_ok=True)
+        local.write_text(json.dumps(mine, indent=2) + "\n", encoding="utf-8")   # written below too: unserved reads it
+        said += [f"removed    .claude/hooks/{gone}: an earlier preset carried it, and nothing here runs it" for gone in unserved(repo)]
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
                        if p.name not in (".claude", ".git")})
         text = json.dumps(mine, indent=2) + "\n"
