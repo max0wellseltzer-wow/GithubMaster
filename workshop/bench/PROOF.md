@@ -27,6 +27,26 @@ Open: every tournament plan written today (variants, blind twins, simulated Max,
 newcomer, canary, bisect) waits for the plan window; the clinic's new hearing, digestion, friction and compaction
 readers have one transcript on this machine to read.
 
+## Round 2026-12-13: warm pytest runs (session_012R3Cnc9QcKs8PEVD2yJcnL, on top of PR #332's warmrun)
+
+### Proven (re-run each with the command named)
+- `python -B -m pytest ARGS` forked from warmrun's pytest server gives what a fresh run gives: exit code, stdout and
+  stderr (times and addresses masked), and the modules loaded when the conftest runs, on passing, failing, erroring
+  (fixture), uncollectable, empty (-k) and bad-option runs, with a conftest found from a subfolder, after the code
+  under test is edited, with a test's leftover state, and with PYTHONDONTWRITEBYTECODE (no __pycache__ in either):
+  `python -B loadout/warmrun.py --selftest` (13 pairs; warm 1.9 s against plain 3.3 s). Its module check was seen
+  red with an extra module imported in the server. A cwd holding a file named like a server module (pluggy.py) goes plain.
+- Selftest times, this machine (warm, then `GHM_WARMRUN=0`): deep.check 3.7 s against 5.4-5.8 s (6.9 s before any
+  change). lift.changed `install.py --selftest` 3.8 s before, 2.1 s after: its selftest runs the installed copy, which
+  has no warmrun; the gain is the `import pytest` probe, now asked only when a pytest run exits 1 with nothing on
+  stdout. Run from loadout/ with two tests or more it runs warm; old and new gave the same report with pytest broken
+  and with three tests, one failing (compared by hand).
+
+### Open
+- Installed copies (.claude/hooks/) run pytest plainly: no installer places warmrun.py beside them.
+- A forked child keeps the server's hash seed, so set-order flakiness shows only between a warm run and a plain one;
+  twice.diff's second run stays plain for that reason.
+
 ## Round 2026-12-13 (session_012R3CncuErjcuyqaTJUhDYJ): after PR 307's handoff; condense step 1, graphify gaps closed
 
 1. Bench of helix, helix-recipes vs soup-champion: NOT RUN. The plan guard stopped it again (seven_day 75%, at or
