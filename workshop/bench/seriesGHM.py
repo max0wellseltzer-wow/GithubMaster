@@ -11,7 +11,7 @@ has --runs. Relaunching it after a restart is all a session has to do.
     python workshop/bench/seriesGHM.py --grade --sheet <exam.toml> --arm A --arm B [--runs 5] [--since ...]
         [--min-compactions 1 --ceiling A]      the grade by code: per arm, runs counted, score, compactions a run,
                                                and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm)
-    python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R]
+    python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R] [-- flags]
                                                every `series:` line of a tournament file in turn, its status block
                                                rewritten after each run; --status only rewrites the block
 
@@ -269,7 +269,13 @@ def selftest() -> bool:
         gated = (dead_refusal("dir/d.toml", False, dead_usage).startswith("REFUSED")
                  and dead_refusal("dir/d.toml", True, dead_usage) == ""
                  and dead_refusal("dir/live.toml", False, dead_usage) == "")
-        return gated and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
+        # a tournament hands the flags after `--` (e.g. --plan-stop 0.85) to every bench run; a run that writes nothing stops it
+        tour, sat = Path(tmp) / "tour.txt", []
+        tour.write_text("series: --sheet dir/zz-selftest-only.toml --arm a --runs 1\n", encoding="utf-8")
+        fake = lambda cmd: (sat.append(cmd), subprocess.CompletedProcess(cmd, 0))[1]
+        passed = tournament(tour, repo="r", extra=("--plan-stop", "0.85"), sit=fake) == 1 \
+            and len(sat) == 1 and sat[0][-4:] == ["--arm", "a", "--plan-stop", "0.85"]
+        return gated and passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
             and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
@@ -352,8 +358,10 @@ def with_status(text: str, block: str) -> str:
     return text.rstrip("\n") + "\n\n" + block + "\n"
 
 
-def tournament(path: Path, run=True, repo: str = ".") -> int:
-    """Rewrite the status; with `run`, sit every series in turn, rewriting the status after each run."""
+def tournament(path: Path, run=True, repo: str = ".", extra=(), sit=None) -> int:
+    """Rewrite the status; with `run`, sit every series in turn, rewriting the status after each run. `extra` goes to
+    every `benchGHM --exam` as is (the flags after `--`, e.g. `--plan-stop 0.85`); `sit` stands in for subprocess.run."""
+    sit = sit or subprocess.run
     def write():
         text = path.read_text(encoding="utf-8")
         block, done = status(text)
@@ -368,8 +376,8 @@ def tournament(path: Path, run=True, repo: str = ".") -> int:
             print(refused, file=sys.stderr)
             return 2
         def run_one(arm, a=a):
-            code = subprocess.run([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
-                                   "--model", a.model, "--arm", arm]).returncode
+            code = sit([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
+                        "--model", a.model, "--arm", arm, *extra]).returncode
             write()
             return code
         if series(a.sheet, a.arm, a.runs, a.since, run_one, say=lambda s: print(s, flush=True)):
@@ -384,16 +392,17 @@ def main() -> int:
         ok = selftest()
         print("SERIES OK" if ok else "SERIES FAILED")
         return 0 if ok else 1
-    if "--tournament" in sys.argv:
-        after = lambda flag: sys.argv[sys.argv.index(flag) + 1] if sys.argv.index(flag) + 1 < len(sys.argv) else None
-        file, repo = after("--tournament"), after("--repo") if "--repo" in sys.argv else "."
-        if not file or not repo or file.startswith("--") or repo.startswith("--"):
-            print("usage: seriesGHM.py --tournament <file> [--status] [--repo <checkout>]", file=sys.stderr)
-            return 2
-        return tournament(Path(file), run="--status" not in sys.argv, repo=repo)
     argv, extra = (sys.argv[1:], [])
     if "--" in argv:
         argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
+    if "--tournament" in argv:
+        after = lambda flag: argv[argv.index(flag) + 1] if argv.index(flag) + 1 < len(argv) else None
+        file, repo = after("--tournament"), after("--repo") if "--repo" in argv else "."
+        if not file or not repo or file.startswith("--") or repo.startswith("--"):
+            print("usage: seriesGHM.py --tournament <file> [--status] [--repo <checkout>] [-- <benchGHM --exam flags>]",
+                  file=sys.stderr)
+            return 2
+        return tournament(Path(file), run="--status" not in argv, repo=repo, extra=extra)
     a = parser().parse_args(argv)
     # the records of the checkout examined, not of the folder this file sits in: run from a worktree, --wait read the
     # worktree's own exams.txt and never saw the main checkout's runs finish (2026-12-04)
