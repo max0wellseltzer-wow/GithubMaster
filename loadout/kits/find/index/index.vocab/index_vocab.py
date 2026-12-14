@@ -28,7 +28,8 @@ MAX_FILES, MAX_BYTES = 2000, 200_000
 
 
 def notes(top: Path) -> list:
-    found = [p for p in sorted(top.rglob("*.md")) if not SKIP & set(p.relative_to(top).parts)]
+    # sorted by text: Windows paths compare without case, so README.md would sort after a/ there and not here
+    found = [p for p in sorted(top.rglob("*.md"), key=lambda p: p.as_posix()) if not SKIP & set(p.relative_to(top).parts)]
     found = [p for p in found if p.stat().st_size <= MAX_BYTES]
     if len(found) <= MAX_FILES:
         return found
