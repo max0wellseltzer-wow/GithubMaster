@@ -299,7 +299,9 @@ esac
         .unwrap();
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
         let settings = AppSettings {
-            ghm_override: format!("  {} --pre  ", stub.display()),
+            // Run through /bin/sh, never exec'd itself: a test thread that forks while another still holds its
+            // freshly written stub open makes exec fail with ETXTBSY ("Text file busy", seen on CI 2026-12-13).
+            ghm_override: format!("  /bin/sh {} --pre  ", stub.display()),
             ..AppSettings::default()
         };
         save_app_settings(&dir, &settings).unwrap();
@@ -311,8 +313,8 @@ esac
     fn the_override_is_split_into_program_and_prefix() {
         let (dir, stub) = stub_config("cli-plan");
         let plan = resolve_ghm_plan(&dir).unwrap();
-        assert_eq!(plan.program, stub.display().to_string());
-        assert_eq!(plan.prefix, ["--pre"]);
+        assert_eq!(plan.program, "/bin/sh");
+        assert_eq!(plan.prefix, [stub.display().to_string(), "--pre".to_string()]);
         assert_eq!(plan.source, "override saved in Settings");
     }
 

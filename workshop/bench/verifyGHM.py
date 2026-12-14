@@ -14,6 +14,7 @@ Each proof that failed gets the tail of its output and a `next:` line, what to d
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +36,9 @@ NEXT = {    # what to do when a proof fails
 
 
 def run(command: list[str]) -> tuple[int, list[str]]:
-    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    # the gate's checks side by side: GithubMaster's own share nothing (the bench's selftests each use their own temp folders)
+    env = {**os.environ, "GHM_GATE_JOBS": os.environ.get("GHM_GATE_JOBS") or "8"}
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
 
 

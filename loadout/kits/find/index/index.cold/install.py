@@ -46,7 +46,7 @@ def selftest() -> int:
             (repo / "vendor").mkdir(exist_ok=True)
             (repo / "vendor" / f"lib{n}.py").write_text("x = 1\n", encoding="utf-8")
         git("add", "vendor"), git("commit", "-qm", "old", when="2020-01-01T00:00:00")
-        snap = lambda: {str(p.relative_to(repo)): p.read_bytes() for p in repo.rglob("*") if p.is_file() and ".git" not in p.relative_to(repo).parts}  # noqa: E731
+        snap = lambda: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*") if p.is_file() and ".git" not in p.relative_to(repo).parts}  # noqa: E731
         before = snap()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

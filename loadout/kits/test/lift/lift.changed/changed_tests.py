@@ -14,9 +14,11 @@ package's __init__.py counts as the package's name). Only Python is read. The re
 the current folder (outside git: the current folder). Paths come from git with -z, so non-ASCII names match. Each
 test runs alone from the repo root: `python -m pytest -q <file>` when
 pytest is there and collects a test in it, else `python <file>`. Exit 1 names each test that failed, with its last lines.
+Run from GithubMaster's loadout/ with two tests or more, the pytest runs fork from loadout/warmrun.py's pytest server.
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -55,6 +57,7 @@ def changed() -> list[str]:
     return sorted(found)
 
 
+@functools.cache                                          # asked twice a run (to choose, to count): one git call
 def tests() -> list[Path]:
     listed = git("ls-files", "-z", "-co", "--exclude-standard")
     paths = [Path(p) for p in listed] if listed is not None else [
@@ -79,12 +82,43 @@ def chosen(files: list[str]) -> list[Path]:
     return picked
 
 
-def run(test: Path, pytest: bool) -> tuple[bool, str]:
+def warm_runner():
+    """GithubMaster's warmrun pytest server (loadout/warmrun.py, by its path) when this file runs from GithubMaster's
+    loadout/; None in an installed copy (.claude/hooks/), which runs pytest plainly."""
+    found = [p / "warmrun.py" for p in Path(__file__).resolve().parents if p.name == "loadout" and (p / "warmrun.py").is_file()]
+    if not found:
+        return None
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("warmrun", found[0])
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.shared("pytest")
+    except Exception:
+        return None
+
+
+PYTEST: dict = {}       # {"there": bool}, once known: asked only when a pytest run says nothing and exits 1
+
+
+def pytest_imports() -> bool:
+    if "there" not in PYTEST:
+        PYTEST["there"] = subprocess.run([sys.executable, "-c", "import pytest"], capture_output=True).returncode == 0
+    return PYTEST["there"]
+
+
+def run(test: Path, runner=None) -> tuple[bool, str]:
+    """`python -m pytest -q <test>` (warm through RUNNER when given), else `python <test>`: when it collects no test
+    (exit 5), or pytest cannot be imported. That used to be asked first, every time (`python -c "import pytest"`,
+    ~0.13 s); now only when a pytest run exits 1 with nothing on stdout, which pytest itself never does."""
     done = None
-    if pytest:
-        done = subprocess.run([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)],
-                              cwd=ROOT, capture_output=True, text=True, errors="replace")
-        done = None if done.returncode == 5 else done        # 5: no test collected, so it is a script
+    if PYTEST.get("there", True):
+        command = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(test)]
+        done = runner.run(command, cwd=str(ROOT), capture=True) if runner else \
+            subprocess.run(command, cwd=ROOT, capture_output=True, text=True, errors="replace")
+        if done.returncode == 1 and not done.stdout.strip() and not pytest_imports():
+            done = None
+        done = None if done and done.returncode == 5 else done        # 5: no test collected, so it is a script
     done = done or subprocess.run([sys.executable, "-B", str(test)], cwd=ROOT, capture_output=True, text=True, errors="replace")
     return done.returncode == 0, "\n".join((done.stdout + done.stderr).strip().splitlines()[-TAIL:])
 
@@ -110,10 +144,10 @@ if __name__ == "__main__":
           + (" ".join(p.as_posix() for p in picked) or "none"))
     if a.dry or not picked:
         sys.exit(0)
-    has_pytest = subprocess.run([sys.executable, "-c", "import pytest"], capture_output=True).returncode == 0
     start, failed = time.time(), []
+    runner = warm_runner() if len(picked) > 1 else None     # one test: a server would cost what it saves
     for test in picked:
-        ok, tail = run(test, has_pytest)
+        ok, tail = run(test, runner)
         failed += [] if ok else [f"FAILED {test.as_posix()}\n{tail}"]
     print("\n".join(failed) or f"all {len(picked)} passed", f"({time.time() - start:.1f} s)")
     sys.exit(1 if failed else 0)

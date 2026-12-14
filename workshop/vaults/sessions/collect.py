@@ -6,7 +6,8 @@ Run from the GithubMaster folder:  python -B workshop/vaults/sessions/collect.py
 """
 import re
 import sys
-from pathlib import Path
+import tempfile
+from pathlib import Path, PurePath
 
 HERE = Path(__file__).resolve().parent
 CARDS = HERE / "cards"
@@ -97,9 +98,11 @@ def at_risk(cards):
     return "\n".join(head + [r for _, r in rows]) + "\n"
 
 
-def load():
+def load(folder=CARDS):
     out = []
-    for f in sorted((f for f in CARDS.glob("*.md") if f.name != "README.md"), reverse=True):   # README.md: the home's rule
+    # by name as text: Windows compares paths without case, so a sort of the paths put 2026-12-04_Zc6rYxBr.md before
+    # 2026-12-04_yoBsCps3.md there and after it on Linux, and every Windows run rewrote INDEX.md and UNDONE.md
+    for f in sorted((f for f in folder.glob("*.md") if f.name != "README.md"), key=lambda f: f.name, reverse=True):   # README.md: the home's rule
         c = parse(f.read_text(encoding="utf-8", errors="replace"))
         c["file"] = f.name
         out.append(c)
@@ -159,6 +162,17 @@ def selftest():
     assert parse("## Left undone\n- [max] a\n  b\n")["sections"]["left undone"] == ["[max] a b"]
     assert cell("a|b") == "a/b"
     assert at_risk([]) is None or at_risk([]).startswith("# Sessions")
+    with tempfile.TemporaryDirectory() as tmp:     # cards in name order on every system, Windows' case-blind path order too
+        for name in ("2026-12-04_yoBsCps3.md", "2026-12-04_Zc6rYxBr.md", "2026-12-04_WDowgfhs.md"):
+            (Path(tmp) / name).write_text("# t\n", encoding="utf-8")
+        was = PurePath.__lt__, PurePath.__gt__
+        PurePath.__lt__ = lambda a, b: [p.lower() for p in a.parts] < [p.lower() for p in b.parts]
+        PurePath.__gt__ = lambda a, b: [p.lower() for p in a.parts] > [p.lower() for p in b.parts]
+        try:
+            got = [c["file"] for c in load(Path(tmp))]
+        finally:
+            PurePath.__lt__, PurePath.__gt__ = was
+        assert got == ["2026-12-04_yoBsCps3.md", "2026-12-04_Zc6rYxBr.md", "2026-12-04_WDowgfhs.md"], got
     print("collect selftest ok")
 
 

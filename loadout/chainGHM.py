@@ -78,7 +78,7 @@ BROKE = ("Traceback (most recent call last)", "REFUSED:", "STOPPED:")    # a lin
 CHAIN_WORDS = ("list", "run", "show", "save", "delete", "on", "off")                       # what may follow `ghm chain`
 WORKSHOP = ("bench", "lab", "flow")             # the console's short names for `ghm run bench|lab|flow`
 CLINICIANS = ("acupuncturist", "pharmacist", "optometrist", "physiotherapist", "allergist", "coroner", "somnologist",
-              "pulmonologist")
+              "pulmonologist", "audiologist", "gastroenterologist")
 LOOSE = {"merge": "mergeGHM.py", "score": "scoreGHM.py", "skills": "skillsGHM.py", "mirror": "mirrorGHM.py",
          "bless": "blessGHM.py", "rename": "renameGHM.py", "pushcheck": "pushcheckGHM.py", "cloud": "cloudGHM.py"}
 
@@ -427,7 +427,8 @@ def note_run(data: Path, name: str, folder: Path, said: str) -> None:
     kept = path.read_text(encoding="utf-8").splitlines()[-(RUNS_KEPT - 1):] if path.is_file() else []
     Path(data).mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    where = re.sub(r"[\t\r\n]", " ", Path(folder).as_posix())       # one line, four fields: a break in a path forges neither
+    where = re.sub(r"[\t\n\r\x0b\x0c\x1c-\x1e\x85\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]", " ", Path(folder).as_posix())   # one line, four fields:
+                                                                     # every break splitlines() reads, so none forges a run
     path.write_text("".join(line + "\n" for line in [*kept, f"{stamp}\t{said}\t{name}\t{where}"]), encoding="utf-8")
 
 
@@ -737,6 +738,10 @@ def selftest() -> int:
             note_run(data, "mine", ws, "ok")
         if len((data / "chain-runs.txt").read_text(encoding="utf-8").splitlines()) != RUNS_KEPT or last_runs(data)["mine"][ws.as_posix()]["state"] != "ok":
             problems.append("chain-runs.txt grew past RUNS_KEPT, or lost its newest line")
+        for cut in ("\n", "\r", "\r\n", "\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\t"):
+            note_run(data, "breaks", ws / f"evil{cut}x", "ok")    # every break splitlines() reads: the cut path is another workspace
+        if any(not where.endswith(" x") for where in last_runs(data).get("breaks", {"none": 0})):
+            problems.append(f"a run on a folder with a line break was read back as another workspace's: {last_runs(data).get('breaks')}")
         if not refused(lambda: on_each(data, "update-all", tracked(data), False, fake)) or ["update"] in calls:
             problems.append("a button that names no workspace was run once per workspace")
         if not refused(lambda: on_each(data, "mine", [], False)):

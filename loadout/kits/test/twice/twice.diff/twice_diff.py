@@ -45,9 +45,10 @@ def once(command: str, timeout: float | None = None) -> tuple[int, list]:
     return done.returncode, mask(done.stdout + done.stderr)
 
 
-def compare(command: str, runs: int = 2, timeout: float | None = None) -> tuple[list, list]:
-    """(exit codes, the lines that differ from run 1 as '+ run k: line' / '- run 1: line')."""
-    results = [once(command, timeout) for _ in range(runs)]
+def compare(command: str, runs: int = 2, timeout: float | None = None, first: tuple | None = None) -> tuple[list, list]:
+    """(exit codes, the lines that differ from run 1 as '+ run k: line' / '- run 1: line'). `first`: run 1's
+    (exit code, masked lines), already run by the caller (deep.check's capped run, 2026-12-13); only the rest run here."""
+    results = ([first] if first else []) + [once(command, timeout) for _ in range(runs - bool(first))]
     diff = []
     for number, (_, lines) in enumerate(results[1:], 2):
         for row in difflib.unified_diff(results[0][1], lines, lineterm="", n=0):

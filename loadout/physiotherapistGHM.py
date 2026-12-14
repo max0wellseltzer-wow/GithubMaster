@@ -6,6 +6,8 @@ stiff joint. On demand only: there is no start mode and nothing to install.
                                                                           exit 1 if any
     python <GithubMaster>/loadout/physiotherapistGHM.py --all <repo>          also probe SessionStart, Stop,
                                                                           SessionEnd, PreCompact and async hooks
+    python <GithubMaster>/loadout/physiotherapistGHM.py --show <Event> <repo>   run each hook of one event once, as
+                                                                          Claude Code would, and print what it says
     python <GithubMaster>/loadout/physiotherapistGHM.py --selftest
 
 The acupuncturist asks whether work and usage can flow; the physiotherapist asks how fast the workspace moves. It
@@ -29,6 +31,12 @@ Findings (each line reads `<point>  <what is wrong>  needle: <the smallest fix>`
           by hand with the shown event
   heavy   the PreToolUse+PostToolUse hooks that match "Bash" together carry over HEAVY_MS (what one shell call
           pays): needle names the 2 largest contributors
+
+--show is how to run a hook by hand. Every hook command names $CLAUDE_PROJECT_DIR, which Claude Code sets for each
+hook it runs; a shell without it makes the path /loadout/..., python finds no file, and the hook prints nothing (an
+audit on 2026-12-13 took all 13 start hooks for silent this way). --show sets it, runs in <repo> with a synthetic
+event (SessionStart: source startup), and prints each hook's bytes, exit and output, then the total: what that
+event puts in front of a session.
 
 Every threshold below is the owner's to change: none is measured, each is a round number.
 Cost to a session: 0 bytes. It is run by hand, and a probe takes at most RUNS * PROBE_TIMEOUT seconds per hook.
@@ -141,6 +149,27 @@ def probe(hook: dict, tool: str, repo: Path) -> dict:
             lines = run.stderr.strip().splitlines()
             cramp = f"exit {run.returncode}" + (f": {lines[0][:ERR_SHOWN]}" if lines else "")
     return {"ms": statistics.median(times) if times else 0.0, "cramp": cramp, "stdin": stdin}
+
+
+def show(repo: Path, event: str) -> tuple[str, int]:
+    """Each hook of `event` run once as Claude Code runs it: (what to print, bytes all of them wrote to stdout)."""
+    out, total = [], 0
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+    mine = [h for h in hooks_of(repo) if h["event"] == event and (event != "SessionStart" or matches(h["matcher"], "startup"))]
+    for hook in mine:
+        command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+        try:
+            run = subprocess.run(command, shell=True, cwd=repo, env=env, input=event_json(event, "Bash", repo),
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT * 4)
+            said, code = run.stdout, str(run.returncode)
+            said += "".join(f"    stderr: {line}\n" for line in run.stderr.strip().splitlines()[:3] if run.returncode)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            said, code = "", type(error).__name__
+        size = len(run.stdout.encode("utf-8")) if code.isdigit() else 0
+        total += size
+        out.append(f"== {short(hook['command'])}  ({size} B, exit {code}, {hook['source']})")
+        out += [said.rstrip("\n")] if said.strip() else []
+    return "\n".join(out + [f"{event}: {total} B from {len(mine)} hooks"]), total
 
 
 def short(text: str, n: int = CMD_SHOWN) -> str:
@@ -264,9 +293,21 @@ def selftest() -> int:
             HEAVY_MS = old
             rows_all, skipped_all = measure(repo, everything=True)
             cases.append(("--all probes the SessionStart hook", not skipped_all and any(r["event"] == "SessionStart" for r in rows_all)))
+            (hooks / "greet.py").write_text("import os,sys\nsys.stdin.read()\nprint('hello from', os.path.basename(os.environ['CLAUDE_PROJECT_DIR']))\n")
+            wired = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+            wired["hooks"]["SessionEnd"] = [{"hooks": [{"type": "command", "command": run("greet.py")}]}]
+            (repo / ".claude" / "settings.json").write_text(json.dumps(wired), encoding="utf-8")
+            said, size = show(repo, "SessionEnd")
+            cases.append(("--show runs a hook with $CLAUDE_PROJECT_DIR set and prints what it says",
+                          "hello from repo" in said and size == len("hello from repo\n") and "SessionEnd: 16 B from 1 hooks" in said))
             (hooks / "slow.py").write_text("")
             (hooks / "bad.py").write_text("")
+            # Clean means nothing missing or broken: the time lines are lifted for this one case, since empty hooks still
+            # start python, and under load (a gate beside a selftest run, 2026-12-14) that crossed STIFF_MS / HEAVY_MS.
+            global STIFF_MS, SLOW_MS
+            limits, (STIFF_MS, SLOW_MS, HEAVY_MS) = (STIFF_MS, SLOW_MS, HEAVY_MS), (10 ** 9,) * 3
             cases.append(("a clean repo shows no finding", findings(measure(repo)[0]) == []))
+            STIFF_MS, SLOW_MS, HEAVY_MS = limits
             plain = Path(tmp) / "plain"
             plain.mkdir()
             cases.append(("a folder with no settings is examined without error", measure(plain) == ([], [])))
@@ -283,6 +324,13 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    if "--show" in sys.argv:
+        rest = sys.argv[sys.argv.index("--show") + 1:]
+        if len(rest) < 2:
+            print("usage: physiotherapistGHM.py --show <Event> <repo>   e.g. --show SessionStart .")
+            sys.exit(2)
+        print(show(Path(rest[1]).resolve(), rest[0])[0])
+        sys.exit(0)
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     if not args:
         print(__doc__)

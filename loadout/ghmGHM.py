@@ -181,6 +181,10 @@ def set_tracked(paths: list[Path]) -> None:
 
 
 def track(repo: Path) -> None:
+    if str(repo).splitlines() != [str(repo)]:   # one folder a line, read back by splitlines(): \x85, U+2028, \x0b... cut it as
+                                                # \n does, and `ghm update` would bring the cut path, another workspace, up to
+                                                # date. Judged before resolve(), which an ASCII locale cannot encode.
+        raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be tracked: {str(repo)!r}")
     set_tracked(tracked() + [Path(repo).resolve()])
 
 
@@ -202,6 +206,13 @@ def own_tools():
     import readyGHM
     import usageGHM
     return applyGHM, doctorGHM, readyGHM, usageGHM
+
+
+def ready_tool():
+    """readyGHM of home alone: its list of programs, without importing the doctor and the rest (~0.2 s an uninstall)."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import readyGHM
+    return readyGHM
 
 
 def buttons():
@@ -484,7 +495,7 @@ def stand_ins(folder: Path) -> str:
     refuses when its program is missing, but only looks for it; a rehearsal must write what the real install wrote
     even on a PC that has since lost the program. A real program earlier on PATH still wins."""
     folder.mkdir(parents=True, exist_ok=True)
-    for name in own_tools()[2].PROGRAMS:
+    for name in ready_tool().PROGRAMS:
         if name in ("python", "git"):
             continue
         (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
@@ -928,7 +939,7 @@ def main(argv: list | None = None) -> int:
                "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
-            own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
+            ready_tool().fresh_path()                        # in the registry only, until a new terminal
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
@@ -937,7 +948,7 @@ def main(argv: list | None = None) -> int:
         return run_tool("applyGHM.py", *rest, "--plan")
     if word == "ready":
         if "--all" in rest:
-            ready = own_tools()[2]
+            ready = ready_tool()
             gaps = {key: ["--all"] for key in ready.PROGRAMS if not ready.there(key)}
             if gaps and "--install-tools" in rest:
                 print("\n".join(ready.install(gaps)))
@@ -1086,6 +1097,15 @@ def selftest() -> int:
             os.environ["PATH"] = path_before
             if code or repo.resolve() not in tracked() or not (repo / ".claude" / "settings.json").is_file():
                 problems.append("init --kind existing --stack lean --yes did not apply the stack and track the folder")
+            listed = (DATA / "workspaces.txt").read_bytes()
+            for cut in ("\n", "\r", "\r\n", "\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+                try:                                      # by its name alone, so no folder is made (Windows forbids \n)
+                    track(repo / f"evil{cut}x")
+                    problems.append(f"a folder with {cut!r} in its name was tracked: read back cut, `ghm update` takes another workspace")
+                except SystemExit:
+                    pass
+            if (DATA / "workspaces.txt").read_bytes() != listed:
+                problems.append("a refused track still changed workspaces.txt")
             if workspace_state(repo)["stacks"] != ["lean"]:
                 problems.append(f"api status did not read the stack: {workspace_state(repo)['stacks']}")
             mine = repo / "notes.md"

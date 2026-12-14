@@ -5,6 +5,112 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: warm pytest runs (session_012R3Cnc9QcKs8PEVD2yJcnL, on top of PR #332's warmrun)
+
+### Proven (re-run each with the command named)
+- `python -B -m pytest ARGS` forked from warmrun's pytest server gives what a fresh run gives: exit code, stdout and
+  stderr (times and addresses masked), and the modules loaded when the conftest runs, on passing, failing, erroring
+  (fixture), uncollectable, empty (-k) and bad-option runs, with a conftest found from a subfolder, after the code
+  under test is edited, with a test's leftover state, and with PYTHONDONTWRITEBYTECODE (no __pycache__ in either):
+  `python -B loadout/warmrun.py --selftest` (13 pairs; warm 1.9 s against plain 3.3 s). Its module check was seen
+  red with an extra module imported in the server. A cwd holding a file named like a server module (pluggy.py) goes plain.
+- Selftest times, this machine (warm, then `GHM_WARMRUN=0`): deep.check 3.7 s against 5.4-5.8 s (6.9 s before any
+  change). lift.changed `install.py --selftest` 3.8 s before, 2.1 s after: its selftest runs the installed copy, which
+  has no warmrun; the gain is the `import pytest` probe, now asked only when a pytest run exits 1 with nothing on
+  stdout. Run from loadout/ with two tests or more it runs warm; old and new gave the same report with pytest broken
+  and with three tests, one failing (compared by hand).
+
+### Open
+- Installed copies (.claude/hooks/) run pytest plainly: no installer places warmrun.py beside them.
+- A forked child keeps the server's hash seed, so set-order flakiness shows only between a warm run and a plain one;
+  twice.diff's second run stays plain for that reason.
+
+## Round 2026-12-13 (session_012R3CncuErjcuyqaTJUhDYJ): after PR 307's handoff; condense step 1, graphify gaps closed
+
+1. Bench of helix, helix-recipes vs soup-champion: NOT RUN. The plan guard stopped it again (seven_day 75%, at or
+   over --plan-stop 70%; probe 2026-12-13 16:34). Not overridden. `soupGHM.py calibrate` / `proven helix` wait for it.
+2. fractal `find` (code-search cards), measured on a where-is test written before any change:
+   `python -B loadout/kits/find/fractal/fractal.base/fractal.py exam loadout/kits/find/fractal/fractal.base/where-exam.txt --part held`
+   (new `exam` verb; 28 questions, odd lines tuned on, even lines held out; right = the file in the first 8 lines).
+   Held out 5/14 -> 8/14; dev 9/14 -> 11/14. Two changes: byte copies (.claude/hooks/x.py of loadout's x.py) take one
+   line naming both (the copy was a second line saying nothing new), and a file named for a word asked
+   (doctorGHM.py for "doctor") gets a name weight before the cut to 300 candidates, not after it. Selftest
+   `named_selftest` fails with either change off. Missed still (held): soupGHM, renames.txt, hook_time, PIECES.md,
+   install.sh, cloud-setup.sh: words that are in the file's text, not its name or gist.
+3. Graphify gaps (handoff job 3): a subagent's graph_fresh says one line when the graph is behind and it skips the
+   rebuild (`graph_fresh.py --selftest` fails with the line removed); checkup `text` flags a drive-letter path in
+   .mcp.json and `installed` flags brain's graph_fresh.py when it differs from loadout's (`neighbours_selftest`, run
+   by benchGHM's selftests). brain's stale copy was the first thing it found; brain carries loadout's copy now
+   (brain branch claude/exciting-sagan-tx0sok).
+Open: the bench round (job 1); graph.json (26.9 MB) is still the biggest thing to shrink; a cross-repo root card.
+
+## Round 2026-12-13: native hooks fuzzed against their Python twins (branch claude/parityfuzz-1797179812)
+
+- Proven: `python -B loadout/plugins/native/parity.py --exe <ghm> --fuzz 40 --seed 1` ends `FUZZ OK`: 1,122 changed
+  events over 27 hooks, 0 disagreements in answer, exit code or state; every hook both answered and kept silent
+  (save_point, undo_edit never speak; loop_cycle, breaker_trip, watch_since answer at the end of a run). Seeds 2 to 11
+  also `FUZZ OK` run one at a time (in parallel, again's shared transcript folder collides). CI runs `--fuzz 20 --seed 1`.
+- Found, against master's ghm (seed 1: 17 cases disagree), each fixed and kept as a parity case (red on master's ghm,
+  green after): `GHM_WIP` and `GHM_BREAKER_AFTER` read as `int()` reads them (`1_0`, Arabic digits, not a number);
+  a JSON `0`/`-0.0` is no text (`str(x or "")`: wip_cap, watch_mood, recent_files); `Path("")` is the working folder
+  (tombstone_names); `Path("a.txt/")` is a.txt (undo_edit, loop_cycle, tombstone_names, coupling_git); a path with
+  NUL or a lone surrogate raises as Python's (coupling_git, loop_cycle); lone surrogates kept, escaped in state, one
+  "?" in a byte count or hash (bigwrite_cap at the limit, read_once, breaker_trip, prompts_log, slow_background,
+  error_atlas); a high surrogate not followed by a low one no longer eats the next `\u` (the JSON reader); an error
+  line with no letter is no error (error_atlas had missed the 2026-12-04 rule); save_point's label split on Unicode
+  space. Plain parity also gave `again` its answers: it ran with the real `~/.claude` (flags left by earlier runs, 0
+  answered); each side now has its own HOME.
+- Open: Windows and macOS run plain parity only; the cases that depend on POSIX paths or env text are POSIX-only.
+
+## Round 2026-12-13: skill evals redone, TOO FEW, the sure-quality stop, the PIECES count (session_012R3CnZzv5dwL2ZoiPT8RTk)
+
+### Proven (re-run each with the command named)
+- Skill waves forge, meta, nodupes re-run with the Skill tool ON. The old waves (card 2026-11-28_ExCM5BsC) were run by
+  hand with `--disable-slash-commands`, which hides the Skill tool (seen: the init event lists `Skill` without the
+  flag and not with it). benchGHM now has `skill_flags()`: the flag only for a session that must have no skills
+  (the bare exam arm, one-call hook probes, the judge). New: `python -B workshop/bench/benchGHM.py --skill-evals forge
+  meta nodupes --model haiku` (haiku: the cheapest; these are short asks, not hard-cloud, where haiku fails).
+  Both arms keep the Skill tool and the built-in skills; `with` has the skill installed, `without` does not. Every
+  case ran in a committed scratch git repo, so the 7 cases marked `runnable: no` (git was denied then) ran too.
+  One run an arm, graded by a haiku judge from the reply, the tool calls and git status.
+  RESULT: 71 cases, 142 runs, **$0.68** (runs $0.58, judge $0.10; pilots and 8 runs of nested fixture skills, since
+  filtered out, add about $0.07: ~$0.75 in all). The skill was called in 63 of 71 with-runs. Mean pass rate with
+  0.60, without 0.31. Pooled over cases (won/lost/tied): forge WIN 22/6/5 (p=0.004), meta WIN 11/1/6 (p=0.006),
+  nodupes WIN 14/1/5 (p=0.001), all WIN 47/8/16 (p<0.001). **Every single skill is TOO FEW** (1 to 3 cases each).
+  Per-skill tables: the "Re-run 2026-12-13" section of each skill's evals/RESULTS.md. Caveat: one run an arm and a
+  haiku judge, so the pooled WIN says "these skills, as a set, help haiku on their own cases", not which one does.
+- Minimum cases: `benchGHM.MIN_CASES = 6`, `case_verdict()`: under 6 cases a skill-eval verdict is TOO FEW, never
+  TIE or WIN. `verdict.py` (skill-verdict) uses it (`--selftest`: 5 cases -> TOO FEW). `checkupGHM.py` prints a WARN
+  line (not a fault) for each RESULTS.md whose newest verdict is TIE, WIN or LOSS on under 6 cases: 20 now, all in
+  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`).
+
+### Found: where sure-quality's stop time goes (Open item of 2026-12-11)
+Profiled on a GithubMaster copy made as the exam makes it (own `.claude/` removed, `sure-quality` applied, one file
+edited), each Stop hook timed on its own: **check_gate.py 88.3 s of 89.4 s**; the other 11 Stop hooks 1.1 s together.
+- Why there is a gate: sure-quality leaves the commit gate out ("leaves_out"), but `lift.changed` installs through
+  gate.base, and gate.base's Stop hook runs the repo's WHOLE `config/checks.txt`, not only changed_tests.py. bare's
+  copy has no hooks, so it pays none of this.
+- Inside the gate (one run each): `benchGHM.py --selftests` 77.4 s, makeGHM selftest 7.0 s, dupes_check 5.0 s,
+  lookGHM 0.6 s, changed_tests.py (lift.changed's own line) 0.4 s, island 0.1 s.
+- It never passes in an exam copy: `git config --get core.hooksPath` exits 1 (a copy has no hooksPath), so every stop
+  with a dirty tree is sent back ("sent back 1 of 8"), up to 8 times, each a new turn and another ~90 s gate.
+  usage.txt agrees (long-cloud, sonnet, 50 rows an arm): sure-quality 314 s wall and 269 s API a row, bare 75 s and
+  143 s; ~240 s more a row is about 2.7 gate runs, and the extra turns are the extra cost.
+- Not changed (Max's call): run only lift.changed's own line in a preset that leaves the gate out, or set
+  core.hooksPath in exam copies. Either makes the long-sheet comparison fair; rerun the tournament after.
+
+### Explained: PIECES.md "491 rows -> 240" (card 2026-11-30_aYZVbS53)
+Master never had 491. The 491 rows (515 now) are on branch `claude/sweet-mayer-zdmuzr-pieces` (cd829b35, last
+feb94d9a), never merged: rescue PR max0wellseltzer-wow/GithubMaster#266 is still open. That branch has 512 pieces
+with an install.py; master has 238 (275 only on the branch, 1 only on master). On master, git log of
+workshop/maps/PIECES.md goes 197 -> 242 and never drops by more than 5 (renames, merges).
+`python -B workshop/bench/benchGHM.py --map-check`: "map is true to the pieces" (241 rows = 238 + 3 starts).
+To get the rows back: merge PR #266 after a master merge and a review.
+
+### Open
+- verify fails on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost have `:` (one also a `/`)
+  in their names, which a Windows checkout cannot write (checkup `text`). Renaming them needs Max's yes (renames.txt).
+
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
 Asked by Max: "save the winner as default", then "2 dozen actionable and recordable, objective things". Method: three
@@ -246,7 +352,7 @@ On this sheet no stack beat bare on quality or cost. frugal is level with bare. 
 sure-quality about 25% more (both p < 0.11, not proven). sure-quality's gate runs the checks at every stop, which
 makes it 4x slower. This is one sheet and only 5 runs each, and the sheet measures recall and building inside one
 long session. It does not measure savings across sessions (memory, handoffs), which is what lean-long and frugal are
-for, so no stack is retired. Next: rerun frugal on the fixed sheet, and run longhaul on Max's PC for cross-session data.
+for, so no stack is retired. frugal rerun on the fixed exam (2026-12-12): 10/10 checks on all 5 builds, 30/30. Next: longhaul on Max's PC for cross-session data.
 
 ### 4. Holes poked and fixed
 Ten helpers each attacked one area (about 12 aspects each, ~190 attempts on the guards), proved every hole on a
@@ -305,7 +411,7 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 | gate --commits on a repo with its own pre-commit | REFUSED, which stopped any stack | the old hook runs after the checks pass (`pre-commit.theirs`, edit-protected); husky or non-git: told, Stop gate only | gate.base selftest (fails on the old code); 4 repo kinds applied |
 | unsaved pieces | 92 of 237 in no stack or preset | 9 new stacks: history, scouts, probes, trims, keepers, reins, quiet, marathon, lab; recall.focus stays documented in memory-lab (it needs a first note) | each STACK OK alone and all together; `benchGHM --stacks --only` rows in STACKS.md |
 | sure-quality 4x slower | 3140 s against 746 s a run | the Stop gate skips a tree it already passed (the list is about 94 s on GithubMaster) | sure-quality copy: 104 s, then 0.17 s; the selftest fails on the old gate |
-| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix; rerun below |
+| frugal 9/10 on every build | read as frugal's fault | the exam copy (the sheet's base, older than frugal) named a preset it cannot know, so its own selftest failed; the record is now left out of such copies | reference answer: bare passes, frugal fails, then passes with the fix. Rerun (5 runs, sonnet): every build 10/10 checks, questions 30/30; $0.90, 1038 s, 2.69M tokens a run |
 | breath.ladder held case | a `claude -p` child with an ask rule on `git commit` could be held forever | any rule matching the save means told, never held | save_ladder selftest (both new cases fail on the old code) |
 | `ghm api` given wrong | usage text, then `{"error": "2"}` | one JSON object: `{"error", "usage"}` | ghmGHM selftest, surface 30-contract |
 | apps/desktop | no tests | 31 Rust unit tests, a CI job; an override path with spaces now works | `cargo test` 31 passed |
@@ -313,7 +419,8 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 | obsidian.inbox "not ready" | flagged on every PC without the Obsidian app | it reads notes and never runs the app; only the vault pieces need it | readyGHM selftest; `readyGHM .` ALL READY |
 
 ### Open (for the next session)
-- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): find where the gate's stop time goes.
+- sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): FOUND 2026-12-13 (round above): the
+  gate lift.changed brings runs all of checks.txt (88 s) and fails core.hooksPath in every exam copy. Fix is Max's call.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).
@@ -326,3 +433,31 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 - The 9 new stacks: their costs are measured (STACKS.md: start bytes, hooks and milliseconds per event). What they
   save in real sessions is not: about 5 long-cloud runs each (~$0.9 a run, sonnet), `seriesGHM.py --arm` once
   each is made a preset.
+
+### Round 2026-12-13 (cross-pollination): the bench measured against itself
+Report: `workshop/research/2026-12-13_cross-pollination/README.md`. Each item below was red before its change and
+green after.
+- **The repo copy is a hidden variable.** One arm on one sheet costs $0.33 to $0.65 across 7 exam copies (wide-exam
+  bare). 17 of 115 judged arm cells pool two or more copies. `nextGHM.arms_of` now counts `copies`, and `yieldGHM.py route`
+  marks such cells `[N copies]`.
+- **A crashed API call is no verdict.** `nextGHM.graded` now leaves out `stop: api_error`, as `paired()` already did.
+  101 such sessions (2026-11-25, 97 of them at $0) had made WRONG runs read 3x cheaper than RIGHT ones. Without them
+  the ratio is 0.96.
+- **Cost noise sets the runs.** The median cost CV is 0.18 (p90 0.42, over 99 cells). That means 6 runs an arm to see 30%, 14 to see
+  20% and 53 to see 10%. `powerGHM.py --cost` prints this from usage.txt.
+- **`retireGHM.py simplify PRESET PIECE`**: Fishtest's simplification SPRT, pairing runs by sheet, question, model,
+  copy and the newest version. `benchGHM.sprt` gains `margin` and `draws` (off by default, so the old test is unchanged).
+  It had had no real caller, because only 579 of 10,562 rows carry the `run` field that `sprt_pairs` keys on.
+- **A verdict that went away under correct measurement.** lean-deep without reads.fence read SIMPLIFY (+3.10 over
+  9 rounds) while older preset versions were pooled. On the newest versions only, it reads MORE RUNS (+0.62, 3 rounds).
+- **`yieldGHM.py route`** (GEPA's per-question Pareto front): routing by question buys at most 1.03x (recall-exam).
+  On headroom-exam (haiku), 20 of 22 cells are dominated, soup-champion among them (its newest version: 1 RIGHT of 2 runs).
+- Third pass:
+  - `rent_sides` (which feeds rent, odds and retire) drops api_error sessions (`rent_crash_selftest`, red before green).
+  - `yieldGHM` marks `≠copy` when the pick and the baseline never shared a repo copy (hard2-exam's 12.6x is one).
+  - `retireGHM.py simplify --all` pairs on the newest pieces_sha both sides ran. All 14 one-piece-out arms read MORE RUNS.
+    The closest are lean-deep~reads.outline (+2.48 of 2.94, wide-exam, opus) and lean-long~reads.once (+1.86).
+- Open:
+  - The runs to buy are listed in `memory/working/2026/2026-12-13_2053_*`. The bench refused them on 2026-12-13
+    because the plan window was at 80%, over `--plan-stop` 70%.
+  - The tools disagree, with no winner yet: `memory/facts/2026/2026-12-13_2053_*`.

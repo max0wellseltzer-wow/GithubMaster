@@ -8,6 +8,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` (both generated here, never committed) |
 | `nextGHM.py` | says which bench run to buy next |
+| `itemsGHM.py` | which exam questions part good arms from bad (item response theory on the rows): ceiling, floor, blind, sharp; `--arms` ranks arms by Rasch ability |
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |
 | `trimGHM.py` | trim loop: what a session carries at start |
 | `soupGHM.py` | the scoreboard and the soup: 53 numbers (7 quality, 7 token, 39 more; `metrics --save` appends to `soup.txt`), and a breeding contest that prices every gene from usage.txt and breeds stackables; `soup --write` saves the champion to `presets/experiments/soup/` |

@@ -87,7 +87,7 @@ def selftest() -> int:
                                                                                        or "0 arm(s) paid a cold start" not in zero.stdout)
     absent = subprocess.run([sys.executable, "-S", "-B", str(tool), "nope.txt"], cwd=repo, capture_output=True, text=True)
     bad += [f"a usage file that is not there: exit {absent.returncode}"] * (absent.returncode != 1 or "REFUSED: no usage file at nope.txt" not in absent.stderr + absent.stdout)
-    real = G.parent / "workshop" / "bench" / "usage.txt"
+    real = G.parent / "workshop" / "bench" / "usage.d" / "00000000_legacy.txt"     # the bench log's rows before the split
     if real.is_file():                  # in GithubMaster: the known cold row is never passed as warm
         said = subprocess.run([sys.executable, "-S", "-B", str(tool), str(real)], capture_output=True, text=True).stdout
         bad += [f"the known cold row {KNOWN} was passed as warm"] * any(
