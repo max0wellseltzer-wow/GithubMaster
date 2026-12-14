@@ -3,9 +3,10 @@
 Programs are named `<thing>GHM.py`. Start with these:
 | File | Use |
 |---|---|
-| `verifyGHM.py` | the three proofs a change must pass (gate, checkup, surface), side by side. Run before finishing: must print `VERIFY OK`. |
+| `verifyGHM.py` | the four proofs a change must pass (gate, checkup, surface, speed), side by side. Run before finishing: must print `VERIFY OK`. |
 | `checkupGHM.py` | the checks on this repo (part of verify). Run before finishing: must print `0 faults`. |
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
+| `speedGHM.py` | the speed proof: each selftest and hook against its seconds budget in `speed/budget.json`, normalized by a calibration loop; fails only far past budget (over 2x and over 2 s) and names the offender. `update` rewrites the budget |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` |
 | `nextGHM.py` | says which bench run to buy next |
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |

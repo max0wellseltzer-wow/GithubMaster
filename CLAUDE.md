@@ -25,7 +25,7 @@ Big repo (~14k files): find, then open; never read it whole.
 - Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece: `workshop/maps/PIECES.md` (generated).
 - Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
 - Need a tool? Update the one we have (DEEPER.md "Tools we have"); never remake it (Max, 2026-12-13). New piece: `workshop/build/README.md`. New record: its home in `workshop/maps/HOMES.txt`.
-- Before finishing: `python -B workshop/bench/verifyGHM.py` must print `VERIFY OK` (gate, checkup, surface).
+- Before finishing: `python -B workshop/bench/verifyGHM.py` must print `VERIFY OK` (gate, checkup, surface, speed).
 - Changed what `ghm` prints on purpose? `python -B workshop/bench/surfaceGHM.py update <case>`, and fix `CONTRACT.md`.
 
 ## Deck: every session works through it (Max, 2026-12-07)

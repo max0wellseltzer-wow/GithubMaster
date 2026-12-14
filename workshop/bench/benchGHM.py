@@ -549,17 +549,51 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
     does it there), and its median milliseconds and the bytes it prints are reported. A hook slower than two seconds
     is run once; an async hook is listed and not run, since no turn waits for it. Nothing is written: the table is
     printed. Returns its lines."""
+    repo = Path(repo).resolve()
+    rows = meter_rows(repo, runs)
+    if isinstance(rows, str):
+        return [rows]
+    out = [f"Hook meter for {repo.as_posix()}: each hook's own median of {runs} runs, in a throwaway worktree.", "",
+           "| event | hook | median ms | bytes printed | exit |", "|---|---|---|---|---|"]
+    for row in rows:
+        out.append(f"| {row['event']} | `{row['name'][:60]}` | async, not timed | - | - |" if row["ms"] is None else
+                   f"| {row['event']} | `{row['name'][:60]}` | {row['ms']:.0f} | {row['size']} | {row['code']} |")
+    total = sum(row["ms"] or 0 for row in rows)
+    return out + ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
+
+
+def meter_key(event: str, tool: str, command: str, work: Path) -> str:
+    """A hook's name in the meter and in the speed budget: `<event>[ <tool>] | <script> <flags without a path>`."""
+    command = command.replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+    words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
+    at = next((i for i, word in enumerate(words) if word.rstrip(";").endswith(".py")), None)
+    shell = any(mark in command for mark in (";", "&&", "||"))         # a shell line: its script alone names it
+    name = command if at is None else " ".join([Path(words[at].rstrip(";")).name] + (
+        [] if shell else [word for word in words[at + 1:] if "/" not in word]))
+    return f"{event}{' ' + tool if tool else ''} | {name}"
+
+
+def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
+    """The meter's rows: [{"event", "name", "key", "ms" (median, None when async), "size", "code"}], or a refusal
+    string. keep(key) -> bool picks the hooks to run (the speed proof runs only those it budgets); between() is
+    called before each run (the speed proof takes a calibration sample there, under the same load). The worktree
+    carries the workspace's uncommitted changes, so a hook edited and not yet committed is the one timed."""
     import statistics
 
     repo = Path(repo).resolve()
-    out = [f"Hook meter for {repo.as_posix()}: each hook's own median of {runs} runs, in a throwaway worktree.", "",
-           "| event | hook | median ms | bytes printed | exit |", "|---|---|---|---|---|"]
+    rows: list = []
     with tempfile.TemporaryDirectory(prefix="meter-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp) / "meter"
         added = subprocess.run(["git", "-C", str(repo), "worktree", "add", "--detach", str(work)], capture_output=True, text=True)
         if added.returncode:
-            return [f"REFUSED: no worktree could be made of {repo.as_posix()} (is it a git repo with a commit?): {added.stderr.strip()[:200]}"]
+            return f"REFUSED: no worktree could be made of {repo.as_posix()} (is it a git repo with a commit?): {added.stderr.strip()[:200]}"
         try:
+            changed = subprocess.run(["git", "-C", str(repo), "ls-files", "--modified", "--others", "--exclude-standard"],
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.splitlines()
+            for name in changed:                                 # uncommitted edits: the hooks as they are now
+                if (repo / name).is_file():
+                    (work / name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(repo / name, work / name)
             for name in (".claude/settings.json", ".claude/settings.local.json"):   # a workspace that does not commit them
                 if (repo / name).is_file() and not (work / name).is_file():
                     (work / name).parent.mkdir(parents=True, exist_ok=True)
@@ -568,40 +602,43 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
             settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
             env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
-            total = 0.0
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
                 for group in settings.get("hooks", {}).get(event, []):
                     if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                         continue
                     for hook in group.get("hooks", []):
-                        command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())
-                        words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
-                        at = next((i for i, word in enumerate(words) if word.endswith(".py")), None)
-                        name = command if at is None else " ".join(   # the script, and its flags without a path
-                            [Path(words[at]).name] + [word for word in words[at + 1:] if "/" not in word])
-                        if hook.get("async"):                      # Claude Code runs it in the background: no turn waits
-                            out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | async, not timed | - | - |")
+                        raw = hook.get("command", "")
+                        key = meter_key(event, tool, raw, work)
+                        row = {"event": event + (" " + tool if tool else ""), "name": key.split(" | ", 1)[1], "key": key,
+                               "ms": None, "size": "-", "code": "-"}
+                        if keep is not None and not keep(key):
                             continue
-                        times, size, code = [], 0, ""
+                        if hook.get("async"):                      # Claude Code runs it in the background: no turn waits
+                            rows.append(row)
+                            continue
+                        command = raw.replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+                        shell = any(mark in command for mark in (";", "&&", "||", "$", "["))   # Claude Code runs it in a shell
+                        times = []
                         for _ in range(runs):
+                            if between:
+                                between()
                             began = time.perf_counter()
                             try:
-                                done = subprocess.run(shlex.split(command), input=payload, capture_output=True, text=True,
-                                                      cwd=work, env=env, encoding="utf-8", errors="replace", timeout=300)
-                                size, code = len((done.stdout + done.stderr).encode()), str(done.returncode)
+                                done = subprocess.run(command if shell else shlex.split(command), shell=shell, input=payload,
+                                                      capture_output=True, text=True, cwd=work, env=env, encoding="utf-8",
+                                                      errors="replace", timeout=300)
+                                row["size"], row["code"] = len((done.stdout + done.stderr).encode()), str(done.returncode)
                             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-                                code = type(error).__name__
+                                row["code"] = type(error).__name__
                             times.append((time.perf_counter() - began) * 1000)
                             if times[-1] > 2000:
                                 break
-                        median = statistics.median(times)
-                        total += median
-                        out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | {median:.0f} | {size} | {code} |")
-            out += ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
+                        row["ms"] = statistics.median(times)
+                        rows.append(row)
         finally:
             subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(work)], capture_output=True)
-    return out
+    return rows
 
 
 def measure(repo: Path) -> dict:
@@ -833,7 +870,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                          capture_output=True, **ALONE).returncode == 0))
     out.append(("bench tune (tuneGHM)", subprocess.run([sys.executable, "-B", str(here / "tuneGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
-    for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard")):
+    for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard"),
+                        ("speedGHM", "bench speed")):
         out.append((f"{label} ({tool})", subprocess.run([sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"],
                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("bench yield (yieldGHM)", subprocess.run([sys.executable, "-B", str(here / "yieldGHM.py"), "--selftest"],

@@ -1,0 +1,304 @@
+"""speedGHM: the speed proof. Holds every selftest and every hook to a committed seconds budget, so the wins of
+PR 332 (verify 1m54s -> 1m10s) do not creep back.
+
+    python -B workshop/bench/speedGHM.py check                 run `benchGHM --selftests` and time every budgeted hook
+                                                               beside it; exit 1 names each one far past its budget
+    python -B workshop/bench/speedGHM.py check --since EPOCH --done FILE
+                                                               (verifyGHM's form) wait for selftest times written after
+                                                               EPOCH; stop waiting once FILE exists (the gate is done)
+    python -B workshop/bench/speedGHM.py update                run `benchGHM --selftests` and time the hooks beside it, as
+                                                               verify does, and rewrite the budget with headroom
+    python -B workshop/bench/speedGHM.py --selftest
+
+The budget is speed/budget.json (its home is in workshop/maps/HOMES.txt): seconds per selftest (the keys of
+~/.cache/ghm/selftest-seconds.json, which `benchGHM --selftests` writes) and per hook (the hook meter's names,
+`<event>[ <tool>] | <script> <flags>`), each HEADROOM times what was measured, and the calibration seconds of the
+machine that measured them.
+
+Machine speed: a fixed calibration loop (pure Python, a hash, three child interpreters started: what selftests and
+hooks spend their time on) runs over and over in a thread while the proof measures, under the same load. Its median
+over the budget's calibration is the machine factor; every budget is multiplied by it. A slow cloud box or a CI
+runner gets a factor above 1 and does not flap.
+
+Fails only on a large regression: a time more than TIMES x its budget (after the factor) AND more than SECONDS
+over it. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
+counted and not failed (`update` gives it one). Exit 0 held, 1 an offender, 2 the budget could not be read.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import io
+import json
+import math
+import statistics
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+BUDGET = HERE / "speed" / "budget.json"
+TIMES = Path.home() / ".cache" / "ghm" / "selftest-seconds.json"   # benchGHM --selftests writes it
+HEADROOM = 1.5      # a budget is this many times the time `update` measured
+RULE = {"times": 2.0, "seconds": 2.0}   # an offender: over TIMES x budget and over budget by SECONDS
+SKIP = {            # hooks the proof does not time, and why (kept in the budget file, where `update` reads them)
+    "SessionStart | graph_fresh.py": "rebuilds the code graph in a fresh worktree: times the graph's age, not the hook",
+    "SessionStart | graph_map.py": "rebuilds the code graph in a fresh worktree: times the graph's age, not the hook",
+    "Stop | unsaved_push.py --stop": "pushes over the network: times the network",
+    "SessionEnd | unsaved_push.py --end": "pushes over the network: times the network",
+}
+HOOK_RUNS = 3       # the meter's median of this many runs (one run for a hook over 2 s)
+
+
+def calibrate_once() -> float:
+    """One pass of the fixed workload, in seconds."""
+    began = time.perf_counter()
+    total = 0
+    for i in range(200_000):
+        total += i * i % 7
+    hashlib.sha256(b"ghm" * 1_000_000).digest()
+    for _ in range(3):
+        subprocess.run([sys.executable, "-S", "-c", "pass"], capture_output=True)
+    return time.perf_counter() - began
+
+
+class Sampler:
+    """The calibration loop in a thread, for as long as the proof measures: the samples see the same load."""
+
+    def __init__(self, gap: float = 0.5):
+        self.samples: list[float] = []
+        self.gap, self.stop = gap, threading.Event()
+        self.thread = threading.Thread(target=self.loop, daemon=True)
+
+    def loop(self):
+        while not self.stop.is_set():
+            self.samples.append(calibrate_once())
+            self.stop.wait(self.gap)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.thread.join()
+
+    def seconds(self) -> float:
+        return statistics.median(self.samples or [calibrate_once()])
+
+
+def load(path: Path = BUDGET) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def hook_times(keep) -> dict:
+    """{hook key: seconds} for every hook keep(key) picks, timed by the bench's hook meter in a throwaway worktree."""
+    sys.path.insert(0, str(HERE))
+    import benchGHM
+    rows = benchGHM.meter_rows(ROOT, HOOK_RUNS, keep=keep)
+    if isinstance(rows, str):
+        raise SystemExit(rows)
+    return {row["key"]: round(row["ms"] / 1000, 3) for row in rows if row["ms"] is not None}
+
+
+def wait_times(since: float, done: Path | None, wait: float, path: Path = TIMES) -> tuple[dict, str]:
+    """The selftest times file once it is newer than `since` (or the gate is done, or `wait` seconds passed);
+    ({}, why) if it never is."""
+    deadline = time.time() + wait
+    fresh = lambda: path.is_file() and path.stat().st_mtime >= since
+    while not fresh() and not (done and done.exists()) and time.time() < deadline:
+        time.sleep(0.5)
+    if not fresh():
+        return {}, "no selftest times were written during this run (did the gate run benchGHM --selftests?)"
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), ""
+    except ValueError as error:
+        return {}, f"{path} is not JSON: {error}"
+
+
+def judge(budget: dict, measured: dict, factor: float, rule: dict = RULE) -> tuple[list, list]:
+    """(offenders, unbudgeted). measured: {"selftests": {name: s}, "hooks": {name: s}}. An offender is
+    (kind, name, took, allowed), where took > rule.times x allowed and took - allowed > rule.seconds, allowed being
+    budget x factor."""
+    offenders, new = [], []
+    for kind in ("selftests", "hooks"):
+        for name, took in sorted(measured.get(kind, {}).items()):
+            if name not in budget.get(kind, {}):
+                new.append((kind, name))
+                continue
+            allowed = budget[kind][name] * factor
+            if took > rule["times"] * allowed and took - allowed > rule["seconds"]:
+                offenders.append((kind, name, took, allowed))
+    return offenders, new
+
+
+def report(budget: dict, measured: dict, factor: float, note: str = "") -> int:
+    rule = budget.get("rule", RULE)
+    offenders, new = judge(budget, measured, factor, rule)
+    for kind, name, took, allowed in offenders:
+        print(f"SLOW  {kind[:-1]} {name}: {took:.1f} s, budget {allowed / factor:.1f} s x machine {factor:.2f} = "
+              f"{allowed:.1f} s ({took / allowed:.1f}x)")
+    if new:
+        print(f"note: {len(new)} with no budget yet (`speedGHM.py update` gives them one): "
+              + ", ".join(name for _, name in new[:5]) + (" ..." if len(new) > 5 else ""))
+    if note:
+        print(f"note: {note}")
+    counts = f"{len(measured.get('selftests', {}))} selftests, {len(measured.get('hooks', {}))} hooks; machine {factor:.2f}x"
+    if offenders:
+        print(f"SPEED FAILED: {', '.join(name for _, name, _, _ in offenders)} "
+              f"(over {rule['times']:g}x budget and {rule['seconds']:g} s; {counts})")
+        return 1
+    print(f"SPEED OK ({counts}; none over {rule['times']:g}x budget and {rule['seconds']:g} s)")
+    return 0
+
+
+def measure(budget: dict, since: float, done: Path, wait: float, every_hook: bool = False) -> tuple[dict, float, str]:
+    """Hooks timed now and the selftest times written after `since`, the calibration sampled the whole while:
+    (measured, seconds, note). The selftest times of an earlier run are never used: the load they ran under is gone,
+    and a factor taken now would misjudge them."""
+    skip = budget.get("skip", SKIP)
+    keep = (lambda key: key not in skip) if every_hook else (lambda key: key in budget.get("hooks", {}))
+    with Sampler() as sampler:
+        hooks = hook_times(keep)
+        selftests, note = wait_times(since, done, wait)
+    return {"selftests": selftests, "hooks": hooks}, sampler.seconds(), note
+
+
+def measure_live(budget: dict, every_hook: bool = False) -> tuple[dict, float, str]:
+    """measure(), with `benchGHM --selftests` started here beside it, as the gate runs it in verify."""
+    since = time.time() - 1
+    with tempfile.TemporaryDirectory(prefix="speed-") as tmp:
+        done = Path(tmp) / "done"
+        bench = subprocess.Popen([sys.executable, "-B", str(HERE / "benchGHM.py"), "--selftests"], cwd=ROOT,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Thread(target=lambda: (bench.wait(), done.touch()), daemon=True).start()
+        try:
+            return measure(budget, since, done, 1800, every_hook)
+        finally:
+            bench.wait()
+
+
+def check(args) -> int:
+    try:
+        budget = load(Path(args.budget))
+    except (OSError, ValueError) as error:
+        print(f"SPEED FAILED: the budget {args.budget} could not be read: {error}")
+        return 2
+    measured, seconds, note = (measure_live(budget) if args.since is None else
+                               measure(budget, args.since, Path(args.done) if args.done else None, args.wait))
+    factor = max(0.5, seconds / budget["calibration"])
+    return report(budget, measured, factor, note)
+
+
+def update(args) -> int:
+    """Measure as verify does (the selftests running beside the hook meter) and write the budget with headroom."""
+    old = load(Path(args.budget)) if Path(args.budget).is_file() else {}
+    measured, seconds, note = measure_live({"skip": old.get("skip", SKIP)}, every_hook=True)
+    if note:
+        print(f"refused: {note}")
+        return 1
+    up = lambda s: math.ceil(max(s * HEADROOM, 0.1) * 10) / 10
+    budget = {"about": "speedGHM's budget: seconds per selftest and per hook, headroom x measured, on a machine whose "
+                       "calibration loop took `calibration` seconds. Rewrite: python -B workshop/bench/speedGHM.py update",
+              "measured": time.strftime("%Y-%m-%d"), "calibration": round(seconds, 4), "headroom": HEADROOM,
+              "rule": old.get("rule", RULE), "skip": old.get("skip", SKIP),
+              "selftests": {name: up(s) for name, s in sorted(measured["selftests"].items())},
+              "hooks": {name: up(s) for name, s in sorted(measured["hooks"].items())}}
+    Path(args.budget).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.budget).write_text(json.dumps(budget, indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {args.budget}: {len(budget['selftests'])} selftests, {len(budget['hooks'])} hooks, "
+          f"calibration {seconds:.3f} s")
+    return 0
+
+
+PLANT = '''import sys, time
+def selftest():
+    time.sleep({sleep})
+    return True
+if __name__ == "__main__":
+    sys.exit(0 if selftest() else 1)
+'''
+
+
+def selftest() -> bool:
+    """A deliberately slow selftest is planted and flagged by name; a normal one passes; the rule's two edges and
+    the machine factor hold; a name with no budget is counted, not failed; the committed budget reads."""
+    ok = True
+    with tempfile.TemporaryDirectory(prefix="speed-self-") as tmp:
+        took = {}
+        for name, sleep in (("fast_piece.py", 0.0), ("slow_piece.py", 3.0)):    # planted pieces, timed as the bench does
+            Path(tmp, name).write_text(PLANT.format(sleep=sleep), encoding="utf-8")
+            began = time.monotonic()
+            subprocess.run([sys.executable, "-B", str(Path(tmp, name)), "--selftest"], capture_output=True, timeout=60)
+            took[name] = round(time.monotonic() - began, 2)
+    budget = {"calibration": 1.0, "rule": RULE, "selftests": {"fast_piece.py": 0.3, "slow_piece.py": 0.3}, "hooks": {}}
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = report(budget, {"selftests": took}, 1.0)
+    if code != 1 or "SLOW  selftest slow_piece.py" not in out.getvalue() or "SPEED FAILED: slow_piece.py " not in out.getvalue():
+        print(f"FAIL the planted slow selftest is not named ({took}):\n{out.getvalue()}")
+        ok = False
+    with contextlib.redirect_stdout(io.StringIO()):
+        normal = report(budget, {"selftests": {"fast_piece.py": took["fast_piece.py"]}}, 1.0)
+    if normal != 0:
+        print(f"FAIL a normal run did not pass: {took}")
+        ok = False
+    cases = [   # (budget, took, factor, an offender?)
+        (1.0, 2.9, 1.0, False),     # 2.9x but only 1.9 s over: noise on a short test
+        (1.0, 3.1, 1.0, True),      # 3.1x and 2.1 s over
+        (10.0, 19.0, 1.0, False),   # 9 s over but under 2x
+        (10.0, 21.0, 1.0, True),
+        (10.0, 21.0, 2.0, False),   # the same time on a machine half as fast: within its budget
+        (10.0, 41.0, 2.0, True),
+    ]
+    for budget_s, took_s, factor, want in cases:
+        got = bool(judge({"hooks": {"h": budget_s}}, {"hooks": {"h": took_s}}, factor)[0])
+        if got != want:
+            print(f"FAIL rule: budget {budget_s} s, took {took_s} s, machine {factor}: flagged {got}, want {want}")
+            ok = False
+    offenders, new = judge({"selftests": {}}, {"selftests": {"brand_new.py": 99.0}}, 1.0)
+    if offenders or new != [("selftests", "brand_new.py")]:
+        print(f"FAIL a selftest with no budget: offenders {offenders}, new {new}")
+        ok = False
+    with Sampler(gap=0.0) as sampler:
+        time.sleep(0.3)
+    if not 0 < sampler.seconds() < 30:
+        print(f"FAIL the calibration loop took {sampler.seconds()} s")
+        ok = False
+    try:                                                     # the committed budget reads and holds both kinds
+        committed = load()
+        if not (committed["calibration"] > 0 and committed["selftests"] and committed["hooks"]):
+            print(f"FAIL {BUDGET.name} has no calibration, selftests or hooks")
+            ok = False
+    except (OSError, ValueError, KeyError) as error:
+        print(f"FAIL {BUDGET}: {error}")
+        ok = False
+    print("speedGHM selftest: " + ("ok" if ok else "FAILED"))
+    return ok
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return 0 if selftest() else 1
+    ap = argparse.ArgumentParser(description="the speed proof: selftests and hooks against speed/budget.json")
+    sub = ap.add_subparsers(dest="verb", required=True)
+    c = sub.add_parser("check")
+    c.add_argument("--since", type=float, help="wait for selftest times written after this epoch second")
+    c.add_argument("--done", help="stop waiting once this file exists (the gate has finished)")
+    c.add_argument("--wait", type=float, default=900, help="seconds to wait for the selftest times at most")
+    c.add_argument("--budget", default=str(BUDGET))
+    u = sub.add_parser("update")
+    u.add_argument("--budget", default=str(BUDGET))
+    args = ap.parse_args()
+    return check(args) if args.verb == "check" else update(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
