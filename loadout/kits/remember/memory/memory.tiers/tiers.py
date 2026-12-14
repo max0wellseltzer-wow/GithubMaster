@@ -96,6 +96,7 @@ def main(argv: list) -> int:
     if a.repo is None and not sys.stdin.isatty():       # as a hook: the session's own folder (a worktree has its own memory files)
         try:
             told = json.loads(sys.stdin.read() or "{}")
+            told = told if isinstance(told, dict) else {}
         except ValueError:
             told = {}
     repo = Path(a.repo or told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or (HERE.parents[1] if HERE.parent.name == ".claude" else ".")).resolve()

@@ -36,6 +36,7 @@ An article whose holder disappeared is a broken law that still reads as one. So 
 holder named here must still exist, every article must name one (or say "promised"), and the tally must be true.
 
 - checked `workshop/bench/checkupGHM.py` `constitution`: reads this page; a missing holder, an unheld article or a wrong tally is a fault.
+- checked `workshop/bench/heardGHM.py` `heard_articles`: a holder that is defined but does nothing (a hook no settings, preset or stack wires; a name nobody calls; a check nothing runs) is read as words, and the articles so held are listed (`heardGHM.py articles`).
 
 ### 1. Claim only what you checked.
 
@@ -131,7 +132,7 @@ a piece is measured, not guessed.
 - built `loadout/kits/shrink/trim/trim.pointer/trim_pointer.py` `shorten`: a command's long output goes to a file; the session gets its head, its tail and the path.
 - checked `workshop/bench/benchGHM.py` `rent`: what each piece costs or saves, per question, against the same preset without it.
 - built `loadout/chainGHM.py` `start`: a button run at session start prints nothing when all is ok, and at most a few lines per step otherwise.
-- checked `workshop/bench/retireGHM.py` `retire_report`: every piece the bench's `rent` calls COSTS is reported with the preset and stack lines that would take it out, and whether the rows still describe the pieces as they are.
+- checked `workshop/bench/retireGHM.py` `retire_report`: every piece the bench's `rent` calls COSTS is reported, and the one its `odds` (all questions as one test) also calls COSTS gets the preset and stack lines that would take it out, and whether the rows still describe the pieces as they are.
 - promised: taking a costing piece out is still Max's decision (article 12): the lines are printed, never run.
 
 ### 12. What cannot be taken back is asked first.
@@ -173,7 +174,7 @@ correction replaces what it corrects.
 - told `apps/caveman-plugin/skills/caveman/SKILL.md` `Max's own words`: the order of who wins, second only to safety and truth.
 - told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 9.
 - checked `workshop/bench/heardGHM.py` `heard_report`: each row of `loadout/practices/README.md` has a line in `holders.txt` naming the file and name that hold it, or `none`; a renamed or deleted holder is a fault.
-- promised: 6 of the 10 practice rows are words only (`none`): no code holds them yet; and the links are a session's reading, not yet read by Max.
+- promised: 9 of the 13 practice rows are words only (`none`, 2026-12-14): no code holds them yet; and the links are a session's reading, not yet read by Max.
 
 ### 17. GithubMaster is judged from outside.
 

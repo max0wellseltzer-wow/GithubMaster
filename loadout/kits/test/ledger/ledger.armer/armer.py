@@ -15,7 +15,6 @@ Measured: not measured.
 
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 
@@ -38,6 +37,7 @@ def main(piece: str, here: Path) -> int:
 
 
 def selftest() -> int:
+    import tempfile                              # the selftest's alone: a run does not pay its import
     table = "reads.fence    ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2\n" \
             "eager.saver    BREACHED: acted on the quiet case\n" "17 savers have a case"
     bad = [f"armed saver failed: {verdict('reads.fence', table)}"] * (verdict("reads.fence", table)[0] != 0)

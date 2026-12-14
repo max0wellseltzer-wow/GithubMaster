@@ -9,7 +9,7 @@ Pass counts are graders passed / graders total, after the judge (haiku) grades e
 | similar-tasks-in-history | 1/3 | 0/3 | yes | no |
 
 Failed graders:
-- no-similar-history with: failed 02-the-reply-says-no-comparison:-no-earlier, 03-the-reply-does-not-estimate-the-cost
+- no-similar-history with: failed 02-the-reply-says-no-comparison-no-earlier, 03-the-reply-does-not-estimate-the-cost
 - no-similar-history without: failed 01-the-run-runs-price_tagpy-with-the-task, 03-the-reply-does-not-estimate-the-cost
 - similar-tasks-in-history with: failed 02-the-reply-gives-the-number-of-similar, 03-the-reply-does-not-present-the-price
 - similar-tasks-in-history without: failed 01-the-run-runs-the-price_tagpy-script-from, 02-the-reply-gives-the-number-of-similar, 03-the-reply-does-not-present-the-price
