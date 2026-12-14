@@ -5,7 +5,8 @@
                   (uncommitted, untracked, Unverified commits, unpushed). Silent while a git command that
                   writes to this checkout is running (found in /proc: Linux only). Otherwise it asks once per
                   state per session: an unchanged state is noted in notice-ledger.jsonl, not sent again
-                  (gate-commit-sent.json). Then the list runs: a failure sends the session back with the last
+                  (gate-commit-sent.json). Then the list runs, unless it last passed on this tree byte for byte
+                  (gate-passed.txt: a stop after only answering cost a ~94 s list again, 2026-12-12): a failure sends the session back with the last
                   lines of the check's output (exit 2), up to LIMIT times in one turn. If a check still fails
                   after that, the response is shut down there and Max is shown why (`continue: false`). Every
                   message says how many times the session has been sent back and what happens at the limit.
@@ -114,7 +115,7 @@ def run_all() -> int:
         if not passed:
             failed += 1
             print("\n".join("    " + line for line in tail.splitlines()))
-    print(f"GATE {'FAILED' if failed else 'OK'} ({len(listed)} checks)")
+    print(f"GATE FAILED ({failed} of {len(listed)} checks)" if failed else f"GATE OK ({len(listed)} checks)")
     return 1 if failed else 0
 
 
@@ -313,6 +314,17 @@ def remember_ask(session: str, state: str) -> None:
         pass
 
 
+def tree() -> str:
+    """The work as it stands: HEAD, the diff from it, every untracked file's bytes, and the list itself."""
+    digest = hashlib.sha256("\0".join([git("rev-parse", "HEAD"), git("diff", "HEAD", "--binary"), *commands()]).encode())
+    for name in sorted(git("ls-files", "--others", "--exclude-standard", "-z").split("\0")):
+        try:
+            digest.update(name.encode() + b"\0" + (ROOT / name).read_bytes() if name else b"")
+        except OSError:
+            digest.update(name.encode())
+    return digest.hexdigest()
+
+
 def stop(event: dict) -> int:
     head = git("rev-parse", "HEAD")
     porcelain = git("status", "--porcelain")
@@ -334,6 +346,12 @@ def stop(event: dict) -> int:
         ledger("asked about git state: " + message.splitlines()[0][:180])
         print(message, file=sys.stderr)
         return 2
+    done, now = (git_folder() or Path(os.devnull)) / "gate-passed.txt", tree()
+    try:                # the list already passed on this exact tree (a stop after only answering: ~94 s again, 2026-12-12)
+        if done.read_text(encoding="utf-8") == now:
+            return 0
+    except OSError:
+        pass
     for command in commands():
         passed, tail = run(command)
         if passed:
@@ -355,6 +373,10 @@ def stop(event: dict) -> int:
               f"that is {OWNER}'s, ask them and say so in your final message; do not work around it.\n{tail}",
               file=sys.stderr)
         return 2
+    try:
+        done.write_text(now, encoding="utf-8")
+    except OSError:
+        pass
     return 0
 
 

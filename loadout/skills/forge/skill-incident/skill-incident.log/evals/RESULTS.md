@@ -43,3 +43,17 @@ Tokens (sum of total_tokens): with 425,384, without 314,894.
 - One grader (the author). Each case has a single misfire, so the log format is checked on one line per run.
 - Some child Bash calls were denied by permission rules. Per-run detail beyond the grader verdicts was not
   re-checked for this file.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-incident/skill-incident.log --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| quiet-with-pipe-char | 4/5 | 0/5 | yes |
+| trigger-miss-asks-to-create | 0/5 | 1/5 | yes |
+
+Verdict (2026-12-13): TOO FEW (2 cases; 6 needed for a verdict): 1 won / 1 lost / 0 tied.

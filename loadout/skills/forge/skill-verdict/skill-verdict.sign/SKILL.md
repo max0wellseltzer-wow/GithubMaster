@@ -18,10 +18,10 @@ For a version that first measures how noisy the runs are, use `skill-verdict-cal
    python -B {{GHM}}/loadout/skills/forge/skill-verdict/verdict.py <workspace>/iteration-N
    ```
    To compare other configurations: `--a with_skill --b old_skill`.
-3. Read the first line: `VERDICT: ... WIN | LOSS | TIE`.
+3. Read the first line: `VERDICT: ... WIN | LOSS | TIE | TOO FEW`.
 4. Report to the user in this shape:
    ```
-   VERDICT: <WIN | LOSS | TIE> - <skill> vs <baseline>
+   VERDICT: <WIN | LOSS | TIE | TOO FEW> - <skill> vs <baseline>
    cases:   <won>/<lost>/<tied>, p=<p>
    cost:    <tokens per run, both sides>
    meaning: <one plain line>
@@ -33,8 +33,9 @@ For a version that first measures how noisy the runs are, use `skill-verdict-cal
 - **WIN**: the skill passed more cases than the baseline, and a split this uneven is unlikely by chance
   (p at most 0.05). Keep it.
 - **LOSS**: the baseline did better. Do not keep the skill as is, however cheap it is.
-- **TIE**: the cases do not tell them apart. With 5 cases a verdict is impossible even at 5-0 (p=0.0625):
-  the script says how many cases must differ. Next step: add cases that the baseline is likely to fail.
+- **TIE**: 6 or more cases, and they do not tell them apart. Next step: add cases that the baseline is likely to fail.
+- **TOO FEW**: under 6 cases. No verdict exists: even 5-0 gives p=0.0625. Never report it as a TIE or a WIN.
+  Next step: add cases (GithubMaster's checkup warns about any RESULTS.md verdict on fewer than 6).
 
 ## Rules
 

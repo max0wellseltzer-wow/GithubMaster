@@ -9,7 +9,8 @@ goes to "ask", and so does deleting a remote branch (--delete, -d, :branch). `ba
 newlines; quoting is read with shlex. Long options may be abbreviated (`--mir`, `--al`, `--dele`), the remote may be
 `--repo`, a glob refspec (`refs/heads/*:refs/heads/*`) counts every local branch it fits, `@` is HEAD, `git.exe`, `rtk git` and
 `send-pack` are read, and so are `git -c remote.<n>.push=...`, `-c push.default=matching` and `git config remote.<n>.push main`.
-Not seen: a push hidden in a script file, an alias or a variable.
+A refspec made by `$(git branch --show-current)` is HEAD; one made by any other $(...) or by a variable neither the command
+nor the environment sets goes to "ask". Not seen: a push hidden in a script file.
 """
 
 from __future__ import annotations
@@ -106,13 +107,27 @@ def pattern(spec: str) -> bool:
     return "*" in target(spec)
 
 
+HERE_BRANCH = re.compile(r"\$\(\s*git\s+(?:branch\s+--show-current|rev-parse\s+--abbrev-ref\s+HEAD|symbolic-ref\s+--short\s+HEAD)\s*\)"
+                         r"|`\s*git\s+(?:branch\s+--show-current|rev-parse\s+--abbrev-ref\s+HEAD|symbolic-ref\s+--short\s+HEAD)\s*`")
+
+
+def spelled(spec: str) -> str | None:
+    """A refspec with its variables filled in from the environment and `$(git branch --show-current)` read as HEAD;
+    None when what it names cannot be read (any other $(...) or `...`, an unset variable)."""
+    spec = HERE_BRANCH.sub("HEAD", spec)
+    if "$(" in spec or "`" in spec:
+        return None
+    spec = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: os.environ.get(m.group(1) or m.group(2)) or (os.environ.get("USERPROFILE") if "HOME" in m.groups() else None) or "\0", spec)
+    return None if "$" in spec or "\0" in spec else spec
+
+
 def ask(text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": text}}
 
 
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
-    forced_seen, deleted_seen = False, False
+    forced_seen, deleted_seen, unread_seen = False, False, False
     for words in kit.commands(kit.command(ev), slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
         got = pushes(words)
         if got is None:
@@ -120,6 +135,8 @@ def reply(ev: dict) -> dict | None:
                 return kit.deny("[mainpush.refuse] Setting a remote's push refspec to main or master is refused: the next `git push` would land there.")
             continue
         where, specs, forced, deleted = got
+        unread_seen |= None in [spelled(s) for s in specs]
+        specs = [s for s in map(spelled, specs) if s is not None]
         branch = lambda: kit.git(top / where if where else top, "rev-parse", "--abbrev-ref", "HEAD").strip()  # noqa: E731
         local = lambda: kit.git(top / where if where else top, "branch", "--format=%(refname:short)").split()  # noqa: E731
         names = [n for s in specs for n in (local() if s == "(every branch)" else
@@ -129,6 +146,9 @@ def reply(ev: dict) -> dict | None:
             return kit.deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.")
         forced_seen |= forced
         deleted_seen |= deleted
+    if unread_seen:
+        return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "
+                   "so it cannot tell whether it lands on main. Write the branch name out, or confirm.")
     if deleted_seen:
         return ask("[mainpush.refuse] This push deletes a branch on the remote (--delete, -d or :branch). Its commits "
                    "may exist nowhere else. Confirm this is wanted.")
@@ -157,7 +177,11 @@ def selftest() -> int:
                 "git -c remote.origin.push=HEAD:main push origin", "git -c remote.origin.push=feat:refs/heads/main push",
                 "git -c push.default=matching push", "git config remote.origin.push HEAD:main",
                 "git config --local remote.origin.push +HEAD:refs/heads/master", "git send-pack . main",
-                "git -cremote.origin.push=HEAD:main push origin", "git --no-pager push origin main", "git -P -c a=b push origin main"):
+                "git -cremote.origin.push=HEAD:main push origin", "git --no-pager push origin main", "git -P -c a=b push origin main",
+                # a refspec made by $(...) or a variable (PROOF.md: text guards were passed by them)
+                "git push origin $(echo main)", "git push origin `echo main`", "git push origin HEAD:$(echo main)",
+                "git push origin $UNSET_IN_MAINPUSH_TEST", "B=main; git push origin $B", "git push origin $(git branch --show-current)",
+                "git push origin $(echo x); git push origin main"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     kit.git(top, "checkout", "-q", "-b", "feat")
     for cmd in ("git push", "git push origin feat", "git push -u origin HEAD", "git pull origin main", "git log main",
@@ -166,7 +190,9 @@ def selftest() -> int:
                 "git push origin 'refs/heads/feat*:refs/heads/feat*'", "git -c remote.origin.push=HEAD:feat push origin",
                 "git -c push.default=current push", "git config remote.origin.push HEAD:feat", "git config user.name main",
                 "git config --get remote.origin.push", "git.exe push origin feat", "rtk git push origin feat",
-                "git push --set-upstream origin feat", "git push --tags origin", "git commit -m 'git push origin main'"):
+                "git push --set-upstream origin feat", "git push --tags origin", "git commit -m 'git push origin main'",
+                "git push -u origin $(git branch --show-current)", "git push origin \"$(git rev-parse --abbrev-ref HEAD)\"",
+                "B=feat; git push origin $B", "git push origin HEAD:\"$HOME\""):
         bad += [f"refused: {cmd}"] * (asks(cmd))
     for cmd in ("git push --force origin feat", "git push -fu origin feat", "git push --mirror origin",
                 "git push origin +feat:feat", "git push --force-with-lease origin feat",

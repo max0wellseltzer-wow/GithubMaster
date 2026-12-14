@@ -40,3 +40,17 @@ not changed. A future iteration needs a real fresh-session run to test steps 2 t
 
 - One grader (the author). Each case has three or two lines, so the report format is checked on a small input.
 - Some child Bash calls were denied by permission rules. File checks were made on the sandbox copy only.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-incident/skill-incident.replay --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| replay-broke-after-change | 4/5 | 1/5 | yes |
+| replay-held-and-open | 3/5 | 1/5 | yes |
+
+Verdict (2026-12-13): TOO FEW (2 cases; 6 needed for a verdict): 2 won / 0 lost / 0 tied.

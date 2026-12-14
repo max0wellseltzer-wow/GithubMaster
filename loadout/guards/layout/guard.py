@@ -20,7 +20,12 @@ allows the tool call or refuses it, because a printed warning is not a protectio
   PreToolUse Bash          refuse the shell routes to a new file outside the layout -
                            redirects (quoted or not), tee, touch, cp, mv, mkdir, dd,
                            downloads - and refuse outright the writers whose target
-                           cannot be read from the command (patch, git apply). A relative
+                           cannot be read from the command (patch, git apply). Variables
+                           the command sets (or the environment holds) are filled in; the
+                           commands inside $(...) and `...` are read; `cp -t DIR`,
+                           `curl --output=F` and `python -c` / a heredoc fed to python
+                           (read with Python's parser) are seen. A path that cannot be
+                           read (an unset variable, what $(...) prints) is refused. A relative
                            path is judged where it will land: under the folder the shell
                            is in, which a `cd` moves. Still a speed bump: `python
                            script.py` can write anything, and is allowed because
@@ -80,7 +85,7 @@ LAYOUTS = {
         ".gitignore", ".gitattributes", ".mcp.json",
         "src/**", "tests/**", "tools/*", "config/*", "config/*/*",
         "docs/README.md", "docs/*/**", "docs/*/*/**",
-        "scratch/**", "data/**", ".claude/*", ".git/**", *INSTALLED,
+        "scratch/**", "data/**", ".claude/*", ".claude/hooks/*", ".git/**", *INSTALLED,
     ),
     "project": (
         "scratch/**", "data/derived/**", "data/raw/**", "data/records/**", "data/witness/**",
@@ -255,10 +260,21 @@ def layout() -> tuple:
     return tuple(LAYOUT) + tuple(globs(EXTRA_LAYOUT))
 
 
-def matches(relative: str, pattern: str) -> bool:
-    if fnmatch.fnmatch(relative, pattern):
-        return True
-    return pattern.endswith("/**") and relative.startswith(pattern[:-3] + "/")
+def matches(relative: str, pattern: str, crosses: bool = False) -> bool:
+    """Whether a path fits a layout glob. `*` is one folder level and `**` one or more, as in a shell: fnmatch's `*`
+    crossed `/`, so `loadout/*.py` let in loadout/a/b/c.py (2026-11-17). crosses=True keeps the old, wider reading:
+    the protected list uses it, where a wider match is the safe side."""
+    if crosses:
+        return fnmatch.fnmatch(relative, pattern) or pattern.endswith("/**") and relative.startswith(pattern[:-3] + "/")
+    return levels_fit(relative.split("/"), pattern.split("/"))
+
+
+def levels_fit(parts: list, globs: list) -> bool:
+    if not globs:
+        return not parts
+    if globs[0] == "**":
+        return any(levels_fit(parts[cut:], globs[1:]) for cut in range(1, len(parts) + 1))
+    return bool(parts) and fnmatch.fnmatch(parts[0], globs[0]) and levels_fit(parts[1:], globs[1:])
 
 
 def inside_layout(relative: str) -> bool:
@@ -417,6 +433,8 @@ def place(target: str, base):
     A relative path lands under the folder the shell is in (`base`); when that folder is not known, nowhere
     that can be named: None."""
     target = os.path.expanduser(target) if target.startswith("~") else target
+    if os.name != "nt" and re.match(r"[A-Za-z]:[\\/]", target):
+        target = "/" + target[0] + "/" + target[3:].replace("\\", "/")   # a Windows drive path is outside the repo
     drive = re.match(r"^/([A-Za-z])(?=/|$)", target) if os.name == "nt" else None
     path = Path(drive.group(1).upper() + ":" + (target[2:] or "/")) if drive else Path(target)
     return path if path.is_absolute() else None if base is None else base / path
@@ -427,7 +445,7 @@ def peel(words: list) -> tuple:
     `bash -lc 'touch x'` is a script to read again. A prefix used to hide the whole command."""
     while words:
         name = words[0].rsplit("/", 1)[-1]
-        if re.fullmatch(r"\w+=.*", words[0]) or name in WRAPPERS:
+        if re.fullmatch(r"\w+=.*", words[0]) or name in WRAPPERS or words[0] in KEYWORDS:
             words = words[1:]
             while name in WRAPPERS and words and (words[0].startswith("-") or words[0].isdigit()):
                 words = words[1:]                        # options, and the number `nice -n 5` / `timeout 9` takes
@@ -438,52 +456,387 @@ def peel(words: list) -> tuple:
     return words, ""
 
 
-def shell_targets(command: str, cwd=None, edits: bool = False) -> list:
+def shell_targets(command: str, cwd=None, edits: bool = False, known=None) -> list:
     """Paths this command would create, as far as the text can say, each as the full path it lands at. A
     relative one lands under the folder the shell is in (`cwd`; the repo root when none is given), and a
     `cd` in the command moves that folder for what follows, until the bracket it sits in closes. After a
     `cd` the text does not spell out (a variable, `cd -`) the folder is not known, and a relative path comes
-    back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full."""
+    back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full.
+    A variable is spelled from what the command set (`F=x`, `export F=x`, `for f in a b`) or the environment;
+    a $(...) or `...` runs, so its commands are read too, and a path made of what one prints is None. Python run
+    from the line (`python -c CODE`, a heredoc fed to python) is read with Python's own parser (python_writes)."""
     found, base, held = [], Path(cwd) if cwd else ROOT, []
+    known = dict(known or {})             # name -> its values (None: set, but to what the text cannot say)
     before, trail = None, []              # where `cd -` goes back to, and what `popd` goes back through
+    for code in python_fed(command or ""):                # python3 - <<'PY' ... PY: the body is the program
+        found.extend(python_landing(code, base, edits, known))
     # `>|` is a redirect, not a pipe. Normalise it first or the splitter below cuts the
     # command in half and the target is lost.
-    text = strip_heredocs(command or "").replace(">|", ">")
-    for segment in SPLIT.split(text):
+    text, inner = lift_substitutions(strip_heredocs(command or "").replace(">|", ">"))
+    cuts = [0] + [cut.end() for cut in SPLIT.finditer(text)]
+    for at, segment in zip(cuts, SPLIT.split(text)):
+        for number in re.findall(SUBST + r"(\d+)" + SUBST, segment):   # echo $(touch x): what runs inside runs here
+            found.extend(shell_targets(inner[int(number)], base, edits, known) if base else [None])
         segment = segment.strip()
         opened = len(segment) - len(segment.lstrip("( "))
         held += [base] * segment[:opened].count("(")          # a ( ... ) keeps its cd to itself
         made = redirect_targets(tokens(segment.lstrip("({ ").rstrip(")} ")))
-        words, script = peel(tokens(segment.lstrip("({ ").rstrip(")} ")))
+        raw = tokens(segment.lstrip("({ ").rstrip(")} "))
+        remember(raw, known)
+        words, script = peel(raw)
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] if words else ""
+        if words and words[0].startswith(("$", SUBST)) and spell(words[0], known) == [None]:
+            found.append(None)                           # $(echo touch) x, $UNSET x: what runs cannot be read
         plain = [word for word in words[1:] if not word.startswith("-")]
         if script:                                       # bash -c 'touch x': read the script, where the shell is
-            found.extend(shell_targets(script, base, edits) if base else [None])
-        if edits and (name in ("tee", "mv", "touch", "truncate", "rm", "unlink", "shred") or name in ("sed", "perl", "ruby")
+            inherited = dict(known, **{w.split("=", 1)[0]: spell(w.split("=", 1)[1], known) for w in raw
+                                       if re.fullmatch(r"\w+=.*", w)})        # F=x bash -c 'touch $F'
+            found.extend(shell_targets(script, base, edits, inherited) if base else [None])
+        if name in TAKES_LAST:
+            sources, landing = lands_in(words[1:], base, known)
+            made.extend(landing + (sources if edits and name == "mv" else []))   # mv takes the source away too
+        if edits and (name in ("tee", "touch", "truncate", "rm", "unlink", "shred") or name in ("sed", "perl", "ruby")
                       and any(re.match(r"-\w*i|--in-place", w) for w in words[1:])):
             made.extend(plain)                           # a file already there that is changed in place
-        elif edits and name in ("cp", "install", "ln"):
-            made.extend(plain[-1:])
+        if PYTHON_RUN.fullmatch(name):
+            code = python_inline(text[at:])
+            if code is not None:
+                found.extend(python_landing(code, base, edits, known))
         if name in ("cd", "pushd", "popd"):
-            spelled = name != "popd" and len(plain) == 1 and not re.search(r"[$`*?]", plain[0])
+            spelled = name != "popd" and len(plain) == 1 and not re.search(r"[$`*?" + SUBST + "]", plain[0])
             there = (place(plain[0], base) if spelled else Path.home() if name == "cd" and not words[1:] else
                      before if words[1:] == ["-"] else trail.pop() if name == "popd" and trail else None)
             trail += [base] if name == "pushd" else []
             before, base = base, there
         elif name == "dd":
             made.extend(word[3:] for word in words if word.startswith("of="))
-        elif name in TAKES_LAST:
-            made.extend(plain[-1:] if len(plain) >= 2 else [])
         elif name in ("curl", "wget"):
-            made.extend(value for flag, value in zip(words[1:], words[2:]) if flag in DOWNLOAD_FLAGS or re.fullmatch(r"-[a-zA-Z]+[oO]", flag))   # -o, -sSo
+            made.extend(downloads(name, words[1:]))
         elif name in ("touch", "mkdir", "tee"):
             made.extend(plain)
-        elif name in MAKERS:
+        elif name in MAKERS and name not in TAKES_LAST:
             made.extend(plain[:1])
-        found.extend(place(target, base) for target in made)
+        for target in made:
+            found.extend(None if spelled is None else place(spelled, base) if base or os.path.isabs(spelled) else None
+                         for spelled in spell(target, known))
         for _ in range(min(len(held), segment[len(segment.rstrip(") ")):].count(")"))):
             base = held.pop()
     return found
+
+
+SUBST = "\x01"         # marks where a $(...) or `...` stood once lifted out: what it prints cannot be known here
+NAMED = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{"}   # `do touch x` is `touch x`
+
+
+def lift_substitutions(text: str) -> tuple:
+    """(the text with each $(...) and `...` outside single quotes swapped for a mark, the commands inside them)."""
+    out, inner, quote, i = [], [], "", 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if c == "'" and quote != '"' or c == '"' and quote != "'":
+            quote = "" if quote == c else c
+        elif quote != "'" and (text.startswith("$(", i) or c == "`"):
+            end = closing(text, i + 1) if c == "$" else (text.find("`", i + 1) + 1 or len(text))
+            inner.append(text[i + 2:end - 1] if c == "$" else text[i + 1:end - 1])
+            out.append(SUBST + str(len(inner) - 1) + SUBST)
+            i = end
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out), inner
+
+
+def closing(text: str, at: int) -> int:
+    """Just past the `)` that closes the `(` at `at`, quotes and nesting kept; the end of the text if none does."""
+    depth, quote, i = 0, "", at
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if c == "'" and quote != '"' or c == '"' and quote != "'":
+            quote = "" if quote == c else c
+        elif not quote and c == "(":
+            depth += 1
+        elif not quote and c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
+def envvar(name: str):
+    """The environment's value; Windows has no HOME, so it reads USERPROFILE."""
+    return os.environ.get(name) or (os.environ.get("USERPROFILE") if name == "HOME" else None)
+
+
+def spell(word: str, known: dict) -> list:
+    """Each way a word can read once its variables are filled in, from what the command set or the environment;
+    None where that cannot be known (a $(...), an unset or computed variable, $1, ${X:-y})."""
+    if SUBST in word:
+        return [None]
+    found = NAMED.search(word)
+    head = word[:found.start()] if found else word
+    if "$" in head:
+        return [None]
+    if not found:
+        return [word]
+    name = found.group(1) or found.group(2)
+    values = known[name] if name in known else [envvar(name)] if envvar(name) else [None]
+    tails = spell(word[found.end():], known)
+    return [None if value is None or tail is None else head + value + tail for value in values[:16] for tail in tails]
+
+
+def remember(raw: list, known: dict) -> None:
+    """Note what a command sets for those after it: `F=x`, `export F=x` (declare, local, readonly, typeset), `for f in a b`."""
+    if raw[:1] == ["for"] and len(raw) > 1:
+        values = [v for w in raw[3:] for v in spell(w, known)] if raw[2:3] == ["in"] else [None]
+        known[raw[1]] = values or [None]
+        return
+    if raw[:1] in (["export"], ["declare"], ["local"], ["readonly"], ["typeset"]):
+        raw = [w for w in raw[1:] if not w.startswith("-")]
+    elif not raw or not all(re.fullmatch(r"\w+=.*", w) for w in raw):
+        return                                           # F=x cmd: F is cmd's alone
+    for word in raw:
+        if "=" in word:
+            name, value = word.split("=", 1)
+            known[name] = spell(value, known)
+        else:
+            known.setdefault(word, [envvar(word)] if envvar(word) else [None])
+
+
+def lands_in(args: list, base, known: dict) -> tuple:
+    """(sources, where they land) for cp, mv, install and ln: into the folder `-t DIR` / `-tDIR` /
+    `--target-directory=DIR` names, or the last word; into it, by name, when that is a folder."""
+    into, words, skip = None, [], False
+    for i, word in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        long = re.fullmatch(r"--(t[\w-]*)(?:=(.*))?", word)
+        short = re.fullmatch(r"-[a-zA-Z]*?t(.*)", word) if not word.startswith("--") else None
+        if long and "target-directory".startswith(long.group(1)):
+            into = long.group(2) if long.group(2) is not None else (args[i + 1] if i + 1 < len(args) else "")
+            skip = long.group(2) is None
+        elif short:
+            into = short.group(1) or (args[i + 1] if i + 1 < len(args) else "")
+            skip = not short.group(1)
+        elif not word.startswith("-"):
+            words.append(word)
+    if into is None:
+        if len(words) < 2:
+            return words, []
+        last = words.pop()
+        spelled = spell(last, known)[0]
+        folder = spelled is not None and base is not None and (last.endswith("/") or place(spelled, base).is_dir())
+        if not folder:
+            return words, [last]
+        into = last
+    return words, [into.rstrip("/") + "/" + word.rstrip("/").rsplit("/", 1)[-1] for word in words]
+
+
+def downloads(name: str, args: list) -> list:
+    """Where curl or wget saves: -o F, -sSo F, -oF, --output F, --output=F (wget: -O, --output-document)."""
+    out = []
+    for flag, value in zip(args, args[1:] + [""]):
+        if flag in DOWNLOAD_FLAGS or re.fullmatch(r"-[a-zA-Z]+[oO]", flag):
+            out.append(value)
+        elif got := re.fullmatch(r"--output(?:-document)?=(.+)", flag) or re.fullmatch(
+                r"-[a-zA-Z]*?" + ("o" if name == "curl" else "O") + r"(.+)", flag):
+            out.append(got.group(1))
+    return [target for target in out if target]
+
+
+# ------------------------------------------------------------------------ python
+# `python -c CODE` and a heredoc fed to python write files a shell reading never sees. The code is read with Python's
+# own parser, as envdump.refuse reads it: a string that only holds "open(" is text, a call is a call.
+
+PYTHON_RUN = re.compile(r"python[\d.]*")
+SHELL_RUNNERS = {"system", "popen", "run", "call", "check_call", "check_output", "Popen", "getoutput", "getstatusoutput",
+                 "spawn"}
+FIRST_ARG = {"makedirs", "mkdir", "remove", "unlink", "rmdir", "removedirs", "truncate", "mkfifo", "mknod", "rmtree", "utime"}
+SECOND_ARG = {"copy", "copy2", "copyfile", "copytree", "move", "symlink", "link", "copymode", "copystat"}
+BOTH_ARGS = {"rename", "renames", "replace"}
+PATH_SELF = {"write_text", "write_bytes", "touch", "symlink_to", "hardlink_to"}
+PATH_KINDS = {"Path", "PurePath", "PosixPath", "WindowsPath", "PurePosixPath", "PureWindowsPath"}
+MODULES = {"os", "shutil", "io", "codecs", "subprocess", "pathlib", "posix", "nt", "builtins", "_io"}
+
+
+def python_inline(text: str):
+    """The code of a `python [flags] -c CODE` at the start of `text`, or None (a script file, -m, no -c). Read with
+    quotes kept, since the splitter above cuts inside them."""
+    try:
+        lexer = shlex.shlex(text.lstrip("({ "), posix=True, punctuation_chars=";&|()")
+        lexer.whitespace_split = True
+        words = []
+        for word in lexer:
+            if word and set(word) <= set(";&|()"):
+                break
+            words.append(word)
+    except ValueError:
+        return None                                      # quotes that never close: bash runs none of it
+    words, _ = peel(words)
+    args = words[1:] if words and PYTHON_RUN.fullmatch(words[0].rsplit("/", 1)[-1]) else []
+    skip = False
+    for i, word in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        if not word.startswith("-") or word in ("-", "-m") or word.startswith("-m"):
+            return None
+        if word in ("-X", "-W", "--check-hash-based-pycs"):
+            skip = True
+        elif word.startswith("-c") or not word.startswith("--") and word.endswith("c"):
+            return word[2:] if word.startswith("-c") and len(word) > 2 else (args[i + 1] if i + 1 < len(args) else "")
+    return None
+
+
+def python_fed(command: str) -> list:
+    """The bodies of heredocs fed to python to run: `python3 - <<'PY'` or `python <<PY`, not `python3 x.py <<PY`."""
+    bodies = []
+    for found in HEREDOC.finditer(command):
+        line = command[command.rfind(NL, 0, found.start()) + 1:found.start()]
+        words, _ = peel(tokens(SPLIT.split(line)[-1].strip().lstrip("({ ")))
+        if words and PYTHON_RUN.fullmatch(words[0].rsplit("/", 1)[-1]) and all(w.startswith("-") for w in words[1:]):
+            rest = command[found.end():].split(NL)[1:]
+            bodies.append(NL.join(rest[:next((i for i, l in enumerate(rest) if l.strip() == found.group(1)), len(rest))]))
+    return bodies
+
+
+def python_landing(code: str, base, edits: bool, known: dict) -> list:
+    """python_writes, placed: full paths, None where unknown, and the targets of the shell commands it runs."""
+    out = []
+    for item in python_writes(code):
+        if isinstance(item, tuple):
+            out.extend(shell_targets(item[1], base, edits, known) if base else [None])
+        else:
+            out.append(None if item is None or SUBST in item else place(item, base))
+    return out
+
+
+def python_writes(code: str) -> list:
+    """What Python code writes, read by Python's parser: a path (str), None where the code writes somewhere it does not
+    spell out (a variable from outside, sys.argv, exec of computed text), or ("sh", COMMAND) for a shell command it runs.
+    Seen: open/io.open/os.open in a writing mode, Path(...).write_text/.write_bytes/.touch/.mkdir/.open/.rename/.unlink,
+    os.makedirs/mkdir/remove/rename/replace/symlink/link, shutil.copy*/move/rmtree, os.system/popen, subprocess.*,
+    exec/eval of a string; names bound once to a string, `as` imports, getattr(os, "system")."""
+    import ast
+    import warnings
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError):
+        return [None]
+    alias, values, pathy = {}, {}, set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for one in node.names:
+                alias[one.asname or one.name.split(".")[0]] = one.name if isinstance(node, ast.ImportFrom) else one.name.split(".")[0]
+
+    def kind(node) -> str:
+        """The module or name a call goes to: `os`, `Path`, `open`..."""
+        if isinstance(node, ast.Name):
+            return alias.get(node.id, node.id)
+        if isinstance(node, ast.Attribute):
+            return node.attr
+        return ""
+
+    def is_path(node) -> bool:
+        return (isinstance(node, ast.Call) and kind(node.func) in PATH_KINDS) or (isinstance(node, ast.Name) and node.id in pathy) \
+            or (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) and is_path(node.left)) \
+            or (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("joinpath", "resolve", "absolute")
+                and is_path(node.func.value))
+
+    def value(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+            return node.value if isinstance(node.value, str) else node.value.decode("utf-8", "replace")
+        if isinstance(node, ast.Name):
+            return values.get(node.id)
+        if isinstance(node, ast.JoinedStr):
+            parts = [value(v.value if isinstance(v, ast.FormattedValue) else v) for v in node.values]
+            return None if None in parts else "".join(parts)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Div)):
+            left, right = value(node.left), value(node.right)
+            return None if left is None or right is None else left + ("/" if isinstance(node.op, ast.Div) else "") + right
+        if isinstance(node, ast.Call) and (kind(node.func) in PATH_KINDS or kind(node.func) in ("join", "joinpath")):
+            parts = ([value(node.func.value)] if kind(node.func) == "joinpath" else []) + [value(a) for a in node.args]
+            return None if None in parts or not parts else "/".join(parts)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("resolve", "absolute", "expanduser"):
+            return value(node.func.value)
+        return None
+
+    for node in ast.walk(tree):                          # names bound to a path once: f = "x"; p = Path("x")
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            values[node.targets[0].id] = value(node.value)
+            if is_path(node.value):
+                pathy.add(node.targets[0].id)
+    out = []
+
+    def arg(call, n, keyword=""):
+        given = call.args[n] if len(call.args) > n else next((k.value for k in call.keywords if k.arg == keyword), None)
+        return given
+
+    def path_of(node):
+        return value(node) if node is not None else None
+
+    def writing(mode) -> bool:
+        if mode is None:
+            return False                                 # open(f): reading
+        spelled = value(mode)
+        return spelled is None or bool(set(spelled) & set("wax+"))
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Call) and kind(func.func) == "getattr" and len(func.args) == 2:
+            name = value(func.args[1])                   # getattr(os, "system")(...)
+            receiver = func.args[0]
+            if name is None:
+                out.append(None)
+                continue
+        else:
+            name = kind(func)
+            receiver = func.value if isinstance(func, ast.Attribute) else None
+        on_module = receiver is None or kind(receiver) in MODULES
+        if name in ("exec", "eval", "compile") and receiver is None:
+            text = value(node.args[0]) if node.args else None
+            out.extend([None] if text is None else python_writes(text))
+        elif name in PATH_SELF and receiver is not None:
+            out.append(path_of(receiver))
+        elif name == "open":
+            if receiver is not None and is_path(receiver):
+                out.extend([path_of(receiver)] if writing(arg(node, 0, "mode")) else [])
+            elif on_module and kind(receiver) == "os":
+                out.append(path_of(arg(node, 0, "path")))
+            elif on_module:
+                out.extend([path_of(arg(node, 0, "file"))] if writing(arg(node, 1, "mode")) else [])
+        elif name in SHELL_RUNNERS and on_module and node.args:
+            given = node.args[0]
+            if isinstance(given, (ast.List, ast.Tuple)):
+                parts = [value(e) for e in given.elts]
+                out.append(None if None in parts else ("sh", shlex.join(parts)))
+            else:
+                spelled = value(given)
+                out.append(None if spelled is None else ("sh", spelled))
+        elif receiver is not None and is_path(receiver) and name in ("mkdir", "unlink", "rmdir", "rename", "replace"):
+            out.append(path_of(receiver))
+            out.extend([path_of(arg(node, 0, "target"))] if name in ("rename", "replace") else [])
+        elif on_module and name in FIRST_ARG:
+            out.append(path_of(arg(node, 0, "path")))
+        elif on_module and name in SECOND_ARG:
+            out.append(path_of(arg(node, 1, "dst")))
+        elif on_module and name in BOTH_ARGS and receiver is not None:
+            out.extend([path_of(arg(node, 0, "src")), path_of(arg(node, 1, "dst"))])
+    return out
 
 
 def opaque_writer(command: str) -> str:
@@ -642,9 +995,40 @@ HOLES = (("bash -c 'touch NOTES.md'", "NOTES.md"), ('sh -lc "echo hi > NOTES.md"
          ("ln -s src/x.py LINK", "LINK"), ("echo a | tee scratch/a NOTES.md", "NOTES.md"), ("echo x > ./config/../config/checks.txt", "config/checks.txt"),
          ("sed -i s/a/b/ config/checks.txt", "config/checks.txt"), ("perl -pi -e s/a/b/ config/checks.txt", "config/checks.txt"),
          ("cp src/x.py config/checks.txt", "config/checks.txt"), ("mv config/checks.txt scratch/c", "config/checks.txt"), ("rm config/twins-allowed.txt", "config/twins-allowed.txt"),
-         ("bash -c 'rm config/checks.txt'", "config/checks.txt"), ("echo x &> config/do-not-edit.txt", "config/do-not-edit.txt"))
+         ("bash -c 'rm config/checks.txt'", "config/checks.txt"), ("echo x &> config/do-not-edit.txt", "config/do-not-edit.txt"),
+         # writes into a folder named by -t, and curl's --output=: each made a file the guard never saw (PROOF.md, 2026-12-13)
+         ("cp -t junk src/x.py", "junk/x.py"), ("mv -t junk src/x.py", "junk/x.py"), ("cp --target-directory=config src/checks.txt", "config/checks.txt"),
+         ("mv -tconfig scratch/checks.txt", "config/checks.txt"), ("cp scratch/checks.txt config", "config/checks.txt"),
+         ("curl --output=NOTES.md http://x", "NOTES.md"), ("curl -oNOTES.md http://x", "NOTES.md"), ("wget --output-document=NOTES.md http://x", "NOTES.md"),
+         # a variable, $(...) and python -c (PROOF.md: every text guard was passed by them)
+         ("F=config/checks.txt; echo x > $F", "config/checks.txt"), ('export F=NOTES.md && touch "${F}"', "NOTES.md"),
+         ("for f in a NOTES.md; do touch $f; done", "NOTES.md"), ("echo $(touch NOTES.md)", "NOTES.md"), ("echo `touch NOTES.md`", "NOTES.md"),
+         ('x="$(echo hi; touch NOTES.md)"', "NOTES.md"),
+         ("python -c \"open('config/checks.txt', 'w').write('')\"", "config/checks.txt"),
+         ("python3 -c \"import pathlib; pathlib.Path('NOTES.md').write_text('x')\"", "NOTES.md"),
+         ("python -c \"from pathlib import Path as P; (P('config') / 'checks.txt').write_text('')\"", "config/checks.txt"),
+         ("python -c \"import os; os.makedirs('junk/a')\"", "junk/a"), ("python -c \"import shutil; shutil.copy('a', 'NOTES.md')\"", "NOTES.md"),
+         ("python -c \"import os; os.system('touch NOTES.md')\"", "NOTES.md"), ("python -c \"import os; os.remove('config/checks.txt')\"", "config/checks.txt"),
+         ("python -c \"f = 'NOTES.md'; open(f, mode='a')\"", "NOTES.md"), ("python -c \"exec('open(\\\"NOTES.md\\\", \\\"w\\\")')\"", "NOTES.md"),
+         ("python3 - <<'PY'" + NL + "open('config/checks.txt', 'w')" + NL + "PY", "config/checks.txt"),
+         ("python3 <<PY" + NL + "import subprocess" + NL + "subprocess.run(['touch', 'NOTES.md'])" + NL + "PY", "NOTES.md"))
+# Where a write lands cannot be read from the text: the target comes back unknown (None), and guard_bash refuses it.
+UNKNOWN = ("echo x > $(echo config/checks.txt)", "touch $UNSET_IN_GHM_SELFTEST", "touch `cat name.txt`",
+           "python -c \"import sys; open(sys.argv[1], 'w')\" NOTES.md", "python -c \"exec(input())\"",
+           "python -c \"import os; os.makedirs(os.environ['X'])\"")
+SEGMENTS = (("loadout/x.py", "loadout/*.py", True), ("loadout/a/x.py", "loadout/*.py", False), ("tools/a/b.py", "tools/*", False),
+            ("tools/b.py", "tools/*", True), ("config/a/b/c.toml", "config/*/*", False), ("src/a/b/c.py", "src/**", True),
+            ("src", "src/**", False), ("docs/30-ref/a/b.md", "docs/*/**", True), ("docs/loose.md", "docs/*/**", False),
+            ("loadout/starts/a/b/skeleton/x/y.md", "loadout/starts/*/*/skeleton/**", True),
+            ("loadout/starts/a/b/c/skeleton/y.md", "loadout/starts/*/*/skeleton/**", False), (".claude/x/y.md", ".claude/*", False))
 HOLES_OK = ("git commit -m 'fix'", "make test 2>&1 | tail -5", "make &> scratch/o.txt", "npm run build & echo started", "bash -c 'ls src'", "env A=1 python tools/check.py",
-            "sed -n p config/checks.txt", "sed -i s/a/b/ src/x.py", "cat config/checks.txt > scratch/c.txt", "cp config/checks.txt scratch/c.txt", "curl -sSo scratch/g.json http://x")
+            "sed -n p config/checks.txt", "sed -i s/a/b/ src/x.py", "cat config/checks.txt > scratch/c.txt", "cp config/checks.txt scratch/c.txt", "curl -sSo scratch/g.json http://x",
+            "cp -t scratch config/checks.txt", "curl --output=scratch/g.json http://x", "F=scratch/o.txt; echo hi > $F", 'echo hi > "$HOME/ghm-x.txt"',
+            "echo $(git rev-parse HEAD) > scratch/head.txt", "git commit -m \"$(cat <<'EOF'" + NL + "fix: touch NOTES.md; cp a b" + NL + "EOF" + NL + ")\"",
+            "python -c \"print(open('config/checks.txt').read())\"", "python -c \"open('scratch/o.txt', 'w').write('x')\"",
+            "python -c \"import json, pathlib; json.loads(pathlib.Path('config/x.json').read_text())\"", "python -c \"print('open(1, \\\"w\\\")')\"",
+            "python3 - <<'PY'" + NL + "print(open('README.md').read())" + NL + "PY", "for f in src/a.py src/b.py; do python $f; done",
+            "echo $((1 + 2)) > scratch/n.txt", 'deck note "a; vars/\\$()/python -c x" 2>&1')
 
 
 def selftest() -> int:
@@ -718,8 +1102,17 @@ def selftest() -> int:
         if lands not in [target_relative(t) for t in shell_targets(command, edits=True)]:
             problems.append("a hole is open: " + command)
     for command in HOLES_OK:                         # must still pass: no stray file, no protected file
-        if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command):
+        if [r for r in map(target_relative, shell_targets(command, edits=True)) if r and protected(r)] or [r for r in map(target_relative, shell_targets(command)) if r and not any(matches(r, g) for g in LAYOUTS["project"])] or names_refusal(command) or None in shell_targets(command, edits=True):
             problems.append("false positive on " + command)
+    for command in UNKNOWN:
+        if None not in shell_targets(command, edits=True):
+            problems.append("an unreadable write is not refused: " + command)
+    # a layout `*` is one folder level, as in a shell; fnmatch's crossed `/`, so loadout/*.py let in loadout/a/b/c.py (2026-11-17)
+    for path, pattern, want in SEGMENTS:
+        if matches(path, pattern) != want:
+            problems.append("layout glob " + pattern + (" misses " if want else " lets in ") + path)
+    if not matches("config/a/b.txt", "config/*", crosses=True) or not protected("CONFIG/checks.txt"):
+        problems.append("a protected pattern no longer covers what is below it")
     # the session's own handoff note is the one main-folder edit allowed; another session's, or one not yet made, is not
     held_dir = os.environ.get("GHM_HANDOFF_DIR")
     os.environ["GHM_HANDOFF_DIR"] = "workshop/vaults/perm handoffs"
@@ -778,9 +1171,9 @@ def guard_bash(command: str, cwd=None) -> int:
             return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
     for target in shell_targets(command or "", cwd):
         if target is None:                # like the opaque writers: what cannot be read is not waved through
-            return deny("this command makes a file by a relative path after a `cd` whose folder the "
-                        "guard cannot read from the text (a variable, `cd -`), so it cannot tell where "
-                        "the file lands. Write that path in full, or `cd` to a folder that is spelled out.")
+            return deny("this command writes a file whose path the guard cannot read from the text: a variable "
+                        "set elsewhere, what a $(...) prints, a `cd` to such a folder, or Python that builds the "
+                        "path (sys.argv, exec). It cannot tell where the file lands. Write that path out in full.")
         relative = target_relative(target)
         if relative is None:
             continue                      # outside this repo: not ours to police
@@ -828,7 +1221,7 @@ def startup_allowance(relative: str):
 
 def protected(relative: str) -> bool:
     """In config/do-not-edit.txt, or one of Max's lists that is protected whatever that file says; case ignored (Windows, macOS)."""
-    return any(matches(relative.lower(), pattern.lower()) for pattern in (*ALWAYS_PROTECTED, *globs(PROTECTED_LIST)))
+    return any(matches(relative.lower(), pattern.lower(), crosses=True) for pattern in (*ALWAYS_PROTECTED, *globs(PROTECTED_LIST)))
 
 
 # ------------------------------------------------------------------------ homes (GithubMaster only)

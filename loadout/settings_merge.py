@@ -117,6 +117,19 @@ def usage_lines(doc: str | None) -> str:
     return "\nusage: " + "\n       ".join(lines) if lines else ""
 
 
+def git_bash(platform: str = sys.platform, which=shutil.which) -> str | None:
+    """The bash a hook command runs in. On Windows: Git for Windows' bash.exe beside git.exe (<git>/../bin or
+    <git>/../usr/bin), or None; never the bash PATH names, which can be System32's (or WindowsApps') WSL launcher:
+    with no Linux installed it waits forever, and PowerShell hung on it (card 2026-11-30_mj9cAZig). Elsewhere: PATH's."""
+    if platform != "win32":
+        return which("bash")
+    git = which("git")
+    for near in ((Path(git).resolve().parent.parent / sub / "bash.exe") for sub in ("bin", "usr/bin")) if git else ():
+        if near.is_file():
+            return str(near)
+    return None
+
+
 def repo_folder(repo: Path) -> Path:
     """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
     not made, so every writer below leaves nothing behind for it. When the program that was run is a piece's own
@@ -352,8 +365,10 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     ask = lambda *a: (repo / subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True).stdout.strip()).resolve()  # noqa: E731
     scripts, runs = [Path(n) for n in scripts], Path(scripts[0]).name
     missing = [n.name for n in scripts if not n.is_file()]
-    if missing or not (repo / ".git").exists():
-        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing." if missing else f"REFUSED: {repo} is not a git checkout.")
+    if missing:
+        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing.")
+    if not (repo / ".git").exists():       # told, not stopped: `safe` stacks on any folder (2026-12-12)
+        return f"left alone: {repo} is not a git checkout; there is no {name} to add"
     gitdir, hooks = ask("rev-parse", "--git-common-dir"), ask("rev-parse", "--git-path", "hooks")
     if gitdir not in hooks.parents:
         return f"left alone: git runs hooks from {hooks}, which is not inside {gitdir}; add the line to its {name} yourself: {runs}"
@@ -395,8 +410,11 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
 
 
 def append_lines(path: Path, lines: list, header: str = "") -> list:
-    """Append each line not already in the file. Returns the lines added."""
-    have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    """Append each line not already in the file. Returns the lines added. Only appends: a line already there is never
+    read and written back, so an ignore line like `/a\\x85b/` is not cut into `/a` and `b/` (splitlines() cuts at \\x85,
+    \\u2028, \\x0b...; git, the reader of .gitignore and .git/info/exclude, only at \\n)."""
+    rows = path.read_text(encoding="utf-8").split("\n") if path.is_file() else [""]
+    have = rows[:-1] if rows[-1] == "" else rows
     missing = [line for line in lines if line not in have]
     if missing:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -738,6 +756,12 @@ def selftest() -> int:
         ignore(repo, ["y/"], "kit")
         if (repo / ".gitignore").read_text(encoding="utf-8").splitlines() != ["x/", "", "# added by kit", "y/"]:
             problems.append("ignore did not append once: " + repr((repo / ".gitignore").read_text()))
+        for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # git cuts only at \n
+            (repo / ".gitignore").write_text(f"/a{cut}b/\n", encoding="utf-8")
+            ignore(repo, ["/a", "y/"], "kit")
+            rows = (repo / ".gitignore").read_text(encoding="utf-8").split("\n")
+            if rows[0] != f"/a{cut}b/" or "/a" not in rows:
+                problems.append(f"an ignore line with {cut!r} was cut, or read as the line /a: " + repr((repo / ".gitignore").read_text()))
         allow_new(repo, [".obsidian/*"])
         allow_new(repo, [".obsidian/*"])
         if (repo / "config/allowed-new.txt").read_text(encoding="utf-8") != ".obsidian/*\n":
@@ -884,6 +908,17 @@ def selftest() -> int:
         command = start_hook(repo, own)
         if not command.startswith('python -B "$CLAUDE_PROJECT_DIR/loadout/toolGHM.py"'):
             problems.append(f"a tool inside the repo is not named under a live $CLAUDE_PROJECT_DIR (escaped, it never runs): {command}")
+    with tempfile.TemporaryDirectory() as tmp:            # Windows, planted: PATH names the WSL launcher first
+        git_exe, bash_exe = Path(tmp) / "Git" / "cmd" / "git.exe", Path(tmp) / "Git" / "bin" / "bash.exe"
+        wsl = {"bash": r"C:\Windows\System32\bash.exe", "git": str(git_exe)}
+        bash_exe.parent.mkdir(parents=True)
+        bash_exe.write_text("", encoding="utf-8")
+        if git_bash("win32", wsl.get) != str(bash_exe.resolve()):
+            problems.append(f"git_bash on Windows did not pick Git's bash over the WSL one: {git_bash('win32', wsl.get)}")
+        if git_bash("win32", {"bash": wsl["bash"]}.get) is not None:
+            problems.append("git_bash on Windows with no git fell back to the WSL bash")
+        if git_bash("linux", {"bash": "/bin/bash"}.get) != "/bin/bash":
+            problems.append("git_bash off Windows did not take the bash PATH names")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

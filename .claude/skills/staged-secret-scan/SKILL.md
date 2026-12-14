@@ -13,8 +13,8 @@ they find - re-leaking it into the transcript.
 
 ## Procedure
 1. Stage by name (github-setup: root files are added BY NAME), then run
-   `python staged_scan.py --repo C:/Autotrade`. For commits already made but not pushed:
-   `python staged_scan.py --repo C:/Autotrade --range origin/main..HEAD`.
+   `python .claude/skills/staged-secret-scan/staged_scan.py --repo .` (from GithubMaster). For commits already made but not pushed:
+   `python .claude/skills/staged-secret-scan/staged_scan.py --repo . --range origin/master..HEAD`.
 2. A submodule shows as `SKIPPED no blob`: run the scan inside that submodule too (`--repo C:/Autotrade/tv-core`).
 3. Any finding: unstage or fix the file. Never paste the full value anywhere; the masked form (first two characters
    and the length) is enough to find the line. A real key that reached any commit is rotated, not just deleted (tell Max).
