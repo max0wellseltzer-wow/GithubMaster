@@ -207,16 +207,11 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
             "timeout": 1800
-          },
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
-            "timeout": 1800
           }
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Edit|Write|MultiEdit|Bash",
         "hooks": [
           {
             "type": "command",
@@ -279,16 +274,6 @@
             "timeout": 1800
           }
         ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\"",
-            "timeout": 1800
-          }
-        ]
       }
     ],
     "Stop": [
@@ -328,6 +313,11 @@
       },
       {
         "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
+            "timeout": 1800
+          },
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
@@ -670,6 +660,17 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",
             "timeout": 1800
           }
         ]

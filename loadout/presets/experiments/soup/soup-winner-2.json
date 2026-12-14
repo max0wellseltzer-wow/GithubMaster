@@ -1,0 +1,17 @@
+{
+  "name": "soup-winner-2",
+  "for": "Bred by soupGHM.py (2026-12-12) after workflow lines became genes (264 genes priced): predicted 0.32x bare's cost on the bench's own rows. NOT benched as a whole yet. Next run: benchGHM.py --exam . --questions workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model haiku --arm soup-winner-2 --arm x-apex",
+  "pieces": [
+    "deny.base",
+    "shutdown.stub"
+  ],
+  "env": {},
+  "settings": {
+    "autoCompactWindow": 300000,
+    "effortLevel": "low"
+  },
+  "workflow": [
+    "PRESET soup-winner-2"
+  ],
+  "leaves_out": "every gene the bench rows cannot price, and every gene that does not pay 1% of cost"
+}

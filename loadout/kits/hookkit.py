@@ -89,7 +89,7 @@ def git(top, *args: str, given: dict | None = None) -> str:
     adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
     try:
-        return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+        return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -150,9 +150,18 @@ def load(top, name: str, default=None):
 def save(top, name: str, value) -> None:
     path = home(top) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")      # whole file or none: a parallel hook never reads half of it
-    tmp.write_text(json.dumps(value, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    # whole file or none: a parallel hook never reads half of it; a temp file of its own per call (mkstemp), removed on failure
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(value, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def context(name: str, text: str) -> dict:
@@ -700,6 +709,38 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
     return found, printed
 
 
+def _shell_feed(rest, found, state, slashes, depth, feed, piped):
+    """bash/sh -c CODE, -s, a <() file or piped stdin: read the code the shell runs into found, in place."""
+    code, j, reads_stdin = None, 0, False
+    while j < len(rest):
+        a = rest[j]
+        if a in _SHELL_TAKES:
+            j += 2
+            continue
+        if a == "--":
+            j += 1
+            break
+        if a.startswith(("-", "+")) and len(a) > 1:
+            if not a.startswith("--") and "c" in a[1:]:
+                code = rest[j + 1] if j + 1 < len(rest) else ""
+                break
+            reads_stdin |= not a.startswith("--") and "s" in a[1:]
+            j += 1
+            continue
+        break
+    files = [] if code is not None else rest[j:]
+    if code is not None:
+        found += _run(code, slashes, depth + 1, feed)[0]
+    elif files and files[0].startswith("<(") and not reads_stdin:
+        out = state["procs"].get(files[0])
+        found += _run(out, slashes, depth + 1, None)[0] if out is not None else [[OPAQUE]]
+    elif not files or reads_stdin or files == ["-"]:
+        if feed is not None:
+            found += _run(feed, slashes, depth + 1, None)[0]
+        elif piped:                                  # curl ... | bash: code from where it cannot be read
+            found.append([OPAQUE])
+
+
 def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     """Read one simple command into found; return what it prints, for a pipe after it."""
     assigned = state["assigned"]
@@ -747,34 +788,7 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     name, rest = argv[0], argv[1:]
     feed = herestr if herestr is not None else stdin
     if name in _SHELLS:
-        code, j, reads_stdin = None, 0, False
-        while j < len(rest):
-            a = rest[j]
-            if a in _SHELL_TAKES:
-                j += 2
-                continue
-            if a == "--":
-                j += 1
-                break
-            if a.startswith(("-", "+")) and len(a) > 1:
-                if not a.startswith("--") and "c" in a[1:]:
-                    code = rest[j + 1] if j + 1 < len(rest) else ""
-                    break
-                reads_stdin |= not a.startswith("--") and "s" in a[1:]
-                j += 1
-                continue
-            break
-        files = [] if code is not None else rest[j:]
-        if code is not None:
-            found += _run(code, slashes, depth + 1, feed)[0]
-        elif files and files[0].startswith("<(") and not reads_stdin:
-            out = state["procs"].get(files[0])
-            found += _run(out, slashes, depth + 1, None)[0] if out is not None else [[OPAQUE]]
-        elif not files or reads_stdin or files == ["-"]:
-            if feed is not None:
-                found += _run(feed, slashes, depth + 1, None)[0]
-            elif piped:                                  # curl ... | bash: code from where it cannot be read
-                found.append([OPAQUE])
+        _shell_feed(rest, found, state, slashes, depth, feed, piped)
         return None
     if name == "eval":
         found += _run(" ".join(rest), slashes, depth + 1, feed)[0]
@@ -916,6 +930,11 @@ def selftest() -> int:
     os.environ["GIT_INDEX_FILE"] = str(top / "elsewhere")
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
+    odd = os.fsdecode(b"\xc3\xa9.py")                # \u00e9.py as bytes: made even where the file system encoding is ASCII
+    (Path(top) / odd).write_bytes(b"x = 1\n")
+    git(top, "add", odd)
+    bad += ["a non-ASCII path was quoted"] * ("\u00e9.py" not in git(top, "ls-files").splitlines())
+    bad += ["save left a temp file"] * any(p.name.endswith(".tmp") for p in home(top).iterdir())
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
     gt = chr(62)                                     # ">" spelled out: a guard reading this file sees no redirect
     for line, want in {'grep -c "<<<<<<<\\|' + gt * 7 + '" f': [], 'grep -E "^(a|' + gt + '{7})" f': [],

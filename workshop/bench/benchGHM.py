@@ -425,6 +425,14 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+def carried(repo: Path, lost: set) -> set:
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    folded = repo / ".claude" / "briefs.json"
+    kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
+        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+
+
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -439,7 +447,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if before_entries - entries(repo):
+            if carried(repo, before_entries - entries(repo)):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -771,6 +779,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("homes (HOMES.txt)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"],
                                                     cwd=G.parent, **ALONE).returncode == 0))
     out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
+    out.append(("bench --incidents finds its repo", incident_repo_selftest()))
     out.append(("bench --exam", exam_selftest()))
     out.append(("bench --exam --keep", keep_selftest()))
     out.append(("bench --exam base", base_selftest()))
@@ -786,6 +795,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
+    out.append(("bench sprt", sprt_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -825,6 +835,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -1060,6 +1073,22 @@ def replay(repo: Path, tool: str, typed: str) -> str:
     return "not-tried"
 
 
+def incident_repo(where: str) -> Path | None:
+    """The repo an incident line names, as found on this machine: the path itself; else, when it names this checkout
+    by its folder (C:/GithubMaster on Linux), this checkout; else None, and its incidents are not tried here.
+    2026-12-10: the one C:/GithubMaster line made `--incidents` crash on every machine but Max's PC."""
+    if Path(where).is_dir():
+        return Path(where)
+    name = re.split(r"[\\/]", where.rstrip("\\/"))[-1]
+    return G.parent if name and name.lower() == G.parent.name.lower() else None
+
+
+def incident_repo_selftest() -> bool:
+    with tempfile.TemporaryDirectory() as tmp:
+        return (incident_repo(tmp) == Path(tmp) and incident_repo("C:/" + G.parent.name) == G.parent
+                and incident_repo("C:\\" + G.parent.name + "\\") == G.parent and incident_repo("D:/Elsewhere") is None)
+
+
 def incidents() -> int:
     """Replay every line of incidents.txt and write INCIDENTS.md. Exit code 1 while any incident is open."""
     cases = [[cell.strip() for cell in line.split("|", 4)]
@@ -1072,11 +1101,12 @@ def incidents() -> int:
         if where == "project":
             stack(STACKS["project alone"], probe=probe)
         else:                                # what the repo has committed, with no remote to push to
-            source = where                   # a line names Max's PC path (C:/GithubMaster): on another PC, this checkout
-            if not Path(where).is_dir() and Path(where.replace("\\", "/")).name.lower() == G.parent.name.lower():
-                source = str(G.parent)
+            source = incident_repo(where)
+            if source is None:               # not on this machine: said as not-tried, not a crash
+                got.update({(where, tool, typed): "not-tried" for _, at, tool, typed, _ in cases if at == where})
+                continue
             with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
-                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", source, tmp + "/repo"], check=True)
+                subprocess.run(["git", "clone", "-q", "--template=", "-c", "core.longpaths=true", str(source), tmp + "/repo"], check=True)
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
@@ -1692,6 +1722,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     apply_arm(arm, copy)
+                    own = copy / "loadout/presets/use" / f"{re.split('[~@]', arm)[0]}.json"
+                    if own.parent.is_dir() and not own.is_file():
+                        # A copy of GithubMaster at the sheet's base cannot know a preset made since: its pieces stay,
+                        # the record naming it goes, else the copy's own cloudGHM selftest fails on it (frugal, made
+                        # after the long-cloud base, lost the build check in all 10 of its runs: 2026-12-12)
+                        (copy / ".claude/preset.txt").unlink(missing_ok=True)
                 if (copy / ".git").is_dir():
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
@@ -2251,17 +2287,47 @@ def armer_selftest() -> bool:
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
+def model_skills(repo: Path) -> dict[str, str]:
+    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
+    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
+    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
+    try:
+        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
+    except (OSError, ValueError, AttributeError):
+        overrides = {}
+    seen = {}
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        lines = head.group(1).splitlines() if head else []
+        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
+        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
+            continue
+        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
+            continue
+        seen[page.parent.name] = "\n".join(lines)
+    return seen
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
-    SessionStart hooks print, the name and description line of each of its skills, its rules that have no `paths:`
+    SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
+    with `disable-model-invocation: true` or marked `user-invocable-only` is not listed, so costs nothing at start;
+    counted since 2026-12-13, all skills before), its rules that have no `paths:`
     (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
     definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
     16), the system prompt, plugins and connectors."""
+    # A hook may print less on its first run in a fresh repo (fractal: "first build started" while its index builds in
+    # the background; ticket 24: deep-read 3,803 once, 4,212 four times). So run until two runs in a row print the
+    # same size: that is what a session in a settled workspace is told.
     hooks = run_hooks(repo, "SessionStart")[1]
-    skills = 0
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
-        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else []) if line.startswith(("name:", "description:")))
+    for _ in range(10):
+        time.sleep(0.5)
+        again = run_hooks(repo, "SessionStart")[1]
+        settled, hooks = again == hooks, again
+        if settled:
+            break
+    skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
+                 if line.startswith(("name:", "description:")))
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
@@ -2344,15 +2410,21 @@ def startgate_selftest() -> bool:
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp)
         for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
+                           (".claude/skills/hid/SKILL.md", '---\nname: hid\ndescription: "user only, never listed"\ndisable-model-invocation: true\n---\nz'),
+                           (".claude/skills/off/SKILL.md", '---\nname: off\ndescription: "overridden to user only"\n---\nz'),
                            (".claude/rules/always.md", "z" * 40), (".claude/rules/scoped.md", '---\npaths:\n  - "src/**"\n---\n' + "w" * 400), ("CLAUDE.md", "q" * 7)):
             (repo / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).write_text(text, encoding="utf-8")
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
-        parts = start_bytes(repo)
+            {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]},
+            "skillOverrides": {"off": "user-invocable-only"}}), encoding="utf-8")
+        parts, listed = start_bytes(repo), sorted(model_skills(repo))
+        (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
+            "import pathlib\nm = pathlib.Path(__file__).with_name('seen')\nprint('x' * (99 if m.exists() else 5))\nm.touch()\n", encoding="utf-8")
+        first = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183}
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
@@ -2559,6 +2631,56 @@ def skill_evals_selftest() -> bool:
             and eval_verdicts(rows)[0].startswith("ALL: WIN") and eval_verdicts(few)[0].startswith("ALL: TOO FEW")
             and [c.name for _, c in cases] == ["new-not-installed", "new-pair-reported"]
             and nested and all(name.startswith("grade-the-grader.") for name in nested))
+
+
+SPRT_P0, SPRT_P1, SPRT_ALPHA, SPRT_BETA = 0.5, 0.8, 0.05, 0.05   # H0: the arm is cheaper in half the rounds; H1: in 80%
+
+
+def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P1,
+         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA) -> tuple[str, float, int]:
+    """Wald's sequential probability ratio test over (arm row, bare row) rounds of one question: (word, log ratio, rounds used).
+
+    A second verdict beside rent()'s receipt, for when runs are bought one round at a time and the buying should stop as
+    soon as the answer is clear. It changes no receipt: rent() and receiptsGHM do not call it. Each round counts for the
+    arm when the arm's row is RIGHT and costs less (all_cost) than the bare row, against it when it costs the same or
+    more; a WRONG arm row ends it at once as "not better". Words: "better" (the log ratio passed the upper line),
+    "not better" (the lower one), "undecided" (neither yet: run another round). Origin: Forge (max0wellseltzer-wow/forge),
+    forge/bench.py sprt, Wald 1945."""
+    upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
+    win, lose = math.log(p1 / p0), math.log((1 - p1) / (1 - p0))
+    llr = 0.0
+    for n, (arm, bare) in enumerate(pairs, 1):
+        if arm.get("verdict") != "RIGHT":
+            return "not better", llr, n
+        llr += win if all_cost(arm) < all_cost(bare) else lose
+        if llr >= upper:
+            return "better", llr, n
+        if llr <= lower:
+            return "not better", llr, n
+    return "undecided", llr, len(pairs)
+
+
+def sprt_pairs(rows: list[dict], arm: str, base: str = "bare") -> list[tuple[dict, dict]]:
+    """Each row of `arm` with the `base` row of the same sheet, question, model and run number, in file order."""
+    key = lambda r: (r.get("sheet"), r.get("q"), r.get("model"), r.get("run"))  # noqa: E731
+    bare = {key(r): r for r in rows if r.get("arm") == base}
+    return [(r, bare[key(r)]) for r in rows if r.get("arm") == arm and key(r) in bare]
+
+
+def sprt_selftest() -> bool:
+    """sprt on made-up rounds, worked by hand: a cheaper round adds ln(0.8/0.5) = 0.47, a dearer one ln(0.2/0.5) = -0.92;
+    the lines are ln(19) = 2.94 and -2.94. So six cheaper rounds (2.82) are undecided and the seventh decides "better";
+    the fourth dearer round (-3.67; three are -2.75) decides "not better"."""
+    row = lambda arm, cost, ok=True, run=1: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "run": run,  # noqa: E731
+                                              "cost_list_usd": cost, "verdict": "RIGHT" if ok else "WRONG"}
+    cheap = [(row("a", 1), row("bare", 2))] * 7
+    dear = [(row("a", 2), row("bare", 1))] * 4
+    rows = [row("bare", 2, run=1), row("a", 1, run=1), row("a", 1, run=2), row("bare", 3, run=2)]
+    return (sprt(cheap[:6])[0] == "undecided" and sprt(cheap) == ("better", 7 * math.log(1.6), 7)
+            and sprt(dear)[0] == "not better" and sprt(dear)[2] == 4 and sprt(dear[:3])[0] == "undecided"
+            and sprt([(row("a", 1, ok=False), row("bare", 2))] + cheap) == ("not better", 0.0, 1)
+            and sprt([]) == ("undecided", 0.0, 0)
+            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2)
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -2825,13 +2947,20 @@ def power_selftest() -> bool:
 
 def stray_selftest() -> bool:
     """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
-    may leave anything behind. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
+    may leave anything behind. One that takes its repo through repo_arg is also run with no argument, and each of the
+    three must exit 1 with REFUSED and its usage lines. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
     other pieces copied their files into the folder a mistyped path named."""
     from concurrent.futures import ThreadPoolExecutor
 
+    import ast
+
+    def takes(script: Path) -> bool:          # its repo comes through repo_arg: refused with exit 1 and its usage too
+        return any(isinstance(node, ast.Attribute) and node.attr == "repo_arg"
+                   for node in ast.walk(ast.parse(script.read_text(encoding="utf-8"))))
+
     scripts = [G / piece / "install.py" for piece in APPLY.installable()]
     with ThreadPoolExecutor(8) as pool:
-        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=False), scripts))
+        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=takes(script)), scripts))
     for script, bad in zip(scripts, found):
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
@@ -3814,8 +3943,8 @@ def prove_only(wanted: list) -> int:
     return 0 if all(results[n][1] == "ok" for n in names) else 1
 
 
-def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+def build_parser() -> argparse.ArgumentParser:
+    """Every flag the bench takes, with its --help text."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--hostile", action="store_true", help="only feed every hook hostile input and a damaged workspace")
     ap.add_argument("--stack", nargs="+", metavar="PIECE", help="install these pieces in order and report")
@@ -3881,6 +4010,151 @@ def main() -> int:
                     "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
                     "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
     ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
+    return ap
+
+
+def keys_main(sheets: list) -> int:
+    """--keys: every key of each sheet must give one truth on the copy a session would leave."""
+    faults = []
+    for name in sheets:
+        path = Path(name).resolve()
+        if not path.is_file():
+            print(f"REFUSED: not a file: {path}")
+            return 2
+        loaded = sheet_of(path, path.read_text(encoding="utf-8"))
+        found = keys_check(G.parent, loaded)
+        faults += [f"{path.name}: {fault}" for fault in found]
+        print(f"{path.name} [{(loaded.get('base') or 'HEAD')[:8]}]: " + ("every key gives one truth" if not found else f"{len(found)} faults"))
+    print("\n".join(faults))
+    return 1 if faults else 0
+
+
+def refs_main(sheets: list) -> int:
+    """--refs: each build question's grade fails as committed and passes with its reference."""
+    faults = []
+    for name in sheets:
+        path = Path(name).resolve()
+        if not path.is_file():
+            print(f"REFUSED: not a file: {path}")
+            return 2
+        found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
+        faults += [f"{path.name}: {fault}" for fault in found]
+        print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
+    print("\n".join(faults))
+    return 1 if faults else 0
+
+
+def exam_main(a) -> int:
+    """--exam REPO: the memory exam, once per --arm, after its preflight checks."""
+    repo = Path(a.exam).resolve()
+    sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
+    if not sheet.is_file():
+        print(f"REFUSED: no question sheet at {sheet}", file=sys.stderr)
+        return 1
+    text = sheet.read_text(encoding="utf-8")
+    label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
+    known = preset_tool().presets()
+    unknown = [arm for arm in a.arm or [] if arm != "bare" and arm_unknown(arm, known)]
+    if unknown:
+        print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
+        return 1
+    loaded = sheet_of(sheet, text)
+    if a.keep:
+        held = keep(repo, loaded)
+        print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
+        return 1 if held else 0
+    keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
+    if from1 and not from1.is_dir():
+        print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
+        return 1
+
+    if a.arm and not a.no_preflight:       # ticket 36: a key with no truth makes every run of a turn WRONG; cheaper to refuse
+        broken = keys_check(repo, loaded)
+        if broken:
+            print("REFUSED: the sheet's keys are broken, so every run would be graded wrong on them (--no-preflight runs it "
+                  "anyway):\n" + "\n".join("  " + line for line in broken), file=sys.stderr)
+            return 2
+    if a.arm and not from1 and not a.no_preflight:
+        refused = arms_install(repo, a.arm)
+        if refused:
+            print("\n".join(["ARMS REFUSED: an arm's preset does not install on this repo, so no session was "
+                              "asked (or pass --no-preflight).", *refused]), file=sys.stderr)
+            return 2
+    worst = 0
+    for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
+        held = plan_held(a.plan_stop)
+        if held:
+            print(held)
+            return 3
+        code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""),
+                    arm=arm, gate_first=bool(arm) and not a.no_preflight, keep1=keep1, from1=from1)
+        if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
+            return 2
+        worst = max(worst, code)
+    return worst
+
+
+def selftests_main() -> int:
+    """--selftests: every piece's --selftest, one line each, the verdict last."""
+    tests = selftests()
+    print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
+                    for path, ok in tests))
+    # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
+    # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+    failed = [path for path, ok in tests if not ok]
+    print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
+          else f"SELFTESTS OK ({len(tests)})")
+    return 0 if not failed else 1
+
+
+def prove_all(a) -> int:
+    """No mode flag: prove every named stack, the selftests, hostile input and worktrees; write STACKS.md."""
+    results = {}
+    for name, order in STACKS.items():
+        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
+        results[name] = (order, verdict, at, m)
+        print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
+    tests = selftests()
+    runs, broke = hostile()
+    print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
+    asked, apart = worktree()
+    print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
+    old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
+    wrong = []
+    if a.stacks and "## Every pair" in old:
+        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
+    else:
+        names = pieces()
+        cells = grid(names)
+        pairs = ["## Every pair", ""] + render_grid(names, cells)
+        wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
+        write_map(names, cells)
+    text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
+            *render_stacks(results), "",
+            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
+            "a workspace with its config files gone, its graph broken and its git folder gone. "
+            + ("No hook crashed, refused without saying why, or began refusing because of the damage."
+               if not broke else f"{len(broke)} FINDINGS:"),
+            *["- " + line for line in broke],
+            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
+            f"Worktrees: every hook of a new project with the max stack, and of GithubMaster itself, was asked {asked} "
+            "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
+            "checkout's hooks, the worktree only as `cwd` in their input). "
+            + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
+               "main checkout's files." if not apart else f"{len(apart)} FINDINGS:"),
+            *["- " + line for line in apart], "", *pairs]
+    OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
+    for (first, then), want, got in wrong:
+        print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
+    failed = wrong or broke or apart or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
+    print(f"wrote {OUT}")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = build_parser()
     a = ap.parse_args()
     if a.skill_evals:
         rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
@@ -3896,30 +4170,9 @@ def main() -> int:
         print("\n".join(lines))
         return 1 if lines[0].startswith("REFUSED") else 0
     if a.keys:
-        faults = []
-        for name in a.keys:
-            path = Path(name).resolve()
-            if not path.is_file():
-                print(f"REFUSED: not a file: {path}")
-                return 2
-            loaded = sheet_of(path, path.read_text(encoding="utf-8"))
-            found = keys_check(G.parent, loaded)
-            faults += [f"{path.name}: {fault}" for fault in found]
-            print(f"{path.name} [{(loaded.get('base') or 'HEAD')[:8]}]: " + ("every key gives one truth" if not found else f"{len(found)} faults"))
-        print("\n".join(faults))
-        return 1 if faults else 0
+        return keys_main(a.keys)
     if a.refs:
-        faults = []
-        for name in a.refs:
-            path = Path(name).resolve()
-            if not path.is_file():
-                print(f"REFUSED: not a file: {path}")
-                return 2
-            found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
-            faults += [f"{path.name}: {fault}" for fault in found]
-            print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
-        print("\n".join(faults))
-        return 1 if faults else 0
+        return refs_main(a.refs)
     if a.startgate is not None:
         lines, faults = startgate(a.startgate or None)
         print("\n".join(lines + faults))
@@ -3965,52 +4218,7 @@ def main() -> int:
         print("\n".join(startload(Path(a.startload).resolve(), a.model)))
         return 0
     if a.exam:
-        repo = Path(a.exam).resolve()
-        sheet = Path(a.questions).resolve() if a.questions else repo / "config" / "exam.toml"
-        if not sheet.is_file():
-            print(f"REFUSED: no question sheet at {sheet}", file=sys.stderr)
-            return 1
-        text = sheet.read_text(encoding="utf-8")
-        label = f"{sheet.name} {hashlib.sha256(text.encode()).hexdigest()[:12]}"
-        known = preset_tool().presets()
-        unknown = [arm for arm in a.arm or [] if arm != "bare" and arm_unknown(arm, known)]
-        if unknown:
-            print("REFUSED: no preset named " + ", ".join(unknown), file=sys.stderr)
-            return 1
-        loaded = sheet_of(sheet, text)
-        if a.keep:
-            held = keep(repo, loaded)
-            print("\n".join(held + [f"KEEP {'FAILED' if held else 'OK'} ({sheet.name}: {len(held)} faults)"]))
-            return 1 if held else 0
-        keep1, from1 = (Path(d).resolve() if d else None for d in (a.keep_phase1, a.from_phase1))
-        if from1 and not from1.is_dir():
-            print(f"REFUSED: no saved first sessions at {from1}", file=sys.stderr)
-            return 1
-
-        if a.arm and not a.no_preflight:       # ticket 36: a key with no truth makes every run of a turn WRONG; cheaper to refuse
-            broken = keys_check(repo, loaded)
-            if broken:
-                print("REFUSED: the sheet's keys are broken, so every run would be graded wrong on them (--no-preflight runs it "
-                      "anyway):\n" + "\n".join("  " + line for line in broken), file=sys.stderr)
-                return 2
-        if a.arm and not from1 and not a.no_preflight:
-            refused = arms_install(repo, a.arm)
-            if refused:
-                print("\n".join(["ARMS REFUSED: an arm's preset does not install on this repo, so no session was "
-                                  "asked (or pass --no-preflight).", *refused]), file=sys.stderr)
-                return 2
-        worst = 0
-        for arm in a.arm or [None]:       # the plan window is TOLL too: the bench stops before it spends the owner's week
-            held = plan_held(a.plan_stop)
-            if held:
-                print(held)
-                return 3
-            code = exam(repo, loaded, a.model, None if from1 else EXAMS, label=label + (" replay" if from1 else ""),
-                        arm=arm, gate_first=bool(arm) and not a.no_preflight, keep1=keep1, from1=from1)
-            if code == 2:          # a gate that fails before the work: the other arms would not compare with nothing
-                return 2
-            worst = max(worst, code)
-        return worst
+        return exam_main(a)
     if a.map or a.map_check:
         behind = write_map(pieces(), saved_grid(), check=a.map_check)
         if a.map_check and behind:
@@ -4034,15 +4242,7 @@ def main() -> int:
     if a.selftests and a.crlf:
         return crlf_selftests()
     if a.selftests:
-        tests = selftests()
-        print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
-                        for path, ok in tests))
-        # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
-        # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
-        failed = [path for path, ok in tests if not ok]
-        print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
-              else f"SELFTESTS OK ({len(tests)})")
-        return 0 if not failed else 1
+        return selftests_main()
     if a.stack:
         unknown = [p for p in a.stack if p not in pieces()]
         if unknown:
@@ -4054,47 +4254,7 @@ def main() -> int:
         return 0 if verdict == "ok" else 1
     if a.only:
         return prove_only(a.only)
-    results = {}
-    for name, order in STACKS.items():
-        verdict, at, m = stack(order, probe=measure, given=stack_args(name.removeprefix("stack ")))
-        results[name] = (order, verdict, at, m)
-        print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
-    tests = selftests()
-    runs, broke = hostile()
-    print(f"hostile {runs} runs, {len(broke)} findings", flush=True)
-    asked, apart = worktree()
-    print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
-    old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
-    wrong = []
-    if a.stacks and "## Every pair" in old:
-        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
-    else:
-        names = pieces()
-        cells = grid(names)
-        pairs = ["## Every pair", ""] + render_grid(names, cells)
-        wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
-        write_map(names, cells)
-    text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
-            *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
-            f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
-            "a workspace with its config files gone, its graph broken and its git folder gone. "
-            + ("No hook crashed, refused without saying why, or began refusing because of the damage."
-               if not broke else f"{len(broke)} FINDINGS:"),
-            *["- " + line for line in broke],
-            *[f"- tolerated: `{name}`: {why}" for name, why in HOSTILE_KNOWN.items()], "",
-            f"Worktrees: every hook of a new project with the max stack, and of GithubMaster itself, was asked {asked} "
-            "things in a checkout and again in a git worktree of it, started as the desktop app starts one (the main "
-            "checkout's hooks, the worktree only as `cwd` in their input). "
-            + ("Every hook answered the same in both, told a session about its own worktree, and sent none back for the "
-               "main checkout's files." if not apart else f"{len(apart)} FINDINGS:"),
-            *["- " + line for line in apart], "", *pairs]
-    OUT.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
-    for (first, then), want, got in wrong:
-        print(f"UNEXPECTED {short(first)} then {short(then)}: wanted {want}, got {got}", file=sys.stderr)
-    failed = wrong or broke or apart or any(r[1] != "ok" for r in results.values()) or not all(ok for _, ok in tests)
-    print(f"wrote {OUT}")
-    return 1 if failed else 0
+    return prove_all(a)
 
 
 if __name__ == "__main__":

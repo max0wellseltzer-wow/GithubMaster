@@ -47,7 +47,7 @@ Each kind is one file. A new kind is one new file, with no change to the runner.
 | folder | a file has | there now |
 |---|---|---|
 | `subjects/` | `make(spec, into) -> Path` | `repo` (any path or git URL, `@tag`, `@branch` or `@commit`; a plain folder is copied and made a git repo; cloned with no remote, so nothing can push; the original is never touched), `stack` (`stack:<name> on <repo spec>`: any repo with a GithubMaster stack applied by `applyGHM`), `claude` (a fresh workspace, bare or with a stack), `bench` (`bench:project alone`: the workspace the bench's own incidents replay builds) |
-| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens), `docs` (every command a committed .md names, checked by `docs.commands`; `docs: <git glob>`), `task` (work done by a real session through `benchGHM.exam_ask`; sees cost, tokens, turns; spends tokens) |
+| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens), `docs` (every command a committed .md names, checked by `docs.commands`; `docs: <git glob> [!<glob> to leave out]`), `task` (work done by a real session through `benchGHM.exam_ask`; sees cost, tokens, turns; spends tokens) |
 | `judges/` | `judge(seen, arg) -> (ok, said)` | `exit N` / `exit not N`, `has <regex>`, `lacks <regex>`, `under <key> <limit>`, `changed none` / `changed <glob>`, `is <word>` |
 
 ## Trials here
