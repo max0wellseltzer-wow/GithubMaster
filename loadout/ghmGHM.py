@@ -181,6 +181,10 @@ def set_tracked(paths: list[Path]) -> None:
 
 
 def track(repo: Path) -> None:
+    if str(repo).splitlines() != [str(repo)]:   # one folder a line, read back by splitlines(): \x85, U+2028, \x0b... cut it as
+                                                # \n does, and `ghm update` would bring the cut path, another workspace, up to
+                                                # date. Judged before resolve(), which an ASCII locale cannot encode.
+        raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be tracked: {str(repo)!r}")
     set_tracked(tracked() + [Path(repo).resolve()])
 
 
@@ -1086,6 +1090,15 @@ def selftest() -> int:
             os.environ["PATH"] = path_before
             if code or repo.resolve() not in tracked() or not (repo / ".claude" / "settings.json").is_file():
                 problems.append("init --kind existing --stack lean --yes did not apply the stack and track the folder")
+            listed = (DATA / "workspaces.txt").read_bytes()
+            for cut in ("\n", "\r", "\r\n", "\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+                try:                                      # by its name alone, so no folder is made (Windows forbids \n)
+                    track(repo / f"evil{cut}x")
+                    problems.append(f"a folder with {cut!r} in its name was tracked: read back cut, `ghm update` takes another workspace")
+                except SystemExit:
+                    pass
+            if (DATA / "workspaces.txt").read_bytes() != listed:
+                problems.append("a refused track still changed workspaces.txt")
             if workspace_state(repo)["stacks"] != ["lean"]:
                 problems.append(f"api status did not read the stack: {workspace_state(repo)['stacks']}")
             mine = repo / "notes.md"
