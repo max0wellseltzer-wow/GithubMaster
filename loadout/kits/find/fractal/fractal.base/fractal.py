@@ -4,6 +4,8 @@
     python fractal.py root   [repo]            the repo's card (what a session is shown at start)
     python fractal.py open   <id> [repo]       one card: a folder, a group, a file or a symbol
     python fractal.py find   "<words>" [repo] [--budget BYTES]   the best cards at every scale at once
+    python fractal.py rank   "<prompt>" [repo] [--budget TOKENS]   a start map: Aider's repo map (rank_map)
+    python fractal.py exam   <file> [repo] [--part dev|held] [--by find|rank]   where-is questions: how many it answers
     python fractal.py hook                     SessionStart hook: prints the root card, rebuilds when stale
     python fractal.py --selftest
 
@@ -35,6 +37,7 @@ Standard library only.
 import hashlib
 import json
 import os
+import math
 import re
 import subprocess
 import sys
@@ -304,6 +307,7 @@ def build(repo: Path) -> dict:
     degree, between = Counter(), defaultdict(Counter)       # between[file][(other file, relation)]
     near = defaultdict(Counter)                             # near[symbol id][(relation, other label)]
     label = {n["id"]: n.get("label") or n["id"] for n in nodes}
+    refs = Counter()                                        # (referencing file, defining file, identifier): rank's edges
     for link in links:
         a, b, rel = link.get("source"), link.get("target"), link.get("relation", "ties")
         degree[a] += 1
@@ -312,6 +316,8 @@ def build(repo: Path) -> dict:
         if fa and fb and fa != fb:
             between[fa][(fb, rel)] += 1
             between[fb][(fa, rel)] += 1
+            if rel in REF_RELATIONS:
+                refs[(fa, fb, " ".join(str(label.get(b, b)).split())[:80])] += 1
         if rel != "contains" and a in label and b in label:
             near[a][(rel, label[b])] += 1
             near[b][(rel + "<", label[a])] += 1
@@ -380,6 +386,20 @@ def build(repo: Path) -> dict:
             said_here = said_by_max.get(sid, "")               # Max's words for this symbol are findable like any card's
             terms += [(w, sid) for w in {*words(n.get("label", "")), *scripted(str(n.get("label", ""))),
                                          str(n.get("label", "")).lower()[:80], *words(said_here), *scripted(said_here)}]
+        folder = parent_of(path)
+        kids[folder].add(path)
+        while folder != ".":
+            kids[parent_of(folder)].add(folder)
+            folder = parent_of(folder)
+
+    # The third side of the triangle: files graphify does not read (presets, config lists, data, templates) get a
+    # card from the layout alone, so a find reaches config/renames.txt as it reaches a module (2026-12-13: 1,798 of
+    # GithubMaster's 9,418 live files had no card, every preset's `for` line among them).
+    for path, gist in layout_files(repo, set(files)):
+        cards[path] = ["file", parent_of(path), cut([f"@ {path}  file  0 syms", f"= {told(said_by_max, path, gist)}",
+                                                     f"^ {parent_of(path)}", f"src {path}:1  (Read with offset=1, limit=60)"])]
+        terms += [(w, path) for w in set(words(path) + words(gist))]
+        stats[path], topics[path] = (1, 0), Counter()
         folder = parent_of(path)
         kids[folder].add(path)
         while folder != ".":
@@ -469,13 +489,15 @@ def build(repo: Path) -> dict:
     db = sqlite3.connect(fresh)
     db.executescript("create table cards(n integer primary key, id text unique, kind text, parent text, text text);"
                      "create table terms(term text, n integer, primary key(term, n)) without rowid;"
-                     "create table meta(k text primary key, v text);")
+                     "create table meta(k text primary key, v text);"
+                     "create table refs(src text, dst text, ident text, n integer);")
     number = {cid: i for i, cid in enumerate(cards)}
     db.executemany("insert into cards values(?,?,?,?,?)", [(number[cid], cid, *row) for cid, row in cards.items()])
     db.executemany("insert or ignore into terms values(?,?)", [(w, number[cid]) for w, cid in terms])
     info = {"inputs_fingerprint": fingerprint, "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
             "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}",
             "warnings": "\n".join(plain(w) for w in warnings)}     # what was left out or matched nothing: said by build and by the hook
+    db.executemany("insert into refs values(?,?,?,?)", [(*key, n) for key, n in refs.items()])
     db.executemany("insert into meta values(?,?)", info.items())
     db.commit()
     checked = db.execute("pragma quick_check").fetchone()[0]     # the build checks its own output before it is published
@@ -511,6 +533,38 @@ def sealed(data: bytes) -> bool:
         return False
     body, tail = data[:-SEAL_SIZE], data[-SEAL_SIZE:]
     return tail == seal(body)
+
+
+LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
+REF_RELATIONS = {"calls", "references", "imports", "imports_from", "indirect_call", "inherits", "uses"}   # a def-ref edge
+
+
+def layout_files(repo: Path, known: set) -> list[tuple[str, str]]:
+    """Tracked text files the graph has no node for, each with a gist from its own first words: a JSON file's
+    name/for/description, else its first line that is not blank or a bare comment mark. Read only the first 4 KB."""
+    alone = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # a git hook's GIT_DIR names another repo
+    listed = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", env=alone)
+    out = []
+    for path in sorted(p for p in listed.stdout.split("\0") if p and p not in known):
+        if any(f"/{skip}" in "/" + path for skip in LAYOUT_SKIP):
+            continue
+        try:
+            with open(repo / path, "rb") as f:
+                head = f.read(4096)
+        except OSError:
+            continue
+        if b"\0" in head:
+            continue                                            # binary
+        text = head.decode("utf-8", "replace")
+        gist = ""
+        if path.endswith(".json"):
+            gist = " ".join(str(v) for k, v in re.findall(r'"(name|for|description)"\s*:\s*"([^"]{1,300})"', text)[:2]
+                            for v in [v])
+        if not gist:
+            gist = next((line.strip(" #/;-*>\t") for line in text.splitlines() if line.strip(" #/;-*>\t{}[]")), "")
+        out.append((path, clip(gist, 180) or path.rsplit("/", 1)[-1]))
+    return out
 
 
 def sym_id(path: str, n: dict) -> str:
@@ -831,6 +885,16 @@ def find(db, query: str, budget: int = 1500) -> str:
         for cid in hits:
             score[cid] += 1.0 + (total / (1 + len(hits))) ** 0.5 / 10
     rank = {"repo": 0.3, "dir": 0.25, "group": 0.0, "file": 0.2, "symbol": 0.0}
+    named_ = {}                                  # the name bonus counts before the cut to 300: a common word
+    pool = list(score)                           # ("doctor") must not drop the file named for it (doctorGHM.py)
+    for at in range(0, len(pool), 900):
+        chunk = pool[at:at + 900]
+        for n, cid in db.execute(f"select n, id from cards where n in ({','.join('?' * len(chunk))})", chunk):
+            stem = re.split(r"[.(]", name_of(cid).split("#")[-1].split("@")[0])[0]
+            parts = set(words(stem)) - {"ghm"} if " " not in stem.strip() else set()   # a name, not a heading; GHM names no topic
+            named_[n] = 0.6 if stem.lower() in asked else 2.0 * len(parts & asked) / len(parts) if parts else 0
+    for n in score:
+        score[n] += named_.get(n, 0)
     rows = []
     for cid, value in score.most_common(300):
         row = db.execute("select id, kind, text from cards where n=?", (cid,)).fetchone()
@@ -843,14 +907,23 @@ def find(db, query: str, budget: int = 1500) -> str:
     if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
         rest = [f"{k[:3]}  {c}\t{clip(g, 70)}" for _, _, c, k, g in sorted(rows) if c != exact[0][2]][:2]
         return "\n".join([db.execute("select text from cards where id=?", (exact[0][2],)).fetchone()[0], *rest])
-    out, used, seen = [f"find: {query}"], 0, set()
+    out, used, seen, twins = [f"find: {query}"], 0, set(), {}
     for _, _, cid, kind, gist in sorted(rows):
         if kind == "symbol" and cid.split("#")[0] in seen and len(seen) > 3:
+            continue
+        twin = (kind, name_of(cid).split("/")[-1], gist.split(";")[0])        # a byte copy (.claude/hooks/x.py of loadout's x.py)
+        if kind in ("file", "symbol") and twin in twins:         # has the same name and gist: one line, both paths
+            at = twins[twin]
+            if "\t= " not in out[at] and used + len(cid) + 3 <= budget:
+                out[at] += f"\t= {cid}"
+                used += len(cid) + 3
+            seen.add(cid)
             continue
         line = f"{kind[:3]}  {cid}\t{clip(gist, 90)}"
         if used + len(line) + 1 > budget:
             out.append(f"(+{len(rows) - len(out) + 1} more; narrow the words or `open` a card above)")
             break
+        twins.setdefault(twin, len(out))
         out.append(line)
         seen.add(cid)
         used += len(line) + 1
@@ -861,10 +934,152 @@ def find(db, query: str, budget: int = 1500) -> str:
                       *(f"(fractal: {line})" for line in said)])
 
 
-# Code names go to graphify first (the preset's step 2, benched in frugal); this said "BEFORE any grep, run fractal",
-# so one hook told a session two different first tools. The card bought no saving on lookups (lace-2, 2026-12-04:
-# 11/12 right vs bare 12/12), so it is offered for what the graph does not hold: folders, files and notes.
-HELP = "Card index for folders, files and notes (code names: graphify first). Before ls, find or Glob, run:\n" \
+TOP = 8      # a where-is answer counts when its file is in the first TOP lines find prints (a session reads that far)
+
+
+def exam(db, questions: Path, part: str = "", by: str = "find") -> tuple[int, int, list[str]]:
+    """Ask each `words<TAB>file` line of `questions`; right when the file's card, or one of its symbols, is in the
+    first TOP lines. part "dev" keeps the 1st, 3rd, ... question, "held" the 2nd, 4th, ...: tune on dev, report held.
+    by "rank" asks rank_map (budget 4096 tokens, so the cut is TOP lines, as for find) instead of find."""
+    ask = (lambda q: rank_map(db, q, 4096)) if by == "rank" else (lambda q: find(db, q))
+    asked = [line.split("\t") for line in questions.read_text(encoding="utf-8").splitlines() if "\t" in line and not line.startswith("#")]
+    asked = asked[{"dev": 0, "held": 1}.get(part, 0)::2 if part in ("dev", "held") else 1]
+    right, missed = 0, []
+    for words_, path in asked:
+        shown = {part.removeprefix("= ").split("  ", 1)[-1].split("#")[0].strip()
+                 for line in ask(words_).splitlines()[1:TOP + 1] for part in line.split("\t")[:1] + line.split("\t")[2:]}
+        if path.strip() in shown:
+            right += 1
+        else:
+            missed.append(f"{words_} -> {path.strip()}")
+    return right, len(asked), missed
+
+
+RANK_ALPHA, RANK_SHARP, RANK_NAMED = 0.5, 2.0, 10.0      # tuned on the where-exam dev half only (Aider: 0.85)
+
+
+def personal_pagerank(edges: dict, seeds: dict, alpha: float = 0.85, rounds: int = 50) -> dict:
+    """PageRank by power iteration, restarting at `seeds` (the personalization) instead of at every node. edges:
+    src -> {dst: weight}. A node with no out-edge gives its rank back to the seeds, as networkx's pagerank does when
+    given a personalization (and no dangling vector). No seeds: the plain, uniform PageRank."""
+    nodes = sorted(set(seeds) | set(edges) | {d for out in edges.values() for d in out})
+    if not nodes:
+        return {}
+    total = sum(seeds.values())
+    restart = {n: seeds.get(n, 0) / total for n in nodes} if total > 0 else {n: 1 / len(nodes) for n in nodes}
+    out_weight = {n: sum(out.values()) for n, out in edges.items()}
+    rank = dict(restart)
+    for _ in range(rounds):
+        nxt = {n: (1 - alpha) * restart[n] for n in nodes}
+        lost = 0.0
+        for n, value in rank.items():
+            if out_weight.get(n):
+                share = alpha * value / out_weight[n]
+                for dst, weight in edges[n].items():
+                    nxt[dst] += share * weight
+            else:
+                lost += alpha * value
+        for n, value in restart.items():
+            if value:
+                nxt[n] += lost * value
+        moved = sum(abs(nxt[n] - rank[n]) for n in nodes)
+        rank = nxt
+        if moved < 1e-10:
+            break
+    return rank
+
+
+def fit_budget(render, count: int, budget: int) -> tuple[int, str]:
+    """The largest n <= count whose render(n) fits `budget` tokens (bytes / 4), found by binary search, as Aider fits
+    its repo map. Returns n and the text."""
+    lo, hi, best = 0, count, (0, render(0))
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        text = render(mid)
+        if -(-len(text.encode()) // 4) <= budget:
+            best, lo = (mid, text), mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
+def rank_map(db, prompt: str, budget: int = 1024) -> str:
+    """Aider's repo map on the cards: files are nodes, each def-ref edge (graphify's calls, references, imports ...)
+    runs from the file that refers to the file that defines, weighted as Aider weighs it (x10 an identifier the prompt
+    names, x10 a long snake/camel one, x0.1 a _private one or one defined in more than 5 files; sqrt of the count).
+    Personalized PageRank restarts at the SEEDS: files the prompt names, files defining an identifier it names (Aider's
+    two), and, so plain words count too, files whose cards hold the prompt's words (weighted by rarity; not Aider's).
+    Each file's rank flows to the identifiers it refers to; files print by rank with their top identifiers, as many as
+    fit `budget` tokens (binary search on the count of files). Aider: aider/repomap.py and aider.chat/2023/10/22/repomap.html
+    (from memory, unchecked). Measured on where-exam.txt (2026-12-14): held 8/14 against find's 9/14, so find does not use it."""
+    raw = {t.lower().strip(".-") for t in re.findall(r"[A-Za-z_][\w.-]*", prompt)}
+    asked = set(words(prompt)) | {t for t in raw if len(t) > 2 and t not in DULL}
+    rows = db.execute("select src, dst, ident, n from refs").fetchall()
+    defined: dict[str, set] = defaultdict(set)
+    for _, dst, ident, _ in rows:
+        defined[ident].add(dst)
+    gist = {cid: text.split("\n", 2)[1][2:] for cid, text in db.execute("select id, text from cards where kind='file'")}
+    seeds: Counter = Counter()
+    for path in gist:                                            # 1. a file the prompt names (doctorGHM.py for "doctor")
+        base = path.rsplit("/", 1)[-1].lower()
+        parts = set(words(base.split(".")[0])) - {"ghm"}
+        if base in raw or base.split(".")[0] in raw:
+            seeds[path] += RANK_NAMED
+        elif parts & asked:
+            seeds[path] += RANK_NAMED * len(parts & asked) / len(parts)
+    for ident, where in defined.items():                         # 2. a file that defines an identifier the prompt names
+        if ident.lower() in raw and len(ident) > 3:
+            for path in where:
+                seeds[path] += 3.0 / len(where)
+    for term in sorted(asked):                                   # 3. a file whose cards hold a word (rare words count most)
+        hit = {cid.split("#")[0] for (cid,) in db.execute(
+            "select c.id from terms t join cards c on c.n = t.n where t.term = ? and c.kind in ('file', 'symbol')", (term,))}
+        for path in hit & gist.keys():
+            seeds[path] += math.log(len(gist) / len(hit))
+    seeds = Counter({path: value ** RANK_SHARP for path, value in seeds.items()})   # the files that match most lead
+    edges: dict[str, Counter] = defaultdict(Counter)
+    for src, dst, ident, n in rows:
+        mul = 1.0
+        if ident.lower() in raw:
+            mul *= 10
+        if len(ident) >= 8 and ("_" in ident or re.search(r"[a-z][A-Z]", ident)):
+            mul *= 10
+        if ident.startswith("_"):
+            mul *= 0.1
+        if len(defined[ident]) > 5:
+            mul *= 0.1
+        edges[src][(dst, ident)] += mul * math.sqrt(n)
+    file_edges = {src: Counter() for src in edges}
+    for src, out in edges.items():
+        for (dst, _), weight in out.items():
+            file_edges[src][dst] += weight
+    rank = personal_pagerank(file_edges, dict(seeds), RANK_ALPHA)
+    told: dict[str, Counter] = defaultdict(Counter)              # each file's rank flows to what it refers to
+    for src, out in edges.items():
+        total = sum(out.values())
+        for (dst, ident), weight in out.items():
+            told[dst][ident] += rank.get(src, 0) * weight / total
+    order = sorted((p for p in rank if p in gist and rank[p] > 0), key=lambda p: (-rank[p], p))
+
+    def render(n: int) -> str:
+        lines = [f"rank: {prompt}"]
+        for path in order[:n]:
+            top = ", ".join(ident for ident, _ in told[path].most_common(3))
+            lines.append(f"fil  {path}\t{clip(gist[path], 70)}" + (f"\t: {clip(top, 80)}" if top else ""))
+        return "\n".join(lines)
+    n, text = fit_budget(render, len(order), budget)
+    if not order:
+        return f"rank: {prompt}\nnothing: the graph has no file to rank. Try find, or grep."
+    plain = "" if seeds else "no file is named, defined or worded like it: the plain PageRank (most referred-to files); "
+    return text + f"\n({plain}{n} of {len(order)} ranked files in ~{budget} tokens; `open` a card, or raise --budget)"
+
+
+# The first find tool is the preset's to name, and this hook prints the preset right under HELP. frugal's step 2 says
+# graphify first; sure-quality's step 1 says fractal first. One fixed line contradicted one of them: so when the preset
+# sends code lookups to graphify (GRAPH_FIRST), the card is offered for folders, files and notes (lace-2, 2026-12-04:
+# the card bought no saving on lookups, 11/12 right vs bare 12/12); otherwise it is the first tool, as before.
+GRAPH_FIRST = "Card index for folders, files and notes (code names: graphify first, as the preset says). Before ls, find or Glob, run:\n"
+HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "  python \"{me}\" find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python \"{me}\" open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
@@ -906,6 +1121,14 @@ def start_rebuild(repo: Path) -> str:
     except OSError as error:
         return f"the build did not start ({error.strerror or error})"
     return ""
+
+
+def helped(repo: Path) -> str:
+    """HELP as the workspace's preset has it: the graph-first opening when the preset's steps send code to graphify."""
+    preset = repo / ".claude" / "preset.md"
+    steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
+    graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
+    return GRAPH_FIRST + HELP.split("\n", 1)[1] if graph_first else HELP
 
 
 def hook() -> int:
@@ -988,7 +1211,7 @@ def hook() -> int:
         notes_said = "".join(f"\n(fractal: {line})" for line in said[:5]) + (f"\n(fractal: and {len(said) - 5} more)" if len(said) > 5 else "")
         print(card(db, ".") + note
               + (f"\n(the last rebuild failed: {failed}. The cards above are from before it.)" if failed and stale else "")
-              + "\n" + HELP.format(me=me) + notes_said)
+              + "\n" + helped(repo).format(me=me) + notes_said)
     elif problem:
         print(f"fractal: the cards could not be built: {problem}\n"
               f"(fix that, or run `python \"{me}\" build` to see the whole reason)")
@@ -1001,6 +1224,80 @@ def hook() -> int:
     if preset.is_file():                                     # kept 1,200 (brain's 2026-11-30 choice); the kit's 900 (2026-11-27 path move, no reason given) dropped
         print(preset.read_text(encoding="utf-8", errors="replace").strip()[:1200])   # the steps: 1,200 bytes
     return 0
+
+
+def named_selftest(tmp: Path) -> list:
+    """A file named for a word asked (doctorGHM.py for "doctor") is shown though ten files hold the words in their
+    symbols; two byte copies with one name and gist take one line that names both, and exam counts either path."""
+    nodes, links = [{"id": "doc", "label": "doctorGHM.py", "source_file": "tools/doctorGHM.py"},
+                     {"id": "doc_s", "label": "heal", "source_file": "tools/doctorGHM.py", "_callable": True}], []
+    links.append({"source": "doc", "target": "doc_s", "relation": "contains"})
+    for i in range(10):
+        path = f"notes/n{i}.py"
+        nodes += [{"id": f"n{i}", "label": f"n{i}.py", "source_file": path},
+                  {"id": f"n{i}s", "label": f"the doctor examines case {i}", "source_file": path}]
+        links.append({"source": f"n{i}", "target": f"n{i}s", "relation": "contains"})
+    for at in (".claude/hooks/kit.py", "loadout/kits/kit.py"):
+        nodes += [{"id": at, "label": "kit.py", "source_file": at}, {"id": at + "s", "label": "read_event", "source_file": at, "_callable": True}]
+        links.append({"source": at, "target": at + "s", "relation": "contains"})
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
+    build(tmp)
+    db = connect(tmp)
+    top = "\n".join(find(db, "doctor examines").splitlines()[1:TOP + 1])
+    kit = [line for line in find(db, "kit").splitlines() if line.startswith("fil")]
+    (tmp / "q.txt").write_text("kit\tloadout/kits/kit.py\nkit\t.claude/hooks/kit.py\ndoctor examines\ttools/doctorGHM.py\n", encoding="utf-8")
+    right = exam(db, tmp / "q.txt")[0]
+    db.close()
+    return (["a file named for the word asked was not in the first lines"] * ("tools/doctorGHM.py" not in top)
+            + [f"two byte copies did not share one line: {kit}"] * (len(kit) != 1 or "\t= " not in kit[0])
+            + [f"exam did not count a twin's path or the named file: {right}/3"] * (right != 3))
+
+
+def rank_selftest(tmp: Path) -> list:
+    """rank: PageRank restarts at its seeds and flows along def-ref edges; the map fits its token budget; exam --by rank."""
+    bad = []
+    pr = personal_pagerank({"a": {"b": 1.0}, "c": {"a": 1.0}}, {"a": 1.0})
+    bad += [f"personalized PageRank did not favour the seed's neighbour over a stranger: {pr}"] * (
+        not pr["a"] > pr["b"] > pr["c"] or abs(sum(pr.values()) - 1) > 1e-6)
+    flat = personal_pagerank({"a": {"b": 1.0}, "b": {"a": 1.0}}, {})
+    bad += [f"PageRank with no seeds was not uniform on a symmetric pair: {flat}"] * (abs(flat["a"] - flat["b"]) > 1e-9)
+    n, text = fit_budget(lambda k: "x" * (40 * k), 10, 50)                     # 40 bytes = 10 tokens a line
+    bad += [f"fit_budget did not find the largest count that fits: {n}"] * (n != 5 or len(text) != 200)
+    nodes = [{"id": "app", "label": "app.py", "source_file": "src/app.py"},
+             {"id": "app_main", "label": "start_app", "source_file": "src/app.py", "_callable": True},
+             {"id": "led", "label": "ledger.py", "source_file": "src/ledger.py"},
+             {"id": "led_p", "label": "parse_ledger", "source_file": "src/ledger.py", "_callable": True},
+             {"id": "deep", "label": "deep.py", "source_file": "src/deep.py"},
+             {"id": "deep_f", "label": "read_bytes_fast", "source_file": "src/deep.py", "_callable": True}]
+    links = [{"source": "app", "target": "app_main", "relation": "contains"},
+             {"source": "led", "target": "led_p", "relation": "contains"},
+             {"source": "deep", "target": "deep_f", "relation": "contains"},
+             {"source": "app_main", "target": "led_p", "relation": "calls"},
+             {"source": "led_p", "target": "deep_f", "relation": "calls"}]
+    for i in range(12):                                                         # strangers: files nobody asked for
+        nodes += [{"id": f"o{i}", "label": f"other{i}.py", "source_file": f"misc/other{i}.py"},
+                  {"id": f"o{i}s", "label": f"helper_number{i}", "source_file": f"misc/other{i}.py", "_callable": True}]
+        links.append({"source": f"o{i}", "target": f"o{i}s", "relation": "contains"})
+        links.append({"source": f"o{i}s", "target": f"o{(i + 1) % 12}s", "relation": "calls"})
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
+    build(tmp)
+    db = connect(tmp)
+    shown = [line.split("\t")[0][5:] for line in rank_map(db, "fix start_app in app.py", 4096).splitlines()[1:-1]]
+    bad += [f"rank did not put the named file, then what it refers to, then what that refers to, first: {shown[:3]}"] * (
+        shown[:3] != ["src/app.py", "src/ledger.py", "src/deep.py"])
+    small = rank_map(db, "fix start_app in app.py", 20)
+    body = small.rsplit("\n", 1)[0]
+    bad += [f"rank went over its token budget: {len(body.encode())} bytes for 20 tokens"] * (len(body.encode()) > 80)
+    bad += ["rank under a small budget printed no file, or all of them"] * (body.count("\nfil  ") not in range(1, len(shown)))
+    bad += ["rank of a word no card holds did not say it fell back to the plain PageRank"] * (
+        "plain PageRank" not in rank_map(db, "zzqqxx", 400))
+    (tmp / "q.txt").write_text("start_app app.py\tsrc/ledger.py\nzzqqxx\tsrc/nowhere.py\n", encoding="utf-8")
+    right = exam(db, tmp / "q.txt", by="rank")
+    bad += [f"exam --by rank did not count the file rank shows, and only it: {right[:2]}"] * (right[:2] != (1, 2))
+    db.close()
+    return bad
 
 
 def selftest() -> int:
@@ -1054,6 +1351,8 @@ def selftest() -> int:
     bad += ["Max's words made a card too big"] * (len(card(db, "pkg07/").encode()) > CAP)
     bad += ["find went over its budget"] * (len(find(db, "parse ledger", 400).encode()) > 520)
     bad += ["find on nonsense claims a hit"] * ("nothing" not in find(db, "zzzqqq"))
+    bad += named_selftest(Path(tempfile.mkdtemp()))
+    bad += rank_selftest(Path(tempfile.mkdtemp()))
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
@@ -1156,8 +1455,30 @@ def selftest() -> int:
                            input=json.dumps({"cwd": str(tmp), "source": "startup", "session_id": "s3"}),
                            env=dict(os.environ, GHM_SUBAGENT="1")).stdout
     bad += ["a subagent's start started a rebuild"] * ("being rebuilt" in under or "@ .  " not in under)
+    lay = tmp / "layout"                       # files graphify does not read get a card from their own first words
+    (lay / "config").mkdir(parents=True)
+    (lay / "config" / "renames.txt").write_text("\n# Names freeze: the renames Max agreed to\n", encoding="utf-8")
+    (lay / "p.json").write_text('{"name": "helix", "for": "the condensers"}', encoding="utf-8")
+    (lay / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (lay / "archived").mkdir()
+    (lay / "archived" / "old.txt").write_text("old\n", encoding="utf-8")
+    alone = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # run from a git hook: not its index
+    subprocess.run(["git", "init", "-q", str(lay)], capture_output=True, env=alone)
+    subprocess.run(["git", "-C", str(lay), "add", "."], capture_output=True, env=alone)
+    got = dict(layout_files(lay, {"a.py"}))
+    bad += ["a data file got no layout card, or the wrong gist"] * (got.get("config/renames.txt") != "Names freeze: the renames Max agreed to")
+    bad += ["a json file's gist is not its name and for"] * (got.get("p.json") != "helix the condensers")
+    bad += ["a file the graph has, or an archived one, got a layout card"] * ("a.py" in got or "archived/old.txt" in got)
     for line in bad:
         print("  " + line)
+    (tmp / ".claude").mkdir(exist_ok=True)
+    (tmp / ".claude" / "preset.md").write_text("PRESET frugal\n2. Find code with one graphify call before grep or opening files.\n", encoding="utf-8")
+    frugal = helped(tmp)
+    (tmp / ".claude" / "preset.md").write_text("PRESET sure-quality\n1. Locate: `fractal.py find`, then `open`.\n", encoding="utf-8")
+    sure = helped(tmp)
+    bad += ["a graph-first preset was told fractal comes before any grep"] * ("graphify first" not in frugal or "BEFORE any grep" in frugal)
+    bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
+    bad += ["the two openings lost the commands"] * (not all('"{me}" find' in t and '"{me}" open' in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
     return 1 if bad else 0
 
@@ -1194,11 +1515,20 @@ def main(argv: list[str]) -> int:
         print("fractal: no verb. Run: python fractal.py find \"<names or words>\"   (or open, root, build, hook)", file=sys.stderr)
         return 2
     verb, rest = argv[0], argv[1:]
-    if verb not in ("build", "find", "open", "root"):
-        print(f"fractal: no verb `{verb}`. Run: python {Path(__file__).name} find \"<names or words>\"   (or open, root, build, hook)",
+    part, by = "", "find"                                    # exam only: which half of the questions, and find or rank
+    for flag in ("--part", "--by"):
+        if flag in rest:
+            at = rest.index(flag)
+            if at + 1 >= len(rest):
+                print(f"fractal: {flag} needs a value", file=sys.stderr)
+                return 2
+            value, rest = rest[at + 1], rest[:at] + rest[at + 2:]
+            part, by = (value, by) if flag == "--part" else (part, value)
+    if verb not in ("build", "find", "open", "root", "exam", "rank"):
+        print(f"fractal: no verb `{verb}`. Run: python {Path(__file__).name} find \"<names or words>\"   (or open, root, build, hook, exam, rank)",
               file=sys.stderr)
         return 2
-    needs = 1 if verb in ("open", "find") else 0
+    needs = 1 if verb in ("open", "find", "exam", "rank") else 0
     if len(rest) > needs:
         repo = Path(rest[needs])
     else:                                                    # no folder named: the repo this command is run in, from any subfolder
@@ -1221,10 +1551,10 @@ def main(argv: list[str]) -> int:
         for line in info["warnings"].splitlines():
             print(f"fractal: {line}", file=sys.stderr)
         return 0
-    return serve(repo, verb, rest, budget)
+    return serve(repo, verb, rest, budget, part, by)
 
 
-def answer(db, verb: str, rest: list[str], budget: int) -> int:
+def answer(db, verb: str, rest: list[str], budget: int, part: str = "", by: str = "find") -> int:
     """Print the answer to one find, open or root from an index already known to be sound. Returns the exit code."""
     if verb in ("open", "root"):
         cid = "." if verb == "root" else nfc(rest[0])        # an id typed decomposed (macOS) is looked up composed
@@ -1234,11 +1564,19 @@ def answer(db, verb: str, rest: list[str], budget: int) -> int:
             return 2
         print(text)
         return 0
+    if verb == "exam":
+        right, count, missed = exam(db, Path(rest[0]), part, by)
+        print("".join(f"  missed: {m}\n" for m in missed) + f"fractal exam: {right}/{count} right{f' ({part})' if part else ''}"
+              + (" by rank" if by == "rank" else ""))
+        return 0
+    if verb == "rank":
+        print(rank_map(db, nfc(rest[0]), budget if "--budget" in sys.argv else 1024))
+        return 0
     print(find(db, nfc(rest[0]), budget))
     return 0
 
 
-def serve(repo: Path, verb: str, rest: list[str], budget: int) -> int:
+def serve(repo: Path, verb: str, rest: list[str], budget: int, part: str = "", by: str = "find") -> int:
     """find, open or root: answer from cards built from the graph and notes on disk now. Missing, damaged or stale cards
     are rebuilt first; an index that fails while it is read is rebuilt once more; a failure says why and exits 2."""
     has_graph = (repo / GRAPH).is_file()
@@ -1248,6 +1586,9 @@ def serve(repo: Path, verb: str, rest: list[str], budget: int) -> int:
               file=sys.stderr)
         return 2
     db = current_index(repo) if has_graph else connect(repo)
+    if db and verb in ("rank", "exam") and not db.execute("select 1 from sqlite_master where name='refs'").fetchone():
+        db.close()                                       # cards built before rank stored its edges
+        db = None
     if db is None and has_graph:                         # missing, damaged or not built from the graph and notes on disk
         why = "no cards yet" if not (repo / OUT).exists() else "cards were damaged or not built from the graph, notes or builder on disk"
         db = autobuild(repo, why)
@@ -1257,7 +1598,7 @@ def serve(repo: Path, verb: str, rest: list[str], budget: int) -> int:
         print(f"fractal: no {OUT} here. Run: {'' if has_graph else 'graphify update . --force   then: '}python fractal.py build")
         return 2
     try:
-        return answer(db, verb, rest, budget)
+        return answer(db, verb, rest, budget, part, by)
     except (sqlite3.DatabaseError, Damaged) as error:
         db.close()
         if not has_graph:
@@ -1268,7 +1609,7 @@ def serve(repo: Path, verb: str, rest: list[str], budget: int) -> int:
         if db is None:
             return 2
         try:
-            return answer(db, verb, rest, budget)
+            return answer(db, verb, rest, budget, part, by)
         except (sqlite3.DatabaseError, Damaged) as again:
             print(f"fractal: the cards are still unreadable after a rebuild ({again}). Run: python fractal.py build",
                   file=sys.stderr)

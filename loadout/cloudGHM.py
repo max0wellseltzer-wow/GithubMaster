@@ -91,14 +91,11 @@ def preset_of(repo: Path) -> tuple[str, str]:
 
 
 def add_excludes(repo: Path) -> list[str]:
-    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once. Returns what was added."""
-    exclude = repo / ".git" / "info" / "exclude"
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    new = [line for line in EXCLUDE if line not in have]
-    if new:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        exclude.write_text("\n".join(have + new) + "\n", encoding="utf-8")
-    return new
+    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once (appended: the owner's lines are
+    never rewritten). Returns what was added."""
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.append_lines(repo / ".git" / "info" / "exclude", list(EXCLUDE))
 
 
 def steps(folder: Path) -> list[tuple[str, object]]:
@@ -176,13 +173,22 @@ def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float, w
     `why` keeps each failed step's last error line: until 2026-12-03 only the name was kept, and a failure that
     did not come back when re-run by hand could not be traced.
     `cut` is the step about to run: run() writes it before each step, so a setup stopped from outside (its time
-    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran."""
+    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran.
+    `head` is the commit the setup read preset.txt at. A cloud container can run its setup on a cached clone and
+    move to the branch's newest commit after it (2026-12-13: 128 commits back, preset.txt said frugal then and
+    spark-long by the session's start), so the doctor needs it to say why the presets differ."""
     import json
     folder = repo / ".git"
     folder = folder if folder.is_dir() else repo
     path = folder / RECEIPT
+    try:
+        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        head = ""
     path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "why": why or {}, "at": now}
-                               | ({"cut": cut} if cut else {}), indent=1) + "\n", encoding="utf-8")
+                               | ({"head": head} if head else {}) | ({"cut": cut} if cut else {}), indent=1) + "\n",
+                    encoding="utf-8")
     return path
 
 

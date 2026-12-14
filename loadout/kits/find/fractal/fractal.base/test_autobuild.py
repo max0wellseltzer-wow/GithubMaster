@@ -388,7 +388,7 @@ class BreaksRound3(unittest.TestCase):
         self.assertNotIn("LaterQzx", got.stdout)
 
 
-def hook_run(payload: dict, script=None, env=None):
+def start_hook_output(payload: dict, script=None, env=None):
     """The SessionStart hook as Claude Code runs it: `python -S -B <script> hook`, the JSON on stdin, UTF-8."""
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"} if env is None else env
     return subprocess.run([sys.executable, "-S", "-B", script or FRACTAL, "hook"], text=True, encoding="utf-8", errors="replace",
@@ -438,7 +438,7 @@ class BreaksRound4(unittest.TestCase):
         folder = repo(graph())
         (folder / "src").mkdir()
         run("build", str(folder))
-        got = hook_run({"cwd": str(folder / "src"), "source": "startup", "session_id": "t-sub"})
+        got = start_hook_output({"cwd": str(folder / "src"), "source": "startup", "session_id": "t-sub"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("@ .  ", got.stdout)
 
@@ -449,7 +449,7 @@ class BreaksRound4(unittest.TestCase):
         (folder / "src").mkdir()
         (folder / ".claude" / "hooks" / "fractal.py").write_text(Path(FRACTAL).read_text(encoding="utf-8"), encoding="utf-8")
         run("build", str(folder))
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t-help"},
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-help"},
                        script=str(folder / ".claude" / "hooks" / "fractal.py"))
         self.assertEqual(got.returncode, 0, got.stderr)
         shown = re.search(r'python "([^"]+)" find', got.stdout)
@@ -496,13 +496,13 @@ class BreaksRound4(unittest.TestCase):
     def test_a_background_build_that_fails_is_said_by_the_next_session(self):
         # the first session started a build that failed, its complaint went to DEVNULL, and every session said "in a minute"
         folder = repo('{"nodes": [}')
-        first = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t-fail-1"})
+        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-fail-1"})
         self.assertEqual(first.returncode, 0, first.stderr)
         for _ in range(150):                                  # the build runs in the background: wait for its complaint
             if (folder / LOG).is_file() and (folder / LOG).read_text(encoding="utf-8").strip():
                 break
             time.sleep(0.1)
-        second = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t-fail-2"})
+        second = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-fail-2"})
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertIn("could not be built", second.stdout)
         self.assertNotIn("in a minute", second.stdout)
@@ -559,7 +559,7 @@ class BreaksRound5(unittest.TestCase):
         project = outer / "newproject"
         (project / "src").mkdir(parents=True)
         (project / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
-        got = hook_run({"cwd": str(project), "source": "startup", "session_id": "t5-outer"})
+        got = start_hook_output({"cwd": str(project), "source": "startup", "session_id": "t5-outer"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertEqual(got.stdout.strip(), "", got.stdout)
         found = run("find", "post_entry", cwd=str(project / "src"))
@@ -580,7 +580,7 @@ class BreaksRound5(unittest.TestCase):
         # the first session's background build failed; a manual find then built the cards; the next stale start must not
         # say "the last rebuild failed" about the old error
         folder = repo('{"nodes": [}')
-        hook_run({"cwd": str(folder), "source": "startup", "session_id": "t5-log-1"})
+        start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t5-log-1"})
         for _ in range(150):
             if (folder / LOG).is_file() and (folder / LOG).read_text(encoding="utf-8").strip():
                 break
@@ -588,7 +588,7 @@ class BreaksRound5(unittest.TestCase):
         (folder / GRAPH).write_text(graph(), encoding="utf-8")
         self.assertEqual(run("find", "Thing7x3x1", str(folder)).returncode, 0)
         (folder / GRAPH).write_text(graph([new_symbol("BrandNewQzx")]), encoding="utf-8")
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t5-log-2"})
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t5-log-2"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("being rebuilt", got.stdout)
         self.assertNotIn("the last rebuild failed", got.stdout)
@@ -604,7 +604,7 @@ class BreaksRound5(unittest.TestCase):
         (folder / GRAPH).write_text(graph([new_symbol("BrandNewQzx")]), encoding="utf-8")
         (folder / LOG).unlink(missing_ok=True)
         (folder / LOG).mkdir()                             # a folder where the log file should be
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t5-log-dir"})
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t5-log-dir"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("@ .  ", got.stdout)
         self.assertIn("cannot be written", got.stdout)
@@ -692,7 +692,7 @@ class BreaksRound6(unittest.TestCase):
         self.assertIn("kept words for 'src' match no card", built.stderr)
         self.assertIn("did you mean 'src/'", built.stderr)
         self.assertNotIn("owner words", self.cards_of(folder)["src/"])
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t6-kept"})
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t6-kept"})
         self.assertIn("kept words for 'src'", got.stdout)
         (folder / SAYS).write_text(json.dumps({"src/ ": "owner words"}), encoding="utf-8")    # a stray space still names its card
         built = run("build", str(folder))
@@ -704,7 +704,7 @@ class BreaksRound6(unittest.TestCase):
         folder = repo(graph_of({"pkg/a.py": [("run", "L1")]}))
         run("build", str(folder))
         (folder / "graphify-out" / ".fractal-told").mkdir()
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t6-told"})
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t6-told"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("@ .  ", got.stdout)
         self.assertIn("cannot be written", got.stdout)
@@ -810,7 +810,7 @@ class BreaksRound7(unittest.TestCase):
         self.assertEqual(found.returncode, 0, found.stderr)
         opened = run("open", "pkg/a.py", str(folder))
         self.assertIn("OKWORDS", opened.stdout)
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "r7-bytes"})
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "r7-bytes"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("@ .  repo", got.stdout)
         self.assertNotIn("could not start", got.stdout)
@@ -878,14 +878,14 @@ class BreaksRound8(unittest.TestCase):
         folder = repo(graph())
         self.addCleanup(shutil.rmtree, folder, True)
         run("build", str(folder))
-        first = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t8-graph-1"})
+        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-graph-1"})
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertIn("= pkg", first.stdout)
         d = json.loads((folder / GRAPH).read_text(encoding="utf-8"))
         d["nodes"].append({"id": "f9", "label": "new.py", "source_file": "lib/new.py", "community_name": "Core parsing tools"})
         (folder / GRAPH).write_text(json.dumps(d), encoding="utf-8")
         time.sleep(0.3)
-        resumed = hook_run({"cwd": str(folder), "source": "resume", "session_id": "t8-graph-1"})
+        resumed = start_hook_output({"cwd": str(folder), "source": "resume", "session_id": "t8-graph-1"})
         self.assertEqual(resumed.returncode, 0, resumed.stderr)
         self.assertNotIn("still holds", resumed.stdout)
         self.assertIn("OUT OF DATE", resumed.stdout)
@@ -903,11 +903,11 @@ class BreaksRound8(unittest.TestCase):
         note = folder / "fractal-vault" / "pkg.md"
         note.write_text("---\ncard: pkg/\nsay: money in, money out\n---\n# pkg/\n", encoding="utf-8")
         run("build", str(folder))
-        first = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t8-say-1"})     # shows the card, records the session
+        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-say-1"})     # shows the card, records the session
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertIn("money in, money out", first.stdout)
         note.write_text("---\ncard: pkg/\nsay: the parser is retired\n---\n# pkg/\n", encoding="utf-8")
-        resumed = hook_run({"cwd": str(folder), "source": "resume", "session_id": "t8-say-1"})
+        resumed = start_hook_output({"cwd": str(folder), "source": "resume", "session_id": "t8-say-1"})
         self.assertEqual(resumed.returncode, 0, resumed.stderr)
         self.assertNotIn("still holds", resumed.stdout)
         self.assertIn("OUT OF DATE", resumed.stdout)
@@ -917,9 +917,9 @@ class BreaksRound8(unittest.TestCase):
         folder = repo(graph())
         self.addCleanup(shutil.rmtree, folder, True)
         run("build", str(folder))
-        first = hook_run({"cwd": str(folder), "source": "startup", "session_id": "t8-same-1"})
+        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-same-1"})
         self.assertEqual(first.returncode, 0, first.stderr)
-        resumed = hook_run({"cwd": str(folder), "source": "resume", "session_id": "t8-same-1"})
+        resumed = start_hook_output({"cwd": str(folder), "source": "resume", "session_id": "t8-same-1"})
         self.assertEqual(resumed.returncode, 0, resumed.stderr)
         self.assertIn("still holds", resumed.stdout)
         self.assertNotIn("OUT OF DATE", resumed.stdout)
@@ -954,7 +954,7 @@ class BreaksRound9(unittest.TestCase):
         self.assertEqual(found.returncode, 0, found.stderr)
         self.assertIn("nothing.", found.stdout)
         self.assertIn("never closes", found.stdout)                # the unread note is named at the query too
-        got = hook_run({"cwd": str(folder), "source": "startup", "session_id": "r9-bytes-a"})
+        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "r9-bytes-a"})
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("@ .  repo", got.stdout)
         self.assertNotIn("could not be built", got.stdout)
