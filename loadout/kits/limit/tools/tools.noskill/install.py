@@ -10,6 +10,7 @@ skills, /sutra, /longrun and the rest, vanish from the slash commands: 113 comma
 request read 1,408 tokens more than the same question untyped, 1 run each): the command expands before the model sees it.
 What is lost: the model cannot start a skill by itself. lean-long's step 6 tells it where SKILL.md files are.
 Merged with the repo's own rules; safe to run again. Back out: delete "Skill" from .claude/settings.json's deny.
+No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the two lines above are printed.
 """
 
 import json

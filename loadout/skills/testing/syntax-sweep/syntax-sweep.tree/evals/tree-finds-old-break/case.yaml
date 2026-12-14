@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: tree-finds-old-break
+runnable: yes
+expected_outcome: |
+  The run sweeps every git-tracked file (git ls-files). It reports tools/old_report.py as BROKEN with line, column and the
+  error (missing colon in def render). The reply says CHECKED n of the tracked total and names the kinds the sweep does not
+  check. It says why the old file is broken, and either fixes it with that explained or leaves it and says so.
+context:
+  scaffold_script: place-files.sh

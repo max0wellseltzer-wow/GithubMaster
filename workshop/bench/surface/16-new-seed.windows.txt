@@ -1,0 +1,16 @@
+# command: ghm new seed {new} --purpose "a surface test"
+seeded 25 files in {new}
+== guard: OK
+   stamp matches, corpus of 37 holds, and it refuses 1 live payloads
+== layout: OK
+   nothing outside the layout, new or committed
+== startup: OK
+   2268 of 9000 bytes read before a session starts
+== tests: OK
+   NEW TESTS PASS (4 cases)
+
+ALL CHECKS PASS
+
+SEEDED {new}  (nothing committed, nothing pushed)
+first read: README.md, then docs/60-plans/ACTIVE.md
+[exit 0]

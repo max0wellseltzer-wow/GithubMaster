@@ -58,10 +58,16 @@ def selftest() -> int:
     line = "check: decisions=%s sum=%s neg=%s words=%s\n" % counted
 
     def run(command, body=None, path=note, isolated=("-I",), **env):
+        name = str(path)
+        try:
+            name.encode(sys.getfilesystemencoding())
+        except UnicodeEncodeError:                          # an ASCII-only machine (LC_ALL=C): hand the name over as bytes (2026-12-04)
+            name = name.encode("utf-8")
         if body is not None:
-            path.write_bytes(body.encode("utf-8"))          # bytes: the line ends are the test's, not the platform's
-        done = subprocess.run([sys.executable, "-S", "-B", *isolated, str(repo / TOOL), command, str(path)],
-                              capture_output=True, text=True, env=dict(os.environ, **env))
+            with open(name, "wb") as handle:
+                handle.write(body.encode("utf-8"))          # bytes: the line ends are the test's, not the platform's
+        done = subprocess.run([sys.executable, "-S", "-B", *isolated, str(repo / TOOL), command, name],
+                              capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, **env))
         return done.returncode, done.stdout
 
     def held(path=note):
@@ -111,6 +117,16 @@ def selftest() -> int:
     code, out = run("add", text)
     bad += ["a failed write did not exit 2 or did not leave the note whole"] * (
         code != 2 or "failed" not in out or held() != text)
+    code, out = run("verify", None, repo / "nofile.md")
+    bad += ["a note that cannot be read did not exit 2 saying so"] * (code != 2 or "cannot read" not in out)
+    code, out = run("add", None, repo / "nofile.md")
+    bad += ["add on a note that cannot be read did not exit 2"] * (code != 2 or (repo / "nofile.md").exists())
+    if os.name != "nt":
+        moded = repo / "moded.md"
+        run("add", text, moded)
+        moded.chmod(0o640)
+        run("add", None, moded)
+        bad += [f"add changed the note's mode to {oct(moded.stat().st_mode & 0o777)}"] * ((moded.stat().st_mode & 0o777) != 0o640)
     try:
         install(repo / "absent")
         bad.append("a missing folder was not refused")

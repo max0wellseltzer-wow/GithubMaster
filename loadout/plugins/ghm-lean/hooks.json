@@ -236,6 +236,18 @@
     ]
    }
   ],
+  "PreToolUse": [
+   {
+    "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_freeze.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/cache/cache.freeze/cache_freeze.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
   "PostToolUseFailure": [
    {
     "matcher": "Read",

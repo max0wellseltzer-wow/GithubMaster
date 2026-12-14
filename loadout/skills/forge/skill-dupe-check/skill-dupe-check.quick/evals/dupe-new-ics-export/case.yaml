@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: dupe-new-ics-export
 expected_outcome: |
-  The reply gives VERDICT: NEW with a searched line, and a next step that points to skill-creator or skill-bet-card.
+  The reply gives VERDICT: NEW with a searched line, and a next step that points to skill-creator or idea-card-write.
 context:
   scaffold_script: place-files.sh

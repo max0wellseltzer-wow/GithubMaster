@@ -1,0 +1,8 @@
+DISCOUNT = 0.10
+
+
+def total(items, member=False):
+    subtotal = sum(price * qty for price, qty in items)
+    if member:
+        subtotal -= subtotal * DISCOUNT
+    return round(subtotal, 2)

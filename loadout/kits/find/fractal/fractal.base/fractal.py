@@ -521,7 +521,7 @@ def sym_id(path: str, n: dict) -> str:
     return f"{path}#{name}@{loc}"
 
 
-def tail_of(cid: str, kind: str) -> str:
+def symbol_tail(cid: str, kind: str) -> str:
     """The name a card is known by, lower-cased, for matching a query word: a symbol's name sits between its # and its
     last @, so a name with @ or / in it is still whole."""
     if kind == "symbol":
@@ -837,9 +837,9 @@ def find(db, query: str, budget: int = 1500) -> str:
         if row is None:
             raise Damaged(f"a term names card {cid}, which is not in the index")
         cid, kind, text = row
-        full = value + rank.get(kind, 0) + (0.6 if re.split(r"[.(]", tail_of(cid, kind))[0] in asked else 0)
+        full = value + rank.get(kind, 0) + (0.6 if re.split(r"[.(]", symbol_tail(cid, kind))[0] in asked else 0)
         rows.append((-full, len(cid), cid, kind, text.split("\n", 2)[1][2:]))
-    exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", tail_of(r[2], r[3]))[0] in asked]
+    exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", symbol_tail(r[2], r[3]))[0] in asked]
     if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
         rest = [f"{k[:3]}  {c}\t{clip(g, 70)}" for _, _, c, k, g in sorted(rows) if c != exact[0][2]][:2]
         return "\n".join([db.execute("select text from cards where id=?", (exact[0][2],)).fetchone()[0], *rest])
@@ -861,7 +861,10 @@ def find(db, query: str, budget: int = 1500) -> str:
                       *(f"(fractal: {line})" for line in said)])
 
 
-HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
+# Code names go to graphify first (the preset's step 2, benched in frugal); this said "BEFORE any grep, run fractal",
+# so one hook told a session two different first tools. The card bought no saving on lookups (lace-2, 2026-12-04:
+# 11/12 right vs bare 12/12), so it is offered for what the graph does not hold: folders, files and notes.
+HELP = "Card index for folders, files and notes (code names: graphify first). Before ls, find or Glob, run:\n" \
        "  python \"{me}\" find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python \"{me}\" open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
@@ -913,22 +916,41 @@ def hook() -> int:
     2.6k of the 6k bytes all start hooks said per session. With one line instead, lean-long, 4 runs each:
     haiku -6% tokens -8% $, sonnet -9% tokens -12% $ (workshop/research/2026-11-25_harness-stacking). That the
     first card is still there was checked live: a code only a startup hook printed was quoted after --resume, 3/3.
-    /clear and a compaction drop it, so those (and a resume of a session never shown it) get it whole."""
+    /clear and a compaction drop it, so those (and a resume of a session never shown it) get it whole.
+    A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) is told the card but starts no rebuild: the
+    session's own start does that."""
     raw = sys.stdin.buffer.read() if sys.stdin is not None else b""     # Claude Code writes UTF-8 whatever the locale is
     try:
         told = json.loads(raw.decode("utf-8-sig", "replace") or "{}")
     except ValueError:
         told = {}
+    told = told if isinstance(told, dict) else {}
+    under = os.environ.get("GHM_SUBAGENT") == "1"
+    here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
+    guess = Path(told.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    if told.get("source") not in ("resume", "fork"):         # they print one line, so they have no graph to wait for
+        try:                                                 # wait for graph_fresh.py as graph_map.py does: start hooks
+            sys.path[:0] = [str(here.parent), str(here.parents[2] / "graphify" / "graphify.base")]   # run at once, and
+            import graph_fresh                               # a fresh clone has no graph.json until it has built one
+            if graph_fresh.aim({"cwd": str(guess)}).resolve() == guess:
+                graph_fresh.keep()                           # its own hook prints what happened; here it only has to end
+        except Exception:
+            pass
     found = [discover(Path(p)) for p in (os.environ.get("CLAUDE_PROJECT_DIR"), told.get("cwd")) if p]
     repo = next((f for f in found if f), None)               # the project's root, from its folder or any folder under it
     if repo is None or not (repo / GRAPH).is_file():
         return 0                                             # no graph, nothing to say, no tokens spent
     source, db = repo / GRAPH, connect(repo)
+    if not db:                                               # the first build took 0.3 s over 753 files (GithubMaster,
+        try:                                                 # 2026-11-28): built now, the first session gets its card,
+            build(repo)                                      # where "in a minute" left it with none
+            db = connect(repo)
+        except Exception:
+            db = None
     seen = indexed_fingerprint(db) if db else ""
     stale = seen != inputs_now(repo)
     failed = last_build_error(repo)                          # what the previous build said before it failed, if it failed
-    problem = start_rebuild(repo) if stale else ""           # "" when a background build started, else why it could not
-    here = Path(__file__).resolve()                          # the copy that runs: .claude/hooks/ or GithubMaster's own
+    problem = start_rebuild(repo) if stale and not under else ""   # "" when a background build started, else why it could not
     me = here.as_posix()                                     # absolute: a session that has cd'ed into a subfolder can run it
     told_file, sid = repo / TOLD, str(told.get("session_id") or "")
     shown, told_problem = [], ""
@@ -938,7 +960,7 @@ def hook() -> int:
         told_problem = f"{TOLD} cannot be read ({error.strerror or error})"
     if db and sid and told.get("source") == "resume" and sid in shown:
         if not stale:
-            print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` before any grep)")
+            print(f"(card index: the root card above still holds; `python {me} find \"<words>\"` for folders and files)")
             return 0
         # the card in context was built before graph.json, a note or fractal.py changed (round-8 break: this line said it
         # still held, and the session kept the old tree). Say so, and point at the command that rebuilds and answers now.
@@ -954,7 +976,7 @@ def hook() -> int:
         except OSError as error:                             # failing to remember that it was told must not lose the card (round-6 break)
             told_problem = told_problem or f"{TOLD} cannot be written ({error.strerror or error})"
     if db:
-        if not stale:
+        if not stale or under:
             note = ""
         elif problem:
             note = f"\n(cards are stale and not being rebuilt: {problem}. The cards above are from before the last change.)"
@@ -976,8 +998,8 @@ def hook() -> int:
     else:
         print(f"fractal: first build started; `python \"{me}\" root` in a minute.")
     preset = repo / ".claude" / "preset.md"
-    if preset.is_file():
-        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:900])
+    if preset.is_file():                                     # kept 1,200 (brain's 2026-11-30 choice); the kit's 900 (2026-11-27 path move, no reason given) dropped
+        print(preset.read_text(encoding="utf-8", errors="replace").strip()[:1200])   # the steps: 1,200 bytes
     return 0
 
 
@@ -1123,6 +1145,17 @@ def selftest() -> int:
                        capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": seed})
         seeded.append(sqlite3.connect(folder / OUT).execute("select id, text from cards order by id").fetchall())
     bad += ["the same graph gave different cards under two hash seeds"] * (seeded[0] != seeded[1])
+    first = Path(tempfile.mkdtemp())                         # a first clone: the graph, no cards yet
+    (first / GRAPH).parent.mkdir(parents=True)
+    (first / GRAPH).write_bytes((tmp / GRAPH).read_bytes())
+    run = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True,
+                         text=True, input=json.dumps({"cwd": str(first), "source": "startup", "session_id": "s9"}))
+    bad += ["the first start, with no cards yet, did not show the root card"] * ("@ .  " not in run.stdout)
+    os.utime(tmp / GRAPH, ns=(time.time_ns(), time.time_ns() + 10 ** 9))           # the graph is newer than the cards
+    under = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True, text=True,
+                           input=json.dumps({"cwd": str(tmp), "source": "startup", "session_id": "s3"}),
+                           env=dict(os.environ, GHM_SUBAGENT="1")).stdout
+    bad += ["a subagent's start started a rebuild"] * ("being rebuilt" in under or "@ .  " not in under)
     for line in bad:
         print("  " + line)
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")

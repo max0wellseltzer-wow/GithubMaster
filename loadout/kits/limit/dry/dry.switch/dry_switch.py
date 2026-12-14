@@ -11,7 +11,9 @@ that only mentions such a word in a quote is refused too: the switch errs toward
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -63,6 +65,27 @@ def selftest() -> int:
         bad += [f"refused: {cmd}"] * asks("Bash", cmd)
     bad += ["off said on"] * (switch("off", top) != "dry mode is off")
     bad += ["spoke after off"] * asks("Write")
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+    for word, want, flag in (("on", "dry mode is on", True), ("status", "dry mode is on", True), ("off", "dry mode is off", False),
+                             ("status", "dry mode is off", False)):
+        done = subprocess.run([*me, word, str(top)], capture_output=True, text=True)
+        bad += [f"`{word}` on the command line: exit {done.returncode}, said {done.stdout.strip()!r}"] * (
+            done.returncode != 0 or done.stdout.strip() != want or (top / FLAG).is_file() != flag)
+    switch("on", top)                               # as the hook runs: the event on stdin, a refusal on stdout
+    event = json.dumps({"hook_event_name": "PreToolUse", "cwd": str(top), "tool_name": "Write", "tool_input": {"file_path": "x"}})
+    done = subprocess.run(me, input=event, capture_output=True, text=True)
+    bad += [f"the hook did not refuse a write while on: {done.stdout!r}"] * (done.returncode != 0 or "dry mode: read-only" not in done.stdout)
+    switch("off", top)
+    done = subprocess.run(me, input=event, capture_output=True, text=True)
+    bad += [f"the hook spoke while off: {done.stdout!r}"] * (done.returncode != 0 or bool(done.stdout.strip()))
+    inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
+    if inst.is_file():
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(inst), str(repo)], capture_output=True, text=True)
+        cfg = repo / ".claude" / "settings.json"
+        bad += [f"install.py did not wire the hook: {(done.stdout + done.stderr)[-120:]}"] * (
+            "dry_switch.py" not in (cfg.read_text(encoding="utf-8") if cfg.is_file() else "")
+            or not (repo / ".claude" / "hooks" / "dry_switch.py").is_file())
     return kit.report("DRY.SWITCH", bad)
 
 

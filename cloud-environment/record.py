@@ -66,7 +66,10 @@ def cell(s) -> str:
 
 def render_tasks(d: dict) -> dict[str, str]:
     """tasks.md: one row per task, to read. tasks.json: every field but MOVING, full prompts, to compare and restore."""
-    tasks = sorted(d.get("data") or [], key=lambda t: (t.get("name") or "", t.get("id") or ""))
+    # A one-time reminder a session set for itself (a PR check-in) lives hours and belongs to that session: left out,
+    # or the record would change every day. Kept: recurring tasks and tasks that start a new session.
+    lasting = [t for t in d.get("data") or [] if t.get("cron_expression") or not t.get("persistent_session_id")]
+    tasks = sorted(lasting, key=lambda t: (t.get("name") or "", t.get("id") or ""))
     rows = ["# Scheduled tasks", "", "Full settings and prompts: tasks.json.", "",
             "| Name | On | When | Ended | Fires into |", "|---|---|---|---|---|"]
     for t in tasks:
@@ -140,9 +143,15 @@ def selftest() -> int:
         (g / "versions" / ".part_v003").mkdir()  # a crashed run's leftover must not block the next
         t4 = record("tasks", g, {"data": [task]}, "me", "w", "2026-01-04")
         task["last_fired_at"] = "now"
-        t5 = record("tasks", g, {"data": [task]}, "me", "w", "2026-01-05")
+        reminder = {"id": "r1", "name": "Re-check PR", "run_once_at": "x", "persistent_session_id": "s1"}
+        t5 = record("tasks", g, {"data": [task, reminder]}, "me", "w", "2026-01-05")
+        weekly = {"id": "w1", "name": "Weekly", "cron_expression": "0 5 * * 1", "persistent_session_id": "s1"}
+        fresh = {"id": "f1", "name": "Fresh", "run_once_at": "x"}
+        t6 = record("tasks", g, {"data": [task, reminder, weekly, fresh]}, "me", "w", "2026-01-06")
+        kept = (g / "versions" / "v004_2026-01-06" / "tasks.md").read_text()
         glog = (g / "CHANGELOG.md").read_text().splitlines()
-        ok = ok and "no change" in t2 and "v002" in t3 and "v003" in t4 and "no change" in t5 and "a/b" in glog[-3] \
+        ok = ok and "v004" in t6 and "Weekly" in kept and "Fresh" in kept and "Re-check PR" not in kept
+        ok = ok and "no change" in t2 and "v002" in t3 and "v003" in t4 and "no change" in t5 and "a/b" in next(l for l in glog if l.startswith("| v001")) \
             and not list((g / "versions").glob(".part_*"))
     print("selftest", "ok" if ok else "FAILED")
     return 0 if ok else 1

@@ -40,6 +40,8 @@ def trunk_githook_main() -> int:
 
 
 def selftest() -> int:
+    import os
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import subprocess
     import tempfile
     zero = "0" * 40
@@ -47,7 +49,8 @@ def selftest() -> int:
     for text, want in ((f"refs/heads/x {'a' * 40} refs/heads/main {zero}", ["refs/heads/main"]),
                        (f"(delete) {zero} refs/heads/master {'a' * 40}", ["refs/heads/master"]),
                        (f"refs/heads/main {'a' * 40} refs/heads/feat {zero}", []),
-                       (f"refs/heads/x {'a' * 40} refs/heads/mainline {zero}", []), ("", []), ("junk", [])):
+                       (f"refs/heads/x {'a' * 40} refs/heads/mainline {zero}", []), ("", []),
+                       ("junk", []), (f"refs/heads/x {'a' * 40} refs/heads/main", ["refs/heads/main"])):
         bad += [f"read {text!r} as {githook_trunks(text)}"] * (githook_trunks(text) != want)
     with tempfile.TemporaryDirectory() as tmp:               # end to end: a real pre-push hook, a real push
         import importlib.util
@@ -68,7 +71,7 @@ def selftest() -> int:
         bad += ["--no-verify did not skip it"] * (run("push", "--no-verify", "origin", "HEAD:main").returncode != 0)
         again = install.install(top)
         bad += [f"a second install changed it: {again}"] * ("pre-push written" not in again)
-        (top / ".git/hooks/pre-push").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (top / ".git/hooks/pre-push").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
         bad += ["replaced a hook that was not ours"] * ("left alone" not in install.install(top))
     for item in bad:
         print("  " + item)

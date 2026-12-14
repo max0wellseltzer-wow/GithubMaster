@@ -17,6 +17,7 @@ not shown to a new task. nearest: goal.line (the one goal, kept through compacti
 for good); delta: here it is what was ruled out, for the task at hand only. Cost every session: RULE at start (about
 50 tokens); after a compaction, the ledger's lines. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os

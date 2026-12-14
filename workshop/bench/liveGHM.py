@@ -11,10 +11,13 @@ goes to scratch/live/<case>.<n>.jsonl. LIVE_GHM=<a checkout> tests another check
 
 A case: pieces (paths under loadout/, with args), plant (files before the first session), steps, want.
 A step is one of:
-  {"prompt": str, "resume": bool, "plant": {...}, "debug": bool}   a headless session (resume: continue the last one;
+  {"prompt": str, "resume": bool, "plant": {...}, "debug": bool, "env": {...}}   a headless session (resume: continue
+                                                                     the last one; env: variables for it, e.g. a threshold;
                                                                      debug: --debug=hooks, its stderr searched too)
   {"cmd": [argv...]}                                                 a command run in the repo (its output searched)
 want: strings, every one of which must be found in the LAST step's hook outputs, tool results or command output.
+       A want must be text only the piece makes appear: not a word from the prompt, the planted files or the start rules (2026-12-11:
+       "refused", "bananas", "CLAUDE.md", "alpha", "?" all matched with the piece off). "!word" must be absent.
 """
 
 import json, os, shutil, subprocess, sys, tempfile, time
@@ -66,7 +69,7 @@ CASES = {
                       ["[memory.errors"]),
     "recall.again+budget.price": (["kits/find/recall/recall.again", "kits/limit/budget/budget.price"], {},
                                   [S("Create the file greeting_message.txt holding the words hello there friend, "
-                                     "then list the folder contents")] * 4,
+                                     "then list the folder contents", env={"GHM_PRICE_TAG": "1"})] * 4,
                                   ["[recall.again", "[budget.price"]),
     "glossary.compile": (["kits/shrink/glossary/glossary.compile"], {f"{LONGDIR}/m{i}.py": "x = 1\n" for i in range(12)},
                          [S("Run this exact shell command and nothing else: find . -name '*.py' | sort")] * 3 +
@@ -84,7 +87,7 @@ CASES = {
     "compact.rejected": (["kits/remember/compact/compact.rejected"], {},
                          [S("Read the [compact.rejected ...] rule you were told at start, and use it to record that you "
                             "turned down the approach 'store sessions in redis' because 'too heavy for a CLI'."),
-                          S("/compact", resume=True, debug=True)], ["store sessions in redis"]),
+                          S("/compact", resume=True, debug=True)], ["carry these word for word"]),
     "memory.decay": (["kits/remember/memory/memory.decay"], {"memory/note-a.md": "# a\nfact a\n",
                                                              "memory/note-b.md": "# b\nfact b\n"},
                      [S("Read memory/note-a.md with the Read tool. Nothing else."),
@@ -108,6 +111,16 @@ CASES = {
                                  {"cmd": ["python3", "-c", "import json;print(json.load(open('.claude/settings.json'))['permissions']['deny'])"]}],
                                 ["mcp__claude-code-remote__create_trigger"]),
 }
+
+
+# More cases live in workshop/bench/livecases/*.py: each file defines CASES the same way, with S and LONGDIR given.
+for _f in sorted((Path(__file__).resolve().parent / "livecases").glob("*.py")):
+    _ns = {"S": S, "LONGDIR": LONGDIR, "__file__": str(_f)}
+    exec(compile(_f.read_text(encoding="utf-8"), str(_f), "exec"), _ns)
+    _dup = set(_ns["CASES"]) & set(CASES)
+    if _dup:
+        raise SystemExit(f"liveGHM: {_f.name} repeats cases {sorted(_dup)}")
+    CASES.update(_ns["CASES"])
 
 
 def git(repo: Path, *args, env=None):
@@ -176,7 +189,8 @@ def run(name: str, model: str) -> dict:
             argv += ["--resume", session]
         if step.get("debug"):
             argv += ["--debug=hooks"]
-        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=900)
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=900,
+                              env=dict(os.environ, **(step.get("env") or {})))   # env: a piece's knob, pinned per step
         (RUNS / f"{name}.{n}.jsonl").write_text(done.stdout + "\n#stderr\n" + done.stderr, encoding="utf-8")
         for line in done.stdout.splitlines():
             try:
@@ -192,11 +206,15 @@ def run(name: str, model: str) -> dict:
         hit = "old/vendor/lib.txt" in text
         ignore = (repo / ".ignore").read_text() if (repo / ".ignore").is_file() else ""
         graph = (repo / ".graphifyignore").read_text() if (repo / ".graphifyignore").is_file() else ""
-        ok = (not hit) and "old" in ignore and "old" in graph
-        return {"case": name, "result": "FIRED" if ok else "NOT SEEN", "detail": f"search named cold file: {hit}; "
-                f".ignore has old: {'old' in ignore}; .graphifyignore has old: {'old' in graph}",
+        rule = lambda body: any(x.strip().strip("/") == "old" for x in body.splitlines() if not x.lstrip().startswith("#"))
+        ran = "no files" in text.lower()   # the Grep tool answered empty: the search ran and found nothing, it was not skipped
+        ok = (not hit) and ran and rule(ignore) and rule(graph)   # was `"old" in ignore`: the marker comment says "folders"/"long"
+        return {"case": name, "result": "FIRED" if ok else "NOT SEEN", "detail": f"search named cold file: {hit}; search ran empty: {ran}; "
+                f".ignore has an old rule: {rule(ignore)}; .graphifyignore has one: {rule(graph)}",
                 "cost_usd": round(cost, 4), "repo": str(repo)}
-    missing = [w for w in want if w.lower() not in text.lower()]
+    # a want starting with "!" must NOT be found (the unaided answer's words); the others must be
+    missing = [w for w in want if (w[1:].lower() in text.lower()) if w.startswith("!")] + \
+              [w for w in want if not w.startswith("!") and w.lower() not in text.lower()]
     return {"case": name, "result": "FIRED" if not missing else "NOT SEEN", "missing": missing,
             "cost_usd": round(cost, 4), "repo": str(repo)}
 

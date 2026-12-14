@@ -26,8 +26,9 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | packet.state | at stop, at start | The state packet: where the work stands, written by code at every reply's end, given back after a /clear |
 | compact.base | before a compaction, at start | Make a long session's summary keep what matters: the owner's rulings in their own words, open questions, unfinished files |
 | cache.keep | before a /model switch | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache |
+| cache.freeze | before a tool | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills) |
 | tests.autotest | after a tool | Run a repo's tests after every .py edit and hand the session the short result, so it needs no turn of its own |
-| tests.syntax | after a tool | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn |
+| tests.syntax | after a tool | A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) or holding a conflict marker is said in the edit's own turn |
 | recall.absent | after a tool, after a failed tool, at start | Negative space: what sessions searched for here and did not find, told to the next one at its start |
 | watch.swallowed | at start | At session start, the hooks whose errors hookkit swallowed since the last start are named in one line |
 | watch.selfmood | at stop | A session whose last replies keep apologizing or agreeing is sent back once to change approach instead |

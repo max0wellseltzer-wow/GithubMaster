@@ -7,7 +7,8 @@ Copies cache_freeze.py and kits/hookkit.py to .claude/hooks/ and adds one PreToo
 Bash and PowerShell (its docstring says which files, when it asks and when it stays silent). It keeps which files it
 asked about, per session, in .claude/cache-freeze.json, which the hook lists once in the clone's own .git/info/exclude. Cost: one
 Python start per such tool call; no text unless it asks; nothing at session start. Not in any stack. Stacks on
-anything. Safe to run again. To undo: delete the hook's line from .claude/settings.json.
+anything. Safe to run again. To undo: delete the hook's line from .claude/settings.json. No repo, a flag
+(`--help`) or a path that is no folder is refused: nothing is written and the two lines above are printed.
 """
 
 import json

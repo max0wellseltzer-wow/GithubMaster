@@ -1,0 +1,1 @@
+source: https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture (MIT). Copied unchanged. installed 2026-12-06

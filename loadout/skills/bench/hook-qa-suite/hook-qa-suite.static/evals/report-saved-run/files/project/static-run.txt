@@ -1,0 +1,5 @@
+HOSTILE OK (443 runs, 0 findings)
+ARMED: acted on 7 of 8 planted wastes, quiet on 5 of 5
+  not acted on: trim-shell (planted waste: repeated grep output)
+SELFTESTS: failed: hook-meter
+METER: slowest hook read-guard 84 ms

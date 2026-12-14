@@ -1,5 +1,5 @@
 type: experiment
-status: open
+status: closed 2026-12-05
 blocked-by: none
 
 ## Question
@@ -16,3 +16,7 @@ refusal already stops the call.
   `denied_again` (same tool, same input as an earlier denial in the run), from the session's own
   `permission_denials`; `denied_selftest` runs in `benchGHM.py --selftests`. Rows before this carry the count only.
   What is left: bench runs, then count. A gate is worth designing only if `denied_again` is often above 0.
+
+## Resolution
+
+Dropped with 03, Max 2026-12-05. The recording half (benchGHM denied()) is built and selftested; no bench run counted it.

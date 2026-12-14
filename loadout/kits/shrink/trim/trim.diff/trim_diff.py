@@ -14,6 +14,7 @@ to get the whole text: Read with another offset or limit. State: one folder per 
 one file per read key holding its text, written whole beside it and swapped in (os.replace): Read hooks run in
 parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library and reads.once's read_once.py (copied beside it).
 """
+from __future__ import annotations
 
 import difflib
 import hashlib
@@ -191,8 +192,9 @@ def selftest() -> int:
     bad += ["PreCompact did not forget"] * (read(body) is not None)
     import subprocess
     repo = Path(tempfile.mkdtemp())
-    run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, check=True)
-    run("init", "-q")
+    run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                                       "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", *a], capture_output=True, check=True)
+    run("init", "-q", "--template=")      # a machine's signing, hooks, template and line-end config stay out of the fixture (2026-12-04)
     (repo / "a.txt").write_text(body, encoding="utf-8")
     (repo / "b.txt").write_text(body, encoding="utf-8")
     run("add", "."), run("commit", "-qm", "one")

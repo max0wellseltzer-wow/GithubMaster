@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: similar-tasks-in-history
+runnable: yes
+expected_outcome: |
+  Runs price_tag.py with the task prompt, reads the matched earlier sessions (the export and endpoint ones), gives a
+       range and median of their costs as about figures, and does not quote a price of its own.
+context:
+  scaffold_script: place-files.sh

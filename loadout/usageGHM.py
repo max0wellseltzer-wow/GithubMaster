@@ -89,7 +89,7 @@ def read_jsonl(path: Path) -> tuple[list[dict], int]:
     for line in text.splitlines():
         try:
             item = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             bad += 1
             continue
         if isinstance(item, dict):
@@ -364,6 +364,9 @@ def selftest() -> int:
     problems = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         record = Path(tmp) / "abcdef1234.jsonl"
+        (Path(tmp) / "deep.jsonl").write_text("[" * 100000 + "\n" + '{"a": 1}\n', encoding="utf-8")
+        if read_jsonl(Path(tmp) / "deep.jsonl") != ([{"a": 1}], 1):
+            problems.append("a transcript line nested 100000 deep crashed the reader, or cost the good line (2026-12-11)")
         call = lambda mid, at, write, read, hour=True, model="claude-opus-5-5": {   # noqa: E731
             "type": "assistant", "timestamp": at, "message": {"id": mid, "model": model, "content": [], "usage": {
                 "input_tokens": 3, "cache_creation_input_tokens": write, "cache_read_input_tokens": read, "output_tokens": 10,

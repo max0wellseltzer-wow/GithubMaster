@@ -64,9 +64,9 @@ def selftest() -> int:
         set(top) != {"repo_arg", "merge", "kit"})
     bad += ["a name defined in three files or more was ranked"] * bool({"install", "selftest", "main"} & set(names))
     for tokens in (300, 2000):
-        text = defs_map.build(G.parent, tokens)
+        text = defs_map.build(G.parent, tokens, entries)
         bad += [f"the map at {tokens} tokens ran to {len(text.encode())} bytes"] * (len(text.encode()) > tokens * defs_map.BYTES_A_TOKEN)
-    bad += [f"the 300-token map does not hold {top[:1]}"] * (not top or top[0] not in defs_map.build(G.parent, 300))
+    bad += [f"the 300-token map does not hold {top[:1]}"] * (not top or top[0] not in defs_map.build(G.parent, 300))   # build() ranking for itself, as the CLI does
     (repo / ".git").mkdir()
     (repo / ".claude" / "hooks").mkdir(parents=True)
     (repo / ".claude" / "hooks" / "dupes_guard.py").write_bytes((G / "guards" / "dupes" / "dupes.graph" / "dupes_guard.py").read_bytes())
@@ -116,6 +116,11 @@ def selftest() -> int:
     # The checks that the piece's own doneCheck names, on this repo: forms is one live file, replay is silent.
     bad += ["--where forms is not loadout/settings_merge.py"] * (defs_map.where(G.parent, "forms") != ["loadout/settings_merge.py"])
     bad += ["--where replay answered on two live files"] * bool(defs_map.lone(G.parent, "replay"))
+    # indexed(name) is guard.index().get(name) for one name (6x faster): the same files, on this repo's own names
+    defs_map.guard.ROOT = G.parent.resolve()
+    full = defs_map.guard.index()
+    same = [n for n in sorted(full)[::97] + ["forms", "replay", "no_such_name"] if set(full.get(n, ())) != defs_map.indexed(n)]
+    bad += [f"indexed() differs from guard.index() on {same}"] * bool(same)
     for item in bad:
         print("  " + item)
     print("INDEX DEFS FAILED" if bad else f"INDEX DEFS OK ({len(entries)} definitions of this repo ranked; budgets kept; module, alias and import references counted, json.loads and plain words not)")

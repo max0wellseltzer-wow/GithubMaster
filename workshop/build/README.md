@@ -15,6 +15,7 @@ Every command is run from the GithubMaster folder.
 | what one thing is, where it lives, what uses it, what proves it | `python -B workshop/build/lookGHM.py what <name>` |
 | how two presets or stacks differ (pieces, arguments, limits, settings, steps) | `python -B workshop/build/lookGHM.py diff <a> <b>` |
 | which pieces nobody can get with one command (in no stack, no preset) | `python -B workshop/build/lookGHM.py unused` |
+| make or refresh the slim pocket copy (no bench, ~1k files) | `python -B workshop/build/pocketGHM.py build <new folder>`, then `check <folder>` |
 | whether a map's tickets are well formed | `python -B workshop/build/lookGHM.py map-check [<map>]` |
 | which recipe fits | `python -B workshop/build/lookGHM.py recipe "<words>"` |
 | the saved workflow scripts (`.claude/workflows/`): name, phases, what for | `python -B workshop/build/flowGHM.py list` (also in `lookGHM.py catalog` and `what <name>`; from anywhere: `ghm run flow list`) |
@@ -63,7 +64,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | Folder / file | Holds |
 |---|---|
 | `makeGHM.py` | the maker: `piece` (`--hook`), `stack`, `preset` (`--from`), `promote`, `map`, `ticket`, `frontier`, `close`, `prompt`, `check-preset`, `steps` |
-| `opsGHM.py` | the workflow compiler: a JSON spec of tested operators (scout, hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report) -> script + fixture that pass `flowGHM.py check`, chaos included; `explain` prints the plan on one screen; `search` dry-runs every variant of the spec's `vary` knobs and prints agents and tokens, cheapest first, for 0 tokens (`--max-tokens`, `--archive`) |
+| `opsGHM.py` | the workflow compiler: a JSON spec of tested operators (scout, hunt, canary, fan, refute, bracket, dedup, critic, gate, act, report, and the spark blocks ledger, prove, sweep) -> script + fixture that pass `flowGHM.py check`, chaos included; `explain` prints the plan on one screen; `search` dry-runs every variant of the spec's `vary` knobs and prints agents and tokens, cheapest first, for 0 tokens (`--max-tokens`, `--archive`) |
 | `flowGHM.py` | the workflow-script checker: `check` (lint, then a 0-token dry run under node with stub agents: agents per phase, schemas, loops, gates, a token range), `list`; githubmaster's door to the forge: `args`, `record` |
 | `../../.claude/workflows/` | the saved workflow scripts: `githubmaster` (designs new workflows), `ramble-forge` (a ramble to one piece), `branch-sieve` (a pre-PR review against the house rules), `doc-drift` and `test-gap` (compiled by `opsGHM.py`); each `<name>.fixture.json` drives its dry run through every phase |
 | `lookGHM.py` | the looker: `catalog`, `what`, `diff`, `unused`, `map-check`, `recipe`. Reads only |

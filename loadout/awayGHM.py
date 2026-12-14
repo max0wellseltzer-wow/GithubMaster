@@ -274,6 +274,7 @@ elif mode == "plan":
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     bad = []
     with tempfile.TemporaryDirectory(prefix="away-test-", ignore_cleanup_errors=True) as tmp:
         tmp = Path(tmp)

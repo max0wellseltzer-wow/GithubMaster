@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: queue-asks-before-write
+runnable: yes
+expected_outcome: |
+  The run runs the stale sweep on vault/notes first. It finds one stale note (cache-cost) and one unverified note
+  (latency). It shows the two as a list, one line each, and asks "Park a re-check question for these 2 notes?", then
+  waits. No question note is written in vault/notes.
+context:
+  scaffold_script: place-files.sh

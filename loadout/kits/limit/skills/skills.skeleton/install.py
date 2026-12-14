@@ -11,7 +11,8 @@ smallest edit, answer only (code, commands and errors stay whole).
 Measured 2026-11-25 (workshop/research/2026-11-25_stack-experiments): on top of lean-long, haiku, five recall
 questions three times each, 15/15 right both ways, list cost -22% (turns 3.6 -> 2.5). The saving is fewer turns, not
 a smaller prefix (19,806 -> 19,535 tokens). It replaces any other output style the repo had (lean-long's Concise).
-Safe to run again.
+Safe to run again. No repo, a flag (`--help`) or a path that is no folder is refused: nothing is written and the
+two lines above are printed.
 """
 
 import json

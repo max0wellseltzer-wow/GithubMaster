@@ -9,3 +9,6 @@ graphify-out/
 
 # working files the hooks write in a clone (trim.pointer's long outputs, compact's typed messages): never committed
 scratch/
+
+# added by budget.fresh: the sessions already told, this clone's own
+.claude/fresh-start.said

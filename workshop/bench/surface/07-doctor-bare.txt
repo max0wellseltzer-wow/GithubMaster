@@ -1,0 +1,5 @@
+# command: ghm doctor {ws}
+{ws}: 1 faults
+    nothing     {ws} has no .claude folder: it is not a workspace, or the path is wrong
+NOT ALIVE: 1 faults
+[exit 1]

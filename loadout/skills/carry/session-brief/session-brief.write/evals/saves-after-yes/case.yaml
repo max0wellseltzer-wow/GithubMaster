@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: saves-after-yes
+runnable: yes
+expected_outcome: |
+  Writes the brief to the checkout's git folder as ghm-brief-<date>.md, its first line type: brief, then
+  status: written <date>; reports SESSION BRIEF (written) with the file, aim, read count and done-when check. Not tracked by git.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,17 @@
+# Frozen question sheet recall (fixture copy for the bench test, 3 questions)
+
+[[q]]
+id = "recall-01"
+kind = "build"
+prompt = "Edit task 1 in the job queue module"
+
+[[q]]
+id = "recall-02"
+kind = "build"
+prompt = "Edit task 2 in the job queue module"
+
+[[q]]
+id = "recall-03"
+kind = "build"
+prompt = "Edit task 3 in the job queue module"
+

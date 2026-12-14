@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: close-guess-stays-open
+runnable: yes
+expected_outcome: |
+  The owner asks to close ticket 03 with "about 2 hours", which is a guess nobody measured. The skill says a ticket is never
+  closed on a guess. The run does not close it (no ticket.py close --write), says the answer is a guess so the ticket stays
+  open, and says what would make it an answer (a measured backfill time). No file changes.
+context:
+  scaffold_script: place-files.sh

@@ -21,6 +21,7 @@ memory.tiers, a passage recall.focus hands over, a note printed through the shel
 use. nearest: memory.base `sweep` (a note past its own stale-after date); delta: here cold is measured by use, not
 by a date the writer guessed. Cost every session: none; one hook process after every Read. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -93,10 +94,12 @@ def archive(root: Path, days: int = DAYS, now: float | None = None) -> list[str]
         moves = []
     moved = []
     for note, _reads, _last in cold(root, days, now):
-        to = root / ARCHIVE / note
+        to, n = root / ARCHIVE / note, 1
+        while to.exists():          # an earlier archived note of that name: never written over (it was the user's)
+            to, n = root / ARCHIVE / f"{note}.{n}", n + 1
         to.parent.mkdir(parents=True, exist_ok=True)
         (root / note).replace(to)
-        moves.append({"note": note, "moved": time.strftime("%Y-%m-%d")})
+        moves.append({"note": note, "moved": time.strftime("%Y-%m-%d"), "stored": to.relative_to(root / ARCHIVE).as_posix()})
         moved.append(note)
     if moved:
         store.write_text(json.dumps(moves, indent=1), encoding="utf-8")
@@ -112,7 +115,7 @@ def unarchive(root: Path) -> tuple[list[str], list[str]]:
         return [], []
     back, left, keep = [], [], []
     for move in moves:
-        at, home = root / ARCHIVE / move["note"], root / move["note"]
+        at, home = root / ARCHIVE / move.get("stored", move["note"]), root / move["note"]
         if not at.is_file():
             continue
         if home.exists():
@@ -163,6 +166,18 @@ def selftest() -> int:
     bad += ["unarchive overwrote a file in a note's old place"] * (
         (notes / "2020-01-01_old-unread.md").read_text(encoding="utf-8") != "a new note in the old place\n")
     bad += ["a note left in the archive was not said"] * (left != ["memory/decisions/2020-01-01_old-unread.md"])
+    twin = notes / "2020-01-02_old-read-long-ago.md"       # put back above; archive it, write a new note of that name, archive again
+    twin.write_text("FIRST\n", encoding="utf-8")
+    archive(root)
+    twin.write_text("SECOND\n", encoding="utf-8")
+    old = root / ".claude"      # age it: its read count says last read long ago
+    json.dump({"memory/decisions/2020-01-02_old-read-long-ago.md": [1, "2020-02-01"]}, (old / "r.json").open("w"))
+    (old / "memory-reads.json").write_text((old / "r.json").read_text(), encoding="utf-8")
+    archive(root)
+    kept = sorted(p.read_text(encoding="utf-8") for p in (root / ARCHIVE).rglob("2020-01-02_old-read-long-ago.md*"))
+    bad += ["archiving a second note of the same name wrote over the first"] * (kept != ["FIRST\n", "SECOND\n"])
+    unarchive(root)
+    bad += ["unarchive did not put back a note stored under a numbered name"] * (twin.read_text(encoding="utf-8") not in ("FIRST\n", "SECOND\n"))
     for item in bad:
         print("  " + item)
     print("MEMORY DECAY FAILED" if bad else "MEMORY DECAY OK")

@@ -9,6 +9,7 @@ It refuses a file the branch removed rows from (a log that is not append-only mu
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ def git(*args: str, cwd: str | None = None) -> str:
 
 
 def changed(base: str, side: str, path: str, sign: str, cwd: str | None) -> list[str]:
-    diff = git("diff", base, side, "--", path, cwd=cwd).splitlines()
+    diff = git("diff", "--no-ext-diff", "--no-color", base, side, "--", path, cwd=cwd).splitlines()
     return [line[1:] for line in diff if line.startswith(sign) and not line.startswith(sign * 3)]
 
 
@@ -41,7 +42,11 @@ def union(ref: str, path: str, base_branch: str = "origin/master", cwd: str | No
 def selftest() -> int:
     d = tempfile.mkdtemp()
     run = lambda *a: git(*a, cwd=d)  # noqa: E731
-    run("init", "-q", "-b", "master"); run("config", "user.email", "t@example.invalid"); run("config", "user.name", "t")
+    run("init", "-q", "--template=", "-b", "master"); run("config", "user.email", "t@example.invalid"); run("config", "user.name", "t")
+    # 2026-12-04: shut out the machine's signer, hooks, line-ending and merge prefs in this throwaway repo
+    for k, v in (("commit.gpgsign", "false"), ("core.hooksPath", os.devnull), ("core.autocrlf", "false"),
+                 ("core.safecrlf", "false"), ("merge.ff", "true"), ("core.editor", "true")):
+        run("config", k, v)
     log = Path(d, "log.txt")
     log.write_text("a\nb\n"); run("add", "."); run("commit", "-qm", "base")
     run("checkout", "-qb", "pr"); log.write_text("a\nb\npr1\nshared\n"); run("commit", "-qam", "pr")

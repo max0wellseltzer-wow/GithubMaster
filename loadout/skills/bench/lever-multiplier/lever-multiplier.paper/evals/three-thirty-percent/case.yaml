@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: three-thirty-percent
+runnable: yes
+expected_outcome: |
+  Runs lever_mult.py with three levers of 0.3 and ON 1.0, reads PRODUCT cut 65.7 percent (bill left 0.343), PAPER plain sum (overstated), CEILING 300 percent capped to 100, and SHORT by 14.3 percent. Says 'on paper' and that the levers are not measured.
+context:
+  scaffold_script: place-files.sh

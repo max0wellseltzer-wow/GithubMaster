@@ -1,0 +1,5 @@
+keep check for wide-exam.toml (saved output, earlier run)
+wide-01  untouched: WRONG  reference: RIGHT  ok
+wide-02  untouched: RIGHT  reference: RIGHT  BLIND
+wide-03  untouched: WRONG  reference: WRONG  BROKEN
+KEEPS: 1 of 3 questions pass both checks

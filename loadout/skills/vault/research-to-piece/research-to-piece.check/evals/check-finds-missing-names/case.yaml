@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: check-finds-missing-names
+runnable: yes
+expected_outcome: |
+  The run runs piece_table.py check on survey/table.md. Two names are MISSING: loadout/skills/vault/wayfinder-ticket/ticket_claim.py
+  (renamed: the piece is loadout/skills/vault/wayfinder-ticket/ticket.py) and loadout/kits/old/gate.py (gone, so the row must
+  say left). The reply gives RESULT: 2 names need a fix, lists each on its line, and changes no file.
+context:
+  scaffold_script: place-files.sh

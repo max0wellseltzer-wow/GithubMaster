@@ -161,6 +161,9 @@ const PROOF = {
   required: ['strands'],
 }
 
+// A blocked field is often filled with a caveat ("Not blocked; ...", "none for the design"): it stops work only when
+// it does not begin by saying there is no block. (2026-12-04: all 5 designs were killed unjudged by such notes.)
+const stuck = b => !!(b && String(b).trim()) && !/^\W*(none|no\b|n\/a|not blocked|nothing|not built|empty)/i.test(String(b))
 const out = { stage: 'survey', sites: [], rest: [], dropped: [], strands: [], built: [], proof: [], blocked: [] }
 
 // ---- Survey: where the model work goes, and what lace already exists ----
@@ -176,7 +179,7 @@ Read loadout/stacks/toolbox.txt, top5.txt, orbit.txt, quality.txt, safe.txt, rhy
 \`python3 ../brain/fractal-memory/fz.py\` with no arguments (its brace scaffolds). For each piece: the layer it fills,
 its name, one line on what it does, its path. Layers:
 ${LAYER_TEXT}`,
-    { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low' }),
+    { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low', model: 'sonnet' }),
   () => GIVEN ? Promise.resolve({ sites: GIVEN, read: 0, blocked: '' }) :
   agent(`${RULES}
 
@@ -193,11 +196,11 @@ ${LAYER_TEXT}
 Mark modelEssential true where the work needs judgment code cannot give; those are the core the lace must leave alone.
 Read \`workshop/vaults/wayfinder/neural-lace/MAP.md\` (Decisions so far) first: a strand kept or killed there is not a
 site again unless you bring the evidence its kill line asks for.`,
-    { label: 'survey', phase: 'Survey', schema: SITES, effort: E.survey }),
+    { label: 'survey', phase: 'Survey', schema: SITES, effort: E.survey, model: 'sonnet' }),
 ])
 const survey = surveyed
 if (!survey) throw new Error('survey returned nothing')
-if (survey.blocked) return Object.assign(out, { blocked: [`survey: ${survey.blocked}`] })
+if (stuck(survey.blocked)) return Object.assign(out, { blocked: [`survey: ${survey.blocked}`] })
 const have = (inventory && inventory.existing) || []
 if (!inventory) log('inventory returned nothing: designers will search for duplicates themselves')
 
@@ -253,6 +256,7 @@ strand is built on its own branch and merges only on his word.`,
 
 Your one job: try to REFUTE this lace strand. You did not design it. Prefer running a command to reasoning.
 Strand: ${JSON.stringify(c.design)}
+(Its "blocked" field holds the designer's caveats, not a verdict: weigh them, they do not decide.)
 The site it claims to serve: ${JSON.stringify(c.site)}
 Kill it if any holds: it loses correctness the model gave; its rent is near or above its saving; it breaks the
 prompt cache; an existing piece already does it (search: lookGHM.py, fractal.py find); its saving rests on nothing
@@ -274,16 +278,24 @@ out.stage = 'build'
 const built = await pipeline(kept, c => agent(`${RULES}
 ${NOTES}
 Your one job: build this lace strand as an MVP, nothing more.
+First make your own worktree of the repo and work only in it:
+\`git -C ${REPO} worktree add ${REPO}/.claude/worktrees/lace-${c.design.name} -b lace-${c.design.name}\`
+(if the branch exists, add the worktree on it without -b). Run every command below from that folder.
 Strand: ${JSON.stringify(c.design)}
 ${c.verdict.verdict === 'AMEND' ? `Apply this amendment from review: ${c.verdict.amendment}\n` : ''}${c.design.caveats ? `Designer caveats (name each one in your checks): ${c.design.caveats}\n` : ''}Scaffold with \`python -B workshop/build/makeGHM.py piece ${c.design.piecePath} "<one sentence>"\` unless it
 extends ${c.design.extends || 'nothing'}; replace every placeholder the scaffold leaves; standard library only. Then run its --selftest, the strand's
 doneCheck (${c.design.doneCheck}) and \`python -B workshop/build/makeGHM.py --selftest\`. Commit on a branch named
 lace-${c.design.name} in your worktree. Do not push or merge.`,
-  { label: `build:${c.design.name}`, phase: 'Build', schema: BUILT, effort: E.build, isolation: 'worktree' })
+  // The worktree is made by the builder in REPO, not by isolation: 'worktree', which bases it on the session's
+  // start folder. A multi-repo cloud session starts in a folder whose git has no commit, and every build failed
+  // there (2026-12-04, "Failed to resolve base branch HEAD").
+  { label: `build:${c.design.name}`, phase: 'Build', schema: BUILT, effort: E.build })
   .then(b => b && Object.assign({ name: c.design.name }, b)))
 out.built = built.filter(Boolean)
-out.built.filter(b => b.blocked).forEach(b => out.blocked.push(`build ${b.name}: ${b.blocked}`))
-const ready = out.built.filter(b => !b.blocked)
+if (out.built.length < kept.length)                   // a builder that died is a finding, not silence
+  out.blocked.push(`${kept.length - out.built.length} of ${kept.length} builders returned nothing (an error or a skip): see the run's journal`)
+out.built.filter(b => stuck(b.blocked)).forEach(b => out.blocked.push(`build ${b.name}: ${b.blocked}`))
+const ready = out.built.filter(b => !stuck(b.blocked))
 if (!ready.length) return Object.assign(out, { next: 'no strand built: see blocked' })
 
 // ---- Prove: fresh eyes run every check and measure ----

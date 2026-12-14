@@ -37,6 +37,7 @@ Measured: the selftest, below. Not measured: any saving; this is a coordination 
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -294,9 +295,13 @@ def selftest() -> int:
         repo = Path(tmp) / "repo"
         repo.mkdir()
         git = lambda *args: subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)  # noqa: E731
-        if git("init", "-q").returncode == 0:
+        if git("init", "-q", "--template=").returncode == 0:
             git("config", "user.email", "t@example.invalid")
             git("config", "user.name", "selftest")
+            # 2026-12-04: shut out the machine's signer, hooks and line-ending choices in this throwaway repo
+            for k, v in (("commit.gpgsign", "false"), ("core.hooksPath", os.devnull), ("core.autocrlf", "false"),
+                         ("core.safecrlf", "false")):
+                git("config", k, v)
             (repo / "workshop" / "vaults" / "wayfinder").mkdir(parents=True)
             rb = repo / BOARD_RELPATH
             CL.new(rb, "remote test", [FIELD])

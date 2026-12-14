@@ -11,6 +11,7 @@ A cold cache or a small conversation passes in silence. It never refuses by itse
 be asked (`-p` runs, /config, a set_model request) Claude Code treats "ask" as a refusal, which is the
 intent: an unattended session does not switch model mid-run. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import sys
