@@ -106,6 +106,11 @@ every session start (`--start`), where a finding is told once a day.
 | physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says | on demand |
 | allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
+| audiologist | hearing: which start and prompt hook messages sessions acted on; a voice nobody heeds still costs its bytes | on demand |
+| gastroenterologist | digestion: files read into context and never named again; a session that read most for nothing | on demand |
+
+The nurse measures and never finds: `python loadout/nurseGHM.py <repo> [--record | --history]` prints one line of
+vital signs (commits in 24 h, start load, hearing, digestion, error share) and what moved since the last kept line.
 
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
