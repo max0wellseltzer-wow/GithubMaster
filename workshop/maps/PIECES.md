@@ -13,6 +13,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/chain/chain.start` | Install the buttons' start hook: a workspace's start buttons (`ghm chain on <name> <repo>`) are run at session start. |  | reins |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
+| `checks/claims/claims.numbers` | Install the number-claim check (claims_numbers.py): a figure in the last reply that no output ever showed is sent back once. | not benched yet: run the full bench | systems |
 | `checks/claims/claims.tests` | Install the test-claim check (claims_tests.py): "tests pass" is not said without a test run after the last edit. |  | foolproof, safe |
 | `checks/conflict/conflict.markers` | Install the conflict-marker check (conflict_markers.py): no merge-conflict marker left in a tracked file. |  | foolproof, safe |
 | `checks/coroner/coroner.base` | Install the coroner at session start: a new session is told how the last one here died, once. |  | max |
@@ -94,6 +95,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/guide/guide.yes` | guide.yes: a yes the owner gives without reading cannot lower quality. | not benched yet: run the full bench | foolproof |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
 | `kits/limit/breath/breath.ladder` | Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of workspace. | not benched yet: run the full bench | reins |
+| `kits/limit/breath/breath.ship` | breath.ship: one command for the save-and-ship cycle (gate, commit named files, sync base, push, draft PR, one look at CI) that stops only where a person or a real fix is needed. | not benched yet: run the full bench | systems |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
 | `kits/limit/budget/budget.conductor` | budget.conductor: Conductor: attributes the usage-saving hooks' footprints in the session transcript, one owner meter line per Stop, and at most one cross-saver tip per reply. | not benched yet: run the full bench | meters |

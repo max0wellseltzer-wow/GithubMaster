@@ -53,10 +53,10 @@ def selftest() -> int:
                 assert any(c.endswith("/.claude/hooks/" + script + '"') or script in c for c in cmds), (event, cmds)
         else:
             assert not settings.exists()         # this piece wires nothing
-        before = sorted(str(x.relative_to(repo)) for x in repo.rglob("*"))
+        before = sorted(x.relative_to(repo).as_posix() for x in repo.rglob("*"))
         text = settings.read_text(encoding="utf-8") if events else ""
         install(repo)                            # again: same files, same settings, no second hook
-        assert sorted(str(x.relative_to(repo)) for x in repo.rglob("*")) == before
+        assert sorted(x.relative_to(repo).as_posix() for x in repo.rglob("*")) == before
         assert (settings.read_text(encoding="utf-8") if events else "") == text
         ghost = repo / "no-such-folder"
         try:
@@ -65,7 +65,7 @@ def selftest() -> int:
         except SystemExit as e:
             assert str(e).startswith("REFUSED"), e
         assert not ghost.exists()
-        assert sorted(str(x.relative_to(repo)) for x in repo.rglob("*")) == before
+        assert sorted(x.relative_to(repo).as_posix() for x in repo.rglob("*")) == before
     print("selftest ok")
     return 0
 

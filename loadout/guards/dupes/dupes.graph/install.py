@@ -53,7 +53,7 @@ def selftest() -> int:
         repo = Path(t)
         (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"graphify": {}}}), encoding="utf-8")
         def tree() -> dict:
-            return {str(p.relative_to(repo)): p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
+            return {p.relative_to(repo).as_posix(): p.read_bytes() for p in sorted(repo.rglob("*")) if p.is_file()}
         before = set(tree())
         install(repo)
         made = tree()
