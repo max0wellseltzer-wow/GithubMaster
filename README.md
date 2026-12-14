@@ -132,6 +132,9 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/allergistGHM.py` | the clinic: the same tool error recurring across sessions, what it cost, and the kind of fix |
 | `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
 | `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
+| `loadout/audiologistGHM.py` | the clinic: which start and prompt hook messages sessions acted on, and the ones nobody heeds |
+| `loadout/gastroenterologistGHM.py` | the clinic: files sessions read and never used again, and the sessions that read most for nothing |
+| `loadout/nurseGHM.py` | one line of vital signs (commits, start load, hearing, digestion, error share), kept day by day with `--record` |
 | `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
