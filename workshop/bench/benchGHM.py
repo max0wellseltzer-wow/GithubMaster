@@ -822,6 +822,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup neighbours, .mcp.json drive letters", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                        "import checkupGHM; sys.exit(not checkupGHM.neighbours_selftest())", str(here)],
+                                                       capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                         "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
                                                        capture_output=True, **ALONE).returncode == 0))
@@ -833,9 +836,9 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup neighbours, .mcp.json drive letters", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                        "import checkupGHM; sys.exit(not checkupGHM.neighbours_selftest())", str(here)],
-                                                       capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup windows order", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.win_order_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -2315,6 +2318,21 @@ def model_skills(repo: Path) -> dict[str, str]:
     return seen
 
 
+def skill_bytes(head: str) -> int:
+    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
+    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
+    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
+    plus one byte for the space or newline that joins it."""
+    total, on = 0, False
+    for line in head.splitlines():
+        if line[:1] in (" ", "\t") or (on and not line.strip()):
+            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
+            continue
+        on = line.startswith(("name:", "description:"))
+        total += len(line.encode()) if on else 0
+    return total
+
+
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
     SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
@@ -2333,8 +2351,7 @@ def start_bytes(repo: Path) -> dict:
         settled, hooks = again == hooks, again
         if settled:
             break
-    skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
-                 if line.startswith(("name:", "description:")))
+    skills = sum(skill_bytes(head) for head in model_skills(repo).values())
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
