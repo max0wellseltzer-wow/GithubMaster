@@ -8,7 +8,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 
 | File | What |
 |---|---|
-| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()` and `split()` (tables in `guide.cpp`) |
+| `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()`, `split()`, `str()` of any JSON value, `int()`, `isdigit()`, and `shadow`/`sub`/`search` for a `std::regex` that must read Unicode as `re` does (tables in `guide.cpp`) |
 | `ghm.cpp` | `main`: `ghm <name> [args] < event.json` runs one hook; `ghm --list` prints the names it holds |
 | `guard.cpp` | ghm-guard's hooks but envdump_refuse (it reads Python code with Python's `ast`) |
 | `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function; mainpush_refuse reads with it |
@@ -47,8 +47,9 @@ Turn it off: `GHM_NATIVE=0` in the environment.
 
 ## Known differences from Python (none reached by parity's events)
 
-- Text is bytes: a lowercase or `\d` outside ASCII (error_atlas's blurred fingerprint, find's word matching) is
-  not folded as Python does. (error_atlas's "has the line a letter" test is Python's.)
+- Text is bytes in find's word matching: a `\w` outside ASCII is not read as Python reads it. Where a port runs a
+  `std::regex` through `py::shadow`/`py::sub`/`py::search` (dry_switch, scope_path, error_atlas), `\w \d \s \b` are
+  Python's; `re.I` there still folds ASCII only (a long s is not an s).
 - `py::lower` gives a word's last capital sigma the usual small one, not the final one (breaker.trip's fingerprints).
 - `shell.cpp`: `\N{NAME}` in an echo or `$'...'` is left as written; base64 with text after its `=` padding is read
   as Python 3.13.18 reads it (older Pythons stop at the padding); `$((` nested 900 deep is not read.

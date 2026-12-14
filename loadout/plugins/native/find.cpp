@@ -44,9 +44,9 @@ unsigned fd_next(const std::string& s, size_t& i, bool lone = false) {
     return cp;
 }
 
-std::u32string fd_u32(const std::string& s) {
+std::u32string fd_u32(const std::string& s, bool lone = true) {     // a str: a JSON \ud800 stays one code point
     std::u32string out;
-    for (size_t i = 0; i < s.size();) out += char32_t(fd_next(s, i));
+    for (size_t i = 0; i < s.size();) out += char32_t(fd_next(s, i, lone));
     return out;
 }
 
@@ -56,7 +56,7 @@ std::string fd_u8(const std::u32string& s) {
     return out;
 }
 
-std::string fd_clean(const std::string& s) { return fd_u8(fd_u32(s)); }        // bytes.decode("utf-8", "replace")
+std::string fd_clean(const std::string& s) { return fd_u8(fd_u32(s, false)); }        // bytes.decode("utf-8", "replace")
 
 bool fd_space(char32_t c) {                                                       // str.isspace()
     return (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
@@ -837,9 +837,9 @@ std::pair<std::string, std::string> atlas_signature(const std::string& error) {
     static const std::regex quoted(R"((['"`]).*?\1)");
     static const std::regex pathlike(R"(([A-Za-z]:)?[\w.~-]*[/\\][\w./\\~-]+)");
     static const std::regex number(R"(0x[0-9a-fA-F]+|\b[0-9a-f]{7,}\b|\d+(\.\d+)*)");
-    std::string blur = std::regex_replace(line, quoted, "Q");
-    blur = std::regex_replace(blur, pathlike, "P");
-    blur = std::regex_replace(blur, number, "N");
+    std::string blur = py::sub(quoted, line, "Q");          // \w \d \b as Python's re reads them
+    blur = py::sub(pathlike, blur, "P");
+    blur = py::sub(number, blur, "N");
     return {line, py::lower(fd_strip(atlas_collapse(blur)))};
 }
 

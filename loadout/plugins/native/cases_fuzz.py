@@ -10,7 +10,7 @@ import os
 
 from cases_find import NO_PROJECT, aged, coupled, tool
 from cases_guide import logged
-from parity import bash, dirty, dry_on, fail, files, graves, plain, timed, write
+from parity import bash, edit, say, dirty, dry_on, fail, files, graves, plain, timed, write
 
 WIP = "kits/limit/wip/wip.cap/wip_cap.py"
 BREAKER = "guards/breaker/breaker.trip/breaker_trip.py"
@@ -66,6 +66,28 @@ CASES = {
                                                                   lambda t: [bash(c) for c in (
         "git -C sub push\u00df or", "rm\u00e9 x", "\u00e9rm x", "ls \u0663>&\u0663", "ls\u00a0>\u00a0/dev/null",
         "git\u00a0add x", "git add\u0663", "cat a \u2028> b", "touch\u0301 f")], {}),
+    # A lone surrogate in the error: Python keeps it in the line and the signature; the port's strip and split read
+    # it as three U+FFFD.
+    "error_atlas (fuzz: lone surrogate)": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None,
+                                           lambda t: [tool("PostToolUseFailure", error="\ud800e"),
+                                                      tool("PostToolUseFailure", error=" Error \udfff x \n", sid="s2")],
+                                           NO_PROJECT),
+    # scope.path: Path.resolve() drops a trailing slash, the port's resolve kept it, so every edit inside "src/app/" was
+    # refused; a NUL in the path makes Python's resolve() raise (no answer); \s and \S in the prompt know every script.
+    "scope_path (fuzz: trailing slash, NUL, no-break space)": ("kits/limit/scope/scope.path/scope_path.py", [], plain,
+                                                                lambda t: [
+        say("  scope: src/app/\n", "s3"), edit("src/app/\u00e9", session_id="s3"), edit("src/app/x.py", session_id="s3"),
+        edit(str(t / "src/app/"), session_id="s3"), edit("src/other.py", session_id="s3"),
+        say("SCOPE: docs", "s4"), edit("\u0000", session_id="s4"), edit("docs/a\u0000.md", session_id="s4"),
+        say("scope:\u00a0docs\u00a0x", "s5"), edit("docs/a.md", session_id="s5"), edit("src/a.py", session_id="s5"),
+        say("scope: d\u00e9j\u00e0\u2028x", "s6"), edit("d\u00e9j\u00e0/a.md", session_id="s6"),
+        edit("x.md", session_id="s6")], {}),
+    # The blur of an error line: Python's \d and \w know every script, so an Arabic-Indic digit is a number to it.
+    "error_atlas (fuzz: digits and words outside ASCII)": ("kits/remember/memory/memory.errors/error_atlas.py", [],
+                                                           lambda t: None, lambda t: [
+        tool("PostToolUseFailure", error=e, sid=f"d{i}") for i, e in enumerate(
+            ["\u0663b", "Error \u0661\u0662.\u0663 at d\u00e9j\u00e0/f\u00e9.py", "fail '\u00e9' 0x1f \u00e9abcdef1"])],
+                                                           NO_PROJECT),
     # str.lower() of an error line: Python turns \u0130 into i and a combining dot; the port left it.
     "error_atlas (fuzz: \u0130)": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, lambda t: [
         tool("PostToolUseFailure", error=e, sid=f"n{i}") for i, e in enumerate(

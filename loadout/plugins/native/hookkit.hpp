@@ -364,7 +364,9 @@ inline bool unencodable(const std::string& path) {          // and a NUL, on eve
 inline fs::path resolve(const fs::path& p) {                 // Path.resolve(): absolute, links followed, need not exist
     std::error_code e;
     fs::path got = fs::weakly_canonical(fs::absolute(p, e), e);
-    return e ? fs::absolute(p).lexically_normal() : got;
+    if (e) got = fs::absolute(p).lexically_normal();
+    if (!got.has_filename() && got.has_relative_path()) got = got.parent_path();    // no trailing slash, as Python
+    return got;
 }
 
 inline fs::path root(const Json& ev) {                       // the checkout the session works in
@@ -656,6 +658,8 @@ std::string strip(const std::string& s, bool right = true);   // str.strip() / s
 std::vector<std::string> split(const std::string& s);         // str.split()
 std::string shadow(const std::string& s);   // one ASCII character a code point, of its class to re: \d 0, \w Z, \s
                                             // a space, else ~; a std::regex with ASCII literals then matches as re does
+std::string sub(const std::regex& re, const std::string& text, const std::string& repl);   // re.sub, on shadow()
+bool search(const std::regex& re, const std::string& text, std::vector<std::string>* groups);  // re.search, on shadow()
 bool to_int(const std::string& s, long long* out);            // int(s): false where int() raises ValueError
 bool isdigit(const std::string& s);                           // str.isdigit(): \d, and digits such as ² that int() refuses
 }  // namespace py

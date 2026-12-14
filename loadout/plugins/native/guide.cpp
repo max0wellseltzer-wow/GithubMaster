@@ -481,6 +481,31 @@ std::string shadow(const std::string& s) {
     return out;
 }
 
+std::string sub(const std::regex& re, const std::string& text, const std::string& repl) {
+    Cps cps = decode(text), out;                 // shadow() has one character a code point: a match's place is the same
+    std::string sh = shadow(text);
+    size_t from = 0;
+    for (auto it = std::sregex_iterator(sh.begin(), sh.end(), re); it != std::sregex_iterator(); ++it) {
+        size_t at = size_t(it->position());
+        out.insert(out.end(), cps.begin() + long(from), cps.begin() + long(at));
+        for (char c : repl) out.push_back(static_cast<unsigned char>(c));
+        from = at + size_t(it->length());
+    }
+    out.insert(out.end(), cps.begin() + long(from), cps.end());
+    return encode(out);
+}
+
+bool search(const std::regex& re, const std::string& text, std::vector<std::string>* groups) {
+    Cps cps = decode(text);
+    std::string sh = shadow(text);
+    std::smatch m;
+    if (!std::regex_search(sh, m, re)) return false;
+    groups->clear();
+    for (size_t g = 0; g < m.size(); ++g)
+        groups->push_back(m[g].matched ? encode(Cps(cps.begin() + m.position(g), cps.begin() + m.position(g) + m.length(g))) : "");
+    return true;
+}
+
 bool to_int(const std::string& s, long long* out) {       // int(s): spaces around, a sign, \d with single _ between
     Cps t = decode(s);
     size_t i = 0, n = t.size();

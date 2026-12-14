@@ -268,11 +268,10 @@ GHM_HOOK(scope_path) {
     std::string sid = ev["session_id"].text();
     Json scopes = kit::load(top, "scope-path.json");
     if (ev["hook_event_name"].str == "UserPromptSubmit") {
-        std::smatch m;
-        std::string text = kit::prompt(ev);
-        if (!std::regex_search(text, m, said)) return Json();
+        std::vector<std::string> m;                          // \s and \S as Python's re reads them
+        if (!py::search(said, kit::prompt(ev), &m)) return Json();
         scopes.erase(sid);
-        if (m[1].str() != "off") scopes.set(sid, m[1].str());
+        if (m[1] != "off") scopes.set(sid, m[1]);
         kit::save(top, "scope-path.json", scopes);
         return kit::context("UserPromptSubmit", "[scope.path] " + (scopes.has(sid)
             ? "Edits are limited to " + scopes[sid].str + ". `scope: off` lifts it."
@@ -280,6 +279,7 @@ GHM_HOOK(scope_path) {
     }
     std::string scope = scopes[sid].text(), path = path_of(ev);
     if (scope.empty() || path.empty()) return Json();
+    if (kit::unencodable(scope) || kit::unencodable(path)) throw 0;     // resolve() raises: no answer
     fs::path base = kit::resolve(top / scope), target = kit::resolve(fs::path(path).is_absolute() ? fs::path(path) : top / path);
     bool inside = false;
     kit::rel_to(target, base, &inside);
