@@ -317,6 +317,10 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
             "timeout": 1800
+          },          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/bin/ship.py\" --stop",
+            "timeout": 40
           },
           {
             "type": "command",

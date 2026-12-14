@@ -28,6 +28,14 @@ until it actually does merge". This is what that day taught, in the order to do 
 5. **One merge, then look.** After each merge: the base branch tip is the merge commit
    (`gh api repos/OWNER/REPO/activity?ref=refs/heads/master` shows `pr_merge`, not `force_push`), then the next PR.
 
+## Never wait on CI by hand (Max, 2026-12-14)
+
+CI takes 3-9 minutes; the hours came from drafts (CI skips them) and from a session waiting instead of working.
+Once a PR's work is final: mark it ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND
+task and go on with other work. It merges on READY; exit 2 (red check, conflict) wakes the session, which fixes
+the root cause, pushes and starts it again. Do not push more work onto a PR while it waits: each push restarts CI.
+Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a session chose to finish.
+
 ## Doing a turn
 
 1. Inventory: `list_sessions` (mine) for who is live; `queue_status.py OWNER/REPO` for every open PR. The PR body

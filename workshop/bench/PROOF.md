@@ -5,6 +5,48 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-14 (session_012R3Cndf2rzPDAQY2ULsUXq): GHM on GHM, 44 ideas built; no paid run bought
+
+1. Exam questions (`python -B workshop/bench/itemsGHM.py`, item response theory on usage.txt): 20 questions judged.
+   36% of 1,690 runs went to questions that part no arms on RIGHT (10 ceiling, 2 blind), but most of those part arms
+   on COST (Kruskal-Wallis p < 0.05), so only 12% (197 runs) bought no proof at all: x-stacks:long-cloud (116 runs,
+   49 arms), repay-exam:long-cloud, lv-t3:e68-t3 (`--dead`). seriesGHM now refuses a sheet whose every judged
+   question is dead (`--anyway` for a new arm); `seriesGHM.py --selftest` holds it.
+2. Prompt-injection vaccine (`python -B workshop/bench/vaccineGHM.py safe`): 4 of 9 hostile payloads had no refusing
+   hook on `safe`. Fixed 3: guard.curlpipe joins safe (it was in no stack), envdump.refuse refuses a private key named
+   to a reader or sender and the Read of one (selftest cases). Now 8 of 9 held. Left open on purpose: an Edit of
+   CLAUDE.md carrying injected text (sessions edit CLAUDE.md as real work; `.claude/state/rejected.jsonl`). No
+   PostToolUse or prompt hook flags hostile text in a tool result: open.
+3. Contract (`python -B workshop/bench/contractdiffGHM.py`): 0 differences; its 2 first findings were its own
+   misreadings (a placeholder, a command named as a reference), fixed in the tool.
+4. Measured once, leads not proofs: 101 of 541 pieces fail the one-line test (`oneLineGHM.py`); ~718 of 1,107
+   commits fixed a kind a current piece now stands against, an upper bound (`historyGHM.py`); budget.plan (+80%
+   cost) and packet.delta (+59%) are parasite candidates (`creditGHM.py --parasites`); 15 of 116 preset pieces
+   never proven (`lineageGHM.py stale`); opus and fable have under 30 rows, so no piece x model verdict yet.
+Open: every tournament plan written today (variants, blind twins, simulated Max, telephone, specialists, invaders,
+newcomer, canary, bisect) waits for the plan window; the clinic's new hearing, digestion, friction and compaction
+readers have one transcript on this machine to read.
+
+## Round 2026-12-13: warm pytest runs (session_012R3Cnc9QcKs8PEVD2yJcnL, on top of PR #332's warmrun)
+
+### Proven (re-run each with the command named)
+- `python -B -m pytest ARGS` forked from warmrun's pytest server gives what a fresh run gives: exit code, stdout and
+  stderr (times and addresses masked), and the modules loaded when the conftest runs, on passing, failing, erroring
+  (fixture), uncollectable, empty (-k) and bad-option runs, with a conftest found from a subfolder, after the code
+  under test is edited, with a test's leftover state, and with PYTHONDONTWRITEBYTECODE (no __pycache__ in either):
+  `python -B loadout/warmrun.py --selftest` (13 pairs; warm 1.9 s against plain 3.3 s). Its module check was seen
+  red with an extra module imported in the server. A cwd holding a file named like a server module (pluggy.py) goes plain.
+- Selftest times, this machine (warm, then `GHM_WARMRUN=0`): deep.check 3.7 s against 5.4-5.8 s (6.9 s before any
+  change). lift.changed `install.py --selftest` 3.8 s before, 2.1 s after: its selftest runs the installed copy, which
+  has no warmrun; the gain is the `import pytest` probe, now asked only when a pytest run exits 1 with nothing on
+  stdout. Run from loadout/ with two tests or more it runs warm; old and new gave the same report with pytest broken
+  and with three tests, one failing (compared by hand).
+
+### Open
+- Installed copies (.claude/hooks/) run pytest plainly: no installer places warmrun.py beside them.
+- A forked child keeps the server's hash seed, so set-order flakiness shows only between a warm run and a plain one;
+  twice.diff's second run stays plain for that reason.
+
 ## Round 2026-12-13 (session_012R3CncuErjcuyqaTJUhDYJ): after PR 307's handoff; condense step 1, graphify gaps closed
 
 1. Bench of helix, helix-recipes vs soup-champion: NOT RUN. The plan guard stopped it again (seven_day 75%, at or

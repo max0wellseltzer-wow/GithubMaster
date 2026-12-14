@@ -42,6 +42,35 @@ BENCH = HERE / "benchGHM.py"
 USAGE = HERE / "usage.txt"
 
 
+def dead_questions(sheet: str, usage: Path = USAGE) -> tuple[list[str], int]:
+    """(the sheet's questions itemsGHM calls dead, how many of its questions it judged). Dead: past runs of every arm
+    parted on neither RIGHT nor cost, so another run buys no proof (itemsGHM, 2026-12-14: 197 of 1,690 runs were)."""
+    sys.path.insert(0, str(HERE))
+    import armsGHM
+    import itemsGHM
+    try:
+        rows = armsGHM.load(usage)
+    except OSError:
+        return [], 0
+    exam = Path(sheet.replace("\\", "/")).name.removesuffix(".toml")
+    found = [r for r in itemsGHM.items_report(itemsGHM.item_rows(rows), "", itemsGHM.item_costs(rows)) if r["exam"] == exam]
+    return [r["item"] for r in found if r["dead"]], len(found)
+
+
+def dead_refusal(sheet: str, anyway: bool, usage: Path = USAGE) -> str:
+    """'' to go on; else why this series is not run. Every judged question dead: refused unless --anyway. Some: told."""
+    dead, judged = dead_questions(sheet, usage)
+    if not dead:
+        return ""
+    names = ", ".join(dead)
+    if len(dead) < judged or anyway:
+        print(f"seriesGHM: dead by itemsGHM (parts no arms on RIGHT or cost): {names}; its runs buy no proof", flush=True)
+        return ""
+    return (f"REFUSED: every judged question of {Path(sheet).name} is dead by itemsGHM ({names}): past runs of every arm "
+            "parted on neither RIGHT nor cost, so these runs would buy no proof. Harden the question (itemsGHM.py says "
+            "how), or add --anyway when a NEW arm is the point")
+
+
 def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int]:
     """Finished runs per arm: exams.txt lines after `since` that name the sheet's file and end `| arm <arm>`."""
     name, have = Path(sheet).name, {a: 0 for a in arms}
@@ -232,13 +261,21 @@ def selftest() -> bool:
             (procs / pid / "cwd" / "t.txt").write_text(plan, encoding="utf-8")
         seen = runners("other/x.toml", procs) == [101] and runners("y.toml", procs) == []
         windows = tournament_series("series: --sheet dir\\x.toml --arm a\n")[0].sheet == "dir/x.toml"
+        # a sheet whose one question every arm passes at one price is refused; --anyway runs it; a live one runs
+        dead_usage = Path(tmp) / "dead-usage.txt"
+        dead_usage.write_text("\n".join(json.dumps({"t": "2026-06-02T00:00", "arm": arm, "model": "m", "sheet": "d.toml s",
+                                                    "q": "q", "verdict": "RIGHT", "cost_list_usd": 0.1})
+                                        for arm in ("a", "b", "c") for _ in range(4)) + "\n", encoding="utf-8")
+        gated = (dead_refusal("dir/d.toml", False, dead_usage).startswith("REFUSED")
+                 and dead_refusal("dir/d.toml", True, dead_usage) == ""
+                 and dead_refusal("dir/live.toml", False, dead_usage) == "")
         # a tournament hands the flags after `--` (e.g. --plan-stop 0.85) to every bench run; a run that writes nothing stops it
         tour, sat = Path(tmp) / "tour.txt", []
         tour.write_text("series: --sheet dir/zz-selftest-only.toml --arm a --runs 1\n", encoding="utf-8")
         fake = lambda cmd: (sat.append(cmd), subprocess.CompletedProcess(cmd, 0))[1]
         passed = tournament(tour, repo="r", extra=("--plan-stop", "0.85"), sit=fake) == 1 \
             and len(sat) == 1 and sat[0][-4:] == ["--arm", "a", "--plan-stop", "0.85"]
-        return passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
+        return gated and passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
             and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
@@ -255,6 +292,8 @@ def parser() -> argparse.ArgumentParser:
                     help="with --grade: a run with fewer compactions is void (for compaction exams)")
     ap.add_argument("--ceiling", action="append", default=[], help="with --grade: an arm that never compacts by design")
     ap.add_argument("--start", action="store_true", help="launch the series detached and return; output to --log")
+    ap.add_argument("--anyway", action="store_true",
+                    help="run even when itemsGHM calls every judged question of the sheet dead (a NEW arm is the point)")
     ap.add_argument("--log", default="", help="with --start: where its output goes (default: series-<sheet>.log in the temp folder)")
     ap.add_argument("--status", action="store_true", help="the run counts and whether a runner is alive, then return")
     ap.add_argument("--wait", type=float, metavar="SECONDS",
@@ -332,6 +371,10 @@ def tournament(path: Path, run=True, repo: str = ".", extra=(), sit=None) -> int
         print(path.read_text(encoding="utf-8").split(STATUS[0])[-1].split(STATUS[1])[0].strip())
         return 0
     for a in tournament_series(path.read_text(encoding="utf-8")):
+        refused = dead_refusal(a.sheet, a.anyway)
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
         def run_one(arm, a=a):
             code = sit([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
                         "--model", a.model, "--arm", arm, *extra]).returncode
@@ -367,6 +410,10 @@ def main() -> int:
     exams, usage = (bench / "exams.txt", bench / "usage.txt") if (bench / "exams.txt").is_file() else (EXAMS, USAGE)
     counts = lambda: count(exams, a.sheet, a.arm, a.since)
     if a.start:
+        refused = dead_refusal(a.sheet, a.anyway, usage)
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
         if runners(a.sheet):
             print(f"already running: {runners(a.sheet)}")
             return 0
@@ -386,6 +433,10 @@ def main() -> int:
         lines, _ = grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
         print("\n".join(lines))
         return 0
+    refused = dead_refusal(a.sheet, a.anyway, usage)
+    if refused:
+        print(refused, file=sys.stderr)
+        return 2
     def run_one(arm):
         return subprocess.run([sys.executable, "-B", str(BENCH), "--exam", a.repo, "--questions", a.sheet,
                                "--model", a.model, "--arm", arm, *extra]).returncode
