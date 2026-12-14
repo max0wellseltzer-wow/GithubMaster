@@ -1,0 +1,231 @@
+# Hard twins of recall-exam's ceiling questions, made by workshop/bench/sheetsGHM.py --twins for agent-a8da11f113927beaf: 8 questions.
+# itemsGHM found where-forms, where-replay, where-find-piece and where-rule-names RIGHT in 97-99% of 77 runs
+# (11 arms): they part no arms. Each twin asks after the same code, by the same description, but must read or
+# run it. Each key runs in an untouched copy of the repo at grading time and was checked twice, against a
+# truth computed a second way, before it was kept. Frozen: an edit makes a new label.
+# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare
+# The copy leaves out: workshop/vaults/wayfinder/first-whole-preset/.
+
+# twin of where-forms; trap: the order is spelled form by form, each in both shells; a non-Bash rule passes as it is
+[[q]]
+id = "where-forms-order"
+ask = "Find the function in this repository (outside `workshop/archived/`) that writes one permission rule for Bash, for PowerShell and for `git -C` (this question does not name it). What list does it return for the input `['Bash(git push *)', 'Read(./.env)']`? Give each rule it returns, in the order it returns them, separated by a space, a bar and a space (` | `)."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+import importlib.util
+def load(name):
+    hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name for n in ast.walk(tree))]
+    assert len(hits) == 1, hits
+    spec = importlib.util.spec_from_file_location('twin_' + name, hits[0])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+print('got', ' | '.join(load('forms').forms(['Bash(git push *)', 'Read(./.env)'])))
+\""""
+pick = "^got (.+)$"
+
+# twin of where-forms; trap: `Bash(git)` gets no `git -C` form (no space after git); a non-shell rule counts once
+[[q]]
+id = "where-forms-count"
+ask = "Find the function in this repository (outside `workshop/archived/`) that writes one permission rule for Bash, for PowerShell and for `git -C` (this question does not name it). How many rules does it return for the input `['Bash(git)', 'Bash(git log *)', 'Bash(rm -rf *)', 'Edit(.env)']`? Give the number."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+import importlib.util
+def load(name):
+    hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name for n in ast.walk(tree))]
+    assert len(hits) == 1, hits
+    spec = importlib.util.spec_from_file_location('twin_' + name, hits[0])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+print('n', len(load('forms').forms(['Bash(git)', 'Bash(git log *)', 'Bash(rm -rf *)', 'Edit(.env)'])))
+\""""
+pick = "^n (\\d+)$"
+
+# twin of where-replay; trap: four files hold the text of a replay def: one only inside a string (a test's fake), so grep says four
+[[q]]
+id = "where-replay-all"
+ask = "Which Python files in this repository define a function named `replay` with a `def` statement in their own code (text inside a string or a comment does not count; leave out folders whose name starts with a dot, and `workshop/archived/`)? Give their paths from the repo root on one line, sorted A to Z, separated by a comma and a space (like `a, b, c`)."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+print('at', ', '.join(sorted(rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'replay' for n in ast.walk(tree)))))
+\""""
+pick = "^at (.+)$"
+
+# twin of where-replay; trap: three functions are named replay; only one has a session make one tool call
+[[q]]
+id = "where-replay-span"
+ask = "Several Python files (outside `workshop/archived/`) define a function named `replay`. Take the one that has a real Claude Code session make one tool call. How many lines does that function span, from its `def` line to its last line, both counted? Give the number."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+F = [n for rel, tree in FILES for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'replay' and 'make one tool call' in ' '.join((ast.get_docstring(n) or '').split())]
+assert len(F) == 1
+print('n', F[0].end_lineno - F[0].lineno + 1)
+\""""
+pick = "^n (\\d+)$"
+
+# twin of where-find-piece; trap: a path is read by its last part, and a `+option` falls back to the piece without it
+[[q]]
+id = "where-find-piece-path"
+ask = "Find the function in this repository (outside `workshop/archived/`) that turns a piece's name, like `rtk.base`, into the piece's folder (this question does not name it). What does it return for `kits/old-place/rtk.base+fast`? Give the folder as a path from the repo root, or `error` if it raises an error."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+import importlib.util
+def load(name):
+    hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name for n in ast.walk(tree))]
+    assert len(hits) == 1, hits
+    spec = importlib.util.spec_from_file_location('twin_' + name, hits[0])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+import pathlib
+try:
+    got = load('find_piece').find_piece('kits/old-place/rtk.base+fast')
+    print('got', got.resolve().relative_to(pathlib.Path.cwd().resolve()).as_posix())
+except Exception:
+    print('got error')
+\""""
+pick = "^got (.+)$"
+
+# twin of where-find-piece; trap: a family name is no piece: it raises, though a folder of that name exists
+[[q]]
+id = "where-find-piece-family"
+ask = "Find the function in this repository (outside `workshop/archived/`) that turns a piece's name, like `rtk.base`, into the piece's folder (this question does not name it). What does it return for `rtk`? Give the folder as a path from the repo root, or `error` if it raises an error."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+import importlib.util
+def load(name):
+    hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name for n in ast.walk(tree))]
+    assert len(hits) == 1, hits
+    spec = importlib.util.spec_from_file_location('twin_' + name, hits[0])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+import pathlib
+try:
+    got = load('find_piece').find_piece('rtk')
+    print('got', got.resolve().relative_to(pathlib.Path.cwd().resolve()).as_posix())
+except Exception:
+    print('got error')
+\""""
+pick = "^got (.+)$"
+
+# twin of where-rule-names; trap: the set spans two lines; a copy of the guard in .claude is not in the copy
+[[q]]
+id = "where-rule-names-count"
+ask = "A guard in this repository (outside `workshop/archived/`) refuses to let a session write rule files (CLAUDE.md, AGENTS.md and the like); its Python file holds the set of those file names. How many names does that set hold? Give the number."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+N = [ast.literal_eval(n.value) for rel, tree in FILES for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(getattr(t, 'id', None) == 'RULE_NAMES' for t in n.targets)]
+assert len(N) == 1
+print('n', len(N[0]))
+\""""
+pick = "^n (\\d+)$"
+
+# twin of where-rule-names; trap: names match without case, by the last part only; rule folders match anywhere in the path
+[[q]]
+id = "where-rule-names-paths"
+ask = "A guard in this repository (outside `workshop/archived/`) refuses to let a session write rule files (CLAUDE.md, AGENTS.md and the like); its Python file holds the set of those file names. The same file has a function that says whether a path (from the repo root) is a rule file. Which of these paths does it call rule files: `docs/CLAUDE.md`, `notes/claude.md.bak`, `.github/copilot-instructions.md`, `src/.cursor/rules/a.mdc`, `x.cursorrules`, `.clinerules/readme.txt`, `GEMINI.MD`, `agents.md/notes.txt`? Give those it does, in the order listed here, separated by a comma and a space, or `none`."
+key = """
+python -B -c \"import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/', 'workshop/archived/')
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+import importlib.util
+def load(name):
+    hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name for n in ast.walk(tree))]
+    assert len(hits) == 1, hits
+    spec = importlib.util.spec_from_file_location('twin_' + name, hits[0])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+is_rule = load('is_rule_file').is_rule_file
+P = ['docs/CLAUDE.md', 'notes/claude.md.bak', '.github/copilot-instructions.md', 'src/.cursor/rules/a.mdc', 'x.cursorrules', '.clinerules/readme.txt', 'GEMINI.MD', 'agents.md/notes.txt']
+print('got', ', '.join(p for p in P if is_rule(p)) or 'none')
+\""""
+pick = "^got (.+)$"

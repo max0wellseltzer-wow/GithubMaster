@@ -29,6 +29,7 @@ from __future__ import annotations
 import sys
 
 AT_START = frozenset(sys.modules)        # what the interpreter itself imported before this file ran
+PYTEST_WARM: frozenset = frozenset()     # the pytest server's modules once pytest was imported (serve() sets it)
 
 import json  # noqa: E402
 import os  # noqa: E402
@@ -284,38 +285,69 @@ def shared(kind: str = "script") -> Runner:
     return getattr(local, kind)
 
 
+def _fresh_stdio() -> None:
+    """sys.stdin, stdout and stderr made anew over fds 0, 1 and 2, as python's startup makes them (create_stdio): the
+    server's own were made over what its fds were then, and keep what they saw (a file can seek, a pipe cannot:
+    `sys.stdout.reconfigure()` over a pipe then fails with "Illegal seek", 2026-12-13), and whether it was a terminal."""
+    import io
+    for fd, name, mode in ((0, "stdin", "r"), (1, "stdout", "w"), (2, "stderr", "w")):
+        old = getattr(sys, name)
+        if old is None:
+            continue
+        buffered = not old.write_through                # python -u (PYTHONUNBUFFERED) writes through
+        try:
+            buffer = io.open(fd, mode + "b", buffering=-1 if buffered or mode == "r" else 0, closefd=False)
+        except OSError:
+            setattr(sys, name, None)
+            continue
+        raw = getattr(buffer, "raw", buffer)
+        raw.name = f"<{name}>"
+        text = io.TextIOWrapper(buffer, old.encoding, old.errors, "\n" if os.name != "nt" else None,
+                                line_buffering=buffered and (raw.isatty() or fd == 2), write_through=not buffered)
+        text.mode = mode
+        setattr(sys, name, text)
+        setattr(sys, f"__{name}__", text)
+
+
 def _child(request: dict) -> None:
-    """In the forked child: become `python -B script argv...` (or `python -m pytest argv...`) and never return."""
-    code = 0
+    """In the forked child: become `python -B script argv...` (or `python -m pytest argv...`) and never
+    return. As python 3.9+ runs a script: argv[0] as typed, __file__ and the code's file name absolute, sys.path[0] the script's real folder, __main__ with the same
+    globals, an uncaught exception's traceback from the script's own frame (sys.excepthook), threads joined before the
+    atexit functions, and an uncaught KeyboardInterrupt ending the process by SIGINT."""
+    code, interrupted = 0, False
     try:
         if request["session"]:
             os.setsid()                 # its own group: a timeout stops it and everything it started
         for fd, target in zip(request["fds"], (0, 1, 2)):     # the caller's own, as subprocess would hand them
             os.dup2(fd, target)
             os.close(fd)
+        _fresh_stdio()
         os.chdir(request["cwd"])
         if "random" in sys.modules:     # a fresh interpreter seeds it from the OS; a fork would share the server's
             sys.modules["random"].seed()
-        script = request["script"]
-        if script == "-m pytest":
+        if request["script"] == "-m pytest":
             _pytest_child(request)
             raise SystemExit(0)
+        path = os.path.abspath(request["script"])
         sys.dont_write_bytecode = request["no_bytecode"]
         sys.argv = list(request["argv"])
-        sys.path[:] = [os.path.dirname(os.path.abspath(script))] + BASE_PATH
-        if not os.path.abspath(script).startswith(os.path.dirname(HERE) + os.sep):
+        sys.path[:] = [os.path.dirname(os.path.realpath(path))] + BASE_PATH
+        if not path.startswith(os.path.dirname(HERE) + os.sep):
             sys.modules.pop("settings_merge", None)     # another tree's script imports its own copy, not this one
-        if request.get("code") is None:
-            import runpy
-            runpy.run_path(script, run_name="__main__")
-        else:       # compiled in the server, from these same bytes: run as `python script` runs it, in a fresh
-            import builtins     # __main__ (not through runpy's private reader, whose arguments change between versions)
-            import types
-            main = types.ModuleType("__main__")
-            main.__dict__.update(__file__=script, __cached__=None, __loader__=None, __package__=None, __spec__=None,
-                                 __builtins__=builtins)
-            sys.modules["__main__"] = main
-            exec(request["code"], main.__dict__)
+        import builtins
+        import importlib.machinery
+        import types
+        main = types.ModuleType("__main__")
+        main.__loader__ = importlib.machinery.SourceFileLoader("__main__", path)
+        if sys.version_info < (3, 14):
+            main.__annotations__ = {}
+        main.__builtins__, main.__file__, main.__cached__ = builtins, path, None
+        compiled_code = request.get("code")         # compiled in the server, from these same bytes
+        if compiled_code is None:
+            with open(path, "rb") as handle:
+                compiled_code = compile(handle.read(), path, "exec", dont_inherit=True)
+        sys.modules["__main__"] = main
+        exec(compiled_code, main.__dict__)
     except SystemExit as stop:
         if stop.code is None:
             code = 0
@@ -324,10 +356,18 @@ def _child(request: dict) -> None:
         else:
             print(stop.code, file=sys.stderr)
             code = 1
-    except BaseException:
-        import traceback
-        traceback.print_exc()
-        code = 1
+    except BaseException as error:
+        tb = error.__traceback__
+        while tb is not None and tb.tb_frame.f_code is _child.__code__:
+            tb = tb.tb_next                         # python's traceback starts at the script's own frame
+        sys.excepthook(type(error), error.with_traceback(tb), tb)
+        interrupted, code = isinstance(error, KeyboardInterrupt), 1
+    threading = sys.modules.get("threading")
+    if threading is not None:
+        try:
+            threading._shutdown()                  # python waits for non-daemon threads before atexit
+        except BaseException:
+            pass
     try:
         import atexit
         atexit._run_exitfuncs()
@@ -338,11 +378,19 @@ def _child(request: dict) -> None:
             stream.flush()
         except BaseException:
             pass
+    if interrupted:                 # python re-raises an uncaught Ctrl+C as the signal itself
+        import signal
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
     os._exit(code & 0xFF if code >= 0 else 1)
 
 
 def _pytest_child(request: dict) -> None:
     """`python [-B] -m pytest ARGV` in this forked child of the pytest server, as runpy runs a module."""
+    # what the server imported for its own work after pytest was warm leaves: on 3.14 socket.recv_fds imports
+    # `array` at its first call, which `python -m pytest` never has (CI py3.14, 2026-12-14)
+    for name in set(sys.modules) - PYTEST_WARM if PYTEST_WARM else ():
+        del sys.modules[name]
     os.environ.clear()
     os.environ.update(request["env"])           # pytest and the tests read it now, as a fresh process would
     sys.dont_write_bytecode = bool(request["no_bytecode"] or request["env"].get("PYTHONDONTWRITEBYTECODE"))
@@ -392,14 +440,14 @@ def compiled(request: dict):
         if source.startswith(importlib.util.MAGIC_NUMBER):
             return None                 # a compiled file under a .py name: runpy reads it as such
         try:            # dont_inherit: not this file's own `from __future__` flags, as runpy's compile has none
-            held = CODES[path] = (source, compile(source, request["script"], "exec", dont_inherit=True))
+            held = CODES[path] = (source, compile(source, os.path.abspath(path), "exec", dont_inherit=True))
         except (SyntaxError, ValueError):
             return None                 # runpy raises it in the child, where the caller sees it
     return held[1]
 
 
 def serve(sock_fd: int, kind: str = "script") -> int:
-    global BASE_PATH
+    global BASE_PATH, PYTEST_WARM
     import socket
     import importlib
     BASE_PATH = list(sys.path[0 if sys.flags.safe_path else 1:])    # the interpreter's own, without this file's folder
@@ -415,6 +463,7 @@ def serve(sock_fd: int, kind: str = "script") -> int:
             importlib.import_module("pytest")
         except Exception:
             pytest_ok = False           # every request goes plain: the child would fail as plain python fails
+        PYTEST_WARM = frozenset(sys.modules)
     else:
         sys.path.insert(0, HERE)
         for name in WARM:
@@ -532,12 +581,11 @@ def selftest() -> int:
             bad += ["a -c command was taken"] * bool(usable([sys.executable, "-c", "pass"], env, None))
             with open(script, "w", encoding="utf-8") as handle:      # edited: run anew, not from the kept compile;
                 handle.write("def f(x: undefined_name): pass\nprint('edited')\n")   # and no `from __future__` of ours
-            warm = runner.run([sys.executable, "-B", script], cwd=folder, capture=True)
             cold = subprocess.run([sys.executable, "-B", script], cwd=folder, env=env, capture_output=True,
                                   encoding="utf-8", errors="replace")    # NameError before 3.14, which defers annotations
-            last = lambda text: (text.strip().splitlines() or [""])[-1]     # noqa: E731   the traceback's frames differ
+            warm = runner.run([sys.executable, "-B", script], cwd=folder, capture=True)
             bad += [f"an edited script ran as before, or with our __future__: {warm.stdout!r} {warm.stderr[-80:]!r}"] * (
-                (warm.returncode, warm.stdout, last(warm.stderr)) != (cold.returncode, cold.stdout, last(cold.stderr)))
+                (warm.returncode, warm.stdout, warm.stderr) != (cold.returncode, cold.stdout, cold.stderr))
     said = selftest_pytest(bad)
     for item in bad:
         print("  " + item)

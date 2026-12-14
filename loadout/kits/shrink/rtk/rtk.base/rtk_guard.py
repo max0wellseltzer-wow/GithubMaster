@@ -11,7 +11,7 @@ the user's), takes a leading `rtk` off each part of the command, and
 It reads the rules at run time, so it does not matter which piece was installed first or what rule is
 added later.
 
-    --start        SessionStart: says RTK is on and what it saved, or that it is off, and puts a missing
+    --start        SessionStart: silent while RTK is on; says loudly that it is off, and puts a missing
                    hook back (alive). It cannot speak if every hook was stripped from the settings.
                    A resumed session (source=resume) is told nothing; under GHM_SUBAGENT=1 no hook is put back.
     --selftest
@@ -36,8 +36,8 @@ INSTALLER = "rtk.base/install.py"     # under GHM_HOME/loadout at any depth; GHM
 
 
 def alive() -> str:
-    """SessionStart (--start). Nobody has to keep RTK on: one line says it is on and what it saved in this
-    repo, or says loudly that it is off and why. A hook missing from the settings is put back by the
+    """SessionStart (--start). Nobody has to keep RTK on: it says nothing while RTK is on and wired, and says
+    loudly that it is off and why. A hook missing from the settings is put back by the
     installer (only where this file was installed; GithubMaster runs it where it lives and is wired by Max).
     Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
     if not shutil.which("rtk"):
@@ -62,15 +62,9 @@ def alive() -> str:
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
         return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
-    raw = pytest_raw()
-    try:
-        done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=20)
-        saved = json.loads(done.stdout)["summary"] if done.returncode == 0 else None
-        return (f"RTK is on: {saved['total_saved']:,} tokens saved in this repo so far "
-                f"({saved['avg_savings_pct']:.0f}% of the output of {saved['total_commands']} commands).{raw}")
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
-        return "RTK is on. What it saved could not be read (`rtk gain -p`)." + raw
+    # RTK on and wired: nothing to say. "RTK is on: N tokens saved" was told to every session and changed nothing
+    # it did (2026-12-14: start bytes cut); `rtk gain -p` prints the tally for whoever asks.
+    return pytest_raw().strip()
 
 
 # rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
@@ -162,7 +156,9 @@ def selftest() -> int:
     said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
                                          text=True, input=json.dumps({"source": source}), timeout=60).stdout
     bad += ["a resumed session was told about RTK again"] * bool(said("resume").strip())
-    bad += ["a fresh start was told nothing about RTK"] * (not said("startup").strip())
+    fresh = said("startup")
+    bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
+    bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
     bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
     for line in bad:
         print("  " + line)
@@ -177,7 +173,9 @@ def main() -> int:
         if resumed():
             return 0
         try:
-            print(alive())
+            said_now = alive()
+            if said_now:
+                print(said_now)
         except Exception as error:      # a report that cannot be made must never stop a session from starting
             print(f"RTK WAS NOT CHECKED: {type(error).__name__}: {error}")
         return 0
