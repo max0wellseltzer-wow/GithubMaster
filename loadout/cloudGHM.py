@@ -91,14 +91,11 @@ def preset_of(repo: Path) -> tuple[str, str]:
 
 
 def add_excludes(repo: Path) -> list[str]:
-    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once. Returns what was added."""
-    exclude = repo / ".git" / "info" / "exclude"
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    new = [line for line in EXCLUDE if line not in have]
-    if new:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        exclude.write_text("\n".join(have + new) + "\n", encoding="utf-8")
-    return new
+    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once (appended: the owner's lines are
+    never rewritten). Returns what was added."""
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.append_lines(repo / ".git" / "info" / "exclude", list(EXCLUDE))
 
 
 def steps(folder: Path) -> list[tuple[str, object]]:

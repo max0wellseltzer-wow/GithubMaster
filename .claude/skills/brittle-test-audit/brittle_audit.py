@@ -276,7 +276,7 @@ sys.exit(0 if run() else 1)
 '''
 
 
-def _selftest() -> bool:
+def selftest() -> bool:
     ok = {}
     d = Path(tempfile.mkdtemp(prefix="brittle_selftest_"))
     try:
@@ -335,7 +335,7 @@ def _selftest() -> bool:
 
 def main(argv) -> int:
     if not argv or argv[0] == "--selftest":
-        return 0 if _selftest() else 1
+        return 0 if selftest() else 1
     extra = []
     if "--" in argv:
         i = argv.index("--")
