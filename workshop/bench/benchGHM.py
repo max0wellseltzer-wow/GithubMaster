@@ -71,6 +71,7 @@ G = Path(__file__).resolve().parents[2] / "loadout"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
+WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
 SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
@@ -1865,7 +1866,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
                        **({"late_q": phase["late"][0], "late_verdict": phase["late"][1]} if phase.get("late") else {}),
                        **({"checks": truth.split("(")[1].split(" checks")[0]} if "checks passed" in truth else {}),
-                       **({"key_fail": failed} if q.get("build") and failed else {}),
+                       **({"key_fail": key_fail(failed)} if q.get("build") and failed else {}),
                        **grade, **phase.get("usage", {})}
                 with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
                     rows_file.write(json.dumps(row) + "\n")
@@ -3733,22 +3734,61 @@ def base_selftest() -> bool:
             sheet_of(side / "other.toml", "")["base"] == "abc" and "base" not in sheet_of(Path(tmp) / "a.toml", "")
 
 
+def packed(head: str, items: list[str], tail: str = ".", width: int = WRAP) -> list[str]:
+    """`head` then the items, comma-joined, as lines of at most `width` characters (an item longer than that
+    gets a line of its own). Markdown joins the lines back into one paragraph; Read sees each line whole."""
+    lines, line = [], head
+    for item in items:
+        if line != head and len(line) + len(item) + 2 > width:
+            lines.append(line + ",")
+            line = item
+        else:
+            line = (line + ", " if line != head else line + " ") + item
+    return lines + [line + tail]
+
+
+def key_fail(failed: dict[str, str], budget: int = 800) -> dict[str, str]:
+    """The last lines each failed key printed, each cut from the front until all of them, as JSON, fit in
+    `budget` characters: the rest of a usage.txt row is about 900, and a row over 2000 is cut off by Read."""
+    keep = {work: text[-400:] for work, text in failed.items()}
+    while len(json.dumps(keep)) > budget and any(keep.values()):
+        longest = max(keep, key=lambda work: len(keep[work]))
+        keep[longest] = keep[longest][max(len(keep[longest]) // 4, 1):]
+    return keep
+
+
 def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str]:
+    """The pair grid as tables of as many columns as fit in WRAP characters a line. Every table has every row,
+    so a piece's row is its line in each table, read table after table."""
     lines = ["Row = installed first. Column = installed on top of it. ✓ = both installed, nothing of the "
              "first was dropped or overwritten, a second install changed nothing, and the start's own check "
-             "still passes.", "",
-             "| first \\ then | " + " | ".join(short(n) for n in names) + " |",
-             "|---|" + "---|" * len(names)]
-    for first in names:
-        row = cells[first, names[0]]
-        if row.startswith("first:"):
-            lines.append(f"| **{short(first)}** | " + f"cannot go first: {row[6:]} |" + " |" * (len(names) - 1))
-            continue
-        lines.append(f"| **{short(first)}** | " + " | ".join(
-            "✓" if cells[first, t] == "ok" else "✗ " + cells[first, t] for t in names) + " |")
+             "still passes. The columns run on in the next table when they do not fit in one line.", ""]
+    shown = {(f, t): "✓" if cells[f, t] == "ok" else "✗ " + cells[f, t] for f in names for t in names
+             if not cells[f, names[0]].startswith("first:")}
+    lead = max([len("| first \\ then |")] + [
+        len(f"| **{short(f)}** | cannot go first: {cells[f, names[0]][6:]} |") if cells[f, names[0]].startswith("first:")
+        else len(f"| **{short(f)}** |") for f in names])
+    blocks, block, used = [], [], lead
+    for then in names:
+        width = max([len(short(then))] + [len(shown[f, then]) for f in names if (f, then) in shown]) + 3
+        if block and used + width > WRAP:
+            blocks.append(block)
+            block, used = [], lead
+        block.append(then)
+        used += width
+    blocks += [block] if block else []
+    for number, block in enumerate(blocks):
+        lines += ([""] if number else []) + ["| first \\ then | " + " | ".join(short(n) for n in block) + " |",
+                                             "|---|" + "---|" * len(block)]
+        for first in names:
+            row = cells[first, names[0]]
+            if row.startswith("first:"):
+                lines.append(f"| **{short(first)}** | " + f"cannot go first: {row[6:]} |" + " |" * (len(block) - 1))
+                continue
+            lines.append(f"| **{short(first)}** | " + " | ".join(shown[first, t] for t in block) + " |")
     no_installer = sorted(p.relative_to(G).as_posix() for kind in KINDS
                           for p in (G / kind).glob("*/*") if p.is_dir() and not (p / "install.py").is_file())
-    return lines + ["", "No `install.py`, so not in the grid: " + (", ".join(f"`{p}`" for p in no_installer) or "none") + "."]
+    return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
 def render_stacks(results: dict) -> list[str]:
@@ -3783,10 +3823,12 @@ def saved_grid() -> dict[tuple[str, str], str]:
     table = [line for line in text[max(text.find("## Every pair"), 0):].splitlines() if line.startswith("| ")]
     if len(table) < 2:
         return {}
-    full, cells = {short(piece): piece for piece in pieces()}, {}
-    then = [cell.strip() for cell in table[0].strip().strip("|").split("|")][1:]
-    for line in table[1:]:
+    full, cells, then = {short(piece): piece for piece in pieces()}, {}, []
+    for line in table:                 # a header line starts each table; the columns run on table after table
         parts = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if parts[0] == "first \\ then":
+            then = parts[1:]
+            continue
         first, row = parts[0].strip("*"), parts[1:] + [""] * len(then)
         for name, cell in zip(then, row):
             if first in full and name in full:
@@ -4121,8 +4163,11 @@ def prove_all(a) -> int:
     print(f"worktree {asked} things asked, {len(apart)} findings", flush=True)
     old = OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
     wrong = []
-    if a.stacks and "## Every pair" in old:
-        pairs = old[old.index("## Every pair"):].rstrip().splitlines()
+    if a.stacks and "## Every pair" in old:      # the last full run's grid, laid out again as render_grid lays it out
+        cells = saved_grid()
+        names = list(dict.fromkeys(then for _, then in cells))
+        pairs = (["## Every pair", ""] + render_grid(names, cells) if names
+                 else old[old.index("## Every pair"):].rstrip().splitlines())
     else:
         names = pieces()
         cells = grid(names)
@@ -4131,7 +4176,7 @@ def prove_all(a) -> int:
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
             *render_stacks(results), "",
-            "Selftests: " + ", ".join(f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests) + ".", "",
+            *packed("Selftests:", [f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests]), "",
             f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
             "a workspace with its config files gone, its graph broken and its git folder gone. "
             + ("No hook crashed, refused without saying why, or began refusing because of the damage."
