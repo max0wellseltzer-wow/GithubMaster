@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/guards/envdump/envdump.refuse/install.py <repo>
     python install.py --selftest
 
-Copies envdump_refuse.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Bash. One
+Copies envdump_refuse.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Bash and Read (a private key read whole). One
 process per shell command; no tokens unless it refuses. Stacks on anything. Safe to run again.
 """
 
@@ -16,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "envdump_refuse.py", {"PreToolUse": "Bash"})
+    settings_merge.kit(HERE, repo, "envdump_refuse.py", {"PreToolUse": "Bash|Read"})
 
 
 def selftest() -> int:

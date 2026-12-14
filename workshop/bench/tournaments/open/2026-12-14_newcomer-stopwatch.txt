@@ -1,0 +1,11 @@
+# 2026-12-14 newcomer stopwatch: how long a session with no help takes to answer (idea 35)
+why: a newcomer knows nothing of the repo. wall_s and tool_calls before a first right answer say what a preset saves a stranger; personaGHM prints them.
+arms: bare (the stranger), frugal and solo-recall (what help costs), on the three exams (recall, hard2, read).
+score: right first; then wall_s and tool_calls per session: python -B workshop/bench/personaGHM.py bare frugal solo-recall --sheet recall-exam --min 5. Time to a RIGHT answer, not a wrong fast one: a fast WRONG run is no saving.
+limit: a bench session starts cold every time, so this is the stopwatch of a cold start, not of a human newcomer.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-14_newcomer-stopwatch.txt
+status only: add --status.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/hard2-task/hard2-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/read-task/read-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

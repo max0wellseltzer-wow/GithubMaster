@@ -19,3 +19,6 @@ scratch/
 workshop/maps/PIECES.md
 workshop/vaults/pieces/pieces.canvas
 workshop/bench/STACKS.md
+# pictures GHM draws of itself (workshop/maps/HOMES.txt): rebuilt on demand, never committed
+workshop/maps/pictures/*.html
+workshop/maps/pictures/*.svg

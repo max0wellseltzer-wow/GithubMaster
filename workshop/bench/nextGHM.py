@@ -269,7 +269,10 @@ def command(model: str, arm: str, path: Path, repo: str) -> str:
 
 
 def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | None = None, now: dict | None = None,
-           top: int = 6) -> list[str]:
+           top: int = 6, cat=None) -> list[str]:
+    """The report. `cat(model, arm, sheet)`, when given, returns one clause (itemsGHM.cat_phrase: the question
+    computerized adaptive testing would ask that arm first) printed under each Learn pick, so the two tools' answers
+    sit side by side: this one buys a whole exam run to settle a price, that one a single question to place an arm."""
     found = groups(rows, want, every, now)
     if not found:
         return ["no graded rows on a sheet as it is now: run benchGHM.py --exam with two arms or more (or pass --all)"]
@@ -314,9 +317,28 @@ def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | N
              for i, (_, _, a, v, x, cmd) in enumerate(refresh[:top], 1)] or ["Nothing: every verdict rests on its pieces as they are."]
     head += ["", f"## Learn: the runs that remove the most price risk per dollar ({len(learn)} worth anything)", ""]
     head += [f"{i}. {a} on {v['sheet']} ({v['model']}): removes {x['worth']:.2%} of the price risk for ${x['run_usd']:.3f}"
-             f"\n   {cmd}" for i, (_, _, a, v, x, cmd) in enumerate(learn[:top], 1)] or \
+             + (f"\n   beside it: {said}" if cat and (said := cat(v["model"], a, v["sheet"])) else "")
+             + f"\n   {cmd}" for i, (_, _, a, v, x, cmd) in enumerate(learn[:top], 1)] or \
         ["Nothing to buy: every sheet as it is now is settled or has one arm. Change a piece, or write a new sheet."]
     return head + [""] + lines
+
+
+def cat_beside():
+    """itemsGHM's adaptive-testing pick for (model, arm, sheet), fitted once on usage.txt's rows: the clause nextGHM
+    prints under each Learn pick. None (nothing printed) when itemsGHM cannot load."""
+    try:
+        import armsGHM
+        import itemsGHM
+    except ImportError:
+        return None
+    rows = armsGHM.load()
+    data, costs = itemsGHM.item_rows(rows), itemsGHM.item_costs(rows)
+
+    def said(model: str, arm: str, sheet: str) -> str:
+        exam = str(sheet).split()[0].removesuffix(".toml")
+        return itemsGHM.cat_phrase([r for r in itemsGHM.next_items([x for x in data if x[0] == exam], costs,
+                                                                   f"{model}/{arm}", exam) if r["exam"] == exam])
+    return said
 
 
 # ---- selftest ----------------------------------------------------------------------------------------------------
@@ -363,6 +385,10 @@ def selftest() -> int:
         "a changed leader is refreshed, even settled": changed[5].startswith("1. lean on clear (m): leads"),
         "a sheet nobody answers is not priced": one("nobody")["state"] == "NOTHING RIGHT" and not any("on nobody" in x for x in lines),
         "same rows, same lines": lines == report(rows, now=now),
+        "itemsGHM's CAT pick sits beside each Learn pick": (lambda said: bool(said) and all(
+            x.split("\n")[1] == f"   beside it: CAT m/{x.split()[1]} {x.split()[3]}" for x in said))(
+            [x for x in report(rows, now=now, cat=lambda model, arm, sheet: f"CAT {model}/{arm} {sheet}")
+             if x[:3] in ("1. ", "2. ", "3. ") and "removes" in x]),
         "a crashed API call is no verdict": len(_graded_text('{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 0, "stop": "api_error"}\n'
                                                          '{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 1, "stop": "completed"}')) == 1,
         "an arm run on two repo copies says so": arms_of([dict(r, repo=f"/c{i % 2}") for i, r in enumerate(rows)
@@ -381,4 +407,5 @@ if __name__ == "__main__":
     found = graded()
     names, sha = presets_now()
     shas = {a: sha(a) for a in {r["arm"] for r in found} if a in names} if sha else {}
-    print("\n".join(report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args, shas)))
+    print("\n".join(report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args, shas,
+                            cat=cat_beside())))

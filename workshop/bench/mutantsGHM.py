@@ -19,6 +19,10 @@ byte-identical):
     cond     an if / elif / while / ternary test forced to True, and to False
     stmt     a simple statement (assign, augmented, annotated with a value, expression, return, assert, raise)
              replaced by `pass`
+Two more kinds, for guards only (guard_sites; vaccineGHM.py --immune plants them and judges by its payloads, not by
+a selftest; --all never plants them):
+    regex    a pattern narrowed by one top-level alternative dropped, or widened to "" (matches everything)
+    refuse   exit(2) made exit(0), a "deny" / "ask" / "block" literal made "allow"
 Not planted: docstrings and bare string statements, the `if __name__ == "__main__"` block, any function named
 selftest (in any file), annotations, and f-strings. A mutant that does not compile is dropped and another drawn.
 
@@ -186,6 +190,69 @@ def sites_of(text: str) -> list[tuple[int, int, str, str]]:
     walker = Sites(text)
     walker.visit(ast.parse(text))
     return sorted(set(walker.found))
+
+
+RE_CALLS = {"compile", "search", "match", "fullmatch", "findall", "finditer", "sub", "subn", "split"}
+RE_SHAPE = re.compile(r"\\[bsdwSDWB]|\(\?|\[\^?[^\]]+\]|[^\\]\|")
+
+
+def top_alternatives(pattern: str) -> list[str]:
+    """A regex cut at its top-level `|` (not inside (), [] or after a backslash)."""
+    parts, depth, klass, i, start = [], 0, False, 0, 0
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if klass:
+            klass = c != "]"
+        elif c == "[":
+            klass = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        elif c == "|" and depth == 0:
+            parts.append(pattern[start:i])
+            start = i + 1
+        i += 1
+    return parts + [pattern[start:]]
+
+
+def guard_sites(text: str, most: int = 6) -> list[tuple[int, int, str, str]]:
+    """The mutants a guard's refusal hangs on, beside sites_of's (used by vaccineGHM --immune; not in KINDS, so --all
+    is unchanged). `regex`: a pattern (a str literal given to re.* or shaped like one, and compiling) narrowed by one
+    top-level alternative dropped (up to `most` a pattern), and widened to "" (matches everything). `refuse`: an
+    exit(2) made exit(0), and a "deny", "ask" or "block" literal made "allow". selftest() bodies and docstrings skipped."""
+    tree, walker = ast.parse(text), Sites(text)
+    skip = [(walker.at(n.lineno, n.col_offset), walker.at(n.end_lineno, n.end_col_offset)) for n in ast.walk(tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "selftest"]
+    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+    given = {id(n.args[0]) for n in ast.walk(tree) if isinstance(n, ast.Call) and n.args and isinstance(n.func, ast.Attribute)
+             and n.func.attr in RE_CALLS and isinstance(n.func.value, ast.Name) and n.func.value.id == "re"}
+    fstr = {id(v) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for v in n.values}
+    found = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute)) and len(n.args) == 1 \
+                and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) == "exit" \
+                and isinstance(n.args[0], ast.Constant) and n.args[0].value == 2:
+            walker.span(n.args[0], "refuse", "0")
+        if not isinstance(n, ast.Constant) or not isinstance(n.value, str) or id(n) in docs or id(n) in fstr:
+            continue
+        if n.value in ("deny", "ask", "block"):
+            walker.span(n, "refuse", '"allow"')
+            continue
+        if id(n) not in given and not RE_SHAPE.search(n.value):
+            continue
+        try:
+            re.compile(n.value)
+        except (re.error, RecursionError):
+            continue
+        alts = top_alternatives(n.value)
+        for k in range(min(len(alts), most) if len(alts) > 1 else 0):
+            walker.span(n, "regex", repr("|".join(alts[:k] + alts[k + 1:])))
+        walker.span(n, "regex", '""')
+    return sorted({s for s in walker.found if not any(a <= s[0] < b for a, b in skip)})
 
 
 def unit_of(path: Path) -> Path:
@@ -494,6 +561,18 @@ def selftest() -> int:
                 if not ms or not all(m["caught"] for m in ms):
                     problems.append(f"{name} mutants not all caught by the piece's selftest: {len(ms)} planted, "
                                     f"{sum(not m['caught'] for m in ms)} survived")
+        # guard_sites: the refusal and regex mutants vaccineGHM --immune plants in a guard.
+        guard = ('import re, sys\nBAD = re.compile(r"rm\\s+-rf|curl[^|]*\\|\\s*sh|push --force")\n'
+                 'def decide(cmd):\n    """A docstring with a|b in it."""\n    return "deny" if BAD.search(cmd) else "allow"\n'
+                 'def selftest():\n    return "block"\nif BAD.search(sys.argv[-1]):\n    sys.exit(2)\n')
+        got = guard_sites(guard)
+        kinds = sorted((k, r) for _, _, k, r in got)
+        want = sorted([("regex", repr(r"curl[^|]*\|\s*sh|push --force")), ("regex", repr(r"rm\s+-rf|push --force")),
+                       ("regex", repr(r"rm\s+-rf|curl[^|]*\|\s*sh")), ("regex", '""'), ("refuse", '"allow"'), ("refuse", "0")])
+        if kinds != want:
+            problems.append(f"guard_sites: {kinds}")
+        if top_alternatives(r"a(b|c)|[x|y]|\|z") != ["a(b|c)", "[x|y]", r"\|z"]:
+            problems.append("top_alternatives cut inside a group, a class or an escape")
         print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
