@@ -490,6 +490,24 @@ def selftest() -> int:
     told = apply_local("one", own, root)
     bad += ["a tracked file deleted in the folder was written back, or not said"] * (
         (own / ".claude" / "preset.md").exists() or not any(line.startswith("kept") and "deleted" in line for line in told))
+    # The card's three (2026-12-04_wfqtkYSX): GithubMaster tracks .claude/bin/leanp.py, .claude/preset.txt and
+    # .claude/hooks/hookkit.py, and the stage writes all three. Two applies leave each byte for byte, and git sees nothing.
+    card = tmp / "card"
+    names = (".claude/bin/leanp.py", ".claude/preset.txt", ".claude/hooks/hookkit.py")
+    for rel in names:
+        (card / rel).parent.mkdir(parents=True, exist_ok=True)
+        (card / rel).write_text(f"MINE {rel}\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "--template=", str(card)], check=True)
+    subprocess.run(["git", "-C", str(card), *LF, "add", *names], check=True)
+    serve.write_text(plain + "".join(f"(Path(sys.argv[1]) / {rel!r}).parent.mkdir(parents=True, exist_ok=True)\n"
+                                     f"(Path(sys.argv[1]) / {rel!r}).write_text('PRESET')\n" for rel in names[::2]), encoding="utf-8")
+    apply_local("one", card, root)
+    told = apply_local("one", card, root)
+    serve.write_text(plain, encoding="utf-8")
+    seen = subprocess.run(["git", "-C", str(card), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += [f"a local apply changed a tracked leanp.py, preset.txt or hookkit.py: {seen!r}"] * (
+        seen != "\n".join(f"A  {rel}" for rel in sorted(names)) or any((card / rel).read_text(encoding="utf-8") != f"MINE {rel}\n" for rel in names))
+    bad += [f"a kept tracked file was not said: {rel}" for rel in names if not any(line.startswith("kept") and rel in line for line in told)]
     inner = own / "packages" / "app [1]#x"                      # a folder inside a repo: its carried files must be ignored too
     inner.mkdir(parents=True)
     apply_local("one", inner, root)

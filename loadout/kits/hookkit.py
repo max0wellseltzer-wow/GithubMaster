@@ -22,6 +22,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
     one_line(text)                   True when a value written one record a line reads back whole: str.splitlines()
                                      cuts at \u2028, \x85, \x0b... as well as \n, and a cut value is another record
+    ask(text, system)                one call to a small model (haiku) with nothing loaded but `system`: no tools,
+                                     project, settings or session kept. None when it cannot be made, so the
+                                     caller fails open. GHM_ASK_STUB=<answer> stands in for the model (selftests)
     sandbox()                        a throwaway git repo for a selftest, with one commit
     report(name, bad)                prints each problem and "<NAME> OK" or "<NAME> FAILED"; the exit code
 
@@ -91,7 +94,7 @@ def git(top, *args: str, given: dict | None = None) -> str:
     adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
     try:
-        return subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+        return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -109,6 +112,32 @@ def gh(args: list) -> str:
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return done.stdout if done.returncode == 0 else ""
+
+
+ASK_MODEL = os.environ.get("GHM_ASK_MODEL", "haiku")
+
+
+def ask(text: str, system: str = "Answer in as few words as the question allows.", model: str = "",
+        timeout: int = 270) -> str | None:
+    """One call to the small model with nothing loaded but `system` (the shape rebuild.judge measured: about 2,000
+    tokens of fixed cost, 2 s). Run in an empty folder, so no project, CLAUDE.md, settings, MCP or skills come
+    along. None if `claude` is missing, the call fails or it times out: a caller treats None as "no judgment" and
+    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs)."""
+    if "GHM_ASK_STUB" in os.environ:
+        return os.environ["GHM_ASK_STUB"]
+    exe = shutil.which("claude")
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+        try:
+            done = subprocess.run([exe, "-p", "--model", model or ASK_MODEL, "--system-prompt", system, "--tools", "",
+                                   "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
+                                   "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=timeout,
+                                  env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return done.stdout.strip() if done.returncode == 0 else None
 
 
 def root(ev: dict) -> Path:
@@ -152,9 +181,18 @@ def load(top, name: str, default=None):
 def save(top, name: str, value) -> None:
     path = home(top) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")      # whole file or none: a parallel hook never reads half of it
-    tmp.write_text(json.dumps(value, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    # whole file or none: a parallel hook never reads half of it; a temp file of its own per call (mkstemp), removed on failure
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(value, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def context(name: str, text: str) -> dict:
@@ -934,6 +972,11 @@ def selftest() -> int:
     os.environ["GIT_INDEX_FILE"] = str(top / "elsewhere")
     bad += ["a hook's GIT_INDEX_FILE reached the sandbox"] * ("README.md" not in git(top, "ls-files"))
     del os.environ["GIT_INDEX_FILE"]
+    odd = os.fsdecode(b"\xc3\xa9.py")                # \u00e9.py as bytes: made even where the file system encoding is ASCII
+    (Path(top) / odd).write_bytes(b"x = 1\n")
+    git(top, "add", odd)
+    bad += ["a non-ASCII path was quoted"] * ("\u00e9.py" not in git(top, "ls-files").splitlines())
+    bad += ["save left a temp file"] * any(p.name.endswith(".tmp") for p in home(top).iterdir())
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
     gt = chr(62)                                     # ">" spelled out: a guard reading this file sees no redirect
     for line, want in {'grep -c "<<<<<<<\\|' + gt * 7 + '" f': [], 'grep -E "^(a|' + gt + '{7})" f': [],
@@ -1017,6 +1060,13 @@ def selftest() -> int:
                       ({"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}}, False),
                       ({"type": "assistant", "message": {"content": "hi"}}, False), ("junk", False)):
         bad += [f"person_row({row}) was not {want}"] * (person_row(row) != want)
+    os.environ["GHM_ASK_STUB"] = "FLAKE: runner lost"
+    bad += [f"ask with a stub gave {ask('x')!r}"] * (ask("x") != "FLAKE: runner lost")
+    del os.environ["GHM_ASK_STUB"]
+    saved_path = os.environ.get("PATH", "")
+    os.environ["PATH"] = ""
+    bad += ["ask without claude on PATH was not None"] * (ask("x") is not None)
+    os.environ["PATH"] = saved_path
     return report("HOOKKIT", bad)
 
 

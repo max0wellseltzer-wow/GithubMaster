@@ -45,3 +45,17 @@ without 805,073.
   not a real release run.
 - Some child Bash calls were denied by permission rules. Every with-skill run still reached bill.py or
   cost.py, so the figures above come from real command output.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-cost/skill-cost.full --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| no-transcript-not-measured | 5/5 | 0/5 | yes |
+| per-use-from-transcript | 4/6 | 5/6 | yes |
+
+Verdict (2026-12-13): TOO FEW (2 cases; 6 needed for a verdict): 1 won / 1 lost / 0 tied.

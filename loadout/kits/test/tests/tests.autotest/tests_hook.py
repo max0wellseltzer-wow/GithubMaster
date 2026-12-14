@@ -82,6 +82,7 @@ def main() -> int:
         event = json.load(sys.stdin)
     except ValueError:
         event = {}
+    event = event if isinstance(event, dict) else {}
     repo = root()
     if "--edit" in sys.argv:
         edited = str((event.get("tool_input") or {}).get("file_path") or "")
