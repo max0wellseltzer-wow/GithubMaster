@@ -72,13 +72,22 @@ LOG_SPREAD = 0.35                             # a run's cost spread (log scale) 
 
 def graded(path: Path = USAGE) -> list[dict]:
     """usage.txt's rows that carry a RIGHT or WRONG verdict, an arm, a sheet and a cost."""
+    return _graded_text(path.read_text(encoding="utf-8") if path.is_file() else "")
+
+
+def _graded_text(text: str) -> list[dict]:
+    """graded() on text. A session that stopped on an API error (`stop: api_error`) is no answer about the arm and is
+    left out, as paired() does: on 2026-11-25, 101 such sessions were graded WRONG, 97 of them at $0, and they made
+    WRONG runs read three times cheaper than RIGHT ones (median ratio 0.33; 0.96 without them). Measured 2026-12-13,
+    workshop/research/2026-12-13_cross-pollination."""
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+    for line in text.splitlines():
         try:
             row = json.loads(line)
         except ValueError:
             continue
-        if row.get("verdict") in GRADED and row.get("arm") and row.get("sheet") and row.get("cost_list_usd") is not None:
+        if (row.get("verdict") in GRADED and row.get("arm") and row.get("sheet") and row.get("cost_list_usd") is not None
+                and row.get("stop") != "api_error"):
             rows.append(row)
     return rows
 
@@ -115,7 +124,9 @@ def presets_now() -> tuple[set, object]:
 
 
 def arms_of(rows: list[dict]) -> dict[str, dict]:
-    """arm -> {"sha", "cells": {question: (right, wrong, [costs])}}: each arm's newest pieces_sha only.
+    """arm -> {"sha", "copies", "cells": {question: (right, wrong, [costs])}}: each arm's newest pieces_sha only.
+    `copies` is how many repo copies its rows ran on: one arm on one sheet cost $0.33 to $0.65 across 7 copies
+    (wide-exam bare, 2026-12-13), so a cell pooling copies mixes the copy's effect into the arm's.
     A run is a whole session (whole_sessions): a task of six turns writes six rows, all RIGHT or all WRONG together and
     dear or cheap together, so until 2026-12-04 five sessions with four right read "24/30 right", each turn drew its own
     chance of RIGHT and its own cost, and the price range came out narrower than five runs allow."""
@@ -130,7 +141,7 @@ def arms_of(rows: list[dict]) -> dict[str, dict]:
             cell = cells[qname(r)]
             cell[0 if r["verdict"] == "RIGHT" else 1] += 1
             cell[2].append(cost(r))
-        out[arm] = {"sha": sha, "cells": {q: tuple(c) for q, c in cells.items()}}
+        out[arm] = {"sha": sha, "copies": len({r.get("repo") for r in runs}), "cells": {q: tuple(c) for q, c in cells.items()}}
     return out
 
 
@@ -350,6 +361,10 @@ def selftest() -> int:
         "a changed leader is refreshed, even settled": changed[5].startswith("1. lean on clear (m): leads"),
         "a sheet nobody answers is not priced": one("nobody")["state"] == "NOTHING RIGHT" and not any("on nobody" in x for x in lines),
         "same rows, same lines": lines == report(rows, now=now),
+        "a crashed API call is no verdict": len(_graded_text('{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 0, "stop": "api_error"}\n'
+                                                         '{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 1, "stop": "completed"}')) == 1,
+        "an arm run on two repo copies says so": arms_of([dict(r, repo=f"/c{i % 2}") for i, r in enumerate(rows)
+                                                          if r["sheet"] == "clear"])["lean"].get("copies") == 2,
     }
     for name, ok in checks.items():
         print(f"{'ok  ' if ok else 'FAIL'} {name}")

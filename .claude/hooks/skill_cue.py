@@ -5,12 +5,17 @@
     PostToolUse Bash                python -S -B .claude/hooks/skill_cue.py bash
     PreToolUse Edit|Write|MultiEdit python -S -B .claude/hooks/skill_cue.py edit
     python skill_cue.py --selftest
+    python skill_cue.py --plugins        each installed plugin skill: cued on fixed words, on its own words, or left out
+    python skill_cue.py --audit [JSONL]  in past transcripts (default: every one under ~/.claude/projects), each cue
+                                         given and whether the session then used that skill before the next prompt
 
 prompt  the owner's own words (not a relayed notification) about slowness or a hang -> profile-first; about red,
         failing or cancelled CI/checks, or a merge conflict -> steward.
         Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
         Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
         line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
+        A plugin skill installed later and not in PLUGINS is cued too, on words read from its own SKILL.md: its
+        name, `/name`, and the quoted phrases of its description (auto_words). LEFT_OUT names the ones never cued.
 bash    a command that timed out -> profile-first; a merge or pull that left a CONFLICT -> steward.
 edit    the first edit of a file this session, when origin/<base> already holds commits on that file that this
         branch lacks -> already-done, naming them. Local refs only: no fetch, a few ms.
@@ -78,24 +83,126 @@ def plugin_homes() -> list:
     return [Path(base) / "plugins"]
 
 
-def installed(plugin: str, skill: str, homes=None) -> bool:
-    """The plugin's SKILL.md is on disk: synced (plugins/synced/<id>/<plugin>/...) or a marketplace copy
-    (plugins/cache/<market>/<plugin>/<version>/...). Two fixed globs, no walk: a few ms."""
+LEFT_OUT = {"cowork-plugin-management": "needs the Cowork desktop app; here loadout/plugins/pluginGHM.py builds plugins"}
+
+
+def found(homes=None) -> dict:
+    """Every plugin skill on disk, {(plugin, skill): SKILL.md}: synced (plugins/synced/<id>/<plugin>/...) or a
+    marketplace copy (plugins/cache/<market>/<plugin>/<version>/...). Two fixed globs, no walk: a few ms."""
+    out = {}
     for home in plugin_homes() if homes is None else homes:
-        for pattern in (f"*/*/{plugin}/skills/{skill}/SKILL.md", f"cache/*/{plugin}/*/skills/{skill}/SKILL.md"):
-            if next(home.glob(pattern), None) is not None:
-                return True
-    return False
+        for pattern, at in (("*/*/*/skills/*/SKILL.md", -4), ("cache/*/*/*/skills/*/SKILL.md", -5)):
+            for path in home.glob(pattern):
+                out.setdefault((path.parts[at], path.parts[-2]), path)
+    return out
+
+
+def installed(plugin: str, skill: str, homes=None) -> bool:
+    return (plugin, skill) in found(homes)
+
+
+def description(path) -> str:
+    """The description line of a SKILL.md's front matter ('' when it has none)."""
+    try:
+        head = Path(path).read_text(encoding="utf-8", errors="replace")[:4000]
+    except OSError:
+        return ""
+    m = re.search(r"^description:\s*(.+)$", head, re.M)
+    return m.group(1).strip().strip("'\"") if m else ""
+
+
+def auto_words(skill: str, text: str, plugin: str = ""):
+    """Words for a plugin skill nobody wrote a PLUGINS line for: `/name` and `plugin:name` always; the bare name
+    (hyphen or space) only when it has a hyphen or is the plugin's own name, since a one-word skill can be an
+    everyday word (caveman's explain, status, steps, migration fired on most prompts, 2026-12-13); and each quoted
+    phrase of its description of 2 to 6 words (a SKILL.md quotes what a user says: "sutra mode", "remember this")."""
+    parts = [r"(?<!/)/" + re.escape(skill)]
+    if plugin:
+        parts.append(re.escape(f"{plugin}:{skill}"))
+    if "-" in skill or skill == plugin:
+        parts.append(re.escape(skill).replace(r"\-", "[- ]?"))
+    for phrase in re.findall(r'\\?"([^"\\]{3,60})\\?"', text):
+        words = phrase.strip(" ./").split()
+        if 2 <= len(words) <= 6:
+            parts.append(r"\s+".join(re.escape(w) for w in words))
+    # a name ends where no word, hyphen or colon goes on: /caveman is not /caveman-stats, tidy-desk not tidy-desk:status
+    return re.compile(r"(?:" + "|".join(r"(?<![\w:-])" + x + r"(?![\w:-])" for x in parts) + ")", re.I)
+
+
+def catalog(homes=None) -> dict:
+    """{key: (plugin, skill, words or None, how)} for every installed plugin skill; how is fixed, auto or left out."""
+    out = {}
+    fixed = {(p, s): (k, w) for k, (p, s, w) in PLUGINS.items()}
+    for (plugin, skill), path in sorted(found(homes).items()):
+        key = f"{plugin}:{skill}"
+        if plugin in LEFT_OUT:
+            out[key] = (plugin, skill, None, "left out: " + LEFT_OUT[plugin])
+        elif (plugin, skill) in fixed:
+            out[key] = (plugin, skill, fixed[(plugin, skill)][1], "fixed words (PLUGINS)")
+        else:
+            words = auto_words(skill, description(path), plugin)
+            out[key] = (plugin, skill, words, "own words: /" + skill + ", " + key +
+                        (", " + skill if "-" in skill or skill == plugin else "") + " and its quoted phrases")
+    return out
 
 
 def plugins_from_prompt(text: str) -> list:
     return [key for key, (_, _, words) in PLUGINS.items() if words.search(text)]
 
 
+def cued(text: str, homes=None) -> list:
+    """The installed plugin skills this prompt fits, as plugin:skill."""
+    return [key for key, (_, _, words, _) in catalog(homes).items() if words is not None and words.search(text)]
+
+
 def plugin_line(key: str) -> str:
-    plugin, skill, _ = PLUGINS[key]
-    return (f"{plugin}:{skill} (an installed plugin) fits this prompt: invoke it with the Skill tool "
-            f"(skill \"{plugin}:{skill}\") and follow it, before answering.")
+    if key in PLUGINS:
+        plugin, skill, _ = PLUGINS[key]
+        key = f"{plugin}:{skill}"
+    return (f"{key} (an installed plugin) fits this prompt: invoke it with the Skill tool "
+            f"(skill \"{key}\") and follow it, before answering.")
+
+
+CUE = re.compile(r"^(profile-first|steward|already-done): |^(\S+:\S+) \(an installed plugin\) fits", re.M)
+
+
+def audit(paths) -> dict:
+    """{skill: [cued, used]} over transcripts: a cue (hook context naming a skill) counts as used when, before the
+    next prompt of a person, the session called the Skill tool with it or ran a file under .claude/skills/<it>/."""
+    import json
+    tally = {}
+    for path in paths:
+        open_cues = set()
+        try:
+            lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            kind = d.get("type")
+            if kind == "attachment":
+                for m in CUE.finditer(str((d.get("attachment") or {}).get("content") or "")):
+                    key = m.group(1) or m.group(2)
+                    tally.setdefault(key, [0, 0])[0] += 1
+                    open_cues.add(key)
+            elif kind == "user" and isinstance((d.get("message") or {}).get("content"), str):
+                open_cues = set()                       # a new prompt from a person: earlier cues went unused
+            elif kind == "assistant" and open_cues:
+                for block in (d.get("message") or {}).get("content") or []:
+                    if not isinstance(block, dict) or block.get("type") != "tool_use":
+                        continue
+                    ask = block.get("input") or {}
+                    said_ = json.dumps(ask)
+                    for key in list(open_cues):
+                        short = key.split(":")[-1]
+                        if (block.get("name") == "Skill" and ask.get("skill") in (key, short)) or \
+                                f".claude/skills/{short}/" in said_:
+                            tally[key][1] += 1
+                            open_cues.discard(key)
+    return tally
 
 
 def said(top, session: str, key: str) -> bool:
@@ -175,9 +282,8 @@ def reply(ev: dict, mode: str):
     keys = [k for k in keys if (Path(top) / SKILLS / k / "SKILL.md").is_file() and not said(top, session, k)]
     lines = [LINES[k] for k in keys]
     if mode == "prompt":
-        for key in plugins_from_prompt(hookkit.prompt(ev)):
-            plugin, skill, _ = PLUGINS[key]
-            if installed(plugin, skill) and not said(top, session, "plugin:" + key):
+        for key in cued(hookkit.prompt(ev)):
+            if not said(top, session, "plugin:" + key):
                 lines.append(plugin_line(key))
     return hookkit.context(name, "\n".join(lines)) if lines else None
 
@@ -218,6 +324,41 @@ def selftest() -> int:
             bad.append("installed() missed a synced or cached plugin")
         if installed("indra", "indra", [home]):
             bad.append("installed() saw a plugin that is not there")
+        # a plugin installed later, with no PLUGINS line: cued on its own quoted words; cowork never
+        new = home / "synced" / "org_acct" / "tidy-desk" / "skills" / "tidy-desk"
+        new.mkdir(parents=True)
+        (new / "SKILL.md").write_text('---\nname: tidy-desk\ndescription: "Use for /tidy-desk or when the user says '
+                                      '\\"clean my desktop\\" or \\"sort my files\\"."\n---\n')
+        (home / "synced" / "org_acct" / "tidy-desk" / "skills" / "status").mkdir(parents=True)
+        (home / "synced" / "org_acct" / "tidy-desk" / "skills" / "status" / "SKILL.md").write_text("---\nname: status\n---\n")
+        cw = home / "synced" / "org_acct" / "cowork-plugin-management" / "skills" / "create-cowork-plugin"
+        cw.mkdir(parents=True)
+        (cw / "SKILL.md").write_text('---\ndescription: "Use when users want to \\"create a plugin\\"."\n---\n')
+        for text, want in [("please clean my desktop", ["tidy-desk:tidy-desk"]), ("/tidy-desk now", ["tidy-desk:tidy-desk"]),
+                           ("sort  my files", ["tidy-desk:tidy-desk"]), ("create a plugin", []),
+                           ("say it in BRAID", ["braid:braid"]), ("my desk is tidy", []),
+                           ("explain the status", []), ("/status please", ["tidy-desk:status"]),
+                           ("run tidy-desk:status", ["tidy-desk:status"]), ("tidy desk", ["tidy-desk:tidy-desk"])]:
+            if cued(text, [home]) != want:
+                bad.append(f"cued {text!r}: {cued(text, [home])} != {want}")
+        if "left out" not in catalog([home])["cowork-plugin-management:create-cowork-plugin"][3]:
+            bad.append("catalog did not mark cowork left out")
+        # audit: one cue used (Skill tool), one used (script under .claude/skills), one dropped by a new prompt
+        import json as _j
+        tr = home / "t.jsonl"
+        rows = [{"type": "attachment", "attachment": {"content": plugin_line("braid") + "\nsteward: this is about x"}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill",
+                                                                "input": {"skill": "braid:braid"}}]}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {
+                    "command": "python .claude/skills/steward/ci_triage.py o/r#1"}}]}},
+                {"type": "attachment", "attachment": {"content": plugin_line("sutra")}},
+                {"type": "user", "message": {"content": "next thing"}},
+                {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill",
+                                                                "input": {"skill": "sutra:sutra"}}]}}]
+        tr.write_text("\n".join(_j.dumps(r) for r in rows) + "\nnot json\n")
+        got = audit([tr])
+        if got != {"braid:braid": [1, 1], "steward": [1, 1], "sutra:sutra": [1, 0]}:
+            bad.append(f"audit: {got}")
     if "braid:braid" not in plugin_line("braid"):
         bad.append("plugin line does not name plugin:skill")
     if from_bash("python long.py", "Command timed out after 2m 0s") != ["profile-first"]:
@@ -275,5 +416,22 @@ def selftest() -> int:
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    if "--plugins" in sys.argv:
+        rows = catalog()
+        for key, (_, _, _, how) in rows.items():
+            print(f"{key:48} {how}")
+        print(f"{len(rows)} installed plugin skill(s) under {plugin_homes()[0]}")
+        sys.exit(0)
+    if "--audit" in sys.argv:
+        import os
+        given = [a for a in sys.argv[sys.argv.index("--audit") + 1:] if not a.startswith("-")]
+        base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+        paths = [Path(a) for a in given] or sorted(base.glob("*/*.jsonl"))
+        tally = audit(paths)
+        for key, (n, used) in sorted(tally.items(), key=lambda kv: -kv[1][0]):
+            print(f"{key:40} cued {n:4}  used {used:4}  ({100 * used // n}%)")
+        print(f"{len(paths)} transcript(s); {sum(v[0] for v in tally.values())} cue(s), "
+              f"{sum(v[1] for v in tally.values())} used")
+        sys.exit(0)
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     hookkit.run(lambda ev: reply(ev, mode))
