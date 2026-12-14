@@ -184,6 +184,9 @@ def selftest() -> int:
                 "git push origin $(echo x); git push origin main"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     kit.git(top, "checkout", "-q", "-b", "feat")
+    # one case names $HOME; a runner with no HOME (Windows CI) leaves it unset, which this guard refuses on purpose
+    held_home = os.environ.get("HOME")
+    os.environ["HOME"] = os.path.dirname(str(top))
     for cmd in ("git push", "git push origin feat", "git push -u origin HEAD", "git pull origin main", "git log main",
                 "echo git push origin main", "git push origin feat:other", "ls",
                 "git push --repo=origin feat", "git push -o ci.skip origin feat", "git push --push-option ci.skip origin feat",
@@ -194,6 +197,10 @@ def selftest() -> int:
                 "git push -u origin $(git branch --show-current)", "git push origin \"$(git rev-parse --abbrev-ref HEAD)\"",
                 "B=feat; git push origin $B", "git push origin HEAD:\"$HOME\""):
         bad += [f"refused: {cmd}"] * (asks(cmd))
+    if held_home is None:
+        os.environ.pop("HOME", None)
+    else:
+        os.environ["HOME"] = held_home
     for cmd in ("git push --force origin feat", "git push -fu origin feat", "git push --mirror origin",
                 "git push origin +feat:feat", "git push --force-with-lease origin feat",
                 "git push origin :feat", "git push --delete origin feat", "git push -d origin feat", "git push --dele origin feat",
