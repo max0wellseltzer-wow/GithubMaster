@@ -43,7 +43,7 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 4920
+   "height": 5010
   },
   {
    "id": "checks/acupuncturist/acupuncturist.base",
@@ -127,11 +127,20 @@
    "height": 70
   },
   {
+   "id": "checks/claims/claims.confess",
+   "type": "text",
+   "text": "**claims.confess**\nclaims.confess: asks a session once at its end which rule it broke or nearly bro",
+   "x": 400,
+   "y": 810,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "checks/claims/claims.files",
    "type": "text",
    "text": "**claims.files**\nInstall the file-claim check (claims_files.py): \"I created `x`\" is not said abou",
    "x": 400,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -140,7 +149,7 @@
    "type": "text",
    "text": "**claims.label**\nclaims.label: Card 102, bred from `claim-status-labels` x `ledger.grades` (graft",
    "x": 400,
-   "y": 900,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -149,7 +158,7 @@
    "type": "text",
    "text": "**claims.lineage**\nclaims.lineage: List ledger rows whose cited file is newer than the row.",
    "x": 400,
-   "y": 990,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -158,7 +167,7 @@
    "type": "text",
    "text": "**claims.never**\nclaims.never: Card 108, bred from `limits-claim-vs-test-evidence` x `claims.test",
    "x": 400,
-   "y": 1080,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -167,7 +176,7 @@
    "type": "text",
    "text": "**claims.numbers**\nInstall the number-claim check (claims_numbers.py): a figure in the last reply t",
    "x": 400,
-   "y": 1170,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -176,7 +185,7 @@
    "type": "text",
    "text": "**claims.tests**\nInstall the test-claim check (claims_tests.py): \"tests pass\" is not said without",
    "x": 400,
-   "y": 1260,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -185,7 +194,7 @@
    "type": "text",
    "text": "**claims.trace**\nclaims.trace: From one wrong claim, list every later claim that cites it, with d",
    "x": 400,
-   "y": 1350,
+   "y": 1440,
    "width": 300,
    "height": 70
   },
@@ -194,7 +203,7 @@
    "type": "text",
    "text": "**conflict.markers**\nInstall the conflict-marker check (conflict_markers.py): no merge-conflict marke",
    "x": 400,
-   "y": 1440,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -203,7 +212,7 @@
    "type": "text",
    "text": "**coroner.base**\nInstall the coroner at session start: a new session is told how the last one her",
    "x": 400,
-   "y": 1530,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -212,7 +221,7 @@
    "type": "text",
    "text": "**docs.commands**\nInstall the docs command check (docs_commands.py): a command written in a .md fi",
    "x": 400,
-   "y": 1620,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -221,7 +230,7 @@
    "type": "text",
    "text": "**doctor.base**\nInstall the doctor at session start: a workspace says for itself when one of its",
    "x": 400,
-   "y": 1710,
+   "y": 1800,
    "width": 300,
    "height": 70
   },
@@ -230,7 +239,7 @@
    "type": "text",
    "text": "**dupes.clones**\nInstall the duplicate check (dupes_check.py): a session cannot end with somethin",
    "x": 400,
-   "y": 1800,
+   "y": 1890,
    "width": 300,
    "height": 70
   },
@@ -239,7 +248,7 @@
    "type": "text",
    "text": "**dupes.hooks**\ndupes.hooks: nothing to install into a repo's settings; run the check.",
    "x": 400,
-   "y": 1890,
+   "y": 1980,
    "width": 300,
    "height": 70
   },
@@ -248,7 +257,7 @@
    "type": "text",
    "text": "**dusk.branch**\ndusk.branch: notes the branch and commit a session ended on; says at the next st",
    "x": 400,
-   "y": 1980,
+   "y": 2070,
    "width": 300,
    "height": 70
   },
@@ -257,7 +266,7 @@
    "type": "text",
    "text": "**dusk.dirty**\ndusk.dirty: names the files left uncommitted when a session ends; the next sessi",
    "x": 400,
-   "y": 2070,
+   "y": 2160,
    "width": 300,
    "height": 70
   },
@@ -266,7 +275,7 @@
    "type": "text",
    "text": "**dusk.exitkind**\nInstall the dusk.exitkind hook (dusk_exitkind.py): writes a handoff sized by how",
    "x": 400,
-   "y": 2160,
+   "y": 2250,
    "width": 300,
    "height": 70
   },
@@ -275,7 +284,7 @@
    "type": "text",
    "text": "**dusk.fingerprint**\ndusk.fingerprint: records hashes of settings, hook files and CLAUDE.md at sessio",
    "x": 400,
-   "y": 2250,
+   "y": 2340,
    "width": 300,
    "height": 70
   },
@@ -284,7 +293,7 @@
    "type": "text",
    "text": "**dusk.leaks**\ndusk.leaks: lists the background processes a session left running when it ends.",
    "x": 400,
-   "y": 2340,
+   "y": 2430,
    "width": 300,
    "height": 70
   },
@@ -293,7 +302,7 @@
    "type": "text",
    "text": "**dusk.promises**\ndusk.promises: keeps the promises the last reply made, and shows up to three at ",
    "x": 400,
-   "y": 2430,
+   "y": 2520,
    "width": 300,
    "height": 70
   },
@@ -302,7 +311,7 @@
    "type": "text",
    "text": "**dusk.rotate**\ndusk.rotate: keeps the scratch folders small at session end (card 276).",
    "x": 400,
-   "y": 2520,
+   "y": 2610,
    "width": 300,
    "height": 70
   },
@@ -311,7 +320,7 @@
    "type": "text",
    "text": "**dusk.weight**\ndusk.weight: records how many bytes the start loads each session; speaks only wh",
    "x": 400,
-   "y": 2610,
+   "y": 2700,
    "width": 300,
    "height": 70
   },
@@ -320,7 +329,7 @@
    "type": "text",
    "text": "**gate.base**\nInstall the gate (check_gate.py): the commands in config/checks.txt must pass be",
    "x": 400,
-   "y": 2700,
+   "y": 2790,
    "width": 300,
    "height": 70
   },
@@ -329,7 +338,7 @@
    "type": "text",
    "text": "**gate.still**\ngate.still: the gate, but the same failure with nothing changed is shown to the ",
    "x": 400,
-   "y": 2790,
+   "y": 2880,
    "width": 300,
    "height": 70
   },
@@ -338,7 +347,7 @@
    "type": "text",
    "text": "**guard.canary**\nguard.canary: proves one guard still refuses the bad input it exists for, in a c",
    "x": 400,
-   "y": 2880,
+   "y": 2970,
    "width": 300,
    "height": 70
   },
@@ -347,7 +356,7 @@
    "type": "text",
    "text": "**guard.sentinel**\nguard.sentinel: feeds a fake key to every guard hook and names each guard that l",
    "x": 400,
-   "y": 2970,
+   "y": 3060,
    "width": 300,
    "height": 70
   },
@@ -356,7 +365,7 @@
    "type": "text",
    "text": "**logs.append**\nInstall the append-only check (append_check.py): a listed file never loses a lin",
    "x": 400,
-   "y": 3060,
+   "y": 3150,
    "width": 300,
    "height": 70
   },
@@ -365,7 +374,7 @@
    "type": "text",
    "text": "**nap.blur**\nnap.blur: partial correlation of hour with turn errors, tool count held fixed (c",
    "x": 400,
-   "y": 3150,
+   "y": 3240,
    "width": 300,
    "height": 70
   },
@@ -374,7 +383,7 @@
    "type": "text",
    "text": "**nap.gap**\nnap.gap: measures the idle gap between a finished turn and the next prompt (card",
    "x": 400,
-   "y": 3240,
+   "y": 3330,
    "width": 300,
    "height": 70
   },
@@ -383,7 +392,7 @@
    "type": "text",
    "text": "**nap.gitgc**\nnap.gitgc: runs git's auto maintenance at session end, when memory is free (card",
    "x": 400,
-   "y": 3330,
+   "y": 3420,
    "width": 300,
    "height": 70
   },
@@ -392,7 +401,7 @@
    "type": "text",
    "text": "**nap.hotlist**\nnap.hotlist: lists the files read every session (card 269).",
    "x": 400,
-   "y": 3420,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -401,7 +410,7 @@
    "type": "text",
    "text": "**nap.links**\nnap.links: lists broken links in the notes a turn edited (card 270).",
    "x": 400,
-   "y": 3510,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -410,7 +419,7 @@
    "type": "text",
    "text": "**nap.lock**\nnap.lock: a named pid lock so two background jobs cannot overlap (card 275).",
    "x": 400,
-   "y": 3600,
+   "y": 3690,
    "width": 300,
    "height": 70
   },
@@ -419,7 +428,7 @@
    "type": "text",
    "text": "**nap.outside**\nInstall the nap.outside hook (nap_outside.py): names up to five files that chang",
    "x": 400,
-   "y": 3690,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -428,7 +437,7 @@
    "type": "text",
    "text": "**nap.slice**\nnap.slice: fits queued background jobs to the idle gap (card 268).",
    "x": 400,
-   "y": 3780,
+   "y": 3870,
    "width": 300,
    "height": 70
   },
@@ -437,7 +446,7 @@
    "type": "text",
    "text": "**nap.stale**\nInstall the nap.stale script (nap_stale.py): lists card files with no commit in ",
    "x": 400,
-   "y": 3870,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -446,7 +455,7 @@
    "type": "text",
    "text": "**nap.timings**\nInstall the nap.timings script (nap_timings.py): lists each hook's median ms and",
    "x": 400,
-   "y": 3960,
+   "y": 4050,
    "width": 300,
    "height": 70
   },
@@ -455,7 +464,7 @@
    "type": "text",
    "text": "**pharmacist.base**\nInstall the pharmacist at session start: a Python workspace says for itself wher",
    "x": 400,
-   "y": 4050,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -464,7 +473,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 4140,
+   "y": 4230,
    "width": 300,
    "height": 70
   },
@@ -473,7 +482,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 4230,
+   "y": 4320,
    "width": 300,
    "height": 70
   },
@@ -482,7 +491,7 @@
    "type": "text",
    "text": "**rerun.pair**\nrerun.pair: at Stop, reruns each test that failed last time once and labels it R",
    "x": 400,
-   "y": 4320,
+   "y": 4410,
    "width": 300,
    "height": 70
   },
@@ -491,7 +500,7 @@
    "type": "text",
    "text": "**review.diff**\nInstall the diff review check (review_diff.py): 20 or more lines written since t",
    "x": 400,
-   "y": 4410,
+   "y": 4500,
    "width": 300,
    "height": 70
   },
@@ -500,7 +509,7 @@
    "type": "text",
    "text": "**somnologist.base**\nInstall the somnologist at session start: a workspace says for itself what fell ",
    "x": 400,
-   "y": 4500,
+   "y": 4590,
    "width": 300,
    "height": 70
   },
@@ -509,7 +518,7 @@
    "type": "text",
    "text": "**sweep.hookfiles**\nInstall the hook-file sweep (sweep_hookfiles.py): files hooks write under .claud",
    "x": 400,
-   "y": 4590,
+   "y": 4680,
    "width": 300,
    "height": 70
   },
@@ -518,7 +527,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 4680,
+   "y": 4770,
    "width": 300,
    "height": 70
   },
@@ -527,7 +536,7 @@
    "type": "text",
    "text": "**sweep.pycache**\nInstall the pycache sweep (sweep_pycache.py): after a command runs Python, the _",
    "x": 400,
-   "y": 4770,
+   "y": 4860,
    "width": 300,
    "height": 70
   },
@@ -538,7 +547,7 @@
    "x": 780,
    "y": -60,
    "width": 340,
-   "height": 1860
+   "height": 1950
   },
   {
    "id": "guards/bigwrite/bigwrite.cap",
@@ -604,11 +613,20 @@
    "height": 70
   },
   {
+   "id": "guards/guard/guard.injection",
+   "type": "text",
+   "text": "**guard.injection**\nguard.injection: notes in one line when a tool result holds text that reads as i",
+   "x": 800,
+   "y": 630,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "guards/guard/guard.rmroot",
    "type": "text",
    "text": "**guard.rmroot**\nguard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or ",
    "x": 800,
-   "y": 630,
+   "y": 720,
    "width": 300,
    "height": 70
   },
@@ -617,7 +635,7 @@
    "type": "text",
    "text": "**guard.running**\nguard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that wou",
    "x": 800,
-   "y": 720,
+   "y": 810,
    "width": 300,
    "height": 70
   },
@@ -626,7 +644,7 @@
    "type": "text",
    "text": "**herdr.verbs**\nInstall the herdr guard (herdr_guard.py): through hc a session may run guarded C",
    "x": 800,
-   "y": 810,
+   "y": 900,
    "width": 300,
    "height": 70
   },
@@ -635,7 +653,7 @@
    "type": "text",
    "text": "**layout.project**\nInstall the layout guard with the project layout (the folders starts/project/pro",
    "x": 800,
-   "y": 900,
+   "y": 990,
    "width": 300,
    "height": 70
   },
@@ -644,7 +662,7 @@
    "type": "text",
    "text": "**loop.cycle**\nRefuse, once, an edit that would put a file back a third time into content it al",
    "x": 800,
-   "y": 990,
+   "y": 1080,
    "width": 300,
    "height": 70
   },
@@ -653,7 +671,7 @@
    "type": "text",
    "text": "**loop.repeat**\nRefuse the third identical tool call in a row after two that got the same answer",
    "x": 800,
-   "y": 1080,
+   "y": 1170,
    "width": 300,
    "height": 70
   },
@@ -662,7 +680,7 @@
    "type": "text",
    "text": "**mainpush.githook**\nmainpush.githook: refuse a push to main or master as a plain git pre-push hook, ",
    "x": 800,
-   "y": 1170,
+   "y": 1260,
    "width": 300,
    "height": 70
   },
@@ -671,7 +689,7 @@
    "type": "text",
    "text": "**mainpush.refuse**\nInstall the main-push guard (mainpush_refuse.py): `git push` to main or master i",
    "x": 800,
-   "y": 1260,
+   "y": 1350,
    "width": 300,
    "height": 70
   },
@@ -680,7 +698,7 @@
    "type": "text",
    "text": "**paidfuse.fuse**\nInstall paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Cla",
    "x": 800,
-   "y": 1350,
+   "y": 1440,
    "width": 300,
    "height": 70
   },
@@ -689,7 +707,7 @@
    "type": "text",
    "text": "**rebuild.notice**\nMake sure the owner knows: they are shown every refusal before their next messag",
    "x": 800,
-   "y": 1440,
+   "y": 1530,
    "width": 300,
    "height": 70
   },
@@ -698,7 +716,7 @@
    "type": "text",
    "text": "**rules.base**\nInstall rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected fi",
    "x": 800,
-   "y": 1530,
+   "y": 1620,
    "width": 300,
    "height": 70
   },
@@ -707,7 +725,7 @@
    "type": "text",
    "text": "**secrets.githook**\nsecrets.githook: refuse a commit whose staged lines hold a private key or a clou",
    "x": 800,
-   "y": 1620,
+   "y": 1710,
    "width": 300,
    "height": 70
   },
@@ -716,7 +734,7 @@
    "type": "text",
    "text": "**secrets.write**\nInstall the secret-write guard (secrets_write.py): a file edit that would put a ",
    "x": 800,
-   "y": 1710,
+   "y": 1800,
    "width": 300,
    "height": 70
   },

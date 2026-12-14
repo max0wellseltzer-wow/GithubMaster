@@ -19,6 +19,8 @@
 #   3. a repository with .claude/preset.txt gets that preset again with --local, and GHM_PRESET (when given) is put
 #      on every repository the same way: only into files git never sees (.claude/settings.local.json and the
 #      clone's own exclude file), so nothing shows as changed and nothing can be committed by mistake
+#   4. a GithubMaster clone gets its warm hook client built (loadout/hookd: hookc from hookc.c, when cc is there;
+#      without it the hooks use hookc.py)
 # A failing step is said and skipped: a setup script that fails stops the whole session from starting.
 
 set -u
@@ -34,6 +36,7 @@ command -v ghm >/dev/null 2>&1 || exit 0
 for repo in */; do
   repo="${repo%/}"
   [ -d "${repo}/.git" ] || continue
+  [ -f "${repo}/loadout/hookd/hookd.py" ] && { python -B "${repo}/loadout/hookd/hookd.py" build || true; }
   preset=""
   [ -f "${repo}/.claude/preset.txt" ] && preset="$(head -n 1 "${repo}/.claude/preset.txt" | cut -d' ' -f1)"
   [ -n "${GHM_PRESET:-}" ] && preset="${GHM_PRESET}"

@@ -47,6 +47,8 @@ KITS = Path(__file__).resolve().parent     # where an installer finds this file 
 
 
 def event() -> dict:
+    if sys.stdin is None or sys.stdin.isatty():   # typed in a terminal, not run as a hook: no event, never wait for one
+        return {}
     try:
         got = json.loads(sys.stdin.read() or "{}")
     except (ValueError, OSError):
