@@ -213,3 +213,19 @@ CASES = {
     "watch_todos (none)": ("kits/watch/watch/watch.todos/watch_todos.py", [], plain, lambda t: [
         start(), lambda: one_commit(t), start()], {}),
 }
+
+
+def selftest() -> int:
+    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases)."""
+    import parity
+    return parity.check_cases(CASES, "CASES_GUIDE")
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if sys.argv[1:] == ["--selftest"]:
+        if not sys.flags.utf8_mode:      # the cases hold non-ASCII text (commit messages, prompts); a C locale cannot pass it on
+            import subprocess
+            sys.exit(subprocess.run([sys.executable, "-B", "-X", "utf8", __file__, "--selftest"]).returncode)
+        sys.exit(selftest())

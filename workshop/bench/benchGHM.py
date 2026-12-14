@@ -425,6 +425,14 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+def carried(repo: Path, lost: set) -> set:
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    folded = repo / ".claude" / "briefs.json"
+    kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
+        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+
+
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -439,7 +447,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if before_entries - entries(repo):
+            if carried(repo, before_entries - entries(repo)):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -787,6 +795,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --refs", refs_selftest()))
     out.append(("bench --armer", armer_selftest()))
     out.append(("bench --paired", paired_selftest()))
+    out.append(("bench sprt", sprt_selftest()))
+    out.append(("rent: a crashed API call is no run", rent_crash_selftest()))
     out.append(("bench --startgate", startgate_selftest()))
     out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
                 child_selftest()))
@@ -796,6 +806,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
     out.append(("bench --exam: a copy has no remote", remotes_selftest()))
     out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
+    out.append(("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest()))
+    out.append(("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest()))
     here = Path(__file__).resolve().parent
     out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
                                                      capture_output=True, **ALONE).returncode == 0))
@@ -820,6 +832,12 @@ def selftests_in() -> list[tuple[str, bool]]:
                                                    capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                          "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
+                                                        capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                      "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
+                                                     capture_output=True, **ALONE).returncode == 0))
+    out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                                         "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
                                                         capture_output=True, **ALONE).returncode == 0))
     out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
                                                       "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
@@ -1705,6 +1723,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     apply_arm(arm, copy)
+                    own = copy / "loadout/presets/use" / f"{re.split('[~@]', arm)[0]}.json"
+                    if own.parent.is_dir() and not own.is_file():
+                        # A copy of GithubMaster at the sheet's base cannot know a preset made since: its pieces stay,
+                        # the record naming it goes, else the copy's own cloudGHM selftest fails on it (frugal, made
+                        # after the long-cloud base, lost the build check in all 10 of its runs: 2026-12-12)
+                        (copy / ".claude/preset.txt").unlink(missing_ok=True)
                 if (copy / ".git").is_dir():
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
@@ -2293,7 +2317,16 @@ def start_bytes(repo: Path) -> dict:
     (those load at every start), and its CLAUDE.md. NOT in it, because only a real start shows them: the tool
     definitions (the largest part: `--startload` read 32,998 start tokens against 16,027 with the tool cut, ticket
     16), the system prompt, plugins and connectors."""
+    # A hook may print less on its first run in a fresh repo (fractal: "first build started" while its index builds in
+    # the background; ticket 24: deep-read 3,803 once, 4,212 four times). So run until two runs in a row print the
+    # same size: that is what a session in a settled workspace is told.
     hooks = run_hooks(repo, "SessionStart")[1]
+    for _ in range(10):
+        time.sleep(0.5)
+        again = run_hooks(repo, "SessionStart")[1]
+        settled, hooks = again == hooks, again
+        if settled:
+            break
     skills = sum(len(line.encode()) for head in model_skills(repo).values() for line in head.splitlines()
                  if line.startswith(("name:", "description:")))
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
@@ -2387,14 +2420,18 @@ def startgate_selftest() -> bool:
             {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]},
             "skillOverrides": {"off": "user-invocable-only"}}), encoding="utf-8")
         parts, listed = start_bytes(repo), sorted(model_skills(repo))
+        (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
+            "import pathlib\nm = pathlib.Path(__file__).with_name('seen')\nprint('x' * (99 if m.exists() else 5))\nm.touch()\n", encoding="utf-8")
+        first = start_bytes(repo)["hooks"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
 
 ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
+MIN_CASES = 6    # fewer cases than this: no verdict at all, TOO FEW (5 of 5 won gives p=0.0625; a TIE "by construction" says nothing)
 
 
 def sign_test(wins: int, losses: int) -> float:
@@ -2402,6 +2439,261 @@ def sign_test(wins: int, losses: int) -> float:
     two arms was a coin toss. Questions on which the arms did the same say nothing and are left out."""
     n, k = wins + losses, min(wins, losses)
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+
+
+def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) -> str:
+    """WIN, LOSS, TIE or TOO FEW for paired cases (a skill eval: with the skill against without). Under MIN_CASES
+    cases no sign test can be under ALPHA, so a TIE there is a property of the count, not of the skill: it is
+    TOO FEW, never TIE or WIN (card 2026-11-28_ExCM5BsC: every 2-case verdict was a TIE by construction)."""
+    if wins + losses + ties < MIN_CASES:
+        return f"TOO FEW ({wins + losses + ties} cases; {MIN_CASES} needed for a verdict)"
+    p = sign_test(wins, losses)
+    if wins + losses and p < alpha:
+        return "WIN" if wins > losses else "LOSS"
+    return f"TIE (p={p:.3f})"
+
+
+def case_verdict_selftest() -> bool:
+    return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
+            and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
+
+
+def skill_flags(has_skills: bool) -> list[str]:
+    """`--disable-slash-commands` hides the Skill tool and every skill and command. Pass it only for a session that
+    must have none: the bare exam arm, a one-call hook probe. A skill eval's with-skill arm never gets it (card
+    2026-11-28_ExCM5BsC: waves forge, meta and nodupes ran with it, so the skill was never loadable), and its
+    without arm does not need it either: the skill is simply not installed, so both arms see the same built-ins."""
+    return [] if has_skills else ["--disable-slash-commands"]
+
+
+def eval_cases(targets: list[str]) -> list[tuple[Path, Path]]:
+    """(variant folder, case folder) for every case under the named themes, ideas or variant folders of
+    loadout/skills. A case.yaml's `runnable: no` is not obeyed: every one says git was denied in the session that
+    wrote it, and each run here is a committed git repo."""
+    root, out = G / "skills", []
+    for target in targets:
+        base = Path(target) if Path(target).is_absolute() else (root / target if (root / target).exists() else Path(target).resolve())
+        for case_file in sorted(base.rglob("evals/*/case.yaml")):
+            if "evals" in case_file.relative_to(root).parts[:-3]:    # a fixture skill inside another skill's eval files
+                continue
+            out.append((case_file.parents[2], case_file.parent))
+    return out
+
+
+def front(text: str) -> tuple[dict, str]:
+    """A prompt.md's front matter (only `key: value` and `key: [a, b]` lines) and its body."""
+    head, body = {}, text
+    if text.startswith("---"):
+        _, raw, body = text.split("---", 2)
+        for line in raw.splitlines():
+            key, _, value = line.partition(":")
+            value = value.strip()
+            if key.strip():
+                head[key.strip()] = [v.strip() for v in value.strip("[]").split(",") if v.strip()] if value.startswith("[") else value
+    return head, body.strip()
+
+
+def stream_facts(stdout: str) -> dict:
+    """From a stream-json run: the reply, cost, turns, every tool call (name and a short input) and whether the
+    Skill tool was offered and called."""
+    facts = {"reply": "", "cost": 0.0, "calls": [], "skill_offered": False, "skill_called": False, "error": ""}
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            facts["skill_offered"] = "Skill" in (event.get("tools") or [])
+        elif event.get("type") == "assistant":
+            for part in (event.get("message") or {}).get("content") or []:
+                if isinstance(part, dict) and part.get("type") == "tool_use":
+                    facts["calls"].append(f"{part.get('name')}: {json.dumps(part.get('input'), default=str)[:300]}")
+                    facts["skill_called"] |= part.get("name") == "Skill"
+        elif event.get("type") == "result":
+            facts.update(reply=str(event.get("result") or ""), cost=float(event.get("total_cost_usd") or 0),
+                         error="" if event.get("subtype") == "success" else str(event.get("subtype")))
+    return facts
+
+
+def grade_run(case: Path, facts: dict, changed: str, model: str) -> tuple[list[bool], float]:
+    """Each grader of the case, judged by one tool-less session that sees only the reply, the tool calls and what
+    changed in the work tree. (passed per grader, judge cost)."""
+    graders = [front(g.read_text(encoding="utf-8"))[1] for g in sorted((case / "graders").glob("*.md"))]
+    if not graders:
+        return [], 0.0
+    ask_ = ("Grade one test run. Judge only from the evidence below, never from what the run meant to do.\n\n"
+            f"TASK GIVEN:\n{front((case / 'prompt.md').read_text(encoding='utf-8'))[1]}\n\n"
+            f"TOOL CALLS (in order):\n" + ("\n".join(facts["calls"])[:12000] or "(none)") +
+            f"\n\nWORK TREE CHANGES (git status after the run):\n{changed or '(none)'}\n\n"
+            f"FINAL REPLY:\n{facts['reply'][:8000] or '(empty)'}\n\nASSERTIONS:\n" +
+            "\n".join(f"{n + 1}. {g}" for n, g in enumerate(graders)) +
+            f"\n\nAnswer with one JSON list of {len(graders)} booleans, true when the assertion holds, and nothing else.")
+    for _ in range(2):
+        done = subprocess.run([shutil.which("claude") or "claude", "-p", ask_, "--model", model, "--max-turns", "1",
+                               "--output-format", "json", "--no-session-persistence", "--setting-sources", "project",
+                               "--strict-mcp-config", *skill_flags(False), "--tools", ""], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=600,
+                              cwd=tempfile.gettempdir(), **CHILD, env=SHORT_CACHE)
+        try:
+            out = json.loads(done.stdout)
+            found = re.search(r"\[[^\[\]]*\]", str(out.get("result") or ""))
+            got = json.loads(found.group(0)) if found else None
+            if isinstance(got, list) and len(got) == len(graders):
+                return [bool(v) for v in got], float(out.get("total_cost_usd") or 0)
+        except ValueError:
+            pass
+    return [], 0.0
+
+
+def eval_run(variant: Path, case: Path, arm: str, model: str) -> dict:
+    """One run of one case: a fresh repo, the case's files placed, committed; for arm `with` the skill installed
+    by skillsGHM. The session keeps its skills in both arms (skill_flags(True)); then graded."""
+    sys.path.insert(0, str(G))
+    import skillsGHM
+    name = skillsGHM.skill_name(variant)
+    head, body = front((case / "prompt.md").read_text(encoding="utf-8"))
+    work = Path(tempfile.mkdtemp(prefix=f"skilleval-{arm}-"))
+    quiet = {"capture_output": True, "text": True, "cwd": work,
+             "env": {k: v for k, v in os.environ.items() if k not in GIT_REPO_VARS}}
+    if (case / "place-files.sh").is_file():
+        subprocess.run(["sh", str(case / "place-files.sh")], **quiet)
+    elif (case / "files").is_dir():                  # no script: skill-creator's way, files/ copied as it is
+        shutil.copytree(case / "files", work, dirs_exist_ok=True)
+        for kept in work.rglob("*.py.txt"):
+            kept.rename(kept.with_suffix(""))
+    subprocess.run(["git", "init", "-q"], **quiet)
+    if arm == "with":
+        subprocess.run([sys.executable, "-B", str(G / "skillsGHM.py"), "install", str(work), name], **quiet)
+    subprocess.run(["git", "add", "-A"], **quiet)
+    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "commit", "-qm", "case"], **quiet)
+    tools = head.get("allowed_tools") or ["Read", "Glob", "Grep", "Skill", "Write", "Edit", "Bash"]
+    try:
+        done = subprocess.run([shutil.which("claude") or "claude", "-p", body, "--model", model, "--setting-sources", "project",
+                               "--allowedTools", *tools, "--output-format", "stream-json", "--verbose", "--max-turns",
+                               str(head.get("max_turns") or 20), "--no-session-persistence", "--strict-mcp-config",
+                               *skill_flags(True)], cwd=work, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", stdin=subprocess.DEVNULL, timeout=int(head.get("timeout_seconds") or 600),
+                              env=SHORT_CACHE, **CHILD)
+        facts = stream_facts(done.stdout)
+    except subprocess.TimeoutExpired:
+        facts = {**stream_facts(""), "error": "timeout"}
+    changed = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], **quiet).stdout.strip()
+    passed, judge_cost = grade_run(case, facts, changed, "haiku")
+    shutil.rmtree(work, ignore_errors=True)
+    return {"skill": name, "case": case.name, "arm": arm, "model": model, "rate": (sum(passed) / len(passed)) if passed else None,
+            "passed": passed, "cost": round(facts["cost"], 5), "judge_cost": round(judge_cost, 5), "error": facts["error"],
+            "skill_offered": facts["skill_offered"], "skill_called": facts["skill_called"]}
+
+
+def eval_verdicts(rows: list[dict]) -> list[str]:
+    """Per skill and pooled over all: cases won, lost, tied by pass rate (with against without), and
+    case_verdict over them. A case either arm could not grade is left out and counted."""
+    by: dict = {}
+    for row in rows:
+        by.setdefault(row["skill"], {}).setdefault(row["case"], {})[row["arm"]] = row["rate"]
+    lines, total = [], [0, 0, 0]
+    for skill in sorted(by):
+        w = l = t = gone = 0
+        for arms in by[skill].values():
+            a, b = arms.get("with"), arms.get("without")
+            if a is None or b is None:
+                gone += 1
+                continue
+            w, l, t = w + (a > b), l + (a < b), t + (a == b)
+        total = [total[0] + w, total[1] + l, total[2] + t]
+        lines.append(f"{skill}: {case_verdict(w, l, t)}: {w} won / {l} lost / {t} tied" + (f", {gone} ungraded" if gone else ""))
+    w, l, t = total
+    return [f"ALL: {case_verdict(w, l, t)}: {w} won / {l} lost / {t} tied, sign test p={sign_test(w, l):.3f}"] + lines
+
+
+def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[dict], list[str]]:
+    """Run every case under `targets` with and without its skill (one run an arm), grade, and judge."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(variant, case, arm) for variant, case in eval_cases(targets) for arm in ("with", "without")]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(lambda job: eval_run(*job, model), jobs))
+    return rows, eval_verdicts(rows)
+
+
+def skill_evals_selftest() -> bool:
+    head, body = front("---\nmax_turns: 5\nallowed_tools: [Read, Skill]\n---\n\nDo it.\n")
+    facts = stream_facts("\n".join(json.dumps(e) for e in (
+        {"type": "system", "subtype": "init", "tools": ["Read", "Skill"]},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "x"}}]}},
+        {"type": "result", "subtype": "success", "result": "done", "total_cost_usd": 0.01})))
+    rows = [{"skill": "s", "case": f"c{n}", "arm": arm, "rate": 1.0 if arm == "with" else 0.5} for n in range(6) for arm in ("with", "without")]
+    few = [r for r in rows if r["case"] in ("c0", "c1")]
+    cases = eval_cases([str(G / "skills" / "nodupes" / "twin-check" / "twin-check.new")])
+    nested = [v.name for v, _ in eval_cases(["forge/grade-the-grader"])]
+    return (head == {"max_turns": "5", "allowed_tools": ["Read", "Skill"]} and body == "Do it."
+            and facts["skill_offered"] and facts["skill_called"] and facts["reply"] == "done" and facts["cost"] == 0.01
+            and skill_flags(True) == [] and skill_flags(False) == ["--disable-slash-commands"]
+            and eval_verdicts(rows)[0].startswith("ALL: WIN") and eval_verdicts(few)[0].startswith("ALL: TOO FEW")
+            and [c.name for _, c in cases] == ["new-not-installed", "new-pair-reported"]
+            and nested and all(name.startswith("grade-the-grader.") for name in nested))
+
+
+SPRT_P0, SPRT_P1, SPRT_ALPHA, SPRT_BETA = 0.5, 0.8, 0.05, 0.05   # H0: the arm is cheaper in half the rounds; H1: in 80%
+
+
+def sprt(pairs: list[tuple[dict, dict]], p0: float = SPRT_P0, p1: float = SPRT_P1,
+         alpha: float = SPRT_ALPHA, beta: float = SPRT_BETA, margin: float = 0.0,
+         draws: bool = False) -> tuple[str, float, int]:
+    """Wald's sequential probability ratio test over (arm row, bare row) rounds of one question: (word, log ratio, rounds used).
+
+    A second verdict beside rent()'s receipt, for when runs are bought one round at a time and the buying should stop as
+    soon as the answer is clear. It changes no receipt: rent() and receiptsGHM do not call it. Each round counts for the
+    arm when the arm's row is RIGHT and costs less (all_cost) than the bare row, against it when it costs the same or
+    more; a WRONG arm row ends it at once as "not better". Words: "better" (the log ratio passed the upper line),
+    "not better" (the lower one), "undecided" (neither yet: run another round). Origin: Forge (max0wellseltzer-wow/forge),
+    forge/bench.py sprt, Wald 1945.
+
+    Two knobs for a simplification test (Stockfish's Fishtest asks of a removal "no worse than a small loss?", which
+    needs fewer games than proving a gain): `margin` lets the arm cost up to that share more than the base and still
+    count for it; `draws` skips a round both sides got WRONG (it says nothing about which is better) and ends the test
+    only when the arm is WRONG and the base RIGHT. Both off by default: the test above is unchanged."""
+    upper, lower = math.log((1 - beta) / alpha), math.log(beta / (1 - alpha))
+    win, lose = math.log(p1 / p0), math.log((1 - p1) / (1 - p0))
+    llr = 0.0
+    for n, (arm, bare) in enumerate(pairs, 1):
+        if arm.get("verdict") != "RIGHT":
+            if draws and bare.get("verdict") != "RIGHT":
+                continue
+            return "not better", llr, n
+        llr += win if all_cost(arm) < all_cost(bare) * (1 + margin) else lose
+        if llr >= upper:
+            return "better", llr, n
+        if llr <= lower:
+            return "not better", llr, n
+    return "undecided", llr, len(pairs)
+
+
+def sprt_pairs(rows: list[dict], arm: str, base: str = "bare") -> list[tuple[dict, dict]]:
+    """Each row of `arm` with the `base` row of the same sheet, question, model and run number, in file order."""
+    key = lambda r: (r.get("sheet"), r.get("q"), r.get("model"), r.get("run"))  # noqa: E731
+    bare = {key(r): r for r in rows if r.get("arm") == base}
+    return [(r, bare[key(r)]) for r in rows if r.get("arm") == arm and key(r) in bare]
+
+
+def sprt_selftest() -> bool:
+    """sprt on made-up rounds, worked by hand: a cheaper round adds ln(0.8/0.5) = 0.47, a dearer one ln(0.2/0.5) = -0.92;
+    the lines are ln(19) = 2.94 and -2.94. So six cheaper rounds (2.82) are undecided and the seventh decides "better";
+    the fourth dearer round (-3.67; three are -2.75) decides "not better"."""
+    row = lambda arm, cost, ok=True, run=1: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "run": run,  # noqa: E731
+                                              "cost_list_usd": cost, "verdict": "RIGHT" if ok else "WRONG"}
+    cheap = [(row("a", 1), row("bare", 2))] * 7
+    dear = [(row("a", 2), row("bare", 1))] * 4
+    rows = [row("bare", 2, run=1), row("a", 1, run=1), row("a", 1, run=2), row("bare", 3, run=2)]
+    return (sprt(cheap[:6])[0] == "undecided" and sprt(cheap) == ("better", 7 * math.log(1.6), 7)
+            and sprt(dear)[0] == "not better" and sprt(dear)[2] == 4 and sprt(dear[:3])[0] == "undecided"
+            and sprt([(row("a", 1, ok=False), row("bare", 2))] + cheap) == ("not better", 0.0, 1)
+            and sprt([]) == ("undecided", 0.0, 0)
+            and len(sprt_pairs(rows, "a")) == 2 and sprt_pairs(rows, "a")[0][1]["cost_list_usd"] == 2
+            # simplification (Fishtest): within the margin counts for the arm; both WRONG is a draw, skipped
+            and sprt([(row("a", 1.05), row("bare", 1))] * 7, margin=0.10)[0] == "better"
+            and sprt([(row("a", 1.05), row("bare", 1))] * 7)[0] == "not better"
+            and sprt([(row("a", 1, ok=False), row("bare", 1, ok=False))] + cheap, draws=True) == ("better", 7 * math.log(1.6), 8))
 
 
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
@@ -2508,6 +2800,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
         rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+    rows = [r for r in rows if r.get("stop") != "api_error"]      # a crashed API call is no run (rent_crash_selftest)
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
     for row in rows:
@@ -2668,13 +2961,20 @@ def power_selftest() -> bool:
 
 def stray_selftest() -> bool:
     """Every piece's install.py, run with `--help` and with a path that is no folder, each from an empty folder: none
-    may leave anything behind. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
+    may leave anything behind. One that takes its repo through repo_arg is also run with no argument, and each of the
+    three must exit 1 with REFUSED and its usage lines. 2026-12-04: tools.lean's `install.py --help` made ./--help/.claude/settings.json, and 58
     other pieces copied their files into the folder a mistyped path named."""
     from concurrent.futures import ThreadPoolExecutor
 
+    import ast
+
+    def takes(script: Path) -> bool:          # its repo comes through repo_arg: refused with exit 1 and its usage too
+        return any(isinstance(node, ast.Attribute) and node.attr == "repo_arg"
+                   for node in ast.walk(ast.parse(script.read_text(encoding="utf-8"))))
+
     scripts = [G / piece / "install.py" for piece in APPLY.installable()]
     with ThreadPoolExecutor(8) as pool:
-        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=False), scripts))
+        found = list(pool.map(lambda script: APPLY.settings_merge.unmade_repo(script, usage=takes(script)), scripts))
     for script, bad in zip(scripts, found):
         for line in bad:
             print(f"{script.parent.relative_to(G).as_posix()}: {line}", file=sys.stderr, flush=True)
@@ -3092,6 +3392,16 @@ def ttl_selftest() -> bool:
     got = ttl([folder / "a.jsonl"])
     return (got["calls"] == 2 and got["late"] == 1 and abs(got["cost_1h"] - (20 + 10 + 20 + 11)) < 1e-9
             and abs(got["cost_5m"] - (12.5 + 10 + 150)) < 1e-9)
+
+
+def rent_crash_selftest() -> bool:
+    """A session that stopped on an API error is no run of either side (2026-12-13: 101 such sessions, graded WRONG at
+    about $0, sat in usage.txt; nextGHM.graded and paired() already left them out, rent_sides did not)."""
+    row = lambda arm, stop: {"sheet": "s", "q": "x", "model": "m", "arm": arm, "verdict": "WRONG",  # noqa: E731
+                             "cost_list_usd": 0, "stop": stop}
+    sides = rent_sides([row("p", "completed"), row("p~k", "api_error"), row("p~k", "completed")])
+    pairs = [pair for _, ps in sides for pair in ps]
+    return len(pairs) == 1 and len(pairs[0][2]) == 1
 
 
 def rent_selftest() -> bool:
@@ -3720,6 +4030,10 @@ def build_parser() -> argparse.ArgumentParser:
                     "part (skills, MCP, user settings, hooks, tools, per-machine sections); rows to usage.txt. Costs tokens")
     ap.add_argument("--meter", metavar="REPO", help="the hook meter: every hook REPO has, timed on its own in a "
                     "throwaway worktree of it; prints a table, writes nothing")
+    ap.add_argument("--skill-evals", nargs="+", metavar="THEME|FOLDER", help="every runnable eval case of these "
+                    "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
+                    "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
+    ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
     return ap
 
 
@@ -3866,6 +4180,15 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = build_parser()
     a = ap.parse_args()
+    if a.skill_evals:
+        rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
+        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        cost = sum(row["cost"] + row["judge_cost"] for row in rows)
+        print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
+              f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "
+              f"of {sum(r['arm'] == 'with' for r in rows)} with-runs; rows: {kept}")
+        return 0
     if a.meter:
         lines = meter(Path(a.meter))
         print("\n".join(lines))
@@ -3960,4 +4283,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     # an exam runs real claude sessions, which keep their own state under TMPDIR: it is left as it is
-    sys.exit(main() if "--exam" in sys.argv else in_scratch(main))
+    sys.exit(main() if "--exam" in sys.argv or "--skill-evals" in sys.argv else in_scratch(main))

@@ -432,6 +432,49 @@ def same_place(value, top: Path):
     return json.loads(text)
 
 
+def check_cases(cases: dict, label: str) -> int:
+    """A cases_<plugin>.py's selftest, with no native build: each case names a hook that is there under the stem
+    `ghm <stem>` answers to, its setup makes a repo, its steps are events (JSON) and functions with at least one
+    event, and the Python hook answers every event, in its fresh repo, with no traceback and an exit of 0 or 2."""
+    bad = []
+    for name, (script, args, setup, make, env) in cases.items():
+        hook = LOADOUT / script
+        if not hook.is_file():
+            bad.append(f"{name}: {script} is not there")
+            continue
+        if name.split()[0] != hook.stem:
+            bad.append(f"{name}: the case's stem is not its hook's name ({hook.stem}): `ghm {name.split()[0]}` would answer for another")
+        try:
+            top = repo(setup)
+            steps = make(top)
+        except Exception as error:      # noqa: BLE001 - a broken setup is the finding
+            bad.append(f"{name}: setup or steps failed: {type(error).__name__}: {error}")
+            continue
+        events = [step for step in steps if not callable(step)]
+        if not events or any(not isinstance(step, dict) for step in events):
+            bad.append(f"{name}: the steps hold no event, or one that is neither an event nor a function")
+            continue
+        for step in steps:
+            if callable(step):
+                step()
+                continue
+            ev = {"cwd": str(top), "session_id": "s1", **step}
+            temp(top).mkdir(exist_ok=True)
+            run = subprocess.run([sys.executable, "-S", "-B", str(hook), *args], input=json.dumps(ev), capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", cwd=top,
+                                 env={**GIT_ENV, "PYTHONUTF8": "1", "TMPDIR": str(temp(top)), "TEMP": str(temp(top)),
+                                      "TMP": str(temp(top)), **env})
+            if run.returncode not in (0, 2) or "Traceback (most recent call last)" in run.stderr:
+                bad.append(f"{name}: exit {run.returncode} on {json.dumps(step)[:100]}: {run.stderr.strip()[-200:]}")
+                break
+        shutil.rmtree(top, ignore_errors=True)
+        shutil.rmtree(temp(top), ignore_errors=True)
+    for line in bad:
+        print("FAIL", line)
+    print(f"{label} OK ({len(cases)} cases)" if not bad else f"{label} FAILED ({len(bad)})")
+    return 1 if bad else 0
+
+
 def all_cases() -> dict:
     """ghm-guard's CASES above, then each cases_<plugin>.py beside this file (they import their helpers from here)."""
     import importlib

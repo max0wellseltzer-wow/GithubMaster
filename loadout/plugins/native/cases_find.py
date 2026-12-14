@@ -279,3 +279,19 @@ CASES = {
     "again": ("kits/find/recall/recall.again/again.py", [], lambda t: None, again_events, {}),
     "error_atlas": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, atlas_events, NO_PROJECT),
 }
+
+
+def selftest() -> int:
+    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases)."""
+    import parity
+    return parity.check_cases(CASES, "CASES_FIND")
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if sys.argv[1:] == ["--selftest"]:
+        if not sys.flags.utf8_mode:      # the cases hold non-ASCII text (commit messages, prompts); a C locale cannot pass it on
+            import subprocess
+            sys.exit(subprocess.run([sys.executable, "-B", "-X", "utf8", __file__, "--selftest"]).returncode)
+        sys.exit(selftest())

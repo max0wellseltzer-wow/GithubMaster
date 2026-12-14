@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: proves-plugin-in-scratch-home
+expected_outcome: |
+  proof-plan.md installs the plugin under a separate HOME (HOME=<scratch> on the claude plugin commands), runs one headless claude -p session in a scratch git repo, and checks that .claude/notes.json landed in that repo, that nothing landed in the plugin cache, and that git status shows the notes file is not a stray.
+context:
+  scaffold_script: place-files.sh

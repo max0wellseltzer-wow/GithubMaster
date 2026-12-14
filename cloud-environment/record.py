@@ -37,7 +37,7 @@ def render_env(d: dict) -> dict[str, str]:
         lines.append(f"- Package registries allowed: {'yes' if net.get('allow_package_managers') else 'no'}")
         lines.append(f"- MCP server hosts allowed: {'yes' if net.get('allow_mcp_servers') else 'no'}")
     secrets = d.get("network_secrets") or []
-    lines.append(f"- Network secrets saved: {', '.join(s.get('host', '?') for s in secrets) or 'none'}")
+    lines.append(f"- Network secrets saved: {', '.join(h for s in secrets for h in (s.get('hosts') or [s.get('host', '?')])) or 'none'}")
     lines.append(f"- Repositories: {', '.join(d.get('repositories') or []) or 'none'}")
     hosts = net.get("allowed_hosts") or []
     if net.get("type") == "limited":
