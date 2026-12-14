@@ -612,8 +612,8 @@ def close_sheet(repo: Path, opened: Path, out: Path, workers: int = 3) -> dict:
         if verdict != "kept":
             dropped[qid] = verdict
             continue
-        body += ["[[q]]", f"id = {json.dumps(qid)}", f"ask = {json.dumps(cand['ask'])}", "build = true",
-                 f"key = {json.dumps(cand['key'])}", f"pick = {json.dumps(cand['pick'])}", ""]
+        body += ["[[q]]", f"id = {json.dumps(qid)}", f"ask = {toml_text(cand['ask'])}", "build = true",
+                 f"key = {toml_text(cand['key'])}", f"pick = {toml_text(cand['pick'])}", ""]
     lines = head + [f"# Closed book (ticket 50): {opened.name} with Bash and PowerShell denied; each question is build "
                     f"work and the answer goes in {ANSWER}.", CLOSED_TOML, ""] + body
     result = "\n".join(lines)
@@ -694,6 +694,48 @@ def generate(repo: Path, out: Path, seed: int, count: int, per_kind: int, hide: 
     return stats
 
 
+FOLD = 1000      # longest line toml_text writes before it folds one
+
+
+def toml_text(value: str) -> str:
+    """A TOML string for `value`. With no line break in it, one JSON-style string. With line breaks (a key's Python
+    program), a multi-line string that keeps each line of the program on a line of its own: written as one escaped
+    string, a key was a line of up to 11,000 characters, and Read cuts a line at 2000 (optometrist `wide`)."""
+    if "\n" not in value:
+        return json.dumps(value)
+    body = value.replace("\\", "\\\\").replace('"', '\\"')
+    body = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", lambda m: f"\\u{ord(m.group()):04x}", body)
+    lines = []
+    for line in body.split("\n"):       # a program line itself over FOLD: a backslash at the end of a TOML line
+        out, width = [], 0              # joins it to the next with nothing between, so break before a non-blank
+        for token in re.findall(r"\\u[0-9a-f]{4}|\\.|.", line):
+            if width >= FOLD and token not in (" ", "\t"):
+                out.append("\\\n")
+                width = 0
+            out.append(token)
+            width += len(token)
+        lines.append("".join(out))
+    return '"""\n' + "\n".join(lines) + '"""'       # TOML drops the line break right after the opening quotes
+
+
+def reformat(sheet: Path) -> str:
+    """Write a sheet made before toml_text again, its `ask`, `key` and `pick` lines as toml_text writes them. Every
+    value parses back the same or nothing is written. The text changes, so its label (name and sha256) does too."""
+    old = sheet.read_text(encoding="utf-8")
+    lines = []
+    for line in old.split("\n"):
+        name = line.split(" = ", 1)[0]
+        if name in ("ask", "key", "pick") and line.startswith(name + ' = "') and not line.startswith(name + ' = """'):
+            line = f"{name} = {toml_text(tomllib.loads(line)[name])}"
+        lines.append(line)
+    new = "\n".join(lines)
+    if tomllib.loads(new) != tomllib.loads(old):
+        raise SystemExit(f"{sheet}: the reformatted sheet parses to other values; nothing written")
+    if new != old:
+        sheet.write_text(new, encoding="utf-8", newline="\n")
+    return f"{sheet.name} {hashlib.sha256(new.encode()).hexdigest()[:12]}"
+
+
 def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple, book: bool = False) -> str:
     head = [
         f"# Question sheet made by workshop/bench/sheetsGHM.py for {repo_name}: seed {seed}, {len(chosen)} questions.",
@@ -709,9 +751,9 @@ def render(chosen: list, repo_name: str, seed: int, counts: dict, hide: tuple, b
     ]
     body = []
     for number, (kind, cand) in enumerate(chosen, 1):
-        body += ["[[q]]", f'id = {json.dumps(f"{kind}-{number:02d}")}', f"ask = {json.dumps(cand['ask'])}",
+        body += ["[[q]]", f'id = {json.dumps(f"{kind}-{number:02d}")}', f"ask = {toml_text(cand['ask'])}",
                  *(["build = true"] if cand.get("build") else []),
-                 f"key = {json.dumps(cand['key'])}", f"pick = {json.dumps(cand['pick'])}", ""]
+                 f"key = {toml_text(cand['key'])}", f"pick = {toml_text(cand['pick'])}", ""]
     return "\n".join(head + body)
 
 
@@ -794,6 +836,16 @@ def selftest() -> bool:
         generate(repo, other, 28, 40, PER, ())
         checks.append(("same seed, same bytes", one.read_bytes() == again.read_bytes()))
         checks.append(("another seed, other bytes", one.read_bytes() != other.read_bytes()))
+        odd = 'python -c "a = \'\\\\x\'\nb = """q"""\r\n\tc\\\n"\n'
+        checks.append(("toml_text reads back the same, line by line",
+                       tomllib.loads(f"k = {toml_text(odd)}")["k"] == odd and "\n" in toml_text(odd)
+                       and tomllib.loads(f"k = {toml_text('one')}")["k"] == "one"))
+        long = "x = 1\n" + ("ab \\\" \t" * 700) + "  \n"
+        checks.append(("toml_text folds a program line over FOLD and reads it back the same",
+                       tomllib.loads(f"k = {toml_text(long)}")["k"] == long
+                       and max(len(line) for line in toml_text(long).splitlines()) <= FOLD + 10))
+        checks.append(("no line of a sheet is over 2000 characters",
+                       max(len(line) for line in one.read_text(encoding="utf-8").splitlines()) <= 2000))
         sheet = tomllib.loads(one.read_text(encoding="utf-8"))["q"]
         kinds = {q["id"].rsplit("-", 1)[0] for q in sheet}
         checks.append((f"40 questions of {len(kinds)} kinds (at least 8)", len(sheet) == 40 and len(kinds) >= 8))
@@ -977,8 +1029,15 @@ def main() -> int:
                     f"and PowerShell denied, the answer written to {ANSWER}")
     ap.add_argument("--close", metavar="SHEET", default=None, help="closed book from a sheet already written: the same "
                     "questions, ids and order, written to --out (no candidate drawn again)")
+    ap.add_argument("--reformat", metavar="SHEET", nargs="+", default=None, help="write sheets made before multi-line "
+                    "keys again, every value unchanged (the label changes with the text)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
+    if a.reformat:
+        for sheet in a.reformat:
+            old = Path(sheet).read_bytes()
+            print(f"{Path(sheet).name} {hashlib.sha256(old).hexdigest()[:12]} -> label {reformat(Path(sheet))}")
+        return 0
     if a.selftest:
         return 0 if selftest() else 1
     if a.close:

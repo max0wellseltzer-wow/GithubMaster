@@ -101,3 +101,7 @@ This ticket was written on 2026-11-28 against the master of that day. The work w
 - Claim: TESTS.md [headroom] says no sheet in the vault has room for a sonnet arm to lose, and [next] asks for one (line 6)
   Later reading: Line 6: say the claim is as of the 2026-11-28 ticket, e.g. 'TESTS.md [headroom] said (at writing) that no sheet has room for a sonnet arm to lose, and [next] asked for one. Both have since changed: [headroom] is now a Nov 27 wide-resume haiku result, and [next] is about ticket 23.'
 
+
+- 2026-12-13: the sheet was written again by `sheetsGHM.py --reformat` (each key on many lines, so no line is
+  over 2000 characters; every value parses the same). Label `d3c94d3ef0e5` is now `c54cb7f79dfd`: same questions,
+  same keys; rows in usage.txt under the old label are the same sheet.
