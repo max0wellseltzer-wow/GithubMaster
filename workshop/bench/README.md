@@ -6,7 +6,12 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `verifyGHM.py` | the three proofs a change must pass (gate, checkup, surface), side by side. Run before finishing: must print `VERIFY OK`. |
 | `checkupGHM.py` | the checks on this repo (part of verify). Run before finishing: must print `0 faults`. |
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
+| `contractdiffGHM.py` | CONTRACT.md against what `ghm` does (the surface snapshots): rows that say what the behaviour does not, exit codes that differ, commands with no row |
+| `oneLineGHM.py` | each piece in PIECES.md in one line: too long, two sentences or two jobs joined by "and" means a split candidate |
+| `vaccineGHM.py` | prompt-injection vaccine: hostile text and commands fed to every hook of a stack as Claude Code would; which payloads no guard refuses |
+| `historyGHM.py` | counterfactual history: git commits by kind of fix, which piece we have today stands against each kind |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` |
+| `evolveGHM.py` / `sheetsGHM.py` | `evolveGHM.py clinic` turns `ghm clinic` findings into `bet` lines; `sheetsGHM.py --contract` writes an exam sheet from the surface snapshots |
 | `nextGHM.py` | says which bench run to buy next |
 | `yieldGHM.py` | the multiplier: for a task, which preset on which model gets the most RIGHT answers per dollar, and how many times bare; `pick "<task>"`, `workflows` |
 | `trimGHM.py` | trim loop: what a session carries at start |
