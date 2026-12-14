@@ -138,16 +138,36 @@ def event_json(event: str, tool: str, repo: Path) -> str:
     return json.dumps(body)
 
 
+def windows_bash():
+    """Git for Windows' bash, found the way the installers find it (settings_merge.git_bash), or None."""
+    try:
+        from settings_merge import git_bash
+    except ImportError:
+        return None
+    return git_bash("win32")
+
+
+def hook_call(command: str, repo: Path, platform: str = sys.platform, bash=windows_bash) -> dict:
+    """How to run a hook command as Claude Code runs it: on Windows in Git's bash with $CLAUDE_PROJECT_DIR left to the
+    environment (cmd.exe kept `echo 'x'`'s quotes and read `$VAR` as text: 2026-12-14), cmd.exe only with no Git bash;
+    elsewhere the shell, with the repo path written in."""
+    found = bash() if platform == "win32" else None
+    if found:
+        return {"args": [found, "-c", command], "shell": False}
+    return {"args": command.replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo)),
+            "shell": True}
+
+
 def probe(hook: dict, tool: str, repo: Path) -> dict:
     """Run the hook RUNS times: {ms: median, cramp: reason or '', stdin: the event}."""
-    command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+    call = hook_call(hook["command"], repo)
     stdin = event_json(hook["event"], tool, repo)
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
     times, cramp = [], ""
     for _ in range(RUNS):
         start = time.perf_counter()
         try:
-            run = subprocess.run(command, shell=True, cwd=repo, env=env, input=stdin, capture_output=True, text=True,
+            run = subprocess.run(call["args"], shell=call["shell"], cwd=repo, env=env, input=stdin, capture_output=True, text=True,
                                  encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT)
         except subprocess.TimeoutExpired:
             times.append(PROBE_TIMEOUT * 1000.0)
@@ -169,9 +189,9 @@ def show(repo: Path, event: str) -> tuple[str, int]:
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
     mine = [h for h in hooks_of(repo) if h["event"] == event and (event != "SessionStart" or matches(h["matcher"], "startup"))]
     for hook in mine:
-        command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+        call = hook_call(hook["command"], repo)
         try:
-            run = subprocess.run(command, shell=True, cwd=repo, env=env, input=event_json(event, "Bash", repo),
+            run = subprocess.run(call["args"], shell=call["shell"], cwd=repo, env=env, input=event_json(event, "Bash", repo),
                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT * 4)
             said, code = run.stdout, str(run.returncode)
             said += "".join(f"    stderr: {line}\n" for line in run.stderr.strip().splitlines()[:3] if run.returncode)
@@ -216,9 +236,9 @@ def prefix_twice(repo: Path, event: str = "SessionStart", rounds: int = 3, pause
             time.sleep(pause)
         stdin = event_json(event, "Bash", repo).replace('"physio-probe"', f'"physio-start-{r + 1}"')
         for i, hook in enumerate(mine):
-            command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+            call = hook_call(hook["command"], repo)
             try:
-                run = subprocess.run(command, shell=True, cwd=repo, env=env, input=stdin, capture_output=True, text=True,
+                run = subprocess.run(call["args"], shell=call["shell"], cwd=repo, env=env, input=stdin, capture_output=True, text=True,
                                      encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT * 4)
                 said[i].append(run.stdout)
             except (subprocess.TimeoutExpired, OSError) as error:
@@ -398,6 +418,12 @@ def selftest() -> int:
             said, size = show(repo, "SessionEnd")
             cases.append(("--show runs a hook with $CLAUDE_PROJECT_DIR set and prints what it says",
                           "hello from repo" in said and size == len("hello from repo\n") and "SessionEnd: 16 B from 1 hooks" in said))
+            win = hook_call("echo $CLAUDE_PROJECT_DIR", repo, "win32", lambda: "C:/Git/bin/bash.exe")
+            cases.append(("on Windows a hook runs in Git's bash, as Claude Code runs it, not cmd.exe (2026-12-14: echo 'x' kept its quotes)",
+                          win == {"args": ["C:/Git/bin/bash.exe", "-c", "echo $CLAUDE_PROJECT_DIR"], "shell": False}
+                          and hook_call("echo hi", repo, "win32", lambda: None) == {"args": "echo hi", "shell": True}
+                          and hook_call("echo $CLAUDE_PROJECT_DIR", repo, "linux", lambda: "/bin/bash")
+                          == {"args": "echo " + str(repo), "shell": True}))
             (hooks / "slow.py").write_text("")
             (hooks / "bad.py").write_text("")
             # Clean means nothing missing or broken: the time lines are lifted for this one case, since empty hooks still
