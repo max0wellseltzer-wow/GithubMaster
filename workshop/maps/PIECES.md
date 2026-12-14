@@ -18,6 +18,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/claims/claims.ahead` | claims.ahead: Flags outcome claims made before any tool result in the turn. | not benched yet: run the full bench |  |
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |
 | `checks/claims/claims.carry` | claims.carry: Quote a claim together with its limit, or NO LIMIT. | not benched yet: run the full bench |  |
+| `checks/claims/claims.confess` | claims.confess: asks a session once at its end which rule it broke or nearly broke, and logs the answer. | not benched yet: run the full bench |  |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
 | `checks/claims/claims.label` | claims.label: Card 102, bred from `claim-status-labels` x `ledger.grades` (graft). | not benched yet: run the full bench |  |
 | `checks/claims/claims.lineage` | claims.lineage: List ledger rows whose cited file is newer than the row. | not benched yet: run the full bench |  |
@@ -68,7 +69,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/cut/cut.ask` | Install cut.ask (cut_ask.py): an edit that cuts a large part of an existing file, or weakens a test, is put to the owner at Claude Code's permission prompt, with a warning in alarm emojis. |  | foolproof, safe |
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. |  | foolproof, safe |
-| `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench |  |
+| `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench |  |
 | `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench |  |
 | `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench |  |

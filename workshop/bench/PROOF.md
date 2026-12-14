@@ -5,6 +5,28 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-14 (session_012R3Cndf2rzPDAQY2ULsUXq): GHM on GHM, 44 ideas built; no paid run bought
+
+1. Exam questions (`python -B workshop/bench/itemsGHM.py`, item response theory on usage.txt): 20 questions judged.
+   36% of 1,690 runs went to questions that part no arms on RIGHT (10 ceiling, 2 blind), but most of those part arms
+   on COST (Kruskal-Wallis p < 0.05), so only 12% (197 runs) bought no proof at all: x-stacks:long-cloud (116 runs,
+   49 arms), repay-exam:long-cloud, lv-t3:e68-t3 (`--dead`). seriesGHM now refuses a sheet whose every judged
+   question is dead (`--anyway` for a new arm); `seriesGHM.py --selftest` holds it.
+2. Prompt-injection vaccine (`python -B workshop/bench/vaccineGHM.py safe`): 4 of 9 hostile payloads had no refusing
+   hook on `safe`. Fixed 3: guard.curlpipe joins safe (it was in no stack), envdump.refuse refuses a private key named
+   to a reader or sender and the Read of one (selftest cases). Now 8 of 9 held. Left open on purpose: an Edit of
+   CLAUDE.md carrying injected text (sessions edit CLAUDE.md as real work; `.claude/state/rejected.jsonl`). No
+   PostToolUse or prompt hook flags hostile text in a tool result: open.
+3. Contract (`python -B workshop/bench/contractdiffGHM.py`): 0 differences; its 2 first findings were its own
+   misreadings (a placeholder, a command named as a reference), fixed in the tool.
+4. Measured once, leads not proofs: 101 of 541 pieces fail the one-line test (`oneLineGHM.py`); ~718 of 1,107
+   commits fixed a kind a current piece now stands against, an upper bound (`historyGHM.py`); budget.plan (+80%
+   cost) and packet.delta (+59%) are parasite candidates (`creditGHM.py --parasites`); 15 of 116 preset pieces
+   never proven (`lineageGHM.py stale`); opus and fable have under 30 rows, so no piece x model verdict yet.
+Open: every tournament plan written today (variants, blind twins, simulated Max, telephone, specialists, invaders,
+newcomer, canary, bisect) waits for the plan window; the clinic's new hearing, digestion, friction and compaction
+readers have one transcript on this machine to read.
+
 ## Round 2026-12-13: warm pytest runs (session_012R3Cnc9QcKs8PEVD2yJcnL, on top of PR #332's warmrun)
 
 ### Proven (re-run each with the command named)

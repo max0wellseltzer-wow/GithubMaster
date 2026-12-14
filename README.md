@@ -134,6 +134,10 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
 | `loadout/audiologistGHM.py` | the clinic: which start and prompt hook messages sessions acted on, and the ones nobody heeds |
 | `loadout/gastroenterologistGHM.py` | the clinic: files sessions read and never used again, and the sessions that read most for nothing |
+| `loadout/orthopedistGHM.py` | the clinic: where in the repo sessions waste tokens (trimmed outputs, errors, re-reads, retries), as a heat map |
+| `loadout/neurologistGHM.py` | the clinic: what each compaction summary forgot of the files, scripts and standing asks before it |
+| `loadout/hospitalistGHM.py` | the clinic: handoff notes graded by whether the next session used what they named |
+| `loadout/checks/claims/claims.confess/` | a Stop hook (not installed by default): asks once at the end which rule the session broke; `--read` groups the answers |
 | `loadout/nurseGHM.py` | one line of vital signs (commits, start load, hearing, digestion, error share), kept day by day with `--record` |
 | `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |

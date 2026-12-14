@@ -108,6 +108,14 @@ every session start (`--start`), where a finding is told once a day.
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
 | audiologist | hearing: which start and prompt hook messages sessions acted on; a voice nobody heeds still costs its bytes | on demand |
 | gastroenterologist | digestion: files read into context and never named again; a session that read most for nothing | on demand |
+| orthopedist | joints: wasted tokens (trimmed outputs, errors, re-reads, retries) laid over the folders of the repo, a heat map | on demand |
+| neurologist | memory under pressure: what each compaction summary dropped of the files edited, scripts run and standing asks before it | on demand |
+| hospitalist | handoffs: each `handoffs/` note, memory working note and shutdown stub graded by whether the next session used its names | on demand |
+
+The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on. The
+confession hook (`loadout/checks/claims/claims.confess`, not installed here) asks a session once at its end which rule
+it broke; `claims_confess.py --read <repo>` groups the answers. `memory.py search WORDS` logs a search that finds
+nothing, and `memory.py misses` groups those into gaps.
 
 The nurse measures and never finds: `python loadout/nurseGHM.py <repo> [--record | --history]` prints one line of
 vital signs (commits in 24 h, start load, hearing, digestion, error share) and what moved since the last kept line.
