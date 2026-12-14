@@ -65,8 +65,8 @@ def aim(event: dict) -> Path:
     that holds the session's folder: never this file's own. graph_map.py turns with it."""
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    return turn(next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT))
+    return turn(next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT))
 
 
 def turn(root: Path) -> Path:
@@ -594,6 +594,7 @@ if __name__ == "__main__":
         event = {"cwd": sys.argv[-1]} if "--rebuild" in sys.argv else {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:
         event = {}
+    event = event if isinstance(event, dict) else {}
     try:
         turn(Path(sys.argv[-1])) if "--rebuild" in sys.argv else aim(event)
         said = rebuild() if "--rebuild" in sys.argv else keep()

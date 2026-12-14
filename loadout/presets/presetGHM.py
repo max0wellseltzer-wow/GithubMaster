@@ -54,6 +54,8 @@ CHECK_SET = ["claims.tests", "claims.files", "review.diff",
              # 2026-12-02: lean-talk, the one preset holding it, went to the archive; a prompt asking how still
              # gets numbered steps, and what only the person can do goes under YOUR TURN
              "caveman.steps",
+             # 2026-12-03, Max: "make sure literally all our work is saved"; asked where: "Yes use the whole githubmaster"
+             "unsaved.push",
              # 2026-12-05: the conductor reads the savers' footprints and says once per reply what they saved (a
              # line to the owner, none to the model); it is last in sure-quality's pieces
              "budget.conductor"]
@@ -236,6 +238,50 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     return said
 
 
+def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
+    """Merge what the staged preset wants (its settings.json, then its settings.local.json) into `mine`, in place:
+    hooks not run already (trimmed), permissions not there yet, env and other keys only where `mine` has none."""
+    for source in ("settings.json", "settings.local.json"):
+        for key, value in wanted[source].items():
+            if key == "hooks":
+                for event, groups in value.items():
+                    have = mine.setdefault(key, {}).setdefault(event, [])
+                    for group in groups:
+                        group = trimmed(event, group)
+                        if group["hooks"] and group not in have:
+                            have.append(group)
+                mine[key] = {event: groups for event, groups in mine[key].items() if groups}
+            elif key == "permissions":                   # lists by kind: add what is not there yet
+                for part, items in value.items():
+                    have = mine.setdefault(key, {}).setdefault(part, [])
+                    have.extend(item for item in items if item not in have)
+            elif key == "env":
+                mine["env"] = {**value, **mine.get("env", {})}
+            elif key != "$schema":
+                mine.setdefault(key, value)
+
+
+def remove_left_hooks(name: str, repo: Path, stage: Path, root: Path, without: tuple[str, ...]) -> list[str]:
+    # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
+    # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
+    # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
+    # A `+` variant (graphify.base+map) ships its base's scripts too (graph_serve.py is graphify.base's): both folders.
+    said = []
+    names = dict.fromkeys(n for p in presets()[name]["pieces"] if p.split()[0] not in without
+                          for n in (p.split()[0], p.split()[0].split("+")[0]))
+    for piece in names:
+        for source in sorted(settings_merge.find_piece(piece, root).glob("*.py")):
+            old = repo / ".claude" / "hooks" / source.name
+            if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():
+                continue
+            if old.read_bytes() == source.read_bytes() and subprocess.run(
+                    ["git", "-C", str(repo), "ls-files", "--error-unmatch", old.relative_to(repo).as_posix()],
+                    capture_output=True).returncode:
+                old.unlink()
+                said.append(f"removed    .claude/hooks/{source.name}: a piece of {name} takes it out, an earlier apply left it")
+    return said
+
+
 def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) -> list[str]:
     """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
     cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
@@ -258,6 +304,14 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
     if common.returncode:
         raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
+    # An exclude line is read from the top of the repo. A folder inside a repo (a package of a monorepo) is not that
+    # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
+    where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace").stdout.strip()
+    if "\n" in where or "\r" in where:   # git reads its exclude file a line at a time: `/a<break>b/x` would ignore folder a
+        raise SystemExit(f"REFUSED: {repo} sits in a folder with a line break in its name, which no exclude line can "
+                         "name: nothing was carried")
+    where = "".join("\\" + c if c in "\\*?[!#" else c for c in where)   # the folder's name is a name, not a pattern
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp) / "stage"
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
@@ -279,24 +333,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             before = None
         if before is not None:                               # what the last apply wrote and this one does not want
             said += forget(mine, combined(before), combined(wanted), trimmed)
-        for source in ("settings.json", "settings.local.json"):
-            for key, value in wanted[source].items():
-                if key == "hooks":
-                    for event, groups in value.items():
-                        have = mine.setdefault(key, {}).setdefault(event, [])
-                        for group in groups:
-                            group = trimmed(event, group)
-                            if group["hooks"] and group not in have:
-                                have.append(group)
-                    mine[key] = {event: groups for event, groups in mine[key].items() if groups}
-                elif key == "permissions":                   # lists by kind: add what is not there yet
-                    for part, items in value.items():
-                        have = mine.setdefault(key, {}).setdefault(part, [])
-                        have.extend(item for item in items if item not in have)
-                elif key == "env":
-                    mine["env"] = {**value, **mine.get("env", {})}
-                elif key != "$schema":
-                    mine.setdefault(key, value)
+        merge_wanted(mine, wanted, trimmed)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(wanted, indent=1) + "\n", encoding="utf-8")
@@ -326,22 +363,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, target)
             carried.append(rel_name)
-        # Carrying only adds. A hook file one piece ships and a later piece of the preset takes out (graphify.nomcp takes
-        # graph_serve.py) is not in the stage, but an earlier apply's copy stayed in the repo with nothing running it
-        # (doctor "not run", 2026-11-28). It goes when it is still GithubMaster's copy byte for byte and git does not track it.
-        # A `+` variant (graphify.base+map) ships its base's scripts too (graph_serve.py is graphify.base's): both folders.
-        names = dict.fromkeys(n for p in presets()[name]["pieces"] if p.split()[0] not in without
-                              for n in (p.split()[0], p.split()[0].split("+")[0]))
-        for piece in names:
-            for source in sorted(settings_merge.find_piece(piece, root).glob("*.py")):
-                old = repo / ".claude" / "hooks" / source.name
-                if source.name == "install.py" or (stage / ".claude" / "hooks" / source.name).exists() or not old.is_file():
-                    continue
-                if old.read_bytes() == source.read_bytes() and subprocess.run(
-                        ["git", "-C", str(repo), "ls-files", "--error-unmatch", old.relative_to(repo).as_posix()],
-                        capture_output=True).returncode:
-                    old.unlink()
-                    said.append(f"removed    .claude/hooks/{source.name}: a piece of {name} takes it out, an earlier apply left it")
+        said += remove_left_hooks(name, repo, stage, root, without)   # carrying only adds: what a later piece took out goes
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
                        if p.name not in (".claude", ".git")})
         text = json.dumps(mine, indent=2) + "\n"
@@ -350,15 +372,8 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         local.parent.mkdir(exist_ok=True)
         local.write_text(text, encoding="utf-8")
     exclude = Path(common.stdout.strip() if Path(common.stdout.strip()).is_absolute() else repo / common.stdout.strip()) / "info" / "exclude"
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    # An exclude line is read from the top of the repo. A folder inside a repo (a package of a monorepo) is not that
-    # top: `/.claude/x` named nothing there and git showed every carried file as new (review, 2026-12-04).
-    where = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace").stdout.strip()
-    where = "".join("\\" + c if c in "\\*?[!#" else c for c in where)   # the folder's name is a name, not a pattern
     wanted = [f"/{where}{path}" for path in [*carried, "graphify-out/", "scratch/"]]   # and where the pieces write as they run
-    exclude.write_text("\n".join(have + [line for line in wanted if line not in have]) + "\n", encoding="utf-8")
+    settings_merge.append_lines(exclude, wanted)   # appended: an earlier `/a\x85b/` line is not read back cut and rewritten
     return said + [f"local      {len(carried)} files carried, all ignored by this clone (.git/info/exclude); no tracked file touched"] \
         + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
 
@@ -477,11 +492,51 @@ def selftest() -> int:
     told = apply_local("one", own, root)
     bad += ["a tracked file deleted in the folder was written back, or not said"] * (
         (own / ".claude" / "preset.md").exists() or not any(line.startswith("kept") and "deleted" in line for line in told))
+    # The card's three (2026-12-04_wfqtkYSX): GithubMaster tracks .claude/bin/leanp.py, .claude/preset.txt and
+    # .claude/hooks/hookkit.py, and the stage writes all three. Two applies leave each byte for byte, and git sees nothing.
+    card = tmp / "card"
+    names = (".claude/bin/leanp.py", ".claude/preset.txt", ".claude/hooks/hookkit.py")
+    for rel in names:
+        (card / rel).parent.mkdir(parents=True, exist_ok=True)
+        (card / rel).write_text(f"MINE {rel}\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "--template=", str(card)], check=True)
+    subprocess.run(["git", "-C", str(card), *LF, "add", *names], check=True)
+    serve.write_text(plain + "".join(f"(Path(sys.argv[1]) / {rel!r}).parent.mkdir(parents=True, exist_ok=True)\n"
+                                     f"(Path(sys.argv[1]) / {rel!r}).write_text('PRESET')\n" for rel in names[::2]), encoding="utf-8")
+    apply_local("one", card, root)
+    told = apply_local("one", card, root)
+    serve.write_text(plain, encoding="utf-8")
+    seen = subprocess.run(["git", "-C", str(card), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    bad += [f"a local apply changed a tracked leanp.py, preset.txt or hookkit.py: {seen!r}"] * (
+        seen != "\n".join(f"A  {rel}" for rel in sorted(names)) or any((card / rel).read_text(encoding="utf-8") != f"MINE {rel}\n" for rel in names))
+    bad += [f"a kept tracked file was not said: {rel}" for rel in names if not any(line.startswith("kept") and rel in line for line in told)]
     inner = own / "packages" / "app [1]#x"                      # a folder inside a repo: its carried files must be ignored too
     inner.mkdir(parents=True)
     apply_local("one", inner, root)
     seen = subprocess.run(["git", "-C", str(own), "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True).stdout
     bad += [f"a local apply in a folder inside a repo left files git sees: {seen!r}"] * ("packages/" in seen)
+    if sys.platform != "win32":     # a break in a folder's name: \x85 git reads whole, \n it cuts (Windows forbids \n)
+        nel = own / "packages" / "pkg\x85x"
+        try:
+            nel.mkdir()
+        except UnicodeEncodeError:                            # an ASCII locale cannot name it: nothing to test there
+            nel = None
+        if nel:
+            apply_local("one", nel, root)
+            apply_local("one", nel, root)                     # read back and written again: the old rewrite cut it here
+            rows = (own / ".git" / "info" / "exclude").read_text(encoding="utf-8").split("\n")
+            bad += [f"an exclude line with \\x85 was cut into another path: {[r for r in rows if r.startswith('/packages/pkg')]}"] * (
+                any(r.startswith("/packages/pkg") and "\x85" not in r for r in rows))
+        cut = own / "packages" / "a\nb"
+        cut.mkdir()
+        before = (own / ".git" / "info" / "exclude").read_bytes()
+        try:
+            apply_local("one", cut, root)
+            bad += ["a folder with \\n in its name was applied: its exclude line would ignore another folder"]
+        except SystemExit as stop:
+            bad += [f"a folder with \\n in its name was not refused: {stop}"] * ("REFUSED" not in str(stop))
+        bad += ["a refused apply still changed the exclude file"] * ((own / ".git" / "info" / "exclude").read_bytes() != before)
+        bad += ["a refused apply still carried files"] * (cut / ".claude").exists()
     shared = tmp / "shared"                              # a repo whose committed settings.json already runs readyGHM
     (shared / ".claude").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "--template=", str(shared)], check=True)
