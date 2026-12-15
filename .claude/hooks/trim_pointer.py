@@ -273,7 +273,7 @@ def failed(told: dict) -> dict | None:
         room = FAIL_CAP - size("\n".join(parts)) - size(tally) - 120
         kept = take(evidence[::-1], room)[::-1] if evidence and room > 0 else []    # the last failures, nearest the tally
         dropped = len(evidence) - len(kept)
-        parts.insert(0, "\n".join([f"[trim.pointer: the failing test run's evidence"
+        parts.insert(0, "\n".join(["[trim.pointer: the failing test run's evidence"
                                    + (f" ({dropped} earlier evidence lines left out)" if dropped else "") + ":]",
                                    *kept, tally]))
     if not parts:
