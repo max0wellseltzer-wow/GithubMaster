@@ -151,7 +151,8 @@ def resumed() -> bool:
     return isinstance(event, dict) and event.get("source") == "resume"
 
 
-def start_rows() -> list:
+def selftest_start() -> list:
+    """The start hook's half (it was shadowed by the second def below until 2026-12-15, so it never ran)."""
     bad = []
     said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
                                          text=True, input=json.dumps({"source": source}), timeout=60).stdout
@@ -216,9 +217,9 @@ def reply(event) -> tuple[int, str, str]:
 def selftest() -> int:
     global rules, unreadable
     saved = rules, unreadable
-    bad = start_rows()
     rules = lambda kind: ["git reset --hard*"] if kind == "deny" else []   # noqa: E731
     unreadable = lambda: []                                                # noqa: E731
+    bad = []
     try:
         quiet = (0, "", "")
         for name, ev in [("[1]", [1]), ("null", None), ('"s"', "s"), ("{}", {}),
@@ -236,6 +237,7 @@ def selftest() -> int:
             bad.append(f"rtk-wrapped denied command gave {got!r}")
     finally:
         rules, unreadable = saved
+    bad += selftest_start()
     for line in bad:
         print("  " + line)
     print("RTK_GUARD FAILED" if bad else "RTK_GUARD OK")

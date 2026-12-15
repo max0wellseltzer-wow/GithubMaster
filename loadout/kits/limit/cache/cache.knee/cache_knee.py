@@ -17,7 +17,6 @@ nothing runs unless asked. Measured: not measured.
 from __future__ import annotations
 
 import statistics
-import subprocess
 import sys
 import tempfile
 from pathlib import Path

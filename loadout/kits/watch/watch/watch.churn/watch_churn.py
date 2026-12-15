@@ -12,7 +12,6 @@ who wrote each line and when, put() makes a dated commit for selftests, cli() re
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from collections import Counter
 from pathlib import Path

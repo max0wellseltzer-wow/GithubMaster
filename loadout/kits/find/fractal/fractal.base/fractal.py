@@ -161,8 +161,8 @@ def build(repo: Path) -> dict:
             folder = parent_of(folder)
 
     def roll(folder: str) -> tuple:
-        """A folder's card, after its children's: counts, topics and ties are sums of what is under it."""
-        count, syms, topic, tie = 0, 0, Counter(), Counter()
+        """A folder's card, after its children's: counts and topics are sums of what is under it (ties: ties_of)."""
+        count, syms, topic = 0, 0, Counter()
         for child in sorted(kids[folder]):           # sorted: set order varies with PYTHONHASHSEED and changed tie-breaks in gists
             if child.endswith("/"):
                 roll(child)
