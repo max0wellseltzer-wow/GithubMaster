@@ -37,3 +37,6 @@ Waves (each a fresh session; start one with `python -B workshop/build/makeGHM.py
 - [05-claim-check](05-claim-check.md): built as claims.numbers (no model), calibrated 2 of 32 sent back
 - [10-start-meter](10-start-meter.md): cache_probe --by-folder: start size per repo from transcripts
 - [11-fact-board](11-fact-board.md): exists: memory.py add facts (+ bus.py on one PC); nothing built
+- [03-card-writer](03-card-writer.md): built card.py (cache.handoff): facts by code, one haiku call for title/status/Done/Left/Ideas/Lessons; 10-card diff check needs transcripts not in the cloud (wave 5)
+- [01-shared-ask](01-shared-ask.md): judge_check.ask and count.sent moved onto hookkit.ask (+more= flags); leanp/flow/recall_probe left: whole sessions, not one call
+- [04-preflight](04-preflight.md): built breath.preflight (systems stack): code search + one haiku call; 7 of 10 UNDONE items agree with hand check, 2 closed-unmerged PRs said NEW
