@@ -388,14 +388,14 @@ inline std::string cut_blocks(const std::string& text, const std::string& tag) {
 
 // hookkit.py's from_person: a machine-delivered prompt (task notice, GitHub wake, helper's report, system reminder)
 // is no person's words, and its blocks are taken out of a person's prompt.
-inline const char* const MACHINE_TAGS[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
+static const char* tags[] = {"task-notification", "wake", "agent-message", "system-reminder", "webhook-payload"};
 // hookkit.py's machine_left: the text still holds a machine tag, opening or closing, in any case of the letters A to Z
 // (bytes are lowered one by one, so no other character changes). The name ends at '>', a space or the end of the text.
 inline bool machine_left(const std::string& text) {
     static const std::string space = " \t\r\n\f\v";
     std::string low = text;
     for (char& c : low) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
-    for (const char* tag : MACHINE_TAGS)
+    for (const char* tag : tags)
         for (const std::string& mark : {std::string("<") + tag, std::string("</") + tag})
             for (size_t at = low.find(mark); at != std::string::npos; at = low.find(mark, at + 1)) {
                 size_t next = at + mark.size();
@@ -413,7 +413,7 @@ inline std::string from_person(std::string text) {
         return false;
     };
     if (headed(text)) return "";
-    for (const char* tag : MACHINE_TAGS) text = cut_blocks(text, tag);
+    for (const char* tag : tags) text = cut_blocks(text, tag);
     // what is left is a person's words only when nothing machine is left in it (hookkit.py from_person, round 7)
     return headed(text) || machine_left(text) ? "" : text;
 }
