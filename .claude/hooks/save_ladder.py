@@ -35,17 +35,57 @@ Cost to a session: 0 bytes under every soft line; ~3 lines when told. Not measur
 
 from __future__ import annotations
 
-import fnmatch
 import json
 import os
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed, then in GithubMaster
-import hookkit as kit  # noqa: E402
+
+
+class _Kit:
+    """hookkit, imported on first use: a Bash call that reads only (quiet() below) never pays its ~100 ms."""
+
+    def __getattr__(self, name):
+        import hookkit
+        globals()["kit"] = hookkit
+        return getattr(hookkit, name)
+
+
+kit = _Kit()
+READ_ONLY = {"ls", "cat", "head", "tail", "grep", "rg", "wc", "pwd", "echo", "find", "diff", "stat", "which", "cd", "true",
+             "sort", "uniq", "cut", "tr", "date", "env", "printf", "test", "file", "du", "df", "basename", "dirname"}
+GIT_READ = {"status", "log", "diff", "show", "branch", "rev-parse", "ls-files", "remote", "blame", "grep", "describe"}
+
+
+def quiet(raw: str) -> bool:
+    """True when this event can ask nothing of the ladder: a tool call that is not an edit tool, or a Bash command with no
+    redirect or heredoc whose every part starts with a read-only command (hookkit.writes would find no file in it)."""
+    try:
+        ev = json.loads(raw or "{}")
+        if ev.get("hook_event_name") != "PreToolUse":
+            return False
+        if ev.get("tool_name") not in EDITS:
+            return True
+        ask = ev.get("tool_input")
+        cmd = str(ask.get("command") or "") if ev["tool_name"] == "Bash" and isinstance(ask, dict) else None
+        if not cmd or ">" in cmd or "<<" in cmd:
+            return False
+        import re
+        for part in re.split(r"\|\||&&|[;|\n]", cmd):
+            words = part.split()
+            if not words:
+                continue
+            first = words[0].rsplit("/", 1)[-1]
+            if first == "git" and len(words) > 1 and words[1] in GIT_READ:
+                continue
+            if first not in READ_ONLY:
+                return False
+        return True
+    except (ValueError, AttributeError, KeyError, TypeError):
+        return False
 
 STATE = "save-ladder.json"
 AGAIN = 8                     # turns before the same news is said again
@@ -59,11 +99,13 @@ KEEP = 20                     # sessions kept in the state file; the oldest go
 SAVE = 'git commit -m "savepoint: x"'   # the save a rule must match to stop it
 
 
-ASKED: dict = {}                # git asked ahead, by (folder, args): measure() asks its questions at once, not one by one
+STATUS: dict = {}               # the one `git status` text of a run, by folder (dirty() is read again in reply(): after measure())
+ASKED: dict = {}               # git asked ahead, by (folder, args): measure() asks its questions at once, not one by one
 
 
 def ask_ahead(top, *asks: tuple) -> None:
     """Start these git questions side by side; told() reads each answer once. Read-only questions only."""
+    import subprocess
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}     # as kit.git: the folder alone decides
     for args in asks:
         if (str(top), args) not in ASKED:
@@ -87,6 +129,7 @@ def told(top, *args: str) -> str:
     run = ASKED.pop((str(top), args), None)
     if run is None:
         return kit.git(top, *args)
+    import subprocess
     try:
         return run.communicate(timeout=60)[0]
     except subprocess.SubprocessError:
@@ -103,9 +146,22 @@ def is_git(top: Path) -> bool:
     return git(top, "rev-parse", "--is-inside-work-tree") == "true"
 
 
+def status_text(top: Path) -> str:
+    """One `git status` per run (the tree walk is the cost): dirty() and untracked() both read this."""
+    key = str(top)
+    if key not in STATUS:
+        STATUS[key] = told(top, "status", "--porcelain", "-z", "-uall")
+    return STATUS[key]
+
+
+def untracked(top: Path) -> list:
+    """The `??` paths of that status (what `ls-files --others --exclude-standard` lists, without a second tree walk)."""
+    return [e[3:] for e in status_text(top).split("\0") if e.startswith("?? ")]
+
+
 def dirty(top: Path) -> set:
     """Paths git status lists (changed, staged, untracked), relative to the checkout. -z: no C-quoting of odd names."""
-    out, parts = set(), told(top, "status", "--porcelain", "-z", "-uall").split("\0")
+    out, parts = set(), status_text(top).split("\0")
     i = 0
     while i < len(parts):
         entry = parts[i]
@@ -128,7 +184,7 @@ def numstat(text: str) -> int:
 def changed_lines(top: Path) -> int:
     has_head = bool(git(top, "rev-parse", "--verify", "-q", "HEAD"))
     total = numstat(told(top, "diff", "--numstat", "HEAD") if has_head else told(top, "diff", "--numstat", "--cached"))
-    for rel in told(top, "ls-files", "--others", "--exclude-standard").splitlines()[:300]:
+    for rel in untracked(top)[:300]:
         try:
             path = top / rel
             if path.stat().st_size < 2_000_000:
@@ -162,6 +218,7 @@ def level(values: tuple, rung: str) -> int:
 
 def measure(top: Path, turns: int) -> dict:
     """Each rung: {level, says}. Level 0 under the soft line, 1 past it, 2 past the hard line."""
+    STATUS.clear()                      # state moves between calls (and between selftest steps): read it fresh
     try:
         return _measure(top, turns)
     finally:
@@ -170,7 +227,7 @@ def measure(top: Path, turns: int) -> dict:
 
 def _measure(top: Path, turns: int) -> dict:
     ask_ahead(top, ("status", "--porcelain", "-z", "-uall"), ("rev-parse", "--verify", "-q", "HEAD"), ("diff", "--numstat", "HEAD"),
-        ("ls-files", "--others", "--exclude-standard"), ("rev-parse", "--abbrev-ref", "HEAD"), ("remote",),
+        ("rev-parse", "--abbrev-ref", "HEAD"), ("remote",),
         ("rev-list", "--count", "HEAD", "--not", "--remotes"), ("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"),
         ("rev-parse", "--verify", "-q", "origin/main"), ("rev-parse", "--verify", "-q", "origin/master"))
     out = {}
@@ -239,7 +296,8 @@ def unsavable(top: Path) -> bool:
     """Settings that ask or deny `git commit`: a headless run can never commit (found 2026-12-11: a `ghm new project`
     build, born past the hard line, could write neither code nor its handoff). Headless cannot be told apart: a
     `claude -p` child inherits its parent's CLAUDE_CODE_ENTRYPOINT (remote_desktop, cli), so any session is only told."""
-    for path in (top / ".claude/settings.json", top / ".claude/settings.local.json", Path.home() / ".claude/settings.json"):
+    import fnmatch
+    for path in (top / ".claude/settings.json",top / ".claude/settings.local.json", Path.home() / ".claude/settings.json"):
         try:
             rules = json.loads(path.read_text(encoding="utf-8")).get("permissions") or {}
             for rule in (rules.get("ask") or []) + (rules.get("deny") or []):   # one that matches the save itself
@@ -478,4 +536,10 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if sys.argv[1:2] == ["--status"]:
         sys.exit(status(Path(sys.argv[2] if len(sys.argv) > 2 else ".").resolve()))
+    if sys.stdin is not None and not sys.stdin.isatty():
+        raw = sys.stdin.read()
+        if quiet(raw):
+            sys.exit(0)
+        import io
+        sys.stdin = io.StringIO(raw)
     kit.run(reply)
