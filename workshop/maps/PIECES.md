@@ -71,7 +71,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. |  | foolproof, max, safe |
 | `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench |  |
-| `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, safe |
+| `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench |  |
 | `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench |  |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |

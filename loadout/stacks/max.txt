@@ -10,6 +10,7 @@ kits/limit/deny/deny.base
 guards/cut/cut.ask
 guards/envdump/envdump.refuse
 guards/guard/guard.curlpipe
+guards/guard/guard.injection
 guards/secrets/secrets.write
 kits/find/fractal/fractal.base
 kits/find/fractal/fractal.rules
