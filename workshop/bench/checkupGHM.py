@@ -742,6 +742,17 @@ def retired() -> list:
             for name in sorted(dead & set(re.split(r"[/\s]", span)))]
 
 
+def asked_gaps(text: str | None = None) -> list:
+    """Every ASKED.md ask marked `answered: no` says in a `gap:` line what is missing, so no unanswered ask is left unexplained."""
+    text = (GM / "workshop" / "maps" / "ASKED.md").read_text(encoding="utf-8") if text is None else text
+    out = []
+    for block in re.split(r"(?m)^## ", text)[1:]:
+        head = block.splitlines()[0]
+        if re.search(r"(?m)^- answered: no\s*$", block) and not re.search(r"(?m)^- gap:\s*\S", block):
+            out.append(f"ASKED.md: {head} is answered: no and has no gap text")
+    return out
+
+
 def tables() -> list:
     """Every markdown table has its header rule on its second line and the same number of cells in every row,
     so no row is left outside its table and none is cut short."""
@@ -955,7 +966,7 @@ def small_verdicts_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo]
+          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
