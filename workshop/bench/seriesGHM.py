@@ -33,7 +33,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

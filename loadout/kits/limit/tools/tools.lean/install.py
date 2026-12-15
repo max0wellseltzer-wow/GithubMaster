@@ -97,7 +97,6 @@ def selftest() -> int:
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--min did not deny Grep and Task"] * (not {"Grep", "Task"} <= set(deny))
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
-    import subprocess
     fresh = Path(tempfile.mkdtemp())
     done = subprocess.run([sys.executable, "-B", __file__, str(fresh), "--keep", "Workflow", "--help"], capture_output=True)
     bad += ["`install.py <repo> --help` kept --help as a tool, or wrote something"] * (done.returncode != 1 or any(fresh.iterdir()))

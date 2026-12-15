@@ -442,7 +442,7 @@ def selftest() -> int:
                  "time.sleep(120)\n")
         started = time.time()
         try:
-            run_installer([sys.executable, "-c", child], timeout=3)
+            run_installer([sys.executable, "-c", child], timeout=1.5)
             problems.append("an installer past its time limit was not stopped")
         except subprocess.TimeoutExpired:
             pass

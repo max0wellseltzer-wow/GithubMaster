@@ -151,7 +151,7 @@ def resumed() -> bool:
     return isinstance(event, dict) and event.get("source") == "resume"
 
 
-def selftest() -> int:
+def selftest_start() -> int:
     bad = []
     said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
                                          text=True, input=json.dumps({"source": source}), timeout=60).stdout
@@ -242,7 +242,7 @@ def selftest() -> int:
     for line in bad:
         print("  " + line)
     print("RTK_GUARD FAILED" if bad else "RTK_GUARD OK")
-    return 1 if bad else 0
+    return 1 if (bad or selftest_start()) else 0
 
 
 if __name__ == "__main__":
