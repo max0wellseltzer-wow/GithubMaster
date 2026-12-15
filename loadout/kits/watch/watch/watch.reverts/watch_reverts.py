@@ -17,7 +17,6 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "watch.churn")] + [str(p) for p in 
 import hookkit as kit  # noqa: E402
 import watch_churn as churn  # noqa: E402
 
-from datetime import date  # noqa: E402
 
 LAST = 200
 SHOWN = 8

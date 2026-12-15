@@ -72,7 +72,7 @@ def selftest() -> int:
     bad = ["header missing"] * (not path.read_text(encoding="utf-8").startswith(HEAD))
     bad += ["unchanged snapshot reported"] * bool(check(top))
     (top / "x.txt").write_text("a", encoding="utf-8")
-    changed = store(top, "other", f"{py} \"print(open('x.txt').read())\"")
+    store(top, "other", f"{py} \"print(open('x.txt').read())\"")
     (top / "x.txt").write_text("b", encoding="utf-8")
     said = "\n".join(check(top))
     bad += ["change not reported"] * ("other.txt changed" not in said or "+b" not in said or "hello" in said)
@@ -110,7 +110,7 @@ def selftest() -> int:
         len(long) != SHOWN + 2 or not long[-1].strip().endswith("more lines"))
     here = HERE / "install.py"       # in GithubMaster: install copies the tool, wires the gate to run the check list at session end
     if here.is_file():
-        import json, tempfile
+        import tempfile
         repo = Path(tempfile.mkdtemp())
         subprocess.run([sys.executable, "-B", str(here), str(repo)], capture_output=True, timeout=60)
         bad += [f"install did not place {n}" for n in ("golden_snap.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]

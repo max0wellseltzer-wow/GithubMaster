@@ -24,9 +24,6 @@ commit, so bisect brackets by the time each sha was first and last seen in usage
 from __future__ import annotations
 
 import collections
-import importlib.util
-import json
-import re
 import subprocess
 import sys
 import tempfile
