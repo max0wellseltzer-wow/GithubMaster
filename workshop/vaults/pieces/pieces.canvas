@@ -1461,7 +1461,7 @@
   {
    "id": "kits/find/recall/recall.leitner",
    "type": "text",
-   "text": "**recall.leitner**\nrecall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call",
+   "text": "**recall.leitner**\nrecall.leitner: wires recall_leitner.py as a PostToolUse and PostToolUseFailure ",
    "x": 1200,
    "y": 7110,
    "width": 300,

@@ -47,7 +47,7 @@ def more(repo: Path, git, files: dict) -> list:
 
     def check(where: str = ".", *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/changed_tests.py"), *args],
-                              cwd=repo / where, capture_output=True, text=True, encoding="utf-8")
+                              cwd=repo / where, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     (repo / "src/b.py").write_text(files["src/b.py"], encoding="utf-8")
     (repo / "tests/test_b.py").write_text(files["tests/test_b.py"].replace("== 3", "== 2"), encoding="utf-8")
@@ -92,7 +92,7 @@ def more(repo: Path, git, files: dict) -> list:
         (loose / name).parent.mkdir(parents=True, exist_ok=True)
         (loose / name).write_text(text, encoding="utf-8")
     done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/changed_tests.py"), "--dry", "--changed", "src/a.py"],
-                          cwd=loose, capture_output=True, text=True, encoding="utf-8")
+                          cwd=loose, capture_output=True, text=True, encoding="utf-8", errors="replace")
     bad += [f"outside git, test_a was not the one test chosen (a hidden folder's test must not be): {done.stdout!r}"] * (
         "1 of 1 tests import them: tests/test_a.py" not in done.stdout)
     shutil.rmtree(loose, ignore_errors=True)

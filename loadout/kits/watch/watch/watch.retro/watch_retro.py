@@ -1,4 +1,4 @@
-"""Weekly retro: commits, most touched files, biggest commit, reverts, unmerged branches, new TODO lines.
+"""Weekly retro: commits, most touched files, biggest commit, reverts, unmerged branches, re-edited files, new TODO lines.
 
     python .claude/hooks/watch_retro.py [repo] [--days 7]
     python watch_retro.py --selftest
@@ -41,6 +41,7 @@ def render(top, days) -> str:
            "  most touched: " + ", ".join(f"{f} x{n}" for f, n in files),
            "  biggest commit: " + (f"{big[0][0]} ({big[0][1]} lines changed)" if big else "none"),
            "  branches with commits not on " + f"{cur}: " + (", ".join(side) or "none"),
+           "  re-edited, likely next to change: " + (", ".join(f"{f} x{n}" for n, f in churn.reedited(top)[:5]) or "none"),
            f"  new TODO lines: {len(todo)}"]
     return "\n".join(out + [f"    {rel} ({s}): {text[:80]}" for s, rel, text in todo[:5]])
 
@@ -59,6 +60,7 @@ def selftest() -> int:
     bad += ["side branch missed"] * ("side (+1)" not in text)
     bad += ["TODO missed"] * ("new TODO lines: 1" not in text or "a.py" not in text)
     bad += ["most touched wrong"] * ("b.py x2" not in text)
+    bad += ["re-edited line wrong"] * ("likely next to change: b.py x2\n" not in text)
     bad += ["empty window not said"] * ("no commits" not in render(Path("/nonexistent-watch"), 7))
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():

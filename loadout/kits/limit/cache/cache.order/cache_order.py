@@ -48,6 +48,24 @@ def selftest() -> int:
     bad = ["not stable first"] * (got != [("CLAUDE.md", 1), ("CLAUDE.local.md", 2)])
     bad += ["edited something"] * (log.read_text() != before)
     bad += ["empty history ranked changes"] * any(n for _, n in order(kit.sandbox()))
+    # main(): the printed order, --last N (a bad or missing N keeps 30), and the no-history line (mutantsGHM
+    # 2026-12-14: main was never run, 32 of 38 mutants lived).
+    import contextlib
+    import io
+    import os
+    whole = "1. CLAUDE.md  (1 changes in the last 30 starts)\n2. CLAUDE.local.md  (2 changes in the last 30 starts)\n"
+    one = "1. CLAUDE.local.md  (1 changes in the last 1 starts)\n2. CLAUDE.md  (1 changes in the last 1 starts)\n"
+    here = os.getcwd()
+    try:
+        for where, argv, want in ((top, [], whole), (top, ["--last", "1"], one), (top, ["--last"], whole),
+                                  (top, ["--last", "x"], whole), (kit.sandbox(), [], "no blame history: cache.blame has not run here\n")):
+            os.chdir(where)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = main(argv)
+            bad += [f"main {argv} printed {out.getvalue()!r}"] * (out.getvalue() != want)
+            bad += [f"main {argv} exit {code}"] * (code != 0)
+    finally:
+        os.chdir(here)
     return kit.report("cache.order", bad)
 
 
