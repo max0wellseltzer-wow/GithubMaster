@@ -5,6 +5,22 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
+
+Asked by Max: do our merges, recent and distant, really improve GithubMaster? 280 first-parent merges (11-23 to 12-14).
+- Never broken in the tree: every merge's .py parses, no conflict marker, every .json loads (a git-only scan, both sides of each merge).
+- CI (check runs of each merge commit, 204 of 280 had any): 15 times a merge turned master red, each mended by a later merge;
+  red at the tip since #379 (Windows: lift.changed printed cp1252, audiologist's test used `echo '...'`). Fixed here.
+- Proof replay (the proof each commit had: verify, else the gate), last merge of each day, 21 points, clean worktree:
+  green 11-23 to 11-27, red 11-28 to 12-06 on one case (layout guard selftest, `merge: in a merge`), green 12-07 on;
+  VERIFY OK on every point since verifyGHM came (12-11).
+- Panel at the tip, 60 tools of workshop/bench, loadout and workshop/build in their read-only mode; vaccineGHM found
+  edit-claudemd a GAP in safe, max, foolproof (rules.base added to safe and max: 0 gaps now).
+- Three reviewers (saved prompt 21's lenses; hooks, bench maths, claims) on 854c67fe..master; confirmed and fixed:
+  the layout guard quadratic on a 1 MB command (60 s+, now 0.7 s), non-dict tool_input crashes (layout guard,
+  check_gate --guard, wake_probe), forecastGHM counting score-string verdicts as WRONG. Claims and the hook copies: no drift found.
+Open: 20 skill evals have 2 cases (TOO FEW, checkup WARN); `guarded` is not a safety stack (vaccine shows its Bash gaps by design).
+
 ## Round 2026-12-13: hooks run warm (loadout/hookd), session_012R3CndWrUwAiRLPDNKiwGD
 
 Asked by Max: a per-session warm hook server, so the hooks that fire on every prompt and tool call stop paying for a
