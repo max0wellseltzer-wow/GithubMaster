@@ -26,10 +26,9 @@ Rules:
 
 - said: workshop/vaults/perm handoffs/2026-11-24_0026_86ff0984_replay-lab-and-the-idle-handoff.md:47; workshop/vaults/perm handoffs/2026-11-30_0438_3d5b78d9_handoff.md:19 (as "make sure we don't lose any of our work")
 - kind: wish
-- answered: partly
+- answered: yes
 - by: kits/remember/savepoint/savepoint.prompt; kits/remember/shutdown/shutdown.stub+ask; kits/remember/memory/memory.cloud; kits/remember/rescue/rescue.reflog; kits/remember/undo/undo.edit; kits/remember/packet/packet.state
 - where: `loadout/kits/remember/memory/memory.cloud/memory_cloud.py::unsaved`; `loadout/kits/remember/savepoint/savepoint.prompt/save_point.py::take`; `loadout/kits/remember/rescue/rescue.reflog/rescue_reflog.py::way_back`; `loadout/kits/remember/undo/undo.edit/undo_edit.py::keep`; `loadout/kits/remember/packet/packet.state/state_packet.py::packet`
-- gap: memory.cloud says at Stop which memory notes are not committed or not pushed. Nothing says the same for all other work: commits and worktree branches not pushed, which a cloud container loses when it is reclaimed.
 - mapped: 2026-12-03, a session, from each piece's PIECES.md line and a grep for "unpushed" in loadout/
 - verified:
 
