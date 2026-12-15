@@ -65,6 +65,8 @@ A session that wants one of these extends the file named, in place. A second one
 | put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
 | where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
 | a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface) |
+| run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
+| make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
 | ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
 | gate, commit named files, merge base, push, ready PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
 | pass a fact (SHA, number, path) to later sessions | `memory.py add facts` (memory.base, `memory/facts/`); one PC only: brain `fractal-memory/bus.py` |

@@ -5,6 +5,58 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13: hooks run warm (loadout/hookd), session_012R3CndWrUwAiRLPDNKiwGD
+
+Asked by Max: a per-session warm hook server, so the hooks that fire on every prompt and tool call stop paying for a
+fresh python each time. `loadout/hookd/`: `hookrun` (sh) runs the C client `hookc` (built from `hookc.c` by
+`hookd.py build`, and by `install/cloud-setup.sh`) or `hookc.py` without cc; Windows shells run python itself. The
+client sends argv, cwd and an env hash with its fds 0/1/2 to `$TMPDIR/ghm-hookd-<uid>/<flags>-<hash>.sock`; no
+server, another environment or any refusal runs `python -S -B script` as before (and with no server starts one).
+The server forks each hook from a warm interpreter (`warmrun._child`), keeps compiles of the scripts and repo modules
+the hooks ran (used only while the bytes are the same), and exits when idle, when CLAUDE_PID is gone, or when a
+watched file changes (mtime and size).
+
+Proven: `python -B loadout/hookd/hookd.py --selftest`: HOOKD OK. Both clients against plain python on every exit
+path (0, 3, sys.exit("word"), an exception, os._exit, SIGTERM), stdin, a relative script, a shadowing json.py, an
+edited module, another environment, a stale server, a killed client (its child goes too), 16 runs side by side; then
+every python hook of PreToolUse, PostToolUse and UserPromptSubmit (17 hooks, 44 runs: each tool its matcher names,
+two prompts) in a scratch clone: a plain sequence, a second plain one, and a warm one, each from the same state:
+44 of 44 byte-identical (stdout, stderr, exit code), 44 served warm.
+
+Found and fixed on the way, in warmrun (the tool both use): runpy set argv[0] to the absolute path and printed its
+own frames in a traceback; the child kept the server's sys.stdout, made over /dev/null, so `sys.stdout.reconfigure()`
+over the hook's pipe failed with "Illegal seek" (7 hooks call it) and a hook's output could be lost. `_child` now
+makes stdio anew as python's startup does, runs the script in a `__main__` with python's own globals, starts the
+traceback at the script's frame, joins threads before atexit, and ends an uncaught Ctrl+C by SIGINT.
+settings_merge keeps a hook wired warm when an installer merges its plain form (a selftest case).
+
+Measured: `python -B loadout/hookd/hookd.py bench` (median of 5, each command through bash -c, 4 CPUs, C client):
+
+| event | hook (sample) | before ms | after ms |
+|---|---|---|---|
+| PreToolUse | dupes_guard.py (Edit) | 33 | 9 |
+| PreToolUse | layout/guard.py (Edit) | 52 | 19 |
+| PreToolUse | rtk_guard.py (Bash) | 40 | 11 |
+| PreToolUse | herdr_guard.py (Bash) | 46 | 11 |
+| PreToolUse | skill_cue.py edit (Edit) | 65 | 16 |
+| PreToolUse | memory.py (Edit) | 38 | 9 |
+| PreToolUse | save_ladder.py (Write) | 161 | 112 |
+| PostToolUse | trim_pointer.py (Bash) | 39 | 10 |
+| PostToolUse | skill_cue.py bash (Bash) | 64 | 16 |
+| PostToolUse | read_ledger.py (Read) | 56 | 13 |
+| UserPromptSubmit | plan_guard.py | 80 | 48 |
+| UserPromptSubmit | skill_cue.py prompt | 70 | 18 |
+| UserPromptSubmit | merge_queue_nudge.py | 51 | 11 |
+| UserPromptSubmit | defs_map.py | 63 | 13 |
+| UserPromptSubmit | save_ladder.py | 189 | 116 |
+| UserPromptSubmit | goal_line.py | 35 | 14 |
+| UserPromptSubmit | guide_brace.py | 58 | 17 |
+| all 17, one call each | | 1141 | 464 (-59%) |
+
+Open: save_ladder and plan_guard keep most of their time (their own git runs, not python's start). Stop hooks also
+fire once a turn and are not covered. `.claude/settings.json` runs 13 of the 17 through hookrun; save_ladder (x2),
+read_ledger and plan_guard wait for Max's yes (the same command also runs under Stop or SessionStart, which stay plain).
+
 ## Round 2026-12-14 (session_012R3Cndf2rzPDAQY2ULsUXq): GHM on GHM, 44 ideas built; no paid run bought
 
 1. Exam questions (`python -B workshop/bench/itemsGHM.py`, item response theory on usage.txt): 20 questions judged.

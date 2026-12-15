@@ -365,13 +365,11 @@ def aid_selftest(root: Path, result: dict) -> list[tuple[str, bool]]:
     repo = root / "repo"
     (repo / ".claude").mkdir(parents=True)
     said = json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "jsonGHM: run `tool go`"}})
-    # each hook is a script run by this Python: `echo '...'` keeps its quotes under Windows cmd.exe (CI, 2026-12-14)
-    (repo / "plain.py").write_text("print('plainGHM: run `deck brief` first')\n", encoding="utf-8")
-    (repo / "json_hook.py").write_text(f"print({said!r})\n", encoding="utf-8")
-    run = lambda name: f'"{sys.executable}" "{repo / name}"'  # noqa: E731
+    (repo / "plain.py").write_text("print('plainGHM: run `deck brief` first')\n", encoding="utf-8")   # scripts, not
+    (repo / "json_hook.py").write_text(f"print({said!r})\n", encoding="utf-8")   # echo '...': cmd.exe prints the quotes
     (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-        {"type": "command", "command": run("plain.py")},
-        {"type": "command", "command": run("json_hook.py")}]}]}}), encoding="utf-8")
+        {"type": "command", "command": f'"{sys.executable}" plain.py'},
+        {"type": "command", "command": f'"{sys.executable}" json_hook.py'}]}]}}), encoding="utf-8")
     hooks = {}
     try:
         hooks = start_voices(repo)
