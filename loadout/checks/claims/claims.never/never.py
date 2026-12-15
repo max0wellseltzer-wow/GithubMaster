@@ -8,7 +8,6 @@ A noun here is any word of 4+ letters that is not a stop word, cut of a final s.
 
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 ABSOLUTE = re.compile(r"\b(?:never|always|all|none|every)\b", re.I)

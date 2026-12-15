@@ -124,7 +124,7 @@ def branch_pr(top, state: str = "open") -> tuple:
 
 def minutes(run: dict, end=None) -> float | None:
     """A check run's minutes from started_at to completed_at (or to `end`, a datetime), or None."""
-    from datetime import datetime, timezone
+    from datetime import datetime
     try:
         start = datetime.fromisoformat(str(run.get("started_at")).replace("Z", "+00:00"))
         stop = end or datetime.fromisoformat(str(run.get("completed_at")).replace("Z", "+00:00"))

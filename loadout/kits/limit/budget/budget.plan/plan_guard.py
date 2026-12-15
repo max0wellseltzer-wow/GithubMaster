@@ -9,7 +9,7 @@ the other sessions. This hook does, without any model call: it reads the newest 
   - the bench's readings (~/.claude/plan-readings.jsonl, written by benchGHM's plan probe),
   - the newest `plan_used` row of the repo's workshop/bench/usage.txt, where the repo has one,
 and when any window has reached a level (70, 85, 95%) the session was not yet told, adds one line to its context.
-At 70: keep turns small. At 85: no bench runs, test batches or multi-agent fan-out without Max's yes. At 95: finish,
+At 70: keep turns small. At 85: batch the work; bench runs go on (they stop at benchGHM.PLAN_STOP; Max's standing yes, 2026-12-15). At 95: finish,
 commit and stop starting new work. A reading older than READ_HOURS is left out (the window may have reset since). The line tells the session to act on it
 quietly: Max is not to be told about his limit unless he asks (Max, 2026-12-15).
 GHM_PLAN_SOURCES (paths joined by os.pathsep) replaces the list, for tests.
@@ -33,7 +33,7 @@ import hookkit  # noqa: E402
 LEVELS = (0.70, 0.85, 0.95)
 READ_HOURS = 12
 SAY = {0.70: "keep each turn small and batch what you read",
-       0.85: "start no bench runs, test batches or multi-agent fan-out without Max's yes",
+       0.85: "batch the work; bench runs go on and stop themselves at benchGHM.PLAN_STOP (Max's standing yes, 2026-12-15)",
        0.95: "finish the current step, commit and push it, and start no new work until the window resets"}
 
 # Max, 2026-12-15, after a session told him his weekly limit while doing what he asked: "that needs to not happen".
