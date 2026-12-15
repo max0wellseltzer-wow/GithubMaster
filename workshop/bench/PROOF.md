@@ -5,14 +5,47 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
-## Round 2026-12-15: the ship task built, not yet run (session_012R3CnZZ5ZXnUZfM7R3goYL; systems ticket 02)
+## Round 2026-12-15: the ship task built and run: breath.ship pays (session_012R3CnZZ5ZXnUZfM7R3goYL; systems ticket 02)
 
 Built to answer "does breath.ship ship with fewer model tokens than a session by hand, as right?":
 `workshop/vaults/wayfinder/systems/ship-task/ship-exam.toml` (questions `hand` and `tool`, one copy each, its own
 bare origin; `stub/gh` stands in for GitHub; 8-check grade). benchGHM gained a question `setup`
 (`bench --exam setup` selftest). Proven with scripted sessions, no model: done right RIGHT 8/8 in both, untouched
-WRONG 2/8, `git add -A` WRONG 5/8. Open: the paid runs (sonnet, 3-5 an arm), refused 2026-12-15 by --plan-stop
-(seven-day 92%); the command is in the ticket's Progress.
+WRONG 2/8, `git add -A` WRONG 5/8. Paid runs, 3, sonnet (after benchGHM.PLAN_STOP became 0.97): hand
+112,271 / 89,448 / 89,605 tokens ($0.107 / $0.037 / $0.037, 4-5 turns); tool 66,816 / 66,744 / 66,847 ($0.035 /
+$0.031 / $0.032, 3 turns); 6/6 RIGHT. breath.ship kept in `systems`; ticket 02 closed (its Resolution holds the table).
+
+## Round 2026-12-15: the commit gate made faster (session_012R3CnZZ5ZXnUZfM7R3goYL)
+
+How measured: each config/checks.txt command timed alone with `time`, the old file (`git show HEAD:...`) and the new
+one in turn, two rounds back to back on the 4-CPU cloud box shared with other sessions (load average 9 to 12; at
+load 75 the same selftests took 621 s, so compare only within a round). `benchGHM --selftests` CPU was ~265 s
+(user + sys) both ways: the change is wall time, not work.
+
+### Proven (re-run each with the command named)
+- `benchGHM.py --selftests`: 130 s and 123 s before, 107 s and 115 s after. The bench's own 18 tool selftests and
+  the names/homes checks now join the pieces' pool, and its 29 in-process checks run in the main thread while the
+  pool works (they ran after it, one by one: 27 to 35 s). Same 904 lines in the same order (diffed). A failure
+  beside the pool is run once more alone, as a piece's is; `GHM_SELFTEST_JOBS=1` still runs everything one at a time.
+  Seen red: `sprt` (in-process) and trimGHM's KEEP rule (a pool tool) broken at once gave `SELFTESTS FAILED (2 of
+  904): bench sprt; bench trim (trimGHM)`; restored, OK.
+- `dupes_check.py --all`: 1.5 s and 2.2 s before (10 s at load 75), 0.43 s and 0.56 s after, once its kept
+  fingerprints are warm (~/.cache/ghm/dupes-bodies.json, by each file's sha1; stamped with dupes_check.py's own bytes
+  and Python's version). `--selftest` (12 cases) proves a kept answer, a changed file parsed again, and a cache of
+  another stamp or not JSON ignored. Seen red: `MIN_NODES = 3` with a warm cache gave 37 twins, not the cached 0.
+- island 0.15 s, makeGHM 4 to 6 s, lookGHM 1.2 s: unchanged (makeGHM's 30 s and dupes' 10 s were the load-75 runs).
+
+### Found (not changed)
+- Where the CPU goes, sampled from /proc every 20 ms: python pieces ~80%, git ~17% (34k to 63k git runs per
+  `--selftests`; hookkit's root()/home() repeat in one process 5.2k times, ~11 CPU s, left alone: selftests change
+  repos between calls). Every child runs `python -B`, so each compiles what it imports (benchGHM.py: 72 ms);
+  a PYTHONPYCACHEPREFIX of checked-hash pycs cut ~30 CPU s but reached the code under test (bisect.gallop's
+  stale-.pyc case failed), so it was dropped.
+
+### Open
+- The pre-commit hook runs the six checks one after another (GHM_GATE_JOBS unset). `GHM_GATE_JOBS=8` in
+  `.githooks/pre-commit`, as verifyGHM sets it, would hide makeGHM/lookGHM/dupes (~7 s) behind the selftests; the
+  hook is protected from sessions, so it is Max's call.
 
 ## Round 2026-12-14: Windows-only path bugs hunted on Linux (session_012R3CnaRGoBwXYGAaWVRNL1, PR #351)
 
