@@ -240,7 +240,7 @@ bool writes(const std::string& command) {
     static const std::regex quiet(R"(\d*>&\d+|&?\d*>>?\s*/dev/null)");
     static const std::regex rest(R"(\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|reset|checkout)\b)"
                                  R"(|\bsed\s+(?:-\w+\s+)*-i|\b(?:pip3?|npm)\s+install\b|>)");
-    std::string text = std::regex_replace(command, quiet, "");
+    std::string text = std::regex_replace(py::shadow(command), quiet, "");     // \w \d \s \b as Python's re
     for (const char* verb : {"tee", "rm", "mv", "cp", "mkdir", "touch"}) {     // (?<![\w./-])verb(?![\w/.-])
         size_t n = std::strlen(verb);
         for (size_t at = text.find(verb); at != std::string::npos; at = text.find(verb, at + 1)) {
@@ -266,11 +266,10 @@ GHM_HOOK(scope_path) {
     std::string sid = ev["session_id"].text();
     Json scopes = kit::load(top, "scope-path.json");
     if (ev["hook_event_name"].str == "UserPromptSubmit") {
-        std::smatch m;
-        std::string text = kit::prompt(ev);
-        if (!std::regex_search(text, m, said)) return Json();
+        std::vector<std::string> m;                          // \s and \S as Python's re reads them
+        if (!py::search(said, kit::prompt(ev), &m)) return Json();
         scopes.erase(sid);
-        if (m[1].str() != "off") scopes.set(sid, m[1].str());
+        if (m[1] != "off") scopes.set(sid, m[1]);
         kit::save(top, "scope-path.json", scopes);
         return kit::context("UserPromptSubmit", "[scope.path] " + (scopes.has(sid)
             ? "Edits are limited to " + scopes[sid].str + ". `scope: off` lifts it."
@@ -278,6 +277,7 @@ GHM_HOOK(scope_path) {
     }
     std::string scope = scopes[sid].text(), path = path_of(ev);
     if (scope.empty() || path.empty()) return Json();
+    if (kit::unencodable(scope) || kit::unencodable(path)) throw 0;     // resolve() raises: no answer
     fs::path base = kit::resolve(top / scope), target = kit::resolve(fs::path(path).is_absolute() ? fs::path(path) : top / path);
     bool inside = false;
     kit::rel_to(target, base, &inside);
@@ -455,6 +455,7 @@ GHM_HOOK(loop_cycle) {
     if (!files.is_obj()) files = Json::object();
     bool ok = false;
 #ifdef _WIN32
+    if (kit::unencodable(file.string())) throw 0;                 // a NUL: read_text() raises ValueError, nothing kept
     const fs::path& on_disk = file;
 #else
     fs::path on_disk = kit::fs_bytes(file.string());              // a path Python cannot encode raises: nothing kept
@@ -631,6 +632,14 @@ std::pair<long long, std::string> seen(const std::string& path, const std::strin
 
 GHM_HOOK(breaker_trip) {
     const std::string &event = ev["hook_event_name"].str, &tool = ev["tool_name"].str;
+    // int(limit) if limit.isdigit() and int(limit) else 3, read before anything as breaker_trip.py does: a digit
+    // that int() refuses (²) makes the Python hook fail before it reads the event
+    std::string limit = kit::getenv_or("GHM_BREAKER_AFTER", "");
+    long long after = 3;
+    if (py::isdigit(limit)) {
+        if (!py::to_int(limit, &after)) throw 0;
+        if (!after) after = 3;
+    }
     fs::path state = kit::temp_dir() / "ghm-breaker" / kit::session_file(ev);
     std::error_code e;
     if (event == "PostToolUse" && (tool == "Edit" || tool == "Write" || tool == "MultiEdit" || tool == "NotebookEdit")) {
@@ -639,11 +648,6 @@ GHM_HOOK(breaker_trip) {
     }
     std::string command = kit::join(py::split(ev["tool_input"]["command"].text()));
     if ((tool != "Bash" && tool != "PowerShell") || command.empty()) return Json();
-    std::string limit = kit::getenv_or("GHM_BREAKER_AFTER", "");
-    py::Cps limit_cps = py::decode(limit);             // limit.isdigit() and int(limit), \d digits of any script
-    long long after = 3, given = 0;
-    if (!limit_cps.empty() && std::all_of(limit_cps.begin(), limit_cps.end(), py::digit) && py::to_int(limit, &given) && given)
-        after = given;
     Json fails;
     try { fails = kit::parse(kit::read_file(state)); } catch (...) {}
     if (!fails.is_obj()) fails = Json::object();
