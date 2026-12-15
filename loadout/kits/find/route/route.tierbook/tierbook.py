@@ -13,7 +13,6 @@ Cost every session: 0 at start; disk only, and no hook runs. Measured: not measu
 
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

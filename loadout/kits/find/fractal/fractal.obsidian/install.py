@@ -39,7 +39,6 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
-    import json
     import tempfile
     with tempfile.TemporaryDirectory() as t:
         repo = Path(t)

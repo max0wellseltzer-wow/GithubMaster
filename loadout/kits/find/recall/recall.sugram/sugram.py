@@ -55,7 +55,6 @@ def selftest() -> int:
     from pathlib import Path
     if focus is None:
         import importlib.util
-        from pathlib import Path
         spec = importlib.util.spec_from_file_location("recall_focus_install", Path(__file__).resolve().parents[1] / "recall.focus" / "install.py")
         maker = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(maker)

@@ -106,7 +106,7 @@ def selftest() -> int:
     second = export(tmp, vault, 1)
     kept = json.loads((tmp / fractal.SAYS).read_text(encoding="utf-8"))
     bad += ["what Max typed in a note was not kept"] * (kept != {"pkg03/": "the billing code"})
-    third = export(tmp, vault, 3)
+    export(tmp, vault, 3)
     bad += ["a regenerated note lost what Max typed"] * ("say: the billing code" not in note.read_text(encoding="utf-8"))
     fractal.build(tmp)
     db = fractal.connect(tmp)
@@ -128,7 +128,7 @@ def selftest() -> int:
     bad += ["the root note links up to something"] * ("\nup:" in root)
     bad += ["the root note does not link down to its folders"] * ('  - "[[+pkg00..pkg01]]"' not in root)
     bad += ["a note at the depth limit links down to notes that were not written"] * ("down:\n---" not in pkg)
-    deep = export(tmp, vault, 3)
+    export(tmp, vault, 3)
     bad += ["a deeper export has the folder note not link down to its children"] * (
         "down:\n  - " not in (vault / "+pkg02..pkg03.md").read_text(encoding="utf-8"))
     bad += ["the canvas group is not 380 wide or its first child not at y 60"] * (

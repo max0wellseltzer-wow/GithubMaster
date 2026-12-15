@@ -20,7 +20,6 @@ def install(repo: Path) -> None:
 
 
 def selftest() -> int:
-    import json
     import tempfile
     want = ['.claude/hooks/entropy_zlib.py', '.claude/hooks/hookkit.py']
     with tempfile.TemporaryDirectory() as t:
