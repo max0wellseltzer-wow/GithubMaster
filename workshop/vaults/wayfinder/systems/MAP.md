@@ -41,3 +41,4 @@ Waves (each a fresh session; start one with `python -B workshop/build/makeGHM.py
 - [01-shared-ask](01-shared-ask.md): judge_check.ask and count.sent moved onto hookkit.ask (+more= flags); leanp/flow/recall_probe left: whole sessions, not one call
 - [04-preflight](04-preflight.md): built breath.preflight (systems stack): code search + one haiku call; 7 of 10 UNDONE items agree with hand check, 2 closed-unmerged PRs said NEW
 - [06-recipe-compiler](06-recipe-compiler.md): built recipe_bash.py propose (no model): a run of 2-6 commands in 3+ sessions/recipes -> proposed .sh + slash command in .git/recipe-proposals naming its sessions
+- [07-error-to-rule](07-error-to-rule.md): allergistGHM --propose: each 3+-session error becomes one unticked rule line with evidence in .claude/rule-proposals.md; fix from the error atlas; --word asks the small model; nothing applied without Max's tick
