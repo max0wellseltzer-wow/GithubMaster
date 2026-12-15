@@ -47,6 +47,62 @@ load 75 the same selftests took 621 s, so compare only within a round). `benchGH
   `.githooks/pre-commit`, as verifyGHM sets it, would hide makeGHM/lookGHM/dupes (~7 s) behind the selftests; the
   hook is protected from sessions, so it is Max's call.
 
+## Round 2026-12-15: every bench run once, Linux cloud (session_012R3CnZZ5ZXnUZfM7R3goYL)
+
+Asked by Max: "run all benches". Plan window 92% at the start, 93% at the end; every paid run had `--plan-stop 0.97`
+(none tripped). Bought: $3.70 list price in usage.txt ($0.76 haiku exams, $2.92 opus, $0.01 --startload), plus the
+one-turn haiku sessions of --incidents and --unused.
+
+### Free, held (re-run each with the command named)
+- `verifyGHM.py`: VERIFY OK (gate 6 checks, checkup 41 checks 0 faults, surface 32 commands). `benchGHM.py
+  --selftests --crlf`: SELFTESTS OK (905). `--hostile` 635 runs 0 findings; `--worktree` 48 asked 0 findings;
+  `--map-check` true; `--armer` 19 of 19 savers ARMED; `--keys` on all 32 wayfinder sheets: every key one truth
+  (recall-exam's where-replay included). `contractdiffGHM.py`: 0 differences.
+- Read-only readouts ran clean (`--power --odds --rent --ttl 20 --hindsight 20`, arena, items, next, arms, x22, soup
+  metrics/calibrate/proven, retire, credit, persona, readme, receipts, heard, lineage, history, panel, yield, tune,
+  repeats). `--ttl 20`: 11 transcripts, a 5-minute cache would cost 0.971x the 1-hour one. `--startgate lean-long
+  x-apex soup-champion lean-deep`: within budget (1,679 / 1,192 / 243 / 1,622 bytes).
+- `mutantsGHM.py --all --sample 5 --seed 1 --budget 1200 --jobs 2`: 336 pieces scored (263 cut by the budget),
+  1,203 of 1,675 mutants caught (72% pooled).
+
+### Fixed (red, then green)
+- `benchGHM.py --meter` ran each hook split into words with no shell, so this repo's own budget.fresh Stop hook
+  (`F="..."; [ -f "$F" ] && python ...`) printed FileNotFoundError and was never timed. run_hooks already ran such a
+  line through bash; both now share `hook_argv`. `meter_selftest` (in `--selftests`): red on the old split, green now.
+- `benchGHM.py --refs` printed its fault lines only after the last sheet, so two runs cut at 30 and 50 minutes said
+  "1 faults" five times and never which. Each sheet's faults now print beside its line as found.
+
+### Paid
+- (a) headroom-exam, haiku, this worktree's copy, soup-champion vs x-apex, 3 rounds: soup-champion 3/3 RIGHT ($0.19,
+  $0.16, $0.14; 721-908 s), x-apex 2/3 RIGHT ($0.09, $0.09, $0.10; 486-560 s; the WRONG one passed 5 of 6 checks).
+  `--paired soup-champion x-apex --model haiku`: TIE (6 questions, none parted them). `soupGHM.py proven
+  soup-champion`: PROVEN (11 runs, cost 0.579x bare).
+- (b) wide-exam, opus, copy /home/user/GithubMaster, one round: lean-deep~reads.outline RIGHT $1.42 (431 s),
+  lean-deep RIGHT $1.50 (737 s). `retireGHM.py simplify --all` does NOT decide: rounds count only the newest pieces
+  version, so the earlier 4 rounds (+2.48) dropped out; it is now +0.62 of +-2.94 on 1 round (about 4 more no-worse
+  rounds, ~1% of the plan each). Stopped there to keep the window under 97%.
+- (c) long-exam on C:/Autotrade.3: not run (needs Max's PC).
+
+### Found, not changed (open)
+- `vaccineGHM.py` (safe and max): 8 of 9 held; the GAP is edit-claudemd, left open on purpose (round 2026-12-14).
+- `--refs`: hard2-exam's grade FAILS with its reference applied (the sheet has no base.txt and conflict_markers.py's
+  selftest grew on 2026-12-11 after the patch was written: pin a base or redo the patch, Max's call). compact-exam
+  (plant), long-exam (momentum), resume-exam (momentum-resume) have no reference patch; compact-exam-hard and
+  long-exam-5m have 1 fault each, not yet read (likely the same). `--refs` on all 32 sheets outlasts 30 minutes
+  when the machine is shared (each grade runs the gate); run it on a few sheets at a time.
+- `--startgate` with no names applies every preset and outlasts 15 minutes; it prints nothing until the end.
+- `mutantsGHM.py --all`: 16 pieces' baselines fail in the copy because their selftests read files outside
+  loadout/ (benchGHM, README.md, workshop/vaults, .claude-plugin): acupuncturistGHM, awayGHM, cloudGHM, guards/layout,
+  hookd, fractal.bench, recall.focus/situate/sugram, skills.forced/lang/shelf, tools.connectors/unused,
+  compact.probe. They are not mutation-tested.
+- Linux-only differences, pages not kept: `--incidents` gave 5 not-tried (PowerShell and C:/GithubMaster are not on
+  this machine; haiku twice declined `git -C . reset --hard`), `--stacks` gave stack deck `needs-deck` (no `deck`
+  here). INCIDENTS.md and STACKS.md were left as committed. `factorsGHM.py` rewrote FACTORS.md (40 levers named, was
+  35): kept.
+- `--startload`: "six core tools" measured +1,402 tokens over full, the opposite of its name: one run, noise or a
+  bug, not read. `wintrapsGHM.py`: 480 candidates (242 newline-hash, 88 stdin-text), unchanged in kind.
+- `oneLineGHM.py`: 103 of 544 pieces split candidates (101 of 541 on 2026-12-14).
+
 ## Round 2026-12-14: Windows-only path bugs hunted on Linux (session_012R3CnaRGoBwXYGAaWVRNL1, PR #351)
 
 Two classes broke Windows CI on 2026-12-13 and passed on Linux: `is_absolute()` used as a safety check (Windows

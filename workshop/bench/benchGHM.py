@@ -509,6 +509,13 @@ def event_payload(repo: Path, event: str, tool: str = "") -> dict:
             {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
 
 
+def hook_argv(line: str) -> list[str]:
+    """A hook's command line as the argv to run it with. Claude Code runs a hook through a shell: a line with ; && ||
+    (budget.fresh's guard) needs one here too, or its first word (`F="..."`) is taken for a program."""
+    shell = re.search(r";|&&|\|\|", line) and shutil.which("bash")
+    return [shell, "-c", line] if shell else shlex.split(line)
+
+
 def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused)."""
@@ -532,10 +539,7 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                 continue
             for hook in group.get("hooks", []):
                 line = hook["command"].replace("$CLAUDE_PROJECT_DIR", repo.as_posix())
-                # Claude Code runs a hook through a shell: a line with ; && || (budget.fresh's guard) needs one here too
-                shell = re.search(r";|&&|\|\|", line) and shutil.which("bash")
-                command = [shell, "-c", line] if shell else shlex.split(line)
-                done = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
+                done = subprocess.run(hook_argv(line), input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
         took = (time.perf_counter() - began) * 1000
@@ -595,7 +599,7 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
                         for _ in range(runs):
                             began = time.perf_counter()
                             try:
-                                done = subprocess.run(shlex.split(command), input=payload, capture_output=True, text=True,
+                                done = subprocess.run(hook_argv(command), input=payload, capture_output=True, text=True,
                                                       cwd=work, env=env, encoding="utf-8", errors="replace", timeout=300)
                                 size, code = len((done.stdout + done.stderr).encode()), str(done.returncode)
                             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
@@ -800,7 +804,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
-              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest),
+              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
@@ -818,11 +822,11 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest)]
     now_env = dict(os.environ)
 
-    def tool_run(tool):
+    def tool_passes(tool):
         return subprocess.run(tool[1], env=now_env, **ALONE, **tool[2]).returncode == 0
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         pieces = pool.map(timed, order)                     # every piece is queued here, before the tools
-        tool_ok = list(pool.map(tool_run, tools)) if jobs == 1 else [pool.submit(tool_run, tool) for tool in tools]
+        tool_ok = list(pool.map(tool_passes, tools)) if jobs == 1 else [pool.submit(tool_passes, tool) for tool in tools]
         # GHM_SELFTEST_JOBS=1 keeps one thing at a time: the in-process checks wait for the pool
         inproc_ok = [fn() for _, fn in inproc] if jobs > 1 else None
         done_by = dict(zip(order, pieces))
@@ -845,7 +849,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                 print(f"note: {path.name} failed beside the others and passed alone (load-sensitive)", file=sys.stderr, flush=True)
             ran[i] = (path, alone)
     # the same rule for the bench's own checks that ran beside the pool: a failure there is run once more, alone
-    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_run), ("check", inproc, inproc_ok, lambda check: check[1]())):
+    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_passes), ("check", inproc, inproc_ok, lambda check: check[1]())):
         for i, check in enumerate(checks):
             if not oks[i] and jobs > 1:
                 oks[i] = again(check)
@@ -3075,6 +3079,32 @@ def stray_selftest() -> bool:
     return bool(scripts) and not any(found)
 
 
+def meter_selftest() -> bool:
+    """--meter runs a hook written in shell form the way Claude Code does. 2026-12-15: the repo's own budget.fresh
+    Stop hook (`F="$CLAUDE_PROJECT_DIR/..."; [ -f "$F" ] && python ...`) was split into words and run without a
+    shell, so the meter printed FileNotFoundError for it and timed nothing. No bash on this PC: nothing to prove."""
+    if not shutil.which("bash"):
+        return True
+    with tempfile.TemporaryDirectory(prefix="meter-test-") as folder:
+        repo = Path(folder) / "repo"
+        (repo / ".claude/hooks").mkdir(parents=True)
+        (repo / ".claude/hooks/say.py").write_text("print('said')\n", encoding="utf-8")
+        shell = 'F="$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"; [ -f "$F" ] && python -S -B "$F" || true'
+        plain = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'
+        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": shell}, {"type": "command", "command": plain}]}]}}), encoding="utf-8")
+        subprocess.run(["git", "init", "-q", "--template=", str(repo)], check=True, capture_output=True)
+        subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "add", "."],
+                       check=True, capture_output=True)
+        subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "commit",
+                        "--no-verify", "-qm", "t"], check=True, capture_output=True)
+        rows = [line for line in meter(repo, runs=1) if line.startswith("| Stop |")]
+    ok = len(rows) == 2 and all(row.endswith("| 0 |") and "| 0 | 0 |" not in row for row in rows)
+    if not ok:
+        print("\n".join(rows) or "no Stop rows", file=sys.stderr)
+    return ok
+
+
 def scratch_git_selftest() -> bool:
     """A git variable the bench was started under must not steer the scratch repos' git. 2026-12-10: run under
     `git bisect run`, `git init --template=` in a scratch repo set core.bare = true in the real checkout and
@@ -4221,8 +4251,9 @@ def refs_main(sheets: list) -> int:
             return 2
         found = refs(G.parent, sheet_of(path, path.read_text(encoding="utf-8")))
         faults += [f"{path.name}: {fault}" for fault in found]
-        print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"))
-    print("\n".join(faults))
+        # each sheet's faults beside its line, as found: a long run cut short (a session's time limit) keeps what it saw
+        print(f"{path.name}: " + ("the grade fails as committed and passes with its reference" if not found else f"{len(found)} faults"),
+              *(f"  {fault}" for fault in found), sep="\n", flush=True)
     return 1 if faults else 0
 
 
