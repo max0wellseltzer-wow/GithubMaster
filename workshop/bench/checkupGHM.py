@@ -854,8 +854,13 @@ def dispatched(source: str) -> set:
     return found - {"help", "--help", "-h", "--version", "--selftest"}
 
 
+# Verbs main() dispatches that had no surface case on 2026-12-15: named debt. A NEW verb is not allowed to join it.
+NO_CASE_YET = {"away", "clinic", "console", "init", "preset", "ready", "run", "serve", "setup", "shell-integration",
+               "spell", "update"}
+
+
 def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None,
-             main: str | None = None) -> list:
+             main: str | None = None, cases_text: list | None = None) -> list:
     """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every verb its
     main() dispatches is in that docstring and has a row (2026-12-13: `ghm away` was wired but on neither), every surface
     case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
@@ -863,6 +868,7 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
     text = read("CONTRACT.md") if text is None else text
     if not text:
         return ["CONTRACT.md is missing: the outside of ghm has no page"]
+    main_given = main is not None
     source = read("loadout/ghmGHM.py")
     door = (ast.get_docstring(ast.parse(source)) or "") if door is None else door
     if main is None:
@@ -881,6 +887,12 @@ def contract(text: str | None = None, door: str | None = None, cases: list | Non
     out = [f"ghm {v} is dispatched but not in the help" for v in sorted(wired - verbs)]
     out += [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs | wired) if f"`ghm {v}" not in text]
     out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
+    firsts = {line.partition("|")[2].split()[0] for line in
+              (cases_text if cases_text is not None else
+               read("workshop/bench/surface/cases.txt").splitlines() if main_given is False else [])
+              if "|" in line and line.partition("|")[2].split() and not line.lstrip().startswith("#")}
+    out += [f"ghm {v} has no surface case in cases.txt" for v in sorted(wired - firsts - NO_CASE_YET)
+            if cases_text is not None or not main_given]
     out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
     out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
     return out
@@ -896,6 +908,9 @@ def contract_selftest() -> bool:
     return (contract(page, door, ["01-x"], {"01-x"}, main) == []
             and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}, main))
             and "ghm far is dispatched but not in the help" in unseen and "ghm far has no row" in unseen
+            and "ghm far has no surface case" in " ".join(contract(page, door, ["01-x"], {"01-x"},
+                                                                  main.replace('"b.py"}', '"b.py", "far": "f.py"}'),
+                                                                  ["01-x | go", "02-y | b"]))
             and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}, main))
             and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set(), main))
             and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"}, main)))
