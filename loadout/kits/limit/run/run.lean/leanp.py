@@ -127,7 +127,7 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
          stack: str = "e") -> dict | None:
     """env None = this process's environment plus the stack's; the retry passes thinking_on() (it thinks)."""
     env = env if env is not None else {**base_env(), **STACKS[stack].get("env", {})}
-    p = subprocess.run(command(task, repo, model, tools, more, stack), cwd=repo, capture_output=True, text=True,
+    p = subprocess.run(command(task, repo, model, tools, more, stack), cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        stdin=subprocess.DEVNULL, env=env)
     try:
         d = json.loads(p.stdout)
@@ -211,7 +211,7 @@ def job(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost: b
             pass
     usd, code, said = chat.usd, 0 if n else 1, f"{n} messages, one session"
     if check and chat.session:
-        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True)
+        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
         code = c.returncode
         if code:
             again, more = retry(c.stdout + c.stderr, chat.session)
@@ -254,7 +254,7 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
     usd, said = d.get("total_cost_usd", 0), "cheap run only"
     code = 1 if d.get("is_error") else 0
     if check:
-        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True)
+        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
         code = c.returncode
         if code and d.get("session_id"):
             again, extra = retry(c.stdout + c.stderr, d["session_id"])
