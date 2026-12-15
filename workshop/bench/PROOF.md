@@ -5,6 +5,38 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-15: the commit gate made faster (session_012R3CnZZ5ZXnUZfM7R3goYL)
+
+How measured: each config/checks.txt command timed alone with `time`, the old file (`git show HEAD:...`) and the new
+one in turn, two rounds back to back on the 4-CPU cloud box shared with other sessions (load average 9 to 12; at
+load 75 the same selftests took 621 s, so compare only within a round). `benchGHM --selftests` CPU was ~265 s
+(user + sys) both ways: the change is wall time, not work.
+
+### Proven (re-run each with the command named)
+- `benchGHM.py --selftests`: 130 s and 123 s before, 107 s and 115 s after. The bench's own 18 tool selftests and
+  the names/homes checks now join the pieces' pool, and its 29 in-process checks run in the main thread while the
+  pool works (they ran after it, one by one: 27 to 35 s). Same 904 lines in the same order (diffed). A failure
+  beside the pool is run once more alone, as a piece's is; `GHM_SELFTEST_JOBS=1` still runs everything one at a time.
+  Seen red: `sprt` (in-process) and trimGHM's KEEP rule (a pool tool) broken at once gave `SELFTESTS FAILED (2 of
+  904): bench sprt; bench trim (trimGHM)`; restored, OK.
+- `dupes_check.py --all`: 1.5 s and 2.2 s before (10 s at load 75), 0.43 s and 0.56 s after, once its kept
+  fingerprints are warm (~/.cache/ghm/dupes-bodies.json, by each file's sha1; stamped with dupes_check.py's own bytes
+  and Python's version). `--selftest` (12 cases) proves a kept answer, a changed file parsed again, and a cache of
+  another stamp or not JSON ignored. Seen red: `MIN_NODES = 3` with a warm cache gave 37 twins, not the cached 0.
+- island 0.15 s, makeGHM 4 to 6 s, lookGHM 1.2 s: unchanged (makeGHM's 30 s and dupes' 10 s were the load-75 runs).
+
+### Found (not changed)
+- Where the CPU goes, sampled from /proc every 20 ms: python pieces ~80%, git ~17% (34k to 63k git runs per
+  `--selftests`; hookkit's root()/home() repeat in one process 5.2k times, ~11 CPU s, left alone: selftests change
+  repos between calls). Every child runs `python -B`, so each compiles what it imports (benchGHM.py: 72 ms);
+  a PYTHONPYCACHEPREFIX of checked-hash pycs cut ~30 CPU s but reached the code under test (bisect.gallop's
+  stale-.pyc case failed), so it was dropped.
+
+### Open
+- The pre-commit hook runs the six checks one after another (GHM_GATE_JOBS unset). `GHM_GATE_JOBS=8` in
+  `.githooks/pre-commit`, as verifyGHM sets it, would hide makeGHM/lookGHM/dupes (~7 s) behind the selftests; the
+  hook is protected from sessions, so it is Max's call.
+
 ## Round 2026-12-14: Windows-only path bugs hunted on Linux (session_012R3CnaRGoBwXYGAaWVRNL1, PR #351)
 
 Two classes broke Windows CI on 2026-12-13 and passed on Linux: `is_absolute()` used as a safety check (Windows

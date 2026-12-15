@@ -770,8 +770,61 @@ def selftests_in() -> list[tuple[str, bool]]:
         seconds[str(path.relative_to(G.parent))] = round(time.monotonic() - started, 2)
         return result
     order = sorted(paths, key=lambda path: -float(took.get(str(path.relative_to(G.parent)), 1.0)))
+    # The bench's own checks, beside the pieces' pool rather than after it (they were 27 to 35 s of a 152 to 291 s
+    # run one after another, 2026-12-15). Its tools' selftests are processes: they join the pool's queue, last (each
+    # is short), with the variables as they stand now, so an in-process check that sets GIT_DIR for a moment
+    # (scratch_git_selftest) cannot reach them. The in-process checks run here, in this thread, while the pool works.
+    here = Path(__file__).resolve().parent
+    checkup = "import sys; sys.path.insert(0, sys.argv[1]); import checkupGHM; sys.exit(not checkupGHM.{}())"
+    tools = [("names freeze (staged)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"], {"cwd": G.parent}),
+             ("homes (HOMES.txt)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"], {"cwd": G.parent}),
+             *((label, [sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"], {"capture_output": True})
+               for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
+                                   ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
+                                   ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
+                                   ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"))),
+             *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
+               for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
+                                   ("constitution_selftest", "checkup constitution"))),
+             ("bench surface (surfaceGHM)", [sys.executable, "-B", str(here / "surfaceGHM.py"), "--selftest"], {"capture_output": True}),
+             *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
+               for test, label in (("contract_selftest", "checkup contract"), ("windows_selftest", "checkup windows paths"),
+                                   ("win_order_selftest", "checkup windows order"),
+                                   ("small_verdicts_selftest", "checkup warns on skill verdicts under 6 cases"),
+                                   ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
+                                   ("machine_only_selftest", "checkup PATH is the machine's"),
+                                   ("hooks_selftest", "checkup hook paths")))]
+    inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
+              ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
+              ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest),
+              ("bench --rent, --startload", rent_selftest), ("bench --hindsight", hindsight_selftest),
+              ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
+              ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
+              ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
+              ("bench --paired", paired_selftest), ("bench sprt", sprt_selftest),
+              ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
+              ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
+              ("bench --exam: the gate runs first", preflight_selftest),
+              ("bench --exam: every arm installs before any session", arms_install_selftest),
+              ("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest),
+              ("bench --exam: a late question's fill is pasted, and checked first", fill_selftest),
+              ("bench --exam: a copy has no remote", remotes_selftest),
+              ("bench --exam: denials by tool, repeats counted", denied_selftest),
+              ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
+              ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest)]
+    now_env = dict(os.environ)
+
+    def tool_run(tool):
+        return subprocess.run(tool[1], env=now_env, **ALONE, **tool[2]).returncode == 0
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        done_by = dict(zip(order, pool.map(timed, order)))
+        pieces = pool.map(timed, order)                     # every piece is queued here, before the tools
+        tool_ok = list(pool.map(tool_run, tools)) if jobs == 1 else [pool.submit(tool_run, tool) for tool in tools]
+        # GHM_SELFTEST_JOBS=1 keeps one thing at a time: the in-process checks wait for the pool
+        inproc_ok = [fn() for _, fn in inproc] if jobs > 1 else None
+        done_by = dict(zip(order, pieces))
+        tool_ok = [ok if jobs == 1 else ok.result() for ok in tool_ok]
+    if inproc_ok is None:
+        inproc_ok = [fn() for _, fn in inproc]
     ran = [done_by[path] for path in paths]
     try:
         took_file.parent.mkdir(parents=True, exist_ok=True)
@@ -787,6 +840,14 @@ def selftests_in() -> list[tuple[str, bool]]:
             if not alone.returncode:
                 print(f"note: {path.name} failed beside the others and passed alone (load-sensitive)", file=sys.stderr, flush=True)
             ran[i] = (path, alone)
+    # the same rule for the bench's own checks that ran beside the pool: a failure there is run once more, alone
+    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_run), ("check", inproc, inproc_ok, lambda check: check[1]())):
+        for i, check in enumerate(checks):
+            if not oks[i] and jobs > 1:
+                oks[i] = again(check)
+                if oks[i]:
+                    print(f"note: bench {kind} '{check[0]}' failed beside the pool and passed alone (load-sensitive)",
+                          file=sys.stderr, flush=True)
     for path, done in ran:
         name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
         out.append((name, done.returncode == 0))
@@ -797,85 +858,11 @@ def selftests_in() -> list[tuple[str, bool]]:
         if done.returncode:                     # why, on stderr: a CI log otherwise shows only FAILED and the name
             print(f"--- {name} (exit {done.returncode}) ---\n"
                   + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
-    # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt
-    out.append(("names freeze (staged)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"],
-                                                       cwd=G.parent, **ALONE).returncode == 0))
+    # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt;
     # homes at commit time: every file in a home of workshop/maps/HOMES.txt fits its name rule, every home's README block is fresh
-    out.append(("homes (HOMES.txt)", subprocess.run([sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"],
-                                                    cwd=G.parent, **ALONE).returncode == 0))
-    out.append(("bench arm `<preset>@<KEY>=<value>`", arm_selftest()))
-    out.append(("bench --incidents finds its repo", incident_repo_selftest()))
-    out.append(("bench --exam", exam_selftest()))
-    out.append(("bench --exam --keep", keep_selftest()))
-    out.append(("bench --exam base", base_selftest()))
-    out.append(("bench --exam --plan-stop", plan_held_selftest()))
-    out.append(("bench --exam grade checks", checks_selftest()))
-    out.append(("bench --rent, --startload", rent_selftest()))
-    out.append(("bench --hindsight", hindsight_selftest()))
-    out.append(("no piece makes a repo that is no folder", stray_selftest()))
-    out.append(("bench --odds", odds_selftest()))
-    out.append(("bench --power", power_selftest()))
-    out.append(("a git variable does not steer the scratch repos", scratch_git_selftest()))
-    out.append(("bench --keys", keys_selftest()))
-    out.append(("bench --refs", refs_selftest()))
-    out.append(("bench --armer", armer_selftest()))
-    out.append(("bench --paired", paired_selftest()))
-    out.append(("bench sprt", sprt_selftest()))
-    out.append(("rent: a crashed API call is no run", rent_crash_selftest()))
-    out.append(("bench --startgate", startgate_selftest()))
-    out.append(("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"),
-                child_selftest()))
-    out.append(("bench --exam: the gate runs first", preflight_selftest()))
-    out.append(("bench --exam: every arm installs before any session", arms_install_selftest()))
-    out.append(("bench: copy_live survives a file that vanishes mid-copy", copy_live_selftest()))
-    out.append(("bench --exam: a late question's fill is pasted, and checked first", fill_selftest()))
-    out.append(("bench --exam: a copy has no remote", remotes_selftest()))
-    out.append(("bench --exam: denials by tool, repeats counted", denied_selftest()))
-    out.append(("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest()))
-    out.append(("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest()))
-    here = Path(__file__).resolve().parent
-    out.append(("bench next (nextGHM)", subprocess.run([sys.executable, "-B", str(here / "nextGHM.py"), "--selftest"],
-                                                     capture_output=True, **ALONE).returncode == 0))
-    out.append(("bench series (seriesGHM)", subprocess.run([sys.executable, "-B", str(here / "seriesGHM.py"), "--selftest"],
-                                                         capture_output=True, **ALONE).returncode == 0))
-    out.append(("bench tune (tuneGHM)", subprocess.run([sys.executable, "-B", str(here / "tuneGHM.py"), "--selftest"],
-                                                     capture_output=True, **ALONE).returncode == 0))
-    for tool, label in (("retireGHM", "bench retire"), ("stampGHM", "bench stamp"), ("heardGHM", "bench heard")):
-        out.append((f"{label} ({tool})", subprocess.run([sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"],
-                                                        capture_output=True, **ALONE).returncode == 0))
-    out.append(("bench yield (yieldGHM)", subprocess.run([sys.executable, "-B", str(here / "yieldGHM.py"), "--selftest"],
-                                                       capture_output=True, **ALONE).returncode == 0))
-    out.append(("bench trim (trimGHM)", subprocess.run([sys.executable, "-B", str(here / "trimGHM.py"), "--selftest"],
-                                                     capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup neighbours, .mcp.json drive letters", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                        "import checkupGHM; sys.exit(not checkupGHM.neighbours_selftest())", str(here)],
-                                                       capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup constitution", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                        "import checkupGHM; sys.exit(not checkupGHM.constitution_selftest())", str(here)],
-                                                       capture_output=True, **ALONE).returncode == 0))
-    out.append(("bench surface (surfaceGHM)", subprocess.run([sys.executable, "-B", str(here / "surfaceGHM.py"), "--selftest"],
-                                                            capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup contract", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                    "import checkupGHM; sys.exit(not checkupGHM.contract_selftest())", str(here)],
-                                                   capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup windows paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                         "import checkupGHM; sys.exit(not checkupGHM.windows_selftest())", str(here)],
-                                                        capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup windows order", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                         "import checkupGHM; sys.exit(not checkupGHM.win_order_selftest())", str(here)],
-                                                        capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup warns on skill verdicts under 6 cases", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                      "import checkupGHM; sys.exit(not checkupGHM.small_verdicts_selftest())", str(here)],
-                                                     capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup install.py reads no sys.argv[1]", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                         "import checkupGHM; sys.exit(not checkupGHM.argv_repo_selftest())", str(here)],
-                                                        capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup PATH is the machine's", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                                 "import checkupGHM; sys.exit(not checkupGHM.machine_only_selftest())", str(here)],
-                                                                capture_output=True, **ALONE).returncode == 0))
-    out.append(("checkup hook paths", subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                                                      "import checkupGHM; sys.exit(not checkupGHM.hooks_selftest())", str(here)],
-                                                     capture_output=True, **ALONE).returncode == 0))
+    out += [(label, ok) for (label, _, _), ok in zip(tools[:2], tool_ok[:2])]
+    out += [(label, ok) for (label, _), ok in zip(inproc, inproc_ok)]
+    out += [(label, ok) for (label, _, _), ok in zip(tools[2:], tool_ok[2:])]
     return out
 
 
