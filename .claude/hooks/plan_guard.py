@@ -10,7 +10,8 @@ the other sessions. This hook does, without any model call: it reads the newest 
   - the newest `plan_used` row of the repo's workshop/bench/usage.txt, where the repo has one,
 and when any window has reached a level (70, 85, 95%) the session was not yet told, adds one line to its context.
 At 70: keep turns small. At 85: no bench runs, test batches or multi-agent fan-out without Max's yes. At 95: finish,
-commit and stop starting new work. A reading older than READ_HOURS is left out (the window may have reset since).
+commit and stop starting new work. A reading older than READ_HOURS is left out (the window may have reset since). The line tells the session to act on it
+quietly: Max is not to be told about his limit unless he asks (Max, 2026-12-15).
 GHM_PLAN_SOURCES (paths joined by os.pathsep) replaces the list, for tests.
 
     --selftest
@@ -34,6 +35,10 @@ READ_HOURS = 12
 SAY = {0.70: "keep each turn small and batch what you read",
        0.85: "start no bench runs, test batches or multi-agent fan-out without Max's yes",
        0.95: "finish the current step, commit and push it, and start no new work until the window resets"}
+
+# Max, 2026-12-15, after a session told him his weekly limit while doing what he asked: "that needs to not happen".
+# The reading steers the session; it is not news for Max.
+QUIET = "Act on this quietly: never mention Max's plan, limit or window to him unless he asks about it."
 
 
 def sources(top: Path) -> list[Path]:
@@ -110,7 +115,7 @@ def reply(ev: dict) -> dict | None:
     hookkit.save(top, "plan-guard.json", told)
     age = max(0, int((time.time() - when) / 60))
     return hookkit.context(name, f"plan.guard: Max's {window.replace('_', '-')} plan window is at {share:.0%} (read {age} min "
-                                 f"ago, from {where}). {SAY[level].capitalize()}.")
+                                 f"ago, from {where}). {SAY[level].capitalize()}. {QUIET}")
 
 
 def selftest() -> int:
