@@ -5,6 +5,33 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-14: Windows-only path bugs hunted on Linux (session_012R3CnaRGoBwXYGAaWVRNL1, PR #351)
+
+Two classes broke Windows CI on 2026-12-13 and passed on Linux: `is_absolute()` used as a safety check (Windows
+calls `/etc` and `C:x` relative), and `sorted(paths)` written into a committed page (Windows ignores case).
+
+### Proven (re-run each with the command named)
+- Windows path order, simulated on Linux, holds for every committed page CI checks: `python -B
+  workshop/bench/checkupGHM.py` (check `win order`: guard --homes, guard --selftest, benchGHM --map-check, each with
+  PurePath ordered as on Windows). Seen red: the old guard `home_block` (no `key=`) gives 2 faults.
+- The whole of `verifyGHM.py` under the same order (a sitecustomize.py on PYTHONPATH that patches
+  `pathlib.PurePath.__lt__/__le__/__gt__/__ge__` to compare `p.as_posix().lower().split("/")`): VERIFY OK, 2,159
+  Python processes, 405 selftests. The write mode of benchGHM --map, atlasGHM, factorsGHM, guard --homes-write and
+  gentleGHM --write gave byte-identical pages both ways.
+- `own_handoff` (guard.py) refuses a `GHM_HANDOFF_DIR` with a drive or `..` on every system: `python -S -B
+  loadout/guards/layout/guard.py --selftest` (5 cases, red on the old `os.path.isabs`).
+
+### Found clean (read, not changed)
+- Class A: of 34 `is_absolute`/`isabs` sites under loadout/, .claude/hooks/, workshop/, 33 make a path whole by
+  joining it to the repo and then call `relative_to`: safe, since a Windows join anchors `/etc` to the repo's drive.
+  `place()` and guard.py's cd-unknown branch refuse more on Windows, never less.
+- Class B: liveGHM livecases, tuneGHM rhythm, yieldGHM workflows, soupGHM stacks and labGHM modules sort alike on both
+  systems. fleetGHM's fleet-out sorts differently, but REPORT.md sorts its rows as text.
+
+### Open
+- `win order` covers the three generators CI checks. A new generator whose page is committed needs a row in
+  `ORDERED` (checkupGHM.py).
+
 ## Round 2026-12-13: hooks run warm (loadout/hookd), session_012R3CndWrUwAiRLPDNKiwGD
 
 Asked by Max: a per-session warm hook server, so the hooks that fire on every prompt and tool call stop paying for a
