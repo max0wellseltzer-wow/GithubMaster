@@ -5,6 +5,49 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-15: skills and protocols combined for this repo's own sessions (session_012R3CnZZ5ZXnUZfM7R3goYL, helper)
+
+Max (2026-12-15): install and combine prompts, harnesses and protocols GHM already has, for the good of GHM. Scope:
+skills, protocol docs, stacks; no hook, guard, gate, settings or config change. No paid run (plan window).
+
+### Installed (with `python loadout/skillsGHM.py install . <name>`)
+- `rebuild-detector-quick`, `skill-dupe-check-quick`, `do-not-reopen-lookup` (listed): the three catalogue skills
+  whose 2026-12-13 haiku re-run (`benchGHM.py --skill-evals`) won every case and lost none (2/0/0, 3/0/0, 2/0/0;
+  TOO FEW alone, the nodupes and forge themes pooled WIN 14/1/5 and 22/6/5) and that serve this repo's own rules:
+  "update the tool we have, never remake it" (works with no code graph, which a fresh worktree lacks: doctor's
+  one fault here), step 1 of the forge loop, and the sealed list `workshop/vaults/rules/harness-do-not-reopen-list.md`.
+- `lessons-sweep` (new, `loadout/skills/memory/lessons-sweep/`, typed only, 0 start bytes): systems 06, 07 and 08
+  each propose into a different file (`.claude/rule-proposals.md`, `<git>/recipe-proposals/`, `LESSONS.md`); one
+  /lessons-sweep runs the two code-only loops and lists all three for Max. Applies nothing.
+- `workshop/vaults/sessions/SWEEP.md` step 6 now runs `allergistGHM.py . --propose` and `recipe_bash.py propose`
+  beside `collect.py --lessons`; step 7 reports all three.
+- `loadout/skillsGHM.py` (extended, not remade): accepts `disable-model-invocation`, and installing into GithubMaster
+  itself writes `{{GHM}}` as `.`, not the absolute path of the one checkout or worktree it ran from.
+  `python -B loadout/skillsGHM.py --selftest` -> `selftest: ok (268 skills)`.
+
+### Numbers
+- Start bytes (`benchGHM.start_bytes`, no session): skills 11,242 -> 12,354 (+1,112 B, ~280 tokens a request, the
+  three listed skills; lessons-sweep 0); listed skills 27 -> 30; CLAUDE.md 2,993 unchanged. Hook output read 5,359
+  then 6,490 B between runs with no hook or settings change in this round: state, not this work.
+- `--startload .` (one real haiku start, before the change): 13,472 and 15,105 tokens on two identical runs, so a
+  +280-token change is inside its noise; the byte count above is the number to trust.
+- `doctorGHM.py .` ALIVE 0 faults (before: 1, the graph missing in a fresh worktree); `checkupGHM.py` 42 checks, 0 faults.
+
+### Considered and turned down
+- recipe.bash in this repo or in the `systems` stack: the 06 proposer finds 0 here because recipe.bash is not
+  installed (`config/stack.txt`: handoff), but it is a PostToolUse hook on every Bash call: a settings change (out
+  of scope) and unmeasured. Max's call.
+- A new preset of x-apex + systems: x-apex has the best number on file (8/8, $0.087 a RIGHT) but a combination
+  with no run is a guess, and the paid runs wait on the plan window (memory: soup-champion vs x-apex first).
+- A `ghm chain` button for the sweep: chainGHM's fence takes ghm words only, and the loops are not ghm words.
+- A new .claude/workflows JS: the loops are code, not agents; opsGHM compiles agent workflows (ticket 06 said so).
+- More listed skills (twin-check-all 2/0/0, skill-verdict-sign 3/0/0, skill-incident-replay 2/0/0): each wins on its
+  cases but is for a rarer task here, and every listed skill costs on every request; install when the task comes.
+- The brain skill library: not on this machine (`/home/user/brain` absent).
+
+### Open
+- No with/without run on this repo's own tasks for the three listed skills; their eval cases are synthetic.
+
 ## Round 2026-12-15: the ship task built, not yet run (session_012R3CnZZ5ZXnUZfM7R3goYL; systems ticket 02)
 
 Built to answer "does breath.ship ship with fewer model tokens than a session by hand, as right?":
