@@ -7,12 +7,14 @@ flaky-test-verdict, and at each installed plugin skill
     PreToolUse Edit|Write|MultiEdit python -S -B .claude/hooks/skill_cue.py edit
     python skill_cue.py --selftest
     python skill_cue.py --plugins        each installed plugin skill: cued on fixed words, on its own words, or left out
+    python skill_cue.py --hidden         each HIDDEN skill and whether settings hides it; exit 1 on drift
     python skill_cue.py --audit [JSONL]  in past transcripts (default: every one under ~/.claude/projects), each cue
                                          given and whether the session then used that skill before the next prompt
 
 prompt  the owner's own words (not a relayed notification) about slowness or a hang -> profile-first; about red,
         failing or cancelled CI/checks, or a merge conflict -> steward; a flaky test, or one that passes on retry ->
-        flaky-test-verdict.
+        flaky-test-verdict. Each skill in HIDDEN (taken out of the start listing by skillOverrides) whose words the
+        prompt holds -> its short summary and the path of its SKILL.md: 0 bytes at start, one line when it fits.
         Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
         Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
         line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
@@ -57,6 +59,46 @@ LINES = {
     "hook-preflight": "hook-preflight: this edit changes a hook. Before it goes live: `python .claude/skills/hook-preflight/"
                       "hook_preflight.py .claude/settings.json` (add --cases for the events it must block with exit 2).",
 }
+# Skills hidden from the start listing (settings.json skillOverrides "user-invocable-only", Max 2026-12-14): their
+# descriptions are byte copies of the brain repo's skill-library and cost 6 KB at every start. Here each is a short
+# summary instead, said only when the prompt's words fit. The Skill tool cannot start a hidden skill, so the line
+# says to read its SKILL.md. Key -> (words, summary).
+HIDDEN = {
+    "brittle-test-audit": (r"\bbrittle\b|over-?(specified|fitted)|harmless refactor|implementation details",
+                           "find tests that break on changes that should not matter (reordered defs, renamed locals, "
+                           "hash seed, TZ, cwd): `python .claude/skills/brittle-test-audit/brittle_audit.py`"),
+    "token-usage-guide": (r"(switch\w*|chang\w*|mov\w*) (to |the )?(model|haiku|sonnet|opus)|cheaper model|lower(ing)? "
+                          r"(the )?effort|\b(clear|compact)\w*\b.{0,40}\b(worth|save|saves|cost|waste)",
+                          "price a model switch, /clear, /compact or a cheaper subagent against staying put: WORTH IT, "
+                          "BREAK-EVEN or WASTEFUL (`python .claude/skills/token-usage-guide/token_usage_guide.py`)"),
+    "semgrep": (r"\bsemgrep\b|static analysis|\bsast\b|(security|vulnerabilit\w*) (scan|audit)",
+                "a Semgrep security scan: pick rulesets, get approval, run, merge to SARIF"),
+    "agentic-actions-auditor": (r"claude-code-action|(audit|review|secur\w*|prompt injection).{0,40}(workflows?|github "
+                                r"actions?)\b|\b(workflows?|github actions?).{0,40}(audit|secur\w*|prompt injection)",
+                                "audit GitHub Actions workflows that run AI agents for attacker input reaching the agent"),
+    "python-performance-optimization": (r"\boptimi[sz](e|ing)\b|\bbottlenecks?\b|cprofile|memory (leak|use|usage)",
+                                        "profile and speed up Python (cProfile, memory profilers); profile-first first"),
+    "python-testing-patterns": (r"\bpytest\b|\bmock(s|ing)?\b|\b(write|writing|add|adding) (\w+ )?tests?\b",
+                                "pytest patterns: fixtures, parametrize, mocking, test layout"),
+    "changelog-automation": (r"\bchangelogs?\b|release notes|conventional commits?",
+                             "changelogs and release notes from commits in Keep a Changelog form"),
+    "agent-md-refactor": (r"(refactor|split|trim|shrink|slim|bloat\w*).{0,40}(claude|agents)\.md|(claude|agents)\.md"
+                          r".{0,40}(bloat\w*|too (long|big)|refactor|split)",
+                          "split a bloated CLAUDE.md or AGENTS.md into linked pages (progressive disclosure)"),
+    "crafting-effective-readmes": (r"\b(write|writing|improve|rewrite|draft|craft\w*|new)\b.{0,20}\breadmes?\b",
+                                   "README templates and checklists matched to the audience"),
+    "staged-secret-scan": (r"\bsecrets?\b.{0,30}\b(scan|leak\w*|commit\w*|push\w*)|leak\w* (an? )?(key|token|secret)", ""),
+    "hook-preflight": (r"\b(test|check|preflight|dry-run)\b.{0,20}\bhooks?\b|\bhooks?\b.{0,30}\b(break|broke|fail\w*|silent)", ""),
+}
+for _key, (_, _summary) in HIDDEN.items():
+    if _summary:
+        LINES[_key] = (f"{_key} (hidden from the skill listing) fits this: {_summary}. Read and follow "
+                       f".claude/skills/{_key}/SKILL.md; the Skill tool cannot start it.")
+HIDDEN_WORDS = {key: re.compile(words, re.I) for key, (words, _) in HIDDEN.items()}
+# Text the HIDDEN words skip: fenced and inline code, and a double-quoted run of 40+ characters (a pasted command).
+# 2026-12-14: a permission grant quoting a whole command that listed 11 skill names cued 5 of them.
+QUOTED = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"]{40,}\"", re.S)
+LIST_OF = 3
 STATE = "skill_cue.json"
 # Installed plugin skills (claude.ai syncs them to ~/.claude/plugins/synced/<id>/<plugin>/skills/<skill>/).
 # Key -> (plugin, skill, words). The words come from each SKILL.md's own "Use when" line (Max, 2026-12-13: use the
@@ -175,7 +217,7 @@ def plugin_line(key: str) -> str:
             f"(skill \"{key}\") and follow it, before answering.")
 
 
-CUE = re.compile(r"^(profile-first|steward|already-done): |^(\S+:\S+) \(an installed plugin\) fits", re.M)
+CUE = re.compile(r"^(" + "|".join(map(re.escape, ["already-done", *LINES])) + r")(?: \(hidden from the skill listing\) fits this)?: |^(\S+:\S+) \(an installed plugin\) fits", re.M)
 
 
 def audit(paths) -> dict:
@@ -196,7 +238,10 @@ def audit(paths) -> dict:
                 continue
             kind = d.get("type")
             if kind == "attachment":
-                for m in CUE.finditer(str((d.get("attachment") or {}).get("content") or "")):
+                content = (d.get("attachment") or {}).get("content") or ""
+                # hook context comes as a list of strings: str() of it hid every cue but the first (2026-12-14)
+                content = "\n".join(map(str, content)) if isinstance(content, list) else str(content)
+                for m in CUE.finditer(content):
                     key = m.group(1) or m.group(2)
                     tally.setdefault(key, [0, 0])[0] += 1
                     open_cues.add(key)
@@ -215,6 +260,31 @@ def audit(paths) -> dict:
                             tally[key][1] += 1
                             open_cues.discard(key)
     return tally
+
+
+def hidden_report(top) -> tuple[list, list]:
+    """(one line per HIDDEN skill, drift lines). Drift: a HIDDEN skill with no SKILL.md here, one still in the start
+    listing (not user-invocable-only in .claude/settings.json), or a project skill hidden there with no cue, which
+    nothing would ever point a session at."""
+    import json
+    try:
+        overrides = json.loads((Path(top) / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
+    except (OSError, ValueError, AttributeError):
+        overrides = {}
+    rows, drift = [], []
+    for key, (words, summary) in HIDDEN.items():
+        here = (Path(top) / SKILLS / key / "SKILL.md").is_file()
+        shelved = overrides.get(key) == "user-invocable-only"
+        rows.append(f"{key:34} {'hidden' if shelved else 'LISTED':7} {'' if here else 'MISSING '}{(summary or LINES.get(key, ''))[:70]}")
+        if not here:
+            drift.append(f"{key}: cued but .claude/skills/{key}/SKILL.md is not here")
+        if not shelved:
+            drift.append(f"{key}: cued as hidden but still in the start listing (skillOverrides)")
+    for name, how in sorted(overrides.items()):
+        if how == "user-invocable-only" and ":" not in name and (Path(top) / SKILLS / name / "SKILL.md").is_file() \
+                and name not in HIDDEN and name not in LINES:
+            drift.append(f"{name}: hidden from the listing and no cue names it")
+    return rows, drift
 
 
 def said(top, session: str, key: str) -> bool:
@@ -236,7 +306,9 @@ def from_prompt(text: str) -> list:
         out.append("steward")
     if FLAKY.search(text):
         out.append("flaky-test-verdict")
-    return out
+    said_ = QUOTED.sub(" ", text)          # a command or path quoted in the prompt names a skill, it does not ask for one
+    hidden = [key for key, words in HIDDEN_WORDS.items() if words.search(said_) and key not in out]
+    return out + (hidden if len(hidden) < LIST_OF else [])   # three or more at once: a pasted list, not a need
 
 
 def from_bash(command: str, output: str) -> list:
@@ -316,7 +388,20 @@ def selftest() -> int:
              ("CI is red on my PR", ["steward"]), ("the macOS checks got cancelled", ["steward"]),
              ("fix the merge conflict", ["steward"]), ("this takes forever and the build fails", ["profile-first", "steward"]),
              ("the parser test is flaky", ["flaky-test-verdict"]), ("it passes on retry, no idea why", ["flaky-test-verdict"]),
-             ("write the handoff note", []), ("check the docs for red herrings", []), ("make it faster to read", []), ("", [])]
+             ("write the handoff note", []), ("check the docs for red herrings", []), ("make it faster to read", []), ("", []),
+             ("run semgrep over loadout", ["semgrep"]), ("are these tests brittle?", ["brittle-test-audit"]),
+             ("audit the GitHub Actions workflows for prompt injection", ["agentic-actions-auditor"]),
+             ("write pytest fixtures for it", ["python-testing-patterns"]), ("update the changelog", ["changelog-automation"]),
+             ("optimize the bottleneck", ["python-performance-optimization"]), ("CLAUDE.md is bloated, trim CLAUDE.md", ["agent-md-refactor"]),
+             ("write a README for the kit", ["crafting-effective-readmes"]), ("is it worth switching to haiku", ["token-usage-guide"]),
+             ("did I leak a token?", ["staged-secret-scan"]), ("read the README first", []), ("the test fixture", []),
+             ("run `python .claude/skills/semgrep/run.py` again", []), ('Permission granted for this exact command: "python3 - '
+              'names=brittle-test-audit semgrep changelog-automation"', []),
+             ("skills: semgrep, brittle-test-audit, changelog-automation", []),
+             ("run semgrep and update the changelog", ["semgrep", "changelog-automation"])]
+    for key in HIDDEN:
+        if not CUE.search(LINES[key]) or CUE.search(LINES[key]).group(1) != key:
+            bad.append(f"audit would not see the cue for hidden skill {key}")
     for text, want in cases:
         if from_prompt(text) != want:
             bad.append(f"prompt {text!r}: {from_prompt(text)} != {want}")
@@ -367,7 +452,7 @@ def selftest() -> int:
         # audit: one cue used (Skill tool), one used (script under .claude/skills), one dropped by a new prompt
         import json as _j
         tr = home / "t.jsonl"
-        rows = [{"type": "attachment", "attachment": {"content": plugin_line("braid") + "\nsteward: this is about x"}},
+        rows = [{"type": "attachment", "attachment": {"content": [plugin_line("braid"), "steward: this is about x"]}},
                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill",
                                                                 "input": {"skill": "braid:braid"}}]}},
                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {
@@ -454,6 +539,14 @@ if __name__ == "__main__":
             print(f"{key:48} {how}")
         print(f"{len(rows)} installed plugin skill(s) under {plugin_homes()[0]}")
         sys.exit(0)
+    if "--hidden" in sys.argv:
+        rows, drift = hidden_report(Path.cwd())
+        for row in rows:
+            print(row)
+        for row in drift:
+            print("DRIFT " + row)
+        print(f"{len(rows)} hidden skill(s) cued; " + (f"{len(drift)} drift line(s)" if drift else "no drift"))
+        sys.exit(1 if drift else 0)
     if "--audit" in sys.argv:
         import os
         given = [a for a in sys.argv[sys.argv.index("--audit") + 1:] if not a.startswith("-")]
@@ -466,4 +559,7 @@ if __name__ == "__main__":
               f"{sum(v[1] for v in tally.values())} used")
         sys.exit(0)
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    if sys.stdin is None or sys.stdin.isatty():   # typed by a person (an option missing or mistyped): say how, never wait
+        print(__doc__.split("\n\n")[1].rstrip())
+        sys.exit(2)
     hookkit.run(lambda ev: reply(ev, mode))
