@@ -213,6 +213,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/flow/flow.split` | Big asks are split into 3-7 one-subject blocks in .flow/plan.md before any work, then worked one burst each. | not benched yet: run the full bench | flow |
 | `kits/guide/guide/guide.brace` | guide.brace: a prompt that matches a brace (a short thinking scaffold in .claude/braces/) is handed its steps. | not benched yet: run the full bench | plain, spark |
 | `kits/guide/guide/guide.learn` | guide.learn: Give a repo the /learn skill: the owner predicts first, then gets the smallest hint that moves them, one rung at a time, and a fixed bug ends in a six-line autopsy. |  | plain |
+| `kits/guide/guide/guide.pc` | guide.pc: pc <folder> <step>...: one single-line PowerShell 5 command per step, each checking it runs in the right git folder. | not benched yet: run the full bench | systems |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. |  | foolproof, plain |
 | `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its `\| Word \| Means \|` tables are explained when a prompt uses them. |  | plain |
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. |  | history |

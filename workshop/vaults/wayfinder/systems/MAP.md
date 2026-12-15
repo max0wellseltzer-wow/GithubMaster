@@ -43,3 +43,4 @@ Waves (each a fresh session; start one with `python -B workshop/build/makeGHM.py
 - [06-recipe-compiler](06-recipe-compiler.md): built recipe_bash.py propose (no model): a run of 2-6 commands in 3+ sessions/recipes -> proposed .sh + slash command in .git/recipe-proposals naming its sessions
 - [07-error-to-rule](07-error-to-rule.md): allergistGHM --propose: each 3+-session error becomes one unticked rule line with evidence in .claude/rule-proposals.md; fix from the error atlas; --word asks the small model; nothing applied without Max's tick
 - [08-sweep-lessons](08-sweep-lessons.md): collect.py --lessons: word-pair groups of card Lessons, haiku names them, 5+ session groups proposed in LESSONS.md (10 found, none applied)
+- [09-pc-commands](09-pc-commands.md): built guide.pc (systems stack): steps to one-line PowerShell 5 commands, each Set-Location + .git check; Unix forms, && ||, home folder, multi-line, quoting handled; selftest
