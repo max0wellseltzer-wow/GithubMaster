@@ -934,8 +934,8 @@ def small_verdicts(root: Path | None = None) -> list:
         stated = re.search(r"\((\d+) cases?\b", lines[n]) or re.search(r"\b(\d+) cases?\b", lines[n])
         cases = sum(map(int, counts.groups())) if counts else int(stated.group(1)) if stated else table
         if cases < 6:
-            out.append(f"{page.relative_to(root or G / 'skills').parent.parent.as_posix()} ({cases} cases)")
-    return out
+            out.append(f"{page.relative_to(root or G / 'skills').parent.parent.as_posix()} ({cases} cases, needs {6 - cases} more cases)")
+    return sorted(out)
 
 
 def small_verdicts_selftest() -> bool:
@@ -950,7 +950,8 @@ def small_verdicts_selftest() -> bool:
     for rel, text in pages.items():
         (root / rel / "evals").mkdir(parents=True)
         (root / rel / "evals" / "RESULTS.md").write_text(text, encoding="utf-8")
-    return small_verdicts(root) == ["a/a.x (2 cases)", "b/b.x (3 cases)", "e/e.x (0 cases)"]
+    return small_verdicts(root) == ["a/a.x (2 cases, needs 4 more cases)", "b/b.x (3 cases, needs 3 more cases)",
+                                     "e/e.x (0 cases, needs 6 more cases)"]
 
 
 CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
@@ -1042,8 +1043,8 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     found = faults(parallel="--serial" not in sys.argv)
     small = small_verdicts()
-    print("".join(line + "\n" for line in found) + (f"WARN {len(small)} skill evals report TIE, WIN or LOSS on under 6 cases "
-          f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES): " + ", ".join(small) + "\n" if small else "")
+    print("".join(line + "\n" for line in found) + "".join(f"WARN {line}: reports TIE, WIN or LOSS on under 6 cases "
+          f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES)\n" for line in small)
           + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)
