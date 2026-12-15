@@ -16,7 +16,6 @@ skipped. Cost every session: one hook run per Write or Edit (under 20 ms); 0 at 
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

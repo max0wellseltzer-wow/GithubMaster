@@ -28,7 +28,6 @@ without slow.background, and that repo gets nothing. (3) Whether a workflow suba
 CONTEXT. (4) /proc is Linux only: --proc prints "proc: not checked" elsewhere. Max's PC OS is NOT IN CONTEXT.
 """
 
-import json
 import shutil
 import subprocess
 import sys

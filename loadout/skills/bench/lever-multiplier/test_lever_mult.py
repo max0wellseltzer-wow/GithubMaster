@@ -481,7 +481,7 @@ class RoundThreeBreakTests(unittest.TestCase):
         # is the race, deterministically; the copy's selftest must still pass.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            script = copy_script(root)
+            copy_script(root)
             self.folders(root)
             (root / MEASURED / "cache.txt").write_text("saved 30 percent")
             driver = (

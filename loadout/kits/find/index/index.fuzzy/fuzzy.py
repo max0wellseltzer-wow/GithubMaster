@@ -13,7 +13,6 @@ Measured: not measured.
 
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
