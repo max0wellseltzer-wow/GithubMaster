@@ -114,7 +114,7 @@ CASES = {
 
 
 # More cases live in workshop/bench/livecases/*.py: each file defines CASES the same way, with S and LONGDIR given.
-for _f in sorted((Path(__file__).resolve().parent / "livecases").glob("*.py")):
+for _f in sorted((Path(__file__).resolve().parent / "livecases").glob("*.py"), key=lambda p: p.name):
     _ns = {"S": S, "LONGDIR": LONGDIR, "__file__": str(_f)}
     exec(compile(_f.read_text(encoding="utf-8"), str(_f), "exec"), _ns)
     _dup = set(_ns["CASES"]) & set(CASES)
