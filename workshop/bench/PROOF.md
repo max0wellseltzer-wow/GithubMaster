@@ -5,6 +5,15 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-15: the ship task built, not yet run (session_012R3CnZZ5ZXnUZfM7R3goYL; systems ticket 02)
+
+Built to answer "does breath.ship ship with fewer model tokens than a session by hand, as right?":
+`workshop/vaults/wayfinder/systems/ship-task/ship-exam.toml` (questions `hand` and `tool`, one copy each, its own
+bare origin; `stub/gh` stands in for GitHub; 8-check grade). benchGHM gained a question `setup`
+(`bench --exam setup` selftest). Proven with scripted sessions, no model: done right RIGHT 8/8 in both, untouched
+WRONG 2/8, `git add -A` WRONG 5/8. Open: the paid runs (sonnet, 3-5 an arm), refused 2026-12-15 by --plan-stop
+(seven-day 92%); the command is in the ticket's Progress.
+
 ## Round 2026-12-14: Windows-only path bugs hunted on Linux (session_012R3CnaRGoBwXYGAaWVRNL1, PR #351)
 
 Two classes broke Windows CI on 2026-12-13 and passed on Linux: `is_absolute()` used as a safety check (Windows
