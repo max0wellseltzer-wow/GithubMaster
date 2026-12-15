@@ -29,7 +29,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
-import settings_merge  # noqa: E402   repo_arg: a flag or a mistyped path is refused, nothing written
 PAGE = HERE / "SKILL.md"
 sys.path.insert(0, str(HERE.parents[3]))
 import settings_merge  # noqa: E402  repo_folder: a repo that is no folder is refused, not made

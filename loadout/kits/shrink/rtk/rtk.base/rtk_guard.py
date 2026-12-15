@@ -151,7 +151,7 @@ def resumed() -> bool:
     return isinstance(event, dict) and event.get("source") == "resume"
 
 
-def selftest() -> int:
+def start_rows() -> list:
     bad = []
     said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
                                          text=True, input=json.dumps({"source": source}), timeout=60).stdout
@@ -160,10 +160,7 @@ def selftest() -> int:
     bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
     bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
     bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
-    for line in bad:
-        print("  " + line)
-    print("RTK GUARD FAILED" if bad else "RTK GUARD OK")
-    return 1 if bad else 0
+    return bad
 
 
 def main() -> int:
@@ -219,9 +216,9 @@ def reply(event) -> tuple[int, str, str]:
 def selftest() -> int:
     global rules, unreadable
     saved = rules, unreadable
+    bad = start_rows()
     rules = lambda kind: ["git reset --hard*"] if kind == "deny" else []   # noqa: E731
     unreadable = lambda: []                                                # noqa: E731
-    bad = []
     try:
         quiet = (0, "", "")
         for name, ev in [("[1]", [1]), ("null", None), ('"s"', "s"), ("{}", {}),

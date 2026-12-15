@@ -226,7 +226,7 @@ def findings(repo: Path, everything: bool = False) -> list[str]:
         lines_t.append(row("tall", f"{len(tall) - TALL_LINES} more files are over {TALL} lines", "Read each with offset/limit"))
     wide.sort(reverse=True)
     lines_w = [row("wide", f"{path} has a line of {n} chars: Read cuts it off at {WIDE}",
-                   f"rewrap it where it is written") for n, path in wide[:WIDE_LINES]]
+                   "rewrap it where it is written") for n, path in wide[:WIDE_LINES]]
     if len(wide) > WIDE_LINES:
         lines_w.append(row("wide", f"{len(wide) - WIDE_LINES} more files have a line over {WIDE} chars", "rewrap each where it is written, longest first"))
     return lines_t + lines_w + out
