@@ -52,7 +52,7 @@ import re
 import shlex
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve()
 MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
@@ -292,9 +292,11 @@ def inside_layout(relative: str) -> bool:
 
 
 def deny(reason: str) -> int:
+    # named like dupes.graph's "REFUSED (dupes.graph): ": on 2026-12-14 6 of 10 hook refusals in GithubMaster's
+    # transcripts were this guard's and none said so, so no count of refusals per guard could find it
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": reason}}))
+        "permissionDecisionReason": "REFUSED (layout): " + reason}}))
     return 0
 
 
@@ -305,7 +307,9 @@ def own_handoff(relative: str, session: str, exists: bool) -> bool:
     session's first 8 hex digits, so no session can fill (or overwrite) another's, and the hook must have made it."""
     folder = (os.environ.get("GHM_HANDOFF_DIR") or "").strip("/")
     sid = re.sub(r"[^0-9a-f]", "", (session or "").lower())[:8]
-    return bool(exists and folder and sid and not os.path.isabs(folder)
+    # not os.path.isabs: on Windows that passes C:x and \\x (2026-12-13, the stack-line guard in applyGHM.py)
+    outside = PureWindowsPath(folder).anchor or ".." in PurePosixPath(folder.replace("\\", "/")).parts
+    return bool(exists and folder and sid and not outside
                 and re.fullmatch(re.escape(folder) + r"/\d{4}-\d{2}-\d{2}_\d{4}_" + sid + r"_handoff\.md", relative))
 
 
@@ -1136,6 +1140,9 @@ def selftest() -> int:
     expect("a note the hook never made", own_handoff(note, "8bb5a5b4-8e5d-5735", False), False)
     expect("a note in another folder", own_handoff("loadout/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
     expect("another file in the folder", own_handoff("workshop/vaults/perm handoffs/x.md", "8bb5a5b4", True), False)
+    for outside in ("C:x", "C:/x", "D:", "\\x", "../x"):      # a drive or a climb names no folder of this repo, on any system
+        os.environ["GHM_HANDOFF_DIR"] = outside
+        expect("handoff folder " + outside, own_handoff(outside + "/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
     os.environ.pop("GHM_HANDOFF_DIR")
     expect("no handoff folder set", own_handoff(note, "8bb5a5b4", True), False)
     if held_dir is not None:
@@ -1163,6 +1170,13 @@ def selftest() -> int:
     expect("status move", status_move("t/open/a.txt", "t/done/a.txt", table), True)
     expect("status move renames", status_move("t/open/a.txt", "t/done/b.txt", table), False)
     expect("status move elsewhere", status_move("r/a.md", "t/done/a.md", table), False)
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        deny("x is not allowed")
+    expect("a refusal names the guard", json.loads(said.getvalue())["hookSpecificOutput"]["permissionDecisionReason"],
+           "REFUSED (layout): x is not allowed")
     for problem in problems:
         print("FAIL " + problem)
     print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))

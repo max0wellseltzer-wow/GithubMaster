@@ -1,0 +1,4255 @@
+{
+ "args": {
+  "seed": "14",
+  "hybrid": true,
+  "quiet": true
+ },
+ "food": 664,
+ "food_by_source": {
+  "ghm": 155,
+  "deck": 440,
+  "brain": 55,
+  "ideas": 14
+ },
+ "log": [
+  {
+   "gen": 1,
+   "born": 630,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 1,
+   "ops": {
+    "transposon": 12,
+    "inversion": 10,
+    "mediant": 8,
+    "parthenogenesis": 16,
+    "apoptosis": 12,
+    "epigenetic": 8,
+    "heterosis": 9,
+    "polyploidy": 19,
+    "point": 11,
+    "graft": 5,
+    "symbiogenesis": 14,
+    "chimera": 5,
+    "duplication": 2,
+    "conjugation": 8,
+    "crossover": 8,
+    "reassortment": 5,
+    "meiosis": 1,
+    "horizontal": 3,
+    "frameshift": 4
+   },
+   "entropy": 4.013,
+   "killed": {
+    "duplicated lines": 6,
+    "size": 47,
+    "GRAY GOO: copies or writes itself": 2,
+    "failed mating": 47,
+    "apoptosis (culled)": 462
+   },
+   "p_mutate": 0.5,
+   "antibodies": 1,
+   "cut_fed": 5
+  },
+  {
+   "gen": 2,
+   "born": 645,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 12,
+    "inversion": 13,
+    "apoptosis": 16,
+    "mediant": 8,
+    "parthenogenesis": 19,
+    "epigenetic": 6,
+    "heterosis": 9,
+    "polyploidy": 17,
+    "chimera": 6,
+    "point": 10,
+    "graft": 5,
+    "symbiogenesis": 12,
+    "duplication": 1,
+    "conjugation": 8,
+    "crossover": 6,
+    "reassortment": 5,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 3,
+    "neoteny": 1
+   },
+   "entropy": 3.981,
+   "killed": {
+    "duplicated lines": 2,
+    "size": 52,
+    "GRAY GOO: copies or writes itself": 2,
+    "failed mating": 31,
+    "apoptosis (culled)": 632
+   },
+   "p_mutate": 0.85,
+   "antibodies": 2,
+   "cut_fed": 5
+  },
+  {
+   "gen": 3,
+   "born": 647,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 13,
+    "inversion": 15,
+    "apoptosis": 15,
+    "mediant": 8,
+    "parthenogenesis": 21,
+    "epigenetic": 5,
+    "heterosis": 9,
+    "polyploidy": 16,
+    "chimera": 5,
+    "point": 11,
+    "graft": 5,
+    "symbiogenesis": 12,
+    "duplication": 1,
+    "conjugation": 8,
+    "crossover": 6,
+    "reassortment": 5,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 2
+   },
+   "entropy": 3.915,
+   "killed": {
+    "duplicated lines": 7,
+    "size": 45,
+    "failed mating": 33,
+    "apoptosis (culled)": 631
+   },
+   "p_mutate": 0.85,
+   "antibodies": 3,
+   "cut_fed": 5
+  },
+  {
+   "gen": 4,
+   "born": 635,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 12,
+    "inversion": 14,
+    "apoptosis": 17,
+    "mediant": 9,
+    "parthenogenesis": 20,
+    "epigenetic": 5,
+    "heterosis": 10,
+    "polyploidy": 18,
+    "chimera": 5,
+    "point": 11,
+    "graft": 4,
+    "symbiogenesis": 13,
+    "duplication": 1,
+    "conjugation": 8,
+    "crossover": 5,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 2
+   },
+   "entropy": 3.879,
+   "killed": {
+    "duplicated lines": 8,
+    "size": 43,
+    "GRAY GOO: copies or writes itself": 2,
+    "failed mating": 44,
+    "apoptosis (culled)": 626
+   },
+   "p_mutate": 0.5,
+   "antibodies": 4,
+   "cut_fed": 5
+  },
+  {
+   "gen": 5,
+   "born": 599,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 13,
+    "inversion": 14,
+    "apoptosis": 17,
+    "mediant": 9,
+    "parthenogenesis": 18,
+    "epigenetic": 6,
+    "heterosis": 10,
+    "polyploidy": 18,
+    "conjugation": 9,
+    "chimera": 7,
+    "point": 9,
+    "graft": 3,
+    "symbiogenesis": 13,
+    "duplication": 1,
+    "crossover": 5,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 2
+   },
+   "entropy": 3.896,
+   "killed": {
+    "duplicated lines": 7,
+    "size": 42,
+    "GRAY GOO: copies or writes itself": 3,
+    "failed mating": 81,
+    "apoptosis (culled)": 590
+   },
+   "p_mutate": 0.15,
+   "antibodies": 5,
+   "cut_fed": 5
+  },
+  {
+   "gen": 6,
+   "born": 613,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 13,
+    "inversion": 15,
+    "apoptosis": 16,
+    "mediant": 9,
+    "parthenogenesis": 17,
+    "epigenetic": 6,
+    "heterosis": 9,
+    "polyploidy": 19,
+    "conjugation": 9,
+    "chimera": 7,
+    "point": 9,
+    "graft": 3,
+    "symbiogenesis": 13,
+    "duplication": 1,
+    "crossover": 6,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 2
+   },
+   "entropy": 3.901,
+   "killed": {
+    "duplicated lines": 10,
+    "size": 38,
+    "GRAY GOO: copies or writes itself": 2,
+    "failed mating": 69,
+    "apoptosis (culled)": 602
+   },
+   "p_mutate": 0.15,
+   "antibodies": 6,
+   "cut_fed": 5
+  },
+  {
+   "gen": 7,
+   "born": 628,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 15,
+    "inversion": 16,
+    "apoptosis": 16,
+    "mediant": 9,
+    "parthenogenesis": 16,
+    "polyploidy": 19,
+    "epigenetic": 6,
+    "heterosis": 9,
+    "conjugation": 9,
+    "chimera": 8,
+    "point": 8,
+    "graft": 3,
+    "symbiogenesis": 13,
+    "duplication": 1,
+    "crossover": 4,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 2
+   },
+   "entropy": 3.884,
+   "killed": {
+    "duplicated lines": 3,
+    "size": 46,
+    "GRAY GOO: copies or writes itself": 1,
+    "failed mating": 54,
+    "apoptosis (culled)": 611
+   },
+   "p_mutate": 0.5,
+   "antibodies": 7,
+   "cut_fed": 5
+  },
+  {
+   "gen": 8,
+   "born": 617,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 2,
+   "ops": {
+    "transposon": 15,
+    "inversion": 16,
+    "apoptosis": 17,
+    "mediant": 9,
+    "parthenogenesis": 18,
+    "polyploidy": 19,
+    "epigenetic": 6,
+    "heterosis": 7,
+    "conjugation": 8,
+    "chimera": 8,
+    "point": 8,
+    "graft": 3,
+    "symbiogenesis": 13,
+    "duplication": 1,
+    "crossover": 4,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 2
+   },
+   "entropy": 3.865,
+   "killed": {
+    "duplicated lines": 8,
+    "size": 66,
+    "GRAY GOO: copies or writes itself": 1,
+    "failed mating": 40,
+    "apoptosis (culled)": 605
+   },
+   "p_mutate": 0.85,
+   "antibodies": 8,
+   "cut_fed": 5
+  },
+  {
+   "gen": 9,
+   "born": 632,
+   "alive": 160,
+   "best": 0.3919,
+   "deepest": 3,
+   "ops": {
+    "transposon": 15,
+    "inversion": 17,
+    "apoptosis": 19,
+    "mediant": 9,
+    "parthenogenesis": 16,
+    "polyploidy": 18,
+    "epigenetic": 6,
+    "heterosis": 9,
+    "conjugation": 8,
+    "chimera": 8,
+    "point": 8,
+    "graft": 3,
+    "symbiogenesis": 12,
+    "duplication": 1,
+    "crossover": 4,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 1
+   },
+   "entropy": 3.853,
+   "killed": {
+    "duplicated lines": 4,
+    "size": 65,
+    "GRAY GOO: copies or writes itself": 1,
+    "failed mating": 30,
+    "apoptosis (culled)": 619
+   },
+   "p_mutate": 0.85,
+   "antibodies": 9,
+   "cut_fed": 5
+  },
+  {
+   "gen": 10,
+   "born": 626,
+   "alive": 160,
+   "best": 0.4137,
+   "deepest": 3,
+   "ops": {
+    "inversion": 19,
+    "transposon": 15,
+    "apoptosis": 19,
+    "mediant": 10,
+    "parthenogenesis": 16,
+    "polyploidy": 14,
+    "epigenetic": 7,
+    "heterosis": 9,
+    "conjugation": 8,
+    "chimera": 8,
+    "point": 8,
+    "graft": 3,
+    "symbiogenesis": 12,
+    "duplication": 1,
+    "crossover": 4,
+    "reassortment": 3,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 1
+   },
+   "entropy": 3.864,
+   "killed": {
+    "duplicated lines": 6,
+    "size": 54,
+    "GRAY GOO: copies or writes itself": 1,
+    "failed mating": 45,
+    "apoptosis (culled)": 616
+   },
+   "p_mutate": 0.5,
+   "antibodies": 10,
+   "cut_fed": 5
+  },
+  {
+   "gen": 11,
+   "born": 609,
+   "alive": 160,
+   "best": 0.4137,
+   "deepest": 3,
+   "ops": {
+    "inversion": 19,
+    "transposon": 15,
+    "apoptosis": 19,
+    "mediant": 10,
+    "parthenogenesis": 15,
+    "polyploidy": 14,
+    "epigenetic": 7,
+    "heterosis": 10,
+    "conjugation": 9,
+    "chimera": 9,
+    "point": 7,
+    "graft": 3,
+    "symbiogenesis": 10,
+    "duplication": 1,
+    "crossover": 4,
+    "reassortment": 4,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 1
+   },
+   "entropy": 3.88,
+   "killed": {
+    "duplicated lines": 17,
+    "size": 32,
+    "GRAY GOO: copies or writes itself": 2,
+    "failed mating": 72,
+    "apoptosis (culled)": 601
+   },
+   "p_mutate": 0.15,
+   "antibodies": 11,
+   "cut_fed": 5
+  },
+  {
+   "gen": 12,
+   "born": 613,
+   "alive": 160,
+   "best": 0.4137,
+   "deepest": 3,
+   "ops": {
+    "inversion": 20,
+    "transposon": 15,
+    "apoptosis": 19,
+    "mediant": 10,
+    "parthenogenesis": 14,
+    "polyploidy": 14,
+    "epigenetic": 7,
+    "heterosis": 11,
+    "conjugation": 9,
+    "chimera": 9,
+    "point": 7,
+    "graft": 3,
+    "symbiogenesis": 10,
+    "duplication": 1,
+    "crossover": 3,
+    "reassortment": 4,
+    "meiosis": 1,
+    "horizontal": 2,
+    "frameshift": 1
+   },
+   "entropy": 3.867,
+   "killed": {
+    "duplicated lines": 7,
+    "size": 39,
+    "failed mating": 73,
+    "apoptosis (culled)": 600
+   },
+   "p_mutate": 0.15,
+   "antibodies": 12,
+   "cut_fed": 5
+  }
+ ],
+ "deaths": {
+  "duplicated lines": 85,
+  "size": 569,
+  "GRAY GOO: copies or writes itself": 17,
+  "failed mating": 619,
+  "apoptosis (culled)": 7195
+ },
+ "operators": {
+  "crossover": 3,
+  "mediant": 10,
+  "heterosis": 11,
+  "pollination": 0,
+  "graft": 3,
+  "conjugation": 9,
+  "reassortment": 4,
+  "symbiogenesis": 10,
+  "meiosis": 1,
+  "point": 7,
+  "transposon": 15,
+  "duplication": 1,
+  "horizontal": 2,
+  "polyploidy": 14,
+  "apoptosis": 19,
+  "inversion": 20,
+  "frameshift": 1,
+  "chimera": 9,
+  "parthenogenesis": 14,
+  "convergence": 0,
+  "epigenetic": 7,
+  "neoteny": 0
+ },
+ "hybrid": true,
+ "food_end": 724,
+ "curated_alive": 15,
+ "survivors": [
+  {
+   "name": "arikami",
+   "title": "constitutution",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "constitution"
+   ],
+   "roots": [
+    "constitution"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.4137,
+   "novelty": 0.667,
+   "heredity": 0.564,
+   "density": 0.5
+  },
+  {
+   "name": "venrinzu",
+   "title": "prophed",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3919,
+   "novelty": 0.565,
+   "heredity": 0.575,
+   "density": 0.45
+  },
+  {
+   "name": "bobosel",
+   "title": "prophephet",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3916,
+   "novelty": 0.565,
+   "heredity": 0.574,
+   "density": 0.451
+  },
+  {
+   "name": "bonudra",
+   "title": "aheaphet",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3896,
+   "novelty": 0.563,
+   "heredity": 0.574,
+   "density": 0.45
+  },
+  {
+   "name": "lomoxka",
+   "title": "learn",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:sessions/learn.py"
+   ],
+   "roots": [
+    "deck:sessions/learn.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.3876,
+   "novelty": 0.648,
+   "heredity": 0.576,
+   "density": 0.439
+  },
+  {
+   "name": "moxpelmox",
+   "title": "fral",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:remember/fractal.py"
+   ],
+   "roots": [
+    "deck:remember/fractal.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.3833,
+   "novelty": 0.624,
+   "heredity": 0.56,
+   "density": 0.496
+  },
+  {
+   "name": "moxtulix",
+   "title": "claphet",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3812,
+   "novelty": 0.564,
+   "heredity": 0.557,
+   "density": 0.456
+  },
+  {
+   "name": "lorinka",
+   "title": "prot",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3791,
+   "novelty": 0.562,
+   "heredity": 0.557,
+   "density": 0.455
+  },
+  {
+   "name": "tulkeltor",
+   "title": "aheat",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "deck:lace/prophet.py",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3778,
+   "novelty": 0.559,
+   "heredity": 0.558,
+   "density": 0.453
+  },
+  {
+   "name": "venkapel",
+   "title": "blob",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "roots": [
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.3721,
+   "novelty": 0.712,
+   "heredity": 0.506,
+   "density": 0.433
+  },
+  {
+   "name": "kelgoltul",
+   "title": "plant",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:plant-breeder"
+   ],
+   "roots": [
+    "skill:plant-breeder"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.3689,
+   "novelty": 0.711,
+   "heredity": 0.492,
+   "density": 0.454
+  },
+  {
+   "name": "nuseleth",
+   "title": "blob",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "roots": [
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.3668,
+   "novelty": 0.689,
+   "heredity": 0.514,
+   "density": 0.437
+  },
+  {
+   "name": "pelpeltul",
+   "title": "network",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:network-scientist"
+   ],
+   "roots": [
+    "skill:network-scientist"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.3642,
+   "novelty": 0.687,
+   "heredity": 0.511,
+   "density": 0.437
+  },
+  {
+   "name": "selpelvex",
+   "title": "plaeder",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:plant-breeder"
+   ],
+   "roots": [
+    "skill:plant-breeder"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.3603,
+   "novelty": 0.689,
+   "heredity": 0.496,
+   "density": 0.454
+  },
+  {
+   "name": "draselvex",
+   "title": "rer",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:read_ledger"
+   ],
+   "roots": [
+    "hook:read_ledger"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.3517,
+   "novelty": 0.566,
+   "heredity": 0.565,
+   "density": 0.5
+  },
+  {
+   "name": "zudratul",
+   "title": "blob",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.3503,
+   "novelty": 0.692,
+   "heredity": 0.492,
+   "density": 0.428
+  },
+  {
+   "name": "arivenqua",
+   "title": "ledgead",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:read_ledger"
+   ],
+   "roots": [
+    "hook:read_ledger"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.3464,
+   "novelty": 0.559,
+   "heredity": 0.563,
+   "density": 0.5
+  },
+  {
+   "name": "miariven",
+   "title": "doctoctor",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:fix/doctor.py"
+   ],
+   "roots": [
+    "deck:fix/doctor.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.3391,
+   "novelty": 0.756,
+   "heredity": 0.417,
+   "density": 0.475
+  },
+  {
+   "name": "tuloshix",
+   "title": "rex",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/reflex.py"
+   ],
+   "roots": [
+    "deck:lace/reflex.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.3385,
+   "novelty": 0.581,
+   "heredity": 0.549,
+   "density": 0.46
+  },
+  {
+   "name": "quadratul",
+   "title": "blob",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:base/cli.py"
+   ],
+   "roots": [
+    "deck:base/cli.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.3365,
+   "novelty": 0.658,
+   "heredity": 0.485,
+   "density": 0.454
+  },
+  {
+   "name": "kavenmox",
+   "title": "lin",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:run/bankcli.py",
+    "preset:t20-list-longrun"
+   ],
+   "roots": [
+    "deck:run/bankcli.py",
+    "preset:t20-list-longrun"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.3286,
+   "novelty": 0.665,
+   "heredity": 0.409,
+   "density": 0.451
+  },
+  {
+   "name": "vexvennu",
+   "title": "lave",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "roots": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3223,
+   "novelty": 0.596,
+   "heredity": 0.434,
+   "density": 0.485
+  },
+  {
+   "name": "phivenbo",
+   "title": "laddeve",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "roots": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3221,
+   "novelty": 0.595,
+   "heredity": 0.434,
+   "density": 0.486
+  },
+  {
+   "name": "selgolgol",
+   "title": "laddehm",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "roots": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.322,
+   "novelty": 0.592,
+   "heredity": 0.436,
+   "density": 0.485
+  },
+  {
+   "name": "ariphimox",
+   "title": "ladder",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "roots": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3218,
+   "novelty": 0.596,
+   "heredity": 0.434,
+   "density": 0.484
+  },
+  {
+   "name": "venlotul",
+   "title": "rhytnse",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "roots": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3216,
+   "novelty": 0.596,
+   "heredity": 0.432,
+   "density": 0.484
+  },
+  {
+   "name": "quazura",
+   "title": "rhytve",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "roots": [
+    "hook:save_ladder",
+    "skill:rhythm-sense"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": true,
+   "fitness": 0.3214,
+   "novelty": 0.592,
+   "heredity": 0.435,
+   "density": 0.483
+  },
+  {
+   "name": "mivenmox",
+   "title": "keep",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:compact_keep"
+   ],
+   "roots": [
+    "hook:compact_keep"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.3141,
+   "novelty": 0.754,
+   "heredity": 0.393,
+   "density": 0.46
+  },
+  {
+   "name": "lotordra",
+   "title": "save",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:save_ladder"
+   ],
+   "roots": [
+    "hook:save_ladder"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.3007,
+   "novelty": 0.729,
+   "heredity": 0.407,
+   "density": 0.413
+  },
+  {
+   "name": "oshpeltul",
+   "title": "breeder",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "skill:plant-breeder"
+   ],
+   "roots": [
+    "skill:plant-breeder"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.3005,
+   "novelty": 0.767,
+   "heredity": 0.39,
+   "density": 0.405
+  },
+  {
+   "name": "venixgol",
+   "title": "kernel",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:base/kernel.py"
+   ],
+   "roots": [
+    "deck:base/kernel.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2992,
+   "novelty": 0.769,
+   "heredity": 0.381,
+   "density": 0.421
+  },
+  {
+   "name": "selkaix",
+   "title": "runner",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:run/runner.py"
+   ],
+   "roots": [
+    "deck:run/runner.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2982,
+   "novelty": 0.775,
+   "heredity": 0.382,
+   "density": 0.407
+  },
+  {
+   "name": "arinurin",
+   "title": "anchors",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:remember/anchors.py"
+   ],
+   "roots": [
+    "deck:remember/anchors.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2943,
+   "novelty": 0.528,
+   "heredity": 0.507,
+   "density": 0.499
+  },
+  {
+   "name": "golkelosh",
+   "title": "census",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:lace/census.py"
+   ],
+   "roots": [
+    "deck:lace/census.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2939,
+   "novelty": 0.687,
+   "heredity": 0.431,
+   "density": 0.392
+  },
+  {
+   "name": "phiixtor",
+   "title": "spame",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:goal_line",
+    "preset:spark-genome"
+   ],
+   "roots": [
+    "hook:goal_line",
+    "preset:spark-genome"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2914,
+   "novelty": 0.522,
+   "heredity": 0.518,
+   "density": 0.476
+  },
+  {
+   "name": "goloshbo",
+   "title": "hoove",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "deck:commands/packets.py",
+    "deck:commands/hook.py",
+    "venmiphi"
+   ],
+   "roots": [
+    "deck:commands/hook.py",
+    "deck:commands/packets.py",
+    "idea:Links_anddirectories",
+    "preset:t20-cave-lite"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2889,
+   "novelty": 0.425,
+   "heredity": 0.566,
+   "density": 0.443
+  },
+  {
+   "name": "pelmoxphi",
+   "title": "quns",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/capsule.py",
+    "deck:commands/questions.py"
+   ],
+   "roots": [
+    "deck:commands/questions.py",
+    "deck:lace/capsule.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2871,
+   "novelty": 0.7,
+   "heredity": 0.398,
+   "density": 0.431
+  },
+  {
+   "name": "kelgoltor",
+   "title": "taxomy",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:dream-pairs-from-taxonomy",
+    "idea:STOCHASTIC_PARALLAX"
+   ],
+   "roots": [
+    "idea:STOCHASTIC_PARALLAX",
+    "skill:dream-pairs-from-taxonomy"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2863,
+   "novelty": 0.326,
+   "heredity": 0.747,
+   "density": 0.422
+  },
+  {
+   "name": "oshzutul",
+   "title": "stant",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:subagent_start"
+   ],
+   "roots": [
+    "hook:subagent_start"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2855,
+   "novelty": 0.755,
+   "heredity": 0.365,
+   "density": 0.436
+  },
+  {
+   "name": "nukelbo",
+   "title": "blob",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "roots": [
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2758,
+   "novelty": 0.796,
+   "heredity": 0.35,
+   "density": 0.391
+  },
+  {
+   "name": "oshgolbo",
+   "title": "pluc",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "preset:t20-plug-llmdoc",
+    "piece:acupuncturist.base"
+   ],
+   "roots": [
+    "piece:acupuncturist.base",
+    "preset:t20-plug-llmdoc"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2753,
+   "novelty": 0.316,
+   "heredity": 0.845,
+   "density": 0.431
+  },
+  {
+   "name": "phiixra",
+   "title": "entrocing",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:run/packet.py",
+    "skill:reducing-entropy"
+   ],
+   "roots": [
+    "deck:run/packet.py",
+    "skill:reducing-entropy"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2726,
+   "novelty": 0.679,
+   "heredity": 0.325,
+   "density": 0.473
+  },
+  {
+   "name": "boboosh",
+   "title": "bacist",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:dream-pairs-from-taxonomy",
+    "deck:commands/next.py",
+    "piece:pharmacist.base"
+   ],
+   "roots": [
+    "deck:commands/next.py",
+    "piece:pharmacist.base",
+    "skill:dream-pairs-from-taxonomy"
+   ],
+   "repos": [
+    "brain",
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2709,
+   "novelty": 0.45,
+   "heredity": 0.495,
+   "density": 0.458
+  },
+  {
+   "name": "golethix",
+   "title": "entropy",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "skill:reducing-entropy"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "skill:reducing-entropy"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.27,
+   "novelty": 0.71,
+   "heredity": 0.324,
+   "density": 0.421
+  },
+  {
+   "name": "golzuix",
+   "title": "transitiim",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "preset:t20-plug-mattpocock",
+    "skill:phase-transition-claim-test"
+   ],
+   "roots": [
+    "preset:t20-plug-mattpocock",
+    "skill:phase-transition-claim-test"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2699,
+   "novelty": 0.242,
+   "heredity": 0.933,
+   "density": 0.439
+  },
+  {
+   "name": "boixix",
+   "title": "ecolologist",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "skill:ecologist"
+   ],
+   "roots": [
+    "skill:ecologist"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.2695,
+   "novelty": 0.8,
+   "heredity": 0.339,
+   "density": 0.394
+  },
+  {
+   "name": "phivenka",
+   "title": "guiide",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:guide_brace",
+    "deck:commands/name.py"
+   ],
+   "roots": [
+    "deck:commands/name.py",
+    "hook:guide_brace"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2692,
+   "novelty": 0.731,
+   "heredity": 0.318,
+   "density": 0.407
+  },
+  {
+   "name": "vennuphi",
+   "title": "blob",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2689,
+   "novelty": 0.801,
+   "heredity": 0.338,
+   "density": 0.394
+  },
+  {
+   "name": "venkaka",
+   "title": "card",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:handoff/card.py"
+   ],
+   "roots": [
+    "deck:handoff/card.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2687,
+   "novelty": 0.804,
+   "heredity": 0.33,
+   "density": 0.414
+  },
+  {
+   "name": "vexzueth",
+   "title": "hedgecheck",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "deck:lace/hedgecheck.py"
+   ],
+   "roots": [
+    "deck:lace/hedgecheck.py",
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.268,
+   "novelty": 0.759,
+   "heredity": 0.306,
+   "density": 0.404
+  },
+  {
+   "name": "tulvenqua",
+   "title": "conflict",
+   "op": "graft",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "idea:RamDiscussion",
+    "piece:conflict.markers"
+   ],
+   "roots": [
+    "idea:RamDiscussion",
+    "piece:conflict.markers"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2656,
+   "novelty": 0.58,
+   "heredity": 0.389,
+   "density": 0.424
+  },
+  {
+   "name": "torbonu",
+   "title": "blocks",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:remember/blocks.py"
+   ],
+   "roots": [
+    "deck:remember/blocks.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2642,
+   "novelty": 0.777,
+   "heredity": 0.347,
+   "density": 0.381
+  },
+  {
+   "name": "torphigol",
+   "title": "kect",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:compact_keep"
+   ],
+   "roots": [
+    "hook:compact_keep"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2621,
+   "novelty": 0.554,
+   "heredity": 0.453,
+   "density": 0.444
+  },
+  {
+   "name": "moxmoxnu",
+   "title": "spedbugs",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/speedbugs.py"
+   ],
+   "roots": [
+    "deck:lace/speedbugs.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2607,
+   "novelty": 0.453,
+   "heredity": 0.534,
+   "density": 0.478
+  },
+  {
+   "name": "raloka",
+   "title": "pool",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:sessions/pool.py"
+   ],
+   "roots": [
+    "deck:sessions/pool.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2586,
+   "novelty": 0.77,
+   "heredity": 0.336,
+   "density": 0.402
+  },
+  {
+   "name": "quarara",
+   "title": "read",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "hook:read_ledger"
+   ],
+   "roots": [
+    "hook:read_ledger"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2578,
+   "novelty": 0.753,
+   "heredity": 0.335,
+   "density": 0.421
+  },
+  {
+   "name": "kelboix",
+   "title": "con",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/common.py"
+   ],
+   "roots": [
+    "deck:lace/common.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2502,
+   "novelty": 0.803,
+   "heredity": 0.317,
+   "density": 0.384
+  },
+  {
+   "name": "rakazu",
+   "title": "cot",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "skill:context-compression",
+    "deck:commands/coedit.py"
+   ],
+   "roots": [
+    "deck:commands/coedit.py",
+    "skill:context-compression"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2494,
+   "novelty": 0.707,
+   "heredity": 0.28,
+   "density": 0.495
+  },
+  {
+   "name": "quazurin",
+   "title": "braist",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "preset:t20-list-braid",
+    "deck:base/scaffold.py"
+   ],
+   "roots": [
+    "deck:base/scaffold.py",
+    "preset:t20-list-braid"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.248,
+   "novelty": 0.371,
+   "heredity": 0.57,
+   "density": 0.422
+  },
+  {
+   "name": "lorinphi",
+   "title": "blob",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2469,
+   "novelty": 0.827,
+   "heredity": 0.309,
+   "density": 0.366
+  },
+  {
+   "name": "selquagol",
+   "title": "duck",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "deck:handoff/trim.py",
+    "ariphieth"
+   ],
+   "roots": [
+    "deck:commands/duck.py",
+    "deck:handoff/trim.py",
+    "idea:12-9"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2458,
+   "novelty": 0.496,
+   "heredity": 0.421,
+   "density": 0.423
+  },
+  {
+   "name": "vexphirin",
+   "title": "meg",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:memory_cloud",
+    "preset:t20-plug-claude-mem"
+   ],
+   "roots": [
+    "hook:memory_cloud",
+    "preset:t20-plug-claude-mem"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2456,
+   "novelty": 0.568,
+   "heredity": 0.407,
+   "density": 0.465
+  },
+  {
+   "name": "vexarizu",
+   "title": "scren",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:lace/screen.py"
+   ],
+   "roots": [
+    "deck:lace/screen.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2452,
+   "novelty": 0.671,
+   "heredity": 0.366,
+   "density": 0.398
+  },
+  {
+   "name": "phirinqua",
+   "title": "blob",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2448,
+   "novelty": 0.829,
+   "heredity": 0.303,
+   "density": 0.373
+  },
+  {
+   "name": "quarindra",
+   "title": "dut",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:commands/erratum.py",
+    "piece:dusk.exitkind",
+    "skill:soup-fate-assent-audit"
+   ],
+   "roots": [
+    "deck:commands/erratum.py",
+    "piece:dusk.exitkind",
+    "skill:soup-fate-assent-audit"
+   ],
+   "repos": [
+    "brain",
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2433,
+   "novelty": 0.25,
+   "heredity": 0.826,
+   "density": 0.427
+  },
+  {
+   "name": "pelzuzu",
+   "title": "ahenstruction",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:attack-tree-construction",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "piece:claims.ahead",
+    "skill:attack-tree-construction"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2424,
+   "novelty": 0.515,
+   "heredity": 0.372,
+   "density": 0.5
+  },
+  {
+   "name": "ethdraari",
+   "title": "route",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:handoff/route.py"
+   ],
+   "roots": [
+    "deck:handoff/route.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2423,
+   "novelty": 0.83,
+   "heredity": 0.291,
+   "density": 0.403
+  },
+  {
+   "name": "ixratul",
+   "title": "docs",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "piece:docs.commands",
+    "deck:lace/twins.py"
+   ],
+   "roots": [
+    "deck:lace/twins.py",
+    "piece:docs.commands"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2395,
+   "novelty": 0.388,
+   "heredity": 0.51,
+   "density": 0.453
+  },
+  {
+   "name": "vextorbo",
+   "title": "sedit",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/__init__.py",
+    "skill:sediment"
+   ],
+   "roots": [
+    "deck:lace/__init__.py",
+    "skill:sediment"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2393,
+   "novelty": 0.758,
+   "heredity": 0.268,
+   "density": 0.424
+  },
+  {
+   "name": "vexmidra",
+   "title": "timings",
+   "op": "duplication",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "idea:RamDiscussion",
+    "piece:nap.timings"
+   ],
+   "roots": [
+    "idea:RamDiscussion",
+    "piece:nap.timings"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2382,
+   "novelty": 0.428,
+   "heredity": 0.44,
+   "density": 0.5
+  },
+  {
+   "name": "oshixvex",
+   "title": "codery",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:handoff/fastlink.py",
+    "preset:t20-plug-codebase-memory"
+   ],
+   "roots": [
+    "deck:handoff/fastlink.py",
+    "preset:t20-plug-codebase-memory"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2381,
+   "novelty": 0.468,
+   "heredity": 0.424,
+   "density": 0.444
+  },
+  {
+   "name": "nuvenari",
+   "title": "effects",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:effects.py"
+   ],
+   "roots": [
+    "deck:effects.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2369,
+   "novelty": 0.583,
+   "heredity": 0.398,
+   "density": 0.421
+  },
+  {
+   "name": "ethselari",
+   "title": "lora",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "skill:dream-logic",
+    "preset:t20-force-indra-corpus"
+   ],
+   "roots": [
+    "preset:t20-force-indra-corpus",
+    "skill:dream-logic"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2339,
+   "novelty": 0.316,
+   "heredity": 0.634,
+   "density": 0.416
+  },
+  {
+   "name": "kelzueth",
+   "title": "metaons",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "deck:sessions/ledger.py",
+    "skill:metaphor-questions"
+   ],
+   "roots": [
+    "deck:sessions/ledger.py",
+    "skill:metaphor-questions"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2335,
+   "novelty": 0.71,
+   "heredity": 0.276,
+   "density": 0.437
+  },
+  {
+   "name": "aritorgol",
+   "title": "cycsks",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:handoff/cycle.py",
+    "deck:commands/tasks.py"
+   ],
+   "roots": [
+    "deck:commands/tasks.py",
+    "deck:handoff/cycle.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2317,
+   "novelty": 0.669,
+   "heredity": 0.339,
+   "density": 0.423
+  },
+  {
+   "name": "kadradra",
+   "title": "hardeneles",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "piece:claims.files",
+    "idea:activation-prompt-stack-v2-hardened",
+    "deck:lace/negcache.py"
+   ],
+   "roots": [
+    "deck:lace/negcache.py",
+    "idea:activation-prompt-stack-v2-hardened",
+    "piece:claims.files"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2307,
+   "novelty": 0.632,
+   "heredity": 0.302,
+   "density": 0.45
+  },
+  {
+   "name": "rinmidra",
+   "title": "prompt",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "skill:living-prompt"
+   ],
+   "roots": [
+    "skill:living-prompt"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.2299,
+   "novelty": 0.571,
+   "heredity": 0.398,
+   "density": 0.411
+  },
+  {
+   "name": "vexboka",
+   "title": "slis",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/census.py",
+    "idea:12-9",
+    "piece:nap.slice"
+   ],
+   "roots": [
+    "deck:lace/census.py",
+    "idea:12-9",
+    "piece:nap.slice"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2291,
+   "novelty": 0.643,
+   "heredity": 0.305,
+   "density": 0.415
+  },
+  {
+   "name": "moxethvex",
+   "title": "sense",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:lace/sense.py",
+    "idea:11-16-26"
+   ],
+   "roots": [
+    "deck:lace/sense.py",
+    "idea:11-16-26"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.228,
+   "novelty": 0.629,
+   "heredity": 0.3,
+   "density": 0.45
+  },
+  {
+   "name": "ethoshra",
+   "title": "live",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "venmiphi",
+    "deck:lace/certs.py"
+   ],
+   "roots": [
+    "deck:lace/certs.py",
+    "idea:Links_anddirectories",
+    "preset:t20-cave-lite"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.228,
+   "novelty": 0.645,
+   "heredity": 0.324,
+   "density": 0.348
+  },
+  {
+   "name": "booshvex",
+   "title": "aum",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "quarindra",
+    "preset:cx-keep"
+   ],
+   "roots": [
+    "deck:commands/erratum.py",
+    "piece:dusk.exitkind",
+    "preset:cx-keep",
+    "skill:soup-fate-assent-audit"
+   ],
+   "repos": [
+    "brain",
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2276,
+   "novelty": 0.326,
+   "heredity": 0.597,
+   "density": 0.416
+  },
+  {
+   "name": "kelnudra",
+   "title": "kep",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "preset:cx-keep",
+    "idea:RamDiscussion"
+   ],
+   "roots": [
+    "idea:RamDiscussion",
+    "preset:cx-keep"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2269,
+   "novelty": 0.434,
+   "heredity": 0.446,
+   "density": 0.42
+  },
+  {
+   "name": "golkatul",
+   "title": "triin",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "boaripel",
+    "hook:trim_pointer"
+   ],
+   "roots": [
+    "deck:commands/notify.py",
+    "hook:trim_pointer",
+    "piece:chain.start"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2267,
+   "novelty": 0.58,
+   "heredity": 0.329,
+   "density": 0.433
+  },
+  {
+   "name": "zumoxix",
+   "title": "nuns",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "preset:t20-list-indra",
+    "deck:companions/twins.py",
+    "hook:merge_queue_nudge"
+   ],
+   "roots": [
+    "deck:companions/twins.py",
+    "hook:merge_queue_nudge",
+    "preset:t20-list-indra"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2265,
+   "novelty": 0.512,
+   "heredity": 0.374,
+   "density": 0.429
+  },
+  {
+   "name": "ethtorosh",
+   "title": "dund",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:commands/aar.py",
+    "piece:dusk.exitkind"
+   ],
+   "roots": [
+    "deck:commands/aar.py",
+    "piece:dusk.exitkind"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2243,
+   "novelty": 0.27,
+   "heredity": 0.716,
+   "density": 0.41
+  },
+  {
+   "name": "dratorka",
+   "title": "spine",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:handoff/spine.py"
+   ],
+   "roots": [
+    "deck:handoff/spine.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2235,
+   "novelty": 0.693,
+   "heredity": 0.32,
+   "density": 0.408
+  },
+  {
+   "name": "phiraphi",
+   "title": "dusk",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "piece:dusk.branch",
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "roots": [
+    "idea:HARNESS_COMPENDIUM_1",
+    "piece:dusk.branch"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.223,
+   "novelty": 0.554,
+   "heredity": 0.348,
+   "density": 0.405
+  },
+  {
+   "name": "oshoshtor",
+   "title": "nope",
+   "op": "crossover",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "piece:guard.curlpipe",
+    "deck:commands/note.py"
+   ],
+   "roots": [
+    "deck:commands/note.py",
+    "piece:guard.curlpipe"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2221,
+   "novelty": 0.449,
+   "heredity": 0.427,
+   "density": 0.407
+  },
+  {
+   "name": "oshgolpel",
+   "title": "nar",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:naming-analyzer"
+   ],
+   "roots": [
+    "skill:naming-analyzer"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.2217,
+   "novelty": 0.863,
+   "heredity": 0.238,
+   "density": 0.48
+  },
+  {
+   "name": "tuldraqua",
+   "title": "fusil",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "skill:signal-fusion",
+    "idea:12-9"
+   ],
+   "roots": [
+    "idea:12-9",
+    "skill:signal-fusion"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2216,
+   "novelty": 0.512,
+   "heredity": 0.367,
+   "density": 0.428
+  },
+  {
+   "name": "vexoshphi",
+   "title": "lind",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:Command_to_do_list"
+   ],
+   "roots": [
+    "idea:Command_to_do_list"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2213,
+   "novelty": 0.439,
+   "heredity": 0.495,
+   "density": 0.417
+  },
+  {
+   "name": "selvextor",
+   "title": "stapped",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:activation-prompt-stack-v2-hardened",
+    "deck:commands/shipped.py"
+   ],
+   "roots": [
+    "deck:commands/shipped.py",
+    "idea:activation-prompt-stack-v2-hardened"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2213,
+   "novelty": 0.456,
+   "heredity": 0.409,
+   "density": 0.433
+  },
+  {
+   "name": "nuselpel",
+   "title": "indth",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "preset:t20-indra-both",
+    "deck:commands/timebox.py",
+    "idea:activation-prompt-stack-v2-hardened"
+   ],
+   "roots": [
+    "deck:commands/timebox.py",
+    "idea:activation-prompt-stack-v2-hardened",
+    "preset:t20-indra-both"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2208,
+   "novelty": 0.399,
+   "heredity": 0.468,
+   "density": 0.43
+  },
+  {
+   "name": "boraven",
+   "title": "hany",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:fix/harmony.py"
+   ],
+   "roots": [
+    "deck:fix/harmony.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2205,
+   "novelty": 0.696,
+   "heredity": 0.312,
+   "density": 0.417
+  },
+  {
+   "name": "drakeleth",
+   "title": "mell",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:game-design",
+    "deck:commands/install_memory.py"
+   ],
+   "roots": [
+    "deck:commands/install_memory.py",
+    "skill:game-design"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2204,
+   "novelty": 0.504,
+   "heredity": 0.384,
+   "density": 0.391
+  },
+  {
+   "name": "vengolka",
+   "title": "guard",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:work/guard.py",
+    "idea:11-16-26"
+   ],
+   "roots": [
+    "deck:work/guard.py",
+    "idea:11-16-26"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2196,
+   "novelty": 0.631,
+   "heredity": 0.292,
+   "density": 0.436
+  },
+  {
+   "name": "ranubo",
+   "title": "entrong",
+   "op": "reassortment",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "skill:reducing-entropy"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "skill:reducing-entropy"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2195,
+   "novelty": 0.768,
+   "heredity": 0.25,
+   "density": 0.393
+  },
+  {
+   "name": "oshkara",
+   "title": "expire",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "deck:commands/expire.py",
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "roots": [
+    "deck:commands/expire.py",
+    "idea:HARNESS_COMPENDIUM_1"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2188,
+   "novelty": 0.618,
+   "heredity": 0.314,
+   "density": 0.381
+  },
+  {
+   "name": "lovexkel",
+   "title": "settings",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:fix/settings.py"
+   ],
+   "roots": [
+    "deck:fix/settings.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2188,
+   "novelty": 0.644,
+   "heredity": 0.325,
+   "density": 0.447
+  },
+  {
+   "name": "moxnuari",
+   "title": "handoe",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "hook:idle_handoff",
+    "deck:hookrun.py"
+   ],
+   "roots": [
+    "deck:hookrun.py",
+    "hook:idle_handoff"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2184,
+   "novelty": 0.668,
+   "heredity": 0.261,
+   "density": 0.49
+  },
+  {
+   "name": "tulpeltor",
+   "title": "anddirectories",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "idea:11-16-26",
+    "idea:Links_anddirectories"
+   ],
+   "roots": [
+    "idea:11-16-26",
+    "idea:Links_anddirectories"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2183,
+   "novelty": 0.694,
+   "heredity": 0.317,
+   "density": 0.39
+  },
+  {
+   "name": "golbotul",
+   "title": "inkss",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "deck:commands/boss.py",
+    "deck:lace/misroute.py",
+    "venmiphi"
+   ],
+   "roots": [
+    "deck:commands/boss.py",
+    "deck:lace/misroute.py",
+    "idea:Links_anddirectories",
+    "preset:t20-cave-lite"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2181,
+   "novelty": 0.538,
+   "heredity": 0.361,
+   "density": 0.378
+  },
+  {
+   "name": "kelquaeth",
+   "title": "fingead",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "deck:lace/preload.py",
+    "piece:dusk.fingerprint"
+   ],
+   "roots": [
+    "deck:lace/preload.py",
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "piece:dusk.fingerprint"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2177,
+   "novelty": 0.704,
+   "heredity": 0.261,
+   "density": 0.432
+  },
+  {
+   "name": "quaixra",
+   "title": "flacist",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "piece:pharmacist.base",
+    "deck:commands/flaky.py",
+    "deck:work/guard.py"
+   ],
+   "roots": [
+    "deck:commands/flaky.py",
+    "deck:work/guard.py",
+    "piece:pharmacist.base"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2173,
+   "novelty": 0.465,
+   "heredity": 0.381,
+   "density": 0.467
+  },
+  {
+   "name": "golnudra",
+   "title": "marginal",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:commands/marginal.py"
+   ],
+   "roots": [
+    "deck:commands/marginal.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2169,
+   "novelty": 0.727,
+   "heredity": 0.295,
+   "density": 0.411
+  },
+  {
+   "name": "venmimi",
+   "title": "liin",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "piece:chain.start",
+    "preset:t20-list-indra"
+   ],
+   "roots": [
+    "piece:chain.start",
+    "preset:t20-list-indra"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2151,
+   "novelty": 0.223,
+   "heredity": 0.912,
+   "density": 0.458
+  },
+  {
+   "name": "tortorqua",
+   "title": "rount",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "deck:commands/route.py",
+    "skill:soup-fate-assent-audit"
+   ],
+   "roots": [
+    "deck:commands/route.py",
+    "skill:soup-fate-assent-audit"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.215,
+   "novelty": 0.715,
+   "heredity": 0.257,
+   "density": 0.416
+  },
+  {
+   "name": "quatulbo",
+   "title": "fuse",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:brace/fuse.py"
+   ],
+   "roots": [
+    "deck:brace/fuse.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2143,
+   "novelty": 0.452,
+   "heredity": 0.452,
+   "density": 0.45
+  },
+  {
+   "name": "ixmoxosh",
+   "title": "lis",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 3,
+   "parents": [
+    "deck:companions/knotmine.py",
+    "goloshbo"
+   ],
+   "roots": [
+    "deck:commands/hook.py",
+    "deck:commands/packets.py",
+    "deck:companions/knotmine.py",
+    "idea:Links_anddirectories",
+    "preset:t20-cave-lite"
+   ],
+   "repos": [
+    "deck",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2143,
+   "novelty": 0.508,
+   "heredity": 0.338,
+   "density": 0.485
+  },
+  {
+   "name": "venmiphi",
+   "title": "anddirectos",
+   "op": "meiosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:Links_anddirectories",
+    "preset:t20-cave-lite"
+   ],
+   "roots": [
+    "idea:Links_anddirectories",
+    "preset:t20-cave-lite"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2127,
+   "novelty": 0.491,
+   "heredity": 0.491,
+   "density": 0.167
+  },
+  {
+   "name": "aripelmi",
+   "title": "labems",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:living-prompt",
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "piece:claims.label"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "piece:claims.label",
+    "skill:living-prompt"
+   ],
+   "repos": [
+    "brain",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2125,
+   "novelty": 0.727,
+   "heredity": 0.245,
+   "density": 0.439
+  },
+  {
+   "name": "ariphieth",
+   "title": "duck",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "deck:commands/duck.py",
+    "idea:12-9"
+   ],
+   "roots": [
+    "deck:commands/duck.py",
+    "idea:12-9"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2119,
+   "novelty": 0.37,
+   "heredity": 0.48,
+   "density": 0.435
+  },
+  {
+   "name": "kavexpel",
+   "title": "strum",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:lsystem-grow-structure",
+    "preset:t20-list-indra"
+   ],
+   "roots": [
+    "preset:t20-list-indra",
+    "skill:lsystem-grow-structure"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2112,
+   "novelty": 0.436,
+   "heredity": 0.41,
+   "density": 0.428
+  },
+  {
+   "name": "phiraix",
+   "title": "chaiult",
+   "op": "mediant",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "skill:swarmvault",
+    "piece:chain.start"
+   ],
+   "roots": [
+    "piece:chain.start",
+    "skill:swarmvault"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.211,
+   "novelty": 0.587,
+   "heredity": 0.284,
+   "density": 0.5
+  },
+  {
+   "name": "moxtulsel",
+   "title": "dregic",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 3,
+   "parents": [
+    "skill:seed-crystal-playbook",
+    "osharizu",
+    "preset:lean-max"
+   ],
+   "roots": [
+    "idea:12-9",
+    "idea:Claudesettings",
+    "preset:lean-max",
+    "preset:t20-force-indra-corpus",
+    "skill:dream-logic",
+    "skill:seed-crystal-playbook"
+   ],
+   "repos": [
+    "brain",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2102,
+   "novelty": 0.499,
+   "heredity": 0.361,
+   "density": 0.417
+  },
+  {
+   "name": "mirinmi",
+   "title": "dils",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "deck:sessions/dials.py",
+    "deck:commands/wip.py"
+   ],
+   "roots": [
+    "deck:commands/wip.py",
+    "deck:sessions/dials.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2096,
+   "novelty": 0.541,
+   "heredity": 0.352,
+   "density": 0.5
+  },
+  {
+   "name": "zuoshven",
+   "title": "team",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:red-team-tactics"
+   ],
+   "roots": [
+    "skill:red-team-tactics"
+   ],
+   "repos": [
+    "brain"
+   ],
+   "curated": false,
+   "fitness": 0.2092,
+   "novelty": 0.669,
+   "heredity": 0.29,
+   "density": 0.477
+  },
+  {
+   "name": "boaripel",
+   "title": "chaiin",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:commands/notify.py",
+    "piece:chain.start"
+   ],
+   "roots": [
+    "deck:commands/notify.py",
+    "piece:chain.start"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2089,
+   "novelty": 0.354,
+   "heredity": 0.496,
+   "density": 0.435
+  },
+  {
+   "name": "oshzupel",
+   "title": "knocks",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 2,
+   "parents": [
+    "deck:commands/knot.py",
+    "venpelka"
+   ],
+   "roots": [
+    "deck:commands/knot.py",
+    "deck:commands/packs.py",
+    "idea:Links_anddirectories"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2085,
+   "novelty": 0.245,
+   "heredity": 0.724,
+   "density": 0.421
+  },
+  {
+   "name": "pelixka",
+   "title": "blob",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:interfaces/web.py"
+   ],
+   "roots": [
+    "deck:interfaces/web.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2082,
+   "novelty": 0.838,
+   "heredity": 0.238,
+   "density": 0.445
+  },
+  {
+   "name": "rinpelqua",
+   "title": "pongs",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "hook:trim_pointer",
+    "deck:fix/settings.py"
+   ],
+   "roots": [
+    "deck:fix/settings.py",
+    "hook:trim_pointer"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2078,
+   "novelty": 0.618,
+   "heredity": 0.266,
+   "density": 0.497
+  },
+  {
+   "name": "zuoshbo",
+   "title": "prompts",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:saved_prompts",
+    "piece:claims.ahead"
+   ],
+   "roots": [
+    "idea:saved_prompts",
+    "piece:claims.ahead"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2077,
+   "novelty": 0.601,
+   "heredity": 0.295,
+   "density": 0.419
+  },
+  {
+   "name": "rinquator",
+   "title": "indmpact",
+   "op": "crossover",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:idle_handoff",
+    "hook:compact_indra"
+   ],
+   "roots": [
+    "hook:compact_indra",
+    "hook:idle_handoff"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2074,
+   "novelty": 0.549,
+   "heredity": 0.356,
+   "density": 0.463
+  },
+  {
+   "name": "zubogol",
+   "title": "line",
+   "op": "transposon",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:goal_line",
+    "deck:companions/twins.py"
+   ],
+   "roots": [
+    "deck:companions/twins.py",
+    "hook:goal_line"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2068,
+   "novelty": 0.536,
+   "heredity": 0.319,
+   "density": 0.451
+  },
+  {
+   "name": "golpelmox",
+   "title": "crita",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "skill:crispr-errata-immunity",
+    "idea:11-16-26"
+   ],
+   "roots": [
+    "idea:11-16-26",
+    "skill:crispr-errata-immunity"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2067,
+   "novelty": 0.56,
+   "heredity": 0.305,
+   "density": 0.452
+  },
+  {
+   "name": "ethariosh",
+   "title": "protocol",
+   "op": "reassortment",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "deck:run/protocol.py",
+    "idea:STOCHASTIC_PARALLAX"
+   ],
+   "roots": [
+    "deck:run/protocol.py",
+    "idea:STOCHASTIC_PARALLAX"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2067,
+   "novelty": 0.489,
+   "heredity": 0.335,
+   "density": 0.5
+  },
+  {
+   "name": "venpelka",
+   "title": "inks",
+   "op": "horizontal",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:commands/packs.py",
+    "idea:Links_anddirectories",
+    "idea:Links_anddirectories"
+   ],
+   "roots": [
+    "deck:commands/packs.py",
+    "idea:Links_anddirectories"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.2062,
+   "novelty": 0.308,
+   "heredity": 0.692,
+   "density": 0.241
+  },
+  {
+   "name": "phiaripel",
+   "title": "crinity",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "deck:remember/blocks.py",
+    "skill:crispr-errata-immunity"
+   ],
+   "roots": [
+    "deck:remember/blocks.py",
+    "skill:crispr-errata-immunity"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2061,
+   "novelty": 0.718,
+   "heredity": 0.236,
+   "density": 0.458
+  },
+  {
+   "name": "vextorgol",
+   "title": "addrentent",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:idea-content-address",
+    "preset:cross-tools-trim"
+   ],
+   "roots": [
+    "preset:cross-tools-trim",
+    "skill:idea-content-address"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2042,
+   "novelty": 0.273,
+   "heredity": 0.64,
+   "density": 0.418
+  },
+  {
+   "name": "nuloka",
+   "title": "censuto",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "preset:spark-telephoto",
+    "deck:lace/census.py"
+   ],
+   "roots": [
+    "deck:lace/census.py",
+    "preset:spark-telephoto"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2041,
+   "novelty": 0.521,
+   "heredity": 0.345,
+   "density": 0.386
+  },
+  {
+   "name": "rinveneth",
+   "title": "unclassifienism",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:organism-unclassified-crucible",
+    "deck:commands/weed.py"
+   ],
+   "roots": [
+    "deck:commands/weed.py",
+    "skill:organism-unclassified-crucible"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.204,
+   "novelty": 0.237,
+   "heredity": 0.732,
+   "density": 0.421
+  },
+  {
+   "name": "phiphitul",
+   "title": "scoreboaner",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "skill:pruner",
+    "deck:commands/scoreboard.py"
+   ],
+   "roots": [
+    "deck:commands/scoreboard.py",
+    "skill:pruner"
+   ],
+   "repos": [
+    "brain",
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2034,
+   "novelty": 0.543,
+   "heredity": 0.319,
+   "density": 0.423
+  },
+  {
+   "name": "draselnu",
+   "title": "meter",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:sessions/meter.py"
+   ],
+   "roots": [
+    "deck:sessions/meter.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.2033,
+   "novelty": 0.681,
+   "heredity": 0.292,
+   "density": 0.424
+  },
+  {
+   "name": "kapelra",
+   "title": "braify",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "piece:nap.stale",
+    "deck:fix/verify.py",
+    "preset:t20-list-braid"
+   ],
+   "roots": [
+    "deck:fix/verify.py",
+    "piece:nap.stale",
+    "preset:t20-list-braid"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.203,
+   "novelty": 0.414,
+   "heredity": 0.417,
+   "density": 0.424
+  },
+  {
+   "name": "ariarigol",
+   "title": "blob",
+   "op": "graft",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "deck:commands/ask.py",
+    "idea:MATH_DISCOVERY_SPARK_v0_1_1"
+   ],
+   "roots": [
+    "deck:commands/ask.py",
+    "idea:MATH_DISCOVERY_SPARK_v0_1_1"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.201,
+   "novelty": 0.432,
+   "heredity": 0.384,
+   "density": 0.454
+  },
+  {
+   "name": "seldrarin",
+   "title": "assesk",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 2,
+   "parents": [
+    "piece:claims.numbers",
+    "quarindra"
+   ],
+   "roots": [
+    "deck:commands/erratum.py",
+    "piece:claims.numbers",
+    "piece:dusk.exitkind",
+    "skill:soup-fate-assent-audit"
+   ],
+   "repos": [
+    "brain",
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.201,
+   "novelty": 0.241,
+   "heredity": 0.671,
+   "density": 0.481
+  },
+  {
+   "name": "rinphipel",
+   "title": "assent",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "quarindra",
+    "deckdoc:CONTRACT"
+   ],
+   "roots": [
+    "deck:commands/erratum.py",
+    "deckdoc:CONTRACT",
+    "piece:dusk.exitkind",
+    "skill:soup-fate-assent-audit"
+   ],
+   "repos": [
+    "brain",
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.2008,
+   "novelty": 0.372,
+   "heredity": 0.433,
+   "density": 0.486
+  },
+  {
+   "name": "loariari",
+   "title": "blob",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "deck:commands/tri.py",
+    "deck:commands/cpp.py"
+   ],
+   "roots": [
+    "deck:commands/cpp.py",
+    "deck:commands/tri.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.1995,
+   "novelty": 0.41,
+   "heredity": 0.442,
+   "density": 0.5
+  },
+  {
+   "name": "raoshtor",
+   "title": "inversiocord",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:12-9",
+    "skill:anti-plan-inversion-record"
+   ],
+   "roots": [
+    "idea:12-9",
+    "skill:anti-plan-inversion-record"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1995,
+   "novelty": 0.396,
+   "heredity": 0.479,
+   "density": 0.314
+  },
+  {
+   "name": "draoshlo",
+   "title": "indra",
+   "op": "frameshift",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "idea:STOCHASTIC_PARALLAX",
+    "preset:t20-force-sutra-indra"
+   ],
+   "roots": [
+    "idea:STOCHASTIC_PARALLAX",
+    "preset:t20-force-sutra-indra"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1991,
+   "novelty": 0.489,
+   "heredity": 0.361,
+   "density": 0.38
+  },
+  {
+   "name": "quakami",
+   "title": "iscussioon",
+   "op": "graft",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "idea:RamDiscussion",
+    "idea:saved_prompts"
+   ],
+   "roots": [
+    "idea:RamDiscussion",
+    "idea:saved_prompts"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1991,
+   "novelty": 0.594,
+   "heredity": 0.325,
+   "density": 0.431
+  },
+  {
+   "name": "phiixka",
+   "title": "saltiharnessdocsplituplater",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 1,
+   "parents": [
+    "idea:multiharnessdocsplituplater3",
+    "idea:saved_prompts"
+   ],
+   "roots": [
+    "idea:multiharnessdocsplituplater3",
+    "idea:saved_prompts"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.199,
+   "novelty": 0.675,
+   "heredity": 0.286,
+   "density": 0.431
+  },
+  {
+   "name": "rarindra",
+   "title": "core",
+   "op": "point",
+   "level": "L1",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "deck:base/core.py"
+   ],
+   "roots": [
+    "deck:base/core.py",
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1986,
+   "novelty": 0.765,
+   "heredity": 0.224,
+   "density": 0.406
+  },
+  {
+   "name": "draquarin",
+   "title": "cycs",
+   "op": "horizontal",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:HARNESS_COMPENDIUM_1",
+    "idea:Links_anddirectories",
+    "piece:loop.cycle"
+   ],
+   "roots": [
+    "idea:HARNESS_COMPENDIUM_1",
+    "idea:Links_anddirectories",
+    "piece:loop.cycle"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1982,
+   "novelty": 0.472,
+   "heredity": 0.364,
+   "density": 0.403
+  },
+  {
+   "name": "phiringol",
+   "title": "clanstruction",
+   "op": "symbiogenesis",
+   "level": "L4",
+   "gen": 2,
+   "parents": [
+    "pelzuzu",
+    "deck:sessions/pool.py"
+   ],
+   "roots": [
+    "deck:sessions/pool.py",
+    "piece:claims.ahead",
+    "skill:attack-tree-construction"
+   ],
+   "repos": [
+    "brain",
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.1981,
+   "novelty": 0.584,
+   "heredity": 0.276,
+   "density": 0.475
+  },
+  {
+   "name": "goltorra",
+   "title": "anddirectoris",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "idea:Links_anddirectories",
+    "deck:lace/think.py"
+   ],
+   "roots": [
+    "deck:lace/think.py",
+    "idea:Links_anddirectories"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1969,
+   "novelty": 0.354,
+   "heredity": 0.471,
+   "density": 0.427
+  },
+  {
+   "name": "nubophi",
+   "title": "effects",
+   "op": "inversion",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "deck:effects.py"
+   ],
+   "roots": [
+    "deck:effects.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.1968,
+   "novelty": 0.281,
+   "heredity": 0.65,
+   "density": 0.478
+  },
+  {
+   "name": "quarazu",
+   "title": "rebudge",
+   "op": "conjugation",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "piece:rebuild.judge",
+    "deck:work/guard.py"
+   ],
+   "roots": [
+    "deck:work/guard.py",
+    "piece:rebuild.judge"
+   ],
+   "repos": [
+    "deck",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.1959,
+   "novelty": 0.409,
+   "heredity": 0.409,
+   "density": 0.418
+  },
+  {
+   "name": "zuixra",
+   "title": "rejectected",
+   "op": "epigenetic",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:rejected",
+    "skill:sediment"
+   ],
+   "roots": [
+    "hook:rejected",
+    "skill:sediment"
+   ],
+   "repos": [
+    "brain",
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.1955,
+   "novelty": 0.528,
+   "heredity": 0.295,
+   "density": 0.491
+  },
+  {
+   "name": "kelpelosh",
+   "title": "merge",
+   "op": "reassortment",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "hook:merge_queue_nudge",
+    "preset:x-cross-small-effort"
+   ],
+   "roots": [
+    "hook:merge_queue_nudge",
+    "preset:x-cross-small-effort"
+   ],
+   "repos": [
+    "ghm"
+   ],
+   "curated": false,
+   "fitness": 0.1955,
+   "novelty": 0.435,
+   "heredity": 0.457,
+   "density": 0.383
+  },
+  {
+   "name": "goltulkel",
+   "title": "blob",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:MATH_DISCOVERY_SPARK_v0_1_1"
+   ],
+   "roots": [
+    "idea:MATH_DISCOVERY_SPARK_v0_1_1"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": true,
+   "fitness": 0.1954,
+   "novelty": 0.463,
+   "heredity": 0.41,
+   "density": 0.429
+  },
+  {
+   "name": "vendraari",
+   "title": "fire",
+   "op": "apoptosis",
+   "level": "L0",
+   "gen": 1,
+   "parents": [
+    "deck:work/fire.py"
+   ],
+   "roots": [
+    "deck:work/fire.py"
+   ],
+   "repos": [
+    "deck"
+   ],
+   "curated": false,
+   "fitness": 0.1953,
+   "novelty": 0.655,
+   "heredity": 0.293,
+   "density": 0.419
+  },
+  {
+   "name": "vexkazu",
+   "title": "prod",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "hook:fractal",
+    "idea:saved_prompts"
+   ],
+   "roots": [
+    "hook:fractal",
+    "idea:saved_prompts"
+   ],
+   "repos": [
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1953,
+   "novelty": 0.674,
+   "heredity": 0.244,
+   "density": 0.432
+  },
+  {
+   "name": "bokelqua",
+   "title": "blob",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:MATH_DISCOVERY_SPARK_v0_1_1"
+   ],
+   "roots": [
+    "idea:MATH_DISCOVERY_SPARK_v0_1_1"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": true,
+   "fitness": 0.1953,
+   "novelty": 0.51,
+   "heredity": 0.362,
+   "density": 0.458
+  },
+  {
+   "name": "zukelrin",
+   "title": "subroute",
+   "op": "reassortment",
+   "level": "L3",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "deck:lace/subroute.py"
+   ],
+   "roots": [
+    "deck:lace/subroute.py",
+    "idea:YOUR_TASKS_v4_2026-10-08"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1952,
+   "novelty": 0.791,
+   "heredity": 0.214,
+   "density": 0.405
+  },
+  {
+   "name": "golraosh",
+   "title": "lind",
+   "op": "parthenogenesis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:Command_to_do_list"
+   ],
+   "roots": [
+    "idea:Command_to_do_list"
+   ],
+   "repos": [
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1951,
+   "novelty": 0.639,
+   "heredity": 0.317,
+   "density": 0.364
+  },
+  {
+   "name": "quaboix",
+   "title": "wolls",
+   "op": "crossover",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:Skills_and_claudefile_ideas",
+    "skill:word-sex"
+   ],
+   "roots": [
+    "idea:Skills_and_claudefile_ideas",
+    "skill:word-sex"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": true,
+   "fitness": 0.1949,
+   "novelty": 0.631,
+   "heredity": 0.244,
+   "density": 0.5
+  },
+  {
+   "name": "ethdrakel",
+   "title": "hardenerdened",
+   "op": "heterosis",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:activation-prompt-stack-v2-hardened",
+    "deck:lace/planfirst.py"
+   ],
+   "roots": [
+    "deck:lace/planfirst.py",
+    "idea:activation-prompt-stack-v2-hardened"
+   ],
+   "repos": [
+    "deck",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1946,
+   "novelty": 0.497,
+   "heredity": 0.316,
+   "density": 0.478
+  },
+  {
+   "name": "osharizu",
+   "title": "drem",
+   "op": "polyploidy",
+   "level": "L2",
+   "gen": 2,
+   "parents": [
+    "idea:12-9",
+    "ethselari",
+    "ixpelra"
+   ],
+   "roots": [
+    "idea:12-9",
+    "idea:Claudesettings",
+    "preset:t20-force-indra-corpus",
+    "skill:dream-logic"
+   ],
+   "repos": [
+    "brain",
+    "ghm",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1945,
+   "novelty": 0.421,
+   "heredity": 0.39,
+   "density": 0.43
+  },
+  {
+   "name": "ixixkel",
+   "title": "symbiosis",
+   "op": "chimera",
+   "level": "L2",
+   "gen": 1,
+   "parents": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "skill:symbiosis"
+   ],
+   "roots": [
+    "idea:YOUR_TASKS_v4_2026-10-08",
+    "skill:symbiosis"
+   ],
+   "repos": [
+    "brain",
+    "ideas"
+   ],
+   "curated": false,
+   "fitness": 0.1942,
+   "novelty": 0.799,
+   "heredity": 0.215,
+   "density": 0.383
+  }
+ ]
+}

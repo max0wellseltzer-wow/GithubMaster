@@ -53,7 +53,41 @@ def selftest() -> int:
     bad += ["passing claim not 3/3"] * (vote(top, "ok", fake) != (3, "good_node"))
     bad += ["failing claim not 0/3"] * (vote(top, "no", fake) != (0, "bad_node"))
     bad += ["unknown claim not refused"] * (vote(top, "missing", fake) != (-1, ""))
-    return _report(bad)
+    # main() holds the majority: 2 of 3 passes is exit 0, 1 or 0 of 3 is 1, a missing claim 2, no claim given 2.
+    # The fake passes its first N runs (N = the node's last digit), counted in a file (mutantsGHM, 2026-12-14:
+    # `passes >= 2` -> `> 2` survived).
+    import contextlib
+    import io
+    import os
+    (top / "claims.md").write_text("".join(f"- id=c{n} test=pass{n}\n" for n in range(4)), encoding="utf-8")
+    counting = [sys.executable, "-S", "-c", "import sys, pathlib; p = pathlib.Path('count'); n = int(p.read_text()) if "
+                "p.exists() else 0; p.write_text(str(n + 1)); sys.exit(0 if n < int(sys.argv[-1][-1]) else 1)"]
+    saved, here, argv = RUNNER[:], os.getcwd(), sys.argv[:]
+    RUNNER[:] = counting
+    try:
+        os.chdir(top)
+        for args, want, says in ((["c3"], 0, "3/3  pass3"), (["c2"], 0, "2/3  pass2"), (["c1"], 1, "1/3  pass1"),
+                                 (["c0"], 1, "0/3  pass0"), (["gone"], 2, "no claim gone"), ([], 2, "vote.py"),
+                                 (["c2", "x"], 2, "vote.py")):
+            (top / "count").unlink(missing_ok=True)
+            sys.argv = ["vote.py", *args]
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                got = main()
+            bad += [f"main {args} exit {got}, want {want}"] * (got != want)
+            bad += [f"main {args} did not print {says!r}"] * (says not in out.getvalue())
+        (top / "claims.md").write_text("- id=bare\n", encoding="utf-8")
+        bad += ["a claim with no test= not refused"] * (vote(top, "bare", fake) != (-1, ""))
+        (top / "claims.md").unlink()
+        bad += ["no claims.md not refused"] * (vote(top, "c1", fake) != (-1, ""))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            bad += ["_report passes a problem"] * (_report(["x"]) != 1 or "FLAKY.VOTE FAILED" not in out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            bad += ["_report fails a clean run"] * (_report([]) != 0 or out.getvalue() != "FLAKY.VOTE OK\n")
+    finally:
+        RUNNER[:], sys.argv = saved, argv
+        os.chdir(here)
+    _report(bad)
+    return 1 if bad else 0          # not _report's value: a broken _report must not pass its own failure
 
 
 def _report(bad: list) -> int:
