@@ -882,11 +882,11 @@ def opaque_writer(command: str) -> str:
     return ""
 
 
-GH_TRUNK = re.compile(r"git/refs/(?:heads/)?(?:main|master)(?![\w./-])|/branches/(?:main|master)/|/merges/?$|/pulls/\d+/merge/?$")
+GH_TRUNK = re.compile(r"git/refs/(?:heads/)?(?:main|master)(?![\w./-])|/branches/(?:main|master)/|/merges/?$")   # a PR merge (pulls/N/merge) passes: Max, 2026-12-15
 
 
 def gh_api_mover(command: str) -> str:
-    """The reason, if a `gh api` call in the command would move main: a write to the main ref, a merge, a rename, or a
+    """The reason, if a `gh api` call in the command would move main: a write to the main ref, a branch merge, or a
     contents PUT/DELETE that does not name another branch. A read, or a write elsewhere, is not."""
     for segment in SPLIT.split(strip_heredocs(command or "")):
         words, script = peel(tokens(segment.strip().lstrip("({ ")))
@@ -1139,7 +1139,6 @@ MORE_REFUSED = (
     ("gh api moves main ref", "gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc"),
     ("gh api --method DELETE main", "gh api --method=DELETE repos/o/r/git/refs/heads/main"),
     ("gh api merges", "gh api repos/o/r/merges -f base=main -f head=x"),
-    ("gh api PR merge", "gh api -X PUT repos/o/r/pulls/5/merge"),
     ("gh api contents PUT to default branch", "gh api -X PUT repos/o/r/contents/x.md -f message=m -f content=eA=="),
     ("perl -e open >", "perl -e 'open(F, \">scratch/x\"); print F 1'"),
     ("perl -e unlink", "perl -e 'unlink \"scratch/x\"'"),
@@ -1156,6 +1155,9 @@ MORE_FREE = (
     ("gh api read", "gh api repos/o/r/pulls"),
     ("gh api graphql", "gh api graphql -f query='{viewer{login}}'"),
     ("gh api comment", "gh api repos/o/r/issues/3/comments -f body=hi"),
+    # Max, 2026-12-15: "allow merges I ask for". A PR merge is the reviewed path (its checks, branch protection and
+    # Claude Code's own merge prompt gate it); only raw ref moves and branch-to-branch /merges stay refused.
+    ("gh api PR merge", "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=merge"),
     ("gh api other branch", "gh api -X PATCH repos/o/r/git/refs/heads/feature -f sha=abc"),
     ("gh api contents on a branch", "gh api -X PUT repos/o/r/contents/x.md -f branch=work -f message=m"),
     ("perl read", "perl -ne 'print if /x/' README.md"),
