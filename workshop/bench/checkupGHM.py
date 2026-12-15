@@ -1,11 +1,12 @@
-"""checkupGHM, GithubMaster's own checkup: 41 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 42 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
 
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
-  Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
+  Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit,
+          twice
   Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           windows, win order, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
@@ -66,7 +67,7 @@ DOCUMENTED = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 def summarize(path: Path) -> dict:
     """What the checks read from one file's tree, in one walk and as plain data: a fork can send it back through a
     pipe, so the files are parsed side by side, where a tree could only be shared by being parsed before the forks."""
-    found = {"doc": False, "docs": [], "spans": [], "imports": [], "pythons": [], "defined": []}
+    found = {"doc": False, "docs": [], "spans": [], "imports": [], "pythons": [], "defined": [], "twice": []}
     for node in ast.walk(tree := ast.parse(TEXT[path])):
         if isinstance(node, DOCUMENTED):
             said = ast.get_docstring(node, clean=False)
@@ -85,6 +86,13 @@ def summarize(path: Path) -> dict:
                 and "$CLAUDE_PROJECT_DIR" in node.value:
             found["pythons"].append(node.value)
     found["doc"] = bool(ast.get_docstring(tree))
+    for body in [tree.body] + [node.body for node in tree.body if isinstance(node, ast.ClassDef)]:
+        seen: dict = {}
+        for node in body:                       # a def under `if`/`try` is a choice between two, not a shadow
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.decorator_list:
+                if node.name in seen:
+                    found["twice"].append((node.name, seen[node.name], node.lineno))
+                seen[node.name] = node.lineno
     return found
 
 
@@ -184,6 +192,13 @@ def shape() -> list:
             if not piece.name.startswith(piece.parent.name + ".")] + \
            [f"{rel(piece)} is a kit outside a group: move its folder into loadout/kits/<group>/ (README, The kit groups)"
             for piece in PIECES if piece.parents[1] == G / "kits" and (piece / "install.py").is_file()]
+
+
+def twice() -> list:
+    """No function is defined twice in one module or class body: the second silently replaces the first, so the
+    first never runs (rtk_guard.py had two selftest()s; the start hook's half never ran until 2026-12-15)."""
+    return [f"{rel(path)}:{second} defines {name}() again (first at line {first}): the first never runs"
+            for path in CODE for name, first, second in summary(path)["twice"]]
 
 
 def stdlib() -> list:
@@ -953,7 +968,7 @@ def small_verdicts_selftest() -> bool:
     return small_verdicts(root) == ["a/a.x (2 cases)", "b/b.x (3 cases)", "e/e.x (0 cases)"]
 
 
-CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
+CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo]
 
@@ -963,7 +978,7 @@ CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, 
 # read no summary run; the rest share the summaries (2026-12-13: one process parsing all 621 files was half the wait).
 EARLY = ("loads",)
 GROUPS = (("paths",), ("retired",))
-PARSED = ("compiles", "docstring", "stdlib", "no_cache", "installed", "guards", "root", "text", "backup", "tables",
+PARSED = ("compiles", "docstring", "twice", "stdlib", "no_cache", "installed", "guards", "root", "text", "backup", "tables",
           "generated", "constitution")     # read summaries, so run once they are in; one missing here is slower, not wrong
 
 

@@ -12,7 +12,10 @@
                   message says how many times the session has been sent back and what happens at the limit.
     --run         runs the whole list now, whatever the state, and reports each line. Exit 1 on a
                   failure. This is what a git pre-commit hook calls, so a commit made by any route
-                  meets the same list.
+                  meets the same list. Under a hook (git lends GIT_INDEX_FILE) the staged tree is read before
+                  and after: if anything changed it meanwhile (a stash, add, reset or checkout beside a 5-minute
+                  gate), the gate fails, since the commit would hold what it did not pass (2026-12-15: a stash
+                  run beside the gate made an empty commit).
     --list        prints the commands.
     --guard       PreToolUse hook (Bash, installed with --commits): exit 2 for a command that lets a commit skip the git
                   hook: commit/merge --no-verify (or a prefix), commit -n (also -anm), core.hooksPath set by -c,
@@ -108,6 +111,7 @@ def run_all() -> int:
     (the bench's selftests were 90 s of a 107 s gate, one after another, 2026-12-13)."""
     from concurrent.futures import ThreadPoolExecutor
     failed, listed = 0, commands()
+    staged = git("write-tree") if os.environ.get("GIT_INDEX_FILE") else ""   # the tree this commit will hold
     with ThreadPoolExecutor(max(1, int(os.environ.get("GHM_GATE_JOBS") or 1))) as pool:
         results = list(pool.map(run, listed))
     for command, (passed, tail) in zip(listed, results):
@@ -115,6 +119,12 @@ def run_all() -> int:
         if not passed:
             failed += 1
             print("\n".join("    " + line for line in tail.splitlines()))
+    now = git("write-tree") if staged else ""
+    if staged and now != staged:
+        failed += 1
+        print(f"FAILED  the staged files changed while the gate ran (tree {staged[:10]} became {now[:10] or 'unreadable'}): "
+              "a stash, add, reset or checkout ran beside it, so the commit would not hold what passed. Wait for the gate; "
+              "then stage again and commit again.")
     print(f"GATE FAILED ({failed} of {len(listed)} checks)" if failed else f"GATE OK ({len(listed)} checks)")
     return 1 if failed else 0
 
@@ -470,6 +480,24 @@ def selftest() -> int:
         code, out, err = stop_once(event)
         case("the same state again is silent and noticed",
              code == 0 and not err and "unchanged since the last ask" in ledger_text()[len(before):], f"exit {code}")
+
+        index = str(git_folder() / "index")
+        (repo / "config").mkdir()
+        (repo / "b.txt").write_text("b\n", encoding="utf-8")
+        for check, label, want in (("git add b.txt", "a check that stages a file beside the gate fails it", "GATE FAILED"),
+                                   ("git status --short", "a check that leaves the staged files alone passes", "GATE OK")):
+            (repo / CHECKS).write_text(check + "\n", encoding="utf-8")
+            subprocess.run(["git", "reset", "-q"], cwd=repo, capture_output=True)
+            os.environ["GIT_INDEX_FILE"] = index
+            said = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(said):
+                    code = run_all()
+            finally:
+                os.environ.pop("GIT_INDEX_FILE", None)
+            case(label, want in said.getvalue() and code == (1 if want == "GATE FAILED" else 0), said.getvalue()[-200:])
+        (repo / CHECKS).unlink()
+        subprocess.run(["git", "reset", "-q"], cwd=repo, capture_output=True)
 
         if PROC.is_dir():
             (repo / "a.txt").write_text("three\n", encoding="utf-8")
