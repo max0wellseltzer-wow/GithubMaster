@@ -120,11 +120,13 @@ ASK_MODEL = os.environ.get("GHM_ASK_MODEL", "haiku")
 
 
 def ask(text: str, system: str = "Answer in as few words as the question allows.", model: str = "",
-        timeout: int = 270) -> str | None:
+        timeout: int = 270, more: tuple = ()) -> str | None:
     """One call to the small model with nothing loaded but `system` (the shape rebuild.judge measured: about 2,000
     tokens of fixed cost, 2 s). Run in an empty folder, so no project, CLAUDE.md, settings, MCP or skills come
     along. None if `claude` is missing, the call fails or it times out: a caller treats None as "no judgment" and
-    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs)."""
+    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs). `more`: the
+    caller's own flags, put last (index.count's `--output-format json`, for the usage). Callers: rebuild.judge,
+    index.count, breath.ship, cache.handoff's card.py. Not leanp, flow or recall_probe: theirs are whole sessions."""
     if "GHM_ASK_STUB" in os.environ:
         return os.environ["GHM_ASK_STUB"]
     exe = shutil.which("claude")
@@ -134,7 +136,7 @@ def ask(text: str, system: str = "Answer in as few words as the question allows.
         try:
             done = subprocess.run([exe, "-p", "--model", model or ASK_MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
-                                   "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
+                                   "--no-session-persistence", *more], input=text, cwd=empty, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=timeout,
                                   env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing
         except (OSError, subprocess.TimeoutExpired):

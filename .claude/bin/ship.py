@@ -6,7 +6,7 @@ message when none is given, and whether a red CI job is a flake. Everything else
     python .claude/bin/ship.py save [-m MSG] [--trailer T]... FILE... stage the named files, commit
     python .claude/bin/ship.py sync                                   merge the base branch in when behind
     python .claude/bin/ship.py push                                   push, retrying, merging a moved remote branch
-    python .claude/bin/ship.py pr [--title T] [--body B]              the branch's open PR, or a new draft one
+    python .claude/bin/ship.py pr [--title T] [--body B]              the branch's open PR, or a new one, ready for review
     python .claude/bin/ship.py look                                   one look at the PR's checks (never waits)
     python ship.py --selftest
 
@@ -16,7 +16,8 @@ merge master into a branch to unstick CI (16), re-run failed jobs (17), fix conf
 Each took turns of a large model. Here they are one command; the session reads one line per step.
 
 The last line says what is next, and the exit code says the same:
-    SHIP READY: <url>             every check green. Merging stays a person's click: this never merges.  exit 0
+    SHIP READY: <url>             every check green. This never merges; a session merges when Max asks, or after
+                                  queue_status.py says READY (Max, 2026-12-14).                        exit 0
     SHIP WAITING: <what>          checks still running, or a flake re-run once. Look again later.          exit 0
     SHIP STOP: <why>              a person or a real fix is needed; the lines above say which.             exit 2
 Never waits or polls: one look per call (a session is woken by PR events instead).
@@ -244,10 +245,10 @@ def pr(top: Path, title: str = "", body: str = "") -> dict:
     title = title or (log[-1] if log else name)
     body = body or "\n".join(f"- {line}" for line in reversed(log[:30]))
     made = api(f"repos/{owner}/{repo}/pulls", "-f", f"title={title}", "-f", f"head={name}", "-f",
-               f"base={base(top)}", "-f", f"body={body}", "-F", "draft=true", method="POST")
+               f"base={base(top)}", "-f", f"body={body}", method="POST")
     if not made or "number" not in made:
         raise Stop("GitHub did not open the PR (gh missing, no access, or nothing to compare)")
-    say(f"pr       #{made['number']} opened as a draft: {made['html_url']}")
+    say(f"pr       #{made['number']} opened, ready for review: {made['html_url']}")
     return made
 
 
@@ -499,11 +500,11 @@ def selftest() -> int:
         expect("save a", lambda: save(top, ["a.py"], "a"))
         expect("sync with a real conflict", lambda: sync(top), want_stop=True)
         bad += ["a stopped merge was left half done"] * bool(git(top, "diff", "--name-only", "--diff-filter=U").stdout)
-        # pr: opens a draft once
+        # pr: opens once, ready for review (Max, 2026-12-14: never as a draft)
         replies["repos/me/proj/pulls?head"] = []
         replies["repos/me/proj/pulls"] = {"number": 7, "html_url": "u/7"}
         expect("pr opens", lambda: pr(top))
-        bad += ["the PR was not a draft"] * (not any("draft=true" in a for c in calls for a in c))
+        bad += ["the PR was opened as a draft"] * any("draft=true" in a for c in calls for a in c)
         # look: green, waiting, flake re-run once, real stops
         head = git(top, "rev-parse", "HEAD").stdout.strip()
         replies["repos/me/proj/pulls?head"] = [{"number": 7, "html_url": "u/7", "head": {"sha": head}}]

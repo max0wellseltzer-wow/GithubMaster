@@ -164,7 +164,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
 | `kits/find/recall/recall.halflife` | recall.halflife: card 205. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  | keepers, spark |
-| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call, with hookkit beside it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse and PostToolUseFailure hook on every tool call, with hookkit. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.orphan` | recall.orphan: copies orphan.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.pack` | recall.pack: Packs the best 1,500 tokens for a question from ranked passages: drops repeats, fills the budget, prints the bundle. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.palimpsest` | recall.palimpsest: copies palimpsest.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |
@@ -221,6 +221,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/agent/agent.lead` | Run a repo's main session as a lead agent with a short tool list, so the tool definitions every request carries are only the ones it uses. | not benched yet: run the full bench |  |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
 | `kits/limit/breath/breath.ladder` | Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of workspace. | not benched yet: run the full bench | reins |
+| `kits/limit/breath/breath.preflight` | breath.preflight: one command run before work starts that says whether the task is already done (DONE, PARTLY or NEW), from master, PRs, session cards and UNDONE.md, with a small model judging only the matches. | not benched yet: run the full bench | systems |
 | `kits/limit/breath/breath.ship` | breath.ship: one command for the save-and-ship cycle (gate, commit named files, sync base, push, draft PR, one look at CI) that stops only where a person or a real fix is needed. | not benched yet: run the full bench | systems |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
