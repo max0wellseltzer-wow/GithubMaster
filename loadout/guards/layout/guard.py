@@ -292,9 +292,11 @@ def inside_layout(relative: str) -> bool:
 
 
 def deny(reason: str) -> int:
+    # named like dupes.graph's "REFUSED (dupes.graph): ": on 2026-12-14 6 of 10 hook refusals in GithubMaster's
+    # transcripts were this guard's and none said so, so no count of refusals per guard could find it
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": reason}}))
+        "permissionDecisionReason": "REFUSED (layout): " + reason}}))
     return 0
 
 
@@ -1163,6 +1165,13 @@ def selftest() -> int:
     expect("status move", status_move("t/open/a.txt", "t/done/a.txt", table), True)
     expect("status move renames", status_move("t/open/a.txt", "t/done/b.txt", table), False)
     expect("status move elsewhere", status_move("r/a.md", "t/done/a.md", table), False)
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        deny("x is not allowed")
+    expect("a refusal names the guard", json.loads(said.getvalue())["hookSpecificOutput"]["permissionDecisionReason"],
+           "REFUSED (layout): x is not allowed")
     for problem in problems:
         print("FAIL " + problem)
     print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))

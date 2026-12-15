@@ -1,0 +1,93 @@
+
+soup-champion (7 genes, fitness -9.000) x spark-long (37 genes, fitness -0.245): the default x the giant-context layer: does the cheap core carry long work?
+  grafting       OUT         19 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    HITCHHIKER   8 genes  its edge comes from set:skillListingMaxDescChars=250, priced at +34 RIGHT points alone: a family's price
+  meiosis        OUT         17 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   OUT         12 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  symbiogenesis  OUT         42 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      KEEP         2 genes  fitness +0.868 over -0.245; beats the priced parents on 90% of draws (one parent has no fair price: judged against the other only)
+                 child: deny.base, plugins.lean
+
+soup-champion (7 genes, fitness -9.000) x stack:history (10 genes, fitness -9.000): the default x git-history tools, where the streak gene was shipped
+  grafting       STERILE      7 genes  the bench cannot tell it from a parent (same priced genes)
+  conjugation    STERILE      8 genes  the bench cannot tell it from a parent (same priced genes)
+  meiosis        UNJUDGED     5 genes  neither parent has a fair price on the bench rows: vigor needs a yardstick
+  reassortment   UNJUDGED     6 genes  neither parent has a fair price on the bench rows: vigor needs a yardstick
+  symbiogenesis  STERILE     17 genes  the bench cannot tell it from a parent (same priced genes)
+  consensus      STERILE      0 genes  the bench cannot tell it from a parent (same priced genes)
+
+soup-champion (7 genes, fitness -9.000) x sure-quality (67 genes, fitness -0.781): cheapest RIGHT x most guarded RIGHT
+  grafting       OUT         43 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    HITCHHIKER   8 genes  its edge comes from set:skillListingMaxDescChars=250, priced at +34 RIGHT points alone: a family's price
+  meiosis        OUT         41 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   OUT         13 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  symbiogenesis  OUT         72 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      KEEP         2 genes  fitness +0.868 over -0.781; beats the priced parents on 100% of draws (one parent has no fair price: judged against the other only)
+                 child: deny.base, plugins.lean
+
+lean-long (41 genes, fitness +0.625) x lean-bone (35 genes, fitness +1.037): two lean lines measured on different models (sonnet wide, haiku recall)
+  grafting       OUT         44 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    HITCHHIKER  42 genes  its edge comes from budget.plan, compact.indra, subagents.base, wf:Helpers: apex-reader (read), apex-wor, wf:Skills aren't listed: `python3 ../bra, wf:Wide reading: cards first (`fractal.p, priced at +24 RIGHT points alone: a family's price
+  meiosis        OUT         27 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   OUT         36 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  symbiogenesis  OUT         48 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      OUT         26 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+
+lean-long (41 genes, fitness +0.625) x solo-recall (18 genes, fitness -9.000): the two tool cuts: tools.lean and deny.tools
+  grafting       HITCHHIKER  42 genes  its edge comes from budget.plan, compact.indra, compact.window, deny.tools, subagents.base, wf:Helpers: apex-reader (read), apex-wor, wf:Skills aren't listed: `python3 ../bra, priced at +33 RIGHT points alone: a family's price
+  conjugation    HITCHHIKER  42 genes  its edge comes from budget.plan, compact.indra, compact.window, deny.tools, subagents.base, wf:Helpers: apex-reader (read), apex-wor, wf:Skills aren't listed: `python3 ../bra, priced at +33 RIGHT points alone: a family's price
+  meiosis        OUT         25 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   OUT         30 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  symbiogenesis  OUT         46 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      OUT         13 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+
+frugal (27 genes, fitness -9.000) x lean-deep (28 genes, fitness +1.526): the frugal core x the read and memory savers under test
+  grafting       OUT         36 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    OUT         28 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  meiosis        OUT         20 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   DEPRESSION  26 genes  fitness +0.878 under the weaker parent (+1.526) (one parent has no fair price: judged against the other only)
+  symbiogenesis  OUT         48 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      OUT          7 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+
+ship-guarded (23 genes, fitness -9.000) x stack:quality (8 genes, fitness -9.000): every guard and the gate x the wasted-turn guards
+  grafting       OUT         25 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    OUT         24 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  meiosis        OUT          8 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   OUT         21 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  symbiogenesis  OUT         31 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      UNJUDGED     0 genes  neither parent has a fair price on the bench rows: vigor needs a yardstick
+
+stack:recall (6 genes, fitness -9.000) x stack:history (10 genes, fitness -9.000): what the session remembers x what the repo remembers
+  grafting       STERILE      6 genes  the bench cannot tell it from a parent (same priced genes)
+  conjugation    STERILE      7 genes  the bench cannot tell it from a parent (same priced genes)
+  meiosis        UNJUDGED     2 genes  neither parent has a fair price on the bench rows: vigor needs a yardstick
+  reassortment   STERILE     10 genes  the bench cannot tell it from a parent (same priced genes)
+  symbiogenesis  STERILE     16 genes  the bench cannot tell it from a parent (same priced genes)
+  consensus      STERILE      0 genes  the bench cannot tell it from a parent (same priced genes)
+
+deep-read (19 genes, fitness -9.000) x lean-short (41 genes, fitness +0.865): breadth over notes x short tasks
+  grafting       OUT         37 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    OUT         20 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  meiosis        OUT         25 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   OUT         22 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  symbiogenesis  OUT         50 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      OUT          7 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+
+spark-long (37 genes, fitness -0.245) x lean-lang (34 genes, fitness +1.003): giant contexts x Max's saving languages (workflow-line genes)
+  grafting       OUT         45 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  conjugation    HITCHHIKER  38 genes  its edge comes from compact.window, shutdown.stub, subagents.base, priced at +33 RIGHT points alone: a family's price
+  meiosis        OUT         22 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  reassortment   HITCHHIKER  39 genes  its edge comes from compact.window, env:CAVEMAN_DEFAULT_MODE=ultracave, shutdown.stub, priced at +33 RIGHT points alone: a family's price
+  symbiogenesis  OUT         54 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+  consensus      OUT         16 genes  under the quality floor or more than 3 genes from anything benched: no fair price
+
+stack:flow (1 genes, fitness -0.060) x stack:judged (2 genes, fitness -0.120): flow blocks x judged output
+  grafting       STERILE      1 genes  the bench cannot tell it from a parent (same priced genes)
+  conjugation    HITCHHIKER   4 genes  its edge comes from graphify.base, priced at +22 RIGHT points alone: a family's price  (+repair: dupes.graph, graphify.base)
+  meiosis        STERILE      0 genes  the bench cannot tell it from a parent (same priced genes)
+  reassortment   HITCHHIKER   4 genes  its edge comes from graphify.base, priced at +22 RIGHT points alone: a family's price  (+repair: dupes.graph, graphify.base)
+  symbiogenesis  OUT          5 genes  under the quality floor or more than 3 genes from anything benched: no fair price  (+repair: dupes.graph, graphify.base)
+  consensus      STERILE      0 genes  the bench cannot tell it from a parent (same priced genes)
+
+verdicts: OUT 38, STERILE 12, HITCHHIKER 9, UNJUDGED 4, KEEP 2, DEPRESSION 1
+genes in these parents the bench has never priced: 36 (they ride free in every verdict above: no row can say they help or hurt)
