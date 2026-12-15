@@ -28,4 +28,5 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `modelsGHM.py` | pieces against models: `map` (piece x model, per-model piece list), `watch` (what a newer model made pointless; `--log`), `canary` and `bisect` (write an open tournament plan, never run it) |
 | `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
 Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`, `soup.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
+Adding a selftest to `benchGHM.py`'s list: put the new line mid-list, not at the end (the note is in `armsGHM.py`'s docstring; the 2026-12-14 perm handoff Watch asked for it here too).
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.

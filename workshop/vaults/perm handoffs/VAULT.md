@@ -39,3 +39,16 @@ filled ends in `_handoff.md`.
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
 | `2026-12-13_1200_012R3Cnb_token-rent-and-retire-noise.md` | no folder. Written in the vault. Start-hook token waste (seven fixes, PR 312), the retire-noise forge, retire reading odds(), the same fixes carried into brain; what was kept on evidence and what is Max's |
+| `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-27_1825_012R3CnZ_kits-regroup.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-28_1642_a4eaf166_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-28_2134_83a610bc_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-30_0328_66faf068_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-30_0438_3d5b78d9_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-30_1405_66faf068_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-02_0250_8bb5a5b4_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-13_012R3Cna_flow-bursts-live-run.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-13_012R3Cnd_soup-champion-next-and-hyper-condense.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-13_1727_cb9ba423_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-14_012R3Cnc_after-pr-347-bench-waits-for-window.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
