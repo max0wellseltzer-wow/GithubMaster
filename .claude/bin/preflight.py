@@ -22,6 +22,7 @@ the fix queue of 2026-12-13 had to re-check every item by hand. Reads only; writ
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -134,9 +135,10 @@ def file_hits(repo: Path, files: list[str], base: str) -> list[str]:
     """already.py's look, when it is there (this repo's skill), else the base commits touching the files."""
     for place in [repo / ".claude" / "skills" / "already-done"] + [p / ".claude" / "skills" / "already-done" for p in HERE.parents][:6]:
         if (place / "already.py").is_file():
-            sys.path.insert(0, str(place))
-            try:
-                import already
+            try:                                     # loaded by path: a skill's script, not a module to import
+                spec = importlib.util.spec_from_file_location("already", place / "already.py")
+                already = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(already)
                 out = [f"base {c}" for c in already.base_commits(files, base, cwd=repo, fetch=False)]
                 prs = already.open_prs(files, already.repo_slug(cwd=repo)) or []
                 return out[:KEEP] + [f"open {p}" for p in prs][:KEEP]
