@@ -1,0 +1,97 @@
+"""Sort every open pull request of a repo into DONE, ONE MORE PASS, STALE or LIVE, with the facts behind each.
+
+    python pr_census.py OWNER/REPO [--base master] [--live-hours 2]
+    python pr_census.py --selftest
+
+Reads only (gh api, REST). Born 2026-12-15: "which of our sessions are basically done?" was answered by hand from
+merge state, commits behind the base, check runs and the age of the branch tip; this does the same in one call.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import subprocess
+import sys
+
+
+def gh(path: str):
+    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode != 0:
+        raise SystemExit(f"pr_census: gh api {path} failed: {done.stderr.strip()[:200]}")
+    return json.loads(done.stdout or "null")
+
+
+def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
+    """The class and the one next step, from the facts only (pure, so the selftest can hold it)."""
+    checks, behind, state, age = pr["checks"], pr["behind"], pr["state"], pr["tip_hours"]
+    red = checks.get("failure", 0) + checks.get("cancelled", 0) + checks.get("timed_out", 0)
+    running = checks.get("in_progress", 0) + checks.get("queued", 0)
+    if age < live_hours:
+        return "LIVE", f"tip is {age:.1f} h old: its session may still be on it; leave it, or ask first"
+    if state == "dirty" or (behind > 40 and age > 48):     # behind alone is not stale: master moved 71 commits in 12 h
+        return "STALE", "merge the base in (a worktree, keep both sides' value), verify, push; or close if superseded"
+    if red or behind:
+        why = f"{red} red check(s)" if red else f"{behind} behind"
+        return "ONE MORE PASS", f"{why}: merge the base in, or fix the red check's root cause"
+    if running:
+        return "DONE", "checks still running: wait for them, then the readiness check" + (" (draft: mark ready)" if pr["draft"] else "")
+    return "DONE", "mark ready" if pr["draft"] else "ready: run the merge readiness check, then the owner merges"
+
+
+def facts(repo: str, number: int, base: str) -> dict:
+    pr = gh(f"repos/{repo}/pulls/{number}")
+    sha = pr["head"]["sha"]
+    cmp = gh(f"repos/{repo}/compare/{base}...{sha}")
+    runs = gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+    checks: dict[str, int] = {}
+    for run in runs:
+        key = run.get("conclusion") or run.get("status") or "?"
+        checks[key] = checks.get(key, 0) + 1
+    when = dt.datetime.fromisoformat(gh(f"repos/{repo}/commits/{sha}")["commit"]["committer"]["date"].replace("Z", "+00:00"))
+    hours = (dt.datetime.now(dt.timezone.utc) - when).total_seconds() / 3600
+    return {"number": number, "title": pr["title"], "draft": pr["draft"], "state": pr.get("mergeable_state") or "unknown",
+            "behind": cmp["behind_by"], "ahead": cmp["ahead_by"], "checks": checks, "tip_hours": hours}
+
+
+def selftest() -> int:
+    base = {"draft": False, "state": "clean", "behind": 0, "checks": {"success": 5}, "tip_hours": 30.0}
+    cases = [({}, "DONE"), ({"draft": True}, "DONE"), ({"tip_hours": 0.5}, "LIVE"), ({"state": "dirty"}, "STALE"),
+             ({"behind": 300, "tip_hours": 100.0}, "STALE"), ({"behind": 71, "tip_hours": 12.0}, "ONE MORE PASS"), ({"behind": 3}, "ONE MORE PASS"), ({"checks": {"failure": 1, "success": 4}}, "ONE MORE PASS"),
+             ({"checks": {"queued": 2, "success": 3}}, "DONE")]
+    bad = [f"{change} gave {classify({**base, **change})[0]}, not {want}" for change, want in cases if classify({**base, **change})[0] != want]
+    bad += ["a draft that is done is not told to mark ready"] * ("mark ready" not in classify({**base, "draft": True})[1])
+    print("\n".join(bad) or f"PR CENSUS OK ({len(cases)} cases)")
+    return 1 if bad else 0
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--selftest"]:
+        return selftest()
+    if not argv or "/" not in argv[0]:
+        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        return 2
+    repo, base, live = argv[0], "master", 2.0
+    if "--base" in argv:
+        base = argv[argv.index("--base") + 1]
+    if "--live-hours" in argv:
+        live = float(argv[argv.index("--live-hours") + 1])
+    rows = []
+    for pr in gh(f"repos/{repo}/pulls?state=open&per_page=100"):
+        row = facts(repo, pr["number"], base)
+        row["class"], row["next"] = classify(row, live)
+        rows.append(row)
+    order = ["DONE", "ONE MORE PASS", "LIVE", "STALE"]
+    for cls in order:
+        group = [r for r in rows if r["class"] == cls]
+        if group:
+            print(f"\n{cls} ({len(group)})")
+        for r in group:
+            checks = ",".join(f"{k}={v}" for k, v in sorted(r["checks"].items())) or "no checks"
+            print(f"  #{r['number']:<5} {r['title'][:60]}\n         {r['state']}, {r['behind']} behind/{r['ahead']} ahead, {checks}, "
+                  f"tip {r['tip_hours']:.1f} h{', draft' if r['draft'] else ''}\n         next: {r['next']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
