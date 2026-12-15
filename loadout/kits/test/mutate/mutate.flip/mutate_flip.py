@@ -65,11 +65,13 @@ WARMRUN: list = []          # [GithubMaster's loadout/warmrun.py as a module, or
 
 
 def warmrun():
-    """loadout/warmrun.py when this file sits in GithubMaster's loadout/, loaded by its path (no sys.path change);
-    None in an installed copy, which runs every command plainly."""
+    """warmrun.py beside this file (deep.check installs it into .claude/hooks/, 2026-12-14), else loadout/warmrun.py
+    when this file sits in GithubMaster's loadout/, loaded by its path (no sys.path change); None without either,
+    which runs every command plainly."""
     if not WARMRUN:
         WARMRUN.append(sys.modules.get("warmrun"))
-        found = [p / "warmrun.py" for p in HERE.parents if p.name == "loadout" and (p / "warmrun.py").is_file()][:1]
+        found = [p / "warmrun.py" for p in (HERE, *(p for p in HERE.parents if p.name == "loadout"))
+                 if (p / "warmrun.py").is_file()][:1]
         if WARMRUN[0] is None and found:
             import importlib.util
             try:
