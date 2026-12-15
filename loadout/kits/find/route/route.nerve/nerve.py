@@ -1408,6 +1408,10 @@ def _wiring(base: Path) -> list:
             bad += [f"a temporary file was left behind: {left}"] * bool(left)
     for folder, word in (("back\\slash", "backslash"), ("caf\u00e9 \u6587", "outside ASCII"), ("tab\there", "a tab or a line end"),
                          ("line\nend", "a tab or a line end")) if os.name == "posix" else ():
+        try:
+            os.fsencode(folder)
+        except UnicodeEncodeError:                       # a name this system cannot hold (a C locale): no such folder can exist here
+            continue
         odd_top = _repo(base / folder)                   # a folder the program could never be silent in: nothing native is kept
         got = mod.install(odd_top)
         said = sys.modules.get("nerve", sys.modules[__name__]).BUILD_SAID[0]      # the module install.py imported says why
@@ -1823,6 +1827,7 @@ def _python_only(base: Path) -> list:
         twin.unproven = kept
 
 
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # throwaway repos here take no machine's git config (the bench runs every selftest under a hostile one)
 def selftest(count: int = 330, only_differential: bool = False) -> int:
     import tempfile
     if not (HERE / "install.py").is_file() or not (HERE / "nerve.rs").is_file():

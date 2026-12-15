@@ -154,6 +154,12 @@ def end(event: dict) -> int:
     return 0
 
 
+def idle(text: str) -> bool:
+    """A stub of a session that left nothing: no commit, nothing uncommitted, no goal, no words on what is open."""
+    return ("Commits made in the session: 0 (none)" in text and "Left uncommitted: 0 (nothing)" in text
+            and "\nGoal: " not in text and "\nIn its own words" not in text)
+
+
 def start(event: dict) -> int:
     if event.get("source") not in ("startup", "clear", None):
         return 0
@@ -168,6 +174,9 @@ def start(event: dict) -> int:
     except OSError:
         pass
     text = stubs[-1].read_text(encoding="utf-8", errors="replace")
+    if idle(text):                       # nothing to resume: telling a new session so is bytes and no fact (2026-12-14)
+        seen.write_text(stubs[-1].name, encoding="utf-8")
+        return 0
     print(text if len(text) <= CAP else text[:CAP] + f"\n(cut; the whole stub: {stubs[-1].as_posix()})")
     seen.write_text(stubs[-1].name, encoding="utf-8")
     return 0
@@ -208,10 +217,12 @@ def selftest() -> int:
         with contextlib.redirect_stdout(quiet):
             if end({"session_id": "s"}) != 0 or start({"source": "startup"}) != 0 or quiet.getvalue():
                 problems.append("a folder that is not a git repo must give no stub and no output, and not fail")
-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+        # 2026-12-04: the fixture repo shuts out the machine's template, hooks, signing and line-ending choices
+        shut = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+        subprocess.run(["git", "init", "-q", "--template="], cwd=ROOT, capture_output=True)
         (ROOT / "kept.py").write_text("x = 1\n", encoding="utf-8")
-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
+        subprocess.run(["git", *shut, "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", *shut, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
                        cwd=ROOT, capture_output=True)
         (ROOT / "half_done.py").write_text("y = 2\n", encoding="utf-8")
         (home() / GOALS).mkdir()
@@ -269,13 +280,18 @@ def selftest() -> int:
                 ask(event)
             if ('"block"' in said_now.getvalue()) != want:
                 problems.append(why)
-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
+        subprocess.run(["git", *shut, "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", *shut, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
                        capture_output=True)
         with contextlib.redirect_stdout(io.StringIO()) as said_now:
             ask({"session_id": "ask2", "transcript_path": str(bare)})
         if said_now.getvalue():
             problems.append("+ask sent back a session that left nothing uncommitted")
+        (home() / FOLDER / "29990101-000000_idle.md").write_text(stub({"session_id": "idle0001"}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as said_now:
+            start({"source": "startup"})
+        if said_now.getvalue() or not idle(stub({"session_id": "idle0001"})):
+            problems.append("a session that left nothing was shown as a stub to resume")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SHUTDOWN STUB " + ("FAILED" if problems else "OK"))
@@ -297,8 +313,8 @@ def main() -> int:
     # Each worktree keeps its own stubs, so a session resumes its own work and never another's.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     try:
         return start(event) if "--start" in sys.argv else ask(event) if "--ask" in sys.argv else end(event)
     except OSError:

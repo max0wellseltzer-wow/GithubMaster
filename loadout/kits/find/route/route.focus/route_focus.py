@@ -20,7 +20,7 @@ readable is PreToolUse on the Agent tool (`tool_input.prompt`): a card there wou
 is another piece with its own proof, not this one.
 It names a file only when the name is plain (hookkit.plainly_written: letters, digits and . _ @ + , = -, joined by single slashes,
 no `..`, no part ending in a dot or that Windows reads as a device, at most 300 characters: no space, quote, bracket, colon
-or backslash; that bounds the characters a name brings to the model, not what its words say, see plain_name), the file
+or backslash; that bounds the characters a name brings to the model, not what its words say, see plain_file_name), the file
 exists NOW, and its real path (every link followed) is a file inside the checkout. At most 3 files. A prompt is read up to its first 4,000 characters. It says nothing for a prompt that is not a
 person's words (a task notice, a reminder), for an event without a session id (and, on SubagentStart, an agent id), and where
 the table is missing, not a regular file of its own, over 64 MB, or not one index.synapse reads.
@@ -127,7 +127,7 @@ MAX_NAME = 300               # characters of a file name that may be written int
 START = "[lace] Sessions here that began like this prompt used: "
 
 
-def plain_name(name: str) -> bool:
+def plain_file_name(name: str) -> bool:
     """A file name as TEXT that every system reads the same way: hookkit.plainly_written, the rule route.reflex hands names to a
     command by (this hook had a looser one of its own, which took `billing.py.`, Windows' billing.py, and device words such
     as `con.txt`: attack round 10), at most MAX_NAME characters, and not `.`, which is the folder. What it bounds is the
@@ -170,7 +170,7 @@ def inside(real_top: str, top, name: str, git: tuple = ()) -> bool:
     no checkout, hookkit.root gives that folder, and the parts below it are `config` and `HEAD`: attack round 17
     got a card naming both), or where the git folder is kept in the checkout under another name
     (`git init --separate-git-dir store`). So a file at or below one of them is no work file, whatever it is called."""
-    if not plain_name(name):
+    if not plain_file_name(name):
         return False
     real = Path(os.path.realpath(os.path.join(top, name)))
     return (real.is_file() and real.is_relative_to(real_top) and ".git" not in [part.lower() for part in real.relative_to(real_top).parts]
@@ -257,7 +257,7 @@ def focus(ev: dict, now: float):
     real_top, files = os.path.realpath(top), []
     git = () if home == Path(top) / ".claude" else tuple({os.path.realpath(home), os.path.realpath(common)})
     for _, target in table.ask(terms, ASK, top):
-        if len(files) < synapse.MAX_NAMED and inside(real_top, top, target, git):      # a `$ ` target is a command: plain_name refuses its space
+        if len(files) < synapse.MAX_NAMED and inside(real_top, top, target, git):      # a `$ ` target is a command: plain_file_name refuses its space
             files.append((target, *edits(table, target)))
     made = fit(files, table.n)
     if made is None or not log_card(home, sid, agent, [f[0] for f in files[:made[1]]], len(made[0].encode("utf-8")), now, synapse.card_mark(text)):
@@ -270,6 +270,7 @@ def reply(ev: dict) -> dict | None:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # throwaway repos here take no machine's git config (the bench runs every selftest under a hostile one)
     import atexit
     import shutil
     import subprocess
@@ -488,12 +489,12 @@ def selftest() -> int:
                "../a": False, "a/..": False, "a/../b": False, "a\\b": False, "C:a": False, "C:\\a": False, "\\\\srv\\sh\\a": False, "a b": False, "a\nb": False, "a\n": False,
                "naïve.py": False, "a(1)": False, "a;b": False, "~/a": False, "a:b": False, "$HOME/a": False, "a*": False, "a\"b": False, "a'b": False, "a|b": False}
     for name, ok in spelled.items():
-        bad += [f"plain_name({name[:20]!r}) was {not ok}, wanted {ok}"] * (plain_name(name) != ok)
+        bad += [f"plain_file_name({name[:20]!r}) was {not ok}, wanted {ok}"] * (plain_file_name(name) != ok)
     odd = {"good.py": "x\n", "a b.py": "x\n", "naïve.py": "x\n", "x(1).py": "x\n", "C:x.py": "x\n", "back\\slash.py": "x\n"}
     for name, body in odd.items():
         try:
             (top / name).write_text(body, encoding="utf-8")
-        except OSError:                              # a name this system cannot hold (on Windows a backslash is a folder that is not there):
+        except (OSError, UnicodeEncodeError):        # a name this system cannot hold (on Windows a backslash is a folder that is not there; under a C locale, naïve):
             notrun.append(f"a file named {name!r}")  # the name is refused as TEXT either way, which is what the case is about
     stranger = away / "stranger.py"
     stranger.write_text("outside\n", encoding="utf-8")
@@ -681,8 +682,8 @@ def selftest() -> int:
     # 10. every pattern of this module on 20,000 characters of one small piece repeated
     for piece in ("a", "a ", " ", "/", ".", "a/", "-", "a.", "\n", "a./", "con/", ".a"):      # 1,000,000 characters each: a square hides at 20,000
         began = time.process_time()
-        plain_name(piece * (1_000_000 // len(piece)))
-        bad += [f"plain_name took {time.process_time() - began:.1f} s on 1,000,000 characters of {piece!r}"] * (time.process_time() - began > 2.0)
+        plain_file_name(piece * (1_000_000 // len(piece)))
+        bad += [f"plain_file_name took {time.process_time() - began:.1f} s on 1,000,000 characters of {piece!r}"] * (time.process_time() - began > 2.0)
     # no card names a file of the git folder, by its own name or through a link to it (attack round 13)
     gitted = kit.sandbox().resolve()
     (gitted / "plain.py").write_text("x = 1\n", encoding="utf-8")

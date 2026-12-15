@@ -1,0 +1,3 @@
+# python -I -B ../2026-12-06_lace-6-size-threshold/price_step.py fx-deep-pad-120k fx-deep-pad-240k  (run from lace-3, 2026-12-06, claude-haiku-5-5)
+fx-deep-pad-120k 0.011045660000000002 {'input_tokens': 2, 'cache_creation_input_tokens': 55099, 'cache_read_input_tokens': 2366, 'output_tokens': 4} cacheCreationEphemeral1hInputTokens 55099
+fx-deep-pad-240k 0.1078003 {'input_tokens': 2, 'cache_creation_input_tokens': 107671, 'cache_read_input_tokens': 2366, 'output_tokens': 4} cacheCreationEphemeral1hInputTokens 107671

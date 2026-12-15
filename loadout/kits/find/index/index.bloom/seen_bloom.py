@@ -14,6 +14,7 @@ Parallel tool calls run their hooks at once: each takes the context's lock file 
 process is broken) for its load, count and save, and saves whole beside the file and swaps it in (os.replace).
 It only counts: the session's output is never changed. Standard library only.
 """
+from __future__ import annotations
 
 import base64
 import hashlib
@@ -58,14 +59,25 @@ def seen(filters: list, line: str) -> bool:
     """Look the line up, then add it. True when some filter already had every one of its bits."""
     digest = hashlib.blake2b(line.encode("utf-8", "replace"), digest_size=16).digest()
     one, two = int.from_bytes(digest[:8], "big"), int.from_bytes(digest[8:], "big") | 1
-    spots = lambda f: [(one + i * two) % f["m"] for i in range(f["k"])]  # noqa: E731
-    found = any(all(f["bits"][s >> 3] >> (s & 7) & 1 for s in spots(f)) for f in filters)
-    if not found:
-        last = grown(filters)[-1]
-        for s in spots(last):
-            last["bits"][s >> 3] |= 1 << (s & 7)
-        last["n"] += 1
-    return found
+    # the hot path (every line of every tool output): bit i of a filter is (one + i * two) % m, walked by adding two,
+    # and a filter is left at its first bit not set; same bits and answers as building every spot first
+    for f in filters:
+        m, bits, at = f["m"], f["bits"], one
+        for _ in range(f["k"]):
+            s = at % m
+            if not bits[s >> 3] >> (s & 7) & 1:
+                break
+            at += two
+        else:
+            return True
+    last = grown(filters)[-1]
+    m, bits, at = last["m"], last["bits"], one
+    for _ in range(last["k"]):
+        s = at % m
+        bits[s >> 3] |= 1 << (s & 7)
+        at += two
+    last["n"] += 1
+    return False
 
 
 def place(told: dict, home: Path) -> Path:
@@ -159,7 +171,8 @@ if __name__ == "__main__":
         print("\n".join(report()) or "no session counted yet")
         sys.exit(0)
     try:
-        record(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        record(event if isinstance(event, dict) else {})
     except Exception:                                   # a count that fails must never stop a tool call
         pass
     sys.exit(0)

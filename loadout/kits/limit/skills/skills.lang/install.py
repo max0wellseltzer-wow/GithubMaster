@@ -13,6 +13,7 @@ account's skills are loaded too (a cloud session), a language is listed twice. N
 the vault does not have is refused before anything is written. Safe to run again: a page that changed in the
 vault replaces the copy. Not yet measured on the bench (ticket 13 of the first-whole-preset map).
 """
+from __future__ import annotations
 
 import shutil
 import sys
@@ -35,7 +36,7 @@ def install(repo: Path, skills: list[str] | None = None) -> list[str]:
     if missing:
         raise SystemExit(f"REFUSED: not in {VAULT}: {', '.join(missing)}. It has: {', '.join(languages())}.")
     for name in chosen:
-        target = Path(repo).resolve() / ".claude" / "skills" / name / "SKILL.md"
+        target = settings_merge.repo_folder(repo).resolve() / ".claude" / "skills" / name / "SKILL.md"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(VAULT / f"{name}.md", target)
     return chosen

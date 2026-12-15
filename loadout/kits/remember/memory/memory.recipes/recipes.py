@@ -12,6 +12,7 @@ MATCH or more is given that recipe (under 900 bytes), so the session goes straig
 instead of searching for them. A recipe is a lead, never an order: it says so. One recipe per prompt is kept,
 the newest; at most KEEP in all. Standard library only; nothing is written in the tree.
 """
+from __future__ import annotations
 
 import json
 import re
@@ -177,7 +178,9 @@ if __name__ == "__main__":
         print(where.read_text(encoding="utf-8") if where and where.is_file() else "no recipes yet")
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

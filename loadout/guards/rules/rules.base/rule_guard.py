@@ -96,7 +96,8 @@ def note_path(root: Path, session: str) -> Path:
 
 def rule_files(root: Path) -> list[str]:
     """Rule files on disk now (a deleted one still in git's index does not count)."""
-    return [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
+    every = {*files(root, "--cached", "--others"), *files(root, "--others", "--ignored")}     # CLAUDE.local.md is usually gitignored
+    return sorted(p for p in every if is_rule_file(p) and (root / p).is_file())
 
 
 # ------------------------------------------------------------------------------------- protected files
@@ -242,6 +243,8 @@ def wire(settings: dict) -> dict:
 
 
 def install(repo: Path) -> None:
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
     repo = repo.resolve()
     dest = repo / SELF
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -276,6 +279,10 @@ def selftest() -> int:
         stop = hook({}, "--stop")
         bad += [f"a rule file made mid-session was not reported at Stop: {stop.returncode} {stop.stderr[:200]}"] * (
             stop.returncode != 2 or "AGENTS.md" not in stop.stderr)
+        (repo / ".gitignore").write_text("CLAUDE.local.md\n", encoding="utf-8")
+        hook({}, "--start")
+        (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
+        bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
     finally:
         import shutil
         shutil.rmtree(repo, ignore_errors=True)
@@ -302,8 +309,8 @@ def main() -> int:
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     if "--start" in sys.argv:
         return on_start(event)
     if "--stop" in sys.argv:

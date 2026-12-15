@@ -53,12 +53,14 @@ def reply(ev: dict) -> dict | None:
         if line.startswith("?? ") and path.count("/") == 1 and path.startswith(".claude/") and hookfile(path[8:]):
             found.append(path)
     exclude = Path(folder) / "info" / "exclude"
-    held = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    new = [f"/{p}" for p in found if f"/{p}" not in held]
+    text = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
+    held = text.split("\n")[:-1] if text.endswith("\n") else text.split("\n") if text else []   # cut where git cuts:
+    new = [f"/{p}" for p in found if f"/{p}" not in held]          # splitlines() also cuts at \x85, U+2028, \x0b...
     if new:
         head = [] if MARK in held else ([""] if held and held[-1].strip() else []) + [MARK]
         exclude.parent.mkdir(parents=True, exist_ok=True)
-        exclude.write_text("\n".join(held + head + new) + "\n", encoding="utf-8")
+        with exclude.open("a", encoding="utf-8") as out:          # appended: the owner's lines are never rewritten
+            out.write(("\n" if text and not text.endswith("\n") else "") + "\n".join(head + new) + "\n")
         held += head + new
     if name == "Stop":                 # Stop takes no context: the next SessionStart says what was kept out
         return None
@@ -106,6 +108,11 @@ def selftest() -> int:
     bad += ["the exclude file holds a line twice"] * (len(lines) != len(set(lines)))
     bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
     bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
+    for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # legal in a name; git cuts only at \n
+        (top / ".git" / "info" / "exclude").write_text(f"/sub{cut}dir/x\n", encoding="utf-8")
+        reply(ev("Stop"))
+        rows = (top / ".git" / "info" / "exclude").read_text(encoding="utf-8").split("\n")
+        bad += [f"an owner's exclude line with {cut!r} was rewritten cut: {rows[:2]}"] * (rows[0] != f"/sub{cut}dir/x" or "/sub" in rows)
     return kit.report("SWEEP HOOKFILES", bad)
 
 

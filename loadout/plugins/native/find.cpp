@@ -2,6 +2,11 @@
 // and its docstring the documentation. parity.py (cases_find.py) runs both on the same events. Written by hand.
 // read_outline stays Python: it outlines Python files with Python's own parser (ast).
 
+#include <cstdlib>
+#ifndef _WIN32
+#include <pwd.h>
+#include <unistd.h>
+#endif
 #include "hookkit.hpp"
 
 #include <chrono>
@@ -39,9 +44,9 @@ unsigned fd_next(const std::string& s, size_t& i, bool lone = false) {
     return cp;
 }
 
-std::u32string fd_u32(const std::string& s) {
+std::u32string fd_u32(const std::string& s, bool lone = true) {   // a str: a lone surrogate (from JSON) kept
     std::u32string out;
-    for (size_t i = 0; i < s.size();) out += char32_t(fd_next(s, i));
+    for (size_t i = 0; i < s.size();) out += char32_t(fd_next(s, i, lone));
     return out;
 }
 
@@ -51,7 +56,7 @@ std::string fd_u8(const std::u32string& s) {
     return out;
 }
 
-std::string fd_clean(const std::string& s) { return fd_u8(fd_u32(s)); }        // bytes.decode("utf-8", "replace")
+std::string fd_clean(const std::string& s) { return fd_u8(fd_u32(s, false)); } // bytes.decode("utf-8", "replace")
 
 bool fd_space(char32_t c) {                                                       // str.isspace()
     return (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
@@ -501,7 +506,7 @@ GHM_HOOK(read_once) {
     key_list.arr.push_back(ask["offset"]);
     key_list.arr.push_back(ask["limit"]);
     std::string key = fd_dumps(key_list);
-    std::string digest = kit::sha256(text).substr(0, 20);
+    std::string digest = kit::sha256(kit::encoded(text)).substr(0, 20);     // text.encode("utf-8", "replace")
     Json seen = Json::object();
     if (fd_read_json(ledger, seen) && !seen.is_obj()) throw 0;
     if (!seen.is_obj()) seen = Json::object();
@@ -514,7 +519,7 @@ GHM_HOOK(read_once) {
     kit::write_file(ledger, fd_dumps(seen));
     if (!before.truthy()) return Json();
     if (!before.has("sha")) throw 0;
-    if (!fd_is(before["sha"], digest.c_str()) || text.size() < 400) return Json();
+    if (!fd_is(before["sha"], digest.c_str()) || kit::encoded(text).size() < 400) return Json();
     std::string note = "[read.once: unchanged since you last read it in this context (" +
                        (file.has("numLines") ? fd_str(file["numLines"]) : std::string("?")) +
                        " lines, the same bytes); use that copy. If it is not in your context, Read it again with offset 1.]";
@@ -808,7 +813,15 @@ GHM_HOOK(again) {          // prints plain text, not JSON, as again.py does
     if (!fd_is(ev["hook_event_name"], "UserPromptSubmit") || transcript.name().empty() ||
         !fs::is_directory(transcript.parent(), e))
         return Json();
-    fs::path home = kit::temp_dir() / "ghm-again";
+    // as again.py: ~/.claude/ghm-again when ~/.claude is a folder (private to the owner), else the temp folder
+#ifdef _WIN32
+    const char* user_home = std::getenv("USERPROFILE");
+#else
+    const char* user_home = std::getenv("HOME");     // unset: the account's home, as Python's Path.home() reads it
+    if (!user_home) { const struct passwd* pw = getpwuid(getuid()); user_home = pw ? pw->pw_dir : nullptr; }
+#endif
+    fs::path claude_dir = user_home && *user_home ? fs::path(user_home) / ".claude" : fs::path();
+    fs::path home = (!claude_dir.empty() && fs::is_directory(claude_dir, e) ? claude_dir : kit::temp_dir()) / "ghm-again";
     fs::path flag = home / "asked" / fd_session(ev);
     if (fs::exists(flag, e)) return Json();
     kit::write_file(flag, "");
@@ -861,6 +874,9 @@ std::pair<std::string, std::string> atlas_signature(const std::string& error) {
         if (std::regex_search(line, atlas_names()) && line.rfind("File \"", 0) != 0 && line.rfind("at ", 0) != 0)
             named.push_back(line);
     std::string line = kit::cut_chars(!named.empty() ? named.back() : !lines.empty() ? lines.back() : "", 300);
+    py::Cps cps = py::decode(line);                  // no letter in any script ([^\W\d_]): output, not an error
+    if (std::none_of(cps.begin(), cps.end(), [](int32_t c) { return py::word(c) && !py::digit(c) && c != '_'; }))
+        return {"", ""};
     static const std::regex quoted(R"((['"`]).*?\1)");
     static const std::regex pathlike(R"(([A-Za-z]:)?[\w.~-]*[/\\][\w./\\~-]+)");
     static const std::regex number(R"(0x[0-9a-fA-F]+|\b[0-9a-f]{7,}\b|\d+(\.\d+)*)");

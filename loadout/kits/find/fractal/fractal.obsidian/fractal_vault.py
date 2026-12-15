@@ -123,6 +123,16 @@ def selftest() -> int:
     bad += [f"{sum(n + '.md' not in names for n in links)} wikilinks point at no note"] * any(n + ".md" not in names for n in links)
     bad += ["the canvas has no group"] * (not any(n["type"] == "group" for n in canvas["nodes"]))
     bad += ["a note name holds a character Windows refuses"] * any(re.search(r'[\\/:*?"<>|]', n) for n in names)
+    pkg = (vault / "+pkg02..pkg03.md").read_text(encoding="utf-8")
+    bad += ["a note does not link up to its parent"] * ('up: "[[_repo]]"' not in pkg)
+    bad += ["the root note links up to something"] * ("\nup:" in root)
+    bad += ["the root note does not link down to its folders"] * ('  - "[[+pkg00..pkg01]]"' not in root)
+    bad += ["a note at the depth limit links down to notes that were not written"] * ("down:\n---" not in pkg)
+    deep = export(tmp, vault, 3)
+    bad += ["a deeper export has the folder note not link down to its children"] * (
+        "down:\n  - " not in (vault / "+pkg02..pkg03.md").read_text(encoding="utf-8"))
+    bad += ["the canvas group is not 380 wide or its first child not at y 60"] * (
+        not any(n["type"] == "group" and n["width"] == 380 for n in json.loads((vault / "fractal.canvas").read_text(encoding="utf-8"))["nodes"]))
     for item in bad:
         print("  " + item)
     print("FRACTAL VAULT FAILED" if bad else f"FRACTAL VAULT OK ({first['notes']} notes at depth 3, {second['notes']} at depth 1)")

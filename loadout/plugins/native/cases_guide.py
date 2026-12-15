@@ -191,13 +191,17 @@ CASES = {
         start("compact"), start("startup"), say(""), say("  \n"), start("clear"),
         *[say(f"prompt {n}  é\tx", f"sess{n}-abcdefghij") for n in range(28)], say("é" * 600),
         {"hook_event_name": "UserPromptSubmit", "prompt": "no session", "session_id": ""},
-        lambda: fixed_times(t), start("clear"), start("resume")], {}),
+        lambda: fixed_times(t), start("clear"), start("resume"),
+        say("p", "\udfff"),                     # a lone surrogate kept as json.dumps writes it (fuzz, 2026-12-13)
+        say("x\ud800\ud800y\ud800A", "z2")], {}),    # a high half alone: the \u after it is read on its own
     "watch_mood": ("kits/watch/watch/watch.mood/watch_mood.py", [], plain, lambda t: [
         *[say(m) for m in MOODS], *[say("same error", f"m{n}") for n in range(22)], say("again", "m0"),
         say("again", ""), lambda: state(t, "watch-mood.json", {"s1": {"seen": "x", "gap": 3}}), say("hi"),
         lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": "3"}}), say("hi"),
         lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": 8.5}}), say("again"),
-        lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": True}}), say("again")], {}),
+        lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": True}}), say("again"),
+        *[{**say("", "z0"), "prompt": zero} for zero in (0, -0.0, 0.0)],   # str(0 or ""): no prompt (fuzz, 2026-12-13)
+        {**say("", "z1"), "prompt": 7}], {}),
     "watch_since": ("kits/watch/watch/watch.since/watch_since.py", [], since, lambda t: [
         start(), stop(), start(), lambda: arrivals(t, 10, 2), start(), start(), stop(),
         lambda: arrivals(t, 1, 1, "e"), start(), lambda: state(t, "watch-since.json", {"head": "deadbeef"}), start(),
@@ -209,3 +213,19 @@ CASES = {
     "watch_todos (none)": ("kits/watch/watch/watch.todos/watch_todos.py", [], plain, lambda t: [
         start(), lambda: one_commit(t), start()], {}),
 }
+
+
+def selftest() -> int:
+    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases)."""
+    import parity
+    return parity.check_cases(CASES, "CASES_GUIDE")
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if sys.argv[1:] == ["--selftest"]:
+        if not sys.flags.utf8_mode:      # the cases hold non-ASCII text (commit messages, prompts); a C locale cannot pass it on
+            import subprocess
+            sys.exit(subprocess.run([sys.executable, "-B", "-X", "utf8", __file__, "--selftest"]).returncode)
+        sys.exit(selftest())

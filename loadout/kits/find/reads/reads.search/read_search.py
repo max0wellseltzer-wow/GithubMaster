@@ -15,6 +15,7 @@ which neither sees. The line goes where the tool puts its answer (`filenames` an
 Glob or Grep answer a hook changed has not been seen in a live session.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -96,7 +97,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

@@ -1,28 +1,25 @@
 """Add to a repo's shared files without removing anything, so pieces stack in any order.
 
-Every guard and kit writes the files other pieces also write through the functions of this module.
+Every guard and kit writes the files other pieces also write through these four functions.
 Each only appends what is missing, so a second install adds nothing and no piece can drop
-another's entries. A hook that is already wired is left field for field, and so is its group.
-
-Every REFUSED message ends with ends(): "Nothing was written." only while this process has written or made
-nothing through this module. Otherwise it names what was already written (attack round 11).
+another's entries.
 
     merge(repo, hooks, deny, ask)  .claude/settings.json: hook groups, deny and ask rules. A `Bash(...)` rule is
                                    written for PowerShell and for `git -C <folder>` too. A group that runs the
-                                   same script with other python flags has its command respelled where it
-                                   stands and keeps every other field, so a newer installer run on an old
-                                   workspace updates the hook and never doubles it. That re-run is the whole
-                                   migrate step. Each hook it writes is given three times Claude Code's time
-                                   limit (LIMIT).
+                                   same script with other python flags is replaced where it stands, so
+                                   a newer installer run on an old workspace updates the hook and never
+                                   doubles it. That re-run is the whole migrate step. Each hook it
+                                   writes is given three times Claude Code's time limit (LIMIT).
     check(repo, commands)          config/checks.txt: commands that must pass before a session ends
                                    (checks/gate/gate.base runs them). The list is protected here: only
                                    an installer adds a line, and no session edits or removes one.
-    unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook (the hooks that name
-                                   `needle`, and no neighbour); with `matcher`, only the groups on that matcher (a missing
-                                   matcher is "", as merge reads it; None means every group)
+    unhook(repo, needle, matcher)  .claude/settings.json: a piece removes its own retired hook; with `matcher`,
+                                   only the groups on exactly that matcher
     piece(path)                    another piece's install.py, imported by path
     kit(piece, repo, script, hooks) a small kit's whole install: its script and kits/hookkit.py copied to
                                    .claude/hooks/, then each event's matcher -> hook running the script
+    git_hook(repo, name, scripts)  a plain git hook for a person or a tool outside Claude Code: the
+                                   scripts copied into the git folder, the hook written only where none is
     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
@@ -36,9 +33,12 @@ nothing through this module. Otherwise it names what was already written (attack
                                    merge() also writes it into the workspace's settings as GHM_OWNER, where
                                    the hooks read it: a hook is copied byte for byte and holds no name
     name_owner(name)               sets that name for this PC (applyGHM.py --owner)
-    repo_arg(args, doc)            an install.py's first argument as its repo; no argument, a flag (`--help`)
-                                   or a path that is no folder is refused with the piece's usage lines, and
-                                   nothing is written. unmade_repo(script) is the selftest case for it
+    repo_arg(args, doc, flags)     an install.py's first argument as its repo; no argument, a flag (`--help`),
+                                   a path that is no folder or an option the piece does not have is refused with
+                                   the piece's usage lines, and nothing is written. unmade_repo(script) is the
+                                   selftest case for it
+    repo_folder(repo)              the repo, refused when it is no folder: every writer here and every piece's
+                                   install() starts with it, so a mistyped path is never made
 
     python settings_merge.py --selftest
     python settings_merge.py --limits <repo>    every hook already in a hand-wired workspace gets the limit
@@ -46,44 +46,30 @@ nothing through this module. Otherwise it names what was already written (attack
 
 from __future__ import annotations
 
+import stat
 import json
 import os
 import re
-import stat
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
-# python's own flags in front of the script: the letters that take nothing, and -X and -W with their value (glued or
-# the next word). Not -c and not -m: they say WHAT runs, and `python -m guard` is no spelling of `python guard`
-# (attack round 19: every letter was taken for a flag, and a flag with a value for none, so `python -X utf8 -B x.py`
-# stayed beside the kit's line and the hook ran twice).
-PYTHON_FLAGS = re.compile(r"^python(?:\s+-(?:[bBdEiIOPqRsSuvx]+|[XW]\s*[^\s-]\S*))*\s+")
-# "<any folder>/x.py" -> x.py. Tried once for each run of characters that are no quote and no space, from the run's
-# start (the lookbehind): without it the same run was tried again from each of its characters, and a hook command
-# of 40,000 characters with no .py in it, which a settings file a clone carries can hold, kept every installer
-# for 27 s (attack round 8). The matches are the same: a match that starts inside a run also starts at its start.
-SCRIPT_FOLDER = re.compile(r"""["']?(?<![^"'\s])[^"'\s]*[\\/]([\w.+-]+\.py)["']?""")
-SCRIPT_AT = re.compile(r"""["']?(?<![^"'\s])([^"'\s]*)[\\/][\w.+-]+\.py["']?""")        # the same word, for the folder it names (housed)
-# What a hand leaves in a line it edits (tidy): quotes around text the shell reads the same without them (1, 2:
-# letters, digits and . / : @ % + = , - and, in double quotes, the project's variable; wherever in the word the
-# quotes stand), any other quoted string (3: kept as it is: a blank, or a sign the shell acts on outside quotes,
-# `"a;b"`, `">out"`, `"*"`, `"$X"`, `'$HOME'`), a run of blanks (one space). Each alternative begins with another
-# character or fails at once, so one pass. Until round 19 groups 1 and 2 took any text with no blank, and
-# `python x.py "a;b"` was one spelling with `python x.py a;b`, which the shell runs as two commands.
-# The project's variable in SINGLE quotes is the hook written wrong (bash hands python the name of the variable):
-# read as the same hook, so that an install's line takes its place and does not run beside a broken one.
-HAND_BLANKS = re.compile(r""""((?:[\w./:@%+=,-]|\$CLAUDE_PROJECT_DIR\b|\$\{CLAUDE_PROJECT_DIR\})*)"|'((?:[\w./:@%+=,-]|\$CLAUDE_PROJECT_DIR\b|\$\{CLAUDE_PROJECT_DIR\})*)'|("[^"]*"|'[^']*')|[ \t]+""")
-LINE_ENDS = " \t\r\n"            # blanks and line ends: at either end of a hook's line they are no part of the command
+PYTHON_FLAGS = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
+WARM_HOOK = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" '    # loadout/hookd: the hook runs in a warm server
+SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
 # a timeout already written on a hook is kept. Running an installer again stamps a workspace made before this.
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
 # One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
 # (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
-LONGER = {'idle_handoff.py" --wait': 3600}
+LONGER = {'idle_handoff.py" --wait': 3600,
+          # run.long's long: message runs a whole leanp job inside the hook (route job: minutes), so it too gets an hour
+          'long_mode.py"': 3600}
 
 
 def limit(event: str, hook: dict) -> int:
@@ -102,13 +88,9 @@ def owner() -> str:
     """What this PC's owner is called: GHM_OWNER when the shell or the session sets it, else the line
     name_owner() wrote, else NOBODY. A name NAME does not allow is not used."""
     try:
-        name = os.environ.get("GHM_OWNER") or ""
-        if not name:
-            with open(OWNER_FILE, "rb") as handle:           # a name is 40 characters at most: the rest is never read,
-                name = handle.read(400).decode("utf-8")      # and bytes that are no text are no name (not a traceback
-    except (OSError, ValueError):                            # half way through an install: attack round 6)
+        name = (os.environ.get("GHM_OWNER") or OWNER_FILE.read_text(encoding="utf-8")).strip()
+    except OSError:
         name = ""
-    name = name.strip()
     return name if NAME.fullmatch(name) else NOBODY
 
 
@@ -117,11 +99,675 @@ def name_owner(name: str) -> str:
     name = name.strip()
     if not NAME.fullmatch(name):
         raise SystemExit(f"REFUSED: {name!r} cannot be the owner's name. It starts with a letter or a digit and holds "
-                         f"letters, digits, spaces, dots and hyphens, 40 at most: it becomes a file name and a note header. {ends()}")
-    made(OWNER_FILE.parent)
+                         "letters, digits, spaces, dots and hyphens, 40 at most: it becomes a file name and a note header.")
+    OWNER_FILE.parent.mkdir(parents=True, exist_ok=True)
     OWNER_FILE.write_text(name + "\n", encoding="utf-8", newline="\n")
-    wrote(OWNER_FILE)
     return name
+
+
+def save(target: Path, settings: dict) -> None:
+    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (own_file), and when
+    what would be written is more than this module's own reader takes (MAX_TEXT): an installer never writes a file
+    the next installer refuses to read."""
+    if target.parent.name == ".claude":
+        own_file(target.parent.parent, target)
+    text = jsontext(target, settings)
+    if on_disk(text) > MAX_TEXT:                         # counted as the reader counts: bytes of the file
+        raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
+                         f"{ends('It was left as it is.')}")
+    swap_in(target, text)
+
+
+def usage_lines(doc: str | None) -> str:
+    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring. Python 3.13
+    strips a docstring's common indent at compile time, so where the usage lines are the only indented ones they
+    arrive at column 0 (2026-12-13: four installers printed no usage on 3.13 only); a line is told by its words."""
+    lines = [line.strip() for line in (doc or "").splitlines() if line.lstrip().startswith("python ")]
+    return "\nusage: " + "\n       ".join(lines) if lines else ""
+
+
+def git_bash(platform: str = sys.platform, which=shutil.which) -> str | None:
+    """The bash a hook command runs in. On Windows: Git for Windows' bash.exe beside git.exe (<git>/../bin or
+    <git>/../usr/bin), or None; never the bash PATH names, which can be System32's (or WindowsApps') WSL launcher:
+    with no Linux installed it waits forever, and PowerShell hung on it (card 2026-11-30_mj9cAZig). Elsewhere: PATH's."""
+    if platform != "win32":
+        return which("bash")
+    git = which("git")
+    for near in ((Path(git).resolve().parent.parent / sub / "bash.exe") for sub in ("bin", "usr/bin")) if git else ():
+        if near.is_file():
+            return str(near)
+    return None
+
+
+def repo_folder(repo: Path) -> Path:
+    """The repo a piece writes into. Refused when it is no folder: a mistyped path (or `--help`, taken for one) is
+    not made, so every writer below leaves nothing behind for it. When the program that was run is a piece's own
+    install.py, its usage lines are printed too."""
+    for part in (".claude", ".claude/hooks", "config"):      # a link in a cloned repo must not make an install write outside it
+        if (Path(repo) / part).exists() and not (Path(repo) / part).resolve().is_relative_to(Path(repo).resolve()):
+            raise SystemExit(f"REFUSED: {Path(repo) / part} is a link to somewhere outside the repo. Nothing was written.")
+    if not Path(repo).is_dir():
+        ran = sys.modules.get("__main__")
+        by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written." + (usage_lines(ran.__doc__) if by_hand else ""))
+    return Path(repo)
+
+
+def script(group: dict) -> tuple:
+    """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
+    `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
+    No two hook files share a name (checkupGHM), so the name is the hook."""
+    return (group.get("matcher"),
+            tuple(SCRIPT_FOLDER.sub(r"\1", PYTHON_FLAGS.sub("python ", hook.get("command", "")))
+                  for hook in group.get("hooks", [])))
+
+
+def runs_where_it_lives(group: dict) -> bool:
+    """A hook that runs its script where it lives in this repo, not from a copy in .claude/hooks/: GithubMaster
+    runs its own pieces so (checkupGHM in_place). An install that would add the copy's hook beside it keeps this
+    one, or the hook runs twice (lean-long applied to GithubMaster, 2026-11-24)."""
+    commands = [hook.get("command", "") for hook in group.get("hooks", [])]
+    return bool(commands) and all('"$CLAUDE_PROJECT_DIR/' in c and "/.claude/hooks/" not in c for c in commands)
+
+
+def forms(rules: list) -> list:
+    """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
+    shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
+    out = []
+    for rule in rules:
+        typed = rule[5:-1] if rule.startswith("Bash(") else ""
+        spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
+        out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
+    return out
+
+
+def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
+    """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
+    form (forms). Returns the new settings."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings.setdefault("$schema", SCHEMA)
+    for kind, rules in (("deny", deny), ("ask", ask)):
+        if rules:
+            have = settings.setdefault("permissions", {}).setdefault(kind, [])
+            have.extend(rule for rule in forms(rules) if rule not in have)
+    for event, groups in (hooks or {}).items():
+        have = settings.setdefault("hooks", {}).setdefault(event, [])
+        for group in groups:
+            for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
+                hook.setdefault("timeout", limit(event, hook))
+            same = [i for i, old in enumerate(have) if script(old) == script(group)]
+            if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
+                continue                                      # it already runs where it lives: no copy beside it
+            if same and all(old.get("command", "") == WARM_HOOK + new.get("command", "") for old, new in
+                            zip(have[same[0]].get("hooks", []), group.get("hooks", []))):
+                continue                                      # it already runs warm (hookd): kept as wired
+            if same:
+                for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
+                    if "timeout" in old:
+                        new["timeout"] = old["timeout"]       # a limit already written on the hook is kept
+                have[same[0]] = group
+            else:
+                have.append(group)
+    if owner() != NOBODY:           # a hook says the owner's name, and reads it from the session's environment
+        settings.setdefault("env", {})["GHM_OWNER"] = owner()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    save(target, settings)
+    return settings
+
+
+def limits(repo: Path) -> int:
+    """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
+    no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
+            for hook in group.get("hooks", []) if "timeout" not in hook]
+    for event, hook in bare:
+        hook["timeout"] = limit(event, hook)
+    if bare:
+        save(target, settings)
+    return len(bare)
+
+
+LOADOUT = Path(__file__).resolve().parent
+
+
+_PIECES: dict = {}
+
+
+def _pieces(root: Path, fresh: bool = False) -> dict:
+    """Every piece under root by name, from one walk of the tree. find_piece walked the tree once per name: the bench
+    names 307 pieces at import, and each walk took ~35 ms, so `import benchGHM` cost 7-11 s, paid again by every
+    process that imports it (2026-12-04). Only the real loadout/ is kept between calls; a selftest's temp root is not."""
+    key = Path(root).resolve()
+    if fresh or key not in _PIECES:
+        found: dict = {}
+        for path in sorted(Path(root).rglob("install.py")):
+            if "__pycache__" not in path.parts:
+                found.setdefault(path.parent.name, []).append(path.parent)
+        if key != LOADOUT:
+            return found
+        _PIECES[key] = found
+    return _PIECES[key]
+
+
+def piece_folders(root: Path = LOADOUT) -> list:
+    """Every piece folder under root (one that holds an install.py), from the walk find_piece makes, not another."""
+    return [folder for folders in _pieces(root).values() for folder in folders]
+
+
+FLOOR = ["kits/limit/breath/breath.ladder",   # save points: told, then held, at commit, push and merge (Max, 2026-12-05)
+         "checks/doctor/doctor.base"]          # self-heals: hook copies older than GithubMaster's are refreshed at start.
+# Under every stack (applyGHM) and every preset (presetGHM), last; `--without <name>` leaves one out. Found 2026-12-05:
+# a cloud folder kept a graph_fresh.py from before its fix and failed graphify at every session start, unseen.
+
+
+def find_piece(name: str, root: Path = LOADOUT) -> Path:
+    """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
+    A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
+    A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error."""
+    name = name.replace("\\", "/").rstrip("/").split("/")[-1]
+    for want in dict.fromkeys([name, name.split("+")[0]]):
+        hits = _pieces(root).get(want, [])
+        if len(hits) != 1 or not (hits[0] / "install.py").is_file():
+            hits = _pieces(root, fresh=True).get(want, [])     # a miss, a clash or a moved piece: look again, whole
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
+    raise LookupError(f"{name}: no piece of that name under {root}")
+
+
+def piece(path: Path):
+    """Import another piece's file by its path, so one installer can call another's install()."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", path.parent.name + "_" + path.stem), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def start_hook(repo: Path, program: Path) -> str:
+    """The SessionStart hook that runs one of GithubMaster's own tools (`<program> --start <workspace>`) on a
+    workspace. The command names the tool where GithubMaster is kept on this PC; in GithubMaster's own settings
+    it names it under $CLAUDE_PROJECT_DIR, so a clone on any PC or in the cloud runs it (the doctor's hook named
+    C:/GithubMaster and ran nowhere else). A hook for the same tool at another path is rewritten where it
+    stands, never moved: the order of a settings file is not changed. Returns the command."""
+    repo, program = Path(repo).resolve(), Path(program).resolve()
+    inside = program.is_relative_to(repo)
+    quote = lambda path: re.sub(r'([\\"$`])', r"\\\1", path)   # inside double quotes: a $ or backtick in the path is not run
+    # the path is escaped, never the variable before it: an escaped \$CLAUDE_PROJECT_DIR is a literal folder that
+    # does not exist, and the hook went silent in every session (found 2026-12-12 applying spark-long here)
+    place = "$CLAUDE_PROJECT_DIR/" + quote(program.relative_to(repo).as_posix()) if inside else quote(program.as_posix())
+    command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
+    target = repo / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    tail, stale = f'/{program.name}" --start "$CLAUDE_PROJECT_DIR"', 0
+    for group in settings.get("hooks", {}).get("SessionStart", []):
+        for hook in group.get("hooks", []):
+            if hook.get("command", "").endswith(tail) and hook["command"] != command:
+                hook["command"], stale = command, stale + 1
+    if stale:
+        save(target, settings)
+    merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]})
+    return command
+
+
+def place(piece: Path, repo: Path, *names: str) -> Path:
+    """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
+    before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks,
+    settings that do not parse (sound: the hook could not be wired after the copy), `.claude` or `.claude/hooks`
+    that is a link, or a folder where one of the copies goes (own_file, asked for every name before the first is
+    copied). A copy already there is replaced, and so is a link at its name (swap_in): what the link points at is
+    not touched. A name is a file's own name: one with a folder part or a root would be written somewhere ready()
+    was not asked about. Returns the first copy."""
+    repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
+    apart = [name for name in names if Path(name).name != name or name in (".", "..")]
+    if apart:          # `dest / name` with a rooted name is that name, and one with a folder part goes below or beside hooks
+        raise SystemExit(f"REFUSED: {', '.join(apart)} is not a file's own name (no folder, no root). {ends()}")
+    if not repo.is_dir() or missing:
+        raise SystemExit(f"REFUSED: {repo} is not a folder. {ends()}" if not repo.is_dir() else
+                         f"REFUSED: {piece} lacks {', '.join(missing)}. {ends()}")
+    dest = repo / ".claude" / "hooks"
+    ready(repo, *(f".claude/hooks/{name}" for name in names))
+    for name in names:
+        swap_in(dest / name, (Path(piece) / name).read_bytes())
+    return dest / names[0]
+
+
+def rewire(repo: Path, line: str, hooks: dict) -> int:
+    """A kit runs its script on one matcher per event. An older install of it on another matcher (the piece's
+    matcher was widened or narrowed since) is taken out first, or the old and new group both run the script on
+    the tools they share: the hook runs twice (secrets.write widened to Bash, 2026-12-10). Returns groups taken out."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    mine = script({"hooks": [{"command": line}]})[1]
+    gone = 0
+    for event, match in hooks.items():
+        have = settings.get("hooks", {}).get(event, [])
+        keep = [g for g in have if runs_where_it_lives(g)                     # GithubMaster's own in-place hooks stay
+                or not (script(g)[1] == mine and g.get("matcher", "") != (match or ""))]
+        gone += len(have) - len(keep)
+        if gone:
+            settings["hooks"][event] = keep
+    if gone:
+        save(target, settings)
+    return gone
+
+
+def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
+    """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
+    ({event: matcher or ""}) to run the script. Returns the copied script."""
+    copied = place(piece, repo, script)
+    place(LOADOUT / "kits", repo, "hookkit.py")
+    line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
+    rewire(Path(repo).resolve(), line, hooks)
+    merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
+                                        "hooks": [{"type": "command", "command": line}]}]
+                                 for name, match in hooks.items()})
+    return copied
+
+
+def git_hook(repo: Path, name: str, scripts: list) -> str:
+    """A plain git hook (`name`: pre-push, pre-commit), for a person or a tool outside Claude Code. `scripts` are
+    files (paths), copied with kits/hookkit.py into <git folder>/ghm-githooks/ (never tracked, never in the work
+    tree); the hook runs the first of them from there. It is written into the folder git runs hooks from, only if that is
+    inside the git folder and holds no hook of that name: a hook is never replaced, and a hooks folder in the work tree
+    (core.hooksPath=.githooks) or shared by every repo is the owner's to edit. Returns one line saying which it did.
+    `--no-verify` skips any git hook; this is no wall, it is the check a plain `git push` or `git commit` meets."""
+    repo = Path(repo).resolve()
+    ask = lambda *a: (repo / subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True).stdout.strip()).resolve()  # noqa: E731
+    scripts, runs = [Path(n) for n in scripts], Path(scripts[0]).name
+    missing = [n.name for n in scripts if not n.is_file()]
+    if missing:
+        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing.")
+    if not (repo / ".git").exists():       # told, not stopped: `safe` stacks on any folder (2026-12-12)
+        return f"left alone: {repo} is not a git checkout; there is no {name} to add"
+    gitdir, hooks = ask("rev-parse", "--git-common-dir"), ask("rev-parse", "--git-path", "hooks")
+    if gitdir not in hooks.parents:
+        return f"left alone: git runs hooks from {hooks}, which is not inside {gitdir}; add the line to its {name} yourself: {runs}"
+    kept = gitdir / "ghm-githooks"
+    kept.mkdir(exist_ok=True)
+    for n in scripts:
+        shutil.copyfile(n, kept / n.name)
+    shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
+    body = ('#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
+            f'PY=$(command -v python3 || command -v python) || exit 0\nexec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\n')
+    hook = hooks / name
+    if hook.is_file() and hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != body:
+        return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
+    hooks.mkdir(parents=True, exist_ok=True)
+    hook.write_text(body, encoding="utf-8", newline="\n")
+    hook.chmod(0o755)                      # git skips a hook without the x bit on Linux and macOS
+    return f"{name} written: {hook}"
+
+
+def unhook_scripts(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
+    """Remove every hook whose command mentions `needle` (with `script`: every hook that RUNS the house's script of
+    that file name, as runs() reads a line; a tool that takes a whole piece out names its scripts so): from each group that holds one, only those hooks go, and a
+    group goes once no hook is left in it. For a piece retiring its OWN old hook when it is run on an older workspace;
+    never for another piece's. A hook that does not mention the needle stays, even in the same group (attack round 10:
+    a group holding this piece's hook and another person's lost both). An event goes when this call emptied it.
+    Returns how many hooks were removed. A needle that is empty or only spaces is REFUSED (ValueError) before anything
+    is read: "" is in every command, so it would remove every hook of every event (attack round 10).
+    A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
+    hook it has now is removed too and added back at the end of the list, so a second install moves it.
+    The needle must not be part of the line the piece wires NOW, nor of anything another hook could hold: every
+    install would then remove those too and reset a limit someone tuned (route.nerve did, round 7; it now rewrites
+    its own whole line where it stands). Name the old script, or the old line whole."""
+    if not needle.strip():
+        raise ValueError("unhook needs a needle: an empty one is in every command, and would remove every hook")
+    target = Path(repo) / ".claude" / "settings.json"
+    settings = sound(repo)
+    removed = 0
+    for event, groups in list(settings.get("hooks", {}).items()):
+        kept_groups = []
+        for group in groups:
+            hooks = group.get("hooks", [])
+            if matcher is not None and matched(group) != matched({"matcher": matcher}):     # a missing matcher is "", and so is "*" (as merge reads it)
+                kept_groups.append(group)
+                continue
+            left = [hook for hook in hooks if not (runs(hook, needle) if script else needle in hook.get("command", ""))]
+            removed += len(hooks) - len(left)
+            if len(left) == len(hooks):
+                kept_groups.append(group)                # nothing in it names the needle
+            elif left:
+                kept_groups.append({**group, "hooks": left})     # the hooks that do not name it stay in their group
+        if kept_groups:
+            settings["hooks"][event] = kept_groups
+        elif groups:                                     # an event THIS call emptied goes; one that was already an empty
+            del settings["hooks"][event]                 # list is someone's own key and stays (round 8: it went too)
+    if removed:
+        save(target, settings)
+    return removed
+
+
+def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
+    """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
+    when it is run on an older workspace; never for another piece's. Returns how many were removed.
+    A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
+    hook it has now is removed too and added back at the end of the list, so a second install moves it."""
+    if script:                                   # the hooks that RUN the house's script of that name (the neural-lace branch)
+        return unhook_scripts(repo, needle, matcher, script=True)
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    removed = 0
+    for event, groups in list(settings.get("hooks", {}).items()):
+        kept = [group for group in groups if (matcher is not None and group.get("matcher") != matcher)
+                or not any(needle in hook.get("command", "") for hook in group.get("hooks", []))]
+        removed += len(groups) - len(kept)
+        if kept:
+            settings["hooks"][event] = kept
+        else:
+            del settings["hooks"][event]
+    if removed:
+        save(target, settings)
+    return removed
+
+
+def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = None) -> list:
+    """Append each line not already in the file. Returns the lines added. REFUSED as addable says (a link, a folder,
+    a pipe, more than MAX_TEXT bytes; with `repo`, also a link among the folders on the way: without it only the
+    file's own name is looked at, so every caller that has the repo gives it). A line holding a line feed or a carriage
+    return is refused by oneline (ValueError), before anything is written. The file is written whole under a
+    new name and renamed into place (swap_in), never appended to where it lies, and never longer than MAX_TEXT (REFUSED
+    then: the next call could not read it back). That refusal is made at this function's one write, so it comes
+    after nothing of its own; a function that writes more than one thing asks for room first (ROOM_CALL above) and
+    never meets it. A `.gitignore` that is a second name
+    (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
+    held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
+    oneline([*lines, *([header] if header else [])])
+    data = addable(path, repo)
+    # Lines end at "\n" and nowhere else, as git reads a .gitignore (a "\r" before it is not part of the line). Python's
+    # splitlines() also cuts at a form feed, U+2028 and six more: a file ending in a form feed got the new line joined
+    # to its last one, and a line that only CONTAINED the wanted text after one of those counted as already there; git
+    # then ignored neither (attack round 7).
+    have = data.split(b"\n")
+    if have[-1] == b"":
+        have.pop()                                       # the file ends with a line end, or is empty
+    have = [line[:-1] if line.endswith(b"\r") else line for line in have]
+    held = set(have)                                     # asked once per line given: a list made the cost lines x lines
+    missing = list(dict.fromkeys(line for line in lines if line.encode("utf-8") not in held))     # once each: a line given
+                                                         # twice in one call was written twice (round 8)
+    if missing:
+        block = ([header] if header and header.encode("utf-8") not in held else []) + missing
+        lead = "\n" if data and (not data.endswith(b"\n") or have[-1]) else ""      # a blank line before the block, and never
+                                                                                    # a line joined to a last one left open
+        whole = data + (lead + "\n".join(block) + "\n").encode("utf-8")
+        if len(whole) > MAX_TEXT:        # what addable refuses to read is not written: a list of exactly MAX_TEXT bytes took
+            raise SystemExit(f"REFUSED: {path} would hold more than {MAX_TEXT:,} bytes with these lines, which is more "   # one more
+                             f"than is read back. {ends('Nothing was added to it.')}")       # line, and every call after it was refused (attack round 14)
+        swap_in(Path(path), whole)
+    return missing
+
+
+def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
+    """A folder's README lists what is in it: the house rule a session is told to rely on. So a piece that
+    puts a file or folder somewhere says so in that folder's README, in one added line. Nothing is written
+    when the folder has no README, the name is already in it, or the name starts with a dot."""
+    folder = path.endswith(("/", "/*"))
+    rel = Path(path[:-1] if path.endswith("*") else path)
+    name = rel.name
+    readme = Path(repo) / rel.parent / "README.md"
+    if not name or name.startswith(".") or "*" in name or not readme.is_file():
+        return False
+    if name in readme.read_text(encoding="utf-8", errors="replace"):
+        return False
+    append_lines(readme, [f"- `{name}{'/' if folder else ''}`: added by {by or 'a piece'}; "
+                          "that piece's docstring in GithubMaster says what it is."])
+    return True
+
+
+def allow_new(repo: Path, patterns: list, by: str = "") -> list:
+    for pattern in patterns:              # what a piece registers as its own, the folder's README names
+        name_in_readme(repo, pattern, by)
+    return append_lines(repo_folder(repo) / "config" / "allowed-new.txt", patterns, "# added by " + by if by else "")
+
+
+def check(repo: Path, commands: list, by: str = "") -> list:
+    """Add commands to the check list, creating and protecting it. Returns the commands added."""
+    repo = repo_folder(repo)
+    append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
+                                 "# Only an installer adds a line. Sessions cannot edit this file."])
+    append_lines(repo / PROTECTED, [CHECKS])
+    merge(repo, deny=[f"Edit({CHECKS})", f"Write({CHECKS})"])
+    name_in_readme(repo, CHECKS, by or "checks/gate/gate.base")
+    return append_lines(repo / CHECKS, commands, "# added by " + by if by else "")
+
+
+def ignore(repo: Path, lines: list, by: str = "") -> list:
+    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "", repo)
+
+
+def mcp_server(repo: Path, name: str, spec: dict) -> None:
+    target = repo_folder(repo) / ".mcp.json"
+    config = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    config.setdefault("mcpServers", {})[name] = spec
+    target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+
+def plugins(repo: Path, switches: dict) -> dict:
+    """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings.setdefault("$schema", SCHEMA)
+    have = settings.setdefault("enabledPlugins", {})
+    for name, on in switches.items():
+        have.setdefault(name, on)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    save(target, settings)
+    return have
+
+
+def env(repo: Path, values: dict, replace: bool = False) -> dict:
+    """Set environment variables for the workspace's sessions that its settings do not set yet.
+    replace=True is for a variable the installer owns and must keep true (where GithubMaster is)."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    settings.setdefault("$schema", SCHEMA)
+    have = settings.setdefault("env", {})
+    for name, value in values.items():
+        have[name] = value if replace else have.get(name, value)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    save(target, settings)
+    return have
+
+
+LAYER = re.compile(r"[a-z]+")
+
+
+def layer(repo: Path, role: str) -> dict | None:
+    """A layer's file, `.claude/layers/<role>.json`: what its owner published, or None when there is none or it cannot be
+    read. The layer contract (ticket 19): a role a stack fills at most once; only its owner writes the file, any piece
+    may read it. A role name that is not plain lowercase letters is refused."""
+    if not LAYER.fullmatch(role):
+        raise ValueError(f"a layer is named by plain lowercase letters, not {role!r}")
+    try:
+        data = json.loads((Path(repo) / ".claude" / "layers" / f"{role}.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+UNSIGNED = ("commit.gpgsign", "tag.gpgsign")
+
+
+LENT = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX")     # check_gate.GIT_LENDS: what git lends a hook
+
+
+def own_repo() -> None:
+    """Forget, in this process, the repo git lends a hook. A tool that is given its folder (apply, a preset, the
+    cloud setup) must read and write that folder's repo: with GIT_DIR set, every `git -C <folder>` it runs would
+    answer for the repo of the commit under way instead."""
+    for key in LENT:
+        os.environ.pop(key, None)
+
+
+def unsigned(env: dict | None = None) -> dict:
+    """A copy of the environment in which git signs nothing, for running an installer or a selftest.
+
+    A piece proves itself with commits in a throwaway repo before it installs. Those commits take the machine's git
+    config, and where that says "sign every commit" with a signer that is not up, each one fails and the piece
+    refuses to install: on 2026-12-04 a cloud container's setup lost its whole preset this way at memory.clock
+    (commit.gpgsign=true, the signing program not yet there). GIT_CONFIG_COUNT is git's own way to set a key from
+    the environment; it wins over every config file and loses only to a `-c` on the command. Keys already passed
+    this way are kept.
+
+    What git lends a hook is dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_PREFIX name the repo of the
+    commit under way, and a piece started from a hook would run its throwaway commits, and its install, in that
+    repo instead of the folder it was given (2026-12-04: 48 selftests failed with GIT_DIR set; git sets it for
+    every hook of a worktree). The gate drops the same four before its checks."""
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}
+    try:
+        count = int(env.get("GIT_CONFIG_COUNT", "0"))
+    except ValueError:
+        count = -1
+    if count < 0:                                            # no count git would take: the keys that are there, counted
+        count = next(n for n in range(len(env) + 1) if f"GIT_CONFIG_KEY_{n}" not in env)
+    have = {env.get(f"GIT_CONFIG_KEY_{n}", "").lower(): n for n in range(count)}
+    for key in UNSIGNED:
+        n = have.get(key, count)
+        env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, "false"
+        count += n == count
+    env["GIT_CONFIG_COUNT"] = str(count)
+    return env
+
+
+HOSTILE = """[commit]
+\tgpgsign = true
+\tverbose = true
+\ttemplate = \"{here}/no-such-template\"
+[tag]
+\tgpgsign = true
+[gpg]
+\tformat = ssh
+[gpg "ssh"]
+\tprogram = \"{here}/no-such-signer\"
+[user]
+\tsigningkey = \"{here}/no-such-key.pub\"
+[core]
+\thooksPath = \"{here}/hooks\"
+\tautocrlf = true
+\tsafecrlf = true
+\teditor = false
+[init]
+\ttemplateDir = \"{here}/template\"
+\tdefaultBranch = trunk
+[pull]
+\trebase = true
+\tff = only
+[merge]
+\tff = only
+[push]
+\tdefault = nothing
+[status]
+\tshort = true
+\tbranch = true
+[log]
+\tshowSignature = true
+[diff]
+\tnoprefix = true
+[color]
+\tui = always
+"""
+
+
+def hostile(folder: Path, env: dict | None = None) -> dict:
+    """A copy of the environment naming a git config no selftest may lean on, written into `folder`.
+
+    The machine it plays signs every commit with a signer that is gone, has no name, runs its own failing
+    pre-commit and commit-msg (core.hooksPath) and plants one in every new repo (init.templateDir), turns line
+    ends, calls the first branch trunk and reshapes what status, log and diff print. Each of these broke
+    selftests that passed here: 41 of 290 on 2026-12-04, found by running them all under each. The bench runs
+    every piece's selftest in this environment, so a throwaway repo that takes the machine's config fails at
+    the commit gate and not on somebody's computer. The text encoding is ASCII too, where the system has a C
+    locale: a file read or written with no encoding named fails here as it does on such a machine."""
+    folder = Path(folder).resolve()
+    for hooks, names in ((folder / "hooks", ("pre-commit", "commit-msg")), (folder / "template" / "hooks", ("pre-commit",))):
+        hooks.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (hooks / name).write_bytes(b"#!/bin/sh\necho 'a hook of the machine: a throwaway repo must not run it' >&2\nexit 1\n")
+            os.chmod(hooks / name, 0o755)
+    (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
+    env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
+    for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
+            "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
+        del env[key]
+    env.update(GIT_CONFIG_GLOBAL=str(folder / "gitconfig"), GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", LANG="C", PYTHONUTF8="0")
+    env.pop("PYTHONIOENCODING", None)
+    return env
+
+
+def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
+    """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
+    flag (`--help` is not a folder to make) or a path that is no folder; with `flags` (the options the piece has),
+    a later argument that starts with `-` and is none of them too. The piece's own usage lines (the indented
+    `python ...` lines of its docstring) are printed instead."""
+    odd = [arg for arg in args[1:] if arg.startswith("-") and arg not in flags] if flags is not None else []
+    if args and not args[0].startswith("-") and Path(args[0]).is_dir() and not odd:
+        return Path(args[0])
+    why = f"{odd[0]} is not an option of this piece" if odd else f"{args[0]} is not a folder" if args else "no repo was given"
+    raise SystemExit(f"REFUSED: {why}. Nothing was written." + usage_lines(doc))
+
+
+def unmade_repo(script: Path, usage: bool = True) -> list:
+    """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
+    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
+    usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
+    import tempfile
+    if str(LOADOUT) not in sys.path:
+        sys.path.insert(0, str(LOADOUT))
+    import warmrun
+
+    bad = []
+    for args in ([], ["--help"], ["no/such"])[0 if usage else 1:]:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+            # warm (warmrun.py): the bench runs this for every piece, twice, ~60 ms of interpreter start each
+            done = warmrun.shared().run([sys.executable, "-B", str(script), *args], cwd=empty, capture=True)
+            left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
+            bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
+            bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
+            bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
+    return bad
+
+
+# ---- carried from the neural-lace branch (PR 188): names master did not have; NAME_lace is the branch's own
+# ---- version of a name both had, used only by the code below
+
+
+# python's own flags in front of the script: the letters that take nothing, and -X and -W with their value (glued or
+# the next word). Not -c and not -m: they say WHAT runs, and `python -m guard` is no spelling of `python guard`
+# (attack round 19: every letter was taken for a flag, and a flag with a value for none, so `python -X utf8 -B x.py`
+# stayed beside the kit's line and the hook ran twice).
+PYTHON_FLAGS_lace = re.compile(r"^python(?:\s+-(?:[bBdEiIOPqRsSuvx]+|[XW]\s*[^\s-]\S*))*\s+")
+
+
+# "<any folder>/x.py" -> x.py. Tried once for each run of characters that are no quote and no space, from the run's
+# start (the lookbehind): without it the same run was tried again from each of its characters, and a hook command
+# of 40,000 characters with no .py in it, which a settings file a clone carries can hold, kept every installer
+# for 27 s (attack round 8). The matches are the same: a match that starts inside a run also starts at its start.
+SCRIPT_FOLDER_lace = re.compile(r"""["']?(?<![^"'\s])[^"'\s]*[\\/]([\w.+-]+\.py)["']?""")
+
+
+SCRIPT_AT = re.compile(r"""["']?(?<![^"'\s])([^"'\s]*)[\\/][\w.+-]+\.py["']?""")        # the same word, for the folder it names (housed)
+
+
+# What a hand leaves in a line it edits (tidy): quotes around text the shell reads the same without them (1, 2:
+# letters, digits and . / : @ % + = , - and, in double quotes, the project's variable; wherever in the word the
+# quotes stand), any other quoted string (3: kept as it is: a blank, or a sign the shell acts on outside quotes,
+# `"a;b"`, `">out"`, `"*"`, `"$X"`, `'$HOME'`), a run of blanks (one space). Each alternative begins with another
+# character or fails at once, so one pass. Until round 19 groups 1 and 2 took any text with no blank, and
+# `python x.py "a;b"` was one spelling with `python x.py a;b`, which the shell runs as two commands.
+# The project's variable in SINGLE quotes is the hook written wrong (bash hands python the name of the variable):
+# read as the same hook, so that an install's line takes its place and does not run beside a broken one.
+HAND_BLANKS = re.compile(r""""((?:[\w./:@%+=,-]|\$CLAUDE_PROJECT_DIR\b|\$\{CLAUDE_PROJECT_DIR\})*)"|'((?:[\w./:@%+=,-]|\$CLAUDE_PROJECT_DIR\b|\$\{CLAUDE_PROJECT_DIR\})*)'|("[^"]*"|'[^']*')|[ \t]+""")
+
+
+LINE_ENDS = " \t\r\n"            # blanks and line ends: at either end of a hook's line they are no part of the command
 
 
 # Both are asked "is this one in it" at every write, so both are kept by key, in the order they came: as lists they
@@ -129,6 +775,8 @@ def name_owner(name: str) -> str:
 # An installer has one repo and a handful of files; this module's own selftest has hundreds of each, and four fifths
 # of its minute and a half went here (measured 2026-12-05: it took twice as long again in a deeper temp folder).
 WRITTEN: dict = {}      # what this process has written or made through this module, in order: ends() names it
+
+
 ROOTS: dict = {}        # the repos this process was asked to write in, each with its turn: a path is named relative to the one it is in
 
 
@@ -138,7 +786,6 @@ def wrote(*paths: Path) -> None:
     said "Nothing was written.")."""
     for path in paths:                    # one file is one entry, by whichever of its names it was written (a repo given once
         WRITTEN.setdefault(os.path.realpath(path), Path(os.path.abspath(path)))     # through a link and once by its real path
-                                                                                # was named twice in one refusal: round 16)
 
 
 def made(folder: Path) -> None:
@@ -190,9 +837,6 @@ def stopped(kind, err, trace, then=sys.excepthook) -> None:
         print("The install stopped on this error. " + ends(), file=sys.stderr)
 
 
-sys.excepthook = stopped
-
-
 def own_file(repo: Path, path: Path) -> Path:
     """`path`, a place inside `repo`, once it could be written as a file of the repo's own. A clone can carry any
     name as a link, a folder or a pipe. REFUSED, before anything is written, when a folder between the two is a
@@ -221,21 +865,20 @@ def own_file(repo: Path, path: Path) -> Path:
 
 
 MAX_TEXT = 16 * 1024 * 1024       # bytes of a file lines are added to: a list a person keeps is kilobytes
+
+
 # A list has a size it is read at (MAX_TEXT) and room that is asked for BEFORE a first write, so no size is found out
 # after one. Attack round 15: the refusal "these lines would make the list longer than is read back" was made inside
 # append_lines, at the write; check() had by then written two lists and the settings, and a second run was refused at
 # the same place for ever. Three amounts, each asked where nothing is written yet:
 ROOM = MAX_TEXT // 16             # free in every list an installer names to ready(), before its first write
+
+
 ROOM_CALL = MAX_TEXT // 32        # free in every list one function adds to (check, allow_new), before that function's first write
+
+
                                   # (a README's line is a courtesy: it asks for nothing, and is left out where it does not fit)
 MAX_ADD = MAX_TEXT // 64          # bytes one call may add to a list: its lines, their line ends, and the blank line
-                                  # a block is led by (oneline counts all of them)
-# One call adds at most MAX_ADD and a few fixed lines, which is under ROOM_CALL, so a function that asked is never
-# refused for size after its own first write. An installer that asked ready() is never refused for size after its
-# first write while it adds at most ROOM - ROOM_CALL bytes to one list in all (two calls of the greatest size, or
-# thousands of the size a person writes; the blank line was not counted, so two such calls were two bytes over and
-# the third thing written was refused: attack round 16). A list left with less room than is asked for is REFUSED up front from then
-# on, nothing written, and is still read: a person shortens it.
 
 
 def ready(repo: Path, *paths: str, lines: tuple = (), room: int | None = None) -> dict:
@@ -445,19 +1088,6 @@ def bounded(path: Path, most: int | None = None) -> bytes:
     return data
 
 
-def save(target: Path, settings: dict) -> None:
-    """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (own_file), and when
-    what would be written is more than this module's own reader takes (MAX_TEXT): an installer never writes a file
-    the next installer refuses to read."""
-    if target.parent.name == ".claude":
-        own_file(target.parent.parent, target)
-    text = jsontext(target, settings)
-    if on_disk(text) > MAX_TEXT:                         # counted as the reader counts: bytes of the file
-        raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
-                         f"{ends('It was left as it is.')}")
-    swap_in(target, text)
-
-
 def matched(group: dict) -> str:
     """The group's matcher as Claude Code reads it: none, "" and "*" all mean every tool, so all three are "".
     A line already wired under "*" was wired again in a group with no matcher and ran twice on every prompt
@@ -478,7 +1108,7 @@ def tidy(command: str) -> str:
       `$CLAUDE_PROJECT_DIR/"x.py"` and `"$CLAUDE_PROJECT_DIR/x.py"` are one word to the shell, in a project
       folder whose name holds no blank; `"a;b"`, `">out"`, `"*"` and `'$HOME'` keep their quotes;
     - python's own flags that take nothing, and -X and -W with their value; never -c or -m, which say what runs;
-    - the folder the script is in, where it is one of the house's (script, same_file, housed).
+    - the folder the script is in, where it is one of the house's (script, same_script_file, housed).
     A line that starts with another word is another line: `python3 ...`, `py -3 ...` or `A=1 python ...` is a
     change of what runs, made by a person, which an install does not undo, so the kit's own line is added beside
     it. So is a line with any other character at its end (a no-break space is part of the last word to the shell).
@@ -489,20 +1119,20 @@ def tidy(command: str) -> str:
     if line.endswith(";") and not line.endswith((";;", "\\;")):
         line = line[:-1].rstrip(LINE_ENDS)
     line = HAND_BLANKS.sub(lambda m: m.group(1) if m.group(1) is not None else m.group(2) if m.group(2) is not None else m.group(3) or " ", line)
-    return PYTHON_FLAGS.sub("python ", line)
+    return PYTHON_FLAGS_lace.sub("python ", line)
 
 
-def script(group: dict) -> tuple:
+def script_lace(group: dict) -> tuple:
     """What a hook group runs, without python's own flags or the folder the script is in: `python -B x.py --stop`,
     `python -S -B x.py --stop` and `python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop` are the same hook.
     No two hook files share a name (checkupGHM), so the name is the hook. A missing matcher, "" and "*" are the same
     (matched)."""
     return (matched(group),
-            tuple(SCRIPT_FOLDER.sub(r"\1", tidy(hook.get("command", "")))
+            tuple(SCRIPT_FOLDER_lace.sub(r"\1", tidy(hook.get("command", "")))
                   for hook in group.get("hooks", [])))
 
 
-def same_file(held: dict, hook: dict) -> bool:
+def same_script_file(held: dict, hook: dict) -> bool:
     """Whether two hook lines run the same file, spelled two ways: python's flags, quotes, and the checkout's folder
     written out or not (`python -B ".claude/hooks/x.py"` and `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"`).
     A script of the same name in another folder (tools/x.py) is not the same file."""
@@ -528,7 +1158,7 @@ def housed(hook: dict) -> bool:
 def respells(old: dict, group: dict) -> bool:
     """True when the group `old` runs the same scripts as `group`, hook for hook, of the same types, under the same
     matcher (script, and the type of each hook), and each pair of lines is one hook spelled two ways: the same file
-    (same_file), or the same script name in two of the house's own folders (housed). Such a group is not added
+    (same_script_file), or the same script name in two of the house's own folders (housed). Such a group is not added
     beside `old`: an install respells it (refreshed). A hook of another type is another hook: a prompt hook is never
     replaced by a command hook, which would delete a hook a person wrote (attack round 11). And a script of the same
     name in a folder of a person's own is another hook: read by its name alone, a person's `python tools/a.py` that
@@ -538,8 +1168,8 @@ def respells(old: dict, group: dict) -> bool:
     house's own). ONE question for a hook alone in its group and for one beside others (merge asks it of each)."""
     def types(item: dict) -> list:
         return [hook.get("type", "command") for hook in item.get("hooks", [])]
-    return script(old) == script(group) and types(old) == types(group) and all(
-        same_file(held, hook) or (housed(held) and housed(hook)) for held, hook in zip(old.get("hooks", []), group.get("hooks", [])))
+    return script_lace(old) == script_lace(group) and types(old) == types(group) and all(
+        same_script_file(held, hook) or (housed(held) and housed(hook)) for held, hook in zip(old.get("hooks", []), group.get("hooks", [])))
 
 
 def runs(hook: dict, name: str) -> bool:
@@ -575,14 +1205,6 @@ def refreshed(old: dict, group: dict, wired: list) -> dict:
     return out
 
 
-def runs_where_it_lives(group: dict) -> bool:
-    """A hook that runs its script where it lives in this repo, not from a copy in .claude/hooks/: GithubMaster
-    runs its own pieces so (checkupGHM in_place). An install that would add the copy's hook beside it keeps this
-    one, or the hook runs twice (lean-long applied to GithubMaster, 2026-11-24)."""
-    commands = [hook.get("command", "") for hook in group.get("hooks", [])]
-    return bool(commands) and all('"$CLAUDE_PROJECT_DIR/' in c and "/.claude/hooks/" not in c for c in commands)
-
-
 def kept(old: dict, group: dict, hook: dict) -> bool:
     """Whether the group `old` already holds `hook` as the group `group` would add it: the same command, letter for
     letter, of the same type (a missing type is "command", as Claude Code reads it: attack round 10, an old
@@ -594,218 +1216,7 @@ def kept(old: dict, group: dict, hook: dict) -> bool:
             for had in old.get("hooks", []))
 
 
-def forms(rules: list) -> list:
-    """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
-    shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
-    out = []
-    for rule in rules:
-        typed = rule[5:-1] if rule.startswith("Bash(") else ""
-        spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
-        out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
-    return out
-
-
-def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
-    """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
-    form (forms). Returns the new settings."""
-    target = Path(repo) / ".claude" / "settings.json"
-    settings = sound(repo)
-    settings.setdefault("$schema", SCHEMA)
-    for kind, rules in (("deny", deny), ("ask", ask)):
-        if rules:
-            have = settings.setdefault("permissions", {}).setdefault(kind, [])
-            have.extend(rule for rule in forms(rules) if rule not in have)
-    for event, groups in (hooks or {}).items():
-        have = settings.setdefault("hooks", {}).setdefault(event, [])
-        for group in groups:
-            for hook in group.get("hooks", []):          # Max, 2026-11-17: three times the time a hook is allowed
-                hook.setdefault("timeout", limit(event, hook))
-            same = [i for i, old in enumerate(have) if respells(old, group)]
-            wired = [any(kept(old, group, hook) for old in have) for hook in group.get("hooks", [])]
-            for n, hook in enumerate(group.get("hooks", [])):
-                # An old spelling of this hook that shares its group with another hook (a person's): the group is not
-                # the same group, so the new line was added beside it and the script ran twice on every event (attack
-                # round 12). That ONE hook is respelled where it stands; its neighbours and its own fields are kept.
-                # Only where both lines are ONE hook (respells: the same file, or the same name in two of the house's
-                # folders): a script of that name in another folder is a person's own, and it is left alone and the
-                # working line is added, beside their other hooks or not.
-                lone = {**group, "hooks": [hook]}
-                spot = next(((old, at) for old in have for at, held in enumerate(old.get("hooks", []))
-                             if respells({**old, "hooks": [held]}, lone)), None) if not (same or wired[n]) else None
-                if spot:
-                    old, at = spot
-                    alone = {**old, "hooks": [old["hooks"][at]]}
-                    if not runs_where_it_lives(alone) or runs_where_it_lives(lone):      # else it already runs where it lives
-                        old["hooks"][at] = refreshed(alone, lone, [False])["hooks"][0]
-                    wired[n] = True
-            if all(wired):
-                continue                                      # each hook is wired already: its group is left exactly as it stands (attack round 11)
-            if not same and any(wired):
-                # a group of two with one hook wired doubled that hook on every event (attack round 10): only the rest is added
-                group = {**group, "hooks": [hook for hook, done in zip(group["hooks"], wired) if not done]}
-            if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
-                continue                                      # it already runs where it lives: no copy beside it
-            if same:
-                # the group is respelled where it stands: a limit, a flag or a field a person added to it is kept (attack round 11)
-                have[same[0]] = refreshed(have[same[0]], group, wired)
-            else:
-                have.append(group)
-    if owner() != NOBODY:           # a hook says the owner's name, and reads it from the session's environment
-        settings.setdefault("env", {})["GHM_OWNER"] = owner()
-    made(target.parent)
-    save(target, settings)
-    return settings
-
-
-def limits(repo: Path) -> int:
-    """Give every hook already in the settings the time limit. For a workspace wired by hand, whose hooks
-    no installer writes (`python settings_merge.py --limits <repo>`). Returns how many hooks got one."""
-    target = Path(repo) / ".claude" / "settings.json"
-    settings = sound(repo)
-    bare = [(event, hook) for event, groups in settings.get("hooks", {}).items() for group in groups
-            for hook in group.get("hooks", []) if "timeout" not in hook]
-    for event, hook in bare:
-        hook["timeout"] = limit(event, hook)
-    if bare:
-        save(target, settings)
-    return len(bare)
-
-
-LOADOUT = Path(__file__).resolve().parent
-
-
 PIECE_NAME = re.compile(r"[\w.+-]{1,120}")
-
-
-def find_piece(name: str, root: Path = LOADOUT) -> Path:
-    """`rtk.base` -> loadout/kits/<group>/rtk/rtk.base, found at any depth, so a piece can move to another folder.
-    A path (`kits/shrink/rtk/rtk.base`, as old stacks and workspaces record it) is read by its last part.
-    A name with a `+option` falls back to the piece without it. Names are unique: two hits are an error.
-    Every name that is LOOKED UP is a piece's name, the fallback too: the test was once made on the name as given
-    only, so `..+x` looked up `..` (and found a folder that is no piece), `.+x` looked up `.` (223 pieces) and `+x`
-    looked up "" (a pattern pathlib refuses with another error than the callers catch; attack round 8)."""
-    name = name.replace("\\", "/").rstrip("/").split("/")[-1]
-    named = lambda text: bool(PIECE_NAME.fullmatch(text)) and bool(text.strip("."))     # noqa: E731
-    if not named(name):                                          # "", "..", a NUL, a `*`: a name out of a stack file a clone
-        raise LookupError(f"{name!r}: not a piece's name")       # carries is looked up as a NAME, never as a pattern
-    for want in filter(named, dict.fromkeys([name, name.split("+")[0]])):
-        hits = sorted(path.parent for path in root.rglob(f"{want}/install.py") if "__pycache__" not in path.parts)
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
-
-
-def piece(path: Path):
-    """Import another piece's file by its path, so one installer can call another's install()."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(re.sub(r"\W", "_", path.parent.name + "_" + path.stem), path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def start_hook(repo: Path, program: Path) -> str:
-    """The SessionStart hook that runs one of GithubMaster's own tools (`<program> --start <workspace>`) on a
-    workspace. The command names the tool where GithubMaster is kept on this PC; in GithubMaster's own settings
-    it names it under $CLAUDE_PROJECT_DIR, so a clone on any PC or in the cloud runs it (the doctor's hook named
-    C:/GithubMaster and ran nowhere else). A hook for the same tool at another path is rewritten where it
-    stands, never moved: the order of a settings file is not changed. Returns the command."""
-    repo, program = Path(repo).resolve(), Path(program).resolve()
-    inside = program.is_relative_to(repo)
-    place = "$CLAUDE_PROJECT_DIR/" + program.relative_to(repo).as_posix() if inside else program.as_posix()
-    command = f'python -B "{place}" --start "$CLAUDE_PROJECT_DIR"'
-    target = repo / ".claude" / "settings.json"
-    settings = sound(repo)
-    tail, stale = f'/{program.name}" --start "$CLAUDE_PROJECT_DIR"', 0
-    for group in settings.get("hooks", {}).get("SessionStart", []):
-        for hook in group.get("hooks", []):
-            if hook.get("command", "").endswith(tail) and hook["command"] != command:
-                hook["command"], stale = command, stale + 1
-    if stale:
-        save(target, settings)
-    merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]})
-    return command
-
-
-def place(piece: Path, repo: Path, *names: str) -> Path:
-    """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
-    before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks,
-    settings that do not parse (sound: the hook could not be wired after the copy), `.claude` or `.claude/hooks`
-    that is a link, or a folder where one of the copies goes (own_file, asked for every name before the first is
-    copied). A copy already there is replaced, and so is a link at its name (swap_in): what the link points at is
-    not touched. A name is a file's own name: one with a folder part or a root would be written somewhere ready()
-    was not asked about. Returns the first copy."""
-    repo, missing = Path(repo).resolve(), [name for name in names if not (Path(piece) / name).is_file()]
-    apart = [name for name in names if Path(name).name != name or name in (".", "..")]
-    if apart:          # `dest / name` with a rooted name is that name, and one with a folder part goes below or beside hooks
-        raise SystemExit(f"REFUSED: {', '.join(apart)} is not a file's own name (no folder, no root). {ends()}")
-    if not repo.is_dir() or missing:
-        raise SystemExit(f"REFUSED: {repo} is not a folder. {ends()}" if not repo.is_dir() else
-                         f"REFUSED: {piece} lacks {', '.join(missing)}. {ends()}")
-    dest = repo / ".claude" / "hooks"
-    ready(repo, *(f".claude/hooks/{name}" for name in names))
-    for name in names:
-        swap_in(dest / name, (Path(piece) / name).read_bytes())
-    return dest / names[0]
-
-
-def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
-    """Install a kit built on kits/hookkit.py: copy its script and hookkit beside it, then wire `hooks`
-    ({event: matcher or ""}) to run the script. Returns the copied script."""
-    ready(Path(repo).resolve(), f".claude/hooks/{script}", ".claude/hooks/hookkit.py")     # both, before either is copied
-    lacking = [f"{folder} lacks {name}" for folder, name in ((Path(piece), script), (LOADOUT / "kits", "hookkit.py")) if not (folder / name).is_file()]
-    if lacking:                          # both SOURCES too: with hookkit.py gone from loadout/kits the script was copied, and then the
-        raise SystemExit(f"REFUSED: {'; '.join(lacking)}. {ends()}")     # refusal named it as written (attack round 14)
-    copied = place(piece, repo, script)
-    place(LOADOUT / "kits", repo, "hookkit.py")
-    line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"' + (f" {args}" if args else "")
-    merge(Path(repo).resolve(), {name: [{**({"matcher": match} if match else {}),
-                                        "hooks": [{"type": "command", "command": line}]}]
-                                 for name, match in hooks.items()})
-    return copied
-
-
-def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
-    """Remove every hook whose command mentions `needle` (with `script`: every hook that RUNS the house's script of
-    that file name, as runs() reads a line; a tool that takes a whole piece out names its scripts so): from each group that holds one, only those hooks go, and a
-    group goes once no hook is left in it. For a piece retiring its OWN old hook when it is run on an older workspace;
-    never for another piece's. A hook that does not mention the needle stays, even in the same group (attack round 10:
-    a group holding this piece's hook and another person's lost both). An event goes when this call emptied it.
-    Returns how many hooks were removed. A needle that is empty or only spaces is REFUSED (ValueError) before anything
-    is read: "" is in every command, so it would remove every hook of every event (attack round 10).
-    A piece whose hook kept its command and changed only its matcher names the old `matcher`: without it the
-    hook it has now is removed too and added back at the end of the list, so a second install moves it.
-    The needle must not be part of the line the piece wires NOW, nor of anything another hook could hold: every
-    install would then remove those too and reset a limit someone tuned (route.nerve did, round 7; it now rewrites
-    its own whole line where it stands). Name the old script, or the old line whole."""
-    if not needle.strip():
-        raise ValueError("unhook needs a needle: an empty one is in every command, and would remove every hook")
-    target = Path(repo) / ".claude" / "settings.json"
-    settings = sound(repo)
-    removed = 0
-    for event, groups in list(settings.get("hooks", {}).items()):
-        kept_groups = []
-        for group in groups:
-            hooks = group.get("hooks", [])
-            if matcher is not None and matched(group) != matched({"matcher": matcher}):     # a missing matcher is "", and so is "*" (as merge reads it)
-                kept_groups.append(group)
-                continue
-            left = [hook for hook in hooks if not (runs(hook, needle) if script else needle in hook.get("command", ""))]
-            removed += len(hooks) - len(left)
-            if len(left) == len(hooks):
-                kept_groups.append(group)                # nothing in it names the needle
-            elif left:
-                kept_groups.append({**group, "hooks": left})     # the hooks that do not name it stay in their group
-        if kept_groups:
-            settings["hooks"][event] = kept_groups
-        elif groups:                                     # an event THIS call emptied goes; one that was already an empty
-            del settings["hooks"][event]                 # list is someone's own key and stays (round 8: it went too)
-    if removed:
-        save(target, settings)
-    return removed
 
 
 def oneline(lines: list) -> None:
@@ -830,47 +1241,6 @@ def oneline(lines: list) -> None:
         raise ValueError(f"the lines of one call hold {size:,} bytes, and one call adds {MAX_ADD:,} at most")
 
 
-def append_lines(path: Path, lines: list, header: str = "", repo: Path | None = None) -> list:
-    """Append each line not already in the file. Returns the lines added. REFUSED as addable says (a link, a folder,
-    a pipe, more than MAX_TEXT bytes; with `repo`, also a link among the folders on the way: without it only the
-    file's own name is looked at, so every caller that has the repo gives it). A line holding a line feed or a carriage
-    return is refused by oneline (ValueError), before anything is written. The file is written whole under a
-    new name and renamed into place (swap_in), never appended to where it lies, and never longer than MAX_TEXT (REFUSED
-    then: the next call could not read it back). That refusal is made at this function's one write, so it comes
-    after nothing of its own; a function that writes more than one thing asks for room first (ROOM_CALL above) and
-    never meets it. A `.gitignore` that is a second name
-    (a hard link) of a file outside the repo is left as it was outside, and nobody reads half a list. What the file
-    held is kept byte for byte, whatever its encoding; the lines added are UTF-8."""
-    oneline([*lines, *([header] if header else [])])
-    data = addable(path, repo)
-    # Lines end at "\n" and nowhere else, as git reads a .gitignore (a "\r" before it is not part of the line). Python's
-    # splitlines() also cuts at a form feed, U+2028 and six more: a file ending in a form feed got the new line joined
-    # to its last one, and a line that only CONTAINED the wanted text after one of those counted as already there; git
-    # then ignored neither (attack round 7).
-    have = data.split(b"\n")
-    if have[-1] == b"":
-        have.pop()                                       # the file ends with a line end, or is empty
-    have = [line[:-1] if line.endswith(b"\r") else line for line in have]
-    held = set(have)                                     # asked once per line given: a list made the cost lines x lines
-    missing = list(dict.fromkeys(line for line in lines if line.encode("utf-8") not in held))     # once each: a line given
-                                                         # twice in one call was written twice (round 8)
-    if missing:
-        block = ([header] if header and header.encode("utf-8") not in held else []) + missing
-        lead = "\n" if data and (not data.endswith(b"\n") or have[-1]) else ""      # a blank line before the block, and never
-                                                                                    # a line joined to a last one left open
-        whole = data + (lead + "\n".join(block) + "\n").encode("utf-8")
-        if len(whole) > MAX_TEXT:        # what addable refuses to read is not written: a list of exactly MAX_TEXT bytes took
-            raise SystemExit(f"REFUSED: {path} would hold more than {MAX_TEXT:,} bytes with these lines, which is more "   # one more
-                             f"than is read back. {ends('Nothing was added to it.')}")       # line, and every call after it was refused (attack round 14)
-        swap_in(Path(path), whole)
-    return missing
-
-
-def name_in_readme(repo: Path, path: str, by: str = "") -> bool:
-    """A folder's README lists what is in it: the house rule a session is told to rely on. So a piece that
-    puts a file or folder somewhere says so in that folder's README, in one added line. Nothing is written
-    when the folder has no README, the name is already in it, or the name starts with a dot."""
-    return names_in_readmes(repo, [path], by) == 1
 
 
 def names_in_readmes(repo: Path, paths: list, by: str = "") -> int:
@@ -912,129 +1282,12 @@ def names_in_readmes(repo: Path, paths: list, by: str = "") -> int:
     return added
 
 
-def allow_new(repo: Path, patterns: list, by: str = "") -> list:
-    header = "# added by " + by if by else ""
-    oneline([*patterns, *([header] if header else [])])          # asked before the README lines below are written (attack round 10), and with the
-                                          # header as it will be written: the bound on a call's bytes is the same one then
-    addable(Path(repo) / "config" / "allowed-new.txt", repo, ROOM_CALL)      # asked before the README lines below are written
-    names_in_readmes(repo, patterns, by)  # what a piece registers as its own, the folder's README names
-    return append_lines(Path(repo) / "config" / "allowed-new.txt", patterns, header, repo)
-
-
-def check(repo: Path, commands: list, by: str = "") -> list:
-    """Add commands to the check list, creating and protecting it. Returns the commands added."""
-    repo = Path(repo)
-    header = "# added by " + by if by else ""
-    oneline([*commands, *([header] if header else [])])                 # a command with a line break is refused before anything is written; the
-                                                 # header as it will be written, so the last write below asks nothing new
-    ready(repo, lines=(CHECKS, PROTECTED), room=ROOM_CALL)       # both lists, with room for this call's lines, and the settings: before the first of the three is written
-    append_lines(repo / CHECKS, ["# One command per line, run from the repo root. Each must exit 0 before a session ends.",
-                                 "# Only an installer adds a line. Sessions cannot edit this file."], repo=repo)
-    append_lines(repo / PROTECTED, [CHECKS], repo=repo)
-    merge(repo, deny=[f"Edit({CHECKS})", f"Write({CHECKS})"])
-    name_in_readme(repo, CHECKS, by or "checks/gate/gate.base")
-    return append_lines(repo / CHECKS, commands, header, repo)
-
-
-def ignore(repo: Path, lines: list, by: str = "") -> list:
-    return append_lines(Path(repo) / ".gitignore", lines, "# added by " + by if by else "", repo)
-
-
-def mcp_server(repo: Path, name: str, spec: dict) -> None:
-    """Name one MCP server in the repo's .mcp.json: the other servers are kept, one of the SAME name is replaced by
-    `spec` whole (what a person tuned in it is lost: the installer owns that name). REFUSED, with nothing written, when that file is a link, does not
-    parse, holds `mcpServers` as anything but an object, or is a folder (the same rules as the settings)."""
-    config = mcp_sound(repo)
-    config.setdefault("mcpServers", {})[name] = spec
-    swap_in(Path(repo) / ".mcp.json", jsontext(Path(repo) / ".mcp.json", config))
-
-
 def mcp_sound(repo: Path) -> dict:
     """The repo's .mcp.json as it stands, {} when it has none; REFUSED as mcp_server says. An installer that names
     a server after it has written something else asks this before its first write (beside ready)."""
     return _sound(own_file(Path(repo), Path(repo) / ".mcp.json"),
                   lambda held: "" if isinstance(held.get("mcpServers", {}), dict) and not deeper(held)
                   else "`mcpServers` is not an object, or the file is nested too deep")
-
-
-def plugins(repo: Path, switches: dict) -> dict:
-    """Set enabledPlugins entries the repo's settings do not have yet. One already there is kept."""
-    target = Path(repo) / ".claude" / "settings.json"
-    settings = sound(repo)
-    settings.setdefault("$schema", SCHEMA)
-    have = settings.setdefault("enabledPlugins", {})
-    for name, on in switches.items():
-        have.setdefault(name, on)
-    made(target.parent)
-    save(target, settings)
-    return have
-
-
-def env(repo: Path, values: dict, replace: bool = False) -> dict:
-    """Set environment variables for the workspace's sessions that its settings do not set yet.
-    replace=True is for a variable the installer owns and must keep true (where GithubMaster is)."""
-    target = Path(repo) / ".claude" / "settings.json"
-    settings = sound(repo)
-    settings.setdefault("$schema", SCHEMA)
-    have = settings.setdefault("env", {})
-    for name, value in values.items():
-        have[name] = value if replace else have.get(name, value)
-    made(target.parent)
-    save(target, settings)
-    return have
-
-
-LAYER = re.compile(r"[a-z]+")
-
-
-def layer(repo: Path, role: str) -> dict | None:
-    """A layer's file, `.claude/layers/<role>.json`: what its owner published, or None when there is none or it cannot be
-    read. The layer contract (ticket 19): a role a stack fills at most once; only its owner writes the file, any piece
-    may read it. A role name that is not plain lowercase letters is refused."""
-    if not LAYER.fullmatch(role):
-        raise ValueError(f"a layer is named by plain lowercase letters, not {role!r}")
-    path = Path(repo) / ".claude" / "layers" / f"{role}.json"
-    try:
-        own_file(Path(repo), path)                       # a folder on the way that is a link is refused, as for the settings
-        if not stat.S_ISREG(os.lstat(path).st_mode):     # a link (to a device that never ends, say), a folder, a pipe
-            return None
-        data = json.loads(bounded(path).decode("utf-8-sig"))
-    except (OSError, ValueError, RecursionError, SystemExit):      # SystemExit: own_file's refusal (attack round 10)
-        return None
-    return data if isinstance(data, dict) and not deeper(data) else None
-
-
-def repo_arg(args: list, doc: str | None) -> Path:
-    """The repo an install.py was given: its first argument. Refused before anything is written: no argument, an
-    empty one (pathlib reads "" as the folder the command runs in: a variable that was never set would install
-    there), a flag (`--help` is not a folder to make) or a path that is no folder. The piece's own usage lines (the
-    indented `python ...` lines of its docstring) are printed instead."""
-    try:
-        if args and args[0].strip() and not args[0].startswith("-") and Path(args[0]).is_dir():
-            return Path(args[0])
-    except (OSError, ValueError):         # a name no system takes (5,000 letters, a NUL): not a folder
-        pass
-    usage = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
-    raise SystemExit(f"REFUSED: {repr(args[0]) + ' is not a folder' if args else 'no repo was given'}. {ends()}\n"
-                     "usage: " + "\n       ".join(usage))
-
-
-def unmade_repo(script: Path) -> list:
-    """For an install.py's selftest: what went wrong when it was run with no repo, with an empty one, with a flag and
-    with a path that is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind."""
-    import subprocess
-    import tempfile
-
-    bad = []
-    for args in ([], [""], ["--help"], ["no/such"]):
-        with tempfile.TemporaryDirectory() as empty:
-            done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
-                                  encoding="utf-8", errors="replace")
-            left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
-            bad += [f"{run} was not refused (exit {done.returncode})"] * (done.returncode != 1 or "REFUSED" not in done.stderr)
-            bad += [f"{run} printed no usage line"] * ("usage: python " not in done.stderr)
-            bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
-    return bad
 
 
 def wrong_kinds(install, fresh) -> list:
@@ -1124,11 +1377,22 @@ def selftest() -> int:
 
     global OWNER_FILE
     problems = []
-    var = "$" + "CLAUDE_PROJECT_DIR"      # for spellings under test that are no hook lines (checkup reads a whole
-                                         # `python ...` text with the variable in it as one, and wants its -B)
+    problems += ["usage lines lost to 3.13's docstring dedent"] * (usage_lines("a: b.\n\npython -B install.py <repo>   x\n")
+                                                                    != "\nusage: python -B install.py <repo>   x")
+    problems += ["prose read as usage"] * (usage_lines("a: b.\n\n    python x\nthe python way\n") != "\nusage: python x")
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
+    os.environ.update(GIT_DIR="x/.git", GIT_PREFIX="a/")
+    own_repo()                                          # the repo of a commit under way stays out too, when a hook runs this
+    lent_left = [key for key in LENT if key in os.environ]
     with tempfile.TemporaryDirectory() as tmp:
         OWNER_FILE, repo = Path(tmp) / "home" / "owner.txt", Path(tmp) / "repo"
+        try:
+            merge(repo, deny=["Read(.env)"])
+            problems.append("merge made a repo that was no folder")
+        except SystemExit as stop:
+            if repo.exists() or "usage:" in str(stop):
+                problems.append("merge refused a repo that was no folder and still made it, or printed a usage that is no piece's")
+        repo.mkdir()
         nameless = merge(repo, deny=["Read(.env)"]).get("env")
         name_owner("Ada Lovelace")
         named = merge(repo, deny=["Read(.env)"]).get("env")
@@ -1202,6 +1466,10 @@ def selftest() -> int:
         merge(repo, {"PreToolUse": [old, b]})
         if merge(repo, {"PreToolUse": [new]})["hooks"]["PreToolUse"] != [new, b]:
             problems.append("a hook given new python flags was doubled or moved")
+        warm = {"matcher": "Bash", "hooks": [{"type": "command", "command": WARM_HOOK + new["hooks"][0]["command"]}]}
+        merge(repo, {"PreToolUse": [warm, b]})
+        if merge(repo, {"PreToolUse": [json.loads(json.dumps(new))]})["hooks"]["PreToolUse"] != [warm, b]:
+            problems.append("a hook wired warm (hookd) was doubled, moved or unwired by its plain form")
         check(repo, ["python t.py"], "kit")
         check(repo, ["python t.py", "python u.py"], "kit")
         listed = [line for line in (repo / CHECKS).read_text(encoding="utf-8").splitlines() if line[:1] not in "#"]
@@ -1212,6 +1480,12 @@ def selftest() -> int:
         ignore(repo, ["y/"], "kit")
         if (repo / ".gitignore").read_text(encoding="utf-8").splitlines() != ["x/", "", "# added by kit", "y/"]:
             problems.append("ignore did not append once: " + repr((repo / ".gitignore").read_text()))
+        for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # git cuts only at \n
+            (repo / ".gitignore").write_text(f"/a{cut}b/\n", encoding="utf-8")
+            ignore(repo, ["/a", "y/"], "kit")
+            rows = (repo / ".gitignore").read_text(encoding="utf-8").split("\n")
+            if rows[0] != f"/a{cut}b/" or "/a" not in rows:
+                problems.append(f"an ignore line with {cut!r} was cut, or read as the line /a: " + repr((repo / ".gitignore").read_text()))
         allow_new(repo, [".obsidian/*"])
         allow_new(repo, [".obsidian/*"])
         if (repo / "config/allowed-new.txt").read_text(encoding="utf-8") != ".obsidian/*\n":
@@ -1228,13 +1502,6 @@ def selftest() -> int:
         left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
         if gone != 1 or left != [new, other]:
             problems.append("unhook with a matcher did not remove exactly the group on that matcher, in place")
-        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [], "PostToolUse": [old], "PreToolUse": [other]}}), encoding="utf-8")
-        gone = unhook(repo, "x_y.py")                    # the event it empties goes; an event that was already empty is not its own
-        left = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]
-        if gone != 1 or left != {"Stop": [], "PreToolUse": [other]}:
-            problems.append(f"unhook removed an event it did not empty, or kept the one it did: {sorted(left)}")
-        (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [old, new, other]}}), encoding="utf-8")
-        unhook(repo, "x_y.py", "Bash")
         if unhook(repo, "x_y.py") != 1 or unhook(repo, "z.py") != 1 or json.loads(
                 (repo / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"]:
             problems.append("unhook without a matcher did not remove every group that names the script")
@@ -1254,1170 +1521,133 @@ def selftest() -> int:
         doc, absent = "What it does.\n\n    python install.py <repo>\n    python install.py --selftest\n\nMore.\n", Path(tmp) / "no" / "such"
         if repo_arg([str(repo), "--help"], doc) != repo:
             problems.append("repo_arg did not return a repo that is a folder")
-        for args in ([], ["--help"], ["--selftest", str(repo)], [str(absent)]):
+        if repo_arg([str(repo), "--keep", "Tool"], doc, flags=("--keep",)) != repo:
+            problems.append("repo_arg refused an option the piece has")
+        for args in ([], ["--help"], ["--selftest", str(repo)], [str(absent)], [str(repo), "--keep", "--help"]):
             try:
-                repo_arg(args, doc)
+                repo_arg(args, doc, flags=("--keep",))
                 problems.append(f"repo_arg took {args} as a repo")
             except SystemExit as stop:
                 if not str(stop).startswith("REFUSED: ") or "usage: python install.py <repo>\n       python install.py --selftest" not in str(stop):
                     problems.append(f"repo_arg refused {args} without the usage lines: {stop}")
         if absent.parent.exists():
             problems.append("repo_arg made a folder for a path it refused")
-    with tempfile.TemporaryDirectory() as tmp:          # what a clone can carry: links, and settings that do not parse
-        kits = LOADOUT / "kits"
-
-        def world(name: str, *folders: str) -> tuple:
-            repo, out = Path(tmp) / name / "repo", Path(tmp) / name / "out"
-            for folder in (repo, out) + tuple(repo / f for f in folders):
-                folder.mkdir(parents=True)
-            (out / "victim").write_text("precious", encoding="utf-8")
-            return repo, out
-
-        def said(act) -> str:
-            try:
-                act()
-            except SystemExit as stop:
-                return str(stop)
-            return ""
-
-        def untouched(out: Path) -> bool:
-            return sorted(p.name for p in out.rglob("*")) == ["victim"] and (out / "victim").read_text(encoding="utf-8") == "precious"
-        try:
-            os.symlink("nowhere", Path(tmp) / "probe")
-            links = True
-        except OSError:                                # an account that may not make links (Windows without the right)
-            links = False
-        if links:
-            repo, out = world("file", ".claude/hooks")
-            for name in ("hooks/hookkit.py", "hooks/hookkit.py.tmp", "settings.json.tmp"):
-                os.symlink(out / "victim", repo / ".claude" / name)
-            os.symlink(out / "victim", repo / ".mcp.json.tmp")
-            copy = place(kits, repo, "hookkit.py")
-            merge(repo, deny=["Read(.env)"])
-            mcp_server(repo, "s", {"command": "x"})
-            if not untouched(out) or copy.is_symlink() or copy.read_bytes() != (kits / "hookkit.py").read_bytes() \
-                    or (repo / ".claude/settings.json").is_symlink() or "Read(.env)" not in (repo / ".claude/settings.json").read_text(encoding="utf-8"):
-                problems.append("a link at a file's name, or at its temporary name, was written through and not replaced")
-            for link in (".gitignore", "config/checks.txt", ".claude/settings.json"):
-                repo, out = world("at " + link.replace("/", " "), "config", ".claude")
-                (out / "victim").write_text("{}", encoding="utf-8")
-                os.symlink(out / "victim", repo / link)
-                heard = said({".gitignore": lambda: ignore(repo, ["x"]), "config/checks.txt": lambda: append_lines(repo / link, ["x"]),
-                              ".claude/settings.json": lambda: merge(repo, deny=["Read(.env)"])}[link])
-                if not heard.startswith("REFUSED") or (out / "victim").read_text(encoding="utf-8") != "{}" or not (repo / link).is_symlink():
-                    problems.append(f"a link at {link} was read or written through: {heard!r}")
-            for link, inner in ((".claude", ()), (".claude/hooks", (".claude",))):
-                for act in ("place", "merge", "kit"):
-                    repo, out = world(f"{act} {link.replace('/', ' ')}", *inner)
-                    os.symlink(out, repo / link, target_is_directory=True)
-                    heard = said({"place": lambda: place(kits, repo, "hookkit.py"), "merge": lambda: merge(repo, deny=["Read(.env)"]),
-                                  "kit": lambda: kit(kits, repo, "hookkit.py", {"Stop": ""})}[act])
-                    if not untouched(out) or not (heard.startswith("REFUSED") or (act, link) == ("merge", ".claude/hooks")):
-                        problems.append(f"{act} followed the link at {link} out of the repo: {heard!r}")
-        repo, out = world("plain")                     # no .claude yet; a stale temporary file from a run that died
-        (repo / ".gitignore.tmp").write_text("stale", encoding="utf-8")
-        swap_in(repo / ".gitignore", "a\n")
-        copy, added, again = place(kits, repo, "hookkit.py"), ignore(repo, ["b", "a"]), ignore(repo, ["b"])
-        if copy.read_bytes() != (kits / "hookkit.py").read_bytes() or (added, again) != (["b"], []) \
-                or (repo / ".gitignore").read_text(encoding="utf-8").split() != ["a", "b"] or (repo / ".gitignore.tmp").exists():
-            problems.append(f"a first copy into a repo with no .claude, or an append, went wrong: added {added}, then {again}")
-        lacks, nowhere = said(lambda: place(kits, repo, "no_such_file.py")), said(lambda: place(kits, Path(tmp) / "no" / "repo", "hookkit.py"))
-        if "lacks no_such_file.py" not in lacks or "is not a folder" not in nowhere or (Path(tmp) / "no").exists():
-            problems.append(f"place did not say what was missing, or made a mistyped repo: {lacks!r}, {nowhere!r}")
-        if links:
-            os.symlink(Path(tmp) / "gone", repo / ".mcp.json.tmp")         # a link that points nowhere, at the temporary name
-            mcp_server(repo, "s", {"command": "x"})
-            if (Path(tmp) / "gone").exists() or (repo / ".mcp.json.tmp").is_symlink() or "mcpServers" not in (repo / ".mcp.json").read_text(encoding="utf-8"):
-                problems.append("a link to nowhere at the temporary name was written through, or stopped the write")
-        for text in ("{bad", "[1]", '"text"'):
-            repo, out = world("damaged " + text[:2].strip('"{['), ".claude")
-            (repo / ".claude/settings.json").write_text(text, encoding="utf-8")
-            for act in (lambda: kit(kits, repo, "hookkit.py", {"Stop": ""}), lambda: place(kits, repo, "hookkit.py"),
-                        lambda: merge(repo, deny=["Read(.env)"])):
-                heard = said(act)
-                left = sorted(str(p.relative_to(repo).as_posix()) for p in repo.rglob("*") if p.is_file())
-                if not heard.startswith("REFUSED") or left != [".claude/settings.json"] \
-                        or (repo / ".claude/settings.json").read_text(encoding="utf-8") != text:
-                    problems.append(f"settings holding {text!r} were not refused before the first write: {heard!r}, files {left}")
-        # settings that parse and are no settings: each part of a full file is put in every wrong shape in turn, and
-        # each act must either do its work or refuse with nothing written. Never a traceback, never half an install.
-        full = {"model": "opus", "env": {"X": "1"}, "enabledPlugins": {"p@m": True}, "permissions": {"allow": ["Bash(ls)"], "deny": ["Read(.env)"], "ask": []},
-                "hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "python -B x.py", "timeout": 5}]}],
-                          "SessionStart": [{"hooks": [{"type": "command", "command": 'python -B "/old/tool.py" --start "$CLAUDE_PROJECT_DIR"'}]}]}}
-
-        def paths(value, at=()):
-            yield at
-            for key, inner in (value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()):
-                yield from paths(inner, at + (key,))
-
-        def swapped(value, at, new):
-            if not at:
-                return new
-            copy = dict(value) if isinstance(value, dict) else list(value)
-            copy[at[0]] = swapped(value[at[0]], at[1:], new)
-            return copy
-        deep = []
-        for _ in range(MAX_DEPTH):                     # a list nested MAX_DEPTH levels: one level more than is taken as a value
-            deep = [deep]
-        acts = {"kit": lambda r: kit(kits, r, "hookkit.py", {"Stop": ""}), "merge": lambda r: merge(r, {"Stop": [{"hooks": [{"type": "command", "command": "python -B x.py"}]}]}, deny=["Read(.env)"], ask=["Bash(git push*)"]),
-                "limits": limits, "plugins": lambda r: plugins(r, {"q@m": True}), "env": lambda r: env(r, {"Y": "2"}),
-                "start_hook": lambda r: start_hook(r, r / "tool.py"), "unhook": lambda r: unhook(r, "x.py")}
-        tried = refusals = 0
-        for at in list(paths(full))[1:]:
-            for wrong in (5, "x", [], {}, None, [5], [[]], {"a": 5}, True, deep):
-                text = json.dumps(swapped(full, at, wrong))
-                for label, act in acts.items():
-                    repo, out = world(f"shape {tried}", ".claude")
-                    (repo / ".claude/settings.json").write_text(text, encoding="utf-8")
-                    tried += 1
-                    try:
-                        act(repo)
-                        continue
-                    except SystemExit as stop:
-                        heard = str(stop)
-                    except Exception as error:         # noqa: BLE001 - any traceback at all is the fault this looks for
-                        heard = f"{type(error).__name__}: {error}"
-                    refusals += 1
-                    left = sorted(str(p.relative_to(repo).as_posix()) for p in repo.rglob("*") if p.is_file())
-                    if not heard.startswith("REFUSED") or left != [".claude/settings.json"] or (repo / ".claude/settings.json").read_text(encoding="utf-8") != text:
-                        problems.append(f"{label} on settings with {'.'.join(map(str, at))} = {str(wrong)[:20]}: {heard[:120]!r}, files {left}")
-        if not 100 < refusals < tried or len(problems) > 12:
-            problems[12:] = [f"wrong shapes: {tried} tried, {refusals} refused"]
-        if deeper(deep[0]) or not deeper(deep) or shape({"model": deep[0][0]}) or not shape({"model": deep[0]}):
-            problems.append(f"the depth limit is not {MAX_DEPTH} levels")
-        lists = lambda count: json.loads("[" * count + "]" * count)      # noqa: E731   the number itself, both sides, written out
-        if deeper(lists(64)) or not deeper(lists(65)) or MAX_DEPTH != 64:                # (round 8: 6400 passed every case above)
-            problems.append("the depth limit is not 64 levels: 64 nested lists are taken and 65 are refused")
-        repo, out = world("depth written out", ".claude")
-        for count, taken in ((63, True), (64, False), (100, False)):      # {"model": <63 lists>} is 64 levels deep with the object itself
-            (repo / ".claude/settings.json").write_text('{"model": ' + "[" * count + "]" * count + "}", encoding="utf-8")
-            heard = said(lambda: merge(repo, deny=["Read(.env)"]))
-            if heard.startswith("REFUSED") == taken:
-                problems.append(f"settings holding {count} nested lists: {heard[:60]!r}, wanted {'a merge' if taken else 'REFUSED'}")
-        repo, out = world("deep", ".claude")
-        for name in (".claude/settings.json", ".mcp.json"):
-            (repo / name).write_text("[" * 100_000, encoding="utf-8")
-        heard = [said(lambda: kit(kits, repo, "hookkit.py", {"Stop": ""})), said(lambda: mcp_server(repo, "s", {"command": "x"}))]
-        (repo / ".mcp.json").write_text('{"mcpServers": []}', encoding="utf-8")
-        heard.append(said(lambda: mcp_server(repo, "s", {"command": "x"})))
-        if not all(h.startswith("REFUSED") for h in heard) or (repo / ".claude/hooks").exists() or (repo / ".mcp.json").read_text(encoding="utf-8") != '{"mcpServers": []}':
-            problems.append(f"settings or .mcp.json nested 100,000 deep, or mcpServers as a list, were not refused whole: {[h[:60] for h in heard]}")
-        count = [0]
-
-        def fresh() -> Path:
-            count[0] += 1
-            return world(f"kind {count[0]}")[0]
-        found = wrong_kinds(lambda r: (ready(r, ".claude/hooks/hookkit.py", lines=(".gitignore",)), mcp_sound(r), kit(kits, r, "hookkit.py", {"Stop": ""}),
-                                       ignore(r, ["x"]), mcp_server(r, "s", {"command": "x"})), fresh)
-        problems += [f"the kit installer, a wrong kind of thing where it writes: {line}" for line in found[:6]]
-
-        def careless(r: Path) -> None:                 # an installer that copies first and asks afterwards: the sweep must name it
-            (r / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
-            if not (r / ".claude" / "hooks" / "first.py").exists():        # (writing to a pipe would wait for a reader for ever)
-                (r / ".claude" / "hooks" / "first.py").write_text("x", encoding="utf-8")
-            merge(r, deny=["Read(.env)"])
-        found = wrong_kinds(careless, fresh)
-        if not any("settings.json" in line and "had already written" in line for line in found):
-            problems.append(f"wrong_kinds did not name an installer that writes before it asks: {found[:3]}")
-        # round 7: what the harness itself must catch. An installer that writes where things lie, asks nothing and reads
-        # text as text is named for each kind; without these cases the kinds could be dropped from the harness unseen.
-        def sloppy(r: Path) -> None:
-            (r / "sub").mkdir(exist_ok=True)                               # a file there: a traceback; a link: written outside
-            made = os.open(r / "sub" / "x.txt", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NONBLOCK", 0), 0o666)
-            os.write(made, b"x")                                          # (never a plain open: a pipe there would wait for ever)
-            os.close(made)
-            os.replace(r / "sub" / "x.txt", r / "sub" / "y.txt")
-            beside = os.open(r / "sub" / "y.txt.tmp", os.O_WRONLY | os.O_CREAT | getattr(os, "O_NONBLOCK", 0), 0o666)   # a temporary name
-            os.write(beside, b"y")                                        # opened as it lies: a link there is written through
-            os.close(beside)
-            os.replace(r / "sub" / "y.txt.tmp", r / "sub" / "y.txt")
-            had = os.open(r / ".gitignore", os.O_RDONLY | os.O_CREAT | getattr(os, "O_NONBLOCK", 0), 0o666)
-            try:
-                os.read(had, 4096).decode("utf-8")                         # bytes that are no text: a traceback
-            finally:
-                os.close(had)
-            out_ = os.open(r / ".gitignore", os.O_WRONLY | os.O_APPEND | getattr(os, "O_NONBLOCK", 0))    # a pipe: no reader, OSError
-            try:
-                os.write(out_, b"x\n")                                     # a link or a second name: written outside
-            finally:
-                os.close(out_)
-        found = wrong_kinds(sloppy, fresh)
-        wanted = [("a folder", ".gitignore", ""), ("bytes that are no text", ".gitignore", "UnicodeDecodeError"), ("a file", "sub", "")]
-        wanted += [("a second name", ".gitignore", "OUTSIDE")] if hasattr(os, "link") else []
-        wanted += [(kind, name, "OUTSIDE") for kind, name in (("a link", ".gitignore"), ("a link to nowhere", ".gitignore"), ("a link to a folder", "sub"))] if links else []
-        wanted += [("a pipe", ".gitignore", ""), ("a pipe", "sub/y.txt.tmp", "")] if hasattr(os, "mkfifo") else []
-        wanted += [("a folder", "sub/y.txt.tmp", "")] + ([("a second name", "sub/y.txt.tmp", "OUTSIDE")] if hasattr(os, "link") else [])
-        wanted += [("a link", "sub/y.txt.tmp", "OUTSIDE"), ("a link to nowhere", "sub/y.txt.tmp", "OUTSIDE")] if links else []
-        missed = [f"{kind} at {name}" for kind, name, word in wanted if not any(line.startswith(f"{kind} at {name}:") and word in line for line in found)]
-        if missed:
-            problems.append(f"wrong_kinds did not name a sloppy installer for: {missed}; it said {found[:4]}")
-        def untidy(r: Path) -> None:                   # refuses, but only after it made a folder or turned a link elsewhere
-            (r / "made").mkdir(exist_ok=True)
-            if (r / ".gitignore").is_symlink():
-                os.unlink(r / ".gitignore")
-                os.symlink(r / "elsewhere", r / ".gitignore")
-                raise SystemExit("REFUSED: .gitignore is a link")
-            if (r / ".gitignore").is_dir():
-                raise SystemExit("REFUSED: .gitignore is a folder")
-            wrote = os.open(r / ".gitignore", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NONBLOCK", 0), 0o666)   # never waits on a pipe
-            os.write(wrote, b"x\n")
-            os.close(wrote)
-        found = wrong_kinds(untidy, fresh)
-        wanted = [("a folder", ".gitignore", "['made']")] + ([("a link", ".gitignore", "'.gitignore'")] if links else [])
-        missed = [f"{kind} at {name}" for kind, name, word in wanted
-                  if not any(line.startswith(f"{kind} at {name}:") and "had already written" in line and word in line for line in found)]
-        if missed:
-            problems.append(f"wrong_kinds did not see what a refusing installer left behind (an empty folder, a link turned elsewhere): {missed}; it said {found[:4]}")
-        # a half install by the house's own two builders: both ask about every place before the first is written
-        repo, out = world("r7 kit half", ".claude/hooks/hookkit.py")
-        own_piece = Path(tmp) / "r7 a piece"              # a kit whose script is NOT hookkit.py: the script must not be copied
-        own_piece.mkdir()                                 # before the folder where hookkit.py goes is found
-        (own_piece / "h.py").write_text("", encoding="utf-8")
-        heard = said(lambda: kit(own_piece, repo, "h.py", {"Stop": ""}))
-        left = sorted(x.name for x in (repo / ".claude" / "hooks").iterdir())
-        if not heard.startswith("REFUSED") or left != ["hookkit.py"] or (repo / ".claude" / "settings.json").exists():
-            problems.append(f"kit() with a folder where hookkit.py goes: {heard[:70]!r}, and .claude/hooks holds {left}")
-        for wrong in (PROTECTED, CHECKS):
-            repo, out = world(f"r7 check half {wrong}", wrong)
-            heard = said(lambda: check(repo, ["python -B x.py"], by="me"))
-            left = sorted(x.relative_to(repo).as_posix() for x in repo.rglob("*") if x.is_file())
-            if not heard.startswith("REFUSED") or left:
-                problems.append(f"check() with a folder at {wrong}: {heard[:70]!r}, and it had written {left}")
-        repo, out = world("r7 check whole")
-        check(repo, ["python -B x.py"], by="me")
-        rules = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
-        if f"Edit({CHECKS})" not in rules or f"Write({CHECKS})" not in rules or CHECKS not in (repo / PROTECTED).read_text(encoding="utf-8"):
-            problems.append(f"check() did not protect its list from edits: {rules}")
-        repo, out = world("r7 allow half", "config/allowed-new.txt", "docs")
-        (repo / "docs" / "README.md").write_text("# docs\n", encoding="utf-8")
-        heard = said(lambda: allow_new(repo, ["docs/new.md"], by="me"))
-        if not heard.startswith("REFUSED") or (repo / "docs" / "README.md").read_text(encoding="utf-8") != "# docs\n":
-            problems.append(f"allow_new() with a folder where its list goes wrote a README line first: {heard[:70]!r}")
-        repo, out = world("r7 readme twice", "docs")
-        (repo / "docs" / "README.md").write_text("# docs\n", encoding="utf-8")
-        first, held = name_in_readme(repo, "docs/new.md", "me"), (repo / "docs" / "README.md").read_bytes()
-        again = name_in_readme(repo, "docs/new.md", "me")
-        if first is not True or again is not False or (repo / "docs" / "README.md").read_bytes() != held or b"`new.md`" not in held:
-            problems.append(f"a name was not written into its folder's README once: first {first}, again {again}")
-        outside = said(lambda: allow_new(repo, ["../out/x.py"], by="me"))     # a pattern that climbs out: no README outside gets a line
-        (out / "README.md").write_text("precious\n", encoding="utf-8")
-        allow_new(repo, ["../out/y.py"], by="me")
-        if (out / "README.md").read_text(encoding="utf-8") != "precious\n" or outside:
-            problems.append(f"allow_new() with a pattern that climbs out of the repo changed a README outside, or stopped: {outside[:60]!r}")
-        heard = said(lambda: own_file(repo, repo / "docs" / ".." / ".." / "out" / "x.txt"))
-        if not heard.startswith("REFUSED"):
-            problems.append("own_file took a path that climbs out of the repo with `..`")
-        repo, out = world("r7 tmp alone")
-        (repo / "list.txt.tmp").mkdir()
-        if not said(lambda: addable(repo / "list.txt")).startswith("REFUSED"):      # with no repo named, addable asks by itself
-            problems.append("addable, given no repo, took a list whose temporary name is a folder")
-        repo, out = world("r7 settings folder", ".claude/settings.json")
-        heard = said(lambda: sound(repo))
-        if not heard.startswith("REFUSED") or "folder" not in heard:
-            problems.append(f"settings that are a folder were not refused as one: {heard[:70]!r}")
-        repo, out = world("r7 mcp deep")
-        (repo / ".mcp.json").write_text('{"mcpServers": {"s": ' + "[" * (MAX_DEPTH + 2) + "]" * (MAX_DEPTH + 2) + "}}", encoding="utf-8")
-        if not said(lambda: mcp_server(repo, "t", {"command": "x"})).startswith("REFUSED"):
-            problems.append(".mcp.json nested deeper than the limit was taken")
-        repo, out = world("r7 big settings", ".claude")
-        (repo / ".claude" / "settings.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
-        try:
-            small = [bounded(repo / ".claude" / "settings.json", 73), None]      # the file is 73 bytes: read at a bound of 73,
-            bounded(repo / ".claude" / "settings.json", 72)                      # refused at 72
-        except ValueError as error:
-            small[1] = str(error)
-        if len(small[0]) != 73 or not small[1] or "72" not in small[1] or MAX_TEXT != 16 * 1024 * 1024:
-            problems.append(f"the bound on a settings file does not hold at its edge: {len(small[0])} bytes read, then {small[1]!r}")
-        globals()["MAX_TEXT"], kept_bound = 4096, MAX_TEXT      # what an installer writes, its own reader takes: at every size
-        try:                                                    # near the bound, merge refuses (file untouched) or the result reads
-            verdicts = set()
-            for count in range(0, 700, 7):
-                tight = json.dumps({"permissions": {"deny": [f"R({n})" for n in range(count)]}}, separators=(",", ":"))
-                (repo / ".claude" / "settings.json").write_text(tight, encoding="utf-8")
-                heard = said(lambda: kit(kits, repo, "hookkit.py", {"Stop": ""}))      # a hook file is placed, then the settings merged
-                verdicts.add(heard.startswith("REFUSED"))
-                left = sorted(str(p.relative_to(repo).as_posix()) for p in repo.rglob("*") if p.is_file())
-                if heard.startswith("REFUSED") and ((repo / ".claude" / "settings.json").read_text(encoding="utf-8") != tight or left != [".claude/settings.json"]):
-                    problems.append(f"an install refused over a settings file of {count} deny rules changed it, or had already written: {left}")
-                (repo / ".claude" / "hooks" / "hookkit.py").unlink(missing_ok=True)      # each size starts with nothing placed
-                again = said(lambda: sound(repo))            # read back: taken, or refused for the one true reason that it is
-                if not heard.startswith("REFUSED") and (     # full (no room to add), never as a file that "does not parse"
-                        (again.startswith("REFUSED") and "leaves no room to add" not in again) or (repo / ".claude" / "settings.json").stat().st_size > 4096):
-                    problems.append(f"an install wrote a settings file of {count} deny rules that its own reader refuses "
-                                    f"({(repo / '.claude' / 'settings.json').stat().st_size:,} bytes at a bound of 4,096): {again[:90]!r}")
-            if verdicts != {True, False}:
-                problems.append(f"the sizes tried did not cross the bound: refused {sorted(verdicts)}")
-            for text, line_end, want in (("a\nb\n", "\n", 4), ("a\nb\n", "\r\n", 6), ("", "\r\n", 0), ("\u00e9\n", "\r\n", 4), ("ab", "\r\n", 2)):
-                if on_disk(text, line_end) != want:
-                    problems.append(f"on_disk({text!r}, {line_end!r}) is {on_disk(text, line_end)}, not the {want} bytes that are written")
-            probe = repo / ".claude" / "probe.txt"                # and the count is what swap_in really writes, on this system
-            swap_in(probe, "one\ntwo\n\u00e9\n")
-            if probe.stat().st_size != on_disk("one\ntwo\n\u00e9\n"):
-                problems.append(f"swap_in wrote {probe.stat().st_size} bytes where on_disk counts {on_disk('one' + chr(10) + 'two' + chr(10) + chr(233) + chr(10))}")
-            probe.unlink()
-            (repo / ".claude" / "settings.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
-            if not said(lambda: save(repo / ".claude" / "settings.json", {"x": "a" * 5000})).startswith("REFUSED") or \
-                    (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != '{"x": "' + "a" * 64 + '"}':
-                problems.append("save() wrote more than the reader's bound, or changed the file it refused to write")
-            # At a bound of 4,096 the read-time room rule is for files over 32 bytes (MAX_TEXT // 128). This one is 331 bytes
-            # tight (a list 62 deep: 63 levels of 64) and 21,097 written with an indent, over 3,840 (MAX_TEXT - MAX_TEXT // 16):
-            # refused before the hook file is copied, or an install is half done.
-            grown = '{"a":' + "[" * 62 + "0," * 100 + "0" + "]" * 62 + "}"
-            (repo / ".claude" / "settings.json").write_text(grown, encoding="utf-8")
-            (repo / ".claude" / "hooks" / "hookkit.py").unlink(missing_ok=True)
-            heard = said(lambda: kit(kits, repo, "hookkit.py", {"Stop": ""}))
-            left = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
-            if not heard.startswith("REFUSED") or "leaves no room to add" not in heard or left != [".claude/settings.json"] or \
-                    (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != grown:
-                problems.append(f"a tight file that grows past the bound once indented was not refused whole before a write: {heard[:70]!r}, {left}")
-        finally:
-            globals()["MAX_TEXT"] = kept_bound
-        globals()["MAX_TEXT"], kept_bound = 60, MAX_TEXT
-        try:
-            heard = [said(lambda: sound(repo)), said(lambda: merge(repo, deny=["Read(.env)"]))]
-            (repo / ".mcp.json").write_text('{"mcpServers": {"s": {"command": "' + "a" * 64 + '"}}}', encoding="utf-8")
-            heard.append(said(lambda: mcp_server(repo, "t", {"command": "x"})))
-            (repo / ".claude" / "layers").mkdir()
-            (repo / ".claude" / "layers" / "price.json").write_text('{"x": "' + "a" * 64 + '"}', encoding="utf-8")
-            heard.append("REFUSED" if layer(repo, "price") is None else "read")
-        finally:
-            globals()["MAX_TEXT"] = kept_bound
-        if not all(h.startswith("REFUSED") for h in heard) or layer(repo, "price") != {"x": "a" * 64}:
-            problems.append(f"a settings file, .mcp.json or layer file over the bound was read: {[h[:40] for h in heard]}")
-        r9, _ = world("r9 mark", ".claude")
-        (r9 / ".claude" / "settings.json").write_bytes(b'\xef\xbb\xbf{"env":{"A":"1"}}')
-        if sound(r9) != {"env": {"A": "1"}} or env(r9, {"B": "2"}) != {"A": "1", "B": "2"}:
-            problems.append("a settings file saved with a byte order mark was not read")
-        r9, _ = world("r9 mark install", ".claude")
-        (r9 / ".claude" / "settings.json").write_bytes(b'\xef\xbb\xbf{"env":{"A":"1"}}')
-        kit(kits, r9, "hookkit.py", {"Stop": ""})
-        if merge(r9)["env"] != {"A": "1"} or len(sound(r9)["hooks"]["Stop"]) != 1:
-            problems.append("an install over a settings file with a byte order mark lost its env or did not wire the hook")
-        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hookkit.py"'
-        echo = {"type": "command", "command": "echo hi"}
-        for name, mine in (("beside another hook", {"hooks": [{"type": "command", "command": line, "timeout": 7}, echo]}),
-                           ("under an empty matcher", {"matcher": "", "hooks": [{"type": "command", "command": line}]})):
-            r9, _ = world("r9 kept " + name, ".claude")
-            (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [mine]}}), encoding="utf-8")
-            for _ in range(2):
-                kit(kits, r9, "hookkit.py", {"Stop": ""})
-            if sound(r9)["hooks"]["Stop"] != [mine]:
-                problems.append(f"the kit's line {name} was added again, or its group was changed: {sound(r9)['hooks']['Stop']}")
-        r9, _ = world("r9 old spelling", ".claude")
-        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [
-            {"hooks": [{"type": "command", "command": "python -B tools/hookkit.py"}, echo]}]}}), encoding="utf-8")
-        kit(kits, r9, "hookkit.py", {"Stop": ""})
-        if [h["command"] for g in sound(r9)["hooks"]["Stop"] for h in g["hooks"]] != ["python -B tools/hookkit.py", "echo hi", line]:
-            problems.append("an old spelling of the line beside another hook stopped the working line from being added")
-        # ... and an old spelling of the SAME file beside a person's hook is respelled where it stands: the new line was
-        # added beside it and the script ran twice on every event (attack round 12). Its fields and its neighbour stay.
-        r9, _ = world("r9 old spelling of the same file", ".claude")
-        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [
-            {"hooks": [echo, {"type": "command", "command": 'python -B ".claude/hooks/hookkit.py"', "timeout": 7, "async": True}]}]}}), encoding="utf-8")
-        for _ in range(2):
-            kit(kits, r9, "hookkit.py", {"Stop": ""})
-        if sound(r9)["hooks"]["Stop"] != [{"hooks": [echo, {"type": "command", "command": line, "timeout": 7, "async": True}]}]:
-            problems.append(f"an old spelling of the same file beside another hook was not respelled where it stands: {sound(r9)['hooks']['Stop']}")
-        # ... and a line wired under "*" is wired: none, "" and "*" are one matcher (attack round 12: it ran twice on every prompt)
-        r9, _ = world("r9 star matcher", ".claude")
-        star = {"matcher": "*", "hooks": [{"type": "command", "command": line, "timeout": 3}]}
-        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [star]}}), encoding="utf-8")
-        kit(kits, r9, "hookkit.py", {"Stop": ""})
-        if sound(r9)["hooks"]["Stop"] != [star]:
-            problems.append(f"a line wired under the matcher \"*\" was added again, or its group was changed: {sound(r9)['hooks']['Stop']}")
-        if unhook(r9, "hookkit.py", "") != 1 or sound(r9).get("hooks", {}).get("Stop"):
-            problems.append('unhook(..., "") did not take the group wired under "*"')
-        r9, _ = world("r9 other matcher", ".claude")
-        edit = {"matcher": "Edit", "hooks": [{"type": "command", "command": line}]}
-        (r9 / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [edit]}}), encoding="utf-8")
-        kit(kits, r9, "hookkit.py", {"PreToolUse": "Bash"})
-        if [g.get("matcher") for g in sound(r9)["hooks"]["PreToolUse"]] != ["Edit", "Bash"]:
-            problems.append("a kit with matcher Bash was not added beside a group with matcher Edit holding the same script")
-        (repo / ".claude" / "layers" / "deep.json").write_text('{"x": ' + "[" * (MAX_DEPTH + 2) + "]" * (MAX_DEPTH + 2) + "}", encoding="utf-8")
-        if layer(repo, "deep") is not None:
-            problems.append("a layer file nested deeper than the limit was read")
-        if links:                                         # a layer file is read only when it is a file of its own, and never waited for
-            os.symlink(repo / ".claude" / "layers" / "price.json", repo / ".claude" / "layers" / "linked.json")
-            if layer(repo, "linked") is not None:
-                problems.append("a layer file that is a link was read")
-        if hasattr(os, "mkfifo"):
-            os.mkfifo(repo / ".claude" / "layers" / "pipe.json")
-            if layer(repo, "pipe") is not None:
-                problems.append("a pipe at a layer file's name was read")
-        repo, out = world("r7 tuned", ".claude")
-        group = {"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"', "timeout": 200}]}
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [group]}}), encoding="utf-8")
-        merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py"'}]}]})
-        now = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["Stop"]
-        if len(now) != 1 or now[0]["hooks"][0].get("timeout") != 200 or "-S" not in now[0]["hooks"][0]["command"]:
-            problems.append(f"a hook written again lost the time limit someone tuned, or was doubled: {now}")
-        if limit("UserPromptSubmit", {"command": "x"}) != 90 or limit("Stop", {"command": "x"}) != LIMITS.get("Stop", LIMIT):
-            problems.append("the time limit for a prompt hook is not 90 s (three times Claude Code's 30)")
-        for args, cwd_has in (([""], None), (["  "], None), (["-x"], "-x"), (["a" * 5000], None), (["nul\x00"], None)):
-            was = os.getcwd()
-            os.chdir(world(f"r7 arg {len(args[0])} {bool(cwd_has)}")[0])
-            try:
-                if cwd_has:
-                    Path(cwd_has).mkdir()
-                heard = said(lambda: repo_arg(args, None))
-            except Exception as error:                     # noqa: BLE001 - a traceback is the fault looked for
-                heard = f"{type(error).__name__}"
-            finally:
-                os.chdir(was)
-            if not heard.startswith("REFUSED"):
-                problems.append(f"repo_arg({args[0][:12]!r}...) was not refused in one line: {heard[:60]!r}")
-        # attack round 11: a name is looked up as a NAME, never as a pattern: a glob character is no name, whichever it is
-        for name in ("", "/", "..", ".", "\x00", "*", "kits/*", "a b", "+x", "+", "x/+y", "..+x", ".+x", "...+x", "+rtk.base", "..+rtk.base",
-                     "rtk.bas?", "rtk.bas[e]", "rtk.ba*", "?tk.base", "[r]tk.base"):
-            try:
-                find_piece(name)
-                problems.append(f"find_piece({name!r}) found a piece")
-            except LookupError:
-                pass
-            except Exception as error:                     # noqa: BLE001
-                problems.append(f"find_piece({name!r}) raised {type(error).__name__}, not LookupError")
-        if find_piece("kits/shrink/rtk/rtk.base").name != "rtk.base" or find_piece("gate.base\\").name != "gate.base":
-            problems.append("find_piece no longer reads a path by its last part")
-        if find_piece("rtk.base+no-such-option").name != "rtk.base":
-            problems.append("find_piece no longer falls back to the piece without its +option")
-        import time                                      # no pattern here costs more than its input: each one, on 20,000
-        for label, pattern in sorted((k, v) for k, v in globals().items() if isinstance(v, re.Pattern)):     # characters of
-            for piece_ in ("a", "/", "a/", "a.", " ", "\\", '"', '"a/', "python ", " -B", "x.py/", ".", "-", "a/ ", "\n", "'", "' ", "'a/", "\t", '" '):     # one piece repeated
-                began, text = time.process_time(), piece_ * (20_000 // len(piece_))
-                pattern.sub("", text)
-                pattern.fullmatch(text)
-                if time.process_time() - began > 1:
-                    problems.append(f"the pattern {label} took {time.process_time() - began:.1f} s on 20,000 characters of {piece_!r} repeated")
-                    break
-        for one, two in (('python -B x.py --stop', 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --stop'), ("python a\\b\\x.py", "python x.py"),
-                         ("sh -c 'cd /a && python /a/x.py:9'", "sh -c 'cd /a && python x.py:9'"),
-                         ("python /a/x.pyc", "python /a/x.pyc"), ('python "/a/x.py" "/b/y.py"', "python x.py y.py"), ("python ab/x.py.py", "python x.py.py")):
-            if script({"hooks": [{"type": "command", "command": one}]}) != script({"hooks": [{"type": "command", "command": two}]}):
-                problems.append(f"script() no longer reads {one!r} as {two!r}")
-        repo, out = world("r7 lines")                        # a list's lines end at "\n" and nowhere else, as git reads them
-        for held, add, want in ((b"build/\n\x0c", "secret.txt", b"build/\n\x0c\n# added by me\nsecret.txt\n"),
-                                (b"secret.txt\x0cfoo\n", "secret.txt", b"secret.txt\x0cfoo\n\n# added by me\nsecret.txt\n"),
-                                (b"a\xe2\x80\xa8secret.txt\n", "secret.txt", b"a\xe2\x80\xa8secret.txt\n\n# added by me\nsecret.txt\n"),
-                                (b"abc\r\n\r", "x/", b"abc\r\n\r\n# added by me\nx/\n"), (b"secret.txt\r\n", "secret.txt", b"secret.txt\r\n"),
-                                (b"a\n\n", "b", b"a\n\n# added by me\nb\n"), (b"a", "b", b"a\n# added by me\nb\n"), (b"", "b", b"# added by me\nb\n")):
-            (repo / ".gitignore").write_bytes(held)
-            ignore(repo, [add], by="me")
-            if (repo / ".gitignore").read_bytes() != want:
-                problems.append(f"a line added to a list holding {held!r} left {(repo / '.gitignore').read_bytes()!r}, wanted {want!r}")
-        if links:
-            repo, out = world("r7 swap race")                 # the temporary name is made new (O_EXCL): were a link put back at it between
-            os.symlink(out / "victim", repo / "f.txt.tmp")    # the unlink and the open, the write fails; it never goes through
-            kept_unlink = Path.unlink
-            Path.unlink = lambda self, missing_ok=False: None
-            try:
-                swap_in(repo / "f.txt", "new")
-                heard = "written"
-            except OSError as error:
-                heard = type(error).__name__
-            finally:
-                Path.unlink = kept_unlink
-            if heard != "FileExistsError" or (out / "victim").read_text(encoding="utf-8") != "precious":
-                problems.append(f"swap_in wrote through a link at its temporary name when the unlink did nothing: {heard}")
-            repo, out = world("r7 save link")
-            os.symlink(out, repo / ".claude")
-            if not said(lambda: save(repo / ".claude" / "settings.json", {})).startswith("REFUSED") or (out / "settings.json").exists():
-                problems.append("save() wrote settings through a `.claude` that is a link")
-        repo, out = world("r7 start", "tools", ".claude")
-        (repo / "tools" / "doctorGHM.py").write_text("", encoding="utf-8")
-        older = 'python -B "C:/elsewhere/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"'
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
-            {"hooks": [{"type": "command", "command": "python -B first.py"}]}, {"hooks": [{"type": "command", "command": older}]}]}}), encoding="utf-8")
-        command = start_hook(repo, repo / "tools" / "doctorGHM.py")
-        now = [h["command"] for g in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"] for h in g["hooks"]]
-        if now != ["python -B first.py", command] or "$CLAUDE_PROJECT_DIR/tools/doctorGHM.py" not in command:
-            problems.append(f"a start hook at another path was not rewritten where it stood: {now}")
-        if links:
-            repo, out = world("mcp link")
-            (out / "victim").write_text("{}", encoding="utf-8")
-            os.symlink(out / "victim", repo / ".mcp.json")
-            heard = said(lambda: mcp_server(repo, "s", {"command": "x"}))
-            if not heard.startswith("REFUSED") or (out / "victim").read_text(encoding="utf-8") != "{}" or not (repo / ".mcp.json").is_symlink():
-                problems.append(f"a link at .mcp.json was read or written through: {heard!r}")
-        # A file lines are added to (attack round 6): its bytes are kept whatever they are, it is never appended to
-        # where it lies, a link among the folders on the way is refused before the first write, a README that is
-        # not the repo's own stops nothing, and the owner's file may hold anything.
-        repo, out = world("lines")
-        (repo / ".gitignore").write_bytes(b"\xff\xfe caf\xe9/\r\nx/")
-        added = ignore(repo, ["x/", "y/"], "kit")
-        if added != ["y/"] or (repo / ".gitignore").read_bytes() != b"\xff\xfe caf\xe9/\r\nx/\n# added by kit\ny/\n":
-            problems.append(f"lines were not added to a list that is not UTF-8, byte for byte: {added} {(repo / '.gitignore').read_bytes()!r}")
-        if ignore(repo, ["y/"], "kit") or (repo / ".gitignore.tmp").exists():
-            problems.append("a line already in a list that is not UTF-8 was added again, or the temporary name was left")
-        (out / "theirs").write_bytes(b"a/\n")
-        (repo / "second").unlink(missing_ok=True)
-        try:
-            os.link(out / "theirs", repo / "second")
-            if append_lines(repo / "second", ["b/", "b/", "a/", "b/"]) != ["b/"]:
-                problems.append("a line given twice in one call was added twice")
-            if (out / "theirs").read_bytes() != b"a/\n" or (repo / "second").read_bytes() != b"a/\n\nb/\n":
-                problems.append("a line added to a second name (hard link) of a file outside changed the file outside")
-        except OSError:
-            print("settings_merge: NOT TRIED here: a second name (hard link) of a file outside", file=sys.stderr)
-        with open(repo / "long.txt", "wb") as handle:
-            handle.truncate(MAX_TEXT + 1)
-        heard = said(lambda: append_lines(repo / "long.txt", ["x"]))
-        with open(repo / "long.txt", "wb") as handle:
-            handle.truncate(MAX_TEXT)
-        full = said(lambda: append_lines(repo / "long.txt", ["x"]))      # it would be written longer than it is read back
-        kept = (repo / "long.txt").stat().st_size
-        with open(repo / "long.txt", "wb") as handle:
-            handle.truncate(MAX_TEXT - 3)                # room for a line end, x and a line end: exactly MAX_TEXT afterwards
-        if not heard.startswith("REFUSED") or not full.startswith("REFUSED") or kept != MAX_TEXT or append_lines(repo / "long.txt", ["x"]) != ["x"] \
-                or (repo / "long.txt").stat().st_size != MAX_TEXT or said(lambda: append_lines(repo / "long.txt", ["x"])) != "":
-            problems.append(f"the bound on a list lines are added to is not exactly MAX_TEXT, read and written: {heard[:80]!r} {full[:80]!r}")
-        if links:
-            repo, out = world("lines link")
-            os.symlink(out, repo / "config", target_is_directory=True)
-            heard = [said(lambda: check(repo, ["python t.py"], "kit")), said(lambda: allow_new(repo, ["a/*"], "kit")),
-                     said(lambda: append_lines(repo / "config" / "list.txt", ["x"], repo=repo))]
-            if not all(h.startswith("REFUSED") for h in heard) or not untouched(out) or (repo / ".claude").exists():
-                problems.append(f"a list behind a link (config -> outside) was written, or something was written first: {heard} {sorted(x.name for x in out.iterdir())}")
-            repo, out = world("readme link", "config")
-            (out / "theirs.md").write_text("theirs\n", encoding="utf-8")
-            os.symlink(out / "theirs.md", repo / "config" / "README.md")
-            heard = said(lambda: (check(repo, ["python t.py"], "kit"), allow_new(repo, ["config/new.txt"], "kit")))
-            if heard or (out / "theirs.md").read_text(encoding="utf-8") != "theirs\n" or "python t.py" not in (repo / CHECKS).read_text(encoding="utf-8"):
-                problems.append(f"a README that is a link stopped check() or allow_new(), or was written through: {heard!r}")
-        repo, out = world("readme bytes", "config")
-        (repo / "config" / "README.md").write_bytes(b"# caf\xe9\n")
-        heard = said(lambda: check(repo, ["python t.py"], "kit"))
-        if heard or not (repo / "config" / "README.md").read_bytes().startswith(b"# caf\xe9\n\n- `checks.txt`"):
-            problems.append(f"a README that is not UTF-8 stopped check(), or lost its bytes: {heard!r}")
-        kept, env_name = globals()["OWNER_FILE"], os.environ.pop("GHM_OWNER", None)
-        try:
-            globals()["OWNER_FILE"] = out / "owner.txt"
-            names = []
-            for data in (b"Ada\n", b"\xff\xfe\x80\n", b"Ada" + b" " * 500 + b"\xff"):
-                (out / "owner.txt").write_bytes(data)
-                names.append(owner())
-            if names != ["Ada", NOBODY, "Ada"]:
-                problems.append(f"the owner's file: a name, bytes that are no text, a name with rubbish far behind it gave {names}")
-        except ValueError as error:
-            problems.append(f"the owner's file ended in a traceback: {error}")
-        finally:
-            globals()["OWNER_FILE"] = kept
-            if env_name is not None:
-                os.environ["GHM_OWNER"] = env_name
-    with tempfile.TemporaryDirectory() as tmp:          # attack round 10: a case for each fix, each one fails without its fix
-        root = Path(tmp)
-
-        def make(name: str) -> Path:
-            folder = root / name
-            (folder / ".claude").mkdir(parents=True)
-            return folder
-
-        def hooklist(repo: Path, event: str = "Stop") -> list:
-            return [[h["command"] for h in g["hooks"]] for g in sound(repo).get("hooks", {}).get(event, [])]
-
-        def refusal(act) -> str:
-            try:
-                act()
-            except SystemExit as stop:
-                return str(stop)
-            return ""
-
-        # 19: a group of two where one hook is wired adds only the other; both wired adds nothing; neither wired adds the group
-        repo = make("wired")
-        a, b, c, d = ({"type": "command", "command": f"python -B {name}.py"} for name in "abcd")
-        merge(repo, {"Stop": [{"hooks": [a]}]})
-        merge(repo, {"Stop": [{"hooks": [a, b]}]})
-        if hooklist(repo) != [["python -B a.py"], ["python -B b.py"]]:
-            problems.append(f"a group of two with one hook wired gave that hook a second copy: {hooklist(repo)}")
-        merge(repo, {"Stop": [{"hooks": [a, b]}]})
-        if hooklist(repo) != [["python -B a.py"], ["python -B b.py"]]:
-            problems.append(f"a group whose hooks are all wired added something: {hooklist(repo)}")
-        merge(repo, {"Stop": [{"hooks": [c, d]}]})
-        if hooklist(repo) != [["python -B a.py"], ["python -B b.py"], ["python -B c.py", "python -B d.py"]]:
-            problems.append(f"a group with no hook wired was not added whole: {hooklist(repo)}")
-        merge(repo, {"Stop": [{"matcher": "Bash", "hooks": [a]}]})   # the same command under another matcher is a hook of its own
-        groups = sound(repo)["hooks"]["Stop"]
-        if len(groups) != 4 or groups[3].get("matcher") != "Bash" or groups[3]["hooks"][0]["command"] != "python -B a.py":
-            problems.append(f"the same command under another matcher was not added: {[g.get('matcher') for g in groups]}")
-
-        # 22: the type is part of what makes a hook wired; a missing type is "command"
-        repo = make("kind")
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
-            {"type": "prompt", "command": "python -B k.py"}, {"type": "command", "command": "echo hi"}]}]}}), encoding="utf-8")
-        merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": "python -B k.py"}]}]})
-        if hooklist(repo) != [["python -B k.py", "echo hi"], ["python -B k.py"]]:
-            problems.append(f"a prompt-type hook with the same command hid a command hook: {hooklist(repo)}")
-        repo = make("kind missing")
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
-            {"command": "python -B m.py"}, {"type": "command", "command": "echo hi"}]}]}}), encoding="utf-8")
-        merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": "python -B m.py"}]}]})
-        if hooklist(repo) != [["python -B m.py", "echo hi"]]:
-            problems.append(f"a hook with no type was not taken as a command hook: {hooklist(repo)}")
-
-        # 21 and 31: unhook removes only the hooks that name the needle, and refuses an empty needle before it reads anything
-        repo = make("unhook")
-        mine = {"type": "command", "command": "python -B mine.py needle"}
-        theirs = {"type": "command", "command": "python -B other_person.py"}
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [mine, theirs]}]}}), encoding="utf-8")
-        gone = unhook(repo, "needle")
-        if gone != 1 or hooklist(repo) != [["python -B other_person.py"]]:
-            problems.append(f"unhook removed a hook that does not name its needle, or kept the one that does: {gone}, {hooklist(repo)}")
-        before = (repo / ".claude" / "settings.json").read_bytes()
-        for bad in ("", "   ", "\t"):
-            try:
-                unhook(repo, bad)
-                problems.append(f"unhook took the needle {bad!r}")
-            except ValueError:
-                pass
-        if (repo / ".claude" / "settings.json").read_bytes() != before:
-            problems.append("unhook refused an empty needle but changed the settings anyway")
-        corrupt = make("unhook corrupt")
-        (corrupt / ".claude" / "settings.json").write_text("{bad", encoding="utf-8")
-        try:
-            unhook(corrupt, "")
-            problems.append("unhook took an empty needle on settings that do not parse")
-        except ValueError:
-            pass
-        except SystemExit:
-            problems.append("unhook read the settings before it refused an empty needle")
-
-        # 24: one line is one line: a line break is refused before anything is written, by every function that adds lines
-        repo = make("lines")
-        for bad in (["a\nb"], ["c\r"], ["d\n"], ["caf\udce9.log"], ["ok", "bad \ud800 cmd"]):     # and a line that UTF-8 cannot write: check() had
-            for act in (lambda: ignore(repo, bad), lambda: check(repo, bad, "kit"), lambda: allow_new(repo, bad, "kit"),      # written three files by then (attack round 12)
-                        *([lambda: check(repo, ["ok"], "t\ud800")] if bad == ["d\n"] else [])):
-                try:
-                    act()
-                    problems.append(f"a line with a line break was added: {bad!r}")
-                except ValueError:
-                    pass
-        if [p for p in repo.rglob("*") if p != repo / ".claude"]:
-            problems.append(f"a line with a line break was refused after something was written: {sorted(repo.rglob('*'))}")
-        # ... and allow_new asks before it writes a GOOD pattern's README line: with one good pattern ahead of a bad one the
-        # README had gained a line when the bad one was refused, and no case saw it (attack round 13). A NUL is refused too.
-        repo = make("lines readme")
-        (repo / "config").mkdir()
-        (repo / "config" / "README.md").write_text("# config\n", encoding="utf-8")
-        for bad in (["config/ok.py", "bad\nx.py"], ["config/ok.py", "bad\x00x.py"]):
-            try:
-                allow_new(repo, bad, "me")
-                problems.append(f"allow_new took {bad!r}")
-            except ValueError:
-                pass
-        if (repo / "config" / "README.md").read_text(encoding="utf-8") != "# config\n" or (repo / "config" / "allowed-new.txt").exists():
-            problems.append(f"allow_new wrote before it refused a bad pattern: {(repo / 'config' / 'README.md').read_text(encoding='utf-8')!r}")
-
-        # 24b: room is asked for before the first write, so no list is found full after one (attack round 15: the size
-        # refusal was made at the write, inside append_lines; check() had written two lists and the settings by then, and
-        # a second run stopped at the same place). The three amounts fit inside one another, and the reader's bound is exact.
-        if not (0 < MAX_ADD + 1024 <= ROOM_CALL <= ROOM // 2 and ROOM < MAX_TEXT):
-            problems.append(f"the room amounts do not fit: one call {MAX_ADD}, a function {ROOM_CALL}, an installer {ROOM}")
-
-        def sized(path: Path, size: int) -> Path:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "wb") as handle:
-                handle.truncate(size)
-            return path
-
-        def tree(folder: Path) -> dict:
-            return {str(q.relative_to(folder)): q.stat().st_size for q in sorted(folder.rglob("*")) if q.is_file()}
-        repo = make("room")
-        at = sized(repo / "list.txt", MAX_TEXT)
-        if len(addable(at)) != MAX_TEXT or not refusal(lambda: addable(sized(at, MAX_TEXT + 1))).startswith("REFUSED"):
-            problems.append("addable does not read a list of exactly MAX_TEXT bytes, or reads a longer one cut short")
-        if len(addable(sized(at, MAX_TEXT - ROOM), None, ROOM)) != MAX_TEXT - ROOM \
-                or not refusal(lambda: addable(sized(at, MAX_TEXT - ROOM + 1), None, ROOM)).startswith("REFUSED"):
-            problems.append("addable with room is not exact at MAX_TEXT - room")
-        sized(repo / ".gitignore", MAX_TEXT - ROOM + 1)
-        heard = refusal(lambda: ready(repo, "a.py", lines=(".gitignore",)))
-        sized(repo / ".gitignore", MAX_TEXT - ROOM)
-        if not heard.startswith("REFUSED") or "room" not in heard or refusal(lambda: ready(repo, "a.py", lines=(".gitignore",))):
-            problems.append(f"ready() does not ask every list for an installer's room: {heard[:90]!r}")
-        # the attackers' forms. A README ten bytes under the bound: the line in it is a courtesy, the install is whole.
-        repo = make("room readme")
-        sized(repo / "config" / "README.md", MAX_TEXT - 10)
-        heard = refusal(lambda: check(repo, ["python t.py"], "kit"))
-        if heard or (repo / "config" / "README.md").stat().st_size != MAX_TEXT - 10 or b"python t.py\n" not in (repo / CHECKS).read_bytes() \
-                or CHECKS.encode() not in (repo / PROTECTED).read_bytes() or f"Edit({CHECKS})" not in json.dumps(sound(repo)):
-            problems.append(f"a README with no room for its line stopped check(), or was written: {heard[:90]!r} {tree(repo)}")
-        # A list with no room: refused before the first of the three is written, whichever of the two it is, at the byte.
-        for name, full in ((PROTECTED, MAX_TEXT - 5), (CHECKS, MAX_TEXT - ROOM_CALL + 1), (PROTECTED, MAX_TEXT - ROOM_CALL + 1)):
-            repo = make(f"room {name[-8:]} {full}")
-            sized(repo / name, full)
-            before = tree(repo)
-            heard = refusal(lambda: check(repo, ["python t.py"], "kit"))
-            if not heard.startswith("REFUSED") or tree(repo) != before:
-                problems.append(f"check() with {name} of {full:,} bytes wrote before it refused: {heard[:90]!r} {tree(repo)}")
-            sized(repo / name, MAX_TEXT - ROOM_CALL)            # one byte fewer than refused: taken, and whole
-            if refusal(lambda: check(repo, ["python t.py"], "kit")) or not (repo / CHECKS).read_bytes().endswith(b"# added by kit\npython t.py\n") \
-                    or not (repo / PROTECTED).read_bytes().endswith(CHECKS.encode() + b"\n"):
-                problems.append(f"check() with {name} of exactly the room asked for was not whole: {tree(repo)}")
-        # The greatest call a function takes, onto lists with exactly the room asked for: every write of it fits. One
-        # byte more is refused before anything is written, and the bytes counted are the lines AS WRITTEN (the header
-        # holds eleven bytes more than the name given: asked for with the name alone, the last write was the one refused).
-        by = "k" * 40
-        greatest = "c" * (MAX_ADD - 1 - len("# added by " + by) - 1 - 1)       # the blank line, the header and its line end, the line's own
-        repo = make("room greatest")
-        sized(repo / CHECKS, MAX_TEXT - ROOM_CALL)
-        sized(repo / PROTECTED, MAX_TEXT - ROOM_CALL)
-        if refusal(lambda: check(repo, [greatest], by)) or not (repo / CHECKS).read_bytes().endswith(greatest.encode() + b"\n") \
-                or (repo / CHECKS).stat().st_size > MAX_TEXT:
-            problems.append(f"the greatest call check() takes did not fit the room it asks for: {tree(repo)}")
-        repo = make("room one more")
-        before = tree(repo)
-        try:
-            check(repo, [greatest + "c"], by)
-            problems.append("check() took a call of more than MAX_ADD bytes")
-        except ValueError:
-            pass
-        try:
-            allow_new(repo, ["config/" + greatest[7:] + "c"], by)
-            problems.append("allow_new took a call of more than MAX_ADD bytes")
-        except ValueError:
-            pass
-        if tree(repo) != before:
-            problems.append(f"a call of more than MAX_ADD bytes was refused after something was written: {tree(repo)}")
-        # allow_new: a second README with no room is skipped, the first has its line, the list has both patterns.
-        repo = make("room two readmes")
-        (repo / "a").mkdir()
-        (repo / "a" / "README.md").write_text("# a\n", encoding="utf-8")
-        sized(repo / "b" / "README.md", MAX_TEXT - 10)
-        heard = refusal(lambda: allow_new(repo, ["a/one.py", "b/two.py"], "kit"))
-        if heard or b"`one.py`" not in (repo / "a" / "README.md").read_bytes() or (repo / "b" / "README.md").stat().st_size != MAX_TEXT - 10 \
-                or (repo / "config" / "allowed-new.txt").read_bytes() != b"# added by kit\na/one.py\nb/two.py\n":
-            problems.append(f"allow_new with a second README that has no room: {heard[:90]!r} {tree(repo)}")
-        sized(repo / "config" / "allowed-new.txt", MAX_TEXT - ROOM_CALL + 1)
-        (repo / "a" / "README.md").write_bytes(b"# a\n")           # bytes: written as text, Windows put a carriage return in it and
-                                                                   # the comparison below was wrong there (CI, the second time for this kind)
-        heard = refusal(lambda: allow_new(repo, ["a/three.py"], "kit"))
-        if not heard.startswith("REFUSED") or (repo / "a" / "README.md").read_bytes() != b"# a\n":
-            problems.append(f"allow_new wrote a README line before it found its list without room: {heard[:90]!r}")
-
-        # 24c (attack round 16): the blank line a block is led by is counted, so the sentence above the amounts holds
-        # to the byte: an installer that asked ready() adds two calls of the greatest size to a list that had exactly
-        # the room asked for, and the function that comes after them is not refused. (Two bytes over, it was.)
-        repo = make("room two greatest")
-        sized(repo / CHECKS, MAX_TEXT - ROOM)
-        ready(repo, lines=(CHECKS,))
-        for mark in "de":
-            append_lines(repo / CHECKS, [mark * (MAX_ADD - 2)], repo=repo)
-        heard = refusal(lambda: check(repo, ["python t.py"], "kit"))
-        if (repo / CHECKS).stat().st_size < MAX_TEXT - ROOM_CALL or heard or not (repo / CHECKS).read_bytes().endswith(b"python t.py\n"):
-            problems.append(f"two calls of the greatest size after ready(), then check(): {heard[:90]!r} {tree(repo)}")
-        try:
-            append_lines(repo / "one.txt", ["f" * (MAX_ADD - 1)])
-            problems.append("a call that adds MAX_ADD + 1 bytes with its blank line was taken")
-        except ValueError:
-            pass
-        # 24d (attack round 16): one file written through two names (a repo given once through a link, once by its
-        # real path) is ONE entry of the record, so a refusal names it once.
-        repo = make("room real")
-        try:
-            (root / "room link").symlink_to(repo, target_is_directory=True)
-            forget()
-            ignore(repo, ["a.txt"], "kit")
-            ignore(root / "room link", ["b.txt"], "kit")
-            if len(WRITTEN) != 1 or ends().count(".gitignore") != 1:
-                problems.append(f"one file written through two names is in the record {len(WRITTEN)} times: {ends()[:120]}")
-        except OSError:
-            print("settings_merge: NOT RUN here: a repo given through a link (no links on this system)", file=sys.stderr)
-        forget()
-        # 24e (attack round 16): the README lines of one call cost one read and one write of each README, not one per
-        # name: 4,000 names of one folder took 6.5 s. And the lines are the ones name_in_readme adds one by one.
-        repo = make("room many names")
-        (repo / "config").mkdir()
-        (repo / "config" / "README.md").write_text("# config\n\n- `file000007.py`: mine\n", encoding="utf-8")
-        many = [f"config/file{n:06}.py" for n in range(4_000)] + ["config/file000003.py", "config/sub/", "config/.hidden", "config/*", "config/000001.py"]
-        began = time.process_time()
-        allow_new(repo, many, "kit")
-        took = time.process_time() - began
-        held = (repo / "config" / "README.md").read_text(encoding="utf-8")
-        if took > 2.0 or held.count("added by kit") != 4_000 or "`file000007.py`: added" in held or held.count("`file000003.py`") != 1 \
-                or "- `sub/`: added by kit" not in held or "hidden" in held or "`000001.py`" in held:       # the last name is in a line this call added
-            problems.append(f"allow_new with 4,004 patterns of one folder: {took:.2f} s, {held.count('added by kit')} README lines")
-        one = make("room one name")
-        (one / "config").mkdir()
-        (one / "config" / "README.md").write_text("# config\n", encoding="utf-8")
-        if not name_in_readme(one, "config/x.py", "kit") or name_in_readme(one, "config/x.py", "kit") or name_in_readme(one, "nowhere/x.py", "kit") \
-                or (one / "config" / "README.md").read_text(encoding="utf-8").count("`x.py`") != 1:
-            problems.append("name_in_readme no longer adds one name once, and says whether it did")
-
-        # 44 (attack round 16): ONE hook is one FILE, or one script name in two of the house's own folders. A script of
-        # that name in a folder of a person's own is another hook, alone in its group as much as beside others: it
-        # was rewritten into the kit's line (the person's hook lost), or counted as the kit's hook already wired (the
-        # kit's hook never added, and the install said it was done).
-        kits_line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"'
-        echo44 = {"type": "command", "command": "echo hi"}
-
-        def after(held: list, new: str) -> list:
-            repo = make(f"identity {len(list(root.iterdir()))}")
-            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": held}]}}), encoding="utf-8")
-            for _ in range(2):                           # a second install changes nothing more
-                merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": new}]}]})
-            return [(h["command"], h.get("timeout")) for g in sound(repo)["hooks"]["Stop"] for h in g["hooks"]]
-        for theirs, tail in (("python tools/a.py", ""), ("python scripts/a.py --fast", " --fast"), ('python -B "$CLAUDE_PROJECT_DIR/scripts/a.py"', ""),
-                             ('python "C:/Users/me/tools/a.py"', ""), ("python -B ./a.py", ""), ("python hooks/a.py", ""), ("python .claude/a.py", ""),
-                             ("python my.claude/hooks/a.py", ""), ("python loadouts/a.py", ""), ("python -B loadout/../tools/a.py", ""),
-                             ("python .claude/hooks/../../tools/a.py", "")):
-            for beside in ([], [echo44]):
-                got = after([{"type": "command", "command": theirs, "timeout": 7}, *beside], kits_line + tail)
-                want = [(theirs, 7), *[("echo hi", None)] * len(beside), (kits_line + tail, limit("Stop", {}))]
-                if got != want:
-                    problems.append(f"a person's hook {theirs!r} ({'beside another' if beside else 'alone in its group'}) and the kit's a.py: {got}")
-        in_place = 'python -B "$CLAUDE_PROJECT_DIR/loadout/kits/k/k.base/a.py"'
-        for old44, stays in (("python -B a.py", False), ("python -B .claude/hooks/a.py", False), ('python -B "D:/work/proj/.claude/hooks/a.py"', False),
-                             ('python -B "C:/GithubMaster/loadout/kits/k/k.base/a.py"', False), ("python C:\\GithubMaster\\loadout\\a.py", False), (in_place, True),
-                             # a line a hand has touched: blanks at the ends or doubled, single quotes (attack round 17: each was doubled)
-                             (" python -B .claude/hooks/a.py", False), ("python -B .claude/hooks/a.py ", False), ("python  -B   .claude/hooks/a.py", False),
-                             ("python\t-B .claude/hooks/a.py", False), ("python -B '.claude/hooks/a.py'", False),
-                             ("python -S -B '$CLAUDE_PROJECT_DIR/.claude/hooks/a.py'", False),
-                             # quotes around a PART of the word, a line end or one ; at the end (attack round 18: each was doubled)
-                             ('python -B "$CLAUDE_PROJECT_DIR"/.claude/hooks/a.py', False), ('python -B $CLAUDE_PROJECT_DIR/.claude/hooks/"a.py"', False),
-                             ("python -B '$CLAUDE_PROJECT_DIR'/.claude/hooks/a.py", False), ('python -B "$CLAUDE_PROJECT_DIR"/".claude"/hooks/\'a.py\'', False),
-                             (kits_line + "\n", False), (kits_line + "\r\n", False), ("\n" + kits_line, False), (kits_line + ";", False), (kits_line + " ; ", False),
-                             ('"python" -B .claude/hooks/a.py', False),
-                             # python's flags that take a value (attack round 19: each was doubled)
-                             (f'python -X utf8 -B "{var}/.claude/hooks/a.py"', False), ("python -W ignore -B .claude/hooks/a.py", False),
-                             ("python -Xutf8 -B .claude/hooks/a.py", False), ('python -B "${CLAUDE_PROJECT_DIR}"/.claude/hooks/a.py', False)):
-            for beside in ([], [echo44]):
-                got = after([{"type": "command", "command": old44, "timeout": 7}, *beside], kits_line)
-                want = [(old44 if stays else kits_line, 7), *[("echo hi", None)] * len(beside)]
-                if got != want:
-                    problems.append(f"the house's own hook spelled {old44!r} ({'beside another' if beside else 'alone'}) and an install of a.py: {got}")
-        for old44, tail in (("python -B .claude/hooks/a.py   --hook", " --hook"), ("  python -B  .claude/hooks/a.py --hook  ", " --hook")):
-            got = after([{"type": "command", "command": old44, "timeout": 7}], kits_line + tail)
-            if got != [(kits_line + tail, 7)]:
-                problems.append(f"the house's own hook spelled {old44!r}, blanks before its argument, and an install: {got}")
-        for theirs in (f'python -c "{var}/.claude/hooks/a.py"', "python -m .claude/hooks/a.py", 'python -B .claude/hooks/a.py "a;b"',        # round 19
-                       "python -B .claude/hooks/a.py '$HOME'",
-                       "python3 -B .claude/hooks/a.py", "py -3 .claude/hooks/a.py", "A=1 python -B .claude/hooks/a.py", 'python -B ".claude/hooks/a.py  "',
-                       "python -B .claude/hooks/a.py --hook", kits_line + "\u00a0", kits_line + ";;", kits_line + "; echo done", kits_line + "\necho done",
-                       'python -B ".claude/hooks/a.py" ""x'):
-            got = after([{"type": "command", "command": theirs, "timeout": 7}], kits_line)       # another interpreter, a variable, another
-            if got != [(theirs, 7), (kits_line, limit("Stop", {}))]:                               # argument: a person's change stays
-                problems.append(f"a line a person changed ({theirs!r}) and an install of a.py: {got}")
-        for one, two, want in (("python 'tools/a.py'", 'python "tools/a.py"', True), ("python -B tools/a.py", " python  tools/a.py ", True),
-                               ("python 'tools/a.py'", "python tools/b.py", False), ("python 'a  b.py'", "python 'a b.py'", False),
-                               ('python tools/a.py "a;b"', "python tools/a.py a;b", False), ("python tools/a.py '$HOME'", "python tools/a.py $HOME", False),      # round 19
-                               ('python "${CLAUDE_PROJECT_DIR}/tools/a.py"', "python tools/a.py", True)):
-            if same_file({"command": one}, {"command": two}) is not want:
-                problems.append(f"same_file({one!r}, {two!r}) is not {want}")
-        for line, want in ((" python  -S -B\tx.py  --stop ", "python x.py --stop"), ('python "a  b.py"   c', 'python "a  b.py" c'), ("python   -B", "python -B"),
-                           ("echo  'a   b'  c", "echo 'a   b' c"), ("", ""), ("   ", ""), ('python "never closed   x', 'python "never closed x'),
-                           (f'python "{var}"/h/\'a.py\' "--x"', f"python {var}/h/a.py --x"), ("python a.py\r\n", "python a.py"), ("\n python a.py ; \n", "python a.py"),
-                           # round 19: quotes stay where the shell would read the text otherwise without them
-                           ('python x.py "a;b"', 'python x.py "a;b"'), ('python x.py ">out" "*" "$X" \'$HOME\' "#" "{a,b}"', 'python x.py ">out" "*" "$X" \'$HOME\' "#" "{a,b}"'),
-                           ('python "${CLAUDE_PROJECT_DIR}"/a.py', "python ${CLAUDE_PROJECT_DIR}/a.py"), (f'python "{var}X"/a.py', f'python "{var}X"/a.py'),
-                           ("python -X utf8 -B -W ignore x.py", "python x.py"), ("python -Xutf8 -Wignore x.py", "python x.py"), ("python -m guard", "python -m guard"),
-                           ("python -c x", "python -c x"), ("python -B -c x", "python -c x"), ("python -X -B x.py", "python -X -B x.py"),
-                           ("python a.py;;", "python a.py;;"), ("python a.py \\;", "python a.py \\;"), (";", ""), ("python 'a'\"b\"c", "python abc"),
-                           ("python \"a'b\" 'c\"d'", "python \"a'b\" 'c\"d'"), ("python a.py\u00a0", "python a.py\u00a0"), ("python a\nb", "python a\nb")):
-            if tidy(line) != want:
-                problems.append(f"tidy({line!r}) gave {tidy(line)!r}, wanted {want!r}")
-        for line, name, want in (("python tools/guard.py", "guard.py", False), ("python '.claude/hooks/guard.py'", "guard.py", True), ("python my_guard.py", "guard.py", False), ("python -B guard.py", "guard.py", True),
-                                 ('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py" --stop', "guard.py", True), ("echo guard.py", "guard.py", True),
-                                 ('python -B "$CLAUDE_PROJECT_DIR/loadout/guards/g/guard.py"', "guard.py", True), ("python .claude/hooks/guard.pyc", "guard.py", False),
-                                 ("python a.py guard.py", "guard.py", True), ("python tools/a.py", "a.py", False), ("", "a.py", False),
-                                 ("python .claude/hooks/guard.py;", "guard.py", True), ('python -B "$CLAUDE_PROJECT_DIR"/.claude/hooks/"guard.py"\n', "guard.py", True),
-                                 ("python loadout/../tools/guard.py", "guard.py", False)):
-            if runs({"command": line}, name) != want:
-                problems.append(f"runs({line!r}, {name!r}) is not {want}")
-        repo = make("identity unhook")
-        mine44 = [{"type": "command", "command": c} for c in ("python tools/guard.py", "python my_guard.py", kits_line.replace("a.py", "guard.py"), "python -B guard.py")]
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": mine44[:3]}, {"hooks": mine44[3:]}]}}), encoding="utf-8")
-        if unhook(repo, "guard.py", script=True) != 2 or hooklist(repo) != [["python tools/guard.py", "python my_guard.py"]]:
-            problems.append(f"unhook(script=True) did not remove exactly the hooks that run the house's script: {hooklist(repo)}")
-
-        # 46 (attack round 18): the size a settings file would have written out is counted, never built. written() is
-        # on_disk() of the installer's own text below its bound, and past the bound it stops: no text 30 times the file.
-        for value in ({}, [], {"a": [1, 2, {"b": "x\ny\u00e9", "c": []}], "d": 1.5, "e": None, "f": {}, "g": True}, [[[]]], "s", {"k": [{}] * 50}):
-            for line_end in ("\n", "\r\n"):
-                if written(value, 10 ** 9, line_end) != on_disk(json.dumps(value, indent=2) + "\n", line_end):
-                    problems.append(f"written() of {str(value)[:40]} with a line end of {len(line_end)} is not on_disk() of the text an installer writes")
-        heap: list = [[] for _ in range(100_000)]
-        for _ in range(59):
-            heap = [heap]
-        import tracemalloc
-        tracemalloc.start()
-        counted = written({"x": heap}, 1_000_000)
-        peak = tracemalloc.get_traced_memory()[1]
-        tracemalloc.stop()
-        if not 1_000_000 < counted < 1_001_000 or peak > 2_000_000:       # the text itself would be 12.6 MB
-            problems.append(f"written() past its bound counted {counted:,} bytes and held {peak:,} bytes: it builds what it measures")
-        repo = make("counted not built")                 # and the reader of a settings file asks written(), not the text
-        (repo / ".claude" / "settings.json").write_text(json.dumps({"x": heap}), encoding="utf-8")
-        tracemalloc.start()
-        sound(repo)
-        peak = tracemalloc.get_traced_memory()[1]
-        tracemalloc.stop()
-        if peak > 24_000_000:                            # 17 MB is measured (the parsed lists and the walk for depth); the text built is 32 MB
-            problems.append(f"reading a settings file of 100,000 lists 60 deep held {peak:,} bytes: the text is built to be measured")
-
-        # 28: what json.loads takes and json.dumps cannot write back is refused at read time, before any write, and never written
-        bad_numbers = ['{"x": 1e999}', '{"x": Infinity}', '{"x": -Infinity}', '{"x": ' + "Na" + "N" + '}']
-        for n, text in enumerate(bad_numbers):
-            for label, act in (("merge", lambda r: merge(r, deny=["Read(.env)"])),
-                               ("kit", lambda r: kit(LOADOUT / "kits", r, "hookkit.py", {"Stop": ""})),
-                               ("mcp_server", lambda r: mcp_server(r, "s", {"command": "x"}))):
-                repo = make(f"json {n} {label}")
-                (repo / ".claude" / "settings.json").write_text(text, encoding="utf-8")
-                (repo / ".mcp.json").write_text(text, encoding="utf-8")
-                heard = refusal(lambda: act(repo))
-                left = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file())
-                if not heard.startswith("REFUSED") or left != [".claude/settings.json", ".mcp.json"] \
-                        or (repo / ".claude" / "settings.json").read_text(encoding="utf-8") != text:
-                    problems.append(f"{label} on settings holding {text!r} was not refused before a write: {heard[:70]!r}, files {left}")
-        repo = make("json save")
-        target = repo / ".claude" / "settings.json"
-        for value in ({"x": float("inf")}, {"x": float("-inf")}, {"x": float("Na" + "N")}):
-            heard = refusal(lambda: save(target, value))
-            if not heard.startswith("REFUSED") or target.exists():
-                problems.append(f"save() wrote {value} as text that is no JSON, or did not refuse it: {heard[:70]!r}")
-
-        # 29: a layer read through a folder that is a link to the outside is refused, as settings are
-        if links:
-            outside = root / "outside"
-            outside.mkdir()
-            (outside / "x.json").write_text('{"secret": 1}', encoding="utf-8")
-            repo = make("layer link")
-            os.symlink(outside, repo / ".claude" / "layers", target_is_directory=True)
-            if layer(repo, "x") is not None:
-                problems.append("layer() read a file through a layers folder that is a link to the outside")
-
-        # 30: the --limits entry point refuses a missing or flag-like repo in the usage words, with no traceback
-        import subprocess
-        here = str(Path(__file__).resolve())
-        for args, good in ((["--limits"], False), (["--limits", str(root / "no" / "such")], False), (["--limits", str(make("cli"))], True)):
-            try:
-                done = subprocess.run([sys.executable, "-I", "-B", here, *args], cwd=tmp, capture_output=True,
-                                      encoding="utf-8", errors="replace", timeout=60)
-            except subprocess.TimeoutExpired:
-                problems.append(f"settings_merge.py {args} did not return in 60 s")
-                continue
-            if "Traceback" in done.stderr or (good and (done.returncode != 0 or "time limit given to 0 hooks" not in done.stdout)) \
-                    or (not good and (done.returncode == 0 or "REFUSED" not in done.stderr or "usage: python" not in done.stderr)):
-                problems.append(f"settings_merge.py {args}: exit {done.returncode}, {done.stderr[-120:]!r}, {done.stdout[-60:]!r}")
-
-        # 34 (a): a header the file already holds is not written again
-        held = root / "header.txt"
-        held.write_bytes(b"# added by me\nx\n")
-        if append_lines(held, ["y"], "# added by me") != ["y"] or held.read_bytes() != b"# added by me\nx\n\ny\n":
-            problems.append(f"a header the file already holds was written again: {held.read_bytes()!r}")
-
-        # 34 (b): the settings reader goes through bounded(): a file over the bound is refused by it, and the read is its
-        repo = make("bounded")
-        (repo / ".claude" / "settings.json").write_text('{"x": "' + "a" * 4000 + '"}', encoding="utf-8")
-        reads, real_bounded, kept_max = [], bounded, MAX_TEXT
-
-        def counting(path: Path, most: int | None = None) -> bytes:
-            reads.append(most)
-            return real_bounded(path, most)
-        globals()["bounded"], globals()["MAX_TEXT"] = counting, 60
-        try:
-            heard = refusal(lambda: sound(repo))
-        finally:
-            globals()["bounded"], globals()["MAX_TEXT"] = real_bounded, kept_max
-        if reads != [None] or not heard.startswith("REFUSED") or "60" not in heard:
-            problems.append(f"the settings reader did not read through bounded(): reads {reads}, {heard[:70]!r}")
-
-        # 34 (c): a hook that already carries its own time limit keeps it
-        repo = make("timeout kept")
-        merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": "python -B own.py", "timeout": 42}]}]})
-        if sound(repo)["hooks"]["Stop"][0]["hooks"][0].get("timeout") != 42:
-            problems.append("a hook with its own timeout was given the installer's time limit instead")
-    # attack round 11: a hook already wired is left field for field, a group that runs the same script is respelled where it
-    # stands, a missing matcher is "", a refusal says what it wrote before it, unhook reads "" as no matcher, and the time
-    # respelling takes stays linear. Each case fails with the code that was there before the fix (see the scratch copy).
-    def group_of(command: str, matcher: str | None = None) -> dict:
-        return {**({"matcher": matcher} if matcher is not None else {}), "hooks": [{"type": "command", "command": command}]}
-
-    def settings_at(repo: Path) -> dict:
-        return json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-
-    def write_settings(repo: Path, value) -> None:
-        (repo / ".claude").mkdir(parents=True, exist_ok=True)
-        (repo / ".claude" / "settings.json").write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
-
-    with tempfile.TemporaryDirectory() as tmp11:
-        root11 = Path(tmp11)
-
-        def late_repo(name: str) -> Path:                   # not make(): the folder it builds in is gone by now, and it made that
-            (root11 / name / ".claude").mkdir(parents=True)          # folder anew and left it behind on every run
-            return root11 / name
-        forget()
-        # 37a: the attacker's case: a person adds fields to a wired hook and its group; the same group merged again changes nothing
-        repo = root11 / "wired"
-        merge(repo, {"PreToolUse": [group_of("python -B x.py", "Bash")]})
-        data = settings_at(repo)
-        data["hooks"]["PreToolUse"][0]["description"] = "mine"
-        data["hooks"]["PreToolUse"][0]["hooks"][0].update({"async": True, "statusMessage": "mine", "if": "Bash(git *)"})
-        write_settings(repo, data)
-        merge(repo, {"PreToolUse": [group_of("python -B x.py", "Bash")]})
-        if settings_at(repo)["hooks"]["PreToolUse"] != data["hooks"]["PreToolUse"]:
-            problems.append(f"a wired hook and its group were changed by the same merge again: {settings_at(repo)['hooks']['PreToolUse']}")
-
-        # 37b: a respelling (other python flags) keeps every field a person set on the hook and on its group; only the command changes
-        repo = root11 / "respell"
-        write_settings(repo, {"hooks": {"Stop": [{"description": "mine", "hooks": [
-            {"type": "command", "command": "python -B x.py", "timeout": 42, "async": True, "statusMessage": "mine"}]}]}})
-        merge(repo, {"Stop": [group_of("python -S -B x.py")]})
-        want = [{"description": "mine", "hooks": [{"type": "command", "command": "python -S -B x.py", "timeout": 42, "async": True, "statusMessage": "mine"}]}]
-        if settings_at(repo)["hooks"]["Stop"] != want:
-            problems.append(f"a respelled group lost a field a person set, or did not take the new spelling: {settings_at(repo)['hooks']['Stop']}")
-
-        # 37c: a prompt hook with a command hook's command is a hook of its own: the command hook is added, the prompt hook is not replaced
-        repo = root11 / "kind"
-        write_settings(repo, {"hooks": {"Stop": [{"hooks": [{"type": "prompt", "prompt": "hi", "command": "python -B p.py"}]}]}})
-        merge(repo, {"Stop": [group_of("python -B p.py")]})
-        held = settings_at(repo)["hooks"]["Stop"]
-        if [h.get("type", "command") for g in held for h in g["hooks"]] != ["prompt", "command"] or held[0]["hooks"][0].get("prompt") != "hi":
-            problems.append(f"a prompt hook was replaced by a command hook of the same command: {held}")
-
-        # 37d: a group with no matcher key and one with matcher "" are the same group: the respelling keeps the field it has
-        repo = root11 / "matcher"
-        write_settings(repo, {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python -B m.py", "async": True}]}]}})
-        merge(repo, {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "python -S -B m.py"}]}]})
-        held = settings_at(repo)["hooks"]["Stop"]
-        if len(held) != 1 or "matcher" in held[0] or held[0]["hooks"][0].get("async") is not True \
-                or held[0]["hooks"][0]["command"] != "python -S -B m.py":
-            problems.append(f"no matcher and matcher \"\" were taken as two groups, or a field was lost: {held}")
-
-        # 38a: a first-call refusal says "Nothing was written." exactly, and nothing about a file
-        forget()
-        repo = root11 / "first"
-        write_settings(repo, "{bad")
-        heard = refusal(lambda: merge(repo, deny=["Read(.env)"]))
-        if not heard.endswith("Nothing was written.") or "Already written" in heard:
-            problems.append(f"a refusal on the first call did not end with the sentence: {heard[-70:]!r}")
-
-        # 38b: a refusal after place() copied a file names that file, and does not say "Nothing was written."
-        forget()
-        repo = root11 / "placed"
-        repo.mkdir()
-        place(LOADOUT / "kits", repo, "hookkit.py")
-        write_settings(repo, "{bad")
-        heard = refusal(lambda: merge(repo, deny=["Read(.env)"]))
-        if not heard.startswith("REFUSED") or ".claude/hooks/hookkit.py" not in heard or "Nothing was written." in heard \
-                or "Already written before this refusal:" not in heard:
-            problems.append(f"a refusal after place() did not name the copied file: {heard[-110:]!r}")
-
-        # 38b2: kit() asks for both SOURCES before either copy: a loadout whose kits folder lacks hookkit.py leaves nothing
-        forget()
-        repo, piece, kept_loadout = root11 / "kitted", root11 / "kitpiece", LOADOUT
-        repo.mkdir()
-        piece.mkdir()
-        (piece / "foo.py").write_text("x", encoding="utf-8")
-        (root11 / "bare" / "kits").mkdir(parents=True)
-        globals()["LOADOUT"] = root11 / "bare"
-        try:
-            heard = refusal(lambda: kit(piece, repo, "foo.py", {"UserPromptSubmit": ""}))
-        finally:
-            globals()["LOADOUT"] = kept_loadout
-        if not heard.startswith("REFUSED") or "lacks hookkit.py" not in heard or not heard.endswith("Nothing was written.") or (repo / ".claude" / "hooks" / "foo.py").exists():
-            problems.append(f"kit() copied its script before it knew hookkit.py was there: {heard[-110:]!r}")
-        heard = refusal(lambda: kit(piece, repo, "bar.py", {"UserPromptSubmit": ""}))
-        if not heard.startswith("REFUSED") or "lacks bar.py" not in heard or (repo / ".claude" / "hooks" / "hookkit.py").exists():
-            problems.append(f"kit() did not refuse a script its piece lacks before any copy: {heard[-110:]!r}")
-
-        # 38c: more than four written: the first four are named, then "and N more"
-        forget()
-        repo, piece = root11 / "many", root11 / "piece"
-        repo.mkdir()
-        piece.mkdir()
-        names = [f"f{n}.py" for n in range(5)]
-        for name in names:
-            (piece / name).write_text("x", encoding="utf-8")
-        place(piece, repo, *names)
-        write_settings(repo, "{bad")
-        heard = refusal(lambda: merge(repo, deny=["Read(.env)"]))
-        if "and 3 more" not in heard or ".claude/hooks/f1.py" not in heard or "f4.py" in heard:
-            problems.append(f"five files written before a refusal were not named as four and 'and 3 more': {heard[-150:]!r}")
-
-        # 38d: a folder a refused merge made is written too, and is named (it is left behind as it was before this round)
-        forget()
-        repo = root11 / "made"
-        repo.mkdir()
-        kept_max = MAX_TEXT
-        globals()["MAX_TEXT"] = 60
-        try:
-            heard = refusal(lambda: merge(repo, deny=["Read(.env)"]))
-        finally:
-            globals()["MAX_TEXT"] = kept_max
-        if not heard.startswith("REFUSED") or "Already written before this refusal: .claude." not in heard:
-            problems.append(f"a folder made before a refused save was not named: {heard[-110:]!r}")
-
-        # 38e: the sentence for a list of lines is its own, and says nothing was written only while nothing was
-        forget()
-        repo = root11 / "list"
-        repo.mkdir()
-        (repo / ".gitignore").mkdir()
-        heard = refusal(lambda: addable(repo / ".gitignore"))        # with no repo named: addable's own refusal
-        if not heard.endswith("Nothing was added to it.") or "Nothing was written" in heard:
-            problems.append(f"a refused list said the wrong sentence: {heard[-60:]!r}")
-        forget()
-
-        # 39: unhook with "" takes the groups with no matcher (a missing matcher is "") and not the others
-        repo = root11 / "unhook blank"
-        write_settings(repo, {"hooks": {"PostToolUse": [group_of("python -B x_y.py"), group_of("python -B x_y.py", "Bash")]}})
-        gone = unhook(repo, "x_y.py", "")
-        if gone != 1 or [g.get("matcher") for g in settings_at(repo)["hooks"]["PostToolUse"]] != ["Bash"]:
-            problems.append(f'unhook(..., "") did not remove only the group with no matcher: removed {gone}')
-
-        # 40: the respelling reads each command once: 400,000 characters of each worst shape take under 0.3 s, and not 8 times 100,000's time
-        import time
-        worst = {}
-        for n in (100_000, 400_000):
-            for text in ("a/", "/", "x.py/", '"a '):
-                chunk = (text * (n // len(text) + 1))[:n]
-                old, new = group_of("python -B " + chunk), group_of("python -S -B " + chunk)
-                began = time.process_time()
-                respells(old, new)
-                worst[n] = max(worst.get(n, 0.0), time.process_time() - began)
-        if worst[400_000] > 2 or (worst[400_000] > 0.3 and worst[400_000] > 8 * max(worst[100_000], 0.005)):     # 0.3 s alone failed at 0.301 s beside another job (round 19)
-            problems.append(f"respells took {worst[400_000]:.3f} s on 400,000 characters, {worst[100_000]:.3f} s on 100,000")
-        forget()
-        # 41: the record of what was written is asked at every write, and shown() at every refusal: their cost is in step
-        # with what they hold. Kept as lists, 4,000 writes in 2,000 repos took most of a minute; this selftest, which
-        # makes hundreds of repos, took 79 s where it now takes 5 (and 160 s in a temp folder nine levels deep).
-        began = time.process_time()
-        for n in range(2_000):
-            own_file(root11 / f"r{n}", root11 / f"r{n}" / "x.py")
-        for n in range(4_000):
-            wrote(root11 / f"r{n % 2_000}" / f"f{n}.py")
-        names = [shown(root11 / f"r{n}" / "deep" / "x.py") for n in range(2_000)]
-        took = time.process_time() - began
-        own_file(root11, root11 / "r7" / "x.py")         # a repo that holds another, given later: the one given last names the path
-        if took > 2.0 or len(WRITTEN) != 4_000 or set(names) != {"deep/x.py"} or shown(root11 / "r7" / "deep" / "x.py") != "r7/deep/x.py" \
-                or shown(root11 / "r7") != "r7" or shown(root11) != "." or shown(Path(os.path.abspath(os.sep)) / "elsewhere") != (Path(os.path.abspath(os.sep)) / "elsewhere").as_posix():
-            problems.append(f"the record of what was written: {took:.2f} s for 4,000 writes in 2,000 repos, {len(WRITTEN)} kept, names {sorted(set(names))[:3]}")
-        forget()
-        # round 12. place() takes a file's own name: one with a folder part or a root is refused with nothing written
-        repo = late_repo("apart")
-        (root11 / "abs.py").write_text("x = 1\n", encoding="utf-8")
-        for piece, name in ((LOADOUT / "kits" / "find", "../hookkit.py"), (LOADOUT, "kits/hookkit.py"), (root11, str(root11.resolve() / "abs.py")), (LOADOUT / "kits", "..")):
-            # each name IS a file of the piece (but for ".."), so only this rule refuses it: without it ../hookkit.py lands in .claude/
-            if "own name" not in said(lambda: place(piece, repo, name)) or list(repo.rglob("*")) != [repo / ".claude"]:
-                problems.append(f"place() took the name {name!r}, or wrote before it refused: {sorted(repo.rglob('*'))}")
-        # ... and an installer that stops on an error nobody caught says what it had written (it said nothing of it)
-        import subprocess
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); import settings_merge as m; from pathlib import Path\n"
-                "if sys.argv[3] == 'after': m.place(Path(sys.argv[1]) / 'kits', Path(sys.argv[2]), 'hookkit.py')\n"
-                "raise RuntimeError('the disk is full')\n")
-        for when in ("after", "before"):
-            repo = late_repo("stopped " + when)
-            done = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(LOADOUT), str(repo), when], capture_output=True, text=True, timeout=120)
-            told = "Already written" in done.stderr and "hookkit.py" in done.stderr.split("Already written")[-1]
-            if done.returncode != 1 or "RuntimeError: the disk is full" not in done.stderr or told != (when == "after"):
-                problems.append(f"a stop on an error {when} the first write ended {done.returncode} and said {done.stderr[-200:]!r}")
-        forget()
-    if root.exists() or root11.exists():                 # a selftest leaves nothing: the next run of anything lists what it left
-        problems.append(f"the selftest left a folder behind: {[str(q) for q in (root, root11) if q.exists()]}")
     for line in problems:
         print("  " + line, file=sys.stderr)
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:           # planted: a machine that signs every commit, its signer gone
+        config, repo = Path(tmp) / "gitconfig", Path(tmp) / "repo"
+        config.write_text("[user]\n name = t\n email = t@t\n signingkey = /no/such/key.pub\n[commit]\n gpgsign = true\n"
+                          "[tag]\n gpgsign = true\n[gpg]\n format = ssh\n[gpg \"ssh\"]\n program = /no/such/signer\n", encoding="utf-8")
+        gone = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_COUNT": "1",
+                   "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "false"}
+        repo.mkdir()
+
+        def commit(env: dict) -> int:
+            try:
+                subprocess.run(["git", "init", "-q"], cwd=repo, env=env, capture_output=True)
+                return subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "t"], cwd=repo, env=env,
+                                      capture_output=True).returncode
+            except OSError:
+                return -1
+        if commit(gone) > 0:                              # git older than GIT_CONFIG_GLOBAL signs nothing here: no proof either way
+            calm = unsigned(gone)
+            if commit(calm):
+                problems.append("unsigned(): a commit still failed on a machine whose signer is gone")
+            if calm.get("GIT_CONFIG_COUNT") != "3" or calm.get("GIT_CONFIG_KEY_0") != "core.autocrlf":
+                problems.append(f"unsigned() lost a key already passed in the environment: {calm.get('GIT_CONFIG_COUNT')}")
+            if unsigned(calm) != calm:
+                problems.append("unsigned() twice is not unsigned() once")
+            if "GIT_CONFIG_COUNT" in gone and gone["GIT_CONFIG_COUNT"] != "1":
+                problems.append("unsigned() changed the environment it was given")
+        machine, repo2 = hostile(Path(tmp) / "a#b;c machine"), Path(tmp) / "repo2"   # a name git would cut at # or ; unquoted
+        repo2.mkdir()
+
+        def git(*args: str, env: dict = machine) -> subprocess.CompletedProcess:
+            return subprocess.run(["git", *args], cwd=repo2, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if shutil.which("git"):                              # no git here: nothing to prove, and that is said
+            git("init", "-q")
+            naive = git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "t").returncode
+            planted = (repo2 / ".git" / "hooks" / "pre-commit").is_file()
+            if naive > 0 and not planted:
+                problems.append("hostile(): the machine's template planted no hook in a new repo")
+            if git("config", "--global", "core.hooksPath").stdout.strip() != (Path(tmp).resolve() / "a#b;c machine" / "hooks").as_posix():
+                problems.append("hostile(): a folder named with # or ; was cut in the config")
+            if naive == 0 and git("config", "--global", "commit.gpgsign").stdout.strip() == "true":
+                problems.append("hostile(): a commit that takes the machine's config went through")
+            if naive > 0 and git("commit", "-q", "--allow-empty", "--no-verify", "-m", "t", env=unsigned(
+                    {**machine, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})).returncode:
+                problems.append("hostile(): no commit can be made at all, so every selftest would fail under it")
+        else:
+            print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
+        if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
+            problems.append("hostile() kept a git key the caller's environment passed")
+        if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
+            problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
+        lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})
+        if set(lent) & set(LENT) or lent.get("PATH") != "p":
+            problems.append("unsigned() passed on the repo git lends a hook, or dropped something else")
+        if lent_left:
+            problems.append(f"own_repo() left {lent_left} in the environment")
+        for junk in ("junk", "-3"):
+            kept = unsigned({"GIT_CONFIG_COUNT": junk, "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"})
+            if (kept.get("GIT_CONFIG_KEY_0"), kept.get("GIT_CONFIG_VALUE_0"), kept.get("GIT_CONFIG_COUNT")) != ("user.name", "x", "3"):
+                problems.append(f"unsigned() wrote over a key passed beside a count of {junk}")
+    with tempfile.TemporaryDirectory() as tmp:            # a widened matcher replaces the old group, never doubles it
+        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/w.py"'
+        other = {"matcher": "Write", "hooks": [{"type": "command", "command": "python -B other.py"}]}
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Write|Edit", "hooks": [{"type": "command", "command": line}]}, other]}}), encoding="utf-8")
+        taken = rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"})
+        merge(Path(tmp), {"PreToolUse": [{"matcher": "Write|Edit|Bash", "hooks": [{"type": "command", "command": line}]}]})
+        left = json.loads((Path(tmp) / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        if taken != 1 or [g.get("matcher") for g in left] != ["Write", "Write|Edit|Bash"]:
+            problems.append(f"rewire left a widened hook twice, or took another hook out: {[g.get('matcher') for g in left]}")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out the group on the very matcher it wires")
+        here = {"matcher": "Write", "hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/w.py"'}]}
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [here]}}), encoding="utf-8")
+        if rewire(Path(tmp), line, {"PreToolUse": "Write|Edit|Bash"}) != 0:
+            problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
+    with tempfile.TemporaryDirectory() as tmp:
+        out, repo = Path(tmp) / "out", Path(tmp) / "repo"
+        out.mkdir(), repo.mkdir(), (repo / ".claude").symlink_to(out)
+        for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
+            try:
+                write()
+                problems.append("a .claude link out of the repo was written through")
+            except SystemExit:
+                pass
+        (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
+        merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
+        quote = os.name != "nt"                          # Windows forbids " in a file name; $ and backticks stay
+        odd = Path(tmp) / ('a$(x)`y`"z' if quote else "a$(x)`y`z") / "tool.py"
+        odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
+        command = start_hook(repo, odd)
+        if '\\$(x)' not in command or '\\`y\\`' not in command or (quote and '\\"z' not in command):
+            problems.append(f"a $ , backtick or quote in a tool's path is not escaped in its hook: {command}")
+        own = repo / "loadout" / "toolGHM.py"
+        own.parent.mkdir(), own.write_text("", encoding="utf-8")
+        command = start_hook(repo, own)
+        if not command.startswith('python -B "$CLAUDE_PROJECT_DIR/loadout/toolGHM.py"'):
+            problems.append(f"a tool inside the repo is not named under a live $CLAUDE_PROJECT_DIR (escaped, it never runs): {command}")
+    with tempfile.TemporaryDirectory() as tmp:            # Windows, planted: PATH names the WSL launcher first
+        git_exe, bash_exe = Path(tmp) / "Git" / "cmd" / "git.exe", Path(tmp) / "Git" / "bin" / "bash.exe"
+        wsl = {"bash": r"C:\Windows\System32\bash.exe", "git": str(git_exe)}
+        bash_exe.parent.mkdir(parents=True)
+        bash_exe.write_text("", encoding="utf-8")
+        if git_bash("win32", wsl.get) != str(bash_exe.resolve()):
+            problems.append(f"git_bash on Windows did not pick Git's bash over the WSL one: {git_bash('win32', wsl.get)}")
+        if git_bash("win32", {"bash": wsl["bash"]}.get) is not None:
+            problems.append("git_bash on Windows with no git fell back to the WSL bash")
+        if git_bash("linux", {"bash": "/bin/bash"}.get) != "/bin/bash":
+            problems.append("git_bash off Windows did not take the bash PATH names")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 
 
 if __name__ == "__main__":
-    if "--limits" in sys.argv:                           # the repo is the argument after it, checked as every entry point checks (attack round 10)
-        print(f"time limit given to {limits(repo_arg(sys.argv[sys.argv.index('--limits') + 1:], __doc__))} hooks")
+    if "--limits" in sys.argv:
+        print(f"time limit given to {limits(Path(sys.argv[sys.argv.index('--limits') + 1]))} hooks")
     sys.exit(selftest() if "--selftest" in sys.argv else 0)

@@ -1,0 +1,10 @@
+# command: ghm uninstall {ws}
+{ws}:
+  delete  .claude/hooks/hookkit.py
+  delete  .claude/hooks/idle_handoff.py
+  delete  .claude/hooks/save_ladder.py
+  delete  .claude/hooks/state_packet.py
+  delete  config/stack.txt
+  edit    8 hook groups, rules and settings GithubMaster wrote taken out of .claude/settings.json
+WOULD DO the above. Nothing was changed: add --yes to do it.
+[exit 0]

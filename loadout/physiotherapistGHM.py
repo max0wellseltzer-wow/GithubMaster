@@ -6,6 +6,12 @@ stiff joint. On demand only: there is no start mode and nothing to install.
                                                                           exit 1 if any
     python <GithubMaster>/loadout/physiotherapistGHM.py --all <repo>          also probe SessionStart, Stop,
                                                                           SessionEnd, PreCompact and async hooks
+    python <GithubMaster>/loadout/physiotherapistGHM.py --show <Event> <repo>   run each hook of one event once, as
+                                                                          Claude Code would, and print what it says
+    python <GithubMaster>/loadout/physiotherapistGHM.py --prefix <repo> [--rounds N]   SessionStart run as N session
+                                                                          starts (default 3): which hooks inject
+                                                                          different bytes each start; exit 1 if any
+    python <GithubMaster>/loadout/physiotherapistGHM.py --prefix --preset NAME   the same on a fresh repo with a preset
     python <GithubMaster>/loadout/physiotherapistGHM.py --selftest
 
 The acupuncturist asks whether work and usage can flow; the physiotherapist asks how fast the workspace moves. It
@@ -29,6 +35,20 @@ Findings (each line reads `<point>  <what is wrong>  needle: <the smallest fix>`
           by hand with the shown event
   heavy   the PreToolUse+PostToolUse hooks that match "Bash" together carry over HEAVY_MS (what one shell call
           pays): needle names the 2 largest contributors
+
+--show is how to run a hook by hand. Every hook command names $CLAUDE_PROJECT_DIR, which Claude Code sets for each
+hook it runs; a shell without it makes the path /loadout/..., python finds no file, and the hook prints nothing (an
+audit on 2026-12-13 took all 13 start hooks for silent this way). --show sets it, runs in <repo> with a synthetic
+event (SessionStart: source startup), and prints each hook's bytes, exit and output, then the total: what that
+event puts in front of a session.
+
+--prefix asks whether that front is the same each start. Claude Code's prompt cache reuses a prefix only while it is
+byte for byte the same, so a SessionStart hook that prints a time, a counter, a session id or a set in hash order
+makes every token after it a cache miss, every session (Manus, "Context Engineering for AI Agents", 2025: keep the
+prompt prefix stable, no timestamps, deterministic order). Each start gets a new session id and starts 1.1 s after
+the last, as real ones do. Per hook: `same`, SETTLES (only the first start differs: a first build), or VARIES with
+the first line that differs, old -> new. Nothing is masked: a time is the finding here, unlike twice.diff, which
+masks times to find real nondeterminism in tests.
 
 Every threshold below is the owner's to change: none is measured, each is a round number.
 Cost to a session: 0 bytes. It is run by hand, and a probe takes at most RUNS * PROBE_TIMEOUT seconds per hook.
@@ -143,6 +163,113 @@ def probe(hook: dict, tool: str, repo: Path) -> dict:
     return {"ms": statistics.median(times) if times else 0.0, "cramp": cramp, "stdin": stdin}
 
 
+def show(repo: Path, event: str) -> tuple[str, int]:
+    """Each hook of `event` run once as Claude Code runs it: (what to print, bytes all of them wrote to stdout)."""
+    out, total = [], 0
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+    mine = [h for h in hooks_of(repo) if h["event"] == event and (event != "SessionStart" or matches(h["matcher"], "startup"))]
+    for hook in mine:
+        command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+        try:
+            run = subprocess.run(command, shell=True, cwd=repo, env=env, input=event_json(event, "Bash", repo),
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT * 4)
+            said, code = run.stdout, str(run.returncode)
+            said += "".join(f"    stderr: {line}\n" for line in run.stderr.strip().splitlines()[:3] if run.returncode)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            said, code = "", type(error).__name__
+        size = len(run.stdout.encode("utf-8")) if code.isdigit() else 0
+        total += size
+        out.append(f"== {short(hook['command'])}  ({size} B, exit {code}, {hook['source']})")
+        out += [said.rstrip("\n")] if said.strip() else []
+    return "\n".join(out + [f"{event}: {total} B from {len(mine)} hooks"]), total
+
+
+PREFIX_CLOCK = re.compile(r"\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d)?|\b\d\d:\d\d(?::\d\d)?\b")   # a date, a date-time, a clock
+
+
+def prefix_change(old: str, new: str, width: int = 60) -> str:
+    """Where two outputs of one hook part: `line N: <old>  ->  <new>`, each cut to `width` around the first changed
+    character, or `added/removed lines` when one only runs longer."""
+    a, b = old.splitlines(), new.splitlines()
+    n = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
+    if n is None:
+        extra = (b if len(b) > len(a) else a)[min(len(a), len(b))]
+        return (f"line {min(len(a), len(b)) + 1}: {abs(len(a) - len(b))} lines {'added' if len(b) > len(a) else 'removed'}, "
+                f"the first {extra[:width]!r}")
+    x, y = a[n], b[n]
+    at = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), min(len(x), len(y)))
+    cut = lambda s: ("..." if at > width // 3 else "") + s[max(0, at - width // 3):max(0, at - width // 3) + width]
+    return f"line {n + 1}: {cut(x)!r}  ->  {cut(y)!r}"
+
+
+def prefix_twice(repo: Path, event: str = "SessionStart", rounds: int = 3, pause: float = 1.1) -> tuple[list[str], int]:
+    """Each hook of `event` run `rounds` times as `rounds` session starts (a new session id each, `pause` seconds apart,
+    every hook once a start, in order), its stdout kept byte for byte. A hook whose last two outputs differ VARIES:
+    what it injects is not the same two starts running, so the prompt prefix after it misses the cache every session.
+    One that differs only between the first start and the second SETTLES (a first build, an index made once).
+    Returns (lines, how many vary)."""
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+    mine = [h for h in hooks_of(repo) if h["event"] == event and (event != "SessionStart" or matches(h["matcher"], "startup"))]
+    said = [[] for _ in mine]
+    for r in range(rounds):
+        if r:
+            time.sleep(pause)
+        stdin = event_json(event, "Bash", repo).replace('"physio-probe"', f'"physio-start-{r + 1}"')
+        for i, hook in enumerate(mine):
+            command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+            try:
+                run = subprocess.run(command, shell=True, cwd=repo, env=env, input=stdin, capture_output=True, text=True,
+                                     encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT * 4)
+                said[i].append(run.stdout)
+            except (subprocess.TimeoutExpired, OSError) as error:
+                said[i].append(f"<{type(error).__name__}>")
+    lines, varies, clocks = [], 0, 0
+    name = lambda command: " ".join(re.findall(r"[\w.+-]+\.(?:py|sh|js|ps1)\b", command)[-1:]) or short(command)
+    for hook, outs in zip(mine, said):
+        size = len(outs[-1].encode("utf-8"))
+        if outs[-1] != outs[-2]:
+            varies += 1
+            lines.append(f"VARIES   {name(hook['command'])}  ({size} B)\n    {prefix_change(outs[-2], outs[-1])}")
+        elif len(set(outs)) > 1:
+            first = next(i for i in range(1, len(outs)) if outs[i] != outs[0])
+            lines.append(f"SETTLES  {name(hook['command'])}  ({size} B; start 1 differs from start {first + 1})\n"
+                         f"    {prefix_change(outs[0], outs[first])}")
+        else:
+            lines.append(f"same     {name(hook['command'])}  ({size} B)")
+        clock = PREFIX_CLOCK.search(outs[-1])
+        if clock and outs[-1] == outs[-2]:      # the same twice a second apart, but a time in it moves when the clock does
+            at = clock.start()
+            lines.append(f"    holds a time, so it changes when the clock does: {outs[-1][max(0, at - 30):at + 30]!r}")
+            clocks += 1
+    lines.append(f"{event}: {len(mine)} hooks run {rounds} times; {varies} vary between starts (each one a prompt-cache "
+                 f"miss for every token after it); {clocks} more hold a time" if mine else f"{event}: no hooks")
+    return lines, varies
+
+
+def prefix_preset(name: str, rounds: int = 3) -> tuple[list[str], int]:
+    """prefix_twice on a throwaway repo with the preset `name` applied the way a user applies it (presetGHM.apply)."""
+    import importlib.util
+    import tempfile
+    spec = importlib.util.spec_from_file_location("preset_for_physio", Path(__file__).resolve().parent / "presets" / "presetGHM.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    with tempfile.TemporaryDirectory(prefix="physio-prefix-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        subprocess.run(["git", "init", "-q", "--template="], cwd=repo, check=True)
+        sys.stdout.flush()
+        kept, quiet = os.dup(1), os.open(os.devnull, os.O_WRONLY)     # the installers' own chatter, silenced
+        os.dup2(quiet, 1)
+        try:
+            tool.apply(name, repo)
+        finally:
+            sys.stdout.flush()
+            os.dup2(kept, 1)
+            os.close(kept)
+            os.close(quiet)
+        lines, varies = prefix_twice(repo, rounds=rounds)
+        return [f"preset {name}, applied to a fresh repo:"] + [line.replace(str(repo), "<repo>") for line in lines], varies
+
+
 def short(text: str, n: int = CMD_SHOWN) -> str:
     text = " ".join(text.split())
     return text if len(text) <= n else text[:n - 3] + "..."
@@ -240,22 +367,10 @@ def selftest() -> int:
                            {"matcher": "*", "hooks": [{"type": "command", "command": run("fast.py")}]}],
             "SessionStart": [{"hooks": [{"type": "command", "command": run("start.py")}]}]}}
         (repo / ".claude" / "settings.json").write_text(json.dumps(settings))
-        global RUNS, STIFF_MS, HEAVY_MS
-        saved, RUNS, bounds = RUNS, 1, (STIFF_MS, HEAVY_MS)
-
-        def fit(rows: list) -> None:
-            """The bounds of this selftest follow the machine it runs on. Each hook is run once here, and the fixed
-            bounds left 200 ms for three Python start-ups beside slow.py's 0.4 s: a loaded macOS runner took longer
-            and "heavy" was found where the case wants none (CI run 47577521201; the same code had passed one run
-            before). A hook that does nothing is this machine's bare start: stiff is 200 ms over it, at least
-            STIFF_MS, and heavy is over what this measurement's Bash hooks took together, at least HEAVY_MS."""
-            global STIFF_MS, HEAVY_MS
-            bare = min((r["ms"] for r in rows if "fast.py" in r["command"]), default=0)
-            STIFF_MS = max(bounds[0], bare + 200)
-            HEAVY_MS = max(bounds[1], sum(r["ms"] for r in rows if r["event"] in PER_CALL and r["tool"] == "Bash"))
+        global RUNS
+        saved, RUNS = RUNS, 1
         try:
             rows, skipped = measure(repo)
-            fit(rows)
             found = findings(rows)
             names = [line.split()[0] for line in found]
             cases.append(("a 0.4 s PreToolUse hook is stiff", "stiff" in names))
@@ -265,21 +380,53 @@ def selftest() -> int:
             cases.append(("a SessionStart hook is skipped and listed", len(skipped) == 1 and "SessionStart" in skipped[0]
                           and all(r["event"] != "SessionStart" for r in rows)))
             cases.append(("the table is slowest first", [r["ms"] for r in rows] == sorted((r["ms"] for r in rows), reverse=True)))
-            cases.append(("heavy needs the Bash total over HEAVY_MS", "heavy" not in names))
-            HEAVY_MS = 300                          # slow.py alone sleeps longer than this
+            # The line is drawn at this machine's own measured total: a slow runner (macOS CI starts python in
+            # 100+ ms) carries the same three hooks over a fixed 600 ms, and the case is about the rule, not the speed.
+            total = sum(r["ms"] for r in rows if r["event"] in PER_CALL and r["tool"] == "Bash")
+            global HEAVY_MS
+            old, HEAVY_MS = HEAVY_MS, total + 1
+            cases.append(("heavy needs the Bash total over HEAVY_MS", not any(l.startswith("heavy") for l in findings(rows))))
+            HEAVY_MS = total - 1
             cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(rows))))
+            HEAVY_MS = old
             rows_all, skipped_all = measure(repo, everything=True)
             cases.append(("--all probes the SessionStart hook", not skipped_all and any(r["event"] == "SessionStart" for r in rows_all)))
+            (hooks / "greet.py").write_text("import os,sys\nsys.stdin.read()\nprint('hello from', os.path.basename(os.environ['CLAUDE_PROJECT_DIR']))\n")
+            wired = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+            wired["hooks"]["SessionEnd"] = [{"hooks": [{"type": "command", "command": run("greet.py")}]}]
+            (repo / ".claude" / "settings.json").write_text(json.dumps(wired), encoding="utf-8")
+            said, size = show(repo, "SessionEnd")
+            cases.append(("--show runs a hook with $CLAUDE_PROJECT_DIR set and prints what it says",
+                          "hello from repo" in said and size == len("hello from repo\n") and "SessionEnd: 16 B from 1 hooks" in said))
             (hooks / "slow.py").write_text("")
             (hooks / "bad.py").write_text("")
-            clean = measure(repo)[0]
-            fit(clean)
-            cases.append(("a clean repo shows no finding", findings(clean) == []))
+            # Clean means nothing missing or broken: the time lines are lifted for this one case, since empty hooks still
+            # start python, and under load (a gate beside a selftest run, 2026-12-14) that crossed STIFF_MS / HEAVY_MS.
+            global STIFF_MS, SLOW_MS
+            limits, (STIFF_MS, SLOW_MS, HEAVY_MS) = (STIFF_MS, SLOW_MS, HEAVY_MS), (10 ** 9,) * 3
+            cases.append(("a clean repo shows no finding", findings(measure(repo)[0]) == []))
+            STIFF_MS, SLOW_MS, HEAVY_MS = limits
+            (hooks / "clock.py").write_text("import sys,time\nsys.stdin.read()\nprint('rules')\nprint('now', time.time())\n")
+            (hooks / "once.py").write_text("import pathlib,sys\nsys.stdin.read()\nf = pathlib.Path('built')\n"
+                                           "print('ready' if f.exists() else 'building'); f.touch()\n")
+            (hooks / "who.py").write_text("import json,sys\nprint('session', json.load(sys.stdin)['session_id'])\n")
+            starts = {"SessionStart": [{"hooks": [{"type": "command", "command": run(n)}]} for n in ("fast.py", "clock.py", "once.py", "who.py")]}
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": starts}), encoding="utf-8")
+            lines, varies = prefix_twice(repo, rounds=3, pause=0.01)
+            text = "\n".join(lines)
+            cases.append(("--prefix: a clock and a session id vary, a first build settles, a quiet hook is the same",
+                          varies == 2 and "same     " in text and "SETTLES" in text and "once.py" in text
+                          and "line 2: 'now" in text and "physio-start-2" in text and "4 hooks run 3 times; 2 vary" in text))
+            (hooks / "fast.py").write_text("import sys\nsys.stdin.read()\nprint('told at 2026-01-02T03:04')\n")
+            cases.append(("--prefix: a steady hook that prints a date is said to hold a time",
+                          "holds a time" in "\n".join(prefix_twice(repo, rounds=2, pause=0.01)[0])))
+            cases.append(("--prefix names where two outputs part", prefix_change("a\nb 1\n", "a\nb 2\n") == "line 2: 'b 1'  ->  'b 2'"
+                          and prefix_change("a\n", "a\nb\n") == "line 2: 1 lines added, the first 'b'"))
             plain = Path(tmp) / "plain"
             plain.mkdir()
             cases.append(("a folder with no settings is examined without error", measure(plain) == ([], [])))
         finally:
-            RUNS, (STIFF_MS, HEAVY_MS) = saved, bounds
+            RUNS = saved
     problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -291,6 +438,25 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    if "--prefix" in sys.argv:
+        rest = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+        rounds = int(rest.pop(rest.index(sys.argv[sys.argv.index("--rounds") + 1]))) if "--rounds" in sys.argv else 3
+        if "--preset" in sys.argv:
+            said, count = prefix_preset(sys.argv[sys.argv.index("--preset") + 1], max(2, rounds))
+        elif rest:
+            said, count = prefix_twice(Path(rest[0]).resolve(), rounds=max(2, rounds))
+        else:
+            print("usage: physiotherapistGHM.py --prefix <repo> | --prefix --preset NAME  [--rounds N]")
+            sys.exit(2)
+        print("\n".join(said))
+        sys.exit(1 if count else 0)
+    if "--show" in sys.argv:
+        rest = sys.argv[sys.argv.index("--show") + 1:]
+        if len(rest) < 2:
+            print("usage: physiotherapistGHM.py --show <Event> <repo>   e.g. --show SessionStart .")
+            sys.exit(2)
+        print(show(Path(rest[1]).resolve(), rest[0])[0])
+        sys.exit(0)
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     if not args:
         print(__doc__)

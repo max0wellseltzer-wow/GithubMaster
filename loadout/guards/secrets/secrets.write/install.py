@@ -2,8 +2,8 @@
 
     python <GithubMaster>/loadout/guards/secrets/secrets.write/install.py <repo>
 
-Copies secrets_write.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Write, Edit
-and MultiEdit. One process per edit; no tokens unless it refuses. Stacks on anything. Safe to run again.
+Copies secrets_write.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Write, Edit,
+MultiEdit, NotebookEdit and the shell tools (a key typed into a command lands in the transcript and shell history). One process per edit; no tokens unless it refuses. Stacks on anything. Safe to run again.
 """
 
 import sys
@@ -15,9 +15,9 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "secrets_write.py", {"PreToolUse": "Write|Edit|MultiEdit"})
+    settings_merge.kit(HERE, repo, "secrets_write.py", {"PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell"})
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("secrets.write installed")

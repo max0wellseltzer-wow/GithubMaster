@@ -24,6 +24,7 @@
 #include <memory>
 #include <regex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -120,7 +121,7 @@ struct Json {
     double num() const { try { return kind == Num ? std::stod(str) : 0; } catch (...) { return 0; } }
     std::string text() const {               // str(value or "") as the Python hooks write it
         if (kind == Str) return str;
-        if (kind == Num) return str;
+        if (kind == Num) return truthy() ? str : "";   // 0, -0.0: falsy, so ""
         if (kind == Bool) return b ? "True" : "";
         return "";
     }
@@ -496,8 +497,65 @@ inline std::string git(const fs::path& top, const std::string& args) {
     return run("git -C " + arg(top.string()) + " " + args + QUIET);
 }
 
-inline fs::path resolve(const fs::path& p) {                 // Path.resolve(): absolute, links followed, need not exist
+inline std::string pathlib(const std::string& s) {         // str(Path(s)) on POSIX: no empty or "." parts, no "/" at
+#ifdef _WIN32                                                // the end ("a.txt/" is a.txt); "" is "."
+    return s;
+#else
+    std::string out = s.rfind("//", 0) == 0 && s.rfind("///", 0) != 0 ? "//" : s.rfind("/", 0) == 0 ? "/" : "";
+    size_t lead = out.size();
+    std::string part;
+    for (size_t i = 0; i <= s.size(); ++i) {
+        if (i < s.size() && s[i] != '/') { part += s[i]; continue; }
+        if (!part.empty() && part != ".") out += (out.size() > lead ? "/" : "") + part;
+        part.clear();
+    }
+    return out.empty() ? "." : out;
+#endif
+}
+
+inline bool lone_at(const std::string& s, size_t i) {      // a lone surrogate (ED A0..BF xx, as parse keeps it) at i
+    return (unsigned char)s[i] == 0xED && i + 2 < s.size() && (s[i + 1] & 0xE0) == 0xA0;
+}
+
+inline std::string encoded(const std::string& s, bool strict = false) {   // str.encode("utf-8", "replace"): a lone
+    std::string out;                                                      // surrogate is "?"; strict: it raises
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (!lone_at(s, i)) { out += s[i]; continue; }
+        if (strict) throw std::invalid_argument("surrogates not allowed");
+        out += '?';
+        i += 2;
+    }
+    return out;
+}
+
+inline std::string fs_bytes(const std::string& s) {         // os.fsencode: a lone surrogate (as parse keeps it)
+    std::string out;                                         // U+DC80..DCFF is the byte it stands for; others raise
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (lone_at(s, i)) {
+            int cp = 0xD000 | ((s[i + 1] & 0x3F) << 6) | (s[i + 2] & 0x3F);
+            if (cp < 0xDC80 || cp > 0xDCFF) throw std::invalid_argument("surrogates not allowed");
+            out += char(cp & 0xFF);
+            i += 2;
+        } else if (s[i] == '\0') {
+            throw std::invalid_argument("embedded null byte");          // os.fspath's ValueError
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
+inline fs::path resolve(const fs::path& given) {             // Path.resolve(): absolute, links followed, need not exist
     std::error_code e;
+#ifdef _WIN32
+    const fs::path& p = given;
+#else
+    fs::path p = fs_bytes(given.string());
+#endif
+    if (p.empty()) {                                           // Path("").resolve(): the working folder
+        fs::path here = fs::current_path(e);
+        return e ? fs::path() : resolve(here);
+    }
     fs::path got = fs::weakly_canonical(fs::absolute(p, e), e);
     return e ? fs::absolute(p).lexically_normal() : got;
 }
@@ -572,11 +630,17 @@ inline void save(const fs::path& top, const std::string& name, const Json& value
 }
 
 inline std::string rel_to(const fs::path& path, const fs::path& top, bool* inside) {   // relative_to().as_posix()
-    fs::path a = resolve(path), b = resolve(top);
+    fs::path a, b;
+    try {
+        a = resolve(path), b = resolve(top);
+    } catch (const std::invalid_argument&) {               // a path Python cannot encode: its ValueError, caught
+        *inside = false;
+        return "";
+    }
     auto ai = a.begin(), bi = b.begin();
     for (; bi != b.end(); ++ai, ++bi) if (ai == a.end() || *ai != *bi) { *inside = false; return ""; }
     fs::path rest;
-    for (; ai != a.end(); ++ai) rest /= *ai;
+    for (; ai != a.end(); ++ai) if (!ai->empty()) rest /= *ai;   // "a.py/" ends in an empty part: pathlib has none
     *inside = true;
     return rest.generic_string().empty() ? "." : rest.generic_string();
 }
@@ -771,7 +835,27 @@ using Hook = std::function<Json(const Json&, const std::vector<std::string>&)>;
 inline std::map<std::string, Hook>& hooks() { static std::map<std::string, Hook> all; return all; }
 struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move(h); } };
 
+// hookkit.py's commands(): every simple command a shell line runs, each an argv with wrappers dropped and argv[0] a
+// bare name; {OPAQUE} for code that cannot be read. In shell.cpp.
+extern const char* const OPAQUE;
+std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes = false);
+
 }  // namespace kit
+
+// Python 3.13's Unicode, for a port that reads text as `re` and `str` do. The tables and these are in guide.cpp.
+namespace py {
+using Cps = std::vector<int32_t>;        // a str: its code points
+Cps decode(const std::string& s);        // bytes.decode("utf-8", errors="replace")
+bool word(int32_t c);                    // \w
+bool space(int32_t c);                   // \s
+bool digit(int32_t c);                   // \d
+int32_t fold(int32_t c);                 // what re.IGNORECASE compares
+std::string encode(const Cps& cps);      // str.encode("utf-8")
+std::string lower(const std::string& s); // str.lower(), but a last capital sigma becomes the usual small one
+std::string strip(const std::string& s, bool right = true);   // str.strip() / str.lstrip()
+std::vector<std::string> split(const std::string& s);         // str.split()
+bool to_int(const std::string& s, long long* out);            // int(s): false where it raises (a huge one saturates)
+}  // namespace py
 
 #define GHM_HOOK(name) \
     static kit::Json name##_reply(const kit::Json& ev, const std::vector<std::string>& args); \

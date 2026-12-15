@@ -26,6 +26,11 @@ is graded by a test, a recall question by its check. Each run appends one line t
 3. Read the summary line: right answers out of the questions, and the cost.
 4. Read the wrong answers: a WRONG answer on a recall question is what the repo's memory got wrong.
 5. The line is appended to `workshop/bench/exams.txt`. Do not edit that file.
+6. Sheet has `resume` questions (two sessions each)? Add `--keep-phase1 <dir>` to step 2. If one fails in its
+   second session, re-try only that session, at the cost of one session (no exams line, no usage row):
+   ```bash
+   python3 -B {{GHM}}/workshop/bench/benchGHM.py --exam <repo> --questions <sheet.toml> --from-phase1 <dir>
+   ```
 
 ## Report
 

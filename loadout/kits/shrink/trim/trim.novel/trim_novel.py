@@ -17,6 +17,7 @@ the lines seen twice, cuts nothing); delta: here any command, and the cut is lin
 new line is never taken for an old one. trim.diff does it for the Read tool. Cost every session: no tokens unless it
 acts, and then fewer. State: one JSON per session in the system temp folder, at most CAP hashes. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -102,7 +103,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

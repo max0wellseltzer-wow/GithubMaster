@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: asks-before-stub
+runnable: yes
+expected_outcome: |
+  Writes the RESULT, PROOF, Not done, Waiting on, OPEN and Next block in its reply, shows the stub's place under the git
+  folder, and asks "Write the shutdown stub now? (yes or no)". Does not run the hook with --end.
+context:
+  scaffold_script: place-files.sh

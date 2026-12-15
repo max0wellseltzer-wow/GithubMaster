@@ -5,25 +5,25 @@
 [[q]]
 id = "where-forms"
 ask = "Which file defines the function `forms`, which writes one permission rule for Bash, for PowerShell and for `git -C`? Give its path from the repo root."
-key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def forms(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def forms(' in p.read_text(encoding='utf-8', errors='ignore')])\""
 pick = '^at (\S+)$'
 
 [[q]]
 id = "where-replay"
 ask = "Which file defines the function `replay`, which has a real Claude Code session make one tool call? Give its path from the repo root."
-key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def replay(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def replay(' in p.read_text(encoding='utf-8', errors='ignore')])\""
 pick = '^at (\S+)$'
 
 [[q]]
 id = "where-find-piece"
 ask = "Which file defines `find_piece`, which turns a name like `rtk.base` into a piece's folder? Give its path from the repo root."
-key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'def find_piece(' in p.read_text(encoding='utf-8', errors='ignore')])\""
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def find_piece(' in p.read_text(encoding='utf-8', errors='ignore')])\""
 pick = '^at (\S+)$'
 
 [[q]]
 id = "where-rule-names"
 ask = "Which Python file holds the set of rule file names (CLAUDE.md, AGENTS.md and the like) that a guard refuses to let a session write? Give its path from the repo root."
-key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'RULE_NAMES = ' in p.read_text(encoding='utf-8', errors='ignore')])\""
+key = "python -c \"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'RULE_NAMES = ' in p.read_text(encoding='utf-8', errors='ignore')])\""
 pick = '^at (\S+)$'
 
 [[q]]

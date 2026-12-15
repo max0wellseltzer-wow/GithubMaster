@@ -14,7 +14,7 @@ before moving to the next idea, then tick the line here in the same commit.
 ## forge: making skills (theme folder `forge/`)
 
 - [x] skill-dupe-check [quick, deep]: does a skill for this job already exist? (rebuild-detector, librarian)
-- [x] skill-bet [card, sealed]: fix the target before the build; seal it by hash (evolveGHM bet, prereg template)
+- [x] skill-bet [sealed; card merged into idea-card-write]: fix the target before the build; seal it by hash (evolveGHM bet, prereg template)
 - [x] grade-the-grader [static, run]: tests must fail without the skill, pass with it (benchGHM --keep/--refs)
 - [x] skill-verdict [sign, calibrated]: WIN / LOSS / TIE by sign test; noise run first (benchGHM.paired, 21-e0, armsGHM)
 - [x] skill-cost [listing, full]: listing bytes per request, body cap, per-use bill (skills.cap, bill.py)
@@ -49,6 +49,7 @@ before moving to the next idea, then tick the line here in the same commit.
 - [x] stale-docs-sweep [base]: paths named in docs that are gone; retired names (checkupGHM paths/retired)
 - [x] occupied-tree-check [base]: uncommitted work that may be another session's (doctorGHM.occupied)
 - [x] twin-edit-trap-check [base]: edit touched the installed copy, not the source (harness-stacking README)
+- [x] stale-checkout-rescue [base]: a checkout on old diverged history moved to the tip, backup ref first, owner's uncommitted files kept (session 2026-12, doctor "differs")
 
 ## C. Guards and safety (theme `guards/`)
 
@@ -64,6 +65,7 @@ before moving to the next idea, then tick the line here in the same commit.
 - [x] one-guard-many-profiles [find, replace]: merge copied guards into one, profile by path (guards/layout/guard.py)
 - [x] pre-merge-hygiene [base]: stashes, stray branches, worktrees before a merge (mergeGHM.held)
 - [x] safe-rename [plan, apply]: renameGHM dry run, review, then --do (renameGHM.py)
+- [x] hook-state-placement [base]: where a hook keeps its state (git folder, info/exclude, .gitignore) and its root from CLAUDE_PROJECT_DIR (session 2026-12, cache.freeze and recall.ledger)
 
 ## D. No rebuilds, no duplicates (theme `nodupes/`)
 
@@ -139,6 +141,7 @@ before moving to the next idea, then tick the line here in the same commit.
 - [x] savepoint-restore [list, restore]: per-prompt working-tree snapshots (save_point.py)
 - [x] notes-md [write, resume]: NOTES.md that survives compaction (rules/notes.md)
 - [x] traps-ledger [add, list]: traps paid for, rules found the hard way (perm handoffs) (overlap: retro)
+- [x] pr-merged-leftovers [base]: commits pushed after a PR merged, carried by merging the base in and a new draft PR (session 2026-12, PR #175 to #245)
 
 ## I. Testing and debugging (theme `testing/`)
 
@@ -151,6 +154,7 @@ before moving to the next idea, then tick the line here in the same commit.
 - [x] attack-my-claim [fresh, self]: independent attack on your own result (rules/harness-keystone.md)
 - [x] errata-log [base]: error, fix, catching test, class (rules/harness-keystone.md)
 - [x] rtk-rewrite-audit [base]: does a command rewriter break commands? (kit/rtkcheck.py)
+- [x] plugin-live-proof [base]: a plugin proven in one headless Haiku run in a throwaway HOME (session 2026-12, ghm-guide and ghm-find)
 
 ## J. Harness science (theme `bench/`)
 
@@ -193,7 +197,7 @@ before moving to the next idea, then tick the line here in the same commit.
 
 - [x] ask-owner-queue [park, read]: park owner-only questions as notes (demo/dash/Waiting on Max.base) (overlap: decision-menu)
 - [x] provenance-note [write, check]: generated / verified / sources / stale_after + what would kill it (demo/templates)
-- [x] stale-sweep [report, queue]: notes past stale_after or never verified (demo/dash/Memory.base)
+- [x] stale-sweep [queue; report merged into provenance-note-check]: notes past stale_after or never verified (demo/dash/Memory.base)
 - [x] idea-card [write, lint]: asks / runs / costs / rests on / floor / dies if (wayfinder cards/)
 - [x] wayfinder-ticket [frontier, open, claim, close]: open, claim, close tickets; the frontier (wayfinder/VAULT.md)
 - [x] research-to-piece [table, check]: survey to finding-to-piece table (token-savers 4_what-was-built-from-it.md)

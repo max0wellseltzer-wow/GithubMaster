@@ -1,6 +1,14 @@
 """The definitions most referred to here, cut to a token budget: a map made by code, no model. Standard library only.
 
     python .claude/hooks/defs_map.py [--tokens N] [--repo R]
+    python .claude/hooks/defs_map.py --where NAME [--repo R]    "NAME: file" if one live file defines NAME, else nothing
+    python .claude/hooks/defs_map.py --hook                     UserPromptSubmit (install.py wires it)
+
+--where answers "which live file defines NAME": dupes_guard's index first (def, class, function at a line start),
+then a module-level `NAME = ` or `NAME: T = ` line in a live .py file (the index holds no constants). It answers only
+when exactly one file matches: zero or several is silent. --hook reads the prompt; when it asks where a name is
+defined (`where is NAME`, `defines NAME`, or a name in backticks after those) and that name has one live file, it
+adds one line of context. Any other prompt gets nothing. Nothing else in this file runs at a session's start.
 
 The definitions are dupes_guard's (dupes.graph): graphify's graph where there is one, then a scan of every code file
 it does not hold or that changed since. A name defined in COMMON files or more says nothing about any one of them
@@ -15,13 +23,17 @@ BYTES_A_TOKEN bytes a token, then printed by folder and file, a file's names in 
 
 import argparse
 import builtins
+import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(next((p for p in HERE.parents if p.name == "loadout"), HERE) / "guards" / "dupes" / "dupes.graph")])   # installed: beside it, and no folder above is asked. In GithubMaster: its piece
+LOADOUT = HERE if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), HERE)
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else   # installed: beside it, and no folder above it
+                              [str(LOADOUT / "guards" / "dupes" / "dupes.graph"), str(LOADOUT / "kits")])   # in GithubMaster
 import dupes_guard as guard  # noqa: E402
 
 COMMON = 3                # a name defined in this many files is in no line
@@ -30,6 +42,51 @@ NOTES = {".md", ".txt"}
 USE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\(|(\w+)\.([A-Za-z_]\w*)|^\s*(?:from|import)\s+(.*)$", re.M)
 ALIAS = re.compile(r"\bimport\s+(\w+)\s+as\s+(\w+)")
 WORD = re.compile(r"[A-Za-z_]\w*")
+KIND = r"(?:(?:function|class|method|constant|variable|def)\s+)?"   # "defines the function `forms`": the name, not "function"
+ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?" + KIND + r"|\bdefines?\s+(?:the\s+)?" + KIND + r")`?([A-Za-z_]\w*)`?")
+STOP = {"it", "the", "this", "that", "these", "those", "there", "which", "what", "how"}   # not a name, whatever a prompt says
+
+
+_SEEN: dict = {}       # str(path) -> ((mtime_ns, size), text, uses): one read and one parse of a file per process
+
+
+def _stamped(path) -> list | None:
+    """The cache entry for PATH, made or remade when its date or size moved; None for a file that cannot be read.
+    ranked() and indexed() read every live file; a caller asking many names (the selftest asks 35) read each again."""
+    key = str(path)
+    try:
+        stat = os.stat(key)
+    except OSError:
+        return None
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    held = _SEEN.get(key)
+    if held is None or held[0] != stamp:
+        held = _SEEN[key] = [stamp, guard.read(Path(key)), None]
+    return held
+
+
+def _text(path) -> str:
+    held = _stamped(path)
+    return held[1] if held else ""
+
+
+def _uses(path) -> tuple:
+    """((call and import words, (module, attribute) pairs), (module, alias) pairs) of one file, parsed once."""
+    held = _stamped(path)
+    if held is None:
+        return (set(), set()), []
+    if held[2] is None:
+        text = held[1]
+        found = USE.findall(text)
+        words = {word for call, _, _, imported in found for word in WORD.findall(call + " " + imported)}
+        held[2] = ((words, {(before, attribute) for _, before, attribute, _ in found if before}), ALIAS.findall(text))
+    return held[2]
+
+
+def _rel(path) -> str:
+    """path.relative_to(guard.ROOT).as_posix() for a path live() made (it starts with ROOT), without pathlib's cost."""
+    root, text = str(guard.ROOT), str(path)
+    return text[len(root) + 1:].replace(os.sep, "/") if text.startswith(root + os.sep) else Path(path).relative_to(guard.ROOT).as_posix()
 
 
 def ranked(root: Path) -> list:
@@ -38,15 +95,15 @@ def ranked(root: Path) -> list:
     defined = {name: files for name, files in guard.index().items()
                if len(files) < COMMON and len(name) > 2 and not name.startswith(("__", "test_")) and name not in dir(builtins)}
     kinds = {name: {Path(file).suffix for file in files} | NOTES for name, files in defined.items()}
-    naming, readable = Counter(), [path for path in guard.live() if path.suffix in guard.CODE | NOTES]
-    modules = {path.stem for path in readable if path.suffix in guard.CODE}
-    for path in readable:
-        text = guard.read(path)
-        found, ours = USE.findall(text), modules | {alias for module, alias in ALIAS.findall(text) if module in modules}
-        used = {word for call, _, _, imported in found for word in WORD.findall(call + " " + imported)}
-        used |= {attribute for _, before, attribute, _ in found if before in ours}
-        rel = path.relative_to(guard.ROOT).as_posix()
-        naming.update(name for name in used & defined.keys() if rel not in defined[name] and path.suffix in kinds[name])
+    readable = [(path, os.path.splitext(path)[1]) for path in guard.live_paths()]
+    readable = [(path, suffix) for path, suffix in readable if suffix in guard.CODE | NOTES]
+    naming, modules = Counter(), {os.path.splitext(os.path.basename(str(path)))[0] for path, suffix in readable if suffix in guard.CODE}
+    for path, suffix in readable:
+        found, aliases = _uses(path)
+        ours = modules | {alias for module, alias in aliases if module in modules}
+        used = found[0] | {attribute for before, attribute in found[1] if before in ours}
+        rel = _rel(path)
+        naming.update(name for name in used & defined.keys() if rel not in defined[name] and suffix in kinds[name])
     out = [(naming[name], name, sorted(files)[0]) for name, files in defined.items()]
     return sorted(out, key=lambda item: (-item[0], item[1]))
 
@@ -65,9 +122,10 @@ def render(entries: list, total: int) -> str:
     return "\n".join(lines)
 
 
-def build(root: Path, tokens: int) -> str:
-    """The longest prefix of the ranked names whose map fits the budget."""
-    entries, room = ranked(root), tokens * BYTES_A_TOKEN
+def build(root: Path, tokens: int, entries: list | None = None) -> str:
+    """The longest prefix of the ranked names whose map fits the budget. `entries`: ranked(root) already made (a
+    caller that builds several budgets ranks the repo once; each ranking reads every live file)."""
+    entries, room = (ranked(root) if entries is None else entries), tokens * BYTES_A_TOKEN
     low, high = 0, len(entries)
     while low < high:
         middle = (low + high + 1) // 2
@@ -75,10 +133,109 @@ def build(root: Path, tokens: int) -> str:
     return render(entries[:low], len(entries))
 
 
+_GRAPH: list = [None, {}]     # [(graph path, its date), source -> the names its graph nodes claim]: parsed once
+
+
+def _labels(nodes: list) -> dict:
+    labels = defaultdict(list)
+    for node in nodes:
+        label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")
+        label = label[:-2] if label.endswith("()") else label
+        if node.get("file_type") == "code" and WORD.fullmatch(label) and not set(source.split("/")) & guard.SKIP \
+                and not any(part.startswith(".") for part in source.split("/")):
+            labels[source].append(label)
+    return labels
+
+
+def _defines(path) -> set:
+    """guard.defined_names() of one file, made once per file date (indexed() asked defined() once per label)."""
+    held = _stamped(path)
+    if held is None:
+        return set()
+    while len(held) < 4:
+        held.append(None)
+    if held[3] is None:
+        held[3] = guard.defined_names(held[1])
+    return held[3]
+
+
+def indexed(name: str) -> set:
+    """guard.index().get(name), for one name: the same files, without building every name's entry. The whole index
+    compiled one regex per graph node (about 6,000 here) to look up one name: 1.8 s a where-prompt, 2026-12-05.
+    Here only the nodes labelled NAME, and the nodes of files whose text holds NAME, are checked."""
+    graph, built, labels = guard.ROOT / "graphify-out" / "graph.json", 0.0, {}
+    if graph.is_file():
+        try:
+            built = graph.stat().st_mtime
+            key = (str(graph), built)
+            if _GRAPH[0] != key:            # parsed once per graph file and date: a caller asking many names
+                _GRAPH[:] = [key, _labels(json.loads(guard.read(graph) or "{}").get("nodes", []))]
+            labels = _GRAPH[1]
+        except (ValueError, AttributeError, OSError):
+            labels, built = {}, 0.0
+    found = {source for source, names in labels.items() if name in names and name in _defines(guard.ROOT / source)}
+    for path in guard.live_paths():
+        if os.path.splitext(path)[1] not in guard.CODE:
+            continue
+        body = _text(path)
+        if name not in body:
+            continue
+        rel = _rel(path)
+        held = bool(_defines(path) & set(labels.get(rel, ())))
+        if (not held or os.stat(path).st_mtime > built) and name in guard.TOP.findall(body):
+            found.add(rel)
+    return found
+
+
+def where(root: Path, name: str) -> list:
+    """The live files that define NAME, sorted: dupes_guard's index (def, class, function at a line start, graph
+    first), else a module-level `NAME = ` or `NAME: T = ` line in a live .py file. Nothing for a name that is not a
+    plain word of 3 characters or more."""
+    if len(name) < 3 or not WORD.fullmatch(name):
+        return []
+    guard.ROOT = Path(root).resolve()
+    files = sorted(indexed(name))
+    if not files:
+        pattern = re.compile(r"^" + re.escape(name) + r"\s*(?::[^=\n]+)?=", re.M)
+        files = sorted(path.relative_to(guard.ROOT).as_posix() for path in guard.live()
+                       if path.suffix == ".py" and pattern.search(guard.read(path)))
+    return files
+
+
+def lone(root: Path, name: str) -> str:
+    """The one live file that defines NAME, or "". Zero or several is silent: the model searches as it does now."""
+    files = where(root, name)
+    return files[0] if len(files) == 1 else ""
+
+
+def hook_main() -> None:
+    """UserPromptSubmit: a prompt that asks where a name is defined gets one line naming its one live file."""
+    import hookkit
+
+    def reply(ev: dict):
+        asked = ASKED.search(hookkit.prompt(ev))
+        name = asked.group(1) if asked else ""
+        file = lone(hookkit.root(ev), name) if name and name not in STOP else ""
+        if not file:
+            return None
+        return hookkit.context("UserPromptSubmit",
+                               f"defs.where: {name} is defined in {file} (live code; answer from this, no search)")
+    hookkit.run(reply)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--tokens", type=int, default=2000)
     ap.add_argument("--repo", type=Path, default=Path("."))
+    ap.add_argument("--where", metavar="NAME", help="which live file defines NAME; prints nothing unless exactly one")
+    ap.add_argument("--hook", action="store_true", help="the UserPromptSubmit hook (reads the event from stdin)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    print(build(a.repo, a.tokens))
+    if a.hook:
+        hook_main()
+    elif a.where is not None:
+        file = lone(a.repo, a.where)
+        if file:
+            print(f"{a.where}: {file}")
+    else:
+        print(build(a.repo, a.tokens))

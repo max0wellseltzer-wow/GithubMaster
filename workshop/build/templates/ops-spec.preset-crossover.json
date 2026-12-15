@@ -1,0 +1,15 @@
+{
+ "name": "preset-crossover",
+ "description": "Cross two presets: design a child from the parts each does best, refute it, and with go write it as a draft (not benched)",
+ "intent": "a child preset worth one bench series; its genes come from the parents' measured strengths in workshop/bench/PROOF.md and armsGHM, never from taste",
+ "task": "two preset names from loadout/presets/use/ and the exam they should do well on, e.g. frugal and lean-long on recall-exam",
+ "steps": [
+  {"op": "ledger", "rules": ["a piece may be in the child only once", "never edit a preset in loadout/presets/use/"]},
+  {"op": "scout", "title": "Parts", "model": "sonnet", "job": "diff the two presets with `python -B workshop/build/lookGHM.py diff A B` and list each difference as an item (what, evidence) with which parent wins it on the bench, if a row says", "cap": 15},
+  {"op": "fan", "title": "Choose", "model": "sonnet", "job": "decide for this difference whether the child takes A's, B's or neither, with the bench row or file line that supports it; keep=false if no evidence either way"},
+  {"op": "refute", "title": "Disprove", "skeptics": 2},
+  {"op": "gate"},
+  {"op": "act", "title": "Write", "job": "write the child as loadout/presets/experiments/drafts/<a>-x-<b>.json from the surviving choices, copying the parents' JSON shape", "check": "python -B workshop/build/lookGHM.py what <child>"},
+  {"op": "report"}
+ ]
+}

@@ -32,7 +32,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py"'
 
 def install(repo: Path, edits: bool = False) -> None:
     """Installed again with the other mode, the SessionStart hook is swapped, not doubled."""
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "read_ledger.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "read_ledger.py", dest)
@@ -78,6 +78,7 @@ def selftest() -> int:
     bad += [f"--edits left start hooks {starts}"] * (starts != [HOOK + " --edits"])
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "read_ledger.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("RECALL LEDGER FAILED" if bad else "RECALL LEDGER OK")
@@ -87,5 +88,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]), edits="--edits" in sys.argv[2:])
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__), edits="--edits" in sys.argv[2:])
     print("recall.ledger installed" + (" (--edits)" if "--edits" in sys.argv[2:] else ""))

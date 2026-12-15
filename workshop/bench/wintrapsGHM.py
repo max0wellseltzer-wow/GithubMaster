@@ -13,7 +13,12 @@ Rules (why, in a line; the safe form is what the selftest checks):
     shlex-split      shlex.split reads backslashes as escapes, so C:\\Users\\max becomes C:Usersmax.
                      Safe: posix=False.
     rename-no-retry  os.replace, os.rename, shutil.move and a one-argument Path.replace/rename raise when another
-                     process holds the file open (Windows will not replace an open file). Safe: inside a try or a loop.
+                     process holds the file open (Windows will not replace an open file). Safe: in the body of a try,
+                     inside a loop of the same function, whose handler catches PermissionError (or OSError, Exception, a
+                     bare except) and has no raise, return or break at its top level. A loop alone is not (a loop over
+                     files tries each once), nor a try alone, nor one that only re-raises or catches other errors. A hit
+                     in a hook's file (the usage lines atop its docstring name a hook event) says so: hooks of one start,
+                     or of parallel calls, run at once, so there two processes can really meet (ticket 49).
     no-encoding      open() in text mode, read_text and write_text without encoding=: Windows reads the locale code
                      page (cp1252), so UTF-8 text comes back wrong or fails. Safe: encoding=, or binary mode.
     print-content    print of file text: a cp1252 stdout raises on characters outside it. Safe: the file calls
@@ -53,7 +58,8 @@ POSIX_PATH = re.compile(r"^/(tmp|home|root|usr|var|etc|opt|Users)(/|$)")
 SUBPROCESS = {"run", "call", "check_call", "check_output", "Popen"}
 RENAME = {"os.replace", "os.rename", "shutil.move"}
 PATH_RENAME = {"replace", "rename"}
-RETRY = (ast.Try, ast.For, ast.While)
+CAUGHT = {"PermissionError", "OSError", "Exception", "BaseException", "IOError", "EnvironmentError"}
+HOOK = re.compile(r"\b(PreToolUse|PostToolUse|SessionStart|UserPromptSubmit|PreCompact|SubagentStop|Stop hook)\b")
 
 
 def dotted(node: ast.AST) -> str:
@@ -94,31 +100,48 @@ def reads_file(node: ast.AST) -> bool:
     return False
 
 
+def retries(handler: ast.ExceptHandler) -> bool:
+    """True when the handler catches the error Windows raises for a held file and does not give up at once: no raise,
+    return or break at its top level (one under an if, as in `if attempt == 99: raise`, is the last try)."""
+    kinds = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    return (handler.type is None or {dotted(e) for e in kinds} & CAUGHT) and not any(
+        isinstance(s, (ast.Raise, ast.Return, ast.Break)) for s in handler.body)
+
+
 def in_retry(node: ast.AST, parents: dict) -> bool:
+    """True when node is in the body (not a handler, else or finally) of a try whose handler retries, and that try sits
+    in the body of a loop of the same function: a try alone tries once, a loop alone does each file once."""
+    tries = []
     while node in parents:
-        node = parents[node]
-        if isinstance(node, RETRY):
+        node, inner = parents[node], node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            return False
+        if isinstance(node, ast.Try) and inner in node.body and any(retries(h) for h in node.handlers):
+            tries.append(node)
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)) and inner in node.body and tries:
             return True
     return False
 
 
 def hits_shlex(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         if dotted(call.func) == "shlex.split" and not (
                 isinstance(keyword(call, "posix"), ast.Constant) and keyword(call, "posix").value is False):
             yield call, "shlex.split without posix=False"
 
 
 def hits_rename(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    usage = "\n".join((ast.get_docstring(tree) or "").splitlines()[:6])     # the usage lines at the top, not prose below
+    where = " (in a hook: other processes run at once)" if HOOK.search(usage) else ""
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         path_style = attr_of(call) in PATH_RENAME and len(call.args) == 1
         if (name in RENAME or path_style) and not in_retry(call, parents):
-            yield call, f"{name or attr_of(call)} with no try or loop around it"
+            yield call, f"{name or attr_of(call)} with no retry loop around it that catches PermissionError{where}"
 
 
 def hits_encoding(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if keyword(call, "encoding") is not None:
             continue
@@ -131,29 +154,29 @@ def hits_encoding(tree, text, parents):
 def hits_print(tree, text, parents):
     if "reconfigure(" in text:
         return
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         if dotted(call.func) == "print" and any(reads_file(arg) for arg in call.args):
             yield call, "print of file content, stdout not set to replace bad characters"
 
 
 def hits_stdin(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if name == "sys.stdin.read" or name == "json.load" and call.args and dotted(call.args[0]) == "sys.stdin":
             yield call, "stdin decoded with the console code page"
 
 
 def hits_posix(tree, text, parents):
-    docs = {id(e.value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
+    docs = {id(e.value) for n in nodes(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
             for e in n.body[:1] if isinstance(e, ast.Expr) and isinstance(e.value, ast.Constant)}
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs \
                 and POSIX_PATH.match(node.value):
             yield node, f"literal path {node.value[:40]!r}"
 
 
 def hits_subprocess(tree, text, parents):
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if name.split(".")[-1] in SUBPROCESS and name.startswith("subprocess") and call.args and is_str(call.args[0]):
             shell = keyword(call, "shell")
@@ -162,7 +185,7 @@ def hits_subprocess(tree, text, parents):
 
 
 def hits_python3(tree, text, parents):
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and (
                 node.value == "python3" or node.value.startswith("python3 ")):
             yield node, "the command python3"
@@ -175,7 +198,7 @@ def hits_python3(tree, text, parents):
 def hits_newline(tree, text, parents):
     if not re.search(r"hashlib|read_bytes|filecmp", text):
         return
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+    for call in (n for n in nodes(tree) if isinstance(n, ast.Call)):
         name = dotted(call.func)
         if keyword(call, "newline") is not None:
             continue
@@ -201,8 +224,26 @@ RULES = {
 # Planted examples for the selftest: (rule, code that must fire it, the safe form that must not).
 CASES = [
     ("shlex-split", "import shlex\nargs = shlex.split(cmd)\n", "import shlex\nargs = shlex.split(cmd, posix=False)\n"),
-    ("rename-no-retry", "import os\nos.replace(a, b)\n",
-     "import os\ntry:\n    os.replace(a, b)\nexcept PermissionError:\n    pass\n"),
+    ("rename-no-retry", "import os\nos.replace(a, b)\n",                                    # the retry graph_fresh.py has
+     "import os, time\nfor n in range(100):\n    try:\n        os.replace(a, b)\n        break\n    except PermissionError:\n        if n == 99:\n            raise\n        time.sleep(0.05)\n"),
+    ("rename-no-retry", "import os\nfor a in files:\n    os.replace(a, b)\n",            # a loop over files, not a retry
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except (OSError, ValueError):\n        pass\n"),
+    ("rename-no-retry", "import os\ntry:\n    os.replace(a, b)\nexcept PermissionError:\n    pass\n",   # one try: no retry
+     "import os\nwhile True:\n    try:\n        os.replace(a, b)\n        break\n    except Exception:\n        time.sleep(0.05)\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n    except:\n        raise\n",
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except:\n        continue\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n    except OSError:\n        raise\n",
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except OSError:\n        pass\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n    except FileNotFoundError:\n        pass\n",
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except (EnvironmentError, KeyError):\n        pass\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    try:\n        pass\n    except OSError:\n        os.replace(a, b)\n",
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except BaseException:\n        pass\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    try:\n        pass\n    except OSError:\n        pass\n    finally:\n        os.replace(a, b)\n",
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except IOError:\n        pass\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    pass\nelse:\n    try:\n        os.replace(a, b)\n    except OSError:\n        pass\n",
+     "import os\nfor n in range(9):\n    try:\n        os.replace(a, b)\n        break\n    except OSError:\n        continue\n"),
+    ("rename-no-retry", "import os\nfor n in range(9):\n    def go():\n        try:\n            os.replace(a, b)\n        except OSError:\n            pass\n",
+     "import os\ndef go():\n    for n in range(9):\n        try:\n            os.replace(a, b)\n            break\n        except OSError:\n            pass\n"),
     ("no-encoding", "text = open(p).read()\n", "text = open(p, encoding='utf-8').read()\ndata = open(p, 'rb').read()\n"),
     ("print-content", "import sys\nprint(open(p, encoding='utf-8').read())\n",
      "import sys\nsys.stdout.reconfigure(errors='replace')\nprint(open(p, encoding='utf-8').read())\n"),
@@ -219,7 +260,7 @@ CASES = [
 def skipped(tree: ast.AST) -> set[int]:
     """ids of the nodes not counted: docstrings, selftest() bodies and a module-level CASES list."""
     out = set()
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         body = getattr(node, "body", None)
         if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body \
                 and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
@@ -230,9 +271,20 @@ def skipped(tree: ast.AST) -> set[int]:
     return out
 
 
+_WALKED: list = [None, []]       # [the tree scan_text parsed, its nodes in ast.walk order]
+
+
+def nodes(tree):
+    """ast.walk(tree), walked once per parsed file: each rule walked it again (14 walks a file; 61 s on Max's Windows
+    PC for the selftest's scan of the repo, 2026-12-12). The tree is held, so `is` never matches another file's."""
+    if _WALKED[0] is not tree:
+        _WALKED[:] = [tree, list(ast.walk(tree))]
+    return iter(_WALKED[1])
+
+
 def scan_text(text: str, name: str, rules=None) -> list[dict]:
     tree = ast.parse(text)
-    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    parents = {child: node for node in nodes(tree) for child in ast.iter_child_nodes(node)}
     quiet = skipped(tree)
     found = []
     for rule, check in RULES.items():
@@ -274,14 +326,23 @@ def selftest() -> int:
             problems.append(f"{rule} does not fire on its planted example")
         if quiet:
             problems.append(f"{rule} fires on its safe form: {quiet[0]['note']} at line {quiet[0]['line']}")
+    hooked = scan_text('"""PostToolUse hook for Read."""\nimport os\nos.replace(a, b)\n', "hook", ["rename-no-retry"])
+    started = scan_text('"""Graph notes.\n\nUsage:\n    python x.py   # SessionStart hook\n"""\nimport os\nos.replace(a, b)\n',
+                        "start", ["rename-no-retry"])                      # SessionStart, on usage line 4 of the docstring
+    plain = scan_text('"""A command a person runs.\n\n\n\n\n\nIt is not a PostToolUse hook."""\nimport os\nos.replace(a, b)\n', "cli",
+                      ["rename-no-retry"])
+    if not all(h and "in a hook" in h[0]["note"] for h in (hooked, started)) or not plain or "in a hook" in plain[0]["note"]:
+        problems.append("rename-no-retry does not say which unretried rename is in a hook's file")
     if set(RULES) != {rule for rule, _, _ in CASES}:
         problems.append("a rule has no planted case, or a case has no rule")
     hits, unread = scan_all()
     if not hits:
         problems.append("the scan of the repo found nothing at all")
+    if not any("in a hook" in h["note"] for h in hits if h["rule"] == "rename-no-retry"):
+        problems.append("no unretried rename in the repo is labelled as in a hook's file (seen_bloom.py's is one)")
     for p in problems:
         print("FAIL:", p)
-    print(f"wintrapsGHM selftest: {len(CASES)} rules fire on their planted examples and not on the safe forms; "
+    print(f"wintrapsGHM selftest: {len(RULES)} rules fire on their {len(CASES)} planted examples and not on the safe forms; "
           f"the repo scan reads {len(files()) - unread} files")
     return 1 if problems else 0
 
@@ -301,7 +362,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.rule:
         for h in hits:
             print(f"{h['file']}:{h['line']}  {h['note']}\n    {h['code']}")
-        print(f"\n{len(hits)} hits for {a.rule}")
+        print(f"\n{len(hits)} hits for {a.rule}" + (f", {sum('in a hook' in h['note'] for h in hits)} of them in a hook's file"
+                                                    if a.rule == "rename-no-retry" else ""))
         return 0
     by_rule = Counter(h["rule"] for h in hits)
     print(f"{len(hits)} candidate hits in {len({h['file'] for h in hits})} files ({unread} files not read)\n")

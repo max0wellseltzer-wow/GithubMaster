@@ -1,4 +1,4 @@
-"""checkupGHM, GithubMaster's own checkup: 30 ways the doctor examines its parts and its whole. It changes nothing.
+"""checkupGHM, GithubMaster's own checkup: 41 ways the doctor examines its parts and its whole. It changes nothing.
 
     python loadout/doctorGHM.py <GithubMaster>      runs these after the workspace checks
     python workshop/bench/checkupGHM.py                    only these; exit 1 if any fault
@@ -6,9 +6,12 @@
 The bench proves pieces stack by installing them (minutes). This reads the repo as it stands (about two
 seconds), so it can run at every session start. Each check is one function that returns its fault lines.
   Parts   compiles, loads, docstring, shape, stdlib, in place, worktree, wired, one name, protects, no cache, one limit
-  Whole   stacks, order, copies, map, proof, incidents, kinds, readme, guards, checklist, root, text, backup
+  Whole   stacks, order, copies, map, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
+          windows, win order, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
+  Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
+  Surface contract: CONTRACT.md has a row for every ghm command and every surface case, and each case its snapshot
 What each one means is the docstring of its function.
 """
 
@@ -50,20 +53,66 @@ TEXT = {p: p.read_text(encoding="utf-8", errors="replace") for p in CODE}
 STACKS = {p.stem: [line.split()[0] for line in p.read_text(encoding="utf-8").splitlines()
                    if line.strip() and not line.startswith(("#", "stack "))] for p in sorted((G / "stacks").glob("*.txt"))}
 rel = lambda path: path.relative_to(GM).as_posix()        # noqa: E731
-TREES: dict = {}                   # each code file is parsed once, however many checks read it
 ASKED = (("rev-parse", "--git-path", "hooks"), ("status", "--porcelain"), ("remote",),
-         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"))      # every name git saw renamed or deleted
+         ("log", "--diff-filter=RD", "--name-status", "--format=", "-M"),     # every name git saw renamed or deleted
+         ("ls-files", "-z"))                                                  # every path git tracks or has staged
 RUNNING: dict = {}                 # git asked at the start, so its wait overlaps the reading (a git start costs up to 1 s here)
 
 
-def tree(path: Path) -> ast.Module:
-    if path not in TREES:
-        TREES[path] = ast.parse(TEXT[path])
-    return TREES[path]
+SUMMARY: dict = {}                 # each code file is parsed once, however many checks read it (summary)
+DOCUMENTED = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def summarize(path: Path) -> dict:
+    """What the checks read from one file's tree, in one walk and as plain data: a fork can send it back through a
+    pipe, so the files are parsed side by side, where a tree could only be shared by being parsed before the forks."""
+    found = {"doc": False, "docs": [], "spans": [], "imports": [], "pythons": [], "defined": []}
+    for node in ast.walk(tree := ast.parse(TEXT[path])):
+        if isinstance(node, DOCUMENTED):
+            said = ast.get_docstring(node, clean=False)
+            found["docs"].append(said or "")
+            if said is not None:
+                found["spans"].append((node.body[0].lineno, node.body[0].end_lineno))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            found["defined"].append(node.name)
+        elif isinstance(node, ast.Assign):
+            found["defined"] += [t.id for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.Import):
+            found["imports"] += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            found["imports"].append(node.module or "")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("python ") \
+                and "$CLAUDE_PROJECT_DIR" in node.value:
+            found["pythons"].append(node.value)
+    found["doc"] = bool(ast.get_docstring(tree))
+    return found
+
+
+def summary(path: Path) -> dict:
+    """One file's summary; a file that does not parse raises here, in the check that asked, as ast.parse does."""
+    if path not in SUMMARY:
+        SUMMARY[path] = summarize(path)
+    return SUMMARY[path]
+
+
+def summaries(paths: list) -> dict:
+    """The summary of each file that parses, by its path; one that does not is left for the check that reads it to raise."""
+    out = {}
+    for path in paths:
+        try:
+            out[str(path)] = summary(path)
+        except (SyntaxError, ValueError, RecursionError):
+            pass                        # compiles reports it
+    return out
+
+
+def workers() -> int:
+    """The processes the files are parsed in: one a CPU this process may use, at most 8."""
+    return max(1, min(8, len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1))
 
 
 def start(args: tuple) -> subprocess.Popen:
-    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE,
+    return subprocess.Popen(["git", "-C", str(GM), *args], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
 
 
@@ -77,7 +126,7 @@ def ask() -> None:
 def git(*args: str) -> str:
     """git's answer in GithubMaster, from the process faults() started early when it did."""
     run = RUNNING.pop(args, None) or start(args)
-    return run.communicate()[0]
+    return run.communicate(timeout=300)[0]     # git answering a local question; one that waits fails loudly
 
 
 def read(name: str) -> str:
@@ -90,7 +139,7 @@ def compiles() -> list:
     out = []
     for path in TEXT:
         try:
-            tree(path)
+            summary(path)
         except SyntaxError as error:
             out.append(f"{rel(path)} line {error.lineno}: {error.msg}")
     return out
@@ -125,7 +174,7 @@ def loads() -> list:
 
 def docstring() -> list:
     """Every code file says what it is in a docstring: that is its only documentation, and PIECES.md is built from it."""
-    return [f"{rel(path)} has no docstring" for path in TEXT if not ast.get_docstring(tree(path))]
+    return [f"{rel(path)} has no docstring" for path in TEXT if not summary(path)["doc"]]
 
 
 def shape() -> list:
@@ -141,9 +190,7 @@ def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
     ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
-    return [f"{rel(path)} imports {name}" for path in HOOKS for node in ast.walk(tree(path))
-            for name in ([a.name for a in node.names] if isinstance(node, ast.Import) else
-                         [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+    return [f"{rel(path)} imports {name}" for path in HOOKS for name in summary(path)["imports"]
             if name.split(".")[0] not in sys.stdlib_module_names and name.split(".")[0] not in ours]
 
 
@@ -205,10 +252,9 @@ def no_cache() -> list:
     """Every hook command runs python with -B, so no __pycache__ is left in a workspace."""
     out = []
     for path in [path for path, text in TEXT.items() if "$CLAUDE_PROJECT_DIR" in text]:   # no other file can hold one
-        for node in ast.walk(tree(path)):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("python ") \
-                    and "$CLAUDE_PROJECT_DIR" in node.value and not re.match(r"python (-S )?-B ", node.value):
-                out.append(f"{rel(path)}: `{node.value[:50]}` has no -B")
+        for value in summary(path)["pythons"]:
+            if not re.match(r"python (-S )?-B ", value):
+                out.append(f"{rel(path)}: `{value[:50]}` has no -B")
     return out
 
 
@@ -246,6 +292,88 @@ def copies() -> list:
             if name in bench.STACKS and [p for p in bench.STACKS[name] if p not in bench.STARTS] != bench.STACKS.get("stack " + name)]
 
 
+def installed() -> list:
+    """GithubMaster's own .claude/hooks and .claude/bin hold installed copies of loadout code: one that differs from
+    its only source is a piece this repo runs unlike it was built, and the next preset apply rewrites it, so every
+    session finds a tracked file changed. Twice refreshed by hand (2026-11-30, 2026-12-02) before this check."""
+    sources: dict = {}
+    for path in CODE:
+        if path.is_relative_to(G):
+            sources.setdefault(path.name, []).append(path)
+    return [f"{name} differs from {rel(sources[Path(name).name][0])}: copy it over (an apply of the preset does)"
+            for name in git("ls-files", ".claude/hooks", ".claude/bin").splitlines()
+            if name.endswith(".py") and len(sources.get(Path(name).name, [])) == 1 and (GM / name).is_file()
+            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()] + neighbours()
+
+
+NEIGHBOUR_COPIES = {".claude/hooks/graph_fresh.py": "kits/find/graphify/graphify.base/graph_fresh.py"}
+
+
+def neighbours(near: Path | None = None) -> list:
+    """brain, beside GithubMaster (cloud /home/user/brain, PC C:\\brain), runs its own copy of graphify's graph_fresh.py.
+    One that differs from loadout's is the graph kept by older rules there, and every session start's doctor finds
+    an older copy carried (2026-12-13: brain's lacked a fix GithubMaster had). No neighbour on this disk: nothing to say.
+    The last `if said:` block is left out: brain prints to the owner only, never to the model (Max, 2026-12-05)."""
+    near = GM.parent / "brain" if near is None else near
+    body = lambda path: path.read_bytes().rsplit(b"\n    if said:", 1)[0]
+    return [f"{near.name}'s {name} differs from {rel(G / source)}: copy it over in {near.name}" for name, source in NEIGHBOUR_COPIES.items()
+            if (near / name).is_file() and (G / source).is_file() and body(near / name) != body(G / source)]
+
+
+DRIVE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]")
+
+
+def drive_letters(raw: str, name: str = ".mcp.json") -> list:
+    """A path that starts with a drive letter (C:\\...) in a file every checkout reads runs on one PC only: on any
+    other PC or in the cloud that MCP server does not start, and nothing says why."""
+    try:
+        data = json.loads(raw or "{}")
+    except ValueError:
+        return []                       # text() says the JSON does not parse
+    found, todo = [], [data]
+    while todo:
+        item = todo.pop()
+        todo += list(item.values()) if isinstance(item, dict) else item if isinstance(item, list) else []
+        found += [item] if isinstance(item, str) and DRIVE.search(item) else []
+    return [f"{name} names a drive-letter path ({value[:60]}): it starts on one PC only; use a path in the repo" for value in sorted(set(found))]
+
+
+def neighbours_selftest() -> bool:
+    """A neighbour's graph_fresh.py that differs is a fault, the same bytes or no neighbour are none; a drive-letter
+    path anywhere in .mcp.json is a fault, a repo-relative path or a URL is none."""
+    import tempfile
+    near = Path(tempfile.mkdtemp()) / "brain"
+    (near / ".claude" / "hooks").mkdir(parents=True)
+    copy = near / ".claude" / "hooks" / "graph_fresh.py"
+    copy.write_bytes((G / NEIGHBOUR_COPIES[".claude/hooks/graph_fresh.py"]).read_bytes())
+    same = neighbours(near)
+    copy.write_bytes(copy.read_bytes().rsplit(b"\n    if said:", 1)[0] + b"\n    if said:      # owner only\n        print(1)\n")
+    owner = neighbours(near)
+    copy.write_text("old\n", encoding="utf-8")
+    good = '{"mcpServers": {"g": {"command": "python", "args": ["tools/g.py", "https://x.io/a"]}}}'
+    bad = '{"mcpServers": {"g": {"command": "C:\\\\Python\\\\python.exe", "args": ["d:/brain/x.py"]}}}'
+    return (same == [] and owner == [] and "differs" in " ".join(neighbours(near)) and neighbours(near.parent / "none") == []
+            and drive_letters(good) == [] and len(drive_letters(bad)) == 2 and drive_letters("{") == [])
+
+
+def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
+    """The native port (plugins/native/hookkit.hpp) knows the same machine-delivered tags and heads as hookkit.py's
+    from_person: a tag added on one side only makes a native hook read another session's words as the owner's."""
+    py = read("loadout/kits/hookkit.py") if py is None else py
+    hpp = read("loadout/plugins/native/hookkit.hpp") if hpp is None else hpp
+    out = []
+    for name, py_name in (("tags", "MACHINE_TAGS"), ("heads", "MACHINE_HEADS")):
+        ours = re.search(py_name + r" = \(([^)]*)\)", py)
+        theirs = re.search(r"static const char\* " + name + r"\[\] = \{([^}]*)\}", hpp)
+        if not ours or not theirs:
+            out.append(f"hookkit.py's {py_name} or hookkit.hpp's {name}[] is not found: the port cannot be compared")
+            continue
+        a, b = set(re.findall(r'"([^"]+)"', ours.group(1))), set(re.findall(r'"([^"]+)"', theirs.group(1)))
+        out += [f"hookkit.py's {py_name} has {x!r} and hookkit.hpp's {name}[] does not" for x in sorted(a - b)]
+        out += [f"hookkit.hpp's {name}[] has {x!r} and hookkit.py's {py_name} does not" for x in sorted(b - a)]
+    return out
+
+
 def map_() -> list:
     """workshop/maps/PIECES.md lists exactly the pieces on disk: a new piece, and the bench was not run since."""
     listed = set(re.findall(r"^\| `([^`]+)` \|", read("workshop/maps/PIECES.md"), re.M))
@@ -261,6 +389,32 @@ def proof() -> list:
     out = [f"stack {name} has no row in STACKS.md: run the bench" for name in STACKS
            if name != "project" and f"**stack {name}**" not in proven]
     return out + [f"STACKS.md records a failure: {line[:90]}" for line in proven.splitlines() if "✗" in line]
+
+
+def default() -> list:
+    """The preset every session gets (everywhereGHM's DEFAULT) beats bare on the bench's own rows: 6+ runs beside bare,
+    cheaper, RIGHT share no more than a point under (soupGHM.proven). A default is a claim; rows back it or it is not one."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    name = soupGHM.everywhere_default()
+    ok, m = soupGHM.proven(name)
+    return [] if ok else [f"the default preset {name or '(none)'} is not proven by bench rows {m}: bench it beside bare "
+                          f"(soupGHM.py proven {name})"]
+
+
+def needs() -> list:
+    """Every preset in use/ and in experiments/soup/ (the default's folder) lists each piece's "refuses to go without"
+    (PIECES.md) before it: a preset that misses one stops at apply (helix, 2026-12-13: packet.handbrief without
+    packet.state), and the bench round it was in ran nothing."""
+    sys.path.insert(0, str(GM / "workshop" / "bench"))
+    import soupGHM
+    need, out = soupGHM.needs(), []
+    for path in sorted([*(G / "presets" / "use").glob("*.json"), *(G / "presets" / "experiments" / "soup").glob("*.json")]):
+        got = [str(spec).split()[0] for spec in json.loads(path.read_text(encoding="utf-8")).get("pieces") or []]
+        out += [f"preset {path.stem}: {piece} refuses to go without {req}, which is not listed before it"
+                for i, piece in enumerate(got) for req in sorted(need.get(piece, ()))
+                if not any(h == req or h.split("+")[0] == req for h in got[:i])]
+    return out
 
 
 def incidents() -> list:
@@ -308,17 +462,194 @@ def checklist() -> list:
             if line.strip() and not line.startswith("#") for name in re.findall(r"[\w./+-]+\.py", line) if not (GM / name).is_file()]
 
 
+WINDOWS_MAX = 200   # Windows refuses a path past 260 characters; the deepest place Max's PC holds this repo, a
+                    # worktree (C:\Users\Max\GithubMaster\.claude\worktrees\<name>\), takes about 55 of them
+
+
+def windows() -> list:
+    """Every file's path in the repo fits Windows: git for Windows cannot check out a longer one (CI 2026-12-04:
+    "Filename too long" on loadout/skills eval graders, 181 characters plus a temp folder)."""
+    listed = subprocess.run(["git", "-C", str(GM), "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8")
+    names = listed.stdout.split("\0") if listed.returncode == 0 else [
+        p.relative_to(GM).as_posix() for p in GM.rglob("*") if p.is_file() and ".git" not in p.parts]
+    return [f"{name} is {len(name)} characters long; this repo keeps them to {WINDOWS_MAX} or fewer, so a Windows clone stays under its 260"
+            for name in names if len(name) > WINDOWS_MAX]
+
+
 def root() -> list:
-    """Nothing lies at the root that git neither tracks nor ignores, and no cache folder sits among the code."""
+    """Nothing lies at the root that git neither tracks nor ignores. A __pycache__ folder is not looked for: .gitignore
+    keeps it out of git, and no_cache() holds every hook to -B. Until 2026-12-13 one was a fault here, so a session
+    that ran any tool without -B (an audit, a test) turned the checkup red with nothing wrong in the repo."""
     status = git(*ASKED[1])
-    out = [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
-           if line.startswith("??") and "/" not in line[3:].rstrip("/")]
-    own = (G, GM / "workshop" / "bench", GM / "workshop" / "vaults")      # not workshop/vendor: clones are not our code
-    return out + [f"{rel(path)} is a cache folder among the code" for top in own for path in top.rglob("__pycache__")]
+    return [f"{line[3:]} is at the root, untracked and not ignored" for line in status.splitlines()
+            if line.startswith("??") and "/" not in line[3:].rstrip("/")]
+
+
+HOOK_PATH = re.compile(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"')
+
+
+def tracked(root: Path) -> set | None:
+    """The files git tracks under root, or None where git cannot say (no git, not a repo)."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return set(out.stdout.split("\0")) - {""} if out.returncode == 0 else None
+
+
+def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list:
+    """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
+    ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
+    UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
+    try:
+        hooks = json.loads(settings).get("hooks", {})
+    except ValueError as err:
+        return [f".claude/settings.json does not parse: {err}"]
+    commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
+    # On disk is not enough: a hook file this clone has and git does not (a local apply's .git/info/exclude hides it)
+    # is missing in every other clone. 2026-12-12: CI's checkup found 8 such hooks after the local one passed.
+    return [f"a hook runs {command!r}, but {name} is no file" if not (root / name).is_file() else
+            f"a hook runs {command!r}, but {name} is not in git (other clones lack it: git add -f it)"
+            for command in commands for name in HOOK_PATH.findall(command)
+            if not (root / name).is_file() or (known is not None and name not in known)]
+
+
+def hooks() -> list:
+    path = GM / ".claude" / "settings.json"
+    return hook_paths(path.read_text(encoding="utf-8"), GM, tracked(GM)) if path.is_file() else []
+
+
+def hooks_selftest() -> bool:
+    good = '{"hooks": {"Stop": [{"hooks": [{"command": "python \\"$CLAUDE_PROJECT_DIR/README.md\\" x"}]}]}}'
+    bad = good.replace('README.md\\" x', 'README.md x\\"')
+    untracked = hook_paths(good, GM, {"CONTRACT.md"})
+    return (hook_paths(good) == [] and len(hook_paths(bad)) == 1 and hook_paths("{") != []
+            and len(untracked) == 1 and "not in git" in untracked[0] and hook_paths(good, GM, {"README.md"}) == [])
+
+
+def preflight() -> list:
+    """Every hook in .claude/settings.json passes hook-preflight's static checks (.claude/skills/hook-preflight): its
+    interpreter is on PATH, its matcher is a regex, the scripts it names exist. A FAIL there is a hook that errors on
+    every call, or with onFailure: block, blocks every matching tool. Static only (--no-run): no hook is executed.
+    An interpreter missing from PATH is the machine's state, not the repo's (CI has no rtk; a session that installed
+    rtk.base has it), so that one FAIL is left to the doctor on the machine and not counted here."""
+    tool = GM / ".claude" / "skills" / "hook-preflight" / "hook_preflight.py"
+    settings = GM / ".claude" / "settings.json"
+    if not (tool.is_file() and settings.is_file()):
+        return []
+    spec = importlib.util.spec_from_file_location("hook_preflight", tool)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return [f".claude/settings.json: {text}" for level, text in module.preflight(settings, GM, run=False) if level == "FAIL" and not machine_only(text)]
+
+
+def machine_only(text: str) -> bool:
+    """A preflight FAIL that says only that a hook's interpreter is not on this machine's PATH."""
+    return re.search(r"interpreter '[^']+' is not on PATH", text) is not None
+
+
+
+def machine_only_selftest() -> bool:
+    """A hook whose interpreter this machine lacks is not a repo fault; a missing script or a bad matcher still is."""
+    return (machine_only("PreToolUse[Bash] rtk hook claude: interpreter 'rtk' is not on PATH; the hook would error on every call")
+            and not machine_only("PreToolUse[Bash] python x.py: script x.py does not exist")
+            and not machine_only("PreToolUse[Bas(h] matcher is not a regex"))
+
+def argv_repo_lines(source: str) -> list:
+    """The lines where an installer's code reads `sys.argv[1]` itself (not a slice, not inside a string)."""
+    return sorted({node.lineno for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Subscript)
+                   and ast.unparse(node.value) == "sys.argv" and isinstance(node.slice, ast.Constant) and node.slice.value == 1})
+
+
+def argv_repo() -> list:
+    """Every install.py takes its repo through settings_merge.repo_arg, never `sys.argv[1]` read by hand: that one
+    took no argument for an IndexError, `--help` for a folder, and a mistyped path for a repo to write into
+    (2026-12-13: eleven installers still did; all now go through repo_arg)."""
+    return [f"{rel(path)}:{line} reads sys.argv[1]: take the repo with settings_merge.repo_arg(sys.argv[1:], __doc__)"
+            for path in TEXT if path.name == "install.py" for line in argv_repo_lines(TEXT[path])]
+
+
+def argv_repo_selftest() -> bool:
+    return (argv_repo_lines("import sys\ninstall(Path(sys.argv[1]))\nrun(['x', sys.argv[1], '--fix'])\n") == [2, 3]
+            and argv_repo_lines("import sys\nrepo_arg(sys.argv[1:], __doc__)\ns = 'p=sys.argv[1]'\nsys.argv[2]\n") == [])
+
+
+WIN_BAD = re.compile(r'[:*?"<>|\\\x00-\x1f]')
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10))}
+
+
+def windows_unsafe(paths) -> list:
+    """Paths a Windows checkout cannot write: a name with : * ? " < > | \\ or a control byte, a name ending in a dot or
+    space, a reserved device name (CON, NUL, COM1...). One such path fails actions/checkout on windows-latest before any
+    test runs (2026-12-04: a grader named '05-the-reply-writes-nothing:-no-file-in.md' broke every Windows job of its branch)."""
+    out = []
+    for path in paths:
+        for seg in path.split("/"):
+            if WIN_BAD.search(seg) or seg.endswith((".", " ")) or seg.split(".")[0].upper() in WIN_RESERVED:
+                out.append(f"{path} cannot be checked out on Windows ({seg!r})")
+                break
+    return out
+
+
+def windows_selftest() -> bool:
+    return (windows_unsafe(["a/b.md", "a.b/c d.txt", "console.py"]) == []
+            and len(windows_unsafe(["x/05-nothing:-no-file.md", "aux.txt", "dir./f", "a/b?.md", "COM3"])) == 5)
+
+
+# Windows compares paths without case (PureWindowsPath sorts lower-cased parts), Linux and macOS by the bytes, so a
+# sorted(folder.iterdir()) written into a page reads as stale on one of them: the layout guard's home index listed
+# SPARK.md first on Linux and last on Windows, and every Windows CI job failed (2026-12-13). win_order runs each
+# generator's check with Path ordered as Windows orders it, so the class shows on Linux before Windows CI meets it.
+WIN_ORDER = ("import pathlib, runpy, sys\n"
+             "key = lambda p: p.as_posix().lower().split('/')\n"
+             "for op in ('__lt__', '__le__', '__gt__', '__ge__'):\n"
+             "    setattr(pathlib.PurePath, op, (lambda cmp: lambda a, b: cmp(key(a), key(b))"
+             " if isinstance(b, pathlib.PurePath) else NotImplemented)(getattr(list, op)))\n"
+             "sys.argv = sys.argv[1:]\n"
+             "sys.path.insert(0, str(pathlib.Path(sys.argv[0]).resolve().parent))\n"
+             "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+ORDERED = (("loadout/guards/layout/guard.py", "--homes"),            # each home's README index
+           ("loadout/guards/layout/guard.py", "--selftest"),         # its "home index order" case, made to bite on Linux
+           ("workshop/bench/benchGHM.py", "--map-check"))           # workshop/maps/PIECES.md and pieces.canvas
+
+
+def win_order(scripts=ORDERED, top: Path = GM) -> list:
+    """Each generator whose page is committed (ORDERED) still finds its page true when paths sort as Windows sorts
+    them, case ignored: a sorted(Path...) that reaches committed text sorts by text (key=lambda p: p.name)."""
+    out = []
+    for script, *args in scripts:
+        done = subprocess.run([sys.executable, "-S", "-B", "-c", WIN_ORDER, str(top / script), *args], cwd=top,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        if done.returncode != 0:
+            last = ((done.stdout + done.stderr).strip().splitlines() or ["no output"])[-1][:140]
+            out.append(f"`python {script} {' '.join(args)}` fails when paths sort as on Windows (case ignored): {last}. "
+                       "Sort what reaches the page by text: sorted(..., key=lambda p: p.name)")
+    return out
+
+
+def win_order_selftest() -> bool:
+    """A generator that lists sorted(folder.iterdir()) against its committed page holds on Linux and is caught here;
+    the same one sorting by name holds both ways."""
+    import tempfile
+    gen = ("import sys; from pathlib import Path\nhere = Path(sys.argv[0]).resolve().parent / 'box'\n"
+           "listed = [p.name for p in sorted(here.iterdir(){key})]\n"
+           "sys.exit(listed != (here.parent / 'PAGE.txt').read_text().split())\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        top = Path(tmp)
+        (top / "box").mkdir()
+        for name in ("SPARK.md", "b.md", "spark-a.json"):
+            (top / "box" / name).write_text("x", encoding="utf-8")
+        (top / "PAGE.txt").write_text("SPARK.md b.md spark-a.json", encoding="utf-8")
+        (top / "old.py").write_text(gen.replace("{key}", ""), encoding="utf-8")
+        (top / "new.py").write_text(gen.replace("{key}", ", key=lambda p: p.name"), encoding="utf-8")
+        plain = subprocess.run([sys.executable, "-S", "-B", str(top / "old.py")], cwd=top).returncode
+        return (plain == 0 or sys.platform == "win32") and len(   # on Windows the plain sort already ignores case
+               win_order((("old.py",),), top)) == 1 and win_order((("new.py",),), top) == []
 
 
 def text() -> list:
-    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, and the JSON parses."""
+    """A git hook has unix line ends (a CR breaks a sh hook), no code file starts with a byte-order mark, the JSON parses,
+    and no path git tracks is one a Windows checkout cannot write (windows_unsafe)."""
     out = [f".githooks/{p.name} has Windows line ends" for p in sorted((GM / ".githooks").glob("*")) if p.is_file() and b"\r\n" in p.read_bytes()]
     out += [f"{rel(path)} starts with a byte-order mark" for path in CODE if path.read_bytes().startswith(b"\xef\xbb\xbf")]
     for name in (".claude/settings.json", ".mcp.json", "workshop/vaults/pieces/pieces.canvas"):
@@ -326,7 +657,8 @@ def text() -> list:
             json.loads(read(name) or "{}")
         except ValueError:
             out.append(f"{name} is not valid JSON")
-    return out
+    out += drive_letters(read(".mcp.json"))
+    return out + windows_unsafe(p for p in git(*ASKED[4]).split("\0") if p)
 
 
 def backup() -> list:
@@ -348,14 +680,12 @@ def pages() -> dict:
     """Every text a reader is sent to, by its repo path: the markdown and stack files, and each code file's docstrings."""
     if not WORDS:
         roots = (G, GM / "workshop" / "bench", GM / "workshop" / "maps", GM / "workshop" / "vaults")
-        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research"}
+        skip = {"archived", "insights", "demo", "practices", "perm handoffs", "research", "evals"}
         docs = [GM / "README.md"] + sorted(p for root in roots for kind in ("*.md", "*.txt") for p in root.rglob(kind)
                                            if not skip & set(p.parts))
         WORDS.update({rel(p): p.read_text(encoding="utf-8", errors="replace") for p in docs if p.is_file()})
         for path in CODE:
-            said = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree(path))
-                    if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
-            WORDS[rel(path)] = "\n".join(said)
+            WORDS[rel(path)] = "\n".join(summary(path)["docs"])
     return WORDS
 
 
@@ -372,11 +702,13 @@ def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
     # the git folder every checkout shares: GM/.git in the main one; in a worktree .git is a file, the folder is the main one's
-    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    run = subprocess.run(["git", "-C", str(GM), "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         stdin=subprocess.DEVNULL, timeout=120)
     common = Path(run.stdout.strip()) if not run.returncode else GM / ".git"
     common = common if common.is_absolute() else GM / common
     for page, text in pages().items():
         for word, rooted in sorted(named(text)):
+            word = word.split("::")[0]                    # `file.py::function`, a citation graphify reads; ASKED.md checks the function
             if not rooted and (word.startswith(ELSEWHERE) or word.split("/")[0] not in HERE):   # only a path written as here
                 continue
             if word.startswith(".claude/worktrees/"):     # a session's worktree is removed when its work is merged: a log names one that was
@@ -400,10 +732,8 @@ def retired() -> list:
     code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
     for path in CODE:
         lines = TEXT[path].splitlines()
-        for node in ast.walk(tree(path)):
-            if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
-                    and ast.get_docstring(node, clean=False) is not None:
-                lines[node.body[0].lineno - 1:node.body[0].end_lineno] = [""] * (node.body[0].end_lineno - node.body[0].lineno + 1)
+        for first, last in summary(path)["spans"]:
+            lines[first - 1:last] = [""] * (last - first + 1)
         code += lines
     code = "\n".join(code)
     dead = {name for name in gone - live if len(name) > 4 and re.search(r"[._-]", name) and name not in code}
@@ -434,6 +764,13 @@ def tables() -> list:
     return out
 
 
+def homes() -> list:
+    """Every file in a home of workshop/maps/HOMES.txt fits that home's name rule, and each home's README block is
+    the one guard.py --homes-write gives (the layout guard holds the rule; this reads it at every checkup)."""
+    guard = load(G / "guards" / "layout" / "guard.py")
+    return guard.homes_faults()
+
+
 def generated() -> list:
     """A page that says "Generated by `X`" names a generator that is there."""
     return [f"{page} says it is generated by {tool.split()[0]}, which is not there"
@@ -459,6 +796,8 @@ def defines(path: Path, name: str) -> bool:
     """A Python file defines the name (a function, class or assignment at any depth); any other file holds the words."""
     if path.suffix != ".py":
         return name in path.read_text(encoding="utf-8", errors="replace")
+    if path in TEXT:                   # a code file the checkup already parsed is not parsed again
+        return name in summary(path)["defined"]
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
             return True
@@ -499,6 +838,69 @@ def constitution(text: str | None = None, root: Path = GM) -> list:
     return out
 
 
+def dispatched(source: str) -> set:
+    """The verbs ghmGHM.py's main() answers: the keys of its `passing` and `doors` dicts and every string `word` is
+    compared to (`word == "x"`, `word in ("x", "y")`), minus the help and version flags."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) \
+                and any(isinstance(t, ast.Name) and t.id in ("passing", "doors") for t in node.targets):
+            found |= {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        elif isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "word" \
+                and isinstance(node.ops[0], (ast.Eq, ast.In)):
+            right = node.comparators[0]
+            found |= {c.value for c in ([right] if isinstance(right, ast.Constant) else getattr(right, "elts", []))
+                      if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return found - {"help", "--help", "-h", "--version", "--selftest"}
+
+
+def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None,
+             main: str | None = None) -> list:
+    """CONTRACT.md is the whole outside of `ghm`: every command ghmGHM.py's docstring lists has a row, every verb its
+    main() dispatches is in that docstring and has a row (2026-12-13: `ghm away` was wired but on neither), every surface
+    case (workshop/bench/surface/cases.txt) is named in a row and has its snapshot, and every snapshot has a case.
+    The box is sealed only while its label is true (2026-12-05: sessions that use GHM read this page, not the code)."""
+    text = read("CONTRACT.md") if text is None else text
+    if not text:
+        return ["CONTRACT.md is missing: the outside of ghm has no page"]
+    source = read("loadout/ghmGHM.py")
+    door = (ast.get_docstring(ast.parse(source)) or "") if door is None else door
+    if main is None:
+        tree = ast.parse(source)
+        main = next((ast.get_source_segment(source, f) or "" for f in tree.body
+                     if isinstance(f, ast.FunctionDef) and f.name == "main"), "")
+    verbs = {w for line in door.splitlines() if line.startswith("    ghm ")
+             for w in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
+    folder = GM / "workshop" / "bench" / "surface"
+    if cases is None:
+        cases = [line.split("|")[0].strip() for line in read("workshop/bench/surface/cases.txt").splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+    saved = {p.name[:-len(".windows.txt")] if p.name.endswith(".windows.txt") else p.stem   # a case's Windows twin
+             for p in folder.glob("*.txt") if p.name != "cases.txt"} if saved is None else saved
+    wired = dispatched(main) if main else set()
+    out = [f"ghm {v} is dispatched but not in the help" for v in sorted(wired - verbs)]
+    out += [f"ghm {v} has no row in CONTRACT.md" for v in sorted(verbs | wired) if f"`ghm {v}" not in text]
+    out += [f"surface case {c} is named in no CONTRACT.md row" for c in cases if c not in text]
+    out += [f"surface case {c} has no snapshot: surfaceGHM.py update {c}" for c in cases if c not in saved]
+    out += [f"surface snapshot {s}.txt has no case in cases.txt" for s in sorted(saved - set(cases))]
+    return out
+
+
+def contract_selftest() -> bool:
+    """A true page passes; a command with no row, a dispatched verb missing from the help (and from the page), a case
+    with no row, a case with no snapshot and a stray snapshot are each a fault."""
+    door, page = "    ghm go <x>    does\n    ghm a | b\n", "`ghm go` `ghm a` `ghm b` 01-x"
+    main = ('def main(argv):\n    word = argv[0]\n    if word in ("-h", "--version", "a"):\n        return 0\n'
+            '    if word == "go":\n        return 0\n    passing = {"b": "b.py"}\n    doors = {"go": go}\n')
+    unseen = " ".join(contract(page, door, ["01-x"], {"01-x"}, main.replace('"b.py"}', '"b.py", "far": "f.py"}')))
+    return (contract(page, door, ["01-x"], {"01-x"}, main) == []
+            and "ghm b has no row" in " ".join(contract(page.replace("`ghm b`", ""), door, ["01-x"], {"01-x"}, main))
+            and "ghm far is dispatched but not in the help" in unseen and "ghm far has no row" in unseen
+            and "02-y is named in no" in " ".join(contract(page, door, ["01-x", "02-y"], {"01-x", "02-y"}, main))
+            and "has no snapshot" in " ".join(contract(page, door, ["01-x"], set(), main))
+            and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"}, main)))
+
+
 def constitution_selftest() -> bool:
     """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
     good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
@@ -510,24 +912,138 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
-CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
-          stacks, order, copies, map_, proof, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, constitution]
-
-
-def faults() -> list[str]:
+def small_verdicts(root: Path | None = None) -> list:
+    """WARNINGS, not faults: a skill eval's RESULTS.md that reports TIE, WIN or LOSS on fewer than MIN_CASES (6)
+    cases. Under 6 no sign test can be under ALPHA, so such a verdict is TOO FEW, not a TIE or a WIN (benchGHM.
+    case_verdict; card 2026-11-28_ExCM5BsC). Cases are read from an `N won / M lost / K tied` count near the verdict
+    line, else `N cases` on it, else the rows of the page's first `| case |` table."""
     out = []
-    ask()
-    for check in CHECKS:
-        try:
-            out += [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
-        except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
-            out.append(f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}")
+    for page in sorted((root or G / "skills").rglob("evals/RESULTS.md")):
+        lines = page.read_text(encoding="utf-8", errors="replace").splitlines()
+        table = 0
+        for n, line in enumerate(lines):
+            if re.match(r"\|\s*case\s*\|", line, re.I):
+                table = next((k for k, row in enumerate(lines[n + 2:]) if not row.startswith("|")), len(lines) - n - 2)
+                break
+        said = [n for n, line in enumerate(lines) if re.match(r"\s*(verdict|`?VERDICT:)", line, re.I)
+                and re.search(r"\b(TIE|WIN|LOSS|TOO FEW)\b", line)]
+        if not said or "TOO FEW" in lines[said[-1]]:      # the newest verdict (pages grow at the end) is the one that counts
+            continue
+        n = said[-1]
+        counts = re.search(r"(\d+) won\s*/\s*(\d+) lost\s*/\s*(\d+) tied", " ".join(lines[n:n + 2]))
+        stated = re.search(r"\((\d+) cases?\b", lines[n]) or re.search(r"\b(\d+) cases?\b", lines[n])
+        cases = sum(map(int, counts.groups())) if counts else int(stated.group(1)) if stated else table
+        if cases < 6:
+            out.append(f"{page.relative_to(root or G / 'skills').parent.parent.as_posix()} ({cases} cases)")
     return out
 
 
+def small_verdicts_selftest() -> bool:
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    pages = {"a/a.x": "| case | with |\n|---|---|\n| one | 1 |\n| two | 0 |\n\nVerdict for every case: TIE by construction.\n",
+             "b/b.x": "Verdict (verdict.py): `VERDICT: TIE (p=0.5)`, 2 won / 0 lost / 1 tied.\n",
+             "c/c.x": "Verdict: WIN, 6 won / 0 lost / 1 tied.\n",
+             "d/d.x": "Verdict: TOO FEW (2 cases; 6 needed).\n",
+             "e/e.x": "VERDICT: with_skill vs without_skill: TIE (p=0.250)\n",
+             "f/f.x": "Verdict: TIE (2 cases).\n\n## Re-run\n\nVerdict (2026-12-13): TOO FEW (2 cases; 6 needed).\n"}
+    for rel, text in pages.items():
+        (root / rel / "evals").mkdir(parents=True)
+        (root / rel / "evals" / "RESULTS.md").write_text(text, encoding="utf-8")
+    return small_verdicts(root) == ["a/a.x (2 cases)", "b/b.x (3 cases)", "e/e.x (0 cases)"]
+
+
+CHECKS = [compiles, loads, docstring, shape, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
+          stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
+          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo]
+
+
+# The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
+# needs no parse and starts first; the files are then parsed side by side, one share a CPU, while the checks that
+# read no summary run; the rest share the summaries (2026-12-13: one process parsing all 621 files was half the wait).
+EARLY = ("loads",)
+GROUPS = (("paths",), ("retired",))
+PARSED = ("compiles", "docstring", "stdlib", "no_cache", "installed", "guards", "root", "text", "backup", "tables",
+          "generated", "constitution")     # read summaries, so run once they are in; one missing here is slower, not wrong
+
+
+def run(check) -> list[str]:
+    try:
+        return [f"{check.__name__.strip('_').replace('_', ' '):11} {line}" for line in check()]
+    except Exception as error:          # a check that cannot run is itself a fault, never a silent pass
+        return [f"{check.__name__.strip('_'):11} COULD NOT RUN: {type(error).__name__}: {error}"]
+
+
+def fork(group: list, work=None) -> tuple:
+    """Run a group of checks in a child process; its lines come back through a pipe. git's answers (RUNNING) are
+    each read by the one check that asked, in whichever process that check runs. With work, the child sends back
+    what work() returns instead."""
+    read_end, write_end = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(read_end)
+        try:
+            data = json.dumps(work() if work else {check.__name__: run(check) for check in group}).encode()
+            with os.fdopen(write_end, "wb") as pipe:
+                pipe.write(data)
+        finally:
+            os._exit(0)
+    os.close(write_end)
+    return pid, read_end, group
+
+
+def collect(child: tuple) -> dict:
+    pid, read_end, group = child
+    with os.fdopen(read_end, "rb") as pipe:
+        data = pipe.read()
+    os.waitpid(pid, 0)
+    try:
+        return json.loads(data)
+    except ValueError:                  # a child that died is a fault of each of its checks, never a silent pass
+        return {c.__name__: [f"{c.__name__.strip('_'):11} COULD NOT RUN: its process died"] for c in group}
+
+
+def faults(parallel: bool = True) -> list[str]:
+    """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
+    answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
+    ask()
+    if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
+        return [line for check in CHECKS for line in run(check)]
+    named = {check.__name__: check for check in CHECKS}
+    pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
+    children = [fork(pick(EARLY))]
+    shares = [[0] for _ in range(workers())]     # [bytes, files...]: largest file first, to the share with fewest bytes
+    for path in sorted(TEXT, key=lambda p: len(TEXT[p]), reverse=True):
+        share = min(shares, key=lambda share: share[0])
+        share[0] += len(TEXT[path])
+        share.append(path)
+    shares = [share[1:] for share in shares]
+    parsers = [fork([], lambda share=share: summaries(share)) for share in shares] if len(shares) > 1 else []
+    taken = set(EARLY).union(*GROUPS)
+    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(PARSED)}
+    if not parsers:
+        summaries(shares[0])
+    else:                               # parsed side by side, before the next forks: every process shares the summaries
+        for parser in parsers:
+            with os.fdopen(parser[1], "rb") as pipe:
+                data = pipe.read()
+            os.waitpid(parser[0], 0)
+            try:
+                SUMMARY.update({Path(path): said for path, said in json.loads(data).items()})
+            except ValueError:
+                pass                    # a parser that died: each check parses what it reads itself
+    children += [fork(pick(group)) for group in GROUPS]
+    found.update({check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(found)})
+    for child in children:
+        found.update(collect(child))
+    return [line for check in CHECKS for line in found[check.__name__]]
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    found = faults()
-    print("".join(line + "\n" for line in found) + f"{len(CHECKS)} checks, {len(found)} faults")
-    sys.exit(1 if found else 0)
+    found = faults(parallel="--serial" not in sys.argv)
+    small = small_verdicts()
+    print("".join(line + "\n" for line in found) + (f"WARN {len(small)} skill evals report TIE, WIN or LOSS on under 6 cases "
+          f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES): " + ", ".join(small) + "\n" if small else "")
+          + f"{len(CHECKS)} checks, {len(found)} faults")
+    sys.stdout.flush()
+    os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)

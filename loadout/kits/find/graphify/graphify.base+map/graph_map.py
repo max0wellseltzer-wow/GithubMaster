@@ -53,14 +53,14 @@ CAP = int(os.environ.get("GHM_MAP_CAP") or 900)
 NAMES = 40        # functions and classes named per file. With the doubled CAP every telling name fits (10,645 B, 2026-11-19)
 COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
-ASK = ("`graphify query \"<words>\" --budget 600`, `graphify explain <name>`, `graphify affected <name>` (what a "
-       "change would touch). These commands are all it takes: do not load the graphify skill to ask the graph (52 KB, "
-       "then carried in every request; it is for building a graph from new material).")
-INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). Before you create a file, "
-         "a function or a class, find it below or ask: " + ASK + " Extend what exists. Do not build a second one.")
-AGAIN = ("The map of what already exists is printed when a session starts, and after a clear or a compaction: not "
-         "again when a session is resumed. Before you create a file, a function or a class, ask the graph: "
-         + ASK + " Extend what exists. Do not build a second one.")
+ASK = ("Find code through the graph, one Bash call, before grep or opening files: `graphify def <name>` (where), "
+       "`graphify callers <name>` (who calls it), `graphify outline <file>`, `graphify affected <name>` (what a "
+       "change touches), `graphify query \"<words>\" --budget 600` (fuzzy). Grep only what the graph misses. No "
+       "graphify skill needed (52 KB in every request).")
+INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). " + ASK + " Before you create "
+         "a file, a function or a class, find it below or ask. Extend what exists. Do not build a second one.")
+AGAIN = ("The map is printed at start and after a clear or a compaction, not on resume. " + ASK + " Before you "
+         "create a file, a function or a class, ask the graph. Extend what exists. Do not build a second one.")
 
 
 def about() -> list:
@@ -76,9 +76,29 @@ def about() -> list:
     return []
 
 
+def graphed_repos(folder: Path) -> list:
+    """The repos in a folder with no code of its own that have a graph, by graph_fresh's own rule (so the two hooks
+    never disagree about a folder); [] for any other folder, or when graph_fresh cannot be found."""
+    sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
+    try:
+        import graph_fresh
+    except ImportError:
+        return []
+    held = graph_fresh.ROOT
+    try:
+        graph_fresh.turn(folder)
+        return [kid.name for kid in graph_fresh.repos() if (kid / "graphify-out" / "graph.json").is_file()]
+    finally:
+        graph_fresh.turn(held)
+
+
 def build() -> str:
     held = next((path for path in (GRAPH, HOME) if path.is_file()), None)
     if not held:
+        kids = graphed_repos(GRAPH.parents[1])
+        if kids:
+            return (f"No graph for this folder: it only holds repos, each with its own ({', '.join(kids)}). Ask one "
+                    f"from inside it, as `cd {kids[0]} && graphify def <name>`. " + ASK)
         return "No code graph yet: run `graphify update .` (the map of what already exists is printed from it)."
     graph = json.loads(held.read_text(encoding="utf-8"))
     degree: Counter = Counter()
@@ -118,6 +138,9 @@ def build() -> str:
             continue
         out += head + [line]
         used, last = used + cost, folder
+    if not out:      # under the 900 B cap the opening fills it: no file is listed, so none is pointed "below"
+        opening[-1] = opening[-1].replace("find it below or ask.", "ask the graph.")
+        left = 0
     tail = [f"(+{left} more files not shown: ask the graph)"] if left else []
     tail += [] if held == GRAPH else ["(This is the main checkout's map: this worktree's own graph is still being built.)"]
     return "\n".join(opening + out + tail)
@@ -128,6 +151,11 @@ def said(event: dict) -> str:
     when it started, so it is not given the whole map again: measured on 2026-11-17, 23 sessions were resumed
     24 times, about 8,000 characters each time. A start, a clear and a compaction get the map."""
     return AGAIN if event.get("source") in ("resume", "fork") else build()
+
+
+def for_hook(text: str) -> str:
+    """A warning goes to the owner only, never to the model (Max, 2026-12-05); the map itself goes to the model."""
+    return json.dumps({"systemMessage": text, "suppressOutput": True}) if text.startswith("No code graph yet") else text
 
 
 def selftest() -> int:
@@ -159,6 +187,24 @@ def selftest() -> int:
         for source in ("startup", "resume"):
             if "--budget 600" not in said({"source": source}) or "graphify skill" not in said({"source": source}):
                 problems.append(f"a {source} was not given the budgeted query, or was not told the skill is not needed")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        # a folder of repos (a cloud session's /home/user): each repo has a graph, the folder none. It was told to run
+        # `graphify update .`, which would graph every repo again as one (2026-12-11), right after graph_fresh said
+        # the repos' graphs were kept.
+        GRAPH = HOME = Path(tmp) / "graphify-out" / "graph.json"
+        for kid in ("alpha", "beta"):
+            (Path(tmp) / kid / ".git").mkdir(parents=True)
+            (Path(tmp) / kid / "graphify-out").mkdir()
+            (Path(tmp) / kid / "graphify-out" / "graph.json").write_text('{"nodes": [], "links": []}', encoding="utf-8")
+        text = said({"source": "startup"})
+        if "graphify update ." in text or "cd alpha && graphify def" not in text:
+            problems.append(f"a folder of repos was told to graph itself, not to ask each repo's graph: {text!r}")
+        (Path(tmp) / "tool.py").write_text("x = 1\n", encoding="utf-8")     # code of its own: it does need a graph
+        if "graphify update ." not in said({"source": "startup"}):
+            problems.append("a folder with code of its own and no graph was not told to build one")
+    warn = for_hook("No code graph yet: run `graphify update .`")
+    if not warn.startswith('{"systemMessage"') or for_hook("map: x") != "map: x":
+        problems.append("the no-graph warning was not sent to the owner only, or the map was wrapped")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GRAPH MAP " + ("FAILED" if problems else "OK"))
@@ -183,6 +229,6 @@ if __name__ == "__main__":
     except Exception:
         pass
     try:
-        print(said(event))
+        print(for_hook(said(event)))
     except Exception as error:                      # a broken map must never stop a session from starting
         print(f"(code map unavailable: {type(error).__name__}: {error})")

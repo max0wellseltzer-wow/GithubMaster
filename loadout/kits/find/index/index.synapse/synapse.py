@@ -196,7 +196,7 @@ def store_path(cwd=None) -> Path:
     return (Path(cwd or Path.cwd()) / common).resolve() / STORE
 
 
-def default_folder(root: Path) -> Path:
+def transcripts_folder(root: Path) -> Path:
     """Claude Code names a project's folder after its path, every character that is not a letter or digit as '-'."""
     return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
 
@@ -970,9 +970,9 @@ def apply_ledger(table: Table, eps: list, cards: list) -> tuple:
 
 
 def do_learn(paths: list, root: Path, store: Path, ledger=None) -> str:
-    files = transcripts_in(paths or [default_folder(root)])
+    files = transcripts_in(paths or [transcripts_folder(root)])
     if not files:
-        raise SystemExit("synapse: no transcripts under " + ", ".join(str(p) for p in paths or [default_folder(root)]))   # the paths as
+        raise SystemExit("synapse: no transcripts under " + ", ".join(str(p) for p in paths or [transcripts_folder(root)]))   # the paths as
         # they are written, not a list's repr (which doubles every backslash of a Windows path)
     table, eps = Table(), episodes_of(files, root)
     for ep in eps:
@@ -995,7 +995,7 @@ def do_learn(paths: list, root: Path, store: Path, ledger=None) -> str:
 
 
 def do_replay(paths: list, root: Path, k: int) -> list:
-    files = transcripts_in(paths or [default_folder(root)])
+    files = transcripts_in(paths or [transcripts_folder(root)])
     scored = [e for e in episodes_of(files, root)]
     if not scored:
         raise SystemExit("synapse: no episodes to replay")
@@ -1028,7 +1028,7 @@ def do_replay(paths: list, root: Path, k: int) -> list:
 
 def do_reflexes(paths: list, root: Path) -> list:
     groups = Counter()
-    for ep in episodes_of(transcripts_in(paths or [default_folder(root)]), root):
+    for ep in episodes_of(transcripts_in(paths or [transcripts_folder(root)]), root):
         if len(ep["calls"]) == 1 and len(ep["calls"][0][1]) == 1:
             (target,) = ep["calls"][0][1]
             if target.startswith("$ ") and len(ep["cmds"]) == 1 and read_only_head(ep["cmds"][0]) == target[2:]:   # the WHOLE command
@@ -1082,6 +1082,7 @@ def main() -> int:
 # ---------------------------------------------------------------- selftest
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # throwaway repos here take no machine's git config (the bench runs every selftest under a hostile one)
     import time
     bad = []
     tmp = Path(tempfile.mkdtemp()).resolve()
@@ -1425,7 +1426,8 @@ def selftest() -> int:
     write(away, "w.jsonl", ev)
     far = tmp / "away.json"
     cli("--store", str(far), "--root", str(repo), "learn", str(away))
-    asked = cli("--store", str(far), "--root", str(repo), "ask", "outside the cwd please", "-k", "5").stdout.split()
+    asked = cli("--store", str(far), "--root", str(repo), "ask", "outside the cwd please", "-k", "5").stdout.split("\n")
+    asked = [part for line in asked for part in line.split(None, 1)[1:] or line.split()]     # "score path": a path may hold a space (a TMPDIR does)
     bad += [f"a file outside the cwd must stay absolute and one under it must be repo-relative: {asked}"] * ((repo / "auth.py").as_posix() not in asked or "sub/inner.py" not in asked or "auth.py" in asked)   # a target is written with /
 
     gone = tmp / "gone"                      # replay offers a file only if it still exists (ghost.py was never created)

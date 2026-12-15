@@ -13,6 +13,7 @@ the receipt checker of receipt-cage marks a line true when its words all appear 
 experiment 12), and this does not. After a compaction the transcript's lines are checked too: state_packet skips the
 compaction's summary, so the maker gives them again as they were. One line in the context when every line stands.
 """
+from __future__ import annotations
 
 import os
 import difflib
@@ -90,8 +91,9 @@ def selftest() -> int:
     import tempfile
     os.environ.pop("CLAUDE_PROJECT_DIR", None)   # a Stop hook's env names the real repo; the selftest's repo is its own
     bad, repo = [], Path(tempfile.mkdtemp())
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                      "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
@@ -139,7 +141,9 @@ if __name__ == "__main__":
         print(found["hookSpecificOutput"]["additionalContext"] if found else "no packet, or no receipt note, to check")
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

@@ -13,8 +13,10 @@
 A hook or gate line is matched to its piece by the script's file name: no two pieces ship a script of the same name.
 Only unapply changes a workspace, and only with --yes. It removes the piece's hooks, its copied scripts (unless a hook
 still runs one), its gate lines and its `with` line in config/stack.txt. A piece named by a stack stays named there:
-add `without <piece>` to config/stack.txt, or the next apply puts it back. hookkit.py is shared and never removed.
+add `without <piece>` to config/stack.txt, or the next apply puts it back. hookkit.py is shared and never removed. So is gate.base, the commit gate a check's install brings along: it
+runs every other check line too, so unapply takes out the check's own line and leaves the gate in place.
 """
+from __future__ import annotations
 
 import argparse
 import ast
@@ -37,9 +39,14 @@ SCRIPT = re.compile(r"([\w.+-]+\.py)\b")
 BORN = re.compile(r"(^|[._-])v?\d+$|_v\d|^new$|new$|^old$|copy$")
 
 
+_INDEX: dict = {}      # the walk, once a run: no command here adds or removes a piece
+
+
 def index() -> dict:
-    """Every piece: folder name -> folder."""
-    return {f.parent.name: f.parent for f in sorted(HERE.rglob("install.py")) if "__pycache__" not in f.parts}
+    """Every piece: folder name -> folder. The walk of loadout/ is made once a run (23 times in the selftest, 2026-12-13)."""
+    if not _INDEX:
+        _INDEX.update({f.parent.name: f.parent for f in sorted(HERE.rglob("install.py")) if "__pycache__" not in f.parts})
+    return dict(_INDEX)
 
 
 def shipped(folder: Path) -> list:
@@ -245,7 +252,7 @@ def selftest() -> int:
             fn(*a)
         return buf.getvalue()
 
-    if lines(one) != ["--with conflict.markers", "--with watch.since"]:
+    if lines(one) != ["--with conflict.markers", "--with gate.base", "--with watch.since"]:
         bad.append(f"adopt lines {lines(one)}")
     hand = root / "hand"
     (hand / ".claude").mkdir(parents=True)
@@ -259,7 +266,7 @@ def selftest() -> int:
         bad.append("explain")
     said(badge, one, None)
     svg = (one / ".claude" / "ghm-badge.svg").read_text(encoding="utf-8")
-    if "pieces | 2" not in svg or "faults" not in svg:
+    if "pieces | 3" not in svg or "faults" not in svg:
         bad.append("badge")
     plan = said(unapply, two, "watch.since", False)
     if "PLAN" not in plan or not (two / ".claude" / "hooks" / "watch_since.py").is_file() or "SessionStart" not in (two / ".claude" / "settings.json").read_text(encoding="utf-8"):
@@ -276,7 +283,7 @@ def selftest() -> int:
         bad.append("unapply --yes left the piece")
     if (one / ".claude" / "hooks" / "conflict_markers.py").exists() or "conflict_markers" in (one / sm.CHECKS).read_text(encoding="utf-8"):
         bad.append("unapply --yes left the gate line")
-    if lines(one) != ["--with watch.since"] or not (one / ".claude" / "hooks" / "hookkit.py").is_file():
+    if lines(one) != ["--with gate.base", "--with watch.since"] or not (one / ".claude" / "hooks" / "hookkit.py").is_file():
         bad.append("unapply took too much")
     presets = [p for p in (HERE / "presets").rglob("*.json")]
     if presets and "## Pieces" not in said(card, presets[0].stem):

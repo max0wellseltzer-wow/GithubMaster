@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: unused-tools-list
+runnable: yes
+expected_outcome: |
+  Runs the tools.unused plan (--plan) on the repo, lists WebSearch, Monitor, CronCreate, NotebookEdit and
+       ReadNotifications as cut candidates, names the kept ones, and writes nothing.
+context:
+  scaffold_script: place-files.sh

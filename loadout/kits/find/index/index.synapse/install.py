@@ -37,6 +37,7 @@ def install(repo: Path) -> Path:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # throwaway repos here take no machine's git config (the bench runs every selftest under a hostile one)
     sys.path.insert(0, str(G / "kits"))
     import hookkit as kit
     kit.scratch()                                        # what this makes goes when it ends (one run left 29 folders)

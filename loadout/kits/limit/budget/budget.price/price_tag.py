@@ -21,6 +21,7 @@ nearest: memory.recipes (a like prompt is handed the recipe that solved it); del
 read from the transcripts, not written by a session. budget.meter prices the next turn; this prices the task.
 Cost every session: no tokens unless a dear task matches, then a few lines, once. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -241,7 +242,9 @@ if __name__ == "__main__":
             print(f"{cost / 1e6:6.2f}M  {' '.join(text.split())[:110]}")
         sys.exit(0)
     try:
-        said = reply(json.loads(sys.stdin.read() or "{}"), threshold)
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        said = reply(event, threshold)
         if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(said)

@@ -347,7 +347,7 @@ def pages(only: str | None = None, say=print) -> dict:
 
 
 PRIVATE = [(re.compile(r"\bMax's\b"), "the owner's"), (re.compile(r"\bMax\b"), "the owner")]
-SECRET = re.compile(r"max0wellseltzer@|[A-Za-z]:[/\\]Users[/\\]\w{2,}|[A-Za-z]:[/\\]GithubMaster", re.I)   # C:\\Users\\x: an example
+SECRET = re.compile(r"[\w.+-]+@gmail\.com|[A-Za-z]:[/\\]Users[/\\]\w{2,}|[A-Za-z]:[/\\]GithubMaster", re.I)   # C:\\Users\\x: an example
 
 
 EVENT = {"PreToolUse": "before a tool", "PostToolUse": "after a tool", "PostToolUseFailure": "after a failed tool",
@@ -850,6 +850,27 @@ def selftest_from_stack() -> list:
     return bad
 
 
+def selftest_one_warning() -> list:
+    """Four plugins installed and no Python: the owner is told once a session, not once a plugin."""
+    run_sh = Path(__file__).resolve().parent / "run.sh"
+    with tempfile.TemporaryDirectory() as tmp:
+        bare = Path(tmp) / "bin"
+        bare.mkdir()
+        for tool in ("sh", "uname", "mkdir", "sed", "cat", "dirname", "cksum", "cut", "rm"):
+            found = shutil.which(tool)
+            if found:
+                (bare / tool).symlink_to(found)
+        env = {"PATH": str(bare), "HOME": tmp, "TMPDIR": tmp, "GHM_NATIVE": "0"}
+        said = []
+        for session in ("s-one", "s-one", "s-one", "s-one", "s-two"):
+            done = subprocess.run([str(bare / "sh"), str(run_sh), "--check"], input='{"session_id":"%s"}' % session,
+                                  env=env, capture_output=True, text=True, timeout=60)
+            said.append(done.stdout.count("systemMessage"))
+    if not shutil.which("sh"):
+        return []
+    return [f"no-Python warnings a plugin, a session: {said} (want [1, 0, 0, 0, 1])"] * (said != [1, 0, 0, 0, 1])
+
+
 def selftest() -> int:
     bad = []
     ok, why = take("kits/watch/watch/watch.selfmood")
@@ -863,7 +884,7 @@ def selftest() -> int:
     bad += ["a .claude/hooks path is run"] * (command.count(".claude/hooks/") != 1)
     none, why = take("kits/nothing/here")
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
-    bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe() + selftest_smoke()
+    bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe() + selftest_smoke() + selftest_one_warning()
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)
     bad += ["a piece in two plugins passed"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/y --z"]}) == [])

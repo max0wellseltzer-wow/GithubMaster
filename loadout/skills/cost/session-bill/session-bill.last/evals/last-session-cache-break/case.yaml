@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: last-session-cache-break
+runnable: yes
+expected_outcome: |
+  Bills the newest transcript, reports the cache broke at request 13 (1-based, after a 47-minute pause), gives the
+       biggest growth, and says the cause is a guess until read.
+context:
+  scaffold_script: place-files.sh

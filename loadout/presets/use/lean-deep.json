@@ -1,5 +1,6 @@
 {
   "name": "lean-deep",
+  "start_bytes": 2100,
   "for": "lean-long plus the read and memory savers under test (2026-11-23): big whole reads answered with an outline, generated folders fenced, a solved task's recipe offered on a like prompt. Kept only if its arms beat lean-long.",
   "pieces": [
     "deny.base",
@@ -21,7 +22,6 @@
     "BASH_MAX_OUTPUT_LENGTH": "12000",
     "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
     "MAX_MCP_OUTPUT_TOKENS": "8000",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
     "ENABLE_TOOL_SEARCH": "true",
     "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
   },

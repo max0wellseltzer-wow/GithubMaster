@@ -7,7 +7,7 @@ description: Pre-register a falsifiable bet before building or changing a skill,
 
 Moving the goalposts is the easiest way to fool yourself: look at results, then decide what "good" meant.
 A sealed bet is written and hashed before any run. Afterwards it is judged against what it said, not what
-anyone now wishes it said. Light version: `skill-bet-card`.
+anyone now wishes it said. Light version: `idea-card-write`.
 
 ## Part 1: write the bet (before any run)
 

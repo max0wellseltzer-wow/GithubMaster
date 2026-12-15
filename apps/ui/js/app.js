@@ -5,7 +5,7 @@
   "use strict";
   const GHM = window.GHM;
   const el = GHM.dom.el;
-  const ORDER = ["workspaces", "add", "stacks", "usage", "programs", "settings", "keys"];
+  const ORDER = ["workspaces", "buttons", "add", "stacks", "usage", "programs", "settings", "keys"];
   const FAULT_CHECK_MS = 5 * 60 * 1000;
   let renderSeq = 0;
 

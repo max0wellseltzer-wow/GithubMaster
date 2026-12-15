@@ -1,0 +1,67 @@
+"""verifyGHM: changed GithubMaster? One command for the three proofs a change must pass, run side by side.
+
+    gate     config/checks.txt, as the pre-commit hook runs it (check_gate.py --run)
+    checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
+    surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
+
+    python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
+    python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
+                                                    "exit", "last", "next", "tail"}]}
+
+Each proof that failed gets the tail of its output and a `next:` line, what to do about it. Exit 0 all held, 1 not.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROOFS = (
+    ("gate", [sys.executable, "-S", "-B", "loadout/checks/gate/gate.base/check_gate.py", "--run"]),
+    ("checkup", [sys.executable, "-B", "workshop/bench/checkupGHM.py"]),
+    ("surface", [sys.executable, "-B", "workshop/bench/surfaceGHM.py"]),
+)
+TAIL = 15   # lines of a failed proof's output shown
+NEXT = {    # what to do when a proof fails
+    "gate": "each `FAILED` line above names a config/checks.txt command: run that one alone, fix what it says",
+    "checkup": "each fault line names the file and what is untrue there: fix that file (or the page that says it)",
+    "surface": "a ghm command prints something new: on purpose, run surfaceGHM.py update <case> and fix CONTRACT.md; "
+               "else fix the code",
+}
+
+
+def run(command: list[str]) -> tuple[int, list[str]]:
+    # the gate's checks side by side: GithubMaster's own share nothing (the bench's selftests each use their own temp folders)
+    env = {**os.environ, "GHM_GATE_JOBS": os.environ.get("GHM_GATE_JOBS") or "8"}
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
+
+
+def main() -> int:
+    with ThreadPoolExecutor(len(PROOFS)) as pool:
+        results = list(pool.map(lambda proof: run(proof[1]), PROOFS))
+    proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
+               "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
+              for (name, _), (code, lines) in zip(PROOFS, results)]
+    failed = [proof["name"] for proof in proofs if not proof["ok"]]
+    if "--json" in sys.argv:
+        print(json.dumps({"ok": not failed, "proofs": proofs}, indent=1))
+        return 1 if failed else 0
+    for proof in proofs:
+        print(f"{'ok  ' if proof['ok'] else 'FAIL'}  {proof['name']:8} {proof['last']}")
+    for proof in proofs:
+        if not proof["ok"]:
+            print(f"\n--- {proof['name']} (exit {proof['exit']}), last {len(proof['tail'])} lines:")
+            print("\n".join(proof["tail"]))
+            print(f"next: {proof['next']}")
+    print(f"\nVERIFY FAILED: {', '.join(failed)}" if failed else f"VERIFY OK ({len(PROOFS)} proofs)")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

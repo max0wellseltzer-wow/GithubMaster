@@ -15,6 +15,7 @@ A Read, an Edit and a Write still need the whole path: the line on top says to p
 cuts one string, the folder, from every tool that prints paths. Cost every session: no tokens unless it acts, then
 fewer. Standard library only; no state.
 """
+from __future__ import annotations
 
 import json
 import re
@@ -90,7 +91,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

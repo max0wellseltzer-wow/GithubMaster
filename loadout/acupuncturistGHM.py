@@ -32,6 +32,9 @@ Points, by meridian (each line reads `<point>  <what is blocked>  needle: <comma
                 by SWELL_PART and SWELL_BYTES or more since the last session start that was examined here
   disk
     scratch     scratch/ holds over SCRATCH_MAX bytes: trimmed outputs and leftovers no one reads again
+  flow (pulseGHM.py: the last session's transcript against this workspace's own norm)
+    cold, results, hooks, helpers, reread, back, breath: where the last session spent more than usual; at most
+                three, strongest first. The meridians above read the workspace; this one reads how it was used
 
 What it does not count: what start hooks print (running them costs a start; `benchGHM.py --startload <repo>` does),
 tool definitions, the system prompt and plugins. Every threshold below is the owner's to change: none is measured,
@@ -70,6 +73,27 @@ def git(repo: Path, *args: str) -> tuple[str, int]:
         return "", 1
 
 
+def ask(repo: Path, *args: str) -> subprocess.Popen | None:
+    """Start git in `repo` without waiting: answer() reads what git() would have returned. Questions asked
+    together run side by side (each git start is ~10 ms here, more on a busy PC)."""
+    try:
+        return subprocess.Popen(["git", *args], cwd=repo, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def answer(run: subprocess.Popen | None) -> tuple[str, int]:
+    if run is None:
+        return "", 1
+    try:
+        return run.communicate(timeout=20)[0].strip(), run.returncode
+    except subprocess.SubprocessError:
+        run.kill()
+        run.communicate()
+        return "", 1
+
+
 def gitdir(repo: Path) -> Path | None:
     """This checkout's own git folder (a worktree has its own; HEAD, the index and a rebase live there)."""
     out, code = git(repo, "rev-parse", "--absolute-git-dir")
@@ -105,12 +129,11 @@ def load(repo: Path) -> dict:
     for page in sorted((repo / ".claude" / "rules").glob("**/*.md")):
         if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes()[:4000], re.S):
             rules += page.stat().st_size
-    skills = 0
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        text = page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
-        head = re.match(r"\A﻿?---\n(.*?)\n---", text, re.S)
-        skills += sum(len(line.encode()) for line in (head.group(1).splitlines() if head else [])
-                      if line.startswith(("name:", "description:")))
+    # benchGHM's own count (one copy, 2026-12-14): only skills the model is listed (no disable-model-invocation,
+    # not user-invocable-only), and a folded description in full. Imported, not run: no session, no hooks.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workshop" / "bench"))
+    import benchGHM
+    skills = sum(benchGHM.skill_bytes(head) for head in benchGHM.model_skills(repo).values())
     return {"claude.md": claude, "rules": rules, "skills": skills}
 
 
@@ -135,24 +158,29 @@ def git_points(repo: Path, now: float) -> list[str]:
             end = "`git bisect reset`" if verb == "bisect" else f"`git {verb} --continue` or `git {verb} --abort`"
             found.append(f"midway      {what} was started and not finished  needle: `git status`, then {end}")
             break
-    branch, code = git(repo, "symbolic-ref", "-q", "--short", "HEAD")
-    has_commit = git(repo, "rev-parse", "-q", "--verify", "HEAD")[1] == 0
+    asked = {name: ask(repo, *args) for name, args in (       # every question below at once; each is read once
+        ("branch", ("symbolic-ref", "-q", "--short", "HEAD")), ("head", ("rev-parse", "-q", "--verify", "HEAD")),
+        ("remote", ("remote",)), ("upstream", ("rev-list", "--count", "@{upstream}..HEAD")),
+        ("stash", ("stash", "list")), ("others", ("ls-files", "-z", "--others", "--exclude-standard")))}
+    branch, code = answer(asked["branch"])
+    has_commit = answer(asked["head"])[1] == 0
     if code != 0 and has_commit and not rebasing:
         found.append("detached    HEAD is on no branch: what is committed now belongs to nothing  "
                      "needle: `git switch -c <name>`")
-    if code == 0 and has_commit and git(repo, "remote")[0]:
-        ahead, ok = git(repo, "rev-list", "--count", "@{upstream}..HEAD")
+    remote, upstream = answer(asked["remote"]), answer(asked["upstream"])
+    if code == 0 and has_commit and remote[0]:
+        ahead, ok = upstream
         if ok != 0:                                         # no upstream: what no remote branch holds
             ahead = git(repo, "rev-list", "--count", "HEAD", "--not", "--remotes")[0]
         if ahead.isdigit() and int(ahead) > 0:
             n = int(ahead)
             found.append(f"unpushed    {n} commit{'s' if n > 1 else ''} on {branch} {'are' if n > 1 else 'is'} on no remote "
                          f"and would be lost with this machine  needle: `git push -u origin {branch}`")
-    stashes = git(repo, "stash", "list")[0].splitlines()
+    stashes = answer(asked["stash"])[0].splitlines()
     if len(stashes) >= STASH_MAX:
         found.append(f"stash       {len(stashes)} stashes are set aside  needle: `git stash list`, then "
                      "`git stash drop <entry>` for each one no longer wanted")
-    for line in git(repo, "ls-files", "-z", "--others", "--exclude-standard")[0].split("\0"):
+    for line in answer(asked["others"])[0].split("\0"):
         try:
             big = (repo / line).stat().st_size if line else 0
         except OSError:
@@ -163,9 +191,10 @@ def git_points(repo: Path, now: float) -> list[str]:
     return found
 
 
-def points(repo: Path, now: float | None = None, remember: bool = False) -> list[str]:
+def points(repo: Path, now: float | None = None, remember: bool = False, session: str = "") -> list[str]:
     """Every blocked point in one checkout, one line each. remember=True keeps this start load as the pulse the
-    next examination compares with (a session start does; a look by hand does not move it)."""
+    next examination compares with (a session start does; a look by hand does not move it). session: the one now
+    starting, whose own transcript is not the last session's."""
     now = time.time() if now is None else now
     repo = Path(repo).resolve()
     found = git_points(repo, now)
@@ -197,6 +226,12 @@ def points(repo: Path, now: float | None = None, remember: bool = False) -> list
     heap = size(scratch) if scratch.is_dir() else 0
     if heap > SCRATCH_MAX:
         found.append(f"scratch     scratch/ holds {kb(heap)}  needle: `find scratch -type f -mtime +2 -delete`")
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import pulseGHM
+        found += pulseGHM.points(repo, skip=session)[1]
+    except Exception:                  # transcripts are Claude Code's format and can change: the flow goes unread
+        pass
     return found
 
 
@@ -237,7 +272,7 @@ def start() -> int:
     try:
         at = Path(event.get("cwd") or (args[0] if args else os.getcwd()))
         repo = Path(git(at, "rev-parse", "--show-toplevel")[0] or at).resolve()
-        said = report(repo, points(repo, remember=True))
+        said = report(repo, points(repo, remember=True, session=str(event.get("session_id") or "")))
     except Exception as error:                   # never stops a session from starting
         said = f"acupuncturistGHM: could not examine this workspace: {type(error).__name__}: {error}"
     if said:
@@ -247,6 +282,7 @@ def start() -> int:
 
 def selftest() -> int:
     """Each point planted in a throwaway repo is found alone; a clean one shows none; a start tells a point once."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import tempfile
     cases = []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -293,6 +329,21 @@ def selftest() -> int:
         (repo / ".claude" / "rules" / "b.md").write_text("---\npaths: src/**\n---\n" + "x" * (RULES_MAX + 1))
         points(repo, remember=True)
         cases.append(("an unconditional rule counts, a `paths:` rule does not", names() == ["rules"]))
+        sk = repo / ".claude" / "skills"
+        for name, head in (("hid", "name: hid\ndescription: " + "h" * 50 + "\ndisable-model-invocation: true"),
+                           ("off", "name: off\ndescription: " + "o" * 50),
+                           ("shown", "name: shown\ndescription: >-\n  " + "f" * 40 + "\n  " + "g" * 40)):
+            if name == "shown":
+                cases.append(("a skill hidden from the model is not counted", load(repo)["skills"] == 0))
+            (sk / name).mkdir(parents=True)
+            (sk / name / "SKILL.md").write_text(f"---\n{head}\nother: 1\n---\nbody", encoding="utf-8")
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"skillOverrides": {"off": "user-invocable-only"}}))
+        cases.append(("a folded description counts in full",
+                      load(repo)["skills"] == len("name: shown") + len("description: >-") + 2 * (40 + 1)))
+        for name in ("shown", "hid", "off"):
+            (sk / name / "SKILL.md").unlink()
+            (sk / name).rmdir()
+        (repo / ".claude" / "settings.json").unlink()
         (repo / "scratch").mkdir()
         (repo / "scratch" / "x").write_bytes(b"\0" * (SCRATCH_MAX + 1))
         cases.append(("a heavy scratch/ is found", "scratch" in names()))

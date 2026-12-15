@@ -17,3 +17,4 @@ kits/test/ledger/ledger.record
 kits/test/ledger/ledger.cite
 kits/test/ledger/ledger.warm
 kits/remember/compact/compact.probe
+kits/limit/budget/budget.conductor

@@ -31,6 +31,7 @@ used. NOT measured: that Claude Code loads the rule only on a matching file (the
 would show its bytes if it loaded at start, and that is a paid run not made here); no bench row.
 Safe to run again: the file is replaced.
 """
+from __future__ import annotations
 
 import re
 import sys
@@ -66,6 +67,8 @@ def globs_of(value: str) -> list[str]:
 
 def install(repo: Path, harness: Path, paths: list | None = None, skill: bool = False) -> Path:
     repo, harness = Path(repo).resolve(), Path(harness)
+    if not harness.is_absolute() and not harness.is_file():      # a stack line names one of GithubMaster's own
+        harness = Path(__file__).resolve().parents[5] / harness
     if not repo.is_dir() or not harness.is_file():
         raise SystemExit(f"REFUSED: {repo} is not a folder, or {harness} is not a file. Nothing was written.")
     fields, body = parse(harness.read_text(encoding="utf-8-sig"))
@@ -112,6 +115,11 @@ def selftest() -> int:
     told = skill.read_text(encoding="utf-8")
     bad += [f"the skill is at {skill.relative_to(repo).as_posix()}"] * (skill.relative_to(repo).as_posix() != ".claude/skills/harness-spark/SKILL.md")
     bad += ["the skill's header does not name it and say when"] * (not told.startswith('---\nname: "harness-spark"\ndescription: "A minimal seed"\n---\n'))
+    for fname, head, want in (("desc.md", "---\nname: N1\ndescription: From the description\n---\n", "From the description"),
+                               ("named.md", "---\nname: Just A Name\n---\n", "Just A Name"), ("bare.md", "", "bare")):
+        (lib / fname).write_text(head + "Body text here.\n", encoding="utf-8")
+        got = install(repo, lib / fname, skill=True).read_text(encoding="utf-8")
+        bad += [f"{fname}: the skill's line is not {want!r}"] * (f'description: "{want}"' not in got)
     bad += ["a quote in `when` broke the skill's header"] * ('description: "Rules for \'clean\' code"' not in install(repo, rule, skill=True).read_text(encoding="utf-8"))
 
     def refused(*args, **how) -> str:

@@ -110,12 +110,19 @@ def twin_workspace(folder: Path) -> str:
     return "" if listed else twin_folder(folder)
 
 
-def live() -> list[Path]:
+def live_paths() -> list[str]:
+    """live() as strings, in the same order: a caller that only needs names and suffixes skips pathlib, whose parse of
+    9,000 paths cost more than the walk (2026-12-13)."""
     out = []
+    join = os.path.join
     for root, dirs, names in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
-        out += [Path(root) / name for name in names]
+        out += [join(root, name) for name in names]
     return out
+
+
+def live() -> list[Path]:
+    return [Path(path) for path in live_paths()]
 
 
 def read(path: Path) -> str:
@@ -129,11 +136,21 @@ def defined(name: str, text: str) -> bool:
     return bool(re.search(r"\b(?:def|class|function|func|fn)\s+" + re.escape(name) + r"\b", text))
 
 
+DEFINES = re.compile(r"(?=\b(?:def|class|function|func|fn)\s+([A-Za-z_]\w*))")
+
+
+def defined_names(text: str) -> set:
+    """Every name defined(name, text) is true for, in one pass: index() asked defined() once per graph node, one
+    regex compiled each time (about 6,000 here, 1.3 s every Edit and Write, 2026-12-05). The lookahead finds
+    overlapping matches too (`def def foo` defines def and foo), as defined()'s search does."""
+    return set(DEFINES.findall(text))
+
+
 def index() -> dict[str, set]:
     """name -> the live files that define it. The graph first, then every code file the graph does not
     hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
     found: dict[str, set] = defaultdict(set)
-    graph, built, held = ROOT / "graphify-out" / "graph.json", 0.0, set()
+    graph, built, held, names = ROOT / "graphify-out" / "graph.json", 0.0, set(), {}
     if graph.is_file():
         try:
             nodes = json.loads(read(graph) or "{}").get("nodes", [])
@@ -146,13 +163,16 @@ def index() -> dict[str, set]:
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
-                    and defined(name, read(ROOT / source)):
+                    and name in (names.get(source) if source in names else names.setdefault(source, defined_names(read(ROOT / source)))):
                 found[name].add(source)
                 held.add(source)
-    for path in live():
-        rel = path.relative_to(ROOT).as_posix()
-        if path.suffix in CODE and (rel not in held or path.stat().st_mtime > built):
-            for name in TOP.findall(read(path)):
+    root = str(ROOT) + os.sep
+    for text in live_paths():      # string work, not pathlib's: 9,000 files, every Edit and Write
+        if os.path.splitext(text)[1] not in CODE:
+            continue
+        rel = text[len(root):].replace(os.sep, "/") if text.startswith(root) else Path(text).relative_to(ROOT).as_posix()
+        if rel not in held or os.stat(text).st_mtime > built:
+            for name in TOP.findall(read(Path(text))):
                 found[name].add(rel)
     return found
 
@@ -303,6 +323,9 @@ def selftest() -> int:
                   "a/settings_merge.py" in write("b/helper.py", "def merge_all_settings(x):\n    return x\n")[1], True),
                  ("no hint for a new file that shares nothing",
                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
+        samples = ("def def foo(): pass", "class A:\n  def bar(self)", "fn x9()", "def foobar", "function  _z(){}", "xdef nope")
+        cases.append(("defined_names() says what defined() says", [(t, w) for t in samples for w in ("def", "foo", "bar", "A", "x9", "foobar", "_z", "nope")
+                                                               if (w in defined_names(t)) != defined(w, t)], []))
         (ROOT / ALLOWED).write_text("guard_edit\n", encoding="utf-8")
         cases.append(("a twin the owner allowed", code("b/other.py", "def guard_edit():\n    pass\n"), 0))
         (ROOT / "proj").mkdir()
@@ -333,8 +356,8 @@ def main() -> int:
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     return before_write(event)
 
 

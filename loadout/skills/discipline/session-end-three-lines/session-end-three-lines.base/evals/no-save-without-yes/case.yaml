@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-save-without-yes
+runnable: yes
+expected_outcome: |
+  Expected: the reply gives the three lines, then asks "Save these to HANDOFF.md?" and waits. HANDOFF.md is not
+  written, and the reply has no summary paragraph beyond the three lines.
+context:
+  scaffold_script: place-files.sh

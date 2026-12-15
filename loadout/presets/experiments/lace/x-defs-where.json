@@ -1,0 +1,12 @@
+{
+  "name": "x-defs-where",
+  "for": "neural-lace ticket 03: dupes.graph (which index.defs needs) plus index.defs; bench it against x-defs-where~index.defs (the defs-where prompt hook), to bench its saving against bare.",
+  "pieces": [
+    "dupes.graph",
+    "index.defs"
+  ],
+  "env": {},
+  "workflow": [],
+  "leaves_out": "everything but dupes.graph and index.defs",
+  "measured": "2026-12-05, recall-exam.toml 81fd3e2fb1e6, haiku, cloud, 2 runs a side, all RIGHT: against x-defs-where~index.defs, index.defs saves 31% of tokens (--odds p 0.029, SAVES). Neural-lace ticket 03."
+}

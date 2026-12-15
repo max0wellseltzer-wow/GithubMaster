@@ -249,6 +249,7 @@ def main(argv: list) -> int:
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         event = {}
+    event = event if isinstance(event, dict) else {}
     if not ledgers:
         return 0
     code, msg = decide(event, ledgers, state_dir, max_blocks)

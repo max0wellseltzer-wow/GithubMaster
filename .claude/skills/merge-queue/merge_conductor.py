@@ -138,6 +138,7 @@ def coverage(base: str, old: str, new: str, cwd: str | None = None) -> list[str]
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     with tempfile.TemporaryDirectory() as d:
         def g(*a: str) -> str:
             return git(*a, cwd=d).stdout.strip()

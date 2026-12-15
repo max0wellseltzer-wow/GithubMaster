@@ -22,6 +22,7 @@ both (not seen in that library), and an import made by a string (importlib) is n
 Safe to run again.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -37,7 +38,7 @@ GATE = G / "checks" / "gate" / "gate.base" / "install.py"
 
 
 def install(repo: Path) -> None:
-    settings_merge.piece(GATE).add(Path(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
+    settings_merge.piece(GATE).add(settings_merge.repo_folder(repo).resolve(), HERE / "changed_tests.py", "lift.changed")
 
 
 def more(repo: Path, git, files: dict) -> list:
@@ -50,15 +51,17 @@ def more(repo: Path, git, files: dict) -> list:
 
     (repo / "src/b.py").write_text(files["src/b.py"], encoding="utf-8")
     (repo / "tests/test_b.py").write_text(files["tests/test_b.py"].replace("== 3", "== 2"), encoding="utf-8")
-    done = check()
+    done = check(".", "--dry")      # --dry: these two read the choice alone; the runs are checked above and below
     bad += [f"a test that changed itself was not run: {done.stdout!r}"] * ("1 of 2 tests import them: tests/test_b.py" not in done.stdout)
     news = {"pkg/__init__.py": "", "pkg/land.py": "def one():\n    return 1\n", "src/caf\u00e9.py": "v = 1\n",
             "tests/test_land.py": "from pkg import land\nassert land.one() == 1\n",
             "tests/test_cafe.py": "import sys\nsys.path.insert(0, 'src')\nfrom caf\u00e9 import v\nassert v == 1\n"}
     for name, text in news.items():
-        (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (repo / name).write_text(text, encoding="utf-8")
-    done = check()
+        # 2026-12-04: named in bytes, so a non-ASCII name can be made where the file-system encoding is ASCII (LC_ALL=C)
+        path = Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + name.encode("utf-8")))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+    done = check(".", "--dry")
     bad += [f"new untracked files did not choose their new tests: {done.stdout!r}"] * (
         "tests/test_cafe.py" not in done.stdout or "tests/test_land.py" not in done.stdout)
     remote = Path(tempfile.mkdtemp())
@@ -72,7 +75,7 @@ def more(repo: Path, git, files: dict) -> list:
     bad += [f"run from a subfolder, `from pkg import land` did not choose test_land: {done.stdout!r}"] * (
         done.returncode != 1 or "FAILED tests/test_land.py" not in done.stdout)
     (repo / "pkg/land.py").write_text(news["pkg/land.py"], encoding="utf-8")
-    (repo / "src/caf\u00e9.py").write_text("v = 2\n", encoding="utf-8")
+    Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + "src/caf\u00e9.py".encode("utf-8"))).write_bytes(b"v = 2\n")
     git("commit", "-qam", "break, not pushed")
     done = check()
     bad += [f"a committed but unpushed change (to a non-ASCII name) was not tested: {done.stdout!r}"] * (
@@ -96,11 +99,42 @@ def more(repo: Path, git, files: dict) -> list:
     return bad
 
 
+def brief(repo: Path, check) -> list:
+    """A failure comes back short and pointed (2026-12-14, usage): each failing test once, its message, the line it
+    failed at, the changed file it imports; a parametrized test's other cases counted; a script's caret lines dropped.
+    One run of the check for both (each run is a cold pytest)."""
+    import importlib.util
+    bad, made = [], {"tests/test_m.py": "import sys\nsys.path.insert(0, 'src')\nfrom a import one\n\nif __name__ == '__main__':\n"
+                                       "    got = one()\n    assert got == 1, f'one() gave {got}'\n"}   # pytest collects nothing: a script
+    pytest = importlib.util.find_spec("pytest") is not None
+    if pytest:
+        made["tests/test_p.py"] = ("import sys\nsys.path.insert(0, 'src')\nimport pytest\nfrom a import one\n\n"
+                                   "@pytest.mark.parametrize('n', [1, 2, 3])\ndef test_times(n):\n    assert one() * n == n\n")
+    for name, text in made.items():
+        (repo / name).write_text(text, encoding="utf-8")
+    (repo / "src/a.py").write_text("def one():\n    return 0\n", encoding="utf-8")
+    out = check().stdout
+    block = lambda name: out.split(f"FAILED {name}", 1)[-1].split("\nFAILED ", 1)[0]  # noqa: E731
+    if pytest:
+        for want in (" (imports changed src/a.py)", "test_times (+2 more cases): assert (0 * 1) == 1", "at tests/test_p.py:8", "3 failed"):
+            bad += [f"the pytest failure lacks {want!r}: {block('tests/test_p.py')!r}"] * (want not in block("tests/test_p.py"))
+        bad += [f"the pytest failure is long: {block('tests/test_p.py')!r}"] * (len(block("tests/test_p.py").strip().splitlines()) > 5)
+    script = block("tests/test_m.py")
+    bad += [f"the script failure has caret lines, no place or no message: {script!r}"] * (
+        "^^" in script or "at tests/test_m.py:7" not in script or "AssertionError: one() gave 0" not in script)
+    for name in made:
+        (repo / name).unlink()
+    (repo / "src/a.py").write_text("def one():\n    return 1\n", encoding="utf-8")
+    return bad
+
+
 def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo,  # noqa: E731
                                        capture_output=True, text=True)
-    git("init", "-q")
+    git("init", "-q", "--template=")
+    for key, val in (("core.hooksPath", os.devnull), ("core.autocrlf", "false"), ("core.safecrlf", "false"), ("commit.gpgsign", "false")):
+        git("config", key, val)                              # 2026-12-04: the fixture takes nothing from the machine's git config
     files = {"src/a.py": "def one():\n    return 1\n", "src/b.py": "def two():\n    return 2\n",
              "tests/test_a.py": "import sys\nsys.path.insert(0, 'src')\nfrom a import one\nassert one() == 1\n",
              "tests/test_b.py": "import sys\nsys.path.insert(0, 'src')\nimport b as B\nassert B.two() == 3\n"}
@@ -128,6 +162,7 @@ def selftest() -> int:
     (repo / "src/a.py").write_text(files["src/a.py"], encoding="utf-8")
     (repo / "src/b.py").write_text("def two():\n    return 2  # test_b fails as committed\n", encoding="utf-8")
     bad += ["a change to b.py did not run test_b, imported as `import b as B`"] * ("FAILED tests/test_b.py" not in check().stdout)
+    bad += brief(repo, check)
     bad += more(repo, git, files)
     shutil.rmtree(repo, ignore_errors=True)
     for item in bad:

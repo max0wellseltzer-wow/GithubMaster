@@ -22,7 +22,7 @@ None. Reads the source files you name, does the arithmetic.
    ```bash
    python3 -B {{GHM}}/loadout/skills/bench/lever-multiplier/lever_mult.py --measured --lever <name>:<save>:<on>:<source> --lever ... --target 0.8
    ```
-4. If it refuses: the refused lever has no source file. Measure it, or leave it out and say the figure is missing that lever.
+4. If it refuses: the refused lever has no usable source file. The reason is printed: missing, documentation (a README or SKILL.md, or a backup of one), a backup or old copy, a hidden file, placeholder text (TODO, TBD, FIXME, placeholder), empty, a symbolic link to any of these, or a name with a line break. Measure it, or leave it out and say the figure is missing that lever.
 5. Read the result as in `lever-multiplier-paper`. Quote the figure with its sources.
 
 ## Report

@@ -73,6 +73,8 @@ def selftest() -> int:
     pages_run = run(str(vault))
     bad += [f"a folder of pages: {pages_run.stdout!r}"] * (pages_run.returncode != 1 or "1 skills read, 1 over" not in pages_run.stdout)
     bad += ["a path that is not there was accepted"] * (run(str(repo / "none")).returncode != 2)
+    bad += ["a missing path was not named"] * ("REFUSED: not there: " not in run(str(repo / "none")).stdout)
+    bad += ["a path given as text was not read"] * (len(cap.skills([str(repo / ".claude" / "skills" / "small" / "SKILL.md")])) != 1)
     bad += ["a misspelled option was accepted"] * (run("--cpa", "1").returncode != 2)
     bad += ["a repo with no skills was faulted"] * (subprocess.run([sys.executable, "-S", "-B", str(install(Path(tempfile.mkdtemp())))],
                                                                   capture_output=True, text=True).returncode != 0)

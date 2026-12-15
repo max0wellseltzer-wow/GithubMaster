@@ -69,6 +69,8 @@ def selftest() -> int:
     bad += [f"request 1 of the session is not first, at 0.0%: {lines[:1]}"] * (not lines or "  0.0% read" not in lines[0])
     bad += [f"the helper's own start is not 95.1%: {lines[1:2]}"] * (len(lines) < 2 or " 95.1% read" not in lines[1])
     bad += [f"the total is wrong: {lines[-1:]}"] * (lines[-1:] != ["2 starts: 10,000 of 20,520 tokens read from cache (48.7%)"])
+    sized = run("--by-folder", str(repo / "logs")).stdout.splitlines()     # the helper under subagents/ left out
+    bad += [f"--by-folder gave {sized}"] * (sized != ["logs: 1 sessions, start median 10,010 tokens (min 10,010, max 10,010), 0.0% read from cache"])
     twice = run(str(repo / "logs"), str(logs / "a.jsonl")).stdout.splitlines()
     bad += [f"a file named twice was counted twice: {twice[-1:]}"] * (twice[-1:] != lines[-1:])
     side = repo / "side.jsonl"                        # a helper's request inline, before the session's own request 1
@@ -99,6 +101,9 @@ def selftest() -> int:
     usage.write_text(json.dumps({**row, "cache_write": 105400}) + "\n", encoding="utf-8")
     done = run("--rows", str(usage))
     bad += [f"a row 100 tokens off its transcript passed: {done.stdout!r}"] * (done.returncode != 1 or "'cache_write': (105500, 105400)" not in done.stdout)
+    probe = settings_merge.piece(tool)
+    bad += ["a request with nothing in it was not read as empty"] * (probe.flat({"tools": None, "system": None, "messages": None}) != []
+                                                                       or probe.flat({"messages": [{"role": "user", "content": None}]}) != [])
     for item in bad:
         print("  " + item)
     print("CACHE PROBE FAILED" if bad else "CACHE PROBE OK (request 1 of a session and of a helper; a row checked against its transcript)")

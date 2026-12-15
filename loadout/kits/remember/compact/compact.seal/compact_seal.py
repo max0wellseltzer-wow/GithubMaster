@@ -10,6 +10,7 @@ budget.cap's own once-a-session file (.claude/budget-cap.said, as `compact.seal:
 session is new, so is the count). The context of a request is bill.py's held(): input, cache read and cache write,
 each request once, a helper's (sidechain) not the session's. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -81,6 +82,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     try:
         told = json.loads(sys.stdin.read() or "{}")
+        told = told if isinstance(told, dict) else {}
         said = line(told, int(os.environ.get("GHM_SEAL_AT") or 0), os.environ.get("CLAUDE_PROJECT_DIR", ""))
         if said:
             print(json.dumps({"systemMessage": said}))

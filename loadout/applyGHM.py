@@ -28,6 +28,9 @@ nothing recorded and no stack named, it asks which stack, what to leave out, and
 script gets the guide and a refusal instead: nobody is there to answer.
 A workspace wired by hand with only some of a piece's hooks is not a stack: applying one would add the rest.
 
+Every stack gets the FLOOR pieces last (settings_merge.FLOOR: breath.ladder, save points at commit, push and merge;
+doctor.base, which refreshes hook copies older than GithubMaster's at each start); --without leaves one out.
+
 Before the first piece is installed, the programs the pieces run (rtk, graphify, Obsidian...) are looked for
 (readyGHM.py). One that is missing is shown in a banner that moves for a moment at a terminal: what it stops
 and the command that installs it. --install-tools runs those commands first. The workspace also gets
@@ -44,13 +47,17 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import hashlib
+import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import textwrap
-from pathlib import Path
+import time
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 G = Path(__file__).resolve().parent        # loadout/
 STACKS = G / "stacks"                      # where the stack files are
@@ -64,6 +71,7 @@ ME = f'python "{(G / "applyGHM.py").as_posix()}"'    # this tool where it is now
 NOTED = "# The stacks applied here."
 NOTE = f"{NOTED} To apply them again: {ME} <this folder>"
 MAP = G.parent / "workshop" / "maps" / "PIECES.md"
+FLOOR = settings_merge.FLOOR                # under every stack, last; `--without <name>` leaves one out
 
 
 def stacks_here() -> list[str]:
@@ -77,11 +85,13 @@ def how_many(count: int) -> str:
 def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     """The pieces of a stack in order, each with its arguments. An included stack's pieces come first."""
     path = STACKS / (name + ".txt")
-    if not path.is_file() or name in inside:
+    if not re.fullmatch(r"[\w.+-]+", name) or not path.is_file() or name in inside:
         raise SystemExit(f"REFUSED: there is no stack named {name!r} in {STACKS}. The stacks: {', '.join(stacks_here())}.")
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
+            if words[0] != "stack" and (PureWindowsPath(words[0]).anchor or PurePosixPath(words[0]).is_absolute() or ".." in Path(words[0].replace("\\", "/")).parts):
+                raise SystemExit(f"REFUSED: {path} names {words[0]!r}, a path outside loadout/. Nothing was installed.")
             out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(where(words[0]), words[1:])]
     return out
 
@@ -107,16 +117,19 @@ def needed(piece: str) -> list[str]:
     A program an installer needs (rtk, graphify) is not a piece: the installer says that itself when it runs."""
     script = G / piece / "install.py"
     text = script.read_text(encoding="utf-8") if script.is_file() else ""
-    last = {name.rsplit("/", 1)[-1] for name in installable()}
     found = re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
+    if not found:                       # most installers need nothing: skip listing every piece
+        return []
+    last = {name.rsplit("/", 1)[-1] for name in installable()}
     return [need for need in found if need in last]
 
 
 def installable() -> list[str]:
     """Every piece an install.py installs, as its path under loadout/: `<kind>/<thing>/<thing>.<variant>`, with a
     group folder or none between (`kits/<group>/<thing>/...`). A piece's folder sits in the one named for its thing."""
-    return sorted(path.parent.relative_to(G).as_posix() for path in G.rglob("install.py")
-                  if path.parent.name.split(".")[0].split("+")[0] == path.parent.parent.name)
+    from settings_merge import _pieces  # one walk of loadout/ per process, shared with find_piece
+    return sorted(folder.relative_to(G).as_posix() for folders in _pieces(G).values() for folder in folders
+                  if folder.name.split(".")[0].split("+")[0] == folder.parent.name)
 
 
 def where(piece: str) -> str:
@@ -175,6 +188,7 @@ def lineup(stacks: list, extra: dict, without: list) -> list[tuple[str, list, st
     skipped, `with` arguments follow the stack's own, and a piece only `with` names comes last."""
     rows = [(piece, arguments + extra.get(piece, []), "stack " + name) for name in stacks for piece, arguments in read_stack(name)]
     rows += [(piece, arguments, "added by --with") for piece, arguments in extra.items() if piece not in {row[0] for row in rows}]
+    rows += [(piece, [], "floor: under every stack") for piece in FLOOR if stacks and piece not in {row[0] for row in rows}]
     out = []
     for row in rows:
         if row[0] not in without and row[:2] not in [had[:2] for had in out]:      # in two stacks: installed once
@@ -235,6 +249,42 @@ def choose(repo: Path, extra: dict, without: list, ask) -> tuple[str, list] | No
     return (name, without + left) if yes else None
 
 
+def stop_tree(job: subprocess.Popen) -> None:
+    """Stop a program and every program it started. Stopping only the installer left graphify building a huge repo
+    in the background after apply had already said STOPPED (2026-12-11)."""
+    if job.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(job.pid), "/T", "/F"], capture_output=True, timeout=60)
+    else:
+        try:
+            os.killpg(job.pid, 9)
+        except ProcessLookupError:
+            pass
+    try:
+        job.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        job.kill()
+
+
+def run_installer(command: list[str], timeout: float | None = None) -> int:
+    """Run one piece's installer in a process group of its own; past the time limit (or on Ctrl+C) the whole group
+    is stopped, then subprocess.TimeoutExpired (or KeyboardInterrupt) is raised. Returns the exit code."""
+    limit = INSTALL_TIMEOUT if timeout is None else timeout
+    import warmrun      # a child forked from one warm interpreter where it can be (~60 ms less a piece), in a session
+    script = warmrun.usable(command, settings_merge.unsigned(), None)   # of its own all the same; else a fresh process
+    if script and os.name != "nt":
+        return warmrun.shared().run(command, env=settings_merge.unsigned(), stdin_null=True, new_session=True,
+                                    timeout=limit).returncode
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    job = subprocess.Popen(command, stdin=subprocess.DEVNULL, env=settings_merge.unsigned(), **group)
+    try:
+        return job.wait(timeout=limit)
+    except BaseException:
+        stop_tree(job)
+        raise
+
+
 def main(argv: list | None = None, ask=None) -> int:
     """`ask` is how a person is asked (input, at a terminal). False: nobody is there to answer."""
     ap = argparse.ArgumentParser(description="Apply a stack to a workspace. With no folder: the guide.")
@@ -254,6 +304,21 @@ def main(argv: list | None = None, ask=None) -> int:
             print("\n".join(guide()))
         return 0
     repo = a.repo.resolve()
+    try:       # two applies at once on one repo would each write the record from what they read: one stack lost
+        import fcntl
+        lock = open(Path(tempfile.gettempdir()) / ("ghm-apply-" + hashlib.sha1(str(repo).encode()).hexdigest()), "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    except ImportError:
+        pass
+    for name in ("settings.json", "settings.local.json"):       # one that does not parse is refused here, not by a traceback mid-install
+        try:
+            held = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")) if (repo / ".claude" / name).is_file() else {}
+        except ValueError as error:
+            raise SystemExit(f"REFUSED: {repo / '.claude' / name} is not valid JSON ({error}); comments and trailing commas are not JSON. Nothing was installed.")
+        if not isinstance(held, dict):
+            raise SystemExit(f"REFUSED: {repo / '.claude' / name} is not a JSON object. Nothing was installed.")
+        if held.get("disableAllHooks") and not a.plan:
+            print(f"WARNING: {name} sets disableAllHooks: no hook installed here will run.")
     recorded, had_extra, had_without = chosen(repo)
     given = {piece_named(words[0]): words[1:] for words in map(shlex.split, a.extra) if words}
     extra = {**had_extra, **{piece: arguments for piece, arguments in given.items() if arguments or piece not in had_extra}}
@@ -288,13 +353,16 @@ def main(argv: list | None = None, ask=None) -> int:
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
+        sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
-            done = subprocess.run([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments],
-                                  stdin=subprocess.DEVNULL, timeout=INSTALL_TIMEOUT)
+            code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
         except subprocess.TimeoutExpired:
-            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds. {at} of "
-                             f"{how_many(len(rows))} installed. Run its install.py yourself to see what it waits for.") from None
-        if done.returncode:
+            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
+            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
+                             f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
+                             "yourself to see what it waits for.") from None
+        if code:
+            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
             raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
                              "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
@@ -366,6 +434,79 @@ def selftest() -> int:
         except SystemExit as refusal:
             if "rtk.base" not in str(refusal):
                 problems.append("a misspelt piece was refused without the name it is near")
+        # an installer past its time is stopped with what it started (a graph build it ran kept going, 2026-12-11)
+        mark = Path(tmp) / "grandchild.pid"
+        child = ("import subprocess, sys, time\n"
+                 "kid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                 f"open({str(mark)!r}, 'w').write(str(kid.pid))\n"
+                 "time.sleep(120)\n")
+        started = time.time()
+        try:
+            run_installer([sys.executable, "-c", child], timeout=3)
+            problems.append("an installer past its time limit was not stopped")
+        except subprocess.TimeoutExpired:
+            pass
+        if time.time() - started > 60:
+            problems.append("stopping an installer past its time took over a minute")
+        try:
+            pid = int(mark.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pid = 0
+            problems.append("the test installer never started its own program")
+        if pid:
+            time.sleep(0.5)
+            if os.name == "nt":
+                alive = str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+            else:
+                try:
+                    os.kill(pid, 0)
+                    alive = not Path(f"/proc/{pid}/stat").is_file() or ") Z " not in Path(f"/proc/{pid}/stat").read_text()
+                except ProcessLookupError:
+                    alive = False
+            if alive:
+                problems.append("a program the installer started kept running after the installer was stopped")
+        if run_installer([sys.executable, "-c", "raise SystemExit(3)"]) != 3:
+            problems.append("an installer's exit code was not returned")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(said):
+        out, bad = Path(tmp) / "out", Path(tmp) / "bad"
+        for name, held in (("settings.json", "// c\n{}"), ("settings.local.json", ""), ("settings.json", "[1]")):
+            (bad / ".claude").mkdir(parents=True, exist_ok=True)
+            (bad / ".claude" / name).write_text(held, encoding="utf-8")
+            try:
+                main([str(bad), "safe"])
+                problems.append(f"a {name} holding {held!r} was installed over")
+            except SystemExit as refusal:
+                if "REFUSED" not in str(refusal) or (bad / "config").exists():
+                    problems.append(f"{name} holding {held!r} was not refused cleanly, or something was written")
+            (bad / ".claude" / name).unlink()
+        (bad / ".claude" / "settings.json").write_text("{}", encoding="utf-8")        # must-pass: valid, even BOM + CRLF
+        (bad / ".claude" / "settings.local.json").write_text('\ufeff{"disableAllHooks": true}\r\n', encoding="utf-8")
+        said.seek(0), said.truncate()
+        main([str(bad), "safe", "--plan"]), main([str(bad), "safe"])
+        if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
+            problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
+        out.mkdir(), (Path(tmp) / "link").mkdir(), (Path(tmp) / "link" / ".claude").symlink_to(out)
+        try:
+            main([str(Path(tmp) / "link"), "safe"])
+            problems.append("an install went through a .claude link out of the repo")
+        except SystemExit:
+            if any(out.iterdir()):
+                problems.append("an install wrote through a .claude link out of the repo")
+        for line in ("/etc", "\\\\etc", "C:/x", "C:\\x", "C:x", "../../x", "kits/../../x"):   # rooted as Windows reads it, on every OS
+            (STACKS / "zz-selftest.txt").write_text(line + "\n", encoding="utf-8")
+            try:
+                read_stack("zz-selftest")
+                problems.append(f"a stack line {line!r} outside loadout/ was read")
+            except SystemExit:
+                pass
+            finally:
+                (STACKS / "zz-selftest.txt").unlink()
+        for name in ("../x", "/etc/x"):
+            try:
+                read_stack(name)
+                problems.append(f"a stack named {name!r} was read")
+            except SystemExit:
+                pass
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("APPLY " + ("FAILED" if problems else "OK"))
@@ -374,4 +515,5 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else main())
+    settings_merge.own_repo()          # started from a hook: the folder given is the repo, not the one git lent the hook.
+    sys.exit(selftest() if "--selftest" in sys.argv else main())   # Only here: a caller of main() keeps its own environment

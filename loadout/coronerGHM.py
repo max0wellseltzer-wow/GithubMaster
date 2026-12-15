@@ -153,7 +153,9 @@ def autopsy(path: Path, repo: Path) -> list[str]:
         top = Path(git(repo, "rev-parse", "--show-toplevel")[0] or repo).resolve()
         dirty = []
         for row in git(repo, "status", "--porcelain")[0].splitlines():
-            dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
+            name = row[3:].split(" -> ")[-1].strip().strip('"')
+            # as_posix() drops the "/" git puts after an untracked folder; keep it so the prefix match below works
+            dirty.append((top / name).as_posix() + ("/" if name.endswith("/") else ""))
         hit = []
         for f in dict.fromkeys(files):
             full = real(Path(f) if Path(f).is_absolute() else top / f)
@@ -216,6 +218,7 @@ def start() -> int:
 
 
 def selftest() -> int:
+    import shutil
     import tempfile
     cases = []
 
@@ -261,16 +264,22 @@ def selftest() -> int:
         f.write_text("x")
         edit = [use("e", "Write", file_path=str(f)), res("e")]
         cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
-        try:                                    # the same file named through a link, as macOS names every temp folder
-            (t / "by-link").symlink_to(repo, target_is_directory=True)
-            linked = [use("e", "Write", file_path=str(t / "by-link" / "p.py")), res("e")]
-            cases.append(("an edit named through a link is orphaned", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
-        except OSError:                         # Windows without the right to make links
+        try:                                             # the same file named through a link to the repo, as macOS names /var
+            (t / "link").symlink_to(repo, target_is_directory=True)
+            linked = [use("e", "Write", file_path=str(t / "link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is the same file", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:                                  # Windows without the right to make links: its short names are the same case
             pass
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))
         f.unlink()
+        (repo / "new").mkdir()
+        (repo / "new" / "q.py").write_text("x")
+        inner = [use("n", "Write", file_path=str(repo / "new" / "q.py")), res("n")]
+        cases.append(("an edit inside a new untracked folder is orphaned",
+                      names(inner + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        shutil.rmtree(repo / "new")
         cases.append(("edited files no longer dirty are not orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut"]))
         dead = write(t / "dead.jsonl", [ask, use("a", "Bash", command="make")])
         found = autopsy(dead, repo)

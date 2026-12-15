@@ -27,6 +27,7 @@ passage a question was written from was in the context 29 times in 36. Contexts 
 median 1,116 (haiku's count, recounted; the label line included), 1.4% of the whole memory. Not measured: a bench row.
 Safe to run again.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -48,6 +49,17 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/recall_focus.py"'
 def focus_source() -> str:
     """focus.py as longrun's page holds it."""
     return PAGE.read_text(encoding="utf-8").split("## scripts/focus.py", 1)[1].split("```python\n", 1)[1].split("\n```", 1)[0] + "\n"
+
+
+def focus_module():
+    """focus.py made from longrun's page into a temporary folder and imported: for a selftest of a piece that imports
+    focus (situate.py, sugram.py) and runs where it lives, with no focus.py beside it."""
+    import tempfile
+    folder = Path(tempfile.mkdtemp(prefix="focus-"))
+    (folder / "focus.py").write_text(focus_source(), encoding="utf-8")
+    sys.path.insert(0, str(folder))
+    import focus
+    return focus
 
 
 def configure(repo: Path, **values) -> dict:

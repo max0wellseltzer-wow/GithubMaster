@@ -1,5 +1,5 @@
 // The Workspaces page: one card per tracked workspace. Each card shows its health, what is wrong, the programs it is
-// missing with the command that installs them, and the buttons for the doctor, installing tools and untracking.
+// missing with the command that installs them, and the buttons for the doctor, the Morning check (a chain: pages/buttons.js), installing tools and untracking.
 // It registers itself as GHM.pages.workspaces.
 (function () {
   "use strict";
@@ -83,6 +83,23 @@
         },
       },
     });
+    const morningButton = el("button", {
+      className: "btn",
+      text: "Morning check",
+      attrs: { type: "button", title: "The doctor, every clinician and this week's spend, in one go" },
+      on: {
+        click: async function () {
+          output.replaceChildren(GHM.dom.notice("info", "Running the Morning check. This can take a minute."));
+          try {
+            const result = await GHM.adapter.run(["chain", "run", "morning", ws.path, "--json"]);
+            const report = GHM.buttons.reportOf(result);
+            output.replaceChildren(report ? GHM.buttons.reportBlock(report) : GHM.dom.resultBlock(result));
+          } catch (err) {
+            output.replaceChildren(GHM.dom.notice("bad", GHM.adapter.messageOf(err)));
+          }
+        },
+      },
+    });
     const untrackButton = el("button", { className: "btn quiet", attrs: { type: "button" } });
     GHM.dom.twoStep(untrackButton, "Untrack", async function () {
       try {
@@ -111,7 +128,7 @@
           ])
         : null,
       missingBlock(ws, programs, output),
-      el("div", { className: "actions" }, [doctorButton, untrackButton]),
+      el("div", { className: "actions" }, [doctorButton, morningButton, el("a", { className: "btn quiet", text: "More buttons", attrs: { href: "#buttons" } }), untrackButton]),
       output,
     ]);
   }

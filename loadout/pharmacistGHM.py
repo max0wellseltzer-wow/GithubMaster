@@ -18,7 +18,7 @@ requirements*.txt at the repo root (options, -r/-e lines, comments and URLs are 
 requirements files named dev/test/lint/doc count as declared but are never called `unused`. A repo with no manifest
 gets no findings. Files read: those `git ls-files '*.py'` lists (else every .py outside .venv, venv, node_modules,
 .git); a file that does not parse is skipped, and so is code kept aside (ASIDE: archive, vendor, fixtures,
-evals, examples). An import under `try:` that catches ImportError is optional by design, never `undeclared`; so is a
+evals, examples, scratch, hidden; and hidden_test_*.py, an exam grader that runs in another repo's copy). An import under `try:` that catches ImportError is optional by design, never `undeclared`; so is a
 module that is not installed and is imported by a file that puts a folder on sys.path (it imports its neighbours).
 
 Findings (each line reads `<point>  <what is wrong>  needle: <command>`):
@@ -56,7 +56,9 @@ COMMON = {"pyyaml": "yaml", "beautifulsoup4": "bs4", "pillow": "PIL", "scikit_le
 DEV_FILE = re.compile(r"dev|test|lint|doc", re.I)    # a requirements file with this in its name is dev
 SKIP_DIRS = {".venv", "venv", "node_modules", ".git"}
 OPTIONAL_CATCH = {"ImportError", "ModuleNotFoundError", "Exception", "BaseException"}
-ASIDE = {"archive", "archived", "vendor", "third_party", "fixtures", "evals", "examples"}   # code kept, not run: not examined
+ASIDE = {"archive", "archived", "vendor", "third_party", "fixtures", "evals", "examples",   # code kept, not run: not examined
+         "scratch", "hidden"}         # scratch: tried once, not maintained; hidden: graders run in another repo's copy
+HIDDEN = re.compile(r"hidden_test_.*\.py$")   # an exam's hidden grader beside its sheet: it runs in the copy, never here
 TOLD = "pharmacist-told.json"    # in the repository's shared git folder, so its worktrees share it
 REMIND = 24 * 3600
 
@@ -130,7 +132,7 @@ def tracked_py(repo: Path) -> list[Path]:
         files = [repo / p for p in out.split("\0") if p]
     else:
         files = [p for p in repo.rglob("*.py") if not SKIP_DIRS & set(p.relative_to(repo).parts)]
-    return [p for p in files if not ASIDE & set(p.relative_to(repo).parts[:-1])]
+    return [p for p in files if not ASIDE & set(p.relative_to(repo).parts[:-1]) and not HIDDEN.match(p.name)]
 
 
 def imports(repo: Path) -> tuple[dict, set]:
@@ -146,6 +148,9 @@ def imports(repo: Path) -> tuple[dict, set]:
             tree = ast.parse(path.read_bytes())
         except (OSError, SyntaxError, ValueError, RecursionError):
             continue
+        if path.name == "install.py":   # a module a piece's installer writes ("focus.py") is the repo's own once installed
+            own |= {n.value[:-3] for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                    and re.fullmatch(r"[A-Za-z_]\w*\.py", n.value)}
         optional = set()      # imports under `try:` that catch ImportError: the code runs without them
         for node in ast.walk(tree):
             if isinstance(node, ast.Try) and any(h.type is None or any(isinstance(n, ast.Name) and n.id in OPTIONAL_CATCH
@@ -171,12 +176,30 @@ def imports(repo: Path) -> tuple[dict, set]:
     return used, own
 
 
+_INSTALLED: dict = {}       # the last answer, under the sys.path folders' state it was read from
+
+
 def installed_modules() -> dict:
-    """import name -> distributions, for what is installed."""
+    """import name -> distributions, for what is installed. Reading every distribution costs ~0.5 s, so the answer
+    is kept while no folder on sys.path has changed (an install or a removal changes its folder's mtime)."""
     try:
-        return dict(metadata.packages_distributions())
-    except Exception:
-        return {}
+        seen = [os.getcwd()]        # "" on sys.path is the folder a run is in
+    except OSError:
+        seen = [None]
+    for folder in sys.path:
+        try:
+            seen.append((folder, os.stat(folder or ".").st_mtime_ns))
+        except OSError:
+            seen.append((folder, None))
+    key = tuple(seen)
+    if key not in _INSTALLED:
+        try:
+            found = dict(metadata.packages_distributions())
+        except Exception:
+            found = {}
+        _INSTALLED.clear()
+        _INSTALLED[key] = found
+    return {mod: list(dists) for mod, dists in _INSTALLED[key].items()}
 
 
 def findings(repo: Path) -> list[str]:
@@ -260,6 +283,7 @@ def start() -> int:
 
 def selftest() -> int:
     """Each finding planted in a throwaway repo is found alone; a clean one shows none; a start tells once."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import tempfile
     cases, have = [], []
     pd = installed_modules()
@@ -293,6 +317,11 @@ def selftest() -> int:
         (repo / "late.py").write_text("try:\n    import zz_undeclared_mod\nexcept ImportError:\n    pass\n")
         add()
         cases.append(("an import under try/except ImportError is optional, not undeclared", names() == []))
+        (repo / "late.py").write_text("import zz_written_mod\n")
+        (repo / "install.py").write_text("from pathlib import Path\nPath('hooks', 'zz_written_mod.py').write_text('')\n")
+        add()
+        cases.append(("a module an installer writes is the repo's own, not undeclared", names() == []))
+        (repo / "install.py").unlink()
         (repo / "late.py").write_text("import sys\nsys.path.insert(0, 'x')\nimport zz_undeclared_mod\n")
         add()
         cases.append(("a file that edits sys.path imports its neighbours, not undeclared packages", names() == []))
@@ -303,6 +332,12 @@ def selftest() -> int:
         git(repo, "mv", "late.py", "archive/late.py")
         cases[-1] = ("archived code is not examined", cases[-1][1] and names() == [])
         git(repo, "rm", "-qf", "archive/late.py")
+        for kept in ("scratch/late.py", "hidden/late.py", "exam/hidden_test_late.py"):     # a grader run in another repo's copy
+            (repo / kept).parent.mkdir(exist_ok=True)
+            (repo / kept).write_text("import zz_undeclared_mod\n")
+            git(repo, "add", kept)
+            cases.append((kept + " is kept aside, not examined", names() == []))
+            git(repo, "rm", "-qf", kept)
         (repo / "requirements.txt").write_text(f"{a}>=0\n{b}\n")
         add()
         cases.append(("an unused dependency is found", names() == ["unused"]))

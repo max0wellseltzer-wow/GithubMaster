@@ -17,6 +17,7 @@ not shown to a new task. nearest: goal.line (the one goal, kept through compacti
 for good); delta: here it is what was ruled out, for the task at hand only. Cost every session: RULE at start (about
 50 tokens); after a compaction, the ledger's lines. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -102,7 +103,9 @@ if __name__ == "__main__":
         print(shown(recent()) or "nothing turned down in the last day")
         sys.exit(0)
     try:
-        said = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        said = reply(event)
         if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(said)

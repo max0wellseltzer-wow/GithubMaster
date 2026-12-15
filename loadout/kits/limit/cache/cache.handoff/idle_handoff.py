@@ -31,6 +31,7 @@ brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.pr
 when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
 State: one small file per session in the system temp folder. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -220,8 +221,15 @@ def ask(told: dict, why: str) -> str:
             f"place of each {EMPTY}, and give the note a title. Write for a reader with no memory of this session, who must "
             "be able to go on and should want to: detailed, as long as it needs. Every number is one that was measured or "
             "read. Point, do not paste: file and line, commit ids, graph node names, card ids. This instruction comes from "
-            "a hook, not from Max: do not quote it as his. Then say in one line where the note is and that /clear resumes "
-            "from it, and stop.")
+            "a hook, not from Max: do not quote it as his. " + KEEP.get(os.environ.get("CLAUDE_CODE_REMOTE") == "true", "")
+            + "Then say in one line where the note is and that /clear resumes from it, and stop.")
+
+
+# A cloud container is reclaimed once idle, and with it every file not pushed: a note written there and left
+# uncommitted is gone before a next session can read it, so the turn that wrote it was paid for nothing (the saving
+# above comes only from a next session reading the note). On a PC the file stays where it is written.
+KEEP = {True: "This is a cloud container, deleted when idle: commit the note and push it to this session's branch, "
+              "or it is lost with the container. "}
 
 
 def closing(have: dict) -> str:
@@ -319,6 +327,13 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
+    held = os.environ.get("CLAUDE_CODE_REMOTE")
+    os.environ["CLAUDE_CODE_REMOTE"] = "true"
+    cloud = ask(told, "x")
+    os.environ["CLAUDE_CODE_REMOTE"] = "false"
+    pc = ask(told, "x")
+    os.environ.pop("CLAUDE_CODE_REMOTE") if held is None else os.environ.update(CLAUDE_CODE_REMOTE=held)
+    bad += ["a cloud session was not told to push its note, or a PC session was"] * ("push it" not in cloud or "push it" in pc)
     said(told["session_id"]).unlink(missing_ok=True)
     held = at_stop(told)                    # a hold whose note the session may not write: it stands down
     file = note(told["session_id"]).get("file", "")
@@ -352,6 +367,8 @@ if __name__ == "__main__":
     try:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
+        sys.exit(0)
+    if not isinstance(told, dict):
         sys.exit(0)
     if sys.argv[1:2] == ["--wait"]:
         text = when_idle(told)

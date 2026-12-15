@@ -12,6 +12,7 @@ so SessionStart (compact, clear) and PreCompact forget the session's reads. The 
 bytes anyway (read with offset 1), so a context that lost them costs one call, never a wrong answer.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -109,7 +110,8 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        answer = reply(event if isinstance(event, dict) else {})
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

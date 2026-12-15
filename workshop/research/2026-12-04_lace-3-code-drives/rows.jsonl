@@ -1,0 +1,12 @@
+{"arm": "agentic", "fixture": "task1-cart", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 9, "usd": 0.00639097, "tokens": 97205, "rep": 0}
+{"arm": "driver", "fixture": "task1-cart", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 1, "usd": 0.00061516, "tokens": 4672, "rep": 0}
+{"arm": "driver", "fixture": "task2-inventory", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 2, "usd": 0.00120662, "tokens": 9326, "rep": 0}
+{"arm": "agentic", "fixture": "task2-inventory", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 7, "usd": 0.00442306, "tokens": 124869, "rep": 0}
+{"arm": "driver", "fixture": "task1-cart", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 1, "usd": 0.0006141600000000001, "tokens": 4670, "rep": 1}
+{"arm": "agentic", "fixture": "task1-cart", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 10, "usd": 0.00404357, "tokens": 121291, "rep": 1}
+{"arm": "agentic", "fixture": "task2-inventory", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 9, "usd": 0.00395457, "tokens": 98412, "rep": 1}
+{"arm": "driver", "fixture": "task2-inventory", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 2, "usd": 0.00120182, "tokens": 9317, "rep": 1}
+{"arm": "agentic", "fixture": "task1-cart", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 10, "usd": 0.0040484, "tokens": 121432, "rep": 2}
+{"arm": "driver", "fixture": "task1-cart", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 1, "usd": 0.0005900600000000001, "tokens": 4623, "rep": 2}
+{"arm": "driver", "fixture": "task2-inventory", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 2, "usd": 0.00112928, "tokens": 9658, "rep": 2}
+{"arm": "agentic", "fixture": "task2-inventory", "model": "haiku", "right": true, "tests_pass": true, "tests_untouched": true, "calls": 8, "usd": 0.004988090000000001, "tokens": 152691, "rep": 2}

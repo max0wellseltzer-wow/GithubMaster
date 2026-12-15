@@ -1,13 +1,24 @@
 # On top of any stack: what cannot be taken back is caught before it lands. Secrets, huge or binary files,
-# a push to main and secret-printing commands refused; conflict markers and an unbacked "tests pass" sent back;
+# a push to main, secret-printing commands (a private key too) and a download run unread (curl | sh) refused; a tool result that reads as instructions to the session named as data (guard.injection); conflict markers and an unbacked "tests pass" sent back;
 # every edit kept in an undo ring; a file deleted on purpose named when it is written again; a big cut, a
-# weakened test or a silenced check refused once, then put to Max (cut.ask). No saving measured.
+# weakened test or a silenced check refused once, then put to Max, and a wipe (rm -rf of a whole tree,
+# reset --hard, clean -f, find -delete) put to Max at once (cut.ask). The checks also run before every commit,
+# by any route (gate.base --commits: a session committed past a failing check twice, 2026-12-12), and a secret in a
+# commit or a push to main is refused for a person or another tool too (the two githooks; the gate runs them after its
+# checks, so they come first). At every Stop, work that exists only on this machine is pushed to hidden backup
+# refs, and what could not be named is said (unsaved.push). No saving measured.
+guards/mainpush/mainpush.githook
+guards/secrets/secrets.githook
+checks/gate/gate.base --commits
 guards/secrets/secrets.write
 guards/bigwrite/bigwrite.cap
 guards/mainpush/mainpush.refuse
 guards/envdump/envdump.refuse
+guards/guard/guard.curlpipe
+guards/guard/guard.injection
 checks/conflict/conflict.markers
 checks/claims/claims.tests
 kits/remember/undo/undo.edit
 kits/remember/tombstone/tombstone.names
 guards/cut/cut.ask
+kits/remember/unsaved/unsaved.push

@@ -39,7 +39,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/seen_bloom.py"'
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "seen_bloom.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes((HERE / "seen_bloom.py").read_bytes())
@@ -56,14 +56,21 @@ def selftest() -> int:
     hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
     bad += ["a hook is missing or written twice"] * (sorted(len(groups) for groups in hooks.values()) != [1, 1, 1])
     filters, exact, false_seen, missed, new = [], set(), 0, 0, 0
-    for path in sorted(G.parent.glob("[lw]*/**/*.*")):
-        if path.suffix in (".py", ".md", ".txt", ".json", ".toml"):
-            for line in seen_bloom.lines_of({"file": {"content": path.read_text(encoding="utf-8", errors="replace")}}):
-                truth, said = line in exact, seen_bloom.seen(filters, line)
-                exact.add(line)
-                new += not truth
-                false_seen += said and not truth
-                missed += truth and not said
+    # workshop/archived is left out (7.4k old files, 58% of the bytes): reading it made this selftest take 328 s on
+    # Max's Windows PC and the commit gate pass its hour (2026-12-12); the live files are lines enough to measure on.
+    # The walk never goes into an archived folder (a glob of all, then a filter, still listed its 7.8k files)
+    files = []
+    for top in sorted(G.parent.glob("[lw]*")):
+        for folder, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if d != "archived"]
+            files += [Path(folder, n) for n in names if os.path.splitext(n)[1] in (".py", ".md", ".txt", ".json", ".toml")]
+    for path in sorted(files):
+        for line in seen_bloom.lines_of({"file": {"content": path.read_text(encoding="utf-8", errors="replace")}}):
+            truth, said = line in exact, seen_bloom.seen(filters, line)
+            exact.add(line)
+            new += not truth
+            false_seen += said and not truth
+            missed += truth and not said
     bad += [f"only {new} distinct lines in this repo to measure on"] * (new < seen_bloom.FIRST * 2)
     bad += [f"false seen {false_seen} of {new} new lines, over 1%"] * (false_seen > new / 100)
     bad += [f"{missed} lines given before were not seen"] * missed

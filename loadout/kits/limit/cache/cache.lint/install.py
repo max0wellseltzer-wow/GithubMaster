@@ -39,7 +39,7 @@ COMMAND = "python -S -B .claude/hooks/cache_lint.py"
 
 
 def install(repo: Path, gate: bool = False) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "cache_lint.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cache_lint.py", dest)
@@ -135,13 +135,15 @@ def selftest() -> int:
     # (b) a hook that does not exit 0 is not judged, and a hook past the timeout is not judged
     code = _repo({"fails": "import json, sys\nprint('session', json.load(sys.stdin)['session_id'])\nsys.exit(1)\n",
                   "slow": "import time\ntime.sleep(2)\nprint('slow but steady')\n"})
-    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}, {"type": "command", "command": _cmd("slow")}]}])
     # The short timeout is for `slow` alone: on Windows a Python start through cmd.exe can take more than 0.5 s,
     # so `fails` ran under it timed out (-1) as well as exiting 1, and the check failed there (2026-11-28).
-    got = {_name(row): row for row in cache_lint.lint(code, wait=0.05) if _name(row) == "fails"}
+    # Each is wired alone for its lint: `slow` under the full timeout cost three 2 s waits for a row never read.
+    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("fails")}]}])
+    got = {_name(row): row for row in cache_lint.lint(code, wait=0.05)}
+    _wire(code, [{"hooks": [{"type": "command", "command": _cmd("slow")}]}])
     saved, cache_lint.TIMEOUT = cache_lint.TIMEOUT, 0.5
     try:
-        got.update({_name(row): row for row in cache_lint.lint(code, wait=0.05) if _name(row) == "slow"})
+        got.update({_name(row): row for row in cache_lint.lint(code, wait=0.05)})
     finally:
         cache_lint.TIMEOUT = saved
     bad += ["a hook that exits 1 was judged, or not counted as exit 1"] * bool(

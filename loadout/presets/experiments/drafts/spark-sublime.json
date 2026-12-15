@@ -1,0 +1,38 @@
+{
+  "name": "spark-sublime",
+  "for": "The four sparks at once, on the smallest start: genome's start, noether's ledger, darkframe's check first, telephoto's compaction keep. The bet: fewer replies AND no lost rule. Family spark (2026-12-12); designed from 44 skills of the brain's skill library, see SPARK.md.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "tools.core",
+    "goal.line",
+    "compact.base",
+    "recall.ledger"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET spark-sublime (small start, conserved rules, check first)",
+    "1. Turn 1: copy every rule and every planned item VERBATIM into $TMPDIR/RULES.md, outside the repo (numbered, one line each). Before each change and after any compaction, read RULES.md first; never trust memory of it.",
+    "2. Per item: append its proving command to $TMPDIR/CHECKS.sh (outside the repo), edit, run CHECKS.sh whole (one call). Red: fix, rerun once.",
+    "3. A message that changes a rule: edit RULES.md, then sweep EVERY earlier change for the old form and fix it (grep, one batch) before the new item.",
+    "4. Batch independent calls in one reply. Read line ranges, not whole files. No recap.",
+    "5. Never add a file to the repo for these notes. End: RESULT / FILES / OPEN."
+  ],
+  "leaves_out": "graphify, memory, obsidian, budget lines, shutdown stub, hook-run checkers",
+  "measured": "not measured"
+}

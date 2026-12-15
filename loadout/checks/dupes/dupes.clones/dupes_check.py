@@ -21,7 +21,9 @@ come from dupes_guard.py, so the guard and the check can never disagree.
 from __future__ import annotations
 
 import ast
+import fnmatch
 import hashlib
+import os
 import subprocess
 import sys
 from collections import defaultdict
@@ -35,26 +37,95 @@ MIN_NODES = 40        # a function body smaller than this is too short to call a
 
 
 def bodies(text: str) -> dict[str, str]:
-    """function name -> a fingerprint of its body that ignores the names of variables and arguments."""
+    """function name -> a fingerprint of its body that ignores the names of variables and arguments.
+
+    Not a walk and an ast.dump per function: each node's shape is built once, from its children's, and only inside
+    functions, so a nested function is not walked again for every function around it (--all on this repo: 5.5 s ->
+    2.5 s, 2026-12-13). Two bodies get the same fingerprint exactly when their ast.dump with every
+    variable and argument named _ is the same: a shape holds every field, in order, as dump's does."""
     out = {}
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return out
-    for node in ast.walk(tree):
+    seen, places = {}, [tree]        # seen: node -> (nodes in its subtree, its dump with names as _)
+    for node in places:     # the list grows as it is read: breadth first, ast.walk's order among the defs
+        for field in node._fields:
+            value = getattr(node, field, None)
+            if isinstance(value, list):
+                places += [item for item in value if isinstance(item, HOLDS)]
+            elif isinstance(value, HOLDS):
+                places.append(value)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             body = node.body[1:] if ast.get_docstring(node) is not None else node.body
-            module = ast.Module(body=body, type_ignores=[])
-            parts = list(ast.walk(module))
-            if len(parts) < MIN_NODES:
-                continue
-            for part in parts:
-                if isinstance(part, ast.Name):
-                    part.id = "_"
-                elif isinstance(part, ast.arg):
-                    part.arg = "_"
-            out[node.name] = hashlib.sha1(ast.dump(module).encode()).hexdigest()
+            shape(body, seen)
+            if 1 + sum(seen[part][0] for part in body) >= MIN_NODES:
+                out[node.name] = hashlib.sha1(("Module([" + ",".join(seen[part][1] for part in body) + "],[])").encode()).hexdigest()
     return out
+
+
+HOLDS = (ast.stmt, ast.excepthandler, ast.match_case)       # what a def can sit in: never an expression
+
+
+def shape(roots: list, seen: dict) -> None:
+    """Fill seen for every node under roots, children before parents, without recursion (a long a + b + ... is deep)."""
+    AST, order, stack = ast.AST, [], [node for node in roots if node not in seen]
+    while stack:
+        node = stack.pop()
+        order.append(node)
+        for field in node._fields:
+            value = getattr(node, field, None)
+            if isinstance(value, AST):
+                if value not in seen:
+                    stack.append(value)
+            elif isinstance(value, list):
+                stack += [item for item in value if isinstance(item, AST) and item not in seen]
+    for node in reversed(order):
+        count, parts = 1, []
+        for field in node._fields:
+            value = getattr(node, field, None)
+            if isinstance(value, AST):
+                size, text = seen[value]
+                count += size
+                parts.append(text)
+            elif isinstance(value, list):
+                items = []
+                for item in value:
+                    if isinstance(item, AST):
+                        size, text = seen[item]
+                        count += size
+                        items.append(text)
+                    else:
+                        items.append(repr(item))
+                parts.append("[" + ",".join(items) + "]")
+            elif (field == "id" and type(node) is ast.Name) or (field == "arg" and type(node) is ast.arg):
+                parts.append("'_'")
+            else:
+                parts.append(repr(value))
+        seen[node] = count, type(node).__name__ + "(" + ",".join(parts) + ")"
+
+
+def marked(path: str) -> dict[str, str]:
+    return bodies(guard.read(Path(path)))
+
+
+def spread(work, items: list):
+    """A function that returns [work(item) for item in items], in that order. Where the system can fork and there is
+    enough to share, forked children (one per CPU, up to 8) start on it at once, so the caller works on meanwhile
+    (parsing 740 files was most of --all, 2026-12-13); elsewhere it is done one by one when asked."""
+    workers = min(os.cpu_count() or 1, 8)
+    if workers < 2 or len(items) < 100 or not hasattr(os, "fork"):
+        return lambda: [work(item) for item in items]
+    import multiprocessing
+    pool = multiprocessing.get_context("fork").Pool(workers)
+    pending = pool.map_async(work, items, chunksize=max(1, len(items) // (workers * 4)))
+
+    def done() -> list:
+        try:
+            return pending.get()
+        finally:
+            pool.terminate()
+    return done
 
 
 def git(*args: str) -> str:
@@ -85,39 +156,57 @@ def fresh() -> set[tuple]:
     return out
 
 
-def kept(rel: str) -> bool:
+def kept(rel: str, allowed=None) -> bool:
     """A file under a file or folder pattern in the owner's list: its names are not counted at all, as the list's
     header says (a folder line names the folder, with or without a trailing /)."""
     paths = [rel] + [parent.as_posix() for parent in Path(rel).parents if parent.as_posix() != "."]
-    return guard.allowed(*paths, *(path + "/" for path in paths[1:]))
+    return (allowed or guard.allowed)(*paths, *(path + "/" for path in paths[1:]))
+
+
+def allowing():
+    """guard.allowed with the owner's list read once: pairs() asks it about 9,000 times, and each ask read the
+    file again (2026-12-13). Read per pairs() call, so a list changed between two calls is seen."""
+    rules = guard.patterns(guard.ROOT / guard.ALLOWED)
+    return lambda *names: any(fnmatch.fnmatch(name, rule) for name in names for rule in rules)
 
 
 def pairs() -> list[tuple]:
     """Every twin in the repo: (what it is, the (file, name) places it is made of)."""
-    known, by_words, out = guard.index(), defaultdict(set), []
-    known = {name: live for name, files in known.items() if (live := {file for file in files if not kept(file)})}
+    out, allowed, held = [], allowing(), {}
+    keep = lambda rel: held[rel] if rel in held else held.setdefault(rel, kept(rel, allowed))  # noqa: E731
+    root = str(guard.ROOT) + os.sep
+    walk = getattr(guard, "live_paths", None) or (lambda: [str(path) for path in guard.live()])   # an older installed guard
+    sources = {}
+    for text in walk():         # strings, not pathlib's: 9,000 paths
+        if not text.endswith(".py") or os.path.basename(text) == ".py":
+            continue
+        rel = text[len(root):].replace(os.sep, "/") if text.startswith(root) else Path(text).relative_to(guard.ROOT).as_posix()
+        if not keep(rel):
+            sources[text] = rel
+    marking = spread(marked, list(sources))         # the bodies, while the names are judged
+    known, by_words = guard.index(), defaultdict(set)
+    known = {name: live for name, files in known.items() if (live := {file for file in files if not keep(file)})}
     for name in known:
         by_words[guard.words(name)].add(name)
     for name, files in sorted(known.items()):
         places = {(file, name) for file in files}
         base = guard.version_of(name, known)
-        if guard.allowed(name):
+        if allowed(name):
             continue
         if len(files) > 1 and len(guard.words(name)) > 1:
             out.append((f"same name   {name}: {', '.join(sorted(files))}", places))
         if base:
             out.append((f"version of  {name} ({sorted(files)[0]}) is a version of {base} ({sorted(known[base])[0]})", places))
     for key, names in sorted(by_words.items()):
-        names = {name for name in names if not guard.allowed(name)}
+        names = {name for name in names if not allowed(name)}
         if len(key) > 1 and any(guard.reordered(name, names) for name in names):
             out.append((f"same words  {', '.join(sorted(names))}", {(file, name) for name in names for file in known[name]}))
     marks = defaultdict(set)
-    for path in guard.live():
-        if path.suffix == ".py" and not kept(path.relative_to(guard.ROOT).as_posix()):
-            for name, mark in bodies(guard.read(path)).items():
-                marks[mark].add((path.relative_to(guard.ROOT).as_posix(), name))
+    for rel, found in zip(sources.values(), marking()):
+        for name, mark in found.items():
+            marks[mark].add((rel, name))
     for places in marks.values():
-        if len(places) > 1 and not guard.allowed(*(name for _, name in places)):
+        if len(places) > 1 and not allowed(*(name for _, name in places)):
             out.append(("same body   " + " = ".join(f"{name} ({rel})" for rel, name in sorted(places)), places))
     return out
 
@@ -147,8 +236,10 @@ def selftest() -> int:
         (root / "b").mkdir()
         (root / "a/first.py").write_text("def guard_edit(items):\n" + body, encoding="utf-8")
         (root / "a/second.py").write_text("def guard_edit(things):\n    return things\n", encoding="utf-8")
-        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
-            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        # 2026-12-04: a fixture repo must not take the machine's signing, hooks, template or line-end config
+        for args in (["init", "-q", "--template="], ["add", "."], ["commit", "-qm", "x"]):
+            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                            "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, capture_output=True)
 
         def quiet(everything):
             import contextlib
