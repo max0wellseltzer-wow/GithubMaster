@@ -1,0 +1,3 @@
+# command: ghm run
+REFUSED: 'run' is not a ghm command. `ghm help` lists them.
+[exit 1]

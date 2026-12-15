@@ -1,0 +1,3 @@
+# command: ghm spell
+NO SPELLS YET in .claude/skills/word-math/dictionary.md
+[exit 0]

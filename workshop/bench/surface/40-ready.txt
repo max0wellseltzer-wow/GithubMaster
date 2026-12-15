@@ -1,0 +1,3 @@
+# command: ghm ready
+ALL READY
+[exit 0]

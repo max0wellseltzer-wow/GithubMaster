@@ -1,0 +1,8 @@
+# command: ghm serve --help
+usage: ghm serve [-h] [--port PORT] [--lan]
+
+options:
+  -h, --help   show this help message and exit
+  --port PORT
+  --lan        reachable from a phone on the same network (needs the token)
+[exit 0]

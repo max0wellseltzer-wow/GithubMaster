@@ -1,0 +1,9 @@
+# command: ghm console {ws}
+GithubMaster console. Workspace: {ws}
+  1  morning       Morning check
+  2  fix-missing   Fix what is missing
+  3  update-all    Update everything
+  4  spark         Add the spark layer
+Type a number, a name, a phrase or a ghm command. help, exit.
+ghm> 
+[exit 0]

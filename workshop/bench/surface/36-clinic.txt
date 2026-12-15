@@ -1,0 +1,11 @@
+# command: ghm clinic --help
+usage: ghm clinic [-h] [--only ONLY] [--all] [folder]
+
+positional arguments:
+  folder
+
+options:
+  -h, --help   show this help message and exit
+  --only ONLY
+  --all        also what a clear clinician printed
+[exit 0]
