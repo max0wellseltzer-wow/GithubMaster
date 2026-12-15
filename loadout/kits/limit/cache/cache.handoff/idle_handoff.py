@@ -180,6 +180,15 @@ def note(session: str, **facts) -> dict:
     return have
 
 
+def contestants(repo: Path) -> list[str]:
+    """Every contestant the repo holds now: the preset names under loadout/presets/experiments/race and loadout/presets/use,
+    sorted, so a handoff names them all (Max, 2026-11-24: "I need the /handoff to contain all the contestants we have right now")."""
+    names = []
+    for folder in ("experiments/race", "use"):
+        names += sorted(f"{folder.split('/')[-1]}/{p.stem}" for p in (repo / "loadout" / "presets" / folder).glob("*.json"))
+    return names
+
+
 def start(told: dict, why: str) -> Path:
     """Start the note: the block by code, then every section empty. Returns its path."""
     repo = Path(told.get("cwd") or ".")
@@ -198,7 +207,9 @@ def start(told: dict, why: str) -> Path:
     lines += [f"{n}. \"{text}\"" for n, text in enumerate(typed, 1)] or ["(nothing found)"]
     lines += ["", f"### Commits since the session began ({len(commits)})", "", *(f"- {c}" for c in commits[:40])]
     lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-40:])]
-    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:25]), "", END, ""]
+    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:25])]
+    held = contestants(repo)
+    lines += ["", f"### Contestants now ({len(held)})", "", *(f"- {c}" for c in held), "", END, ""]
     for title, what in SECTIONS:
         lines += [f"## {title}", "", f"<!-- {what} -->", EMPTY, ""]
     path.parent.mkdir(parents=True, exist_ok=True)

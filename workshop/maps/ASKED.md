@@ -65,8 +65,8 @@ Rules:
 
 - said: workshop/vaults/perm handoffs/2026-11-24_0845_012R3Cnc_contestants-brief-and-open.md:3
 - kind: task
-- answered: n/a
-- by: recipe contest
+- answered: yes
+- by: recipe contest; kits/limit/cache/cache.handoff
 - mapped: 2026-12-03, a session
 - verified:
 
