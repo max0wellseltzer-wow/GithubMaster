@@ -361,13 +361,14 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
     if unknown:
         raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: {', '.join(CLINICIANS)}")
     worst = 0
+    width = max(map(len, CLINICIANS)) + 2   # the longest name (gastroenterologist) still gets a gap
     for name in only or CLINICIANS:
         done = runner(name)
         text = (done.stdout + done.stderr).strip()
         failed = done.returncode not in (0, 1) or broke(text)
         said = "broke" if failed else "findings" if done.returncode else "clear"
         worst = max(worst, 2 if failed else done.returncode)
-        print(f"{name:<16}{said}")
+        print(f"{name:<{width}}{said}")
         if text and (said != "clear" or show_all):
             print("".join(f"    {line}\n" for line in text.splitlines()), end="")
     print("CLINIC " + ("CLEAR" if not worst else "FOUND SOMETHING" if worst == 1 else "A CLINICIAN BROKE"))
@@ -780,6 +781,12 @@ def selftest() -> int:
                      clinic(ws, ["optometrist"], False, answer)]
         if codes != [0, 1, 2] or "all flows" in out.getvalue() or "    unused: requests (STOPPED at x)" not in out.getvalue():
             problems.append(f"the clinic's verdicts or what it shows are wrong: {codes} {out.getvalue()!r}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            clinic(ws, list(CLINICIANS), False, lambda name: argparse.Namespace(returncode=0, stdout="", stderr=""))
+        heads = [line for line in out.getvalue().splitlines() if not line.startswith("CLINIC")]
+        if [line.split() for line in heads] != [[name, "clear"] for name in CLINICIANS]:
+            problems.append(f"a clinician's name ran into its verdict (no gap): {heads}")
         if not refused(lambda: clinic(ws, ["dentist"], False, answer)):
             problems.append("the clinic took a clinician that does not exist")
         set_trigger(data, "mine", ws, True)
