@@ -33,8 +33,8 @@ def fill(text: str, values: dict[str, str]) -> str:
 def lay_out(repo: Path, values: dict[str, str]) -> list[str]:
     made = []
     for src in sorted(SKELETON.rglob("*")):
-        if not src.is_file():
-            continue
+        if not src.is_file() or "__pycache__" in src.parts or src.suffix == ".pyc":   # a run without -B leaves caches
+            continue                                     # in skeleton/; laid out as text they crashed the start
         rel = fill(src.relative_to(SKELETON).as_posix(), values)
         dest = repo / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
