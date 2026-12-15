@@ -511,7 +511,9 @@ def main() -> int:
         event = {}
     event = event if isinstance(event, dict) else {}
     if "--guard" in sys.argv:
-        why = refuses(str((event.get("tool_input") or {}).get("command") or "")) if event.get("tool_name") == "Bash" else ""
+        given = event.get("tool_input")             # a bare string (a malformed event) is read as the command: refused, not a crash
+        command = given.get("command") if isinstance(given, dict) else given if isinstance(given, str) else ""
+        why = refuses(str(command or "")) if event.get("tool_name") == "Bash" else ""
         print(f"[check_gate] Refused: {why}; the commit would skip {CHECKS}." * bool(why), file=sys.stderr)
         return 2 if why else 0
     # In a git worktree Claude Code runs the main checkout's hooks and names the worktree only in the event,

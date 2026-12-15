@@ -230,6 +230,7 @@ def hook(argv: list[str]) -> int:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         told = {}
+    told = told if isinstance(told, dict) else {}      # `[]` or `null` on stdin: an empty event, not a crash
     if argv[0] == "stop":
         return log_stop(told)
     return run_timer(argv[1], int(argv[2]), told)
