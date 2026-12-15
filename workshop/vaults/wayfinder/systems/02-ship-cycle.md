@@ -1,5 +1,5 @@
 type: experiment
-status: open
+status: closed 2026-12-15
 blocked-by: none
 
 ## Question
@@ -34,3 +34,23 @@ untouched WRONG 2/8, `git add -A` WRONG 5/8. Each run of the command above sits 
 usage.txt row per arm (q = hand / tool); run it 3 times (5 if the gap is unclear), then compare model tokens and
 cost_list_usd by q. Arms differ only in the ask and the two files in .claude/bin; PRs are asked for ready, not draft
 (ship.py opens them ready for review, as the 2026-12-14 decisions note "PRs open ready" says).
+
+## Resolution
+
+2026-12-15 (session_012R3CnZZ5ZXnUZfM7R3goYL): breath.ship pays. 3 runs, sonnet, both arms on the same copy each run
+(Max's go: "run all benches"; benchGHM --plan-stop 0.97):
+
+    $ PATH="$PWD/workshop/vaults/wayfinder/systems/ship-task/stub:$PATH" python -B workshop/bench/benchGHM.py \
+        --exam /tmp/ship-seed --questions workshop/vaults/wayfinder/systems/ship-task/ship-exam.toml --model sonnet --arm bare --plan-stop 0.97
+
+| run | hand: tokens, $, turns | tool (ship.py): tokens, $, turns | both |
+|---|---|---|---|
+| 1 | 112,271, $0.107, 5 | 66,816, $0.035, 3 | RIGHT |
+| 2 | 89,448, $0.037, 4 | 66,744, $0.031, 3 | RIGHT |
+| 3 | 89,605, $0.037, 4 | 66,847, $0.032, 3 | RIGHT |
+
+The tool arm is cheaper in every run (-25% to -40% tokens, 3 turns against 4-5), as right (6/6 RIGHT). Run 1's
+hand arm paid a cache write (22.7k) the others did not, so the steady gap is ~22.7k tokens (-25%), ~$0.006 a ship.
+Three of three agree in sign with no overlap, so no 4th and 5th run. Rows: workshop/bench/usage.txt, 2026-12-15T06:39-06:40.
+Decision: keep breath.ship in `systems`.
+
