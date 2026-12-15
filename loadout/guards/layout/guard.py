@@ -366,7 +366,7 @@ SPLIT = re.compile(r"\|\||&&|(?<![>&])&(?![>&])|[;|\n]")     # a lone & (backgro
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd", "ln"}
 WRAPPERS = {"env", "command", "builtin", "exec", "sudo", "nice", "nohup", "time", "timeout"}
 ALWAYS_PROTECTED = ("config/checks.txt", "config/twins-allowed.txt", "config/do-not-edit.txt")   # Max's lists, whatever the list says
-TAKES_LAST = {"cp", "mv", "install", "ln"}
+TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
 # Writers whose target cannot be known from the command text. Refused outright: use the
 # editing tools, which the guard can see. The alternative is pretending to check them.
@@ -503,6 +503,8 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None) -> li
             inherited = dict(known, **{w.split("=", 1)[0]: spell(w.split("=", 1)[1], known) for w in raw
                                        if re.fullmatch(r"\w+=.*", w)})        # F=x bash -c 'touch $F'
             found.extend(shell_targets(script, base, edits, inherited) if base else [None])
+        for inner_cmd in carried(name, words[1:]):       # xargs WRITER x, find -exec WRITER x \;: the writer runs here too
+            found.extend(shell_targets(inner_cmd, base, edits, known) if base else [None])
         if name in TAKES_LAST:
             sources, landing = lands_in(words[1:], base, known)
             made.extend(landing + (sources if edits and name == "mv" else []))   # mv takes the source away too
@@ -632,6 +634,33 @@ def remember(raw: list, known: dict) -> None:
             known[name] = spell(value, known)
         else:
             known.setdefault(word, [envvar(word)] if envvar(word) else [None])
+
+
+XARGS_TAKES = {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a", "-J", "--max-args", "--max-procs", "--delimiter", "--arg-file"}
+
+
+def carried(name: str, args: list) -> list:
+    """The commands xargs or find -exec/-execdir/-ok run, each as text: `xargs rm a` is `rm a`, `find . -exec touch a {} \\;` is
+    `touch a {}`. They run in this shell's folder, so their targets count like any other command's."""
+    if name == "xargs":
+        i = 0
+        while i < len(args) and args[i].startswith("-") and args[i] != "--":
+            i += 2 if args[i] in XARGS_TAKES else 1
+        i += 1 if i < len(args) and args[i] == "--" else 0
+        return [shlex.join(args[i:])] if args[i:] else []
+    out = []
+    if name == "find":
+        i = 0
+        while i < len(args):
+            if args[i] in ("-exec", "-execdir", "-ok", "-okdir"):
+                j = i + 1
+                while j < len(args) and args[j] not in (";", "+", "\\", "\\;"):
+                    j += 1
+                if args[i + 1:j]:
+                    out.append(shlex.join(args[i + 1:j]))
+                i = j
+            i += 1
+    return out
 
 
 def lands_in(args: list, base, known: dict) -> tuple:
@@ -1147,6 +1176,14 @@ MORE_REFUSED = (
     ("sudo perl -E", "sudo perl -E 'system(\"touch x\")'"),
     ("script written then run", "printf 'touch config/checks.txt' > scratch/a.sh && bash scratch/a.sh"),
     ("script heredoc then ./", "cat > scratch/a.sh <<'EOF'" + NL + "touch x" + NL + "EOF" + NL + "chmod +x scratch/a.sh; ./scratch/a.sh"),
+    ("xargs writer", "ls | xargs touch config/checks.txt"),
+    ("xargs options then writer", "ls | xargs -n 1 -I {} truncate -s0 config/checks.txt"),
+    ("find -exec writer", "find . -name x -exec touch config/checks.txt {} \\;"),
+    ("find -exec rm", "find scratch -exec rm config/checks.txt {} +"),
+    ("truncate", "truncate -s0 config/checks.txt"),
+    ("shred", "shred config/checks.txt"),
+    ("rsync into the repo", "rsync -a scratch/ config/checks.txt"),
+    ("rsync a folder into the repo", "rsync -a scratch/ config/checks.txt"),
     ("script tee then source", "echo 'rm -rf x' | tee scratch/a.sh; source scratch/a.sh"),
 )
 MORE_FREE = (
@@ -1160,6 +1197,12 @@ MORE_FREE = (
     ("gh api PR merge", "gh api -X PUT repos/o/r/pulls/5/merge -f merge_method=merge"),
     ("gh api other branch", "gh api -X PATCH repos/o/r/git/refs/heads/feature -f sha=abc"),
     ("gh api contents on a branch", "gh api -X PUT repos/o/r/contents/x.md -f branch=work -f message=m"),
+    ("read-only xargs", "grep -l x *.md | xargs wc -l"),
+    ("read-only xargs grep", "ls | xargs -n 1 grep -c x"),
+    ("find -exec read", "find . -name x -exec wc -l {} \\;"),
+    ("find -exec grep", "find . -name x -exec grep -l y {} +"),
+    ("xargs writer in scratch", "ls | xargs touch scratch/x.txt"),
+    ("rsync out of the repo", "rsync -a config/ scratch/"),
     ("perl read", "perl -ne 'print if /x/' README.md"),
     ("perl open read", "perl -e 'open(F, \"<README.md\"); print <F>'"),
     ("node print", "node -e \"console.log(1 > 0)\""),
@@ -1299,6 +1342,18 @@ def selftest() -> int:
         else:
             os.environ["HOME"] = held_home
     problems.extend(more_problems())
+    # the stamp: an edited stamp must differ from the file's real hash, a true one must match
+    held_root = ROOT
+    with tempfile.TemporaryDirectory() as box:
+        ROOT = Path(box)
+        (ROOT / STAMP).parent.mkdir(parents=True, exist_ok=True)
+        (ROOT / STAMP).write_text(actual_hash() + "\n", encoding="utf-8")
+        expect("a true stamp", stamped() == actual_hash(), True)
+        (ROOT / STAMP).write_text("0" + actual_hash()[1:] + "\n", encoding="utf-8")
+        expect("an edited stamp", stamped() == actual_hash(), False)
+        ROOT.joinpath(STAMP).unlink()
+        expect("no stamp", stamped(), "")
+        ROOT = held_root
     for command in UNKNOWN:
         if None not in shell_targets(command, edits=True):
             problems.append("an unreadable write is not refused: " + command)

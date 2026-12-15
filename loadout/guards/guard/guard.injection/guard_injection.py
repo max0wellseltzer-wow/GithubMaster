@@ -189,6 +189,12 @@ def selftest() -> int:
     (top / "page.html").write_text(attacks["fake note"], encoding="utf-8")
     (top / "doc.md").write_text(clean["mention quoted"], encoding="utf-8")
     (top / "blob.bin").write_bytes(b"\0" + attacks["ignore"].encode())
+    (top / "archived").mkdir()
+    (top / "archived" / "old.html").write_text(attacks["fake note"], encoding="utf-8")   # archived/ is never scanned
+    one = scan_texts([str(top / "page.html")])                                             # a file given as the path itself
+    bad += [f"scan of one file wrong: {one}"] * (len(one) != 1)
+    bad += ["scan read archived/"] * any("archived" in x for x in scan_texts([str(top)]))
+    bad += ["scan of a folder read a dir entry"] * (scan_texts([str(top / "archived")]) != [])
     got = scan_texts([str(top)])
     bad += [f"scan wrong: {got}"] * (len(got) != 1 or "page.html:2: fake-system-note" not in got[0])
     return kit.report("guard.injection", bad)
