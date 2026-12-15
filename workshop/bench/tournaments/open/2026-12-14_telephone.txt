@@ -1,0 +1,20 @@
+# 2026-12-14 telephone: what survives a handoff from one session to the next (idea 29)
+why: a resume exam has session two work from session one's note. The one-hop game of telephone: what the note keeps decides the answer.
+arms: bare (no note kept), lean-long, lean-long~packet.state and x-apex (each writes its own handoff), on resume-exam (sonnet).
+score: right per arm, then cost; the questions the second session gets wrong are the facts the note dropped (benchGHM --why per question). One hop only.
+limit: a CHAIN of hops (A to B to C) needs a bench that feeds a session another's note twice; none does yet. This plan measures hop one and says nothing about decay over hops.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-14_telephone.txt
+status only: add --status.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/resume-exam.toml --model sonnet --runs 5 --since 2026-12-14T00:00 --arm bare --arm lean-long --arm lean-long~packet.state --arm x-apex
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-14T07:00Z
+resume-exam.toml (sonnet, 5 runs an arm, since 2026-12-14T00:00):
+  bare: 0/5 runs; checks -; cost -
+  lean-long: 0/5 runs; checks -; cost -
+  lean-long~packet.state: 0/5 runs; checks -; cost -
+  x-apex: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for bare, lean-long, lean-long~packet.state, x-apex (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->

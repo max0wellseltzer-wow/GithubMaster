@@ -24,8 +24,8 @@ saves before it ends its turn. Past any hard line, a tool call that writes a fil
 file already changed is allowed (finish it, then save). The merge rung resets when the branch is merged or new work
 starts on a fresh branch cut from the default. Nothing is held while a merge, rebase, cherry-pick or revert is under way,
 nor before the first commit (`ghm new project` makes none: nothing to come back to, and the first commit is the
-owner's), nor in a headless run (CLAUDE_CODE_ENTRYPOINT sdk-*; a child of another session inherits that one's) whose
-settings ask or deny `git commit`: nobody can let either save, so a hold would stall it for good (only told).
+owner's), nor when settings ask or deny `git commit`: a headless run (no sure sign of one: a `claude -p` child inherits
+its parent's CLAUDE_CODE_ENTRYPOINT) can never save, so a hold would stall it for good (only told).
 A tool call that writes no file runs no git.
 Push rung skipped with no remote; merge rung skipped on the default branch, on a detached HEAD, or with no default found (origin/HEAD,
 origin/main, origin/master, main, master). No git: told once a day that nothing there can be got back.
@@ -35,8 +35,10 @@ Cost to a session: 0 bytes under every soft line; ~3 lines when told. Not measur
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -54,10 +56,47 @@ LINES = {                     # rung: (soft, hard), each a tuple in the order of
 }
 EDITS = {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"}
 KEEP = 20                     # sessions kept in the state file; the oldest go
+SAVE = 'git commit -m "savepoint: x"'   # the save a rule must match to stop it
+
+
+ASKED: dict = {}                # git asked ahead, by (folder, args): measure() asks its questions at once, not one by one
+
+
+def ask_ahead(top, *asks: tuple) -> None:
+    """Start these git questions side by side; told() reads each answer once. Read-only questions only."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}     # as kit.git: the folder alone decides
+    for args in asks:
+        if (str(top), args) not in ASKED:
+            try:
+                ASKED[str(top), args] = subprocess.Popen(["git", *args], cwd=str(top), stdin=subprocess.DEVNULL,
+                                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                                         encoding="utf-8", errors="replace", env=env)
+            except OSError:
+                pass                    # told() asks again, as kit.git, and gets its ""
+
+
+def settle() -> None:
+    """Wait out every question asked ahead and not read: none is left running, nor answers a later state."""
+    for run in ASKED.values():
+        run.communicate()
+    ASKED.clear()
+
+
+def told(top, *args: str) -> str:
+    """What kit.git(top, *args) prints, from the question asked ahead when it was."""
+    run = ASKED.pop((str(top), args), None)
+    if run is None:
+        return kit.git(top, *args)
+    try:
+        return run.communicate(timeout=60)[0]
+    except subprocess.SubprocessError:
+        run.kill()
+        run.communicate()
+        return ""
 
 
 def git(top, *args: str) -> str:
-    return kit.git(top, *args).strip()
+    return told(top, *args).strip()
 
 
 def is_git(top: Path) -> bool:
@@ -66,7 +105,7 @@ def is_git(top: Path) -> bool:
 
 def dirty(top: Path) -> set:
     """Paths git status lists (changed, staged, untracked), relative to the checkout. -z: no C-quoting of odd names."""
-    out, parts = set(), kit.git(top, "status", "--porcelain", "-z", "-uall").split("\0")
+    out, parts = set(), told(top, "status", "--porcelain", "-z", "-uall").split("\0")
     i = 0
     while i < len(parts):
         entry = parts[i]
@@ -88,13 +127,13 @@ def numstat(text: str) -> int:
 
 def changed_lines(top: Path) -> int:
     has_head = bool(git(top, "rev-parse", "--verify", "-q", "HEAD"))
-    total = numstat(kit.git(top, "diff", "--numstat", "HEAD") if has_head else kit.git(top, "diff", "--numstat", "--cached"))
-    for rel in kit.git(top, "ls-files", "--others", "--exclude-standard").splitlines()[:300]:
+    total = numstat(told(top, "diff", "--numstat", "HEAD") if has_head else told(top, "diff", "--numstat", "--cached"))
+    for rel in told(top, "ls-files", "--others", "--exclude-standard").splitlines()[:300]:
         try:
             path = top / rel
             if path.stat().st_size < 2_000_000:
                 total += path.read_bytes().count(b"\n")
-        except OSError:
+        except (OSError, ValueError):   # ValueError: a non-ASCII name the file system encoding cannot spell
             pass
     return total
 
@@ -112,7 +151,7 @@ def default_ref(top: Path) -> str:
 
 def age(top: Path, *rev: str, unit: float) -> float:
     """How old the oldest commit in `rev` is, in `unit` seconds (0 with none)."""
-    stamps = [int(s) for s in kit.git(top, "log", "--format=%ct", *rev).split() if s.isdigit()]
+    stamps = [int(s) for s in told(top, "log", "--format=%ct", *rev).split() if s.isdigit()]
     return (time.time() - min(stamps)) / unit if stamps else 0.0
 
 
@@ -123,6 +162,17 @@ def level(values: tuple, rung: str) -> int:
 
 def measure(top: Path, turns: int) -> dict:
     """Each rung: {level, says}. Level 0 under the soft line, 1 past it, 2 past the hard line."""
+    try:
+        return _measure(top, turns)
+    finally:
+        settle()
+
+
+def _measure(top: Path, turns: int) -> dict:
+    ask_ahead(top, ("status", "--porcelain", "-z", "-uall"), ("rev-parse", "--verify", "-q", "HEAD"), ("diff", "--numstat", "HEAD"),
+        ("ls-files", "--others", "--exclude-standard"), ("rev-parse", "--abbrev-ref", "HEAD"), ("remote",),
+        ("rev-list", "--count", "HEAD", "--not", "--remotes"), ("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"),
+        ("rev-parse", "--verify", "-q", "origin/main"), ("rev-parse", "--verify", "-q", "origin/master"))
     out = {}
     files = dirty(top)
     if files:
@@ -133,6 +183,7 @@ def measure(top: Path, turns: int) -> dict:
     branch = git(top, "rev-parse", "--abbrev-ref", "HEAD")
     if git(top, "remote"):
         rev = ["HEAD", "--not", "--remotes"]   # on no remote at all: a merge brings in master's commits, already saved
+        ask_ahead(top, ("log", "--format=%ct", *rev))
         ahead = int(git(top, "rev-list", "--count", *rev) or 0)
         if ahead:
             hours = age(top, *rev, unit=3600)
@@ -142,6 +193,8 @@ def measure(top: Path, turns: int) -> dict:
             out["push"] = {"level": lv, "says": f"push: {ahead} commits not on the remote, oldest {hours:.0f}h -> {how}"}
     base = default_ref(top)
     if base and branch not in ("HEAD", base.split("/", 1)[-1]):
+        ask_ahead(top, ("rev-list", "--count", f"{base}..HEAD"), ("diff", "--shortstat", f"{base}...HEAD"),
+            ("log", "--format=%ct", f"{base}..HEAD"))
         ahead = int(git(top, "rev-list", "--count", f"{base}..HEAD") or 0)
         if ahead:
             short = git(top, "diff", "--shortstat", f"{base}...HEAD")
@@ -183,15 +236,16 @@ def midway(top: Path) -> str:
 
 
 def unsavable(top: Path) -> bool:
-    """A headless run whose settings ask or deny `git commit`: it can never commit (found 2026-12-11: a `ghm new
-    project` build, born past the hard line, could write neither code nor its handoff)."""
-    if not os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):
-        return False
+    """Settings that ask or deny `git commit`: a headless run can never commit (found 2026-12-11: a `ghm new project`
+    build, born past the hard line, could write neither code nor its handoff). Headless cannot be told apart: a
+    `claude -p` child inherits its parent's CLAUDE_CODE_ENTRYPOINT (remote_desktop, cli), so any session is only told."""
     for path in (top / ".claude/settings.json", top / ".claude/settings.local.json", Path.home() / ".claude/settings.json"):
         try:
             rules = json.loads(path.read_text(encoding="utf-8")).get("permissions") or {}
-            if any("git" in r and "commit" in r for r in (rules.get("ask") or []) + (rules.get("deny") or [])):
-                return True
+            for rule in (rules.get("ask") or []) + (rules.get("deny") or []):   # one that matches the save itself
+                tool, _, pat = str(rule).partition("(")                         # (not `git commit*--no-verify*`)
+                if tool in ("Bash", "PowerShell") and fnmatch.fnmatchcase(SAVE, (pat[:-1] or "*").replace(":*", "*")):
+                    return True
         except (OSError, ValueError, AttributeError, TypeError):
             pass
     return False
@@ -212,7 +266,9 @@ def reply(ev: dict) -> dict | None:
     if name == "PreToolUse" and not paths:
         return None                    # writes no file (most Bash calls): nothing to hold, so no git (18 runs: 128 -> 58 ms)
     top = kit.root(ev)
+    ask_ahead(top, ("rev-parse", "--is-inside-work-tree"), ("rev-parse", "--verify", "-q", "HEAD"))
     if not is_git(top):
+        settle()
         if name != "Stop":
             return None
         marks = kit.load(top, STATE)
@@ -329,11 +385,17 @@ def _selftest() -> int:
     bad += ["hard line let a new file through"] * (not write("new.txt"))
     bad += ["hard line refused editing a changed file"] * bool(write("f3.txt"))
     (top / ".claude").mkdir()
+    (top / ".claude/settings.json").write_text('{"permissions": {"deny": ["Edit(.githooks/pre-commit)", '
+                                               '"Bash(git commit*--no-verify*)"]}}', encoding="utf-8")
+    bad += ["a deny that leaves a plain commit free turned holding off"] * (not write("new.txt"))
     (top / ".claude/settings.json").write_text('{"permissions": {"ask": ["Bash(git commit*)"]}}', encoding="utf-8")
-    bad += ["a person's session that is asked before a commit let a new file through"] * (not write("new.txt"))
+    bad += ["a session asked before a commit refused a new file (if headless, a deadlock)"] * bool(write("new.txt"))
     os.environ["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
     bad += ["headless run that can never commit refused a new file (deadlock)"] * bool(write("handoff.md"))
+    os.environ["CLAUDE_CODE_ENTRYPOINT"] = "remote_desktop"       # a `claude -p` child of a desktop session inherits it
+    bad += ["inherited entrypoint, commits, ask rule: new file refused (headless deadlock)"] * bool(write("handoff.md"))
     os.environ["CLAUDE_CODE_ENTRYPOINT"] = "cli"
+    (top / ".claude/settings.json").unlink()                       # no rule: held again from here on
     bash = lambda c: ev("PreToolUse", tool_name="Bash", tool_input={"command": c})  # noqa: E731
     bad += ["hard line let a Bash redirect make a new file"] * (not bash("echo hi > made.txt"))
     bad += ["hard line refused a Bash append to a changed file"] * bool(bash("echo hi >> f3.txt"))

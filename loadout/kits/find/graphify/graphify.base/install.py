@@ -69,9 +69,10 @@ def build_graph(repo: Path, wait: float | None = None) -> str:
     fresh, out = repo / ".claude" / "hooks" / "graph_fresh.py", repo / "graphify-out"
     subprocess.run([sys.executable, "-S", "-B", str(fresh), "--after-git", str(repo)], cwd=repo,
                    stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
-    started, lock = time.time(), out / ".fresh.lock"
+    started, lock, nap = time.time(), out / ".fresh.lock", 0.02
     while lock.is_file() and time.time() - started < wait:
-        time.sleep(0.5)
+        time.sleep(nap)             # 20 ms, doubling to 0.5 s: a small repo's graph is there in a tenth of a second
+        nap = min(nap * 2, 0.5)
     refused, deferred = out / ".fresh.refused", out / ".fresh.deferred"
     if lock.is_file():
         return (f"graph: still building after {wait:.0f} s; it goes on in the background, and every session start "

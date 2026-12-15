@@ -11,7 +11,7 @@ has --runs. Relaunching it after a restart is all a session has to do.
     python workshop/bench/seriesGHM.py --grade --sheet <exam.toml> --arm A --arm B [--runs 5] [--since ...]
         [--min-compactions 1 --ceiling A]      the grade by code: per arm, runs counted, score, compactions a run,
                                                and VERDICT or NO VERDICT YET (rule 2: five counted runs an arm)
-    python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R]
+    python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R] [-- flags]
                                                every `series:` line of a tournament file in turn, its status block
                                                rewritten after each run; --status only rewrites the block
 
@@ -40,6 +40,35 @@ HERE = Path(__file__).resolve().parent
 EXAMS = HERE / "exams.txt"
 BENCH = HERE / "benchGHM.py"
 USAGE = HERE / "usage.txt"
+
+
+def dead_questions(sheet: str, usage: Path = USAGE) -> tuple[list[str], int]:
+    """(the sheet's questions itemsGHM calls dead, how many of its questions it judged). Dead: past runs of every arm
+    parted on neither RIGHT nor cost, so another run buys no proof (itemsGHM, 2026-12-14: 197 of 1,690 runs were)."""
+    sys.path.insert(0, str(HERE))
+    import armsGHM
+    import itemsGHM
+    try:
+        rows = armsGHM.load(usage)
+    except OSError:
+        return [], 0
+    exam = Path(sheet.replace("\\", "/")).name.removesuffix(".toml")
+    found = [r for r in itemsGHM.items_report(itemsGHM.item_rows(rows), "", itemsGHM.item_costs(rows)) if r["exam"] == exam]
+    return [r["item"] for r in found if r["dead"]], len(found)
+
+
+def dead_refusal(sheet: str, anyway: bool, usage: Path = USAGE) -> str:
+    """'' to go on; else why this series is not run. Every judged question dead: refused unless --anyway. Some: told."""
+    dead, judged = dead_questions(sheet, usage)
+    if not dead:
+        return ""
+    names = ", ".join(dead)
+    if len(dead) < judged or anyway:
+        print(f"seriesGHM: dead by itemsGHM (parts no arms on RIGHT or cost): {names}; its runs buy no proof", flush=True)
+        return ""
+    return (f"REFUSED: every judged question of {Path(sheet).name} is dead by itemsGHM ({names}): past runs of every arm "
+            "parted on neither RIGHT nor cost, so these runs would buy no proof. Harden the question (itemsGHM.py says "
+            "how), or add --anyway when a NEW arm is the point")
 
 
 def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int]:
@@ -232,7 +261,21 @@ def selftest() -> bool:
             (procs / pid / "cwd" / "t.txt").write_text(plan, encoding="utf-8")
         seen = runners("other/x.toml", procs) == [101] and runners("y.toml", procs) == []
         windows = tournament_series("series: --sheet dir\\x.toml --arm a\n")[0].sheet == "dir/x.toml"
-        return seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
+        # a sheet whose one question every arm passes at one price is refused; --anyway runs it; a live one runs
+        dead_usage = Path(tmp) / "dead-usage.txt"
+        dead_usage.write_text("\n".join(json.dumps({"t": "2026-06-02T00:00", "arm": arm, "model": "m", "sheet": "d.toml s",
+                                                    "q": "q", "verdict": "RIGHT", "cost_list_usd": 0.1})
+                                        for arm in ("a", "b", "c") for _ in range(4)) + "\n", encoding="utf-8")
+        gated = (dead_refusal("dir/d.toml", False, dead_usage).startswith("REFUSED")
+                 and dead_refusal("dir/d.toml", True, dead_usage) == ""
+                 and dead_refusal("dir/live.toml", False, dead_usage) == "")
+        # a tournament hands the flags after `--` (e.g. --plan-stop 0.85) to every bench run; a run that writes nothing stops it
+        tour, sat = Path(tmp) / "tour.txt", []
+        tour.write_text("series: --sheet dir/zz-selftest-only.toml --arm a --runs 1\n", encoding="utf-8")
+        fake = lambda cmd: (sat.append(cmd), subprocess.CompletedProcess(cmd, 0))[1]
+        passed = tournament(tour, repo="r", extra=("--plan-stop", "0.85"), sit=fake) == 1 \
+            and len(sat) == 1 and sat[0][-4:] == ["--arm", "a", "--plan-stop", "0.85"]
+        return gated and passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
             and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
@@ -249,6 +292,8 @@ def parser() -> argparse.ArgumentParser:
                     help="with --grade: a run with fewer compactions is void (for compaction exams)")
     ap.add_argument("--ceiling", action="append", default=[], help="with --grade: an arm that never compacts by design")
     ap.add_argument("--start", action="store_true", help="launch the series detached and return; output to --log")
+    ap.add_argument("--anyway", action="store_true",
+                    help="run even when itemsGHM calls every judged question of the sheet dead (a NEW arm is the point)")
     ap.add_argument("--log", default="", help="with --start: where its output goes (default: series-<sheet>.log in the temp folder)")
     ap.add_argument("--status", action="store_true", help="the run counts and whether a runner is alive, then return")
     ap.add_argument("--wait", type=float, metavar="SECONDS",
@@ -313,8 +358,10 @@ def with_status(text: str, block: str) -> str:
     return text.rstrip("\n") + "\n\n" + block + "\n"
 
 
-def tournament(path: Path, run=True, repo: str = ".") -> int:
-    """Rewrite the status; with `run`, sit every series in turn, rewriting the status after each run."""
+def tournament(path: Path, run=True, repo: str = ".", extra=(), sit=None) -> int:
+    """Rewrite the status; with `run`, sit every series in turn, rewriting the status after each run. `extra` goes to
+    every `benchGHM --exam` as is (the flags after `--`, e.g. `--plan-stop 0.85`); `sit` stands in for subprocess.run."""
+    sit = sit or subprocess.run
     def write():
         text = path.read_text(encoding="utf-8")
         block, done = status(text)
@@ -324,9 +371,13 @@ def tournament(path: Path, run=True, repo: str = ".") -> int:
         print(path.read_text(encoding="utf-8").split(STATUS[0])[-1].split(STATUS[1])[0].strip())
         return 0
     for a in tournament_series(path.read_text(encoding="utf-8")):
+        refused = dead_refusal(a.sheet, a.anyway)
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
         def run_one(arm, a=a):
-            code = subprocess.run([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
-                                   "--model", a.model, "--arm", arm]).returncode
+            code = sit([sys.executable, "-B", str(BENCH), "--exam", repo, "--questions", a.sheet,
+                        "--model", a.model, "--arm", arm, *extra]).returncode
             write()
             return code
         if series(a.sheet, a.arm, a.runs, a.since, run_one, say=lambda s: print(s, flush=True)):
@@ -341,16 +392,17 @@ def main() -> int:
         ok = selftest()
         print("SERIES OK" if ok else "SERIES FAILED")
         return 0 if ok else 1
-    if "--tournament" in sys.argv:
-        after = lambda flag: sys.argv[sys.argv.index(flag) + 1] if sys.argv.index(flag) + 1 < len(sys.argv) else None
-        file, repo = after("--tournament"), after("--repo") if "--repo" in sys.argv else "."
-        if not file or not repo or file.startswith("--") or repo.startswith("--"):
-            print("usage: seriesGHM.py --tournament <file> [--status] [--repo <checkout>]", file=sys.stderr)
-            return 2
-        return tournament(Path(file), run="--status" not in sys.argv, repo=repo)
     argv, extra = (sys.argv[1:], [])
     if "--" in argv:
         argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
+    if "--tournament" in argv:
+        after = lambda flag: argv[argv.index(flag) + 1] if argv.index(flag) + 1 < len(argv) else None
+        file, repo = after("--tournament"), after("--repo") if "--repo" in argv else "."
+        if not file or not repo or file.startswith("--") or repo.startswith("--"):
+            print("usage: seriesGHM.py --tournament <file> [--status] [--repo <checkout>] [-- <benchGHM --exam flags>]",
+                  file=sys.stderr)
+            return 2
+        return tournament(Path(file), run="--status" not in argv, repo=repo, extra=extra)
     a = parser().parse_args(argv)
     # the records of the checkout examined, not of the folder this file sits in: run from a worktree, --wait read the
     # worktree's own exams.txt and never saw the main checkout's runs finish (2026-12-04)
@@ -358,6 +410,10 @@ def main() -> int:
     exams, usage = (bench / "exams.txt", bench / "usage.txt") if (bench / "exams.txt").is_file() else (EXAMS, USAGE)
     counts = lambda: count(exams, a.sheet, a.arm, a.since)
     if a.start:
+        refused = dead_refusal(a.sheet, a.anyway, usage)
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
         if runners(a.sheet):
             print(f"already running: {runners(a.sheet)}")
             return 0
@@ -377,6 +433,10 @@ def main() -> int:
         lines, _ = grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions, tuple(a.ceiling))
         print("\n".join(lines))
         return 0
+    refused = dead_refusal(a.sheet, a.anyway, usage)
+    if refused:
+        print(refused, file=sys.stderr)
+        return 2
     def run_one(arm):
         return subprocess.run([sys.executable, "-B", str(BENCH), "--exam", a.repo, "--questions", a.sheet,
                                "--model", a.model, "--arm", arm, *extra]).returncode

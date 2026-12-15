@@ -1,0 +1,11 @@
+# 2026-12-13 default: soup-champion (the everywhere DEFAULT since Max, 2026-12-13) against spark-long, x-apex and bare
+why: Max made soup-champion the default the same day spark-long's long-cloud runs finished; soupGHM metrics Q19 ("the
+everywhere default beats bare on rows") read 0 on one count and 1 on another. This puts the default, the old default,
+the best measured arm (x-apex) and bare on the same sheet, same model, same window, so the default earns it by rows.
+arms: soup-champion (experiments/soup), spark-long (experiments/drafts), x-apex (experiments/x), bare.
+score: questions right (usage.txt checks), then cost. spark-long's five runs since 07:00 count here too (same sheet,
+same since), so it sits no new run.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-13_default.txt -- --plan-stop 0.85
+status only: add --status. Runs resume from exams.txt; a worker restart costs only the run in flight.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-13T07:00 --arm soup-champion --arm spark-long --arm x-apex --arm bare
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

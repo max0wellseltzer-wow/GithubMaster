@@ -57,7 +57,8 @@ from pathlib import Path
 SCHEMA = "https://json.schemastore.org/claude-code-settings.json"
 CHECKS = "config/checks.txt"
 PROTECTED = "config/do-not-edit.txt"
-PYTHON_FLAGS = re.compile(r"^python(\s+-[A-Za-z]+)*\s+")
+PYTHON_FLAGS = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python(\s+-[A-Za-z]+)*\s+")
+WARM_HOOK = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" '    # loadout/hookd: the hook runs in a warm server
 SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folder>/x.py" -> x.py
 # A hook's `timeout`, in seconds. Claude Code gives a command hook 600, and 30 on UserPromptSubmit
 # (code.claude.com/docs/en/hooks, read 2026-11-17). Every hook an installer writes gets three times that;
@@ -65,7 +66,9 @@ SCRIPT_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')      # "<any folde
 LIMIT, LIMITS = 1800, {"UserPromptSubmit": 90}
 # One hook is allowed longer: cache.handoff's idle timer waits 50 minutes before it may speak, so it gets an hour
 # (Max, 2026-11-24: "THe rule gets a exception for that hook."). Keyed by a part of the hook's command.
-LONGER = {'idle_handoff.py" --wait': 3600}
+LONGER = {'idle_handoff.py" --wait': 3600,
+          # run.long's long: message runs a whole leanp job inside the hook (route job: minutes), so it too gets an hour
+          'long_mode.py"': 3600}
 
 
 def limit(event: str, hook: dict) -> int:
@@ -112,9 +115,24 @@ def save(target: Path, settings: dict) -> None:
 
 
 def usage_lines(doc: str | None) -> str:
-    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring."""
-    lines = [line.strip() for line in (doc or "").splitlines() if line.startswith("    python ")]
+    """What a refusal prints after its reason: the indented `python ...` lines of a piece's docstring. Python 3.13
+    strips a docstring's common indent at compile time, so where the usage lines are the only indented ones they
+    arrive at column 0 (2026-12-13: four installers printed no usage on 3.13 only); a line is told by its words."""
+    lines = [line.strip() for line in (doc or "").splitlines() if line.lstrip().startswith("python ")]
     return "\nusage: " + "\n       ".join(lines) if lines else ""
+
+
+def git_bash(platform: str = sys.platform, which=shutil.which) -> str | None:
+    """The bash a hook command runs in. On Windows: Git for Windows' bash.exe beside git.exe (<git>/../bin or
+    <git>/../usr/bin), or None; never the bash PATH names, which can be System32's (or WindowsApps') WSL launcher:
+    with no Linux installed it waits forever, and PowerShell hung on it (card 2026-11-30_mj9cAZig). Elsewhere: PATH's."""
+    if platform != "win32":
+        return which("bash")
+    git = which("git")
+    for near in ((Path(git).resolve().parent.parent / sub / "bash.exe") for sub in ("bin", "usr/bin")) if git else ():
+        if near.is_file():
+            return str(near)
+    return None
 
 
 def repo_folder(repo: Path) -> Path:
@@ -177,6 +195,9 @@ def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: 
             same = [i for i, old in enumerate(have) if script(old) == script(group)]
             if same and runs_where_it_lives(have[same[0]]) and not runs_where_it_lives(group):
                 continue                                      # it already runs where it lives: no copy beside it
+            if same and all(old.get("command", "") == WARM_HOOK + new.get("command", "") for old, new in
+                            zip(have[same[0]].get("hooks", []), group.get("hooks", []))):
+                continue                                      # it already runs warm (hookd): kept as wired
             if same:
                 for new, old in zip(group.get("hooks", []), have[same[0]].get("hooks", [])):
                     if "timeout" in old:
@@ -225,6 +246,11 @@ def _pieces(root: Path, fresh: bool = False) -> dict:
             return found
         _PIECES[key] = found
     return _PIECES[key]
+
+
+def piece_folders(root: Path = LOADOUT) -> list:
+    """Every piece folder under root (one that holds an install.py), from the walk find_piece makes, not another."""
+    return [folder for folders in _pieces(root).values() for folder in folders]
 
 
 FLOOR = ["kits/limit/breath/breath.ladder",   # save points: told, then held, at commit, push and merge (Max, 2026-12-05)
@@ -347,8 +373,10 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     ask = lambda *a: (repo / subprocess.run(["git", *a], cwd=repo, capture_output=True, text=True).stdout.strip()).resolve()  # noqa: E731
     scripts, runs = [Path(n) for n in scripts], Path(scripts[0]).name
     missing = [n.name for n in scripts if not n.is_file()]
-    if missing or not (repo / ".git").exists():
-        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing." if missing else f"REFUSED: {repo} is not a git checkout.")
+    if missing:
+        raise SystemExit(f"REFUSED: {', '.join(missing)} is missing.")
+    if not (repo / ".git").exists():       # told, not stopped: `safe` stacks on any folder (2026-12-12)
+        return f"left alone: {repo} is not a git checkout; there is no {name} to add"
     gitdir, hooks = ask("rev-parse", "--git-common-dir"), ask("rev-parse", "--git-path", "hooks")
     if gitdir not in hooks.parents:
         return f"left alone: git runs hooks from {hooks}, which is not inside {gitdir}; add the line to its {name} yourself: {runs}"
@@ -390,8 +418,11 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
 
 
 def append_lines(path: Path, lines: list, header: str = "") -> list:
-    """Append each line not already in the file. Returns the lines added."""
-    have = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    """Append each line not already in the file. Returns the lines added. Only appends: a line already there is never
+    read and written back, so an ignore line like `/a\\x85b/` is not cut into `/a` and `b/` (splitlines() cuts at \\x85,
+    \\u2028, \\x0b...; git, the reader of .gitignore and .git/info/exclude, only at \\n)."""
+    rows = path.read_text(encoding="utf-8").split("\n") if path.is_file() else [""]
+    have = rows[:-1] if rows[-1] == "" else rows
     missing = [line for line in lines if line not in have]
     if missing:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -615,14 +646,16 @@ def unmade_repo(script: Path, usage: bool = True) -> list:
     """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
     is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
     usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
-    import subprocess
     import tempfile
+    if str(LOADOUT) not in sys.path:
+        sys.path.insert(0, str(LOADOUT))
+    import warmrun
 
     bad = []
     for args in ([], ["--help"], ["no/such"])[0 if usage else 1:]:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
-            done = subprocess.run([sys.executable, "-B", str(script), *args], cwd=empty, capture_output=True,
-                                  encoding="utf-8", errors="replace")
+            # warm (warmrun.py): the bench runs this for every piece, twice, ~60 ms of interpreter start each
+            done = warmrun.shared().run([sys.executable, "-B", str(script), *args], cwd=empty, capture=True)
             left, run = sorted(path.name for path in Path(empty).iterdir()), f"`install.py {' '.join(args)}`".replace(" `", "`")
             bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
             bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
@@ -635,6 +668,9 @@ def selftest() -> int:
 
     global OWNER_FILE
     problems = []
+    problems += ["usage lines lost to 3.13's docstring dedent"] * (usage_lines("a: b.\n\npython -B install.py <repo>   x\n")
+                                                                    != "\nusage: python -B install.py <repo>   x")
+    problems += ["prose read as usage"] * (usage_lines("a: b.\n\n    python x\nthe python way\n") != "\nusage: python x")
     os.environ.pop("GHM_OWNER", None)                  # this PC's own name stays out of the test
     os.environ.update(GIT_DIR="x/.git", GIT_PREFIX="a/")
     own_repo()                                          # the repo of a commit under way stays out too, when a hook runs this
@@ -721,6 +757,10 @@ def selftest() -> int:
         merge(repo, {"PreToolUse": [old, b]})
         if merge(repo, {"PreToolUse": [new]})["hooks"]["PreToolUse"] != [new, b]:
             problems.append("a hook given new python flags was doubled or moved")
+        warm = {"matcher": "Bash", "hooks": [{"type": "command", "command": WARM_HOOK + new["hooks"][0]["command"]}]}
+        merge(repo, {"PreToolUse": [warm, b]})
+        if merge(repo, {"PreToolUse": [json.loads(json.dumps(new))]})["hooks"]["PreToolUse"] != [warm, b]:
+            problems.append("a hook wired warm (hookd) was doubled, moved or unwired by its plain form")
         check(repo, ["python t.py"], "kit")
         check(repo, ["python t.py", "python u.py"], "kit")
         listed = [line for line in (repo / CHECKS).read_text(encoding="utf-8").splitlines() if line[:1] not in "#"]
@@ -731,6 +771,12 @@ def selftest() -> int:
         ignore(repo, ["y/"], "kit")
         if (repo / ".gitignore").read_text(encoding="utf-8").splitlines() != ["x/", "", "# added by kit", "y/"]:
             problems.append("ignore did not append once: " + repr((repo / ".gitignore").read_text()))
+        for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # git cuts only at \n
+            (repo / ".gitignore").write_text(f"/a{cut}b/\n", encoding="utf-8")
+            ignore(repo, ["/a", "y/"], "kit")
+            rows = (repo / ".gitignore").read_text(encoding="utf-8").split("\n")
+            if rows[0] != f"/a{cut}b/" or "/a" not in rows:
+                problems.append(f"an ignore line with {cut!r} was cut, or read as the line /a: " + repr((repo / ".gitignore").read_text()))
         allow_new(repo, [".obsidian/*"])
         allow_new(repo, [".obsidian/*"])
         if (repo / "config/allowed-new.txt").read_text(encoding="utf-8") != ".obsidian/*\n":
@@ -877,6 +923,17 @@ def selftest() -> int:
         command = start_hook(repo, own)
         if not command.startswith('python -B "$CLAUDE_PROJECT_DIR/loadout/toolGHM.py"'):
             problems.append(f"a tool inside the repo is not named under a live $CLAUDE_PROJECT_DIR (escaped, it never runs): {command}")
+    with tempfile.TemporaryDirectory() as tmp:            # Windows, planted: PATH names the WSL launcher first
+        git_exe, bash_exe = Path(tmp) / "Git" / "cmd" / "git.exe", Path(tmp) / "Git" / "bin" / "bash.exe"
+        wsl = {"bash": r"C:\Windows\System32\bash.exe", "git": str(git_exe)}
+        bash_exe.parent.mkdir(parents=True)
+        bash_exe.write_text("", encoding="utf-8")
+        if git_bash("win32", wsl.get) != str(bash_exe.resolve()):
+            problems.append(f"git_bash on Windows did not pick Git's bash over the WSL one: {git_bash('win32', wsl.get)}")
+        if git_bash("win32", {"bash": wsl["bash"]}.get) is not None:
+            problems.append("git_bash on Windows with no git fell back to the WSL bash")
+        if git_bash("linux", {"bash": "/bin/bash"}.get) != "/bin/bash":
+            problems.append("git_bash off Windows did not take the bash PATH names")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 

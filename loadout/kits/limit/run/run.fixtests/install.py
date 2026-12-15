@@ -34,13 +34,12 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> str:
-    if not Path(repo).is_dir():
-        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.\nusage:\n"
-                         + "\n".join(line for line in (__doc__ or "").splitlines() if line.startswith("    python ")))
-    dest = Path(repo).resolve() / ".claude" / "bin"
+    dest = settings_merge.repo_folder(repo).resolve() / ".claude" / "bin"
     dest.mkdir(parents=True, exist_ok=True)
     target, source = dest / "fixtests.py", HERE / "fixtests.py"
     if target.is_file() and target.read_text(encoding="utf-8") != source.read_text(encoding="utf-8"):
@@ -64,6 +63,7 @@ def selftest() -> int:
             bad.append("a missing folder was made")
         except SystemExit:
             pass
+        bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
         bad += ["no settings written"] if (repo / ".claude" / "settings.json").exists() else []
     run = subprocess.run([sys.executable, "-I", "-B", str(HERE / "fixtests.py"), "--selftest"], capture_output=True, text=True)
     bad += [f"fixtests: {run.stdout.strip()} {run.stderr.strip()[-300:]}"] if run.returncode != 0 else []
@@ -76,6 +76,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    print(install(Path(sys.argv[1])))
+    print(install(settings_merge.repo_arg(sys.argv[1:], __doc__, flags=())))
