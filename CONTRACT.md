@@ -36,6 +36,18 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm api nosuch` (a name not in the list) | nothing | one `{"error", "usage"}` JSON naming the 8 names, no other text | 1 | 33-api-unknown |
 | `ghm api` (no name) | nothing | the same one JSON: error and usage list the 8 names (status, stacks, presets, pieces, programs, plan, usage, chains) | 1 | 34-api-names |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
+| `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd, --max-tokens, --max-minutes, --plan-stop | 0 | 35-away |
+| `ghm clinic --help` | nothing | usage: folder, --only, --all | 0 | 36-clinic |
+| `ghm console <ws>` | folder | the numbered menu and the `ghm>` prompt; ends when input ends | 0 | 37-console |
+| `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |
+| `ghm preset` | nothing | what presets are and the commands to list, show, apply | 0 | 39-preset |
+| `ghm ready` | nothing | `ALL READY` when the programs it needs are there (never installs without --install-tools) | 0 | 40-ready |
+| `ghm run` | nothing | `REFUSED: 'run' is not a ghm command` (run takes bench, lab or flow, and those come with a clone) | 1 | 41-run |
+| `ghm serve --help` | nothing | usage: --port, --lan; no server is started | 0 | 42-serve |
+| `ghm shell-integration bogus` | a word that is not install or remove | `REFUSED: ghm shell-integration [install\|remove]` and nothing written | 2 | 43-shell-integ |
+| `ghm spell` | nothing | the empty-dictionary line `NO SPELLS YET in ...` | 0 | 44-spell |
+
+`ghm setup` and `ghm update` have no case: both act when given any argument, even `--help` (setup puts home in place, update runs git pull on the clone), so there is no offline form to pin.
 
 ## Writes: changes files
 

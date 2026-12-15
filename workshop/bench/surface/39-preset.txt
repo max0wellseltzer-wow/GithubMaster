@@ -1,0 +1,30 @@
+# command: ghm preset
+Whole workflow presets: one command gives a workspace a complete way of working, or changes nothing.
+
+    python <GithubMaster>/loadout/presets/presetGHM.py list
+    python <GithubMaster>/loadout/presets/presetGHM.py show  <preset>
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> [--install-tools]
+    python <GithubMaster>/loadout/presets/presetGHM.py apply <preset> <repo> --local    # nothing git would see changes
+    python <GithubMaster>/loadout/presets/presetGHM.py restore <repo>      a fresh clone gets its recorded preset's limits back
+    python <GithubMaster>/loadout/presets/presetGHM.py --selftest
+
+A stack is a list of pieces you may add to. A preset is not: it is one file (<preset>.json beside this
+one) that fixes the pieces, the limits (environment variables for Claude Code) and the steps a session
+follows, chosen together and measured together. `apply` first finds every piece the preset names; if
+one is missing or two folders carry the name, it stops and nothing is changed. Then it runs each piece's
+installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
+at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
+the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
+Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
+is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
+which shows that banner at every session start until all is ready.
+
+What else a preset needs from outside the repo, beyond readyGHM's programs, is named under `outside` with
+how to do it: a plugin switched on in Max's own settings (`plugin:`), or a step no file can hold (`hand:`,
+such as typing a user-only skill). `show` and `apply` check each plugin on this PC and print `ok`, or
+`MISSING` with the how, and print every `hand:` step as BY HAND.
+
+Applying a second preset replaces the steps and the limits. It does not remove the first one's pieces
+(no piece has an uninstaller); the doctor still sees them.
+
+[exit 0]
