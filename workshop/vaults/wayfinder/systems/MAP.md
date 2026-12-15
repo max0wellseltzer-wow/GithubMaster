@@ -44,3 +44,4 @@ Waves (each a fresh session; start one with `python -B workshop/build/makeGHM.py
 - [07-error-to-rule](07-error-to-rule.md): allergistGHM --propose: each 3+-session error becomes one unticked rule line with evidence in .claude/rule-proposals.md; fix from the error atlas; --word asks the small model; nothing applied without Max's tick
 - [08-sweep-lessons](08-sweep-lessons.md): collect.py --lessons: word-pair groups of card Lessons, haiku names them, 5+ session groups proposed in LESSONS.md (10 found, none applied)
 - [09-pc-commands](09-pc-commands.md): built guide.pc (systems stack): steps to one-line PowerShell 5 commands, each Set-Location + .git check; Unix forms, && ||, home folder, multi-line, quoting handled; selftest
+- [02-ship-cycle](02-ship-cycle.md): breath.ship kept: 3/3 runs as right, -25% to -40% model tokens against shipping by hand (sonnet)
