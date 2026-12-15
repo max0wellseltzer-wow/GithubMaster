@@ -397,11 +397,21 @@ def strip_heredocs(command: str) -> str:
         position = len(head)
 
 
+LONG_RUN = re.compile(r"[A-Za-z0-9+/=_.:,@%-]{4096,}")   # longer than any path a file system takes (PATH_MAX 4096)
+
+
+def squeeze(text: str) -> str:
+    """A long run of plain characters (a pasted base64 blob) cut to its first 64, so shlex, which grows each token one
+    character at a time (quadratic), stays fast on a 1 MB command: no run this long can be a path, and no quote,
+    space or shell sign is touched, so every token boundary stays where it was."""
+    return LONG_RUN.sub(lambda m: m.group()[:64] + "~", text) if len(text) > 4096 else text
+
+
 def tokens(segment: str) -> list:
     """Shell-aware split. shlex unquotes, so a quoted redirect target survives and a
     quoted sentence stays one token - which can never start a command."""
     try:
-        return shlex.split(segment, posix=True)
+        return shlex.split(squeeze(segment), posix=True)
     except ValueError:
         return segment.split()
 
@@ -677,7 +687,7 @@ def python_inline(text: str):
     """The code of a `python [flags] -c CODE` at the start of `text`, or None (a script file, -m, no -c). Read with
     quotes kept, since the splitter above cuts inside them."""
     try:
-        lexer = shlex.shlex(text.lstrip("({ "), posix=True, punctuation_chars=";&|()")
+        lexer = shlex.shlex(squeeze(text.lstrip("({ ")), posix=True, punctuation_chars=";&|()")
         lexer.whitespace_split = True
         words = []
         for word in lexer:
@@ -1051,6 +1061,9 @@ def selftest() -> int:
     def expect(label, got, want):
         if got != want:
             problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
+    # a 1 MB pasted blob took shlex over a minute (2026-12-15): squeezed, its token boundaries stay put
+    expect("squeeze: a long blob is one short token", tokens("echo '" + "QUJD" * 2500 + "' > out.bin"),
+           ["echo", "QUJD" * 16 + "~", ">", "out.bin"])
     try:
         run("init", "-q", "--template=")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
@@ -1538,14 +1551,14 @@ def main() -> int:
     if "--stop" in sys.argv:
         return stop()
     tool = event.get("tool_name", "")
-    tool_input = event.get("tool_input") or {}
+    tool_input = asked                # not a dict (a malformed event): read as empty, never a crash (exit 1, guard off)
     if tool == "Bash":
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
                           event.get("cwd") if isinstance(event.get("cwd"), str) else None)
     try:
-        path = Path(tool_input.get("file_path") or tool_input.get("notebook_path") or "").resolve()
+        path = Path(str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")).resolve()
         relative = path.relative_to(ROOT).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError, TypeError):
         return 0                      # not a file in this repo
     if tool in EDITING:               # ROOT is already the checkout that holds the file; a worktree's .git is a file
         return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file(),

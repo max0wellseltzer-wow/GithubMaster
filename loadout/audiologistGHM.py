@@ -365,9 +365,11 @@ def aid_selftest(root: Path, result: dict) -> list[tuple[str, bool]]:
     repo = root / "repo"
     (repo / ".claude").mkdir(parents=True)
     said = json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "jsonGHM: run `tool go`"}})
+    (repo / "plain.py").write_text("print('plainGHM: run `deck brief` first')\n", encoding="utf-8")
+    (repo / "said.py").write_text(f"print({said!r})\n", encoding="utf-8")   # python, not `echo '...'`: cmd.exe keeps the quotes
     (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-        {"type": "command", "command": "echo 'plainGHM: run `deck brief` first'"},
-        {"type": "command", "command": f"echo '{said}'"}]}]}}), encoding="utf-8")
+        {"type": "command", "command": f'"{sys.executable}" plain.py'},
+        {"type": "command", "command": f'"{sys.executable}" said.py'}]}]}}), encoding="utf-8")
     hooks = {}
     try:
         hooks = start_voices(repo)

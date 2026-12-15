@@ -77,7 +77,7 @@ def forecast_settle(bet: dict, sessions: list[dict]) -> dict | None:
     """The bet graded on its first `runs` sessions after it, or None while there are fewer."""
     mine = sorted((r for r in sessions if r.get("arm") == bet["arm"] and bet["sheet"] in str(r.get("sheet"))
                    and (not bet["model"] or r.get("model") == bet["model"]) and str(r.get("t")) > bet["t"]
-                   and r.get("verdict")), key=lambda r: str(r["t"]))[:bet["runs"]]
+                   and r.get("verdict") in ("RIGHT", "WRONG")), key=lambda r: str(r["t"]))[:bet["runs"]]
     if len(mine) < bet["runs"]:
         return None
     outs = [1.0 if r["verdict"] == "RIGHT" else 0.0 for r in mine]
@@ -331,7 +331,9 @@ def selftest() -> int:
         bets = forecast_read(p)
         text = "\n".join(forecast_score(bets, rows))
         sure = forecast_settle(bets[0], armsGHM.whole_sessions(rows))
-    ok = [("bet refused out of range", bad and len(bets) == 4),
+        scored = [{**r, "verdict": "planted 4/4 derived 2/3"} for r in armsGHM.whole_sessions(rows)]
+    ok = [("a score-string verdict is not graded (not counted WRONG)", forecast_settle(bets[0], scored) is None),
+          ("bet refused out of range", bad and len(bets) == 4),
           ("the row before the bet does not count", sure["right"] == 2 / 3),
           ("brier of a sure bet = share wrong", abs(sure["brier"] - 1 / 3) < 1e-9),
           ("cost ratio is guess over measured", abs(sure["cost_x"] - 2.0) < 1e-9),

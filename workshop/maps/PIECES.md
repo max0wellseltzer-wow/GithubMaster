@@ -82,7 +82,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/mainpush/mainpush.refuse` | Install the main-push guard (mainpush_refuse.py): `git push` to main or master is refused. |  | foolproof, safe |
 | `guards/paidfuse/paidfuse.fuse` | Install paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Claude call (`claude -p`, api.anthropic.com) is refused in a loop and past 5 since the person last spoke. | not benched yet: run the full bench | savers |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
-| `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
+| `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | foolproof, guarded, judged, max, project, safe |
 | `guards/secrets/secrets.githook` | secrets.githook: refuse a commit whose staged lines hold a private key or a cloud or API token, as a plain git pre-commit hook. | not benched yet: run the full bench | foolproof, safe |
 | `guards/secrets/secrets.write` | Install the secret-write guard (secrets_write.py): a file edit that would put a secret in the repo is refused. |  | foolproof, max, safe |
 | `kits/find/coupling/coupling.git` | Install coupling_git.py: editing a file names the files that usually change with it in git history. |  | scouts |

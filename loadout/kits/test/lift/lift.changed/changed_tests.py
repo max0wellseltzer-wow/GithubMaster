@@ -194,8 +194,8 @@ def rel(name: str) -> str:
 
 if __name__ == "__main__":
     import argparse
-    for stream in (sys.stdout, sys.stderr):     # an ASCII locale: a non-ASCII file name is escaped, not a crash
-        stream.reconfigure(errors="backslashreplace")
+    for stream in (sys.stdout, sys.stderr):     # UTF-8 on every system (Windows pipes default to cp1252); what UTF-8
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")   # cannot hold (an ASCII locale's name) is escaped
     ap = argparse.ArgumentParser()
     ap.add_argument("--changed", nargs="+", metavar="FILE")
     ap.add_argument("--dry", action="store_true")
