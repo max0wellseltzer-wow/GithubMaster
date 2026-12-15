@@ -12,7 +12,6 @@ Measured: not measured. Whether two words cost fewer real tokens than 8 hex char
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 WORDS = """amber anvil aspen badge basil birch bison cairn camel cedar cider cobra comet coral crane delta drift eagle ember

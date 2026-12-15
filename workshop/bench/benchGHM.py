@@ -105,6 +105,10 @@ EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam 
 NOMACHINE = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
+# Where paid runs stop: the plan window's share. Max, 2026-12-15: "fix what ever is causing benches to be blocked"
+# (the old 0.7 left 30% for the owner and held every bench at a 92% reading). 0.97 still stops short of the real
+# limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
+PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.97)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -810,6 +814,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     out.append(("bench --exam base", base_selftest()))
     out.append(("bench --exam --plan-stop", plan_held_selftest()))
     out.append(("bench --exam grade checks", checks_selftest()))
+    out.append(("bench --exam setup", setup_selftest()))
     out.append(("bench --rent, --startload", rent_selftest()))
     out.append(("bench --hindsight", hindsight_selftest()))
     out.append(("no piece makes a repo that is no folder", stray_selftest()))
@@ -1666,6 +1671,50 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
     return True
 
 
+def exam_setup(copy: Path, command: str, folder: Path) -> str:
+    """Run a question's `setup` in its copy, after the arm is put in and before any session: "" when it exits 0, else
+    the end of what it printed. A word naming a file beside the sheet becomes that file's path, so a setup script
+    lives with the sheet's hidden tests, out of the copy. Made for the ship task (systems ticket 02, 2026-12-15): its
+    copy needs a remote of its own, a session branch and an uncommitted change, which the copy step cannot keep
+    (it removes every remote)."""
+    words = [sys.executable if word == "python" else str(folder / word) if (folder / word).is_file() else word
+             for word in shlex.split(command)]
+    try:
+        done = subprocess.run(words, cwd=copy, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=600, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return str(error)
+    return "" if done.returncode == 0 else ((done.stdout + done.stderr).strip()[-400:] or f"exit {done.returncode}")
+
+
+def setup_selftest() -> bool:
+    """A question's `setup` runs in its copy before the session (the grade sees what it made), a script beside the
+    sheet is found by its name, and a setup that fails refuses the exam (exit 2) with no session asked."""
+    global USAGE
+    asked: list = []
+    with tempfile.TemporaryDirectory(prefix="setup-test-", ignore_cleanup_errors=True) as tmp:
+        repo, side, kept = Path(tmp) / "repo", Path(tmp) / "side", USAGE
+        repo.mkdir()
+        side.mkdir()
+        (side / "prep.py").write_text("open('made.txt', 'w').write('x')\n", encoding="utf-8")
+        def work(copy: Path, text: str, model: str, sources: str, **how) -> dict:
+            asked.append((copy / "made.txt").is_file())
+            return {"answer": "", "tokens": 1, "seconds": 0, "cost": 0.0, "usage": {}}
+        key = "python -c \"import os, sys; sys.exit(0 if os.path.isfile('made.txt') else 1)\""
+        USAGE = Path(tmp) / "usage.txt"
+        try:
+            good = exam(repo, {"_dir": str(side), "q": [{"id": "s", "build": True, "ask": "x", "key": key,
+                                                          "setup": "python prep.py"}]},
+                        "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")
+            bad = exam(repo, {"_dir": str(side), "q": [{"id": "f", "build": True, "ask": "x", "key": key,
+                                                         "setup": "python -c \"raise SystemExit(3)\""}]},
+                       "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")
+            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+        finally:
+            USAGE = kept
+    return good == 0 and bad == 2 and asked == [True] and [r.get("verdict") for r in rows] == ["RIGHT"]
+
+
 def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask, label: str = "",
          quiet: bool = False, arm: str | None = None, gate_first: bool = False,
          keep1: Path | None = None, from1: Path | None = None) -> int:
@@ -1693,6 +1742,8 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     grade: a resume failure is re-tried for the cost of one session. A replay writes no usage row and no exams line.
     A hidden grade whose last stdout line is `CHECKS <passed>/<of>` gives its own count: each row of that question
     carries `grade_passed` and `grade_of` (the sums over its graded parts that print one; none when none does).
+    A question's `setup` (exam_setup) is run in its copy after the arm and before any session; one that fails
+    refuses the exam, exit 2.
 
     With `gate_first`, the arm's commit gate is run on the first copy (preflight) and the exam does not start, exit
     2, when it fails.
@@ -1778,6 +1829,12 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             elif settings.is_file():
                 settings.write_text(json.dumps({**json.loads(settings.read_text(encoding="utf-8")),
                                                 "disableAllHooks": True}), encoding="utf-8")
+            if q.get("setup"):     # the question's own preparation of its copy, after the arm, before any session
+                ready = exam_setup(copy, q["setup"], Path(sheet.get("_dir") or tmp))
+                if ready:
+                    if not quiet:
+                        print(f"EXAM REFUSED: question {q['id']}'s setup failed: {ready}", file=sys.stderr)
+                    return 2
             if gate_first:
                 gate_first = False
                 broken = preflight(copy)
@@ -4108,9 +4165,9 @@ def build_parser() -> argparse.ArgumentParser:
                     "(saved by --keep-phase1) and run only the second session and the grade; no usage row, no "
                     "exams line")
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
-    ap.add_argument("--plan-stop", type=float, default=0.7, metavar="SHARE", help="with --exam: start no arm once the "
+    ap.add_argument("--plan-stop", type=float, default=PLAN_STOP, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
-                    "or the newest row hit the usage limit; default 0.7, so 30%% is left for the owner; 1.01 never stops")
+                    "or the newest row hit the usage limit; default PLAN_STOP (0.97, or GHM_PLAN_STOP); 1.01 stops only at the limit")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
