@@ -30,7 +30,9 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
-sys.path[:0] = [str(HERE.parent)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE.parent)]
+if not (HERE.parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
