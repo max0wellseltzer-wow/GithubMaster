@@ -71,13 +71,22 @@ The paired half (session_012R3CndTmSV566b4XnkkxRJ, PR 394):
 - Bench fix: a `<preset>@KEY=value` arm ran its session, then died writing its row (`pieces_sha` got the whole
   arm name); `arm_preset(arm)` now, with a selftest. presetGHM's steps limit is 1,200 B, as fractal prints.
 
+Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
+- Exam copies made clean: `exam_told` marks the doctor's faults in each copy as already told (found once per arm,
+  written to the copy's git folder), so a session's start gets one "known faults" line, not 26. Checked in a
+  lean-deep copy: `doctorGHM.py --start` printed 1 line in place of 26; `exam_told_selftest` in `--selftests`.
+  Start bytes for every arm that runs the doctor drop alike; rows before this pool with a louder start.
+- Memory sheet: `workshop/vaults/wayfinder/first-whole-preset/memory-task/memory-exam.toml`, six answers that live
+  only in memory notes (`--keys`: every key gives one truth). lean-deep carries no memory.base, so the pair is
+  `spark-long` against `spark-long@GHM_START=full` (GHM_START now declared in spark-long; the arm dry-run sets it).
+- Favourites: `loadout/presets/experiments/drafts/FAVOURITES.md`, 30 ranked from usage.txt and `--odds`.
+
 Open:
-- headroom-exam, same pair, 3 runs a side (started 2026-12-16 03:22; rows land in usage.txt): read it with the
-  `--paired` line above. A LOSS for `lean-deep` puts the old start back (`GHM_START=full` is the old text).
-- memory's cut cannot be benched yet: no exam copy holds memory notes. A sheet whose answers live only in
-  memory notes would prove or reverse it.
-- In an exam copy the doctor prints 17 "not working" lines (old base, no remote, the arm's own .claude); it hits
-  both arms alike, and a session sometimes adds a line about it after its answer.
+- headroom-exam, lean-deep pair: only 1 run of `lean-deep` landed (6/6 checks, $0.19) and none of
+  `lean-deep@GHM_START=full`. Needs 3 of the full arm and 2 more of the cut arm (~$0.95 haiku). A LOSS for
+  `lean-deep` puts the old start back (`GHM_START=full` is the old text).
+- memory-exam, `--paired spark-long spark-long@GHM_START=full --model haiku`, 3 runs a side: 36 haiku questions,
+  not bought.
 
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 

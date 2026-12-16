@@ -858,7 +858,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
-              ("bench --paired", paired_selftest), ("bench sprt", sprt_selftest),
+              ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
@@ -1710,6 +1710,51 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
     return True
 
 
+def exam_told(copy: Path, known: dict, arm: str, faults=None) -> int:
+    """Mark the doctor's faults in an exam copy as already told, so the session's start gets the doctor's one
+    "known faults" line in place of a list. A copy is a snapshot of GithubMaster wearing another preset, with no
+    remote, no cloud receipt and an old base: in 2026-12-16's lean-deep pair the doctor told every session 17 to 26
+    "PIECES NOT WORKING ... Tell Max" lines, made by the bench, not by the arm, and a session added a line about them
+    after its answer, which the grader reads last. The faults are found once per arm (38 s in a copy) and written to
+    the copy's own git folder, where the doctor keeps what it told (doctorGHM.TOLD). A copy whose hooks do not run
+    the doctor is left alone. Returns how many faults were marked."""
+    try:
+        if "doctorGHM" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return 0
+    except OSError:
+        return 0
+    if not (copy / ".git").is_dir():
+        return 0
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import doctorGHM
+    if arm not in known:
+        known[arm] = (faults or (lambda where: doctorGHM.faults(where, starting=True)))(copy)
+    (copy / ".git" / doctorGHM.TOLD).write_text(json.dumps(dict.fromkeys(known[arm], time.time()), indent=1),
+                                                 encoding="utf-8")
+    return len(known[arm])
+
+
+def exam_told_selftest() -> bool:
+    """Made-up faults: the doctor's start in a copy marked by exam_told says they are known, and lists none."""
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import doctorGHM
+    made = ["guards      Edit(x) is no longer denied", "backup      there is no remote"]
+    asked = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        copy, known = Path(tmp), {}
+        subprocess.run(["git", "init", "-q"], cwd=copy, capture_output=True)
+        (copy / ".claude").mkdir()
+        (copy / ".claude" / "settings.json").write_text('{"x": "doctorGHM.py --start"}', encoding="utf-8")
+        marked = exam_told(copy, known, "a", faults=lambda where: asked.append(where) or made)
+        again = exam_told(copy, known, "a", faults=lambda where: asked.append(where) or made)
+        said = doctorGHM.report(copy, made, {"source": "startup"})
+        (copy / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        plain = exam_told(copy, {}, "b", faults=lambda where: made)
+    return marked == again == 2 and len(asked) == 1 and "NOT WORKING" not in said and "known fault" in said and plain == 0
+
+
 def exam_setup(copy: Path, command: str, folder: Path) -> str:
     """Run a question's `setup` in its copy, after the arm is put in and before any session: "" when it exits 0, else
     the end of what it printed. A word naming a file beside the sheet becomes that file's path, so a setup script
@@ -1795,6 +1840,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
     the copy falls back to the files as they stand, and says so (exam_base)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
+    told: dict = {}                       # exam_told: the doctor's faults in this sheet's copies, found once per arm
     try:                                  # a fill that cannot be pasted stops the exam before any session is asked
         for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
             exam_fill(repo, item)
@@ -1861,6 +1907,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)
+                exam_told(copy, told, arm)    # the bench's own faults in the copy: told once, not listed each start
                 if (copy / GATE).is_file() and (copy / ".githooks").is_dir():
                     # an arm with the gate runs the repo's checks, and GithubMaster's ask for its hook switched on, as
                     # in every clone: a fresh copy never had it, so sure-quality failed its preflight (2026-12-11)

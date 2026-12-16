@@ -4,6 +4,7 @@
 What lives here: a preset being measured before it earns presets/use/, and its notes.
 Name rule: NAME.json, *.md. The layout guard refuses any other new name here; the commit gate faults a tracked one.
 
+- FAVOURITES.md: Favourites (Max's favourites=33, 2026-12-16)
 - SPARK.md: Spark: six presets drawn from 44 skills (2026-12-12)
 - frugal-twin.json: Blind twin of frugal (idea 27): identical in every piece, env and setting, only the name differs....
 - lean-chat.json: lean-long plus tools.cloudcut, run.long and compact.haiku (a haiku session nearing 100,000 tokens...
