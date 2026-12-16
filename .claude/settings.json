@@ -151,8 +151,7 @@
       "TaskGet",
       "TaskList",
       "TaskUpdate",
-      "WebFetch",
-      "WebSearch",
+      
       "Edit(config/memory-types.txt)",
       "Write(config/memory-types.txt)",
       "mcp__claude-code-remote__create_trigger",
@@ -651,20 +650,14 @@
         ]
       }
     ],
-    "SessionEnd": [
+        "SessionEnd": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
             "timeout": 1800
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
+          },
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",
