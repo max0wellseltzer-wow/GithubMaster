@@ -23,8 +23,11 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
   words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
 
 ### Open
-- Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
-  of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
+- Task 7 (GithubMaster's own start under 4,000 B): closed 2026-12-16, not cut. The start is 5,562 B; every cut that
+  reaches 4,000 B drops what a session reads (fractal's `=` line and note gists, memory's working bodies and decision
+  titles). Max: cut nothing more useful than the bytes it costs; GithubMaster's own start limit is 6,000 B from
+  now on (2026-12-16; not enforced by a check). Pure waste found: ~115 B (fractal's empty `^ ` line, and its `=` line naming
+  the folders the `>` lines name again); left in, as 2% is not worth a paired run.
 - The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
 
 ## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
