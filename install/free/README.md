@@ -41,6 +41,12 @@ style in `lean-long`; see `apps/caveman-plugin/README.md`, "Measured"); the rest
 | `assumption-ledger` | lists the premises a plan rests on, marked checked or guessed | `assumption-ledger.list` |
 | `cheapest-slice` | a too-big ask gets a size quote and a slice or split, not a cut-off reply | `budget-quote.fork` |
 | `batch-changes` | every change listed, then all given in one reply | `plan-then-batch-edit`, `drill-mode` |
+| `token-count-estimate` | token estimate for a paste or the chat, with error bar | `token-count.estimate`, rewritten without its script |
+| `drill-mode` | seven economy rules for a big task | as-is |
+| `budget-quote-quote` | opens a big job with a one-line size quote | as-is |
+| `keystone-cycle-cycle` | one build cycle: proof first, smallest change, numbers | as-is |
+| `errata-log` | logs its own mistakes with the check that would catch them | as-is |
+| `skill-incident-log` | logs when a skill misfired | as-is |
 
 Changed a skill? `python install/free/pack.py` rebuilds its zip (`--check` says if any is stale).
 
@@ -62,9 +68,8 @@ every connector or extension that is on sends its tool list with each message, u
 Everything that runs inside Claude Code: `ghm`, presets, stacks, guards, checks, hooks, Claude Code plugins
 (`caveman@githubmaster`, `githubmaster`), graphify, deck, rtk, the bench and the cloud setup. Claude Code needs a
 paid plan or an API key. The skills in `loadout/skills/` are written for Claude Code (they run its scripts and
-read its transcripts); the eight above are the ones rewritten or kept for chat.
-A sweep of all 255 skill variants (2026-12-16) found no other that helps without Claude Code; the
-ones close to it (`keystone-cycle`, `errata-log`, `token-count.estimate`) need files or tools a chat lacks.
+read its transcripts); the fourteen above are every one that works in chat.
+A sweep of all 255 skill variants (2026-12-16) found no other that works without Claude Code.
 
 ## On your own computer (optional, needs Python and a code repo)
 
@@ -94,7 +99,7 @@ If a menu has moved, the step's name in Settings is still the same; the free pla
 | `style.txt` | a custom style named `Lean` |
 | `project-instructions.txt` | each project's instructions |
 | `handoff-prompt.txt` | a long chat, before moving to a fresh one |
-| `skills/` | the eight skills' sources |
+| `skills/` | the fourteen skills' sources |
 | `zips/` | the same skills zipped for Settings, Capabilities, Skills |
 | `pack.py` | rebuilds `zips/` from `skills/` |
 
