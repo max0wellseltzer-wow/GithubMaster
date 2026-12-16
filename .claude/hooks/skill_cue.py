@@ -97,6 +97,11 @@ for _key, (_, _summary) in HIDDEN.items():
 HIDDEN_WORDS = {key: re.compile(words, re.I) for key, (words, _) in HIDDEN.items()}
 # Text the HIDDEN words skip: fenced and inline code, and a double-quoted run of 40+ characters (a pasted command).
 # 2026-12-14: a permission grant quoting a whole command that listed 11 skill names cued 5 of them.
+# The skill library lives in the brain repo, not here; it was a CLAUDE.md block every session paid for (Max, 2026-12-16).
+LIBRARY = re.compile(r"\bskill[- ]librar(y|ies)\b|\blibrarian\b", re.I)
+LIBRARY_LINE = ("skill library: `skill-library/` in the brain repo (cloud /home/user/brain, else attach max0wellseltzer-wow/brain;"
+                " PC C:\\brain). Find one: `python3 <brain>/skill-library/librarian/find.py WORDS` (`--name NAME` for an exact"
+                " name), then read and follow the SKILL.md it prints. Never read the folder whole.")
 QUOTED = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"]{40,}\"", re.S)
 LIST_OF = 3
 STATE = "skill_cue.json"
@@ -374,6 +379,8 @@ def reply(ev: dict, mode: str):
     keys = [k for k in keys if (Path(top) / SKILLS / k / "SKILL.md").is_file() and not said(top, session, k)]
     lines = [LINES[k] for k in keys]
     if mode == "prompt":
+        if LIBRARY.search(hookkit.prompt(ev)) and not said(top, session, "skill-library"):
+            lines.append(LIBRARY_LINE)
         for key in cued(hookkit.prompt(ev)):
             if not said(top, session, "plugin:" + key):
                 lines.append(plugin_line(key))
@@ -414,6 +421,9 @@ def selftest() -> int:
                     ("you are useless, same mistake again", ["gentle-self"]),
                     ("fix the gate test", []), ("the ops team", []), ("embroidered braid?", ["braid"]),
                     ("indra-corpus over my notes", ["indra-corpus"]), ("", [])]
+    for text, want in [("/skill library find me a parser skill", True), ("ask the librarian", True), ("fix the library import", False)]:
+        if bool(LIBRARY.search(text)) != want:
+            bad.append(f"library cue {text!r}: {not want}")
     for text, want in plugin_cases:
         if plugins_from_prompt(text) != want:
             bad.append(f"plugin {text!r}: {plugins_from_prompt(text)} != {want}")
