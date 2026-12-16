@@ -27,7 +27,7 @@
       "name": "ghm-free",
       "source": "./apps/free-plugin",
       "version": "1.0.0",
-      "description": "GithubMaster's usage savers for the Claude chat app, made for free accounts: nine skills only (short replies, one-round questions, size quotes, batched changes, steps, token estimates, handoff to a fresh chat). No hooks, no code.",
+      "description": "GithubMaster's usage savers for the Claude chat app, made for free accounts: ten skills only (short and exact replies, plain explanations, one-round questions, size quotes, batched changes, steps, token estimates, handoff to a fresh chat). No hooks, no code.",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },

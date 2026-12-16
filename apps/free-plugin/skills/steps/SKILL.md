@@ -18,6 +18,8 @@ Write the next reply as a guide. This beats every short style for this reply.
    says exactly what to put where.
 6. No step is left out because it seems obvious. If a step depends on something you did not check, say so in
    that step.
-7. Last line: how the user knows it worked.
+7. A step that deletes, overwrites, sends, pays or cannot be undone starts with **Careful:** and says what it
+   changes, so the user can stop before it.
+8. Last line: how the user knows it worked.
 
 Do not mix in what you did. That goes above the guide, in one line.
