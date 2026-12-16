@@ -1144,6 +1144,8 @@ def selftest() -> int:
             problems.append("layout glob " + pattern + (" misses " if want else " lets in ") + path)
     if not matches("config/a/b.txt", "config/*", crosses=True) or not protected("CONFIG/checks.txt"):
         problems.append("a protected pattern no longer covers what is below it")
+    if MASTER and (not protected("CLAUDE.md") or not protected("claude.MD") or protected("loadout/x/CLAUDE.md")):
+        problems.append("GithubMaster's root CLAUDE.md is not locked, or a CLAUDE.md below it is")
     # the session's own handoff note is the one main-folder edit allowed; another session's, or one not yet made, is not
     held_dir = os.environ.get("GHM_HANDOFF_DIR")
     os.environ["GHM_HANDOFF_DIR"] = "workshop/vaults/perm handoffs"
@@ -1209,7 +1211,8 @@ def guard_bash(command: str, cwd=None) -> int:
         return deny(frozen_reason)
     for target in shell_targets(command or "", cwd, edits=True):
         if (relative := target_relative(target)) is not None and protected(relative):
-            return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
+            return deny(CLAUDE_MD_LOCKED if relative.lower() == "claude.md" else
+                        relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
     for target in shell_targets(command or "", cwd):
         if target is None:                # like the opaque writers: what cannot be read is not waved through
             return deny("this command writes a file whose path the guard cannot read from the text: a variable "
@@ -1260,8 +1263,18 @@ def startup_allowance(relative: str):
     return None
 
 
+# GithubMaster's own CLAUDE.md is Max's: sessions kept growing what every session reads (22 lines to 40 in ten days).
+# Max edits it on GitHub. Only here: a workspace's CLAUDE.md stays its owner's to edit (2026-12-16).
+CLAUDE_MD_LOCKED = ("CLAUDE.md is Max's and locked: he edits it on GitHub, no session does. Do not work around this. "
+                    "A fact a later session needs goes in `python .claude/hooks/memory.py add ...`; a rule for one kind of "
+                    "task goes in workshop/maps/DEEPER.md or the README of its folder. If CLAUDE.md is wrong, say so and stop.")
+
+
 def protected(relative: str) -> bool:
-    """In config/do-not-edit.txt, or one of Max's lists that is protected whatever that file says; case ignored (Windows, macOS)."""
+    """In config/do-not-edit.txt, or one of Max's lists that is protected whatever that file says; case ignored (Windows, macOS).
+    In GithubMaster also its root CLAUDE.md."""
+    if MASTER and relative.lower() == "claude.md":
+        return True
     return any(matches(relative.lower(), pattern.lower(), crosses=True) for pattern in (*ALWAYS_PROTECTED, *globs(PROTECTED_LIST)))
 
 
@@ -1431,6 +1444,8 @@ def homes_check() -> int:
 
 
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
+    if protected(relative) and relative.lower() == "claude.md":
+        return deny(CLAUDE_MD_LOCKED)
     if protected(relative):
         return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                     "is genuinely wrong, say so and stop; the owner changes that list.")

@@ -178,6 +178,8 @@ session's edit to any file git tracks in the main folder, and answers with the c
 
 ## Proof
 
+Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
+
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
