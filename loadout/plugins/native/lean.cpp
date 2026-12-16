@@ -146,20 +146,17 @@ double py_float(const Json& v) {                                  // float(value
     raise();
 }
 
-std::string py_str(const Json& v) {                               // str(value) for a dict key
-    if (v.kind == Json::Null) return "None";
-    if (v.kind == Json::Str) return v.str;
-    if (v.kind == Json::Bool) return v.b ? "True" : "False";
-    if (v.kind == Json::Num) return v.str;
-    raise();                                                      // a list or dict as a session id: not met
-}
+std::string py_str(const Json& v) { return py::str_of(v); }       // str(value): None, True, 1e400 is inf, {'a': 1}
 
 }  // namespace
 
 // ---- kits/watch/watch/watch.silence --------------------------------------------------------------------------
 GHM_HOOK(watch_silence) {
     if (!args.empty() && args[0] == "--selftest") return Json();
-    std::string path = py_str(ev["transcript_path"]);
+    std::string path = kit::pathlib(py_str(ev["transcript_path"]));   // Path(str(...)): "a.jsonl/" is a.jsonl
+#ifdef _WIN32
+    while (path.size() > 1 && (path.back() == '/' || path.back() == '\\') && path[path.size() - 2] != ':') path.pop_back();
+#endif
     std::error_code err;
     if (!fs::is_regular_file(path, err)) return Json();
     std::ifstream f(path, std::ios::binary);
