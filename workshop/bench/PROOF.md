@@ -420,8 +420,13 @@ To get the rows back: merge PR #266 after a master merge and a review.
   asks it is for: assumption-ledger-file/-list, budget-quote-fork/-quote, claude-md-diet-cut, data-can-answer,
   plan-then-batch-edit, skill-size-lint-trim. WORSE THAN NONE: grade-the-grader-run -0.22, skill-rent-report -0.17,
   stray-file-sweep -0.12, skill-size-lint-trim -0.12, confidence-tiers -0.10, budget-quote-fork -0.10. Biggest lift:
-  goal-anchor-watch +0.80, skill-dupe-check-quick +0.75. Next: fix those 8 descriptions, re-run with --skill-evals,
-  and add cases (to 6) for the skills worth keeping, so each can earn its own verdict.
+  goal-anchor-watch +0.80, skill-dupe-check-quick +0.75.
+  DONE 2026-12-16: the 8 descriptions rewritten to open with the asks they are for ("Use for any ... "); the default
+  preset cuts a description to 250 characters (skillListingMaxDescChars), and each put its "Use when" past the cut.
+  Re-run (`--skill-evals` on those 8, haiku, 32 runs, $0.13): the Skill tool loaded in 12 of 16 with-runs (was 0 of
+  16); 7 of 8 now load. Lifts now: assumption-ledger-file +0.50, -list +0.40, skill-size-lint-trim +0.38 (was -0.12),
+  data-can-answer +0.20, plan-then-batch-edit +0.10, budget-quote-quote +0.10. Still open: budget-quote-fork (never
+  loads, -0.20) and claude-md-diet-cut (-0.12); then add cases (to 6) for the skills worth keeping.
 
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
