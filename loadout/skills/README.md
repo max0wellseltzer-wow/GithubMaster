@@ -56,7 +56,11 @@ Every idea not built yet, and its theme: `BACKLOG.md`.
 2. `idea-card-write` / `skill-bet-sealed`: the target, fixed before the build.
 3. `/skill-creator`: the draft and its tests.
 4. `grade-the-grader-static` / `-run`: the tests can tell the skill from no skill.
-5. `skill-verdict-sign` / `-calibrated`: WIN, LOSS or TIE.
+4b. Run the tests for real, with and without the skill: `python -B workshop/bench/benchGHM.py --skill-evals <theme or
+   folder> --model haiku` (Skill tool on in both arms; about half a cent a run). Rows go to `workshop/bench/skillevals.txt`;
+   `--skill-evals-report` ranks every skill by its lift and names the ones NEVER CALLED (the description misses its
+   asks) and WORSE THAN NONE.
+5. `skill-verdict-sign` / `-calibrated`: WIN, LOSS or TIE; TOO FEW under 6 cases (checkup warns on one reported anyway).
 6. `skill-cost-listing` / `-full`: what it costs on every request and per use.
 7. `skill-rent-report` / `-shelve`: is it used; hide what is not.
 8. `skill-incident-log` / `-replay`: every misfire becomes a test; back to step 2.

@@ -415,6 +415,13 @@ To get the rows back: merge PR #266 after a master merge and a review.
 
 ### Open
 - `benchGHM.py --selftests` is 77 s of every GithubMaster stop (section above): worth a profile-first pass.
+- Skill evals, ranked (`python -B workshop/bench/benchGHM.py --skill-evals-report`, from `skillevals.txt`: all 222
+  runs above, 52 skills). NEVER CALLED, the skill was installed and no run loaded it, so its description misses the
+  asks it is for: assumption-ledger-file/-list, budget-quote-fork/-quote, claude-md-diet-cut, data-can-answer,
+  plan-then-batch-edit, skill-size-lint-trim. WORSE THAN NONE: grade-the-grader-run -0.22, skill-rent-report -0.17,
+  stray-file-sweep -0.12, skill-size-lint-trim -0.12, confidence-tiers -0.10, budget-quote-fork -0.10. Biggest lift:
+  goal-anchor-watch +0.80, skill-dupe-check-quick +0.75. Next: fix those 8 descriptions, re-run with --skill-evals,
+  and add cases (to 6) for the skills worth keeping, so each can earn its own verdict.
 
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
