@@ -1,0 +1,6 @@
+We are about to continue in a fresh chat. Write a handoff packet under 200 words, nothing else:
+GOAL: one line.
+DONE: what is finished and settled.
+DECISIONS: choices made and why, one line each.
+OPEN: what is left, in order.
+FACTS: names, numbers, paths or code the next chat must not re-derive.
