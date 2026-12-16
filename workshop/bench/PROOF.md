@@ -5,6 +5,22 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
+
+Proven (`python -B loadout/physiotherapistGHM.py --show SessionStart .`, a clean tree and a fresh graph):
+- 5,359 B -> 3,973 B from 16 hooks: graphify 812, fractal 2,233 -> 1,645, memory 2,017 -> 1,219, goal 99, rejected 198.
+  Two runs print the same bytes. The doctor (uncommitted work) and graph (rebuilding) lines come only when true.
+- memory --start had cut Max's decisions off: three 400-char working notes filled its 2,000 B cap. Now 80-char
+  bodies, 2 titles per other type, no paths (`memory.py search` gives one), cap 1,250 B cut by whole lines.
+  `memory.py --selftest`: 30 long notes stay under the cap, no line cut in half.
+- fractal's start card drops the `=` gist (it names the children again), the empty `^` line and root children
+  under 10 files (`open .` shows them); under a graph-first preset the `~` ties sentence goes (graphify's line
+  names `callers`). `fractal.py --selftest` covers the trim.
+
+Open:
+- The plan's second half: a paired bench run showing no drop in right answers. Not bought (paid); the cut text
+  is repeats and small-file rows, the guidance lines all stay.
+
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
 ### Proven (re-run each with the command named)
