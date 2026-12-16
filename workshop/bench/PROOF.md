@@ -17,9 +17,26 @@ Proven (`python -B loadout/physiotherapistGHM.py --show SessionStart .`, a clean
   under 10 files (`open .` shows them); under a graph-first preset the `~` ties sentence goes (graphify's line
   names `callers`). `fractal.py --selftest` covers the trim.
 
+The paired half (session_012R3CndTmSV566b4XnkkxRJ, PR 394):
+- `GHM_START=full` prints fractal's card and memory's start as they were before the cut (declared in lean-deep,
+  which carries fractal; an exam arm replaces `.claude/`, so spark-long, which has no fractal, never ran it).
+  Both arms dry-run first, and one transcript each checked: each session got its own card.
+- recall-exam haiku, 3 runs a side: `--paired lean-deep lean-deep@GHM_START=full --model haiku`: TIE, right
+  15/15 (cut) against 14/15 (old start), tokens a run 366k against 369k. Earlier misses were right answers
+  graded wrong: the preset's END rule put RESULT / FILES / OPEN after the answer. Fixed in the presets (a reply
+  to a question ends on its answer), not in the grader.
+- Max's rule (2026-12-16, memory/decisions): keep anything that adds any quality; cut only zero-value text;
+  prove each cut paired. GithubMaster's own start limit: 6,000 B (was a 4,000 B target).
+- Bench fix: a `<preset>@KEY=value` arm ran its session, then died writing its row (`pieces_sha` got the whole
+  arm name); `arm_preset(arm)` now, with a selftest. presetGHM's steps limit is 1,200 B, as fractal prints.
+
 Open:
-- The plan's second half: a paired bench run showing no drop in right answers. Not bought (paid); the cut text
-  is repeats and small-file rows, the guidance lines all stay.
+- headroom-exam, same pair, 3 runs a side (started 2026-12-16 03:22; rows land in usage.txt): read it with the
+  `--paired` line above. A LOSS for `lean-deep` puts the old start back (`GHM_START=full` is the old text).
+- memory's cut cannot be benched yet: no exam copy holds memory notes. A sheet whose answers live only in
+  memory notes would prove or reverse it.
+- In an exam copy the doctor prints 17 "not working" lines (old base, no remote, the arm's own .claude); it hits
+  both arms alike, and a session sometimes adds a line about it after its answer.
 
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
@@ -39,18 +56,7 @@ Open:
   words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
 
 ### Open
-- Task 7 (GithubMaster's own start under 4,000 B): closed 2026-12-16, not cut. The start is 5,562 B; every cut that
-  reaches 4,000 B drops what a session reads (fractal's `=` line and note gists, memory's working bodies and decision
-  titles). Max: cut nothing more useful than the bytes it costs; GithubMaster's own start limit is 6,000 B from
-  now on (2026-12-16; not enforced by a check). Pure waste found: ~115 B (fractal's empty `^ ` line, and its `=` line naming
-  the folders the `>` lines name again); cut (fractal start 2,228 -> 2,108 B), the old card kept behind
-  `GHM_FRACTAL_ROOT=full` (declared in lean-deep, which carries fractal; spark-long does not, and an exam arm
-  replaces `.claude/`, so a spark-long arm never ran the card). Paired, recall-exam haiku, 3 runs a side:
-  `--paired lean-deep lean-deep@GHM_FRACTAL_ROOT=full --model haiku`: TIE, 14/15 right each, 1 question parted
-  each way; tokens a run 337k against 384k. Both transcripts checked: each arm's session got its own card.
-  Bench fix found on the way: a `<preset>@KEY=value` arm ran its session and then died writing the row
-  (`pieces_sha` was handed the whole arm name), so no limit arm had ever recorded a result. Still open: the
-  headroom exam (one long session, ~$0.18 a run on haiku) for the same pair.
+- Task 7: see the round of 2026-12-16 above (cut, paired on recall; headroom open).
 - The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
 
 ## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
