@@ -27,7 +27,7 @@
     "1. Turn 1: one message holding EVERY search you need (Grep -n for each symbol, all files at once).",
     "2. Turn 2: one message holding every Read, by line range only (offset/limit around the Grep hits).",
     "3. Turn 3: all edits. Turn 4: run the tests ONCE. Fix only what failed. No re-reads of a region you saw.",
-    "4. End: three lines (RESULT / FILES / OPEN)."
+    "4. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "see pieces"
 }

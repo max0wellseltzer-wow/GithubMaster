@@ -30,7 +30,7 @@
   "workflow": [
     "PRESET x-cross-grep-tight (an experiment: follow these steps exactly)",
     "Never Read a whole file: Grep -n first, then Read with offset/limit of at most 80 lines around each hit.",
-    "Batch independent calls into one message. Tests once, at the end. End: three lines (RESULT / FILES / OPEN)."
+    "Batch independent calls into one message. Tests once, at the end. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "see pieces"
 }

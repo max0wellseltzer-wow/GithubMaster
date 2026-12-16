@@ -244,6 +244,12 @@ def split_arm(arm: str) -> tuple[str, str, str] | None:
     return (head, key, value) if at and eq and key and value else None
 
 
+def arm_preset(arm: str) -> str:
+    """The preset an arm is made from: `p`, `p~piece` and `p@KEY=value` all give `p`. Every lookup by preset name
+    goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
+    return re.split("[~@]", arm)[0]
+
+
 def arm_unknown(arm: str, known: dict) -> bool:
     """True when the arm names no preset (or piece) it holds, or a limit key the preset does not set."""
     limit = split_arm(arm)
@@ -265,7 +271,7 @@ def apply_arm(arm: str, copy: Path) -> None:
     try:
         apply_arm_now(arm, copy)
     finally:
-        name = re.split(r"[~@]", arm)[0]
+        name = arm_preset(arm)
         presets = copy / "loadout" / "presets"
         if presets.is_dir() and not any(presets.rglob(name + ".json")):
             if before is None:
@@ -296,6 +302,8 @@ def arm_selftest() -> bool:
     known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
+        return False
+    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
@@ -1982,7 +1990,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm.split("~")[0]),
+                       "pieces_sha": pieces_sha(arm_preset(arm)),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),

@@ -54,7 +54,7 @@
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
     "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
-    "6. End: three lines (RESULT / FILES / OPEN)."
+    "6. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "outside": [
     {

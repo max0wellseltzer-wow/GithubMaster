@@ -32,7 +32,7 @@
     "PRESET x-cross-nortk-tight (an experiment: follow these steps exactly)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message.",
-    "3. End: three lines (RESULT / FILES / OPEN)."
+    "3. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "see pieces"
 }
