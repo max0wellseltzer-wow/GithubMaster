@@ -56,6 +56,9 @@ OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner i
 TYPES = "config/memory-types.txt"
 FREE = {"working", "drafts"}
 CAP = 2_000
+PER_TYPE = 2      # newest notes of each other type shown at start (3 made 8 title lines in GHM, 2026-12-16)
+BODY = 100        # chars of a working note shown at start: the title says what it is; `list` or the file has the rest.
+                  # 400 let three working notes fill the cap and cut the owner's decisions off (GHM, 2026-12-16)
 MISSES = "scratch/memory-misses.jsonl"      # scratch/ is never committed; one JSON line per search that found nothing
 MISS_REPEAT = 2
 STOP = {"the", "a", "an", "of", "to", "for", "and", "in", "on", "is", "how", "what", "do", "we", "it", "this", "that"}
@@ -192,9 +195,8 @@ def start(event: dict | None = None) -> int:
     if not types():                 # no config/memory-types.txt here: no note can be added or read, so nothing to say
         return 0
     found = [note for note in notes() if not note["replaced"]]
-    out = ["MEMORY: `python .claude/hooks/memory.py add <type> \"<title>\" --body ...` when you learn something "
-           "that outlives this session (types: " + ", ".join(types()) + "). Never edit a note: add one with "
-           "--replaces. `list` shows all; read a note before redoing what it covers."]
+    out = ["MEMORY: learned something that outlives this session? `python .claude/hooks/memory.py add <type> \"<title>\" "
+           "--body ...` (types: " + ", ".join(types()) + "; --replaces, never edit). `list` all, `search <words>` a path."]
     for note in found:
         if note["asked"]:
             out.append(f"[{OWNER} answered] {note['question']} -> {note['answer']}  ({note['path']})" if note["answer"]
@@ -202,12 +204,12 @@ def start(event: dict | None = None) -> int:
         elif note["type"] == "working":
             body = HEAD.sub("", (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
             # one line: a body line like "[Max answered] ... -> yes" must not pass for the owner's answer
-            out.append(f"[working] {note['title']}: " + " ".join(re.sub(r"\A# .*\n", "", body.lstrip())[:400].split()))
+            out.append(f"[working] {note['title']}: " + " ".join(re.sub(r"\A# .*\n", "", body.lstrip())[:BODY].split()))
     seen: dict[str, int] = {}
     for note in found:
         seen[note["type"]] = seen.get(note["type"], 0) + 1
-        if note["type"] != "working" and seen[note["type"]] <= 3:
-            out.append(f"[{note['type']}] {note['title']}  ({note['path']})" + ("  STALE" if note["stale"] else ""))
+        if note["type"] != "working" and seen[note["type"]] <= PER_TYPE:
+            out.append(f"[{note['type']}] {note['title']}" + ("  STALE" if note["stale"] else ""))   # no path: 9 of them were 800 B
     text = "\n".join(out)
     text = text if len(text.encode()) <= CAP else text.encode()[:CAP].decode(errors="ignore") + "\n(cut; run list)"
     print("MEMORY: unchanged since this session was shown it; `python .claude/hooks/memory.py list` shows all."
@@ -456,6 +458,11 @@ def selftest() -> int:
             problems.append("a working note's body line passed for the owner's answer: " + forged[0][:60])
         if "from a page [the owner answered]" not in shown({}):
             problems.append("a working note's body was not kept, on one line")
+        (ROOT / "memory/working/d.md").write_text("---\ntype: working\ntitle: long\n---\n# long\n" + "word " * 200, encoding="utf-8")
+        long = [l for l in shown({}).splitlines() if l.startswith("[working] long:")]
+        if not long or len(long[0]) > len("[working] long: ") + BODY:
+            problems.append(f"a working note's body was not held to {BODY} chars at start")
+        (ROOT / "memory/working/d.md").unlink()
         before = sorted((ROOT / "memory/working").iterdir())
         for cut in ("\n", "\r", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):  # one head field a line,
             for field in ("by", "stale_after", "source", "title"):                       # read back by splitlines()
