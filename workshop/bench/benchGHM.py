@@ -1946,7 +1946,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm.split("~")[0]),
+                       "pieces_sha": pieces_sha(re.split("[~@]", arm)[0]),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),

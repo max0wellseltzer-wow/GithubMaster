@@ -673,8 +673,18 @@ def hook() -> int:
         return 0
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
-    if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
+    if db:                                                   # the root card less its waste (2026-12-16): the root has no
+        root = []                                            # parent (an empty `^`), and `=` names the biggest folders
+        for line in card(db, ".").splitlines():              # the `>` lines name again; its note gist [..] stays
+            if os.environ.get("GHM_FRACTAL_ROOT") == "full":   # the bench's other arm: the card as it was
+                root.append(line)
+                continue
+            if line == "^ ":
+                continue
+            if line.startswith("= ") and " [" in line:
+                line = "= [" + line.split(" [", 1)[1]
+            root.append(line)
+        print("\n".join(root) + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
     else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"

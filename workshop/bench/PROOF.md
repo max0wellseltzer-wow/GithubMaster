@@ -27,7 +27,14 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
   reaches 4,000 B drops what a session reads (fractal's `=` line and note gists, memory's working bodies and decision
   titles). Max: cut nothing more useful than the bytes it costs; GithubMaster's own start limit is 6,000 B from
   now on (2026-12-16; not enforced by a check). Pure waste found: ~115 B (fractal's empty `^ ` line, and its `=` line naming
-  the folders the `>` lines name again); left in, as 2% is not worth a paired run.
+  the folders the `>` lines name again); cut (fractal start 2,228 -> 2,108 B), the old card kept behind
+  `GHM_FRACTAL_ROOT=full` (declared in lean-deep, which carries fractal; spark-long does not, and an exam arm
+  replaces `.claude/`, so a spark-long arm never ran the card). Paired, recall-exam haiku, 3 runs a side:
+  `--paired lean-deep lean-deep@GHM_FRACTAL_ROOT=full --model haiku`: TIE, 14/15 right each, 1 question parted
+  each way; tokens a run 337k against 384k. Both transcripts checked: each arm's session got its own card.
+  Bench fix found on the way: a `<preset>@KEY=value` arm ran its session and then died writing the row
+  (`pieces_sha` was handed the whole arm name), so no limit arm had ever recorded a result. Still open: the
+  headroom exam (one long session, ~$0.18 a run on haiku) for the same pair.
 - The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
 
 ## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
