@@ -5,6 +5,85 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
+
+Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
+failure only on a large regression that names the offender. Built on PR 332 (merged into this branch), whose
+`benchGHM --selftests` writes each selftest's wall time to `~/.cache/ghm/selftest-seconds.json`.
+
+What it proves. `speedGHM.py` is verify's 4th proof: every selftest (the gate's own run, timed in its pool) and every
+hook (the bench's hook meter, `meter_rows`, in a throwaway worktree that carries uncommitted edits) stays within
+2x its budget or within 2 s of it. Budgets are in `speed/budget.json` (a new home in HOMES.txt): 843 selftests and
+51 hooks at 1.5x what `update` measured (re-measured after master's merge took the pool from 454 to 843). Four hooks are not timed, each with its reason in the file (graph_fresh,
+graph_map: they rebuild the graph in a fresh worktree; unsaved_push --stop/--end: the network).
+Machine speed: a calibration loop (Python loop, a hash, three child interpreters) runs in a thread the whole time
+the proof measures, so it sees the same load. Measured here: 0.033 s idle, 0.127 s beside the selftest pool (3.9x),
+so the factor follows load, not only the CPU. Times from an earlier run are never judged (their load is gone).
+
+| Check | Command | Result |
+|---|---|---|
+| a planted slow selftest is flagged | `speedGHM.py --selftest` (in the gate as `bench speed`) | a 3 s piece over a 0.3 s budget named in `SLOW` and `SPEED FAILED`; a fast one passes; the rule's edges (2.9x but 1.9 s over passes, 3.1x and 2.1 s fails; 2.1x on a 2x-slower machine passes) |
+| real offenders are named | `speedGHM.py check --budget <copy with everywhereGHM at 2 s, doctor --start at 0.5 s>` | exit 1, exactly those two: everywhereGHM 31.4 s (14.2x), doctorGHM.py --start 5.7 s (10.3x); machine 1.10x |
+| a normal run passes | `verifyGHM.py`, three runs | `SPEED OK (454 selftests, 51 hooks; machine 1.05x / 1.03x / 0.96x)`; the closest call was 1.8x of a 0.1 s budget (the 2 s floor holds it) |
+| a pool-only slowdown is not a failure | `speedGHM.py --selftest` (planted: two pieces 9 s in the pool, one sleeps 3 s) | re-timed alone, the fast one becomes a `load-sensitive` note and the slow one still fails |
+| verify's cost | `time verifyGHM.py` | 1m17s with speed (it waits on the gate it runs beside) |
+
+Found on the way: the hook meter ran a shell-form hook (`F=...; [ -f "$F" ] && python ...`, fresh_start) without a
+shell and reported FileNotFoundError; it now runs those in a shell and names them by their script.
+First design, dropped: `check` judging the last times file with a factor taken now. Idle calibration against
+times from a loaded run flagged golden_snap and lift.changed falsely; standalone `check` now runs the selftests
+itself, as `update` does.
+
+Found after master's merge: fractal.bench's selftest took 6.4 s among 843 (2.2x its budget) and 0.66 s alone; the
+pool-wide factor (1.16x) did not cover uneven load. Every offender is now re-timed alone, the calibration sampled
+meanwhile, before it fails (benchGHM re-runs pool failures alone for the same reason). Then 2 runs: `SPEED OK`, machine 0.80x / 0.85x.
+
+First catch (2026-12-14, merging master): `SLOW  selftest loadout/warmrun.py: 18.5 s, budget 4.2 s x machine 0.89`;
+still slow alone (7.3 s). Deliberate: the warm-pytest round added 13 pytest pairs to that selftest. Re-budgeted with
+`speedGHM.py update` (846 selftests); verify then `SPEED OK`, machine 1.02x.
+
+Open: the budget is one Linux cloud box's (4 CPUs). Windows CI and slower boxes ride on the factor alone; first
+`SPEED FAILED` there that is not a real regression: compare its machine factor, then widen `rule` in the file.
+Re-run: `python -B workshop/bench/speedGHM.py check`; rewrite after a deliberate slowdown: `speedGHM.py update`.
+
+## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
+
+Proven (`python -B loadout/physiotherapistGHM.py --show SessionStart .`, a clean tree and a fresh graph):
+- 5,359 B -> 3,973 B from 16 hooks: graphify 812, fractal 2,233 -> 1,645, memory 2,017 -> 1,219, goal 99, rejected 198.
+  Two runs print the same bytes. The doctor (uncommitted work) and graph (rebuilding) lines come only when true.
+- memory --start had cut Max's decisions off: three 400-char working notes filled its 2,000 B cap. Now 80-char
+  bodies, 2 titles per other type, no paths (`memory.py search` gives one), cap 1,250 B cut by whole lines.
+  `memory.py --selftest`: 30 long notes stay under the cap, no line cut in half.
+- fractal's start card drops the `=` gist (it names the children again), the empty `^` line and root children
+  under 10 files (`open .` shows them); under a graph-first preset the `~` ties sentence goes (graphify's line
+  names `callers`). `fractal.py --selftest` covers the trim.
+
+Open:
+- The plan's second half: a paired bench run showing no drop in right answers. Not bought (paid); the cut text
+  is repeats and small-file rows, the guidance lines all stay.
+
+## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
+
+### Proven (re-run each with the command named)
+- Every preset with a `start_bytes` budget holds it, now counting subagent descriptions too, and runs in verify:
+  `python -B workshop/bench/benchGHM.py --startgate --budgeted` (12 presets, ~100 s). The first run that counted
+  agents found lean-long 2,209 and lean-short 2,210 B against 2,200: the 449 B of the apex-reader/apex-worker
+  descriptions had loaded at every start and were never counted. Budgets raised to 2,300 on purpose (the text
+  routes the x-apex arm; not trimmed without a bench run). spark-long (1,633 B) and frugal (1,419 B) had no budget:
+  2,000 and 1,800 now.
+- Start text is the same bytes at every settled start, for all 12: `start_bytes` now settles on identical text,
+  not equal size, and names a hook that never settles (the prompt cache reuses a prefix only while it is identical).
+  The bench selftest plants a clock and sees it named. GithubMaster's own 16 start hooks: 5,169 B, identical on
+  two runs in a row (`python loadout/physiotherapistGHM.py --show SessionStart .`).
+- After a compaction the state comes back: the Stop hook's packet is returned as `additionalContext` on a
+  SessionStart with source `compact` (state_packet.py, run live here, and `--selftest`), and the owner's typed
+  words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
+
+### Open
+- Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
+  of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
+- The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
+
 ## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
 
 Asked by Max: do our merges, recent and distant, really improve GithubMaster? 280 first-parent merges (11-23 to 12-14).
