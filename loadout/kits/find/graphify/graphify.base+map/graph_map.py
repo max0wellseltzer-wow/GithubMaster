@@ -220,14 +220,16 @@ if __name__ == "__main__":
     except ValueError:
         event = {}
     event = event if isinstance(event, dict) else {}
-    try:
-        if event.get("source") not in ("resume", "fork"):      # those print no map, so they have no graph to wait for
-            sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # installed, or where it lives
-            import graph_fresh
-            GRAPH = graph_fresh.aim(event) / "graphify-out" / "graph.json"    # the session's checkout: a git worktree has its own
-            graph_fresh.keep()         # its own hook prints what happened; here it only has to be finished
-    except Exception:
-        pass
+    fresh = ""
+    try:                               # one start hook for the graph (plan task 9): graph_fresh.py is no longer wired at
+        sys.path[:0] = [str(HERE.parent), str(HERE.parents[1] / "graphify.base")]   # start beside this; its rebuild and
+        import graph_fresh                                                         # its line run here, then the map
+        GRAPH = graph_fresh.aim(event) / "graphify-out" / "graph.json"    # the session's checkout: a git worktree has its own
+        fresh = graph_fresh.keep()
+    except Exception as error:         # a graph that cannot be kept fresh must never stop a session from starting
+        fresh = f"(the code graph was not checked: {type(error).__name__}: {error})"
+    if fresh:
+        print(fresh)
     try:
         print(for_hook(said(event)))
     except Exception as error:                      # a broken map must never stop a session from starting

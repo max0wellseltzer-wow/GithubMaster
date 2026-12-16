@@ -244,7 +244,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         names, hooks_at = git(repo, ("log", f"--since=@{built}", *fresh.CHANGED), ("rev-parse", "--git-path", "hooks"))
         if not shutil.which("graphify"):
             out.append("tool        graphify is not installed")
-        elif starting and "graph_fresh.py" in wired:
+        elif starting and ("graph_fresh.py" in wired or "graph_map.py" in wired):   # the map runs the fresh check
             pass                       # that hook is rebuilding it at this same session start, and says so itself
         elif not graph.is_file() or fresh.code_in(names):
             out.append("tool        the code graph is missing, or a commit newer than it changed code")
