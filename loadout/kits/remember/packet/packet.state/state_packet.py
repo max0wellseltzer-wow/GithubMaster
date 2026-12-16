@@ -185,7 +185,6 @@ def handoff(repo: Path) -> Path | None:
 
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
-    saved = saved_at(repo)
     now = state(repo)
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731

@@ -120,11 +120,13 @@ ASK_MODEL = os.environ.get("GHM_ASK_MODEL", "haiku")
 
 
 def ask(text: str, system: str = "Answer in as few words as the question allows.", model: str = "",
-        timeout: int = 270) -> str | None:
+        timeout: int = 270, more: tuple = ()) -> str | None:
     """One call to the small model with nothing loaded but `system` (the shape rebuild.judge measured: about 2,000
     tokens of fixed cost, 2 s). Run in an empty folder, so no project, CLAUDE.md, settings, MCP or skills come
     along. None if `claude` is missing, the call fails or it times out: a caller treats None as "no judgment" and
-    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs)."""
+    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs). `more`: the
+    caller's own flags, put last (index.count's `--output-format json`, for the usage). Callers: rebuild.judge,
+    index.count, breath.ship, cache.handoff's card.py. Not leanp, flow or recall_probe: theirs are whole sessions."""
     if "GHM_ASK_STUB" in os.environ:
         return os.environ["GHM_ASK_STUB"]
     exe = shutil.which("claude")
@@ -134,7 +136,7 @@ def ask(text: str, system: str = "Answer in as few words as the question allows.
         try:
             done = subprocess.run([exe, "-p", "--model", model or ASK_MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
-                                   "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
+                                   "--no-session-persistence", *more], input=text, cwd=empty, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=timeout,
                                   env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing
         except (OSError, subprocess.TimeoutExpired):
@@ -709,7 +711,7 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
     keep = lambda w: re.sub("\x00([SP])(\\d+)\x00", lambda m: ("<(" if m.group(1) == "P" else "$(")  # noqa: E731
                             + subs[int(m.group(2))] + ")", w)
     state = {"assigned": {}, "procs": {f"<({subs[n]})": out for n, out in procs.items()}}
-    argv, piped, herestr, heredoc = [], stdin is not None, None, False
+    argv, piped, herestr = [], stdin is not None, None
     toks = [t if isinstance(t, tuple) else keep(t) for t in _tokens(text)] + [("op", ";")]
     i = 0
     while i < len(toks):
@@ -729,7 +731,6 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
             if op == "<<<" and nxt is not None:
                 herestr = nxt
             elif op.startswith("<<"):
-                heredoc = True
                 herestr = bodies.pop(0) if bodies else ""          # a heredoc is stdin, like <<<
             elif op == "<" and nxt is not None:
                 argv.append(nxt)                         # cat < .env reads .env as surely as cat .env
@@ -737,7 +738,7 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
             continue
         printed = _finish(argv, found, state, stdin if piped else None, herestr, slashes, depth, piped)
         stdin, piped = printed, op.strip() in ("|", "|&")
-        argv, herestr, heredoc = [], None, False
+        argv, herestr = [], None
         i += 1
     return found, printed
 

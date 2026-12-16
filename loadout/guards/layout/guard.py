@@ -52,7 +52,7 @@ import re
 import shlex
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve()
 MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
@@ -292,9 +292,11 @@ def inside_layout(relative: str) -> bool:
 
 
 def deny(reason: str) -> int:
+    # named like dupes.graph's "REFUSED (dupes.graph): ": on 2026-12-14 6 of 10 hook refusals in GithubMaster's
+    # transcripts were this guard's and none said so, so no count of refusals per guard could find it
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": reason}}))
+        "permissionDecisionReason": "REFUSED (layout): " + reason}}))
     return 0
 
 
@@ -305,7 +307,9 @@ def own_handoff(relative: str, session: str, exists: bool) -> bool:
     session's first 8 hex digits, so no session can fill (or overwrite) another's, and the hook must have made it."""
     folder = (os.environ.get("GHM_HANDOFF_DIR") or "").strip("/")
     sid = re.sub(r"[^0-9a-f]", "", (session or "").lower())[:8]
-    return bool(exists and folder and sid and not os.path.isabs(folder)
+    # not os.path.isabs: on Windows that passes C:x and \\x (2026-12-13, the stack-line guard in applyGHM.py)
+    outside = PureWindowsPath(folder).anchor or ".." in PurePosixPath(folder.replace("\\", "/")).parts
+    return bool(exists and folder and sid and not outside
                 and re.fullmatch(re.escape(folder) + r"/\d{4}-\d{2}-\d{2}_\d{4}_" + sid + r"_handoff\.md", relative))
 
 
@@ -397,11 +401,21 @@ def strip_heredocs(command: str) -> str:
         position = len(head)
 
 
+LONG_RUN = re.compile(r"[A-Za-z0-9+/=_.:,@%-]{4096,}")   # longer than any path a file system takes (PATH_MAX 4096)
+
+
+def squeeze(text: str) -> str:
+    """A long run of plain characters (a pasted base64 blob) cut to its first 64, so shlex, which grows each token one
+    character at a time (quadratic), stays fast on a 1 MB command: no run this long can be a path, and no quote,
+    space or shell sign is touched, so every token boundary stays where it was."""
+    return LONG_RUN.sub(lambda m: m.group()[:64] + "~", text) if len(text) > 4096 else text
+
+
 def tokens(segment: str) -> list:
     """Shell-aware split. shlex unquotes, so a quoted redirect target survives and a
     quoted sentence stays one token - which can never start a command."""
     try:
-        return shlex.split(segment, posix=True)
+        return shlex.split(squeeze(segment), posix=True)
     except ValueError:
         return segment.split()
 
@@ -677,7 +691,7 @@ def python_inline(text: str):
     """The code of a `python [flags] -c CODE` at the start of `text`, or None (a script file, -m, no -c). Read with
     quotes kept, since the splitter above cuts inside them."""
     try:
-        lexer = shlex.shlex(text.lstrip("({ "), posix=True, punctuation_chars=";&|()")
+        lexer = shlex.shlex(squeeze(text.lstrip("({ ")), posix=True, punctuation_chars=";&|()")
         lexer.whitespace_split = True
         words = []
         for word in lexer:
@@ -1051,6 +1065,9 @@ def selftest() -> int:
     def expect(label, got, want):
         if got != want:
             problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
+    # a 1 MB pasted blob took shlex over a minute (2026-12-15): squeezed, its token boundaries stay put
+    expect("squeeze: a long blob is one short token", tokens("echo '" + "QUJD" * 2500 + "' > out.bin"),
+           ["echo", "QUJD" * 16 + "~", ">", "out.bin"])
     try:
         run("init", "-q", "--template=")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
@@ -1136,6 +1153,9 @@ def selftest() -> int:
     expect("a note the hook never made", own_handoff(note, "8bb5a5b4-8e5d-5735", False), False)
     expect("a note in another folder", own_handoff("loadout/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
     expect("another file in the folder", own_handoff("workshop/vaults/perm handoffs/x.md", "8bb5a5b4", True), False)
+    for outside in ("C:x", "C:/x", "D:", "\\x", "../x"):      # a drive or a climb names no folder of this repo, on any system
+        os.environ["GHM_HANDOFF_DIR"] = outside
+        expect("handoff folder " + outside, own_handoff(outside + "/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
     os.environ.pop("GHM_HANDOFF_DIR")
     expect("no handoff folder set", own_handoff(note, "8bb5a5b4", True), False)
     if held_dir is not None:
@@ -1163,6 +1183,13 @@ def selftest() -> int:
     expect("status move", status_move("t/open/a.txt", "t/done/a.txt", table), True)
     expect("status move renames", status_move("t/open/a.txt", "t/done/b.txt", table), False)
     expect("status move elsewhere", status_move("r/a.md", "t/done/a.md", table), False)
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        deny("x is not allowed")
+    expect("a refusal names the guard", json.loads(said.getvalue())["hookSpecificOutput"]["permissionDecisionReason"],
+           "REFUSED (layout): x is not allowed")
     for problem in problems:
         print("FAIL " + problem)
     print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))
@@ -1538,14 +1565,14 @@ def main() -> int:
     if "--stop" in sys.argv:
         return stop()
     tool = event.get("tool_name", "")
-    tool_input = event.get("tool_input") or {}
+    tool_input = asked                # not a dict (a malformed event): read as empty, never a crash (exit 1, guard off)
     if tool == "Bash":
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
                           event.get("cwd") if isinstance(event.get("cwd"), str) else None)
     try:
-        path = Path(tool_input.get("file_path") or tool_input.get("notebook_path") or "").resolve()
+        path = Path(str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")).resolve()
         relative = path.relative_to(ROOT).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError, TypeError):
         return 0                      # not a file in this repo
     if tool in EDITING:               # ROOT is already the checkout that holds the file; a worktree's .git is a file
         return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file(),
