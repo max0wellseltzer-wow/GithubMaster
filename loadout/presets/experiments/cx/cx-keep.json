@@ -51,7 +51,7 @@
     "7. Claim only what a line you read or a command you ran shows; else say NOT IN CONTEXT or not run.",
     "8. Before End: check every asked item by file:line or a command run after the last edit. A miss: fix it, don't report it.",
     "9. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
-    "10. End: RESULT / FILES / OPEN."
+    "10. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate; graphify's map at start (cards do it); graphify's MCP server (graphify.nomcp: -22% $ on a big repo, no step lost)"
 }
