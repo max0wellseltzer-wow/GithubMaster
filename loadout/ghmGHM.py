@@ -12,6 +12,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
+    ghm fleet census|collisions|leaks  many sessions' pull requests at once: a scoreboard, merge risks, template caches (fleetGHM)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
@@ -936,7 +937,7 @@ def main(argv: list | None = None) -> int:
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
-               "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal

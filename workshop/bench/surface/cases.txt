@@ -47,3 +47,4 @@
 42-serve         | serve --help
 43-shell-integ   | shell-integration bogus
 44-spell         | spell
+45-fleet         | fleet leaks {ws}

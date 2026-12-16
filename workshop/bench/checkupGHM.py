@@ -273,6 +273,14 @@ def no_cache() -> list:
     return out
 
 
+def leaks() -> list:
+    """No cache or build leftover sits in a folder copied as a template (skeleton/, templates/): the copier reads
+    every file as text, and a .pyc there crashed the project start on 2026-12-15."""
+    sys.path.insert(0, str(G))
+    import fleetGHM
+    return [f"{path}: a cache in a template folder; delete it" for path in fleetGHM.leaks(GM)]
+
+
 def one_limit() -> list:
     """Every time limit written into a hook is the one number, settings_merge.LIMIT."""
     merge = G / "settings_merge.py"     # the one file that holds the number, and its table
@@ -936,8 +944,7 @@ def dispatched(source: str) -> set:
 
 
 # Verbs main() dispatches that had no surface case on 2026-12-15: named debt. A NEW verb is not allowed to join it.
-NO_CASE_YET = {"away", "clinic", "console", "init", "preset", "ready", "run", "serve", "setup", "shell-integration",
-               "spell", "update"}
+NO_CASE_YET = {"setup", "update"}     # 2026-12-15: the other ten got cases 36-44; these two have no offline form
 
 
 def contract(text: str | None = None, door: str | None = None, cases: list | None = None, saved: set | None = None,
@@ -1050,7 +1057,7 @@ def small_verdicts_selftest() -> bool:
                                      "e/e.x (0 cases, needs 6 more cases)"]
 
 
-CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
+CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps]
 

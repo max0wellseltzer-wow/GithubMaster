@@ -74,7 +74,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | `templates/ops-spec.{bug-swarm,preset-parliament,preset-crossover,master-apprentice}.json` | specs of four plan-only workflows (ideas 31, 33, 11, 28); compiled in `.claude/workflows/` |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `forge/` | an idea's whole life: Max's wishes already said (`well`), a ramble's heat, the ramble-forge workflow's args, and where each forged idea is now (`forge/README.md`) |
-| `recipes/` | 19 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `recipes/` | 20 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 
