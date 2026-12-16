@@ -1520,3 +1520,6 @@
 2026-12-16T03:09 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 360,933 tokens | 58 s | $0.01 | recall-exam.toml 81fd3e2fb1e6 | arm lean-deep
 2026-12-16T03:11 | /home/user/GithubMaster | haiku | 4/5 right | 0 no key | 0 no answer | 319,471 tokens | 57 s | $0.01 | recall-exam.toml 81fd3e2fb1e6 | arm lean-deep@GHM_START=full
 2026-12-16T03:14 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 415,809 tokens | 65 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm lean-deep
+2026-12-16T03:16 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 371,313 tokens | 61 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm lean-deep@GHM_START=full
+2026-12-16T03:19 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 321,878 tokens | 58 s | $0.01 | recall-exam.toml 81fd3e2fb1e6 | arm lean-deep
+2026-12-16T03:21 | /home/user/GithubMaster | haiku | 5/5 right | 0 no key | 0 no answer | 415,817 tokens | 63 s | $0.02 | recall-exam.toml 81fd3e2fb1e6 | arm lean-deep@GHM_START=full
