@@ -623,6 +623,23 @@ HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "The `~` ties are who imports or calls a file: use them instead of grepping for callers. Read a file only after its card."
 
 
+SMALL = 10   # at start, a root child of fewer files is left off (GHM: 4 of 9 held 2-3 top-level files, 300 B a start)
+
+
+def at_start(root: str) -> str:
+    """The root card as the start hook prints it: no `=` gist (it names the `>` children again), no empty `^` line, no
+    child under SMALL files (`open .` shows all)."""
+    def files(line: str) -> float:
+        n = (line.split("\t") + ["", ""])[1].strip()
+        try:
+            return float(n[:-1]) * 1000 if n.endswith("k") else float(n)
+        except ValueError:
+            return SMALL
+    lines = [line for line in root.splitlines() if line.strip() != "^" and not line.startswith("= ")]   # `=` names the children again
+    kept = [line for line in lines if not (line.startswith("> ") and files(line) < SMALL)]
+    return "\n".join(kept) + ("\n(smaller groups: `open .`)" if len(kept) < len(lines) else "")
+
+
 TOLD = "graphify-out/.fractal-told"   # the sessions already shown the root card (last 50 ids)
 
 
@@ -631,7 +648,8 @@ def helped(repo: Path) -> str:
     preset = repo / ".claude" / "preset.md"
     steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
     graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
-    return GRAPH_FIRST + HELP.split("\n", 1)[1] if graph_first else HELP
+    # graph first: the `~` ties sentence goes, graphify's own start line already says `graphify callers <name>` (GHM, 2026-12-16)
+    return GRAPH_FIRST + HELP.split("\n", 1)[1].rsplit("\n", 1)[0] + "\nRead a file only after its card." if graph_first else HELP
 
 
 def hook() -> int:
@@ -684,7 +702,7 @@ def hook() -> int:
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
-        print(card(db, ".") + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
+        print(at_start(card(db, ".")) + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
     else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
@@ -835,6 +853,9 @@ def selftest() -> int:
     bad += ["a resumed session was shown the root card twice"] * ("@ .  " in again or "find" not in again)
     bad += ["a resume of a session never shown the card got only the short line"] * ("@ .  " not in other)
     bad += ["after a compaction the root card was not shown again"] * ("@ .  " not in start("compact", "s1"))
+    trimmed = at_start("@ .  repo\n= gist\n^ \n> #big\t2.3k\tbig\n> #mid\t12\tmid\n> #tiny\t3\ttiny")
+    bad += [f"the start root card kept a tiny child or the empty parent line, or lost a big one: {trimmed!r}"] * (
+        "#tiny" in trimmed or "\n^" in trimmed or "gist" in trimmed or "#big" not in trimmed or "#mid" not in trimmed or "open ." not in trimmed)
 
     def cli(*args: str):
         return subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), *args], capture_output=True, text=True)

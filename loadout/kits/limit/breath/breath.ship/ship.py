@@ -192,7 +192,7 @@ def regen_merge(top: Path, theirs: str) -> None:
     for f in conflicted:
         git(top, "checkout", "--theirs", "--", f, check=True)
     for command in dict.fromkeys(regen[f] for f in conflicted):
-        made = subprocess.run(command, shell=True, cwd=str(top), capture_output=True, text=True)
+        made = subprocess.run(command, shell=True, cwd=str(top), capture_output=True, text=True, encoding="utf-8", errors="replace")
         if made.returncode:
             git(top, "merge", "--abort")
             raise Stop(f"`{command}` failed while settling a generated file: {made.stderr.strip()[-300:]}")

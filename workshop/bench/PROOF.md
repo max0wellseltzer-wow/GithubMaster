@@ -5,6 +5,44 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
+
+Proven (`python -B loadout/physiotherapistGHM.py --show SessionStart .`, a clean tree and a fresh graph):
+- 5,359 B -> 3,973 B from 16 hooks: graphify 812, fractal 2,233 -> 1,645, memory 2,017 -> 1,219, goal 99, rejected 198.
+  Two runs print the same bytes. The doctor (uncommitted work) and graph (rebuilding) lines come only when true.
+- memory --start had cut Max's decisions off: three 400-char working notes filled its 2,000 B cap. Now 80-char
+  bodies, 2 titles per other type, no paths (`memory.py search` gives one), cap 1,250 B cut by whole lines.
+  `memory.py --selftest`: 30 long notes stay under the cap, no line cut in half.
+- fractal's start card drops the `=` gist (it names the children again), the empty `^` line and root children
+  under 10 files (`open .` shows them); under a graph-first preset the `~` ties sentence goes (graphify's line
+  names `callers`). `fractal.py --selftest` covers the trim.
+
+Open:
+- The plan's second half: a paired bench run showing no drop in right answers. Not bought (paid); the cut text
+  is repeats and small-file rows, the guidance lines all stay.
+
+## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
+
+### Proven (re-run each with the command named)
+- Every preset with a `start_bytes` budget holds it, now counting subagent descriptions too, and runs in verify:
+  `python -B workshop/bench/benchGHM.py --startgate --budgeted` (12 presets, ~100 s). The first run that counted
+  agents found lean-long 2,209 and lean-short 2,210 B against 2,200: the 449 B of the apex-reader/apex-worker
+  descriptions had loaded at every start and were never counted. Budgets raised to 2,300 on purpose (the text
+  routes the x-apex arm; not trimmed without a bench run). spark-long (1,633 B) and frugal (1,419 B) had no budget:
+  2,000 and 1,800 now.
+- Start text is the same bytes at every settled start, for all 12: `start_bytes` now settles on identical text,
+  not equal size, and names a hook that never settles (the prompt cache reuses a prefix only while it is identical).
+  The bench selftest plants a clock and sees it named. GithubMaster's own 16 start hooks: 5,169 B, identical on
+  two runs in a row (`python loadout/physiotherapistGHM.py --show SessionStart .`).
+- After a compaction the state comes back: the Stop hook's packet is returned as `additionalContext` on a
+  SessionStart with source `compact` (state_packet.py, run live here, and `--selftest`), and the owner's typed
+  words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
+
+### Open
+- Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
+  of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
+- The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
+
 ## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
 
 Asked by Max: do our merges, recent and distant, really improve GithubMaster? 280 first-parent merges (11-23 to 12-14).

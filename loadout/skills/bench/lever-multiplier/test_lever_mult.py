@@ -542,14 +542,14 @@ class RoundFourBreakTests(unittest.TestCase):
             root = Path(tmp)
             script = copy_script(root)
             self.folders(root)
-            blanks = {"zwsp_only.csv": "​​\n".encode("utf-8"),
+            blanks = {"zwsp_only.csv": "\u200b\u200b\n".encode("utf-8"),
                       "wj_only.csv": "⁠\n".encode("utf-8"),
                       "mvs_only.csv": "᠎\n".encode("utf-8"),
                       "shy_only.csv": "­\n".encode("utf-8"),
                       "ctrlz.csv": b"\x1a"}
             for name, data in blanks.items():
                 (root / MEASURED / name).write_bytes(data)
-            (root / MEASURED / "figure.csv").write_text("​saved 30 percent\n", encoding="utf-8")
+            (root / MEASURED / "figure.csv").write_text("\u200bsaved 30 percent\n", encoding="utf-8")
             register = run(["--register"], root, script)
             self.assertEqual(register.returncode, 0, register.stderr)
             self.assertEqual(register_block(register.stdout)[0],
