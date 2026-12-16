@@ -24,7 +24,6 @@ Cost to a session: 0 bytes at start, no hooks. Not measured.
 from __future__ import annotations
 
 import functools
-import json
 import re
 import sys
 from pathlib import Path

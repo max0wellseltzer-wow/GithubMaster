@@ -1,0 +1,2 @@
+# The commit hard2-exam.toml was written for (its reference patch applies and passes there).
+hard2-exam.toml = f54f30e7c6dfcff21f28377ac1798d172614e111

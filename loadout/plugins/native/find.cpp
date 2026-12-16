@@ -226,50 +226,7 @@ std::string fd_dumps(const Json& j, bool sorted = false) {                      
     return out;
 }
 
-std::string fd_repr_str(const std::string& s) {                                   // repr(str), near enough
-    bool sq = s.find('\'') != std::string::npos, dq = s.find('"') != std::string::npos;
-    char q = sq && !dq ? '"' : '\'';
-    std::string out(1, q);
-    for (size_t i = 0; i < s.size();) {
-        size_t from = i;
-        unsigned c = fd_next(s, i, true);
-        char b[8];
-        if (c == unsigned(q) || c == '\\') { out += '\\'; out += char(c); }
-        else if (c == '\n') out += "\\n";
-        else if (c == '\r') out += "\\r";
-        else if (c == '\t') out += "\\t";
-        else if (c < 0x20 || (c >= 0x7F && c <= 0xA0)) { std::snprintf(b, sizeof b, "\\x%02x", c); out += b; }
-        else out += s.substr(from, i - from);
-    }
-    return out + q;
-}
-
-std::string fd_str(const Json& j);
-
-std::string fd_repr(const Json& j) {
-    if (j.kind == Json::Str) return fd_repr_str(j.str);
-    if (j.kind == Json::Arr) {
-        std::string out = "[";
-        for (size_t i = 0; i < j.arr.size(); ++i) out += (i ? ", " : "") + fd_repr(j.arr[i]);
-        return out + "]";
-    }
-    if (j.kind == Json::Obj) {
-        std::string out = "{";
-        for (size_t i = 0; i < j.obj.size(); ++i) out += (i ? ", " : "") + fd_repr_str(j.obj[i].first) + ": " + fd_repr(j.obj[i].second);
-        return out + "}";
-    }
-    return fd_str(j);
-}
-
-std::string fd_str(const Json& j) {                                               // str(value), as an f-string writes it
-    switch (j.kind) {
-        case Json::Null: return "None";
-        case Json::Bool: return j.b ? "True" : "False";
-        case Json::Num: return fd_number(j.str);
-        case Json::Str: return j.str;
-        default: return fd_repr(j);
-    }
-}
+std::string fd_str(const Json& j) { return py::str_of(j); }                     // str(value), as an f-string writes it
 
 std::string fd_or(const Json& j, const std::string& fallback = "") {               // str(value or fallback)
     return j.truthy() ? fd_str(j) : fallback;
@@ -880,10 +837,10 @@ std::pair<std::string, std::string> atlas_signature(const std::string& error) {
     static const std::regex quoted(R"((['"`]).*?\1)");
     static const std::regex pathlike(R"(([A-Za-z]:)?[\w.~-]*[/\\][\w./\\~-]+)");
     static const std::regex number(R"(0x[0-9a-fA-F]+|\b[0-9a-f]{7,}\b|\d+(\.\d+)*)");
-    std::string blur = std::regex_replace(line, quoted, "Q");
-    blur = std::regex_replace(blur, pathlike, "P");
-    blur = std::regex_replace(blur, number, "N");
-    return {line, fd_lower(fd_strip(atlas_collapse(blur)))};
+    std::string blur = py::sub(quoted, line, "Q");          // \w \d \b as Python's re reads them
+    blur = py::sub(pathlike, blur, "P");
+    blur = py::sub(number, blur, "N");
+    return {line, py::lower(fd_strip(atlas_collapse(blur)))};
 }
 
 std::string atlas_program(const std::string& command) {
@@ -987,6 +944,7 @@ GHM_HOOK(error_atlas) {
     if (!ask.is_obj()) throw 0;
     std::string command = fd_or(ask["command"]);
     std::string root = kit::getenv_or("CLAUDE_PROJECT_DIR", "");
+    if (root.empty() && ev["cwd"].truthy() && !ev["cwd"].is_str()) throw 0;     // Path(5): TypeError
     if (root.empty()) root = ev["cwd"].truthy() ? fd_str(ev["cwd"]) : ".";
     fs::path path = fs::path(root) / ".claude" / "error-atlas.jsonl";
     if (fd_is(event, "PostToolUseFailure") && !ev["is_interrupt"].truthy()) {

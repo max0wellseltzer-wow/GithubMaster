@@ -2,8 +2,10 @@
 # (hookkit.ask, haiku) only at the judgment points. Mined from 192 session cards (2026-12-13). breath.ship: the
 # save-and-ship cycle as one command (gate, commit named files, sync base, push, draft PR, one look at CI, a flake
 # re-run once); it never merges. breath.preflight: before work, is the task already done (DONE/PARTLY/NEW).
+# guide.pc: steps to single-line PowerShell 5 commands for Max's PC, each checking its git folder first (no model).
 # More arrive in waves (workshop/vaults/wayfinder/systems/). No saving measured as
 # a stack yet.
 kits/limit/breath/breath.ship
 checks/claims/claims.numbers
 kits/limit/breath/breath.preflight
+kits/guide/guide/guide.pc

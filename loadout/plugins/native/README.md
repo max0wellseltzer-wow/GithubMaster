@@ -17,6 +17,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 | `lean.cpp` | ghm-lean's hottest hooks: watch_silence (PostToolUse, every tool call), trim_predict (every Bash call; it prints its SessionStart rule as plain text) and sweep_pycache (every Bash call; its case writes the tree left after each command into `.git` so parity compares what was deleted); the other lean hooks are Python still |
 | `parity.py` | runs each port and its Python script on the same events in twin repos; compares answers and state, then times both. `--only a,b` runs some; `--exe` picks the program. `--fuzz [N] [--seed S]`: N changed events per hook (sizes, paths, odd types and text, env), answers, exit codes and state compared after each; the first disagreement per case is shrunk and printed; a hook must both answer and keep silent (or be named in `ONE_OUTCOME`). Ends `FUZZ OK` |
 | `cases_<plugin>.py` | the parity events for that plugin's ports; a case whose script is absent is skipped |
+| `cases_fuzz.py` | drifts a fuzz found (non-str prompt and cwd, lone surrogates, NUL paths, Unicode digits and letters, odd env numbers), each the shrunk event, kept as a fixed case |
 
 ## How it runs (nothing to set up)
 

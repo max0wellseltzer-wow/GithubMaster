@@ -63,7 +63,6 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -236,7 +235,6 @@ def guard_sites(text: str, most: int = 6) -> list[tuple[int, int, str, str]]:
     given = {id(n.args[0]) for n in ast.walk(tree) if isinstance(n, ast.Call) and n.args and isinstance(n.func, ast.Attribute)
              and n.func.attr in RE_CALLS and isinstance(n.func.value, ast.Name) and n.func.value.id == "re"}
     fstr = {id(v) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for v in n.values}
-    found = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute)) and len(n.args) == 1 \
                 and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) == "exit" \

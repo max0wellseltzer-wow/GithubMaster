@@ -16,7 +16,6 @@ by hand (the card's dies-if). Cost every session: 0 at start; nothing runs unles
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path

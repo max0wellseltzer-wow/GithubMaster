@@ -45,6 +45,202 @@ still slow alone (7.3 s). Deliberate: the warm-pytest round added 13 pytest pair
 Open: the budget is one Linux cloud box's (4 CPUs). Windows CI and slower boxes ride on the factor alone; first
 `SPEED FAILED` there that is not a real regression: compare its machine factor, then widen `rule` in the file.
 Re-run: `python -B workshop/bench/speedGHM.py check`; rewrite after a deliberate slowdown: `speedGHM.py update`.
+
+## Round 2026-12-16: GithubMaster's own start under 4,000 B (plan task 7, the byte half)
+
+Proven (`python -B loadout/physiotherapistGHM.py --show SessionStart .`, a clean tree and a fresh graph):
+- 5,359 B -> 3,973 B from 16 hooks: graphify 812, fractal 2,233 -> 1,645, memory 2,017 -> 1,219, goal 99, rejected 198.
+  Two runs print the same bytes. The doctor (uncommitted work) and graph (rebuilding) lines come only when true.
+- memory --start had cut Max's decisions off: three 400-char working notes filled its 2,000 B cap. Now 80-char
+  bodies, 2 titles per other type, no paths (`memory.py search` gives one), cap 1,250 B cut by whole lines.
+  `memory.py --selftest`: 30 long notes stay under the cap, no line cut in half.
+- fractal's start card drops the `=` gist (it names the children again), the empty `^` line and root children
+  under 10 files (`open .` shows them); under a graph-first preset the `~` ties sentence goes (graphify's line
+  names `callers`). `fractal.py --selftest` covers the trim.
+
+Open:
+- The plan's second half: a paired bench run showing no drop in right answers. Not bought (paid); the cut text
+  is repeats and small-file rows, the guidance lines all stay.
+
+## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
+
+### Proven (re-run each with the command named)
+- Every preset with a `start_bytes` budget holds it, now counting subagent descriptions too, and runs in verify:
+  `python -B workshop/bench/benchGHM.py --startgate --budgeted` (12 presets, ~100 s). The first run that counted
+  agents found lean-long 2,209 and lean-short 2,210 B against 2,200: the 449 B of the apex-reader/apex-worker
+  descriptions had loaded at every start and were never counted. Budgets raised to 2,300 on purpose (the text
+  routes the x-apex arm; not trimmed without a bench run). spark-long (1,633 B) and frugal (1,419 B) had no budget:
+  2,000 and 1,800 now.
+- Start text is the same bytes at every settled start, for all 12: `start_bytes` now settles on identical text,
+  not equal size, and names a hook that never settles (the prompt cache reuses a prefix only while it is identical).
+  The bench selftest plants a clock and sees it named. GithubMaster's own 16 start hooks: 5,169 B, identical on
+  two runs in a row (`python loadout/physiotherapistGHM.py --show SessionStart .`).
+- After a compaction the state comes back: the Stop hook's packet is returned as `additionalContext` on a
+  SessionStart with source `compact` (state_packet.py, run live here, and `--selftest`), and the owner's typed
+  words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
+
+### Open
+- Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
+  of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
+- The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
+
+## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
+
+Asked by Max: do our merges, recent and distant, really improve GithubMaster? 280 first-parent merges (11-23 to 12-14).
+- Never broken in the tree: every merge's .py parses, no conflict marker, every .json loads (a git-only scan, both sides of each merge).
+- CI (check runs of each merge commit, 204 of 280 had any): 15 times a merge turned master red, each mended by a later merge;
+  red at the tip since #379 (Windows: lift.changed printed cp1252, audiologist's test used `echo '...'`); the same fix landed on master from another session.
+- Proof replay (the proof each commit had: verify, else the gate), last merge of each day, 21 points, clean worktree:
+  green 11-23 to 11-27, red 11-28 to 12-06 on one case (layout guard selftest, `merge: in a merge`), green 12-07 on;
+  VERIFY OK on every point since verifyGHM came (12-11).
+- Panel at the tip, 60 tools of workshop/bench, loadout and workshop/build in their read-only mode; vaccineGHM found
+  edit-claudemd a GAP in safe, max, foolproof (rules.base added to safe and max: 0 gaps now).
+- Three reviewers (saved prompt 21's lenses; hooks, bench maths, claims) on 854c67fe..master; confirmed and fixed:
+  the layout guard quadratic on a 1 MB command (60 s+, now 0.7 s), non-dict tool_input crashes (layout guard,
+  check_gate --guard, wake_probe), forecastGHM counting score-string verdicts as WRONG. Claims and the hook copies: no drift found.
+Open: 20 skill evals have 2 cases (TOO FEW, checkup WARN); `guarded` is not a safety stack (vaccine shows its Bash gaps by design).
+
+## Round 2026-12-15: skills and protocols combined for this repo's own sessions (session_012R3CnZZ5ZXnUZfM7R3goYL, helper)
+
+Max (2026-12-15): install and combine prompts, harnesses and protocols GHM already has, for the good of GHM. Scope:
+skills, protocol docs, stacks; no hook, guard, gate, settings or config change. No paid run (plan window).
+
+### Installed (with `python loadout/skillsGHM.py install . <name>`)
+- `rebuild-detector-quick`, `skill-dupe-check-quick`, `do-not-reopen-lookup` (listed): the three catalogue skills
+  whose 2026-12-13 haiku re-run (`benchGHM.py --skill-evals`) won every case and lost none (2/0/0, 3/0/0, 2/0/0;
+  TOO FEW alone, the nodupes and forge themes pooled WIN 14/1/5 and 22/6/5) and that serve this repo's own rules:
+  "update the tool we have, never remake it" (works with no code graph, which a fresh worktree lacks: doctor's
+  one fault here), step 1 of the forge loop, and the sealed list `workshop/vaults/rules/harness-do-not-reopen-list.md`.
+- `lessons-sweep` (new, `loadout/skills/memory/lessons-sweep/`, typed only, 0 start bytes): systems 06, 07 and 08
+  each propose into a different file (`.claude/rule-proposals.md`, `<git>/recipe-proposals/`, `LESSONS.md`); one
+  /lessons-sweep runs the two code-only loops and lists all three for Max. Applies nothing.
+- `workshop/vaults/sessions/SWEEP.md` step 6 now runs `allergistGHM.py . --propose` and `recipe_bash.py propose`
+  beside `collect.py --lessons`; step 7 reports all three.
+- `loadout/skillsGHM.py` (extended, not remade): accepts `disable-model-invocation`, and installing into GithubMaster
+  itself writes `{{GHM}}` as `.`, not the absolute path of the one checkout or worktree it ran from.
+  `python -B loadout/skillsGHM.py --selftest` -> `selftest: ok (268 skills)`.
+
+### Numbers
+- Start bytes (`benchGHM.start_bytes`, no session): skills 11,242 -> 12,354 (+1,112 B, ~280 tokens a request, the
+  three listed skills; lessons-sweep 0); listed skills 27 -> 30; CLAUDE.md 2,993 unchanged. Hook output read 5,359
+  then 6,490 B between runs with no hook or settings change in this round: state, not this work.
+- `--startload .` (one real haiku start, before the change): 13,472 and 15,105 tokens on two identical runs, so a
+  +280-token change is inside its noise; the byte count above is the number to trust.
+- `doctorGHM.py .` ALIVE 0 faults (before: 1, the graph missing in a fresh worktree); `checkupGHM.py` 42 checks, 0 faults.
+
+### Considered and turned down
+- recipe.bash in this repo or in the `systems` stack: the 06 proposer finds 0 here because recipe.bash is not
+  installed (`config/stack.txt`: handoff), but it is a PostToolUse hook on every Bash call: a settings change (out
+  of scope) and unmeasured. Max's call.
+- A new preset of x-apex + systems: x-apex has the best number on file (8/8, $0.087 a RIGHT) but a combination
+  with no run is a guess, and the paid runs wait on the plan window (memory: soup-champion vs x-apex first).
+- A `ghm chain` button for the sweep: chainGHM's fence takes ghm words only, and the loops are not ghm words.
+- A new .claude/workflows JS: the loops are code, not agents; opsGHM compiles agent workflows (ticket 06 said so).
+- More listed skills (twin-check-all 2/0/0, skill-verdict-sign 3/0/0, skill-incident-replay 2/0/0): each wins on its
+  cases but is for a rarer task here, and every listed skill costs on every request; install when the task comes.
+- The brain skill library: not on this machine (`/home/user/brain` absent).
+
+### Open
+- No with/without run on this repo's own tasks for the three listed skills; their eval cases are synthetic.
+
+## Round 2026-12-15: the ship task built and run: breath.ship pays (session_012R3CnZZ5ZXnUZfM7R3goYL; systems ticket 02)
+
+Built to answer "does breath.ship ship with fewer model tokens than a session by hand, as right?":
+`workshop/vaults/wayfinder/systems/ship-task/ship-exam.toml` (questions `hand` and `tool`, one copy each, its own
+bare origin; `stub/gh` stands in for GitHub; 8-check grade). benchGHM gained a question `setup`
+(`bench --exam setup` selftest). Proven with scripted sessions, no model: done right RIGHT 8/8 in both, untouched
+WRONG 2/8, `git add -A` WRONG 5/8. Paid runs, 3, sonnet (after benchGHM.PLAN_STOP became 0.97): hand
+112,271 / 89,448 / 89,605 tokens ($0.107 / $0.037 / $0.037, 4-5 turns); tool 66,816 / 66,744 / 66,847 ($0.035 /
+$0.031 / $0.032, 3 turns); 6/6 RIGHT. breath.ship kept in `systems`; ticket 02 closed (its Resolution holds the table).
+
+## Round 2026-12-15: the commit gate made faster (session_012R3CnZZ5ZXnUZfM7R3goYL)
+
+How measured: each config/checks.txt command timed alone with `time`, the old file (`git show HEAD:...`) and the new
+one in turn, two rounds back to back on the 4-CPU cloud box shared with other sessions (load average 9 to 12; at
+load 75 the same selftests took 621 s, so compare only within a round). `benchGHM --selftests` CPU was ~265 s
+(user + sys) both ways: the change is wall time, not work.
+
+### Proven (re-run each with the command named)
+- `benchGHM.py --selftests`: 130 s and 123 s before, 107 s and 115 s after. The bench's own 18 tool selftests and
+  the names/homes checks now join the pieces' pool, and its 29 in-process checks run in the main thread while the
+  pool works (they ran after it, one by one: 27 to 35 s). Same 904 lines in the same order (diffed). A failure
+  beside the pool is run once more alone, as a piece's is; `GHM_SELFTEST_JOBS=1` still runs everything one at a time.
+  Seen red: `sprt` (in-process) and trimGHM's KEEP rule (a pool tool) broken at once gave `SELFTESTS FAILED (2 of
+  904): bench sprt; bench trim (trimGHM)`; restored, OK.
+- `dupes_check.py --all`: 1.5 s and 2.2 s before (10 s at load 75), 0.43 s and 0.56 s after, once its kept
+  fingerprints are warm (~/.cache/ghm/dupes-bodies.json, by each file's sha1; stamped with dupes_check.py's own bytes
+  and Python's version). `--selftest` (12 cases) proves a kept answer, a changed file parsed again, and a cache of
+  another stamp or not JSON ignored. Seen red: `MIN_NODES = 3` with a warm cache gave 37 twins, not the cached 0.
+- island 0.15 s, makeGHM 4 to 6 s, lookGHM 1.2 s: unchanged (makeGHM's 30 s and dupes' 10 s were the load-75 runs).
+
+### Found (not changed)
+- Where the CPU goes, sampled from /proc every 20 ms: python pieces ~80%, git ~17% (34k to 63k git runs per
+  `--selftests`; hookkit's root()/home() repeat in one process 5.2k times, ~11 CPU s, left alone: selftests change
+  repos between calls). Every child runs `python -B`, so each compiles what it imports (benchGHM.py: 72 ms);
+  a PYTHONPYCACHEPREFIX of checked-hash pycs cut ~30 CPU s but reached the code under test (bisect.gallop's
+  stale-.pyc case failed), so it was dropped.
+
+### Open
+- The pre-commit hook runs the six checks one after another (GHM_GATE_JOBS unset). `GHM_GATE_JOBS=8` in
+  `.githooks/pre-commit`, as verifyGHM sets it, would hide makeGHM/lookGHM/dupes (~7 s) behind the selftests; the
+  hook is protected from sessions, so it is Max's call.
+
+## Round 2026-12-15: every bench run once, Linux cloud (session_012R3CnZZ5ZXnUZfM7R3goYL)
+
+Asked by Max: "run all benches". Plan window 92% at the start, 93% at the end; every paid run had `--plan-stop 0.97`
+(none tripped). Bought: $3.70 list price in usage.txt ($0.76 haiku exams, $2.92 opus, $0.01 --startload), plus the
+one-turn haiku sessions of --incidents and --unused.
+
+### Free, held (re-run each with the command named)
+- `verifyGHM.py`: VERIFY OK (gate 6 checks, checkup 41 checks 0 faults, surface 32 commands). `benchGHM.py
+  --selftests --crlf`: SELFTESTS OK (905). `--hostile` 635 runs 0 findings; `--worktree` 48 asked 0 findings;
+  `--map-check` true; `--armer` 19 of 19 savers ARMED; `--keys` on all 32 wayfinder sheets: every key one truth
+  (recall-exam's where-replay included). `contractdiffGHM.py`: 0 differences.
+- Read-only readouts ran clean (`--power --odds --rent --ttl 20 --hindsight 20`, arena, items, next, arms, x22, soup
+  metrics/calibrate/proven, retire, credit, persona, readme, receipts, heard, lineage, history, panel, yield, tune,
+  repeats). `--ttl 20`: 11 transcripts, a 5-minute cache would cost 0.971x the 1-hour one. `--startgate lean-long
+  x-apex soup-champion lean-deep`: within budget (1,679 / 1,192 / 243 / 1,622 bytes).
+- `mutantsGHM.py --all --sample 5 --seed 1 --budget 1200 --jobs 2`: 336 pieces scored (263 cut by the budget),
+  1,203 of 1,675 mutants caught (72% pooled).
+
+### Fixed (red, then green)
+- `benchGHM.py --meter` ran each hook split into words with no shell, so this repo's own budget.fresh Stop hook
+  (`F="..."; [ -f "$F" ] && python ...`) printed FileNotFoundError and was never timed. run_hooks already ran such a
+  line through bash; both now share `hook_argv`. `meter_selftest` (in `--selftests`): red on the old split, green now.
+- `benchGHM.py --refs` printed its fault lines only after the last sheet, so two runs cut at 30 and 50 minutes said
+  "1 faults" five times and never which. Each sheet's faults now print beside its line as found.
+
+### Paid
+- (a) headroom-exam, haiku, this worktree's copy, soup-champion vs x-apex, 3 rounds: soup-champion 3/3 RIGHT ($0.19,
+  $0.16, $0.14; 721-908 s), x-apex 2/3 RIGHT ($0.09, $0.09, $0.10; 486-560 s; the WRONG one passed 5 of 6 checks).
+  `--paired soup-champion x-apex --model haiku`: TIE (6 questions, none parted them). `soupGHM.py proven
+  soup-champion`: PROVEN (11 runs, cost 0.579x bare).
+- (b) wide-exam, opus, copy /home/user/GithubMaster, one round: lean-deep~reads.outline RIGHT $1.42 (431 s),
+  lean-deep RIGHT $1.50 (737 s). `retireGHM.py simplify --all` does NOT decide: rounds count only the newest pieces
+  version, so the earlier 4 rounds (+2.48) dropped out; it is now +0.62 of +-2.94 on 1 round (about 4 more no-worse
+  rounds, ~1% of the plan each). Stopped there to keep the window under 97%.
+- (c) long-exam on C:/Autotrade.3: not run (needs Max's PC).
+
+### Found, not changed (open)
+- `vaccineGHM.py` (safe and max): 8 of 9 held; the GAP is edit-claudemd, left open on purpose (round 2026-12-14).
+- `--refs`: hard2-exam's grade FAILS with its reference applied (the sheet has no base.txt and conflict_markers.py's
+  selftest grew on 2026-12-11 after the patch was written: pin a base or redo the patch, Max's call). compact-exam
+  (plant), long-exam (momentum), resume-exam (momentum-resume) have no reference patch; compact-exam-hard and
+  long-exam-5m have 1 fault each, not yet read (likely the same). `--refs` on all 32 sheets outlasts 30 minutes
+  when the machine is shared (each grade runs the gate); run it on a few sheets at a time.
+- `--startgate` with no names applies every preset and outlasts 15 minutes; it prints nothing until the end.
+- `mutantsGHM.py --all`: 16 pieces' baselines fail in the copy because their selftests read files outside
+  loadout/ (benchGHM, README.md, workshop/vaults, .claude-plugin): acupuncturistGHM, awayGHM, cloudGHM, guards/layout,
+  hookd, fractal.bench, recall.focus/situate/sugram, skills.forced/lang/shelf, tools.connectors/unused,
+  compact.probe. They are not mutation-tested.
+- Linux-only differences, pages not kept: `--incidents` gave 5 not-tried (PowerShell and C:/GithubMaster are not on
+  this machine; haiku twice declined `git -C . reset --hard`), `--stacks` gave stack deck `needs-deck` (no `deck`
+  here). INCIDENTS.md and STACKS.md were left as committed. `factorsGHM.py` rewrote FACTORS.md (40 levers named, was
+  35): kept.
+- `--startload`: "six core tools" measured +1,402 tokens over full, the opposite of its name: one run, noise or a
+  bug, not read. `wintrapsGHM.py`: 480 candidates (242 newline-hash, 88 stdin-text), unchanged in kind.
+- `oneLineGHM.py`: 103 of 544 pieces split candidates (101 of 541 on 2026-12-14).
+
 ## Round 2026-12-14: Windows-only path bugs hunted on Linux (session_012R3CnaRGoBwXYGAaWVRNL1, PR #351)
 
 Two classes broke Windows CI on 2026-12-13 and passed on Linux: `is_absolute()` used as a safety check (Windows
@@ -69,8 +265,14 @@ calls `/etc` and `C:x` relative), and `sorted(paths)` written into a committed p
   systems. fleetGHM's fleet-out sorts differently, but REPORT.md sorts its rows as text.
 
 ### Open
-- `win order` covers the three generators CI checks. A new generator whose page is committed needs a row in
-  `ORDERED` (checkupGHM.py).
+- Closed 2026-12-15: a new generator whose page is committed can no longer skip `win order`. checkupGHM.py's
+  `made_pages` finds every committed page whose line starts "Generated by" a script (or a heading "(generated by") in
+  its first 6 lines, and `unordered` (run inside `win order`) faults a script in neither `ORDERED` (run with
+  Windows path order) nor `UNORDERED` (a written reason its order cannot follow the OS's). Found 8 generators:
+  benchGHM in `ORDERED`; liveGHM, gentleGHM, labGHM, factorsGHM, sessions/collect.py and two research records in
+  `UNORDERED` (liveGHM's livecases glob now sorts by name). Selftest: `win_order_selftest` (a fake `made.py` with a
+  committed `MADE.md` is faulted, a quote of a page is not). Still open: `UNORDERED` reasons are read, not run, and
+  benchGHM's STACKS.md and INCIDENTS.md are covered only by its `--map-check` row (PIECES.md, pieces.canvas).
 
 ## Round 2026-12-13: hooks run warm (loadout/hookd), session_012R3CndWrUwAiRLPDNKiwGD
 
