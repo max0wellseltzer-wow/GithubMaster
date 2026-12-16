@@ -11,7 +11,22 @@ long replies, and tools you are not using eat the free limit fastest.
 Measured: not on the chat app. The short-reply style is the one that won the bench in Claude Code (the Concise
 style in `lean-long`; see `apps/caveman-plugin/README.md`, "Measured"); the rest is judged.
 
-## Install (about 3 minutes)
+## Install (one paste)
+
+1. Open `install.html` in a browser (on GitHub: open the file, Download raw file, then open it).
+2. Click **Copy and open Settings**. It copies `all-in-one.txt` and opens claude.ai Settings, Profile.
+3. Paste into the personal preferences box. Click Save. Every chat now follows it.
+
+Without the page: copy `all-in-one.txt` yourself and paste it into the same box. It carries all nine skills below in
+short form. Pasting it into one chat instead works for that chat only: a chat cannot change your settings or
+upload files.
+
+Tested (`node install/free/test_page.js`, Chromium): the button copies the exact text and opens the Settings
+page; every copy button and download gives the exact file; ticks survive a reload; it fits a phone screen. Not
+tested: claude.ai itself (no account in the test), so whether the free plan's preferences box takes 1,767
+characters, and how much the rules save.
+
+## Optional extras (about 3 minutes, also on the page)
 
 1. Personal preferences. In claude.ai click your name (bottom left), then Settings, then Profile. Paste all of
    `preferences.txt` into the personal preferences box. Save.
@@ -81,13 +96,16 @@ A sweep of all 255 skill variants (2026-12-16) found no other that works without
 
 | File | Paste into |
 |---|---|
-| `preferences.txt` | Settings, Profile, personal preferences |
+| `install.html` | open in a browser: the one-button installer (built by `pack.py`) |
+| `all-in-one.txt` | Settings, Profile, personal preferences (the one-paste install) |
+| `preferences.txt` | the same box, short-replies part only (if you upload the skills instead) |
 | `style.txt` | a custom style named `Lean` |
 | `project-instructions.txt` | each project's instructions |
 | `handoff-prompt.txt` | a long chat, before moving to a fresh one |
 | `skills/` | the nine skills' sources |
 | `zips/` | the same skills zipped for Settings, Capabilities, Skills |
-| `pack.py` | rebuilds `zips/` from `skills/` |
+| `pack.py` | rebuilds `zips/` and `install.html`; `page.html` is the page's template |
+| `test_page.js` | the browser test of `install.html` |
 
 ## Taking it off
 
