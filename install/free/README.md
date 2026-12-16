@@ -13,13 +13,16 @@ style in `lean-long`; see `apps/caveman-plugin/README.md`, "Measured"); the rest
 
 ## Install (one paste)
 
-1. Open `install.html` in a browser (on GitHub: open the file, Download raw file, then open it).
-2. Click **Copy and open Settings**. It copies `all-in-one.txt` and opens claude.ai Settings, Profile.
-3. Paste into the personal preferences box. Click Save. Every chat now follows it.
+1. Open https://github.com/max0wellseltzer-wow/GithubMaster/blob/master/install/free/all-in-one.txt and click
+   **Copy raw file** (the two-squares icon at the top right of the file).
+2. Open https://claude.ai/settings/profile, click the personal preferences box, paste, click **Save**. Done:
+   every chat now follows it.
 
-Without the page: copy `all-in-one.txt` yourself and paste it into the same box. It carries all nine skills below in
-short form. Pasting it into one chat instead works for that chat only: a chat cannot change your settings or
-upload files.
+It carries all nine skills below in short form. Pasting it into one chat instead works for that chat only: a chat
+cannot change your settings or upload files.
+
+Same thing with a button: download `install.html` (Download raw file), open it, click **Copy and open Settings**,
+paste, Save. The page also has the optional extras with copy and download buttons.
 
 Tested (`node install/free/test_page.js`, Chromium): the button copies the exact text and opens the Settings
 page; every copy button and download gives the exact file; ticks survive a reload; it fits a phone screen. Not

@@ -7,7 +7,7 @@ The scripts that put GithubMaster's one command, `ghm`, on a computer. Each is s
 | `install.sh` | macOS, Linux, WSL, a cloud container | `curl -fsSL https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh \| sh` |
 | `install.ps1` | Windows 10 and 11 (PowerShell) | `irm https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.ps1 \| iex` |
 | `cloud-setup.sh` | a Claude Code cloud environment's setup script | paste the lines in "Cloud" below into the environment's setup script |
-| `free/` | a free Claude account (chat app, no Claude Code) | paste its texts; steps in `free/README.md` |
+| `free/` | a free Claude account (chat app, no Claude Code) | copy `free/all-in-one.txt` into claude.ai Settings, Profile, personal preferences; steps in `free/README.md` |
 | `README.md` | this page | |
 
 ## What install.sh and install.ps1 do, in order
