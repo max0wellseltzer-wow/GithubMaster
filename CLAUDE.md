@@ -1,7 +1,7 @@
 # GithubMaster: start here
 
 What: pieces (guards, checks, tools) that set up a workspace for Claude sessions; a bench proves they stack.
-Big repo (~14k files): find, then open; never read it whole. That is for files only: never cut the output of a check, test, bench or verify (no `| head`, `| tail`, `cut`); read all of it (Max, 2026-12-16).
+Big repo (~14k files): find, then open; never read it whole.
 
 ## Map (top level)
 | Folder | Holds |
