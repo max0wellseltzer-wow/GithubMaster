@@ -39,6 +39,8 @@ style in `lean-long`; see `apps/caveman-plugin/README.md`, "Measured"); the rest
 | `steps` | full click-by-click steps when you must act | `apps/caveman-plugin` `steps` |
 | `goal-anchor` | keeps a long chat on its goal, flags side work | `goal-anchor.watch` |
 | `assumption-ledger` | lists the premises a plan rests on, marked checked or guessed | `assumption-ledger.list` |
+| `cheapest-slice` | a too-big ask gets a size quote and a slice or split, not a cut-off reply | `budget-quote.fork` |
+| `batch-changes` | every change listed, then all given in one reply | `plan-then-batch-edit`, `drill-mode` |
 
 Changed a skill? `python install/free/pack.py` rebuilds its zip (`--check` says if any is stale).
 
@@ -60,7 +62,16 @@ every connector or extension that is on sends its tool list with each message, u
 Everything that runs inside Claude Code: `ghm`, presets, stacks, guards, checks, hooks, Claude Code plugins
 (`caveman@githubmaster`, `githubmaster`), graphify, deck, rtk, the bench and the cloud setup. Claude Code needs a
 paid plan or an API key. The skills in `loadout/skills/` are written for Claude Code (they run its scripts and
-read its transcripts); the six above are the ones rewritten or kept for chat.
+read its transcripts); the eight above are the ones rewritten or kept for chat.
+A sweep of all 255 skill variants (2026-12-16) found no other that helps without Claude Code; the
+ones close to it (`keystone-cycle`, `errata-log`, `token-count.estimate`) need files or tools a chat lacks.
+
+## On your own computer (optional, needs Python and a code repo)
+
+`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>" <repo>` prints a short card for the
+folders, files and functions that match. Paste the card into a chat instead of whole files. It needs the repo's
+code graph first (`graphify-out/graph.json`). The graphify server (`.claude/hooks/graph_serve.py`) speaks MCP, but
+it has not been tried as a Claude Desktop extension.
 
 If a menu has moved, the step's name in Settings is still the same; the free plan may not show every item.
 
@@ -83,7 +94,7 @@ If a menu has moved, the step's name in Settings is still the same; the free pla
 | `style.txt` | a custom style named `Lean` |
 | `project-instructions.txt` | each project's instructions |
 | `handoff-prompt.txt` | a long chat, before moving to a fresh one |
-| `skills/` | the six skills' sources |
+| `skills/` | the eight skills' sources |
 | `zips/` | the same skills zipped for Settings, Capabilities, Skills |
 | `pack.py` | rebuilds `zips/` from `skills/` |
 
