@@ -270,6 +270,7 @@ def selftest() -> int:
         bad += ["the cloud cut wrote no rule for the cloud host's tools"] * (not any(r.startswith("mcp__claude-code-remote__") for r in deny))
         bad += ["the cloud cut denies a tool the host's own rules call"] * any(r.endswith(("__add_repo", "__read_documentation",
                 "__subscribe_pr_activity", "__get_session", "__send_later")) for r in deny)
+        bad += ["the first cloud cut said it added no rules"] * (first in ("0 rules added",) or not first.endswith(" rules added"))
         bad += ["a second cloud cut added rules again"] * (again != "0 rules added" or len(deny) != len(set(deny)))
         bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
         bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()

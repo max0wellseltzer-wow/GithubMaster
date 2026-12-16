@@ -280,8 +280,9 @@ def selftest() -> bool:
         f2 = preflight(s, cases=cases, run=False)
         ok["--no-run runs nothing"] = not any(a == "PASS" for a, _ in f2)
         found, argv = check_command('F="$CLAUDE_PROJECT_DIR/x.py"; [ -f "$F" ] && python "$F" || true', root, None)
+        has_sh = bool(shutil.which("sh") or shutil.which("bash"))   # Windows without Git's sh on PATH: WARN, not run
         ok["shell compound is run through sh, not FAIL"] = (not any(lv == "FAIL" for lv, _ in found)
-                                                            and bool(argv) and argv[1:2] == ["-c"])
+                                                            and (argv[1:2] == ["-c"] if has_sh else argv is None))
         cfg_ok = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": good}]}]}}
         s.write_text(json.dumps(cfg_ok), encoding="utf-8")
         import contextlib

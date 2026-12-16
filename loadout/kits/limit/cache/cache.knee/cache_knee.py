@@ -17,7 +17,6 @@ nothing runs unless asked. Measured: not measured.
 from __future__ import annotations
 
 import statistics
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -74,7 +73,7 @@ def main(argv: list) -> int:
 
 def selftest() -> int:
     bad = []
-    rows, tokens = [], []
+    rows = []
     for n in range(40):
         size = 1000 * (n + 1)
         rows += [f"start\tt{n}\tCLAUDE.md\tabc\t{size}"]

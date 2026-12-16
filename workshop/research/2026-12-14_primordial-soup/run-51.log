@@ -1,0 +1,65 @@
+world: 24544 edit events over 1422 commits; 299 atoms; base trouble rate past 1.3%, future 1.5% (a fix touches the file within 8 commits)
+
+BESTIARY: 11016 organisms ever lived; 60 species heads; 50 BORN (held on the newer 0.3 of history), 10 stillborn. Base rate future 1.5%
+  name       fate      temper  past fires/fixed/lift  future fires/fixed/lift  dna
+  zukeleth   BORN      warn         463/79    10.35         161/30     8.95  NOT fixes_before>=8 & NOT msg~preset & streak>=2
+  katulra    BORN      warn         441/75    10.26         172/31     8.70  NOT churn50>=15 & NOT fixes_before>=8 & streak>=2
+  mizueth    BORN      warn         356/67    11.23         136/24     8.14  added>=4 & streak>=2
+  loethtul   BORN      warn         475/78     9.94         165/28     8.04  NOT size_ratio>=50 & streak>=2
+  goloshbo   BORN      warn         388/71    10.98         206/32     7.51  NOT churn50>=12 & NOT size_ratio>=75 & streak>=2
+  bonura     BORN      warn         420/71    10.13         182/24     6.04  churn200>=3 & NOT churn50>=15 & streak>=2
+  arivenzu   BORN      warn         453/76    10.13         168/19     4.93  age>=10 & depth>=3 & streak>=2
+  loethtor   BORN      warn         443/73     9.90         159/15     3.88  added>=6 & churn50>=4 & NOT since_last>=30
+  ethixsel   BORN      warn         429/76    10.71         103/10     3.59  added>=2 & NOT dir_heat>=25 & streak>=2
+  selgolven  BORN      warn         399/68    10.17         109/10     3.39  NOT dir_heat>=25 & NOT n_files>=8 & streak>=2
+  moxoshtor  BORN      warn         412/70    10.17         154/13     3.35  hour>=6 & streak>=2
+  tulmoxari  BORN      warn         304/68    13.42         133/11     3.13  added>=3 & NOT msg~test & NOT since_fix>=40
+  phikeleth  BORN      warn         408/76    11.27         169/13     3.05  NOT fixes_before>=10 & NOT since_fix>=40 & NOT sub=loadout/kits
+  mimizu     BORN      warn         408/68     9.94         139/11     3.00  NOT age>=500 & NOT since_fix>=40
+  selselix   BORN      warn         579/90     9.54         320/20     2.73  added>=3 & NOT since_fix>=150
+  venoshkel  BORN      warn         325/67    12.33         136/10     2.71  NOT msg~test & NOT since_fix>=25
+  draphikel  BORN      warn         385/71    11.07         140/10     2.63  NOT since_fix>=1000 & streak>=2
+  bophimi    BORN      warn         386/75    11.74         197/13     2.61  added>=2 & NOT since_fix>=40
+  rinraeth   BORN      warn         506/82     9.86         201/13     2.56  churn50>=4 & NOT since_fix>=150 & NOT since_last>=75
+  tulnumi    BORN      warn         549/86     9.57         280/17     2.56  added>=2 & fixes_before>=1 & streak>=1
+  ringolmi   BORN      warn         353/68    11.52         190/12     2.44  NOT since_fix>=40 & NOT size_ratio>=50
+  zunuosh    BORN      warn         399/71    10.68         171/11     2.43  NOT since_fix>=30 & NOT twins>=100
+  kelventul  BORN      warn         414/77    11.26         214/13     2.40  NOT msg~preset & NOT msg~selftest & NOT since_fix>=40
+  moxmira    BORN      warn         475/80    10.22         215/13     2.39  NOT since_fix>=150 & NOT since_last>=8
+  moxkelpel  BORN      warn         415/67     9.61         203/12     2.29  added>=6 & NOT since_fix>=100
+  vexpeltor  BORN      warn         400/75    11.33         208/12     2.23  NOT msg~docs & NOT since_fix>=40 & NOT twins>=30
+  phizukel   BORN      warn         393/77    11.88         187/11     2.22  added>=2 & NOT msg~test & NOT since_fix>=50
+  golkelqua  BORN      warn         394/69    10.47         231/13     2.22  NOT churn50>=12 & NOT since_fix>=40
+  tulzutul   BORN      warn         391/72    11.07         234/13     2.19  NOT n_files>=75 & NOT since_fix>=40 & NOT sub=workshop/vaults
+  moxralo    BORN      warn         398/68    10.19         235/13     2.18  NOT msg~stack & NOT n_files>=100 & NOT since_fix>=40
+  nuvenra    BORN      warn         394/70    10.64         239/13     2.15  NOT n_files>=40 & NOT since_fix>=40
+  venrinmi   BORN      warn         405/77    11.52         243/13     2.11  NOT churn200>=40 & NOT n_files>=100 & NOT since_fix>=40
+  golkatul   BORN      warn         399/65     9.66         318/16     2.09  churn200>=4 & size_ratio>=10 & NOT twins>=15
+  vexixpel   BORN      warn         463/80    10.49         246/13     2.08  NOT n_files>=100 & NOT since_fix>=50 & NOT sub=loadout/kits
+  arikelzu   BORN      warn         415/68     9.77         224/12     2.07  NOT depth>=5 & NOT since_fix>=50
+  pelphinu   BORN      warn         400/79    12.01         208/11     1.99  added>=1 & NOT msg~test & NOT since_fix>=40
+  phirinzu   BORN      warn         557/90     9.92         283/14     1.99  NOT deleted>=50 & fixes_before>=1 & NOT since_last>=8
+  zuselpel   BORN      warn         428/75    10.57         238/12     1.95  NOT deleted>=50 & NOT since_fix>=50 & NOT twins>=20
+  kalosel    BORN      warn         386/73    11.39         208/10     1.76  churn200>=3 & NOT since_fix>=40
+  zuquakel   BORN      warn         458/75     9.87         162/8      1.69  churn50>=4 & fixes_before>=1 & NOT since_last>=8
+  arinuven   BORN      note         304/68    13.42         124/6      1.50  churn50>=4 & NOT n_files>=150 & NOT since_fix>=40
+  selphidra  BORN      note         561/88     9.60         433/15     1.41  added>=2 & fixes_before>=2
+  draethzu   BORN      note         505/83    10.01         425/14     1.32  churn200>=4 & fixes_before>=2 & NOT sub=workshop/vaults
+  zuvenari   BORN      note         400/72    10.82         211/8      1.29  churn200>=4 & NOT deleted>=150 & NOT since_fix>=50
+  lovexmox   BORN      note         476/82    10.49         432/13     1.18  fixes_before>=2 & NOT sub=workshop/vaults & NOT twins>=15
+  mipello    BORN      note         540/89    10.11         395/12     1.17  churn200>=4 & fixes_before>=2 & NOT twins>=15
+  venkabo    BORN      note         493/78     9.57         196/7      1.17  fixes_before>=1 & hour>=15
+  kaquarin   BORN      note         410/69    10.05         294/9      1.08  added>=5 & fixes_before>=2 & NOT twins>=15
+  lorinari   BORN      note         386/67    10.34         252/8      1.08  churn50>=3 & fixes_before>=2 & hour>=6
+  tulpelgol  BORN      note         454/72     9.51         350/10     1.04  fixes_before>=2 & NOT n_files>=8
+  mizuix     STILLBORN note         428/71     9.94         108/4      0.97  age>=20 & NOT dir_heat>=25 & streak>=2
+  vexquapel  STILLBORN note         378/66    10.39         294/8      0.93  fixes_before>=2 & hour>=8 & NOT sub=workshop/maps
+  boramox    STILLBORN note         419/72    10.32         208/6      0.89  age>=20 & NOT msg~test & NOT since_fix>=50
+  arinumox   STILLBORN note         406/68     9.99         209/6      0.89  added>=2 & fixes_before>=2 & streak>=1
+  dranuzu    STILLBORN note         413/69     9.98         193/5      0.74  NOT added>=50 & NOT dir_heat>=40 & NOT since_fix>=40
+  rinboqua   STILLBORN note         418/67     9.54         203/5      0.71  fixes_before>=1 & NOT since_last>=5
+  kadrakel   STILLBORN note         397/74    11.24         281/6      0.66  fixes_before>=2 & hour>=8 & NOT twins>=15
+  torariqua  STILLBORN note         400/68    10.14         138/3      0.50  churn50>=5 & fixes_before>=2 & NOT twins>=20
+  tulixdra   STILLBORN note         415/73    10.58         213/4      0.49  fixes_before>=2 & NOT n_files>=200 & NOT since_last>=8
+  goldrara   STILLBORN note         404/72    10.71         165/3      0.42  NOT dir_heat>=40 & NOT since_fix>=40 & NOT since_last>=15
+saved: workshop/research/2026-12-14_primordial-soup/soup-51.json

@@ -18,10 +18,12 @@ import os
 import re
 import shutil
 import statistics
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: beside, or in GithubMaster
+from hookkit import ask  # noqa: E402
 
 KEPT = Path(".claude") / "count-fit.json"
 PARTS = (r"[A-Za-z_]+", r"[0-9]", r"[^\w\s]", r"\n", r"[^\x00-\x7f]")
@@ -29,19 +31,13 @@ PARTS = (r"[A-Za-z_]+", r"[0-9]", r"[^\w\s]", r"\n", r"[^\x00-\x7f]")
 
 def sent(text: str, model: str) -> int:
     """Input tokens the API counted for one call whose only message is `text`."""
-    exe = shutil.which("claude")
-    if not exe:
+    if not shutil.which("claude") and "GHM_ASK_STUB" not in os.environ:
         raise SystemExit("REFUSED: the `claude` program is not on PATH, so nothing can be counted for real.")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
-        done = subprocess.run([exe, "-p", "--model", model, "--system-prompt", "Reply with the single word ok.", "--tools", "",
-                               "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
-                               "--no-session-persistence", "--output-format", "json"], input=text, cwd=empty,
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=270,
-                              env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})
+    out = ask(text, system="Reply with the single word ok.", model=model, more=("--output-format", "json"))
     try:
-        used = json.loads(done.stdout)["usage"]
-    except (ValueError, KeyError):
-        raise SystemExit(f"REFUSED: the call gave no usage (exit {done.returncode}); nothing was counted.") from None
+        used = json.loads(out or "")["usage"]
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit("REFUSED: the call gave no usage; nothing was counted.") from None
     return sum(int(used.get(kind) or 0) for kind in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
 
 
