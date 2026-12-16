@@ -9,7 +9,6 @@ Darker is busier (. : - = + * # @). Names the busiest hour and the busiest day.
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

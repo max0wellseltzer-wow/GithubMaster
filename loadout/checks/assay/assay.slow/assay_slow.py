@@ -14,7 +14,6 @@ Measured: not measured. The card's kill test (the slowest three recorded are the
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path

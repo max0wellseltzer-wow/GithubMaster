@@ -6,6 +6,9 @@
     python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
     python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--size 60] [--draws 40] [--sheet WORDS] [--write]
                                                              breed, cross, mutate; a tournament; the champion preset
+    python -B workshop/bench/soupGHM.py cross [A B] [--sheet WORDS]   two presets or stacks (stack:NAME) bred 6 ways
+                                                             (the cross-breed skill's operators); a child is KEPT only
+                                                             if it beats both parents. No A B: the 11 curated pairings
     python -B workshop/bench/soupGHM.py predict PRESET [--sheet WORDS] [--record]   the soup's guess, kept in soup.txt
     python -B workshop/bench/soupGHM.py calibrate            every kept guess against what the bench measured after it
     python -B workshop/bench/soupGHM.py proven [PRESET]      exit 0 only if its rows beat bare (default: the everywhere one)
@@ -52,6 +55,7 @@ import statistics
 import subprocess
 import sys
 import tokenize
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -349,6 +353,124 @@ class Soup:
                 best = scored[0][2]
             trail.append(self.fitness(best))
         return best, trail
+
+
+# ---- cross: one chosen pairing, bred by a named operator, kept only on hybrid vigor -------------------------------
+# The cross-breed skill (brain/skill-library/cross-breed): "combine two things" is not one move; pick the operator
+# that fits the parents, then keep the child only if it beats BOTH (heterosis). One parent lightly edited is STERILE;
+# a child under the weaker parent is DEPRESSION. Here the parents are presets and stacks, the genes are what
+# genes_of() reads, and "beats" is the soup's own 25th-percentile fitness on the bench rows.
+GENE_KINDS = ("env:", "set:", "wf:")     # and pieces: every gene without one of these heads
+
+
+def gene_kind(gene: str) -> str:
+    return next((k for k in GENE_KINDS if gene.startswith(k)), "piece")
+
+
+def soup_cross(world: Soup, a: frozenset, b: frozenset, rng: random.Random) -> dict[str, frozenset]:
+    """{operator: child} for parents a and b. Each operator is one way two setups can reproduce."""
+    c0, r0, i = world.p["cost"][0], world.p["right"][0], world.index
+
+    def pays(g):   # priced, and its saving plus its quality is worth more than the SIZE it costs to ride
+        return g in i and -c0[i[g]] + QW * r0[i[g]] > SIZE
+    best_one = max(sorted(b - a), key=lambda g: world.fitness(world.repair(set(a | {g}), rng)), default=None)
+    swaps = [world.repair({g for g in a if gene_kind(g) != k} | {g for g in b if gene_kind(g) == k}, rng)
+             for k in ("piece",) + GENE_KINDS if {g for g in a ^ b if gene_kind(g) == k}]
+    return {
+        # a proven rootstock (a) takes only the scions of b that pay on the bench
+        "grafting": world.repair(set(a | {g for g in b - a if pays(g)}), rng),
+        # one portable capability passes laterally: the single gene of b that helps a most
+        "conjugation": world.repair(set(a | ({best_one} if best_one else set())), rng),
+        # each parent halved to what pays, the two cores recombined: two bloated setups into one lean one
+        "meiosis": world.repair({g for g in a | b if pays(g)}, rng),
+        # a whole module (all pieces, or all env, settings or workflow lines) swapped from b into a; the best swap
+        "reassortment": max(swaps, key=lambda g: (world.fitness(g), sorted(g))) if swaps else a,
+        # a absorbs b whole
+        "symbiogenesis": world.repair(set(a | b), rng),
+        # only what both parents already agree on
+        "consensus": world.repair(set(a & b), rng),
+    }
+
+
+def soup_vigor(world: Soup, a: frozenset, b: frozenset, child: frozenset) -> tuple[str, str]:
+    """(verdict, why): KEEP only on hybrid vigor: above both parents' fitness AND above both on 80% of the draws."""
+    known = set(world.index)
+    if child in (a, b) or child & known in (a & known, b & known):
+        return "STERILE", "the bench cannot tell it from a parent (same priced genes)"
+    fc, fa, fb = world.fitness(child), world.fitness(a), world.fitness(b)
+    if fc == -9.0:
+        return "OUT", f"under the quality floor or more than {TRUST} genes from anything benched: no fair price"
+    # a parent with no fair price (OUT) is no yardstick: beating -9 says nothing (first run 2026-12-14 kept children
+    # of the default preset that way). Vigor is judged against the parents that have a price; with none, not at all.
+    judged = [p for p, f in ((a, fa), (b, fb)) if f != -9.0]
+    if not judged:
+        return "UNJUDGED", "neither parent has a fair price on the bench rows: vigor needs a yardstick"
+    fs = [world.fitness(p) for p in judged]
+    sc, sp = world.score_draws(child), [world.score_draws(p) for p in judged]
+    share = sum(x > max(ys) for x, *ys in zip(sc[1:], *[d[1:] for d in sp])) / max(1, len(sc) - 1)
+    note = "" if len(judged) == 2 else " (one parent has no fair price: judged against the other only)"
+    # HITCHHIKERS: a gene priced at more than half the whole RIGHT headroom by itself is riding with a family of
+    # presets, not causing it (2026-12-14: skillListingMaxDescChars=250, in 12 lean presets, priced +33.5 points of
+    # RIGHT; every KEEP of the first curated run was a parent plus one such gene). Its price is the family's.
+    # Any such gene the parents do not share counts: it is what moves the child (judged against the priced parent only,
+    # a child of an OUT parent plus a rider looked vigorous in the second run).
+    r0 = world.p["right"][0]
+    riders = sorted(g for g in child - (a & b) if g in world.index and r0[world.index[g]] > HEADROOM / 2)
+    if fc > max(fs) and riders:
+        return "HITCHHIKER", (f"its edge comes from {', '.join(x[:40] for x in riders)}, priced at "
+                              f"{100 * max(r0[world.index[x]] for x in riders):+.0f} RIGHT points alone: a family's price")
+    if fc > max(fs) and share >= 0.8:
+        return "KEEP", f"fitness {fc:+.3f} over {max(fs):+.3f}; beats the priced parents on {share:.0%} of draws{note}"
+    if fc < min(fs):
+        return "DEPRESSION", f"fitness {fc:+.3f} under the weaker parent ({min(fs):+.3f}){note}"
+    return "NO VIGOR", f"fitness {fc:+.3f} not above the parents ({fa:+.3f}, {fb:+.3f}); beats them on {share:.0%}{note}"
+
+
+# Curated pairings (2026-12-14, Max: "creatively choose your favorite mating pairings so nothing gets swamped").
+# Each crosses two setups that are strong at different things, so a vigorous child has something to gain.
+PAIRINGS = [
+    ("soup-champion", "spark-long", "the default x the giant-context layer: does the cheap core carry long work?"),
+    ("soup-champion", "stack:history", "the default x git-history tools, where the streak gene was shipped"),
+    ("soup-champion", "sure-quality", "cheapest RIGHT x most guarded RIGHT"),
+    ("lean-long", "lean-bone", "two lean lines measured on different models (sonnet wide, haiku recall)"),
+    ("lean-long", "solo-recall", "the two tool cuts: tools.lean and deny.tools"),
+    ("frugal", "lean-deep", "the frugal core x the read and memory savers under test"),
+    ("ship-guarded", "stack:quality", "every guard and the gate x the wasted-turn guards"),
+    ("stack:recall", "stack:history", "what the session remembers x what the repo remembers"),
+    ("deep-read", "lean-short", "breadth over notes x short tasks"),
+    ("spark-long", "lean-lang", "giant contexts x Max's saving languages (workflow-line genes)"),
+    ("stack:flow", "stack:judged", "flow blocks x judged output"),
+]
+
+
+def crossings(pairs: list[tuple[str, str, str]], sheet: str = "", draws: int = DRAWS) -> list[str]:
+    presets = all_presets()
+    priced = price(sheet_rows(sheet), presets, draws)
+    world = Soup(priced, needs())
+    seeds = {name: frozenset(genes_of(p)) for name, p in presets.items()}
+    seeds.update({f"stack:{name}": frozenset(s) for name, s in stacks().items()})
+    out, tally = [], Counter()
+    for pa, pb, why in pairs:
+        if pa not in seeds or pb not in seeds:
+            out.append(f"{pa} x {pb}: no such preset or stack")
+            continue
+        a, b = seeds[pa], seeds[pb]
+        out += ["", f"{pa} ({len(a)} genes, fitness {world.fitness(a):+.3f}) x {pb} ({len(b)} genes, fitness "
+                f"{world.fitness(b):+.3f}): {why}"]
+        for op, child in soup_cross(world, a, b, random.Random(7)).items():
+            verdict, because = soup_vigor(world, a, b, child)
+            tally[verdict] += 1
+            new = sorted(child - a - b)
+            out.append(f"  {op:14} {verdict:10} {len(child):3} genes  {because}" + (f"  (+repair: {', '.join(new)})"
+                                                                                    if new else ""))
+            if verdict == "KEEP":
+                out.append("                 child: " + ", ".join(sorted(g[:40] for g in child)))
+    unpriced = sorted({g for pa, pb, _ in pairs for g in seeds.get(pa, set()) | seeds.get(pb, set())} - set(world.index))
+    out.append("")
+    out.append("verdicts: " + ", ".join(f"{k} {v}" for k, v in tally.most_common()))
+    out.append(f"genes in these parents the bench has never priced: {len(unpriced)} (they ride free in every verdict "
+               "above: no row can say they help or hurt)")
+    return out
 
 
 def soup(islands: int = 6, gens: int = 60, size: int = 60, write: bool = False, draws: int = DRAWS,
@@ -780,6 +902,24 @@ def selftest() -> int:
     check("a genome far from every benched arm is out", world.fitness(frozenset({"b", "x1", "x2", "x3", "x4"})) == -9.0)
     check("a gene away from the anchor costs STEP", world.score_draws(frozenset({"b", "zz"}))[0]
           < world.score_draws(frozenset({"b"}))[0] - STEP)
+    ab, bc = frozenset({"a", "b"}), frozenset({"b", "c"})
+    kids = soup_cross(world, ab, bc, random.Random(7))
+    check("meiosis keeps only what pays", kids["meiosis"] == frozenset({"b"}))
+    check("conjugation passes the one gene that helps most", soup_cross(world, frozenset({"a"}), bc,
+                                                                        random.Random(7))["conjugation"] == ab)
+    check("a lean child of two flawed parents is KEPT (vigor)", soup_vigor(world, ab, bc, kids["meiosis"])[0] == "KEEP")
+    check("absorbing a quality-losing gene is OUT", soup_vigor(world, ab, bc, kids["symbiogenesis"])[0] == "OUT")
+    check("a graft that takes nothing is STERILE", soup_vigor(world, frozenset({"b"}), frozenset({"a"}), soup_cross(
+        world, frozenset({"b"}), frozenset({"a"}), random.Random(7))["grafting"])[0] == "STERILE")
+    loud = Soup({**priced, "right": [list(r) for r in priced["right"]]}, {"b": set()})
+    for r in loud.p["right"]:
+        r[i["b"]] = 0.5                              # b alone said to add 50 points of RIGHT: no single gene does
+    check("a child whose edge is one implausibly priced gene is a HITCHHIKER",
+          soup_vigor(loud, frozenset({"a"}), frozenset({"a", "b", "c"}), frozenset({"a", "b"}))[0] == "HITCHHIKER")
+    out1, out2 = frozenset({"b", "c"}), frozenset({"a", "c"})
+    check("two unpriceable parents cannot make a KEEP", soup_vigor(world, out1, out2, frozenset({"b"}))[0] == "UNJUDGED")
+    check("a child under the weaker parent is DEPRESSION",
+          soup_vigor(world, frozenset({"b"}), ab, frozenset({"a"}))[0] == "DEPRESSION")
     world = Soup(priced, {"b": {"a"}})
     check("repair adds what a piece refuses to go without", "a" in world.repair({"b"}, random.Random(0)))
     world.index["env:K=1"], world.index["env:K=2"] = 0, 0
@@ -831,6 +971,11 @@ def main(argv: list[str]) -> int:
         print(f"{'PROVEN' if ok else 'NOT PROVEN'}: {name}: {json.dumps(m)} (needs 6+ runs beside bare, cheaper, RIGHT "
               "no more than 1 point under)")
         return 0 if ok else 1
+    if cmd == "cross":
+        names = [x for x in argv[1:] if not x.startswith("--") and x != sheet]
+        pairs = [(names[0], names[1], "chosen at the command line")] if len(names) >= 2 else PAIRINGS
+        print("\n".join(crossings(pairs, sheet)))
+        return 0
     if cmd == "calibrate":
         print("\n".join(calibrate()))
         return 0

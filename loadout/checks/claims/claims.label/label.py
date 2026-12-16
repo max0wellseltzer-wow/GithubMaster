@@ -10,7 +10,6 @@ Without a TRANSCRIPT every claim line is ABSENT. Reads only; refuses nothing.
 import json
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 TOKEN = re.compile(r"[\w./-]+\.\w{1,5}(?::\d+)?|\b\d+(?:\.\d+)?\b")
