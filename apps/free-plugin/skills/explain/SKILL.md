@@ -1,6 +1,6 @@
 ---
 name: explain
-description: Explain something fully, in plain words, for someone new to it. Use when the user says "explain", "what does that mean", "I don't get it", "why", asks the same thing twice, or seems confused.
+description: "Explain something fully, in plain words, for someone new to it. Use when the user says 'explain', 'what does that mean', 'I don't get it', 'why', asks the same thing twice, or seems confused."
 ---
 
 # A plain explanation

@@ -1,6 +1,6 @@
 ---
 name: test-a-saving
-description: "Checks whether a tip, prompt style, habit or setting really saves usage or improves answers, by comparing against normal variation, counting its own cost, and refusing to trust the user's or the assistant's first impression. Use when the user asks 'does this actually save tokens', 'is this prompt better', 'is my trick working', 'how do I test this', or claims a saving after one try."
+description: "Checks whether a tip, prompt style, habit or setting really saves usage or improves answers, by comparing against normal variation, counting its own cost, and refusing to trust the user's or the assistant's first impression. Use when the user asks 'does this actually save tokens'."
 ---
 
 # Test a saving
@@ -9,7 +9,7 @@ A tip, its author, or the chat that just tried it will report the saving it hope
 
 ## Grades (one per claim)
 
-- BILLED: read from the plan's usage display or token counts, with totals that add up.
+- BILLED: read from the plan's usage display (Free may have no exact display: then say "no display" and estimate from reply length, which caps the grade at PATTERN) or token counts, with totals that add up.
 - REPLAYED: the same task re-run in a separate fresh chat, saving reproduced.
 - PATTERN: one run or one task. Name the test that would decide it.
 - AUTHOR'S NUMBER: someone's own "about 40% fewer". The weakest grade.
@@ -19,7 +19,7 @@ A conclusion takes the weakest grade among its inputs.
 ## Two gates, in order
 
 **Gate 1: is the saving real?**
-1. Measure the noise floor first: run the same task the same way (without the tip) several times, in fresh chats. Differences between those runs are what luck alone produces. A saving counts only if it clearly beats that spread.
+1. Measure the noise floor first: run the same task the same way (without the tip) at least 2 times, in fresh chats (reruns cost usage; 2 is the minimum, more is better). Differences between those runs are what luck alone produces. A saving counts only if it clearly beats that spread.
 2. Plant a tripwire before the experiment: something of known size the measure must detect (a hard reply-length cap, a fact only the new method can carry, a deliberately wrong number). If the tripwire is not detected, the experiment is void whatever it shows.
 
 **Gate 2: is it already known?** Name the lever by its standard name (prompt caching, context summarising, shorter outputs, model choice) and check whether it is already documented before calling it your discovery. Report KNOWN, KNOWN-REMEASURED (your numbers on your setup, still useful), or NEW-TO-SEARCH.
@@ -38,7 +38,7 @@ Under-studied places with cheap tests: the point where a chat is restarted, a lo
 
 ## Weak point
 
-Every result assumes that the numbers you can see match what the plan actually charges. Until you compare a fixed task against the plan's own usage display, say that the figures are estimates.
+Every result assumes that the numbers you can see match what the plan actually charges. Until you compare a fixed task against the plan's own usage display (if Free shows none, estimate from reply length), say that the figures are estimates.
 
 ## One line
 

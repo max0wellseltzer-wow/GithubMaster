@@ -1,6 +1,6 @@
 ---
 name: sutra
-description: "Writes and reads token-lean shorthand (terse English plus named-concept pointers, about 38% fewer Claude tokens, all facts kept). Use when the user says /sutra, sutra mode, compress my notes, make this shorter to save tokens, or wants to save usage; stays on until the user says stop sutra or normal mode."
+description: "Writes and reads token-lean shorthand (terse English plus named-concept pointers, about 38% fewer Claude tokens, all facts kept). Use when the user says /sutra, sutra mode, compress my notes, make this shorter to save tokens, or wants to save usage; stays on until the user says stop sutra."
 ---
 
 # sutra
@@ -45,7 +45,7 @@ Security warnings; irreversible actions; questions to the user; any line with 2 
 Rewrite the text in sutra and give it back as a new block (or file); never overwrite the original. Report size before/after in characters (about 4 per token). Show the result so the user can check that no fact was lost before replacing anything.
 
 ## Long reference text
-User wants to send a long document or data dump cheaply -> use the sutra-glyph skill (render as image, ~2.5-5x fewer tokens).
+User wants to send a long document or data dump cheaply -> use the sutra-glyph skill (render as image, ~2.5-5x fewer tokens; see sutra-glyph for its limits).
 
 ## Example
 EN: "Option A is about $2,000 cheaper upfront but needs $300 a month of maintenance, so it costs more than B after about 7 months. We'll use it at least 2 years, so B is better, unless next quarter's cash flow is the main constraint."

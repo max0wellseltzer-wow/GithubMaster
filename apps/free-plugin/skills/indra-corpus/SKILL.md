@@ -1,11 +1,13 @@
 ---
 name: indra-corpus
-description: "Turns a large body of uploaded material (notes, papers, chat exports, drafts) into a tested layered indra memory that fits in a chat, using a bundled script to split, de-duplicate and batch the files. Use when the user uploads long material and wants Claude to remember, carry or work across it, or says it is too big for context."
+description: "Turns a large body of uploaded material (notes, papers, chat exports, drafts) into a tested layered indra memory that fits in a chat, using a bundled script to split, de-duplicate and batch the files. Use when the user uploads long material and wants Claude to remember, carry or work across it."
 ---
 
 # indra-corpus
 
 Proven on a 627k-token physics corpus (129 documents): full memory 88.6k real Claude tokens answered 40/42 and ~35/36 on two independent quizzes; the 16.4k-token always-loaded core answered ~24/36 and never invented an answer. Budget in real Claude tokens: public tokenizers undercount markdown by ~1.45x. Steps below; each was needed.
+
+Free plan: zip the files (20 files per chat cap), start with `--batch 15000`, keep the quiz small and optional, and expect the job to span several 5-hour sessions.
 
 Chat limits: this is a long job. Work in batches across turns (or across chats, carrying the partial `l2.md`), tell the user how far along you are, and never claim to have read a document you did not read. If the material is under ~100k tokens, skip the script and just read it and write the memory with the indra skill.
 
@@ -38,13 +40,13 @@ Budget: state it in tokens and measure. Current state must be in the core, not L
 Write ~12 questions per 3-4 raw documents, from the raw documents only, as JSON: `{"q","a","must":[[alternatives]...],"source","quote"}` (numbers, verdicts, retractions, why). Include unanswerable ones. Then answer each from the core only, and from the full memory (core + L2 + index), in a fresh chat if the user can (a reader that saw the raw documents is not a fair test). Grade with keyword groups, then hand-check every miss (graders miss correct paraphrases). Report: tokens and score per layer, and what was lost.
 
 ## 5 Question time (when files can be searched)
-Do not paste memory.md for lookups: build a ~1-2.5k-token context per question from the raw docs + memory with the longrun skill's `scripts/focus.py` (section search, verbatim). Tested (corrected key): readers 33-35/36 from 0.9-2.4k-token contexts vs 33/36 for the 88.6k full memory (a tie, at ~6-8x lower cost). Keep the core for orientation and cross-document totals.
+Do not paste memory.md for lookups: build a ~1-2.5k-token context per question from the raw docs + memory with `scripts/focus.py` from the longrun skill (if the longrun skill is loaded, run its scripts/focus.py; otherwise ask Claude to load the longrun skill first) (section search, verbatim). Tested (corrected key): readers 33-35/36 from 0.9-2.4k-token contexts vs 33/36 for the 88.6k full memory (a tie, at ~6-8x lower cost). Keep the core for orientation and cross-document totals.
 
 ## 6 Deliver
 Give the user to download: `hot.md` (paste or upload in every chat), `memory.md` = hot + L2 + index (for history and exact numbers), the docs/ folder, results. Update later with the indra skill: edit in place, old value into `was`.
 
 ## Not for
-Images of number-dense or equation-dense material: digits fail first (see sutra-glyph limits).
+Images of number-dense or equation-dense material: digits fail first (see sutra-glyph for its limits).
 
 ## scripts/corpus.py
 `python3 scripts/corpus.py OUTDIR FILE [FILE...] [--split REGEX] [--batch 34000]`. Outputs in OUTDIR: `docs/NNN_slug.(md|py)`, `index.tsv`, `clusters.tsv`, `manifests/batchN_kind.txt`, `stats.txt`.

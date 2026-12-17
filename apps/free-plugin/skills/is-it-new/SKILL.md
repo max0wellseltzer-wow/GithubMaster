@@ -1,6 +1,6 @@
 ---
 name: is-it-new
-description: "Two-gate check before calling any idea, result, invention, name, startup concept or 'discovery' new: first verify it is true, then search for what already exists, and report it as KNOWN, REDERIVED or NEW-TO-SEARCH. Use when the user asks 'is this original', 'has this been done', 'did I discover something', 'is this novel', 'can I patent/publish this', or when a reply is about to say 'new' or 'first'."
+description: "Two-gate check before calling any idea, result, invention, name, startup concept or 'discovery' new: first verify it is true, then search for what already exists, and report it as KNOWN, REDERIVED or NEW-TO-SEARCH. Use when the user asks 'is this original', 'has this been done'."
 ---
 
 # Is it new?

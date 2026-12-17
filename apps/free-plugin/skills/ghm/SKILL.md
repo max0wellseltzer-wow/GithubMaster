@@ -42,6 +42,7 @@ re-sent with each later message, so short exact replies and fewer rounds make th
 | the chat to stay on its goal | goal-anchor |
 | a token or usage estimate | token-count-estimate, ops-lean |
 | text made cheaper to send | sutra, sutra-glyph |
+| questions about an uploaded codebase or zip | code-map |
 | edits to their file without big rewrites | safe-edits, batch-changes |
 
 Load at most two skills per task. When nothing fits, these rules alone are enough.

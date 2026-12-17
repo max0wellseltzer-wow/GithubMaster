@@ -1,6 +1,6 @@
 ---
 name: big-file-reading
-description: "Reads long uploaded files or pasted text cheaply: outline first, then only the needed line ranges in windows of 400 lines or fewer, locating by search and never re-printing text already in the chat. Use when the user uploads a big file, log, book, transcript, codebase file or long paste, or says 'find where', 'what does section X say', 'summarize this huge file'."
+description: "Reads long uploaded files or pasted text cheaply: outline first, then only the needed line ranges in windows of 400 lines or fewer, locating by search and never re-printing text already in the chat. Use when the user uploads a big file, log, book, transcript, codebase file or long paste."
 ---
 
 # Big file reading
@@ -15,6 +15,7 @@ Never load a whole long file into the chat. Find, then open.
 4. If a window did not answer it, narrow the search and read the next window. Do not widen to "the whole file".
 5. Never re-print text already in the chat. Point to it by line number ("lines 120-140 above") and quote only the few lines the answer rests on.
 6. Say which ranges you read and which you did not. A claim about unread parts must be tagged as a guess.
+7. Over 30MB: split the file or paste the part you need.
 
 ## Limits
 

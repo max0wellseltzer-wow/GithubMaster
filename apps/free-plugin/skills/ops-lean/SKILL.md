@@ -1,6 +1,6 @@
 ---
 name: ops-lean
-description: "Defines short handle words for token-lean protocols on big multi-chat projects: handoffs (seal, handbrief), small startup, focused loading, memory patches, plain-language bridge. Use when the user uses OPS terms such as seal, handbrief, rollcost, wasline, focuspack, bootcap, or asks how to run a big project across many chats cheaply."
+description: "Defines short handle words for token-lean protocols on big multi-chat projects: handoffs (seal, handbrief), small startup, focused loading, memory patches, plain-language bridge. Use when the user uses OPS terms such as seal, handbrief, rollcost, wasline, focuspack, bootcap."
 ---
 
 # OPS: operating terms for token-lean work on big projects
@@ -50,7 +50,7 @@ heldout | before compressing memory | questions written from raw sources, never 
 
 LOADING
 diskwhole | big sources | keep whole as uploaded files; never paste all | tested
-focuspack | per question, files uploaded | run the longrun skill's scripts/focus.py, load top sections verbatim, default budget 2.5k tok: 34/36 at 2.5k > 33/36 w/ full 88.6k > 32/36 at 1k | tested
+focuspack | per question, files uploaded | if the longrun skill is loaded, run its scripts/focus.py (otherwise ask Claude to load the longrun skill first), load top sections verbatim, default budget 2.5k tok: 34/36 at 2.5k > 33/36 w/ full 88.6k > 32/36 at 1k | tested
 pathref | citing content | file + short stable section id, not pasted text | untested
 depthload | memory reads | L0 always; L1 when deciding; L2 only when quoting | untested
 onemap | navigation aid | max 1 topic map; 2nd map dropped score 31 -> 26/36 | tested
@@ -58,7 +58,7 @@ quoteor | reading from context | quote line used or answer NOT IN CONTEXT: 0 inv
 
 DATA
 chartsum | series, shape questions | 784x392 chart + computed summary (min/max w/ dates, means, outliers, change points): 395 vs 22,003 tok | tested
-gridimg | exact table, many rows | image, mono 11px, banded rows, <=8 chars per image token: 97.8% exact, ~16x vs csv | tested
+gridimg | exact table, many rows | image (see sutra-glyph for its limits), mono 11px, banded rows, <=8 chars per image token: 97.8% exact, ~16x vs csv | tested
 headonce | exact table as text | TSV, header once, fixed-point ints w/ stated scale: -47 to -51% | tested
 cropshot | screenshot | cost = ceil(w/28)*ceil(h/28)+3; crop + downscale first | tested
 runover | data analysis | code computes over uploaded files; load results, never raw data | untested

@@ -1,6 +1,6 @@
 ---
 name: effort-triage
-description: "Before a task, gives a verdict of SKIP, QUICK or FULL with one reason, then spends effort to match. Use when the user hands over a task of unclear size, asks 'is this worth doing', 'how much work', 'should I bother', or says 'just quickly' or 'be thorough', and at the start of any multi-step request."
+description: "Before a task, gives a verdict of SKIP, QUICK or FULL with one reason, then spends effort to match. Use when the user hands over a task of unclear size, asks 'is this worth doing', 'how much work', 'should I bother', or says 'just quickly' or 'be thorough'."
 ---
 
 # Effort triage

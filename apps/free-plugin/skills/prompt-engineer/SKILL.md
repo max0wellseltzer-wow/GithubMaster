@@ -1,6 +1,6 @@
 ---
 name: prompt-engineer
-description: "Designs, rewrites and tests prompts for language models: system prompts, few-shot examples, chain-of-thought, output format, guardrails. Use when the user says 'write a prompt', 'improve my prompt', 'system prompt', 'few-shot', 'chain of thought', 'the model ignores my instructions', or 'make this prompt work better'."
+description: "Designs, rewrites and tests prompts for language models: system prompts, few-shot examples, chain-of-thought, output format, guardrails. Use when the user says 'write a prompt', 'improve my prompt', 'system prompt', 'few-shot', 'chain of thought', 'the model ignores my instructions'."
 ---
 
 # Prompt engineer

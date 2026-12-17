@@ -1,6 +1,6 @@
 ---
 name: debug-root-cause
-description: "Debugs an error or unexpected behaviour by reproducing it, stating observed versus expected, ranking causes, testing the likeliest one cheaply, and fixing the root cause with a regression test, instead of guessing at fixes. Use when the user pastes an error, stack trace or failing output, or says 'it crashes', 'doesn't work', 'why is this happening', 'bug', 'intermittent', 'works on my machine'."
+description: "Debugs an error or unexpected behaviour by reproducing it, stating observed versus expected, ranking causes, testing the likeliest one cheaply, and fixing the root cause with a regression test, instead of guessing at fixes. Use when the user pastes an error, stack trace or failing output."
 ---
 
 # Debug to the root cause

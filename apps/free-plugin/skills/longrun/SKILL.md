@@ -1,15 +1,15 @@
 ---
 name: longrun
-description: "Token-saving protocol for long chats and big projects: what to load, in what form, when to start a fresh chat, and how to pull only the relevant passages from uploaded files with a bundled script. Use when a chat runs long, usage limits are near, the user asks to save tokens or usage, or big documents, notes, tables, logs or screenshots are involved."
+description: "Token-saving protocol for long chats and big projects: what to load, in what form, when to start a fresh chat, and how to pull only the relevant passages from uploaded files with a bundled script. Use when a chat runs long, usage limits are near, the user asks to save tokens or usage."
 ---
 
 # longrun
 Measured 2026-11-18/19 with Claude's real token counts and fresh-reader tests on a 627k-token corpus. [M] measured here, [D] Anthropic docs, [U] untested.
 
 ## 1 Chat rules (always)
-- One task per chat. At a task switch, or when the chat gets long, write the handoff brief (template below) and start a fresh chat: every turn re-sends the whole conversation [D]
+- One task per chat. At a task switch, or when the chat gets long, write the handoff brief (template below) and start a fresh chat: every turn re-sends the whole conversation; stable reference files belong in Project knowledge, which is cached and counts less [D]
 - Batch questions into one message; edit the last message instead of appending corrections [U]
-- Pick a lighter model or setting for routine work [D]
+- Haiku for simple steps, Sonnet otherwise (Free has no Opus) [D]
 - Ask for terse answers and patches, not full rewrites [U]
 - Standing rule: "quote the line you use, or say NOT IN CONTEXT" - 0 invented answers in 36 questions, 0/24 capitulations under pressure [M]
 
@@ -26,7 +26,7 @@ Measured 2026-11-18/19 with Claude's real token counts and fresh-reader tests on
 
 ## 3 Data in the right form [M]
 - Series, shape questions (trend, spikes, shifts, cycles): 784x392 chart + computed text summary (min/max with dates, period means, outliers, change points): 395 vs 22,003 tok, 21/21. Charts give no exact values
-- Exact tables: restructure first (row x column, fixed-point integers with a stated scale, TSV or header-once): -47% to -51% as text. As an image: mono 11px regular, row labels both ends, banded rows, <=8 characters per image token: 97.8% exact (n=90), 15.7-17x vs csv, ~4.8x vs compact text. Denser fails (73-79%), bold or tight lines worse. See the sutra-glyph skill
+- Exact tables: restructure first (row x column, fixed-point integers with a stated scale, TSV or header-once): -47% to -51% as text. As an image (see sutra-glyph for its limits): mono 11px regular, row labels both ends, banded rows, <=8 characters per image token: 97.8% exact (n=90), 15.7-17x vs csv, ~4.8x vs compact text. Denser fails (73-79%), bold or tight lines worse. See the sutra-glyph skill
 - Prose as image: safe up to ~3.96 real text tokens per image token
 - Screenshots cost ceil(w/28)*ceil(h/28)+3 tokens: crop and downscale
 - Never: QR codes, colour-coded bits, pretty-printed JSON, check digits, network diagrams (edge lists are cheaper and as accurate)

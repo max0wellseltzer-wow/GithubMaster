@@ -1,6 +1,6 @@
 ---
 name: token-count-estimate
-description: Give a quick token estimate for pasted text, a file or the chat so far, with its error bar, so the user knows what a paste or a long chat costs before sending more. Use when the user asks "how big is this", "how many tokens", before pasting a large file, or when deciding whether to start a fresh chat.
+description: "Give a quick token estimate for pasted text, a file or the chat so far, with its error bar, so the user knows what a paste or a long chat costs before sending more. Use when the user asks 'how big is this', 'how many tokens', before pasting a large file."
 ---
 
 # Token count (estimate)

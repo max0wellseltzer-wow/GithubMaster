@@ -1,6 +1,6 @@
 ---
 name: lean-reply
-description: Load this before writing ANY reply - every question, explanation, how-to, code request or plan, including simple ones. It sets the reply length and format that keep a free plan's usage lasting longer (answer first, no preamble or recap, only changed lines of code). Skip only when the user says "explain fully" or "normal mode".
+description: "Load this before writing ANY reply - every question, explanation, how-to, code request or plan, including simple ones."
 ---
 
 # Lean reply

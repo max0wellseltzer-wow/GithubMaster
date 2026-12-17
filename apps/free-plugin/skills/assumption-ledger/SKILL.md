@@ -1,6 +1,6 @@
 ---
 name: assumption-ledger
-description: List every premise an answer or plan rests on that the user did not state - each one marked VERIFIED, ASSUMED or ELIMINATED - inside the reply itself. Use before giving a plan, estimate or recommendation, or when someone asks "what are you assuming". Writes no file; for a saved running list use assumption-ledger-file.
+description: "List every premise an answer or plan rests on that the user did not state - each one marked VERIFIED, ASSUMED or ELIMINATED - inside the reply itself. Use before giving a plan, estimate or recommendation, or when someone asks 'what are you assuming'. Writes no file."
 ---
 
 # Assumption ledger (list)

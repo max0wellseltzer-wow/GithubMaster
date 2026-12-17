@@ -1,13 +1,13 @@
 ---
 name: indra
-description: "Writes layered memory notes for long projects: a one-line core, live decisions with their reasons, details on demand, optional image archive, all in terse sutra form. Use when the user says remember this, wants project notes, a handoff, a summary to carry into a new chat, or asks to save, update, compress or reorganize memory."
+description: "Writes layered memory notes for long projects: a one-line core, live decisions with their reasons, details on demand, in terse sutra form. Use when the user says remember this, wants project notes, a handoff or a summary to carry into a new chat."
 ---
 
 # indra
 
 Memory is a net: a tiny core that is always loaded, decisions that carry their reasons, and details reached by id only when needed. Written in sutra (terse English; see the sutra skill).
 
-In chat, the memory is a text block or file the user keeps and pastes or uploads at the start of a later chat (or stores in Project knowledge). You cannot save anything between chats yourself.
+In chat, the memory is a text block or file the user keeps and pastes or uploads at the start of a later chat (or stores in Project knowledge). You cannot save anything between chats yourself. Free has Memory (on by default, not exact) but no chat search, so the pasted or uploaded block stays the reliable copy; Project knowledge also works (up to 5 projects).
 
 ## Before writing
 Show the user what the memory will say and what changed, and let them approve it. Memory steers every future chat, so it is theirs to approve.
@@ -16,7 +16,7 @@ Show the user what the memory will say and what changed, and let them approve it
 L0 bindu: 1 line = what this is + current state. Always loaded.
 L1 sutra: live decisions and rules, 1 per line, each tagged [id]. Always loaded. End with `index:` listing the L2 ids, so a reader knows what exists without loading it.
 L2 bhashya: details per [id]; link with @id. Load the section when a question touches it.
-L3 archive (optional): raw source too long for text (transcripts, registers, logs): sutra-glyph images or separate files, each listed in L2 with what it covers.
+L3 archive (optional): raw source too long for text (transcripts, registers, logs): sutra-glyph images (see sutra-glyph for its limits) or separate files, each listed in L2 with what it covers.
 Fractal: when an L2 section outgrows ~40 lines, give it its own file with its own L0/L1/L2, and leave a one-line pointer. Keep depth <=3 (no evidence deeper trees help). Summaries point down to originals; never delete the raw source a summary came from (summary-only memory loses accuracy, LongMemEval).
 
 ## Line grammar

@@ -1,6 +1,6 @@
 ---
 name: stop-loops
-description: "Stops retry loops and wasted work: two identical failures mean change approach, a third means ask the user; before starting, checks whether the task is already done or whether the data can even answer the question. Use when something keeps failing, the user says 'try again', 'still broken', 'same error', or before a long task that may already be finished or unanswerable."
+description: "Stops retry loops and wasted work: two identical failures mean change approach, a third means ask the user; before starting, checks whether the task is already done or whether the data can even answer the question. Use when something keeps failing, the user says 'try again', 'still broken'."
 ---
 
 # Stop loops

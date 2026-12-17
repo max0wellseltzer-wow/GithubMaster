@@ -1,6 +1,6 @@
 ---
 name: stress-test
-description: "Attacks the reply's own draft, plan, theory or argument with the strongest counterexample before presenting it, then keeps, narrows or drops each piece and lists what changed. Use when the user says 'poke holes', 'be critical', 'red team this', 'what could go wrong', 'stress test', 'tear this apart', 'am I wrong', or asks for review of an argument, business plan, essay or theory."
+description: "Attacks the reply's own draft, plan, theory or argument with the strongest counterexample before presenting it, then keeps, narrows or drops each piece and lists what changed. Use when the user says 'poke holes', 'be critical', 'red team this', 'what could go wrong', 'stress test'."
 ---
 
 # Stress test

@@ -1,6 +1,6 @@
 ---
 name: goal-anchor
-description: Keep a long session on its goal - pin the goal, tag every turn OBJECT or META, stop and ask the user when meta-work runs too long, and close with an honest ledger. Use for long or multi-day sessions, sessions that span a break, or when work keeps building tools about the task.
+description: "Keep a long session on its goal - pin the goal, tag every turn OBJECT or META, stop and ask the user when meta-work runs too long, and close with an honest ledger. Use for long or multi-day sessions, sessions that span a break, or when work keeps building tools about the task."
 ---
 
 # Goal anchor (watch)
@@ -10,7 +10,7 @@ goal. This version makes that build-up visible and makes the user choose if it g
 
 ## Steps
 
-1. At session open, run the steps of goal-anchor-pin: write the goal as one outcome sentence, and get the
+1. At session open, pin the goal: write the goal as one outcome sentence, and get the
    user's yes. Keep the sentence word for word; later checks quote it, never a remembered paraphrase,
    because paraphrase is how goals drift.
    - Good anchor: "produce a verified result publishable in X." Bad anchor (already method): "build a good
@@ -33,8 +33,8 @@ goal. This version makes that build-up visible and makes the user choose if it g
    limit; (b) return to the goal now with this specific action: <action>."
    Wait for the user's choice. Do not pick for them. A drift chosen on purpose is strategy; a drift
    never noticed is failure.
-6. At session close, write the ledger in the shape below. Then ask: "Save this ledger to <path>?" Write it
-   only after a yes. Propose the path, for example `GOAL_LEDGER.md` in the project folder.
+6. At session close, write the ledger in the shape below. Give it as a text block in the chat. Offer a
+   download only if the user asks.
 
 ## Ledger shape
 

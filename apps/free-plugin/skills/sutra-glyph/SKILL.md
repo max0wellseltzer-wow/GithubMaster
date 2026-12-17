@@ -1,6 +1,6 @@
 ---
 name: sutra-glyph
-description: "Turns long text, number tables or datasets into dense PNG images or charts that Claude reads for about 2.5-55x fewer tokens, with tested safety limits. Use when the user says send this as an image to save tokens, wants to paste a long document, log, register, table or dataset into a chat cheaply, or asks about /sutra glyph."
+description: "Turns long text, number tables or datasets into dense PNG images or charts that Claude reads for about 2.5-55x fewer tokens, with tested safety limits. Use when the user says send this as an image to save tokens, wants to paste a long document, log, register, table or dataset into a chat cheaply."
 ---
 
 # sutra-glyph
@@ -10,10 +10,10 @@ Real Claude text counts vs the script's o200k estimate: prose/markdown ~1.47x hi
 
 ## Steps
 1 Repetitive records (rows of the same fields)? Restructure losslessly into a `|` table, header line naming columns + units + abbreviations. Verify by rebuilding every field from the table. Tested: -60% tokens as text alone.
-2 The user uploads the text file (or paste it and save it to a file in the sandbox). Run `python3 scripts/glyph.py <file>` (13px monospace; `--px 8` for plain prose; number tables: csv with header row + label column, run with `--grid --px 11`). It needs Pillow; if missing, `pip install pillow`. No tiktoken needed (it falls back to a length estimate). Without a monospace font file it falls back to PIL's default font; a larger `--px` may then do nothing, so expect lower quality.
+2 The user uploads the text file (or paste it and save it to a file in the sandbox). Run `python3 scripts/glyph.py <file>` (13px monospace; `--px 8` for plain prose; number tables: csv with header row + label column, run with `--grid --px 11`). It needs Pillow; if missing, `pip install pillow`; if pip install fails, turn network on in Settings > Capabilities, or skip images and paste the text. No tiktoken needed (it falls back to a length estimate). Without a monospace font file it falls back to PIL's default font; a larger `--px` may then do nothing, so expect lower quality.
 3 Read its ratio line. <=2.5 text tokens per image token = tested safe; above -> bigger --px. Below 1.2 -> just paste the text. (The ratio line uses o200k; in real Claude tokens the same limit is ~3.96, so real savings are 35-54% larger than it prints.)
 4 Open a page image to confirm legibility.
-5 Give the user the PNG files to download. Tell them: attach the PNGs in a NEW chat (images made in this chat do not save tokens here), say what they are; type any number, code or decision they will act on as text too; ask Claude to quote the exact row when it matters.
+5 Give the user the PNG files to download. Tell them: attach the PNGs in a NEW chat, only when the document is reused across chats (images made in this chat do not save tokens here), say what they are; type any number, code or decision they will act on as text too; ask Claude to quote the exact row when it matters.
 
 ## Asking questions about an imaged document
 Lookup of one fact: ask directly. Questions that combine many rows or facts (chains, counts, max/min, filters): first write out the needed rows as plain text, then reason from that text. Tested on 12 such questions: image direct 11/12, write-out-first 12/12 (text table 12/12). The write-out costs output tokens (~5x input price), so use it only for multi-row questions.

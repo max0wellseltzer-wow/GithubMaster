@@ -1,6 +1,6 @@
 ---
 name: keep-going-when-blocked
-description: "When a path is blocked, a tool or feature is missing, or the chat cannot do exactly what was asked, finds and delivers the still-possible version of the work instead of stopping to ask the user to fix it. Use when the user says 'don't stop', 'keep going', 'finish it', 'just do it', 'I told you already', or after the assistant said 'I can't do that' or 'please enable X'."
+description: "When a path is blocked, a tool or feature is missing, or the chat cannot do exactly what was asked, finds and delivers the still-possible version of the work instead of stopping to ask the user to fix it. Use when the user says 'don't stop', 'keep going', 'finish it', 'just do it'."
 ---
 
 # Keep going when blocked

@@ -1,6 +1,6 @@
 ---
 name: receipt-cage
-description: "Checks what was claimed against a log or transcript the user uploads or pastes: each claim carries a receipt number, and a bundled script marks it CAGED, STANDS or QUOTED. Use when the user asks to verify claims, prove it with receipts, fact-check a summary against a log or transcript, or check whether an AI really did what it said."
+description: "Checks what was claimed against a log or transcript the user uploads or pastes: each claim carries a receipt number, and a bundled script marks it CAGED, STANDS or QUOTED. Use when the user asks to verify claims, prove it with receipts, fact-check a summary against a log or transcript."
 ---
 
 # receipt-cage

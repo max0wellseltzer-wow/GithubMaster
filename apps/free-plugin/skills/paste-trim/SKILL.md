@@ -1,6 +1,6 @@
 ---
 name: paste-trim
-description: "Shrinks pasted logs, terminal output, stack traces and big JSON before reasoning about them: keeps the failing part, strips ANSI color codes, collapses repeated lines, reduces JSON to its skeleton. Use when the user pastes or uploads a wall of log output, build errors, test results, an API response or a huge JSON blob, or says 'why did this fail', 'what's wrong in this log'."
+description: "Shrinks pasted logs, terminal output, stack traces and big JSON before reasoning about them: keeps the failing part, strips ANSI color codes, collapses repeated lines, reduces JSON to its skeleton. Use when the user pastes or uploads a wall of log output, build errors, test results."
 ---
 
 # Paste trim

@@ -1,6 +1,6 @@
 ---
 name: counterweight
-description: "Keeps a whole chat free of padding, repeated points, flattery, size inflation and silent assumptions, and audits itself on request. Use when the user says 'no fluff', 'stop repeating yourself', 'don't flatter me', 'be straight', 'be direct', 'protocol check', or complains that answers are padded, sycophantic or restate things."
+description: "Keeps a whole chat free of padding, repeated points, flattery, size inflation and silent assumptions, and audits itself on request. Use when the user says 'no fluff', 'stop repeating yourself', 'don't flatter me', 'be straight', 'be direct', 'protocol check', or complains that answers are padded."
 ---
 
 # Counterweight

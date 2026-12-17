@@ -1,6 +1,6 @@
 ---
 name: avoid-ai-writing
-description: "Audits and rewrites prose so it stops reading as machine-generated. Use when the user says 'remove AI-isms', 'make this sound less like AI', 'clean up this draft', 'does this sound like ChatGPT' or pastes a README, changelog, email, bio, post or essay to humanize. Has a detect-only mode and a rewrite mode, with optional voice and audience profiles."
+description: "Audits and rewrites prose so it stops reading as machine-generated. Use when the user says 'remove AI-isms', 'make this sound less like AI', 'clean up this draft', 'does this sound like ChatGPT' or pastes a README, changelog, email, bio, post or essay to humanize."
 ---
 
 # Avoid AI Writing
@@ -23,6 +23,8 @@ Treat every flag here as a writing-quality signal. This skill classifies nothing
 Natural language selects the mode. The user can also name a voice (casual, professional, technical, warm, blunt) and an audience (linkedin, blog, technical-blog, investor-email, docs, casual). For rewrite mode, one built-in corrective pass is the default; at most two passes in total.
 
 ## The pass
+
+Load only `references/pattern-catalog.md` by default; open the other references only when needed.
 
 1. **Pick a context profile.** Ask, or infer it from the text: `linkedin`, `technical-blog`, `investor-email`, `docs`, `casual`, or the `blog` default, where every rule applies at full strength. Say which one you used. Detection cues and the per-rule tolerance matrix are in `references/profiles.md`.
 2. **Scan for the P0 and P1 patterns** in `references/pattern-catalog.md`; the severity tiers are defined at the top of the catalog. Quick passes cover P0 and P1, a full audit covers P2 as well; default to a full audit unless asked for a quick pass. Quote the offending text for each flag rather than describing it.

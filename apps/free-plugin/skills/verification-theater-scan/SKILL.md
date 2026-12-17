@@ -1,6 +1,6 @@
 ---
 name: verification-theater-scan
-description: "Finds checks that look rigorous but cannot fail, in a test script, verification script or write-up that says 'verified'. Use when the user pastes tests or a script and asks 'are these tests any good', 'does this really verify it', 'review my tests', or when a document says verified and shows a script."
+description: "Finds checks that look rigorous but cannot fail, in a test script, verification script or write-up that says 'verified'. Use when the user pastes tests or a script and asks 'are these tests any good', 'does this really verify it', 'review my tests'."
 ---
 
 # Verification theater scan

@@ -1,6 +1,6 @@
 ---
 name: behavioral-modes
-description: "Switches how the reply is shaped to fit the task: brainstorm, implement, debug, review, teach or ship. Use when the user says 'brainstorm', 'ideas', 'what if', 'build', 'create', 'not working', 'error', 'bug', 'review', 'check this', 'explain', 'how does', 'deploy', 'release', or names a mode like 'debug mode' or 'review mode'."
+description: "Switches how the reply is shaped to fit the task: brainstorm, implement, debug, review, teach or ship. Use when the user says 'brainstorm', 'ideas', 'what if', 'build', 'create', 'not working', 'error', 'bug', 'review', 'check this', 'explain', 'how does', 'deploy', 'release'."
 ---
 
 # Behavioral modes

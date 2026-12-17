@@ -1,11 +1,11 @@
 ---
 name: handoff-packet
-description: Tell the user when a chat has grown long enough that a fresh chat would save usage, and write the handoff packet they paste into it. Use when the chat passes about 15-20 exchanges or holds a large file, when replies get slow, or when the user says "handoff", "fresh chat", "new chat" or "we're near the limit".
+description: "Tell the user when a chat has grown long enough that a fresh chat would save usage, and write the handoff packet they paste into it. Use when the chat passes about 15-20 exchanges or holds a large file, when replies get slow, or when the user says 'handoff', 'fresh chat', 'new chat'."
 ---
 
 # Handoff packet
 
-Every message re-sends the whole chat, so a long chat costs more per message than a fresh one with a short summary.
+Every message re-sends the whole chat, so a long chat costs more per message than a fresh one with a short summary. Stable reference files belong in Project knowledge, which is cached and counts less.
 
 ## When to offer it
 - About 15-20 back-and-forths, or a large file or long code pasted earlier that is no longer needed.

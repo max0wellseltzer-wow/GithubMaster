@@ -1,6 +1,6 @@
 ---
 name: claim-check
-description: "Makes every number and factual claim in a reply either computed, cited, or flagged as unverified, grades how sure each claim is, and runs one last sweep of the draft before sending. Use when the user asks for facts, figures, calculations, statistics, research, 'are you sure', 'double-check', 'is this right', or when an answer will be acted on."
+description: "Makes every number and factual claim in a reply either computed, cited, or flagged as unverified, grades how sure each claim is, and runs one last sweep of the draft before sending. Use when the user asks for facts, figures, calculations, statistics, research, 'are you sure', 'double-check'."
 ---
 
 # Claim check

@@ -1,6 +1,6 @@
 ---
 name: batch-changes
-description: For any change to code or a document that touches several places, list every change first, then give them all in one reply, grouped by file or section, so the user applies them once instead of over many messages. Use when a fix spans several files, functions or sections, or when edits keep being redone.
+description: "For any change to code or a document that touches several places, list every change first, then give them all in one reply, grouped by file or section, so the user applies them once instead of over many messages. Use when a fix spans several files, functions or sections."
 ---
 
 # Batch the changes

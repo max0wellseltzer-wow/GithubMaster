@@ -1,6 +1,6 @@
 ---
 name: writing-clearly-and-concisely
-description: "Applies Strunk's rules of clear, forceful writing, plus a list of puffy machine-prose habits to avoid, to anything people will read. Use when the user says 'make this clearer', 'tighten this', 'edit my writing', 'too wordy', 'proofread', or asks for documentation, an email, a report, an error message or UI text."
+description: "Applies Strunk's rules of clear, forceful writing, plus a list of puffy machine-prose habits to avoid, to anything people will read. Use when the user says 'make this clearer', 'tighten this', 'edit my writing', 'too wordy', 'proofread', or asks for documentation, an email, a report."
 ---
 
 # Writing clearly and concisely
@@ -47,7 +47,7 @@ Language models drift to the statistical average: generic and puffy. Avoid:
 - Stock vocabulary: delve, leverage, multifaceted, foster, realm, tapestry.
 - Over-formatting: bullets for everything, emoji decoration, bold on every other word.
 
-Be specific. Say what the thing does. For the full research list, see `references/signs-of-ai-writing.md` (long: read only a part). To audit or rewrite a whole draft for these tells, use the avoid-ai-writing skill.
+Be specific. Say what the thing does. For the full research list, see `references/signs-of-ai-writing.md` (~95KB, ~24k tokens: search it for the needed section, never open it whole). To audit or rewrite a whole draft for these tells, use the avoid-ai-writing skill.
 
 ## Reference files (read only the one you need)
 
