@@ -1,0 +1,9 @@
+# crown-default: the whole road from "is our default the best?" to a new default, owner's yes included.
+goal: new sessions start on the measured best preset, or the current one is shown to be best
+budget: steps=90 usd=80
+use preset-tournament
+use tool-rent
+first-hand
+save-gate
+promote
+handoff

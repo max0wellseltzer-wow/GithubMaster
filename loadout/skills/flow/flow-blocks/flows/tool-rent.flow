@@ -1,0 +1,11 @@
+# tool-rent: does each tool pay its start-context rent? (Max 2026-12-17: some tools save far more than they cost)
+goal: every tool slim denies gets a verdict: keep, deny, or only for a kind of task
+budget: steps=25 usd=15
+pre-register
+start-price
+loop max=3 until=ceiling-check:pass
+  arm-tournament
+  ceiling-check
+tool-rent
+paired-verdict
+handoff
