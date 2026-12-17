@@ -1,40 +1,46 @@
 ---
 name: code-map
-description: "Maps an uploaded repo, zip or codebase into a code graph so Claude answers where something is defined, what calls it, the impact of a change, and gives an overview without reading every file."
+description: "Maps uploaded repos, zips, notes and docs (.md, .txt) into a graph so Claude answers where X is defined, what calls it, or where the user wrote about X, without reading every file. Use for map my files, docs folder, uploaded notes, codebase overview."
 ---
 
 # code-map
 
-Use when the user uploads a zip or several code files and asks: where is X defined, what calls X, what breaks if X changes, what does this codebase do.
+Use when the user uploads a zip, a repo, code files or notes/docs and asks: where is X defined, what calls X, what breaks if X changes, what does this codebase do, map my files, where did I write about X.
 
 ## Rule
-Ask the graph before opening files. Open only line ranges (`sed -n 82,120p FILE`) the graph points to. Never cat whole files or the whole repo.
+When the user uploads a zip, a repo, or 5+ code or note files, run map.py init first, before reading any file; answer from the graph; open only line ranges (`sed -n 82,120p FILE`) the graph points to. Never cat whole files or the whole repo.
 
 ## Setup (once per chat)
-1. Upload limits: 30MB per file, 20 files per chat. Tell the user to zip the repo (without node_modules, .git, venv) and upload one zip.
-2. Find the upload (usually /mnt/user-data/uploads) and run:
-   `python3 SKILL_DIR/scripts/map.py init /mnt/user-data/uploads/repo.zip`
-   (a folder or single files copied into one folder also work). SKILL_DIR is the folder holding this SKILL.md.
-3. It pip-installs graphifyy if missing (measured: about 5 to 13 s of sandbox time, 175MB venv, once per chat), then runs `graphify update` (AST only, no LLM, no API key; 289 files / 4.1MB of Python took 9 s).
+1. Limits: 30MB per file, 20 files per chat. Ask the user to zip the folder (no node_modules, .git, venv) and upload one zip.
+2. Run: `python3 SKILL_DIR/scripts/map.py init /mnt/user-data/uploads/repo.zip` (SKILL_DIR holds this SKILL.md; a folder also works).
+3. It pip-installs graphifyy if missing (about 5 to 13 s, once per chat), then `graphify update` (AST and Markdown headings, no LLM, no API key; 289 py files took 5 to 9 s).
 
-## Commands (run from anywhere; the wrapper uses the work dir /tmp/code-map/work)
-- `python3 SKILL_DIR/scripts/map.py overview` : most connected nodes plus report head. Start here for "what is this".
-- `map.py def NAME` : file:line of the definition.
-- `map.py callers NAME` / `callees NAME` : who calls it, what it calls.
-- `map.py affected NAME` : what breaks if NAME changes.
-- `map.py outline FILE` : symbols with line numbers, then read just the range needed.
-- `map.py importers FILE`, `god-nodes`, `cycles`, `query "words" --budget 600`.
-- `map.py init PATH --no-graphify` forces the offline fallback.
+## Later uploads in the same chat
+`map.py add FILE_OR_ZIP` copies or unzips into the same work dir and re-runs update (fast on small sets).
 
-## Limits and caveats
-- Languages with graphify: Python, JS/TS, Go, Rust, Java, C/C++, C#, Ruby, PHP, Kotlin, Scala, Swift, Lua, Zig, Elixir, Bash and more.
-- Offline fallback (pip or network fails): stdlib ast, Python only; supports def, callers, callees, outline, importers, god-nodes, overview. No query, affected, cycles.
-- Calls through decorators or `nx.name(...)` aliases can be missed ("graph-miss" lines list text matches). `affected` can say none for dynamic code: confirm with `grep -rn NAME`.
-- Say which mode ran (the init output ends with `mode: graphify` or `mode: ast`).
+## Commands (work dir /tmp/code-map/work; `--work DIR` overrides)
+- `overview` : most connected nodes plus report head. Start here.
+- `def NAME`, `callers NAME`, `callees NAME`, `affected NAME`.
+- `outline FILE` : symbols or headings with line numbers, then read just that range.
+- `section "Heading"` : prints the text under a Markdown heading with file:line. Use for notes.
+- `query "words" --budget 300` : walks the graph; matches names and headings, not body text. For body text use `grep -rn WORD /tmp/code-map/work`.
+- `importers FILE`, `god-nodes`, `cycles`.
+- `init PATH --no-graphify` forces the offline fallback.
 
-## Measured cost (networkx source, 289 .py files, 4,152,923 bytes, about 1M tokens raw)
-- graphify benchmark: 189.8x fewer tokens per query (about 1,622 tokens per query against 307,800 naive).
-- My count: 4 answers (def, callers, outline, god-nodes) 3,949 bytes plus a query 2,273 bytes plus one 534-byte line range: about 6.8KB, roughly 600x smaller than the source.
-- Each graph command runs in 0.2 to 1.3 s.
+## Notes and docs
+- .md files: each heading is a node. graphify skips .txt, so map.py makes .md copies in work/cm_txt/ (heading-like lines such as underlined, ALL CAPS or "1. Title" become headings and keep line numbers; otherwise ~80-line chunks named `file.txt#partN`). Read the original .txt with the line numbers shown.
+- Fallback (no pip) also indexes headings: `section NAME`, `outline`, `query`.
+
+## Reuse across chats (sandbox starts empty)
+- `map.py save [OUT.zip]` writes one bundle (graph.json plus sha1 manifest, no source). Default /tmp/code-map/graph-bundle.zip. Measured on networkx (289 files): 290,940 bytes, graph.json 4.2MB.
+- Next chat: `map.py init code.zip --graph bundle.zip`. If no file sha1 changed the graph is reused (0.1 s against 5.4 s fresh); if some changed it re-runs update (about 6 s, no gain).
+- `map.py init --graph bundle.zip` alone (no source): def, callers, outline answer from graph.json; opening line ranges needs the source uploaded too.
+- At the end of a long session with an uploaded project, offer once: download the graph bundle (or put it in a Project) to skip the rebuild next chat.
+
+## Caveats
+- graphify languages: Python, JS/TS, Go, Rust, Java, C/C++, C#, Ruby, PHP, Kotlin, Scala, Swift, Lua, Zig, Elixir, Bash and more.
+- Fallback is stdlib ast (Python only) plus Markdown headings: def, callers, callees, outline, importers, god-nodes, overview, section, query. No affected, cycles.
+- Calls through decorators or aliases can be missed; confirm "none" with `grep -rn NAME`.
+- Say which mode ran (init ends with `mode: graphify` or `mode: ast`).
 
 Uses graphify (Apache-2.0), https://pypi.org/project/graphifyy/
