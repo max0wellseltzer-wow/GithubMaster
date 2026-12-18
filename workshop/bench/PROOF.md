@@ -81,12 +81,20 @@ Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
   `spark-long` against `spark-long@GHM_START=full` (GHM_START now declared in spark-long; the arm dry-run sets it).
 - Favourites: `loadout/presets/experiments/drafts/FAVOURITES.md`, 30 ranked from usage.txt and `--odds`.
 
+Task 7's start cuts, paired (2026-12-18, Max's yes; haiku, 3 runs a side; bench stop now 99.5% of the window):
+- headroom-exam: `--paired lean-deep lean-deep@GHM_START=full`: **WIN for the cut start**, better on 6 of 6
+  questions, right 18/18 against 12/18, sign test p = 0.031. Cost a run $0.18-0.19 against $0.14-0.18. The cut stays.
+  One cut-arm run (2026-12-16) predates exam_told, so it started with the louder doctor list; it still went 6/6.
+- memory-exam: `--paired spark-long spark-long@GHM_START=full`: **TIE**, right 13/18 against 14/18, one question
+  parted (copy-cells, 1/3 against 2/3: a note neither start shows, so not the cut). memory.py's cut stays.
+- effort-price was WRONG in all 6 runs, both arms: every session ran `soupGHM genes` and answered the live price,
+  -26.4, saying the 2026-12-14 note's -30 is stale. The sessions were right about the repo; the question asked the
+  note's number without saying so. Both arms alike, so the verdict stands; the next version of the sheet should ask
+  for the note's figure by date. Found on the way: the soupGHM gene-prices memory note has drifted from the tool.
+- Spent (exams.txt lines): $1.09 list, headroom 5 runs $0.85 and memory 6 runs $0.24, plus a partial memory round lost to a restart.
+
 Open:
-- headroom-exam, lean-deep pair: only 1 run of `lean-deep` landed (6/6 checks, $0.19) and none of
-  `lean-deep@GHM_START=full`. Needs 3 of the full arm and 2 more of the cut arm (~$0.95 haiku). A LOSS for
-  `lean-deep` puts the old start back (`GHM_START=full` is the old text).
-- memory-exam, `--paired spark-long spark-long@GHM_START=full --model haiku`, 3 runs a side: 36 haiku questions,
-  not bought.
+- memory-exam's effort-price asks for a number the repo now gives two ways: reword (a new sheet label) before reuse.
 
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
