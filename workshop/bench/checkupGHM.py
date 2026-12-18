@@ -724,7 +724,8 @@ def paths() -> list:
 def retired() -> list:
     """A name git has seen renamed or deleted, that nothing in the tree or the code still carries, is written in
     backticks on a page. Backticks say "this exists, use it"; history is told in plain words."""
-    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line for part in line.split("\t")[1].split("/")}
+    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line   # workshop/archived went to a branch whole
+            and not line.split("\t")[1].startswith("workshop/archived/") for part in line.split("\t")[1].split("/")}
     live = set()
     for _, folders, names in os.walk(GM):
         folders[:] = [name for name in folders if name not in (".git", "graphify-out", "worktrees", "__pycache__")]
