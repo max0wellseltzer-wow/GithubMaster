@@ -186,7 +186,18 @@ def runners(repo: Path) -> str:
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo) + startpack_commands(repo)
+
+
+def startpack_commands(repo: Path) -> str:
+    """The start hooks .claude/startpack.txt lists: cache.startpack is then the one SessionStart entry and runs each
+    line, so a hook only that list names is wired (2026-12-18: graph_map.py and rtk_guard.py ran from the list, the
+    doctor read settings.json only, called the graph a fault at every stale start and skipped the RTK check)."""
+    try:
+        lines = (repo / ".claude" / "startpack.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return ""
+    return "\n" + "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
 
 
 def switchboard_commands(repo: Path) -> str:
@@ -221,6 +232,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
     out += settings_shape(wired)
+    wired += "\n" + switchboard_commands(repo) + startpack_commands(repo)   # hooks a slot or the start list runs are wired too
     out += hooks_off(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
@@ -823,6 +835,10 @@ def selftest() -> int:
         cases += [("a hook another preset left, which a hook here runs, stays", wired_stays),
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
                   ("a library another hook imports stays", library_stays)]
+        (repo / ".claude" / "startpack.txt").write_text('# the start list\nfirst python -S -B "x/graph_map.py"\n', encoding="utf-8")
+        listed = "graph_map.py" in runners(repo) and "start list" not in startpack_commands(repo)
+        (repo / ".claude" / "startpack.txt").unlink()
+        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed)]
         cases += [("a graph_serve.py .mcp.json runs stays", run_by_mcp),
                   ("an edited graph_serve.py stays", edited),
                   ("a tracked graph_serve.py stays", tracked_stays),
