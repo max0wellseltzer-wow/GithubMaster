@@ -14,6 +14,8 @@ Arms, on a fresh copy of each fixture (a small Python project whose tests fail):
   lean     agentic, but only Read/Edit/Write/Bash/Grep/Glob, no MCP, no slash commands, no settings sources (hooks off).
   wide     driver, but it sends every non-test text file of the project (up to 60 KB), not only what tests import.
   leanp    GHM's shipped lean runner: `leanp.py --edit --check "python3 -m pytest -q -x"` (tools, one session).
+  auto     `leanp.py --edit --check ...` as shipped: the one call first, the tool session only if tests stay red
+           (the leanp arm switches that off with LEANP_ONESHOT=0).
   oneshot  `leanp.py --oneshot --check ...` with no file named: it packs the tracked text files, one tool-less call.
   hybrid   driver first; if tests are still red, an agentic session on the same copy (costs added).
 Right = every test passes AND every test file is byte-identical to the fixture's (a fix may not edit a test).
@@ -37,7 +39,7 @@ import time
 from pathlib import Path
 
 FILE_BLOCK = re.compile(r"^=== FILE (\S+) ===\n(.*?)^=== END ===$", re.S | re.M)
-ARMS = ("agentic", "lean", "driver", "wide", "hybrid", "leanp", "oneshot")
+ARMS = ("agentic", "lean", "driver", "wide", "hybrid", "leanp", "oneshot", "auto")
 BARE = ["--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
 
 
@@ -175,7 +177,7 @@ LEANP = Path(__file__).resolve().parents[3] / "loadout/kits/limit/run/run.lean/l
 FIX = "Fix the failing tests by changing the project's code. Do not edit any test file."
 
 
-def leanp(copy: Path, model: str, oneshot: bool) -> dict:
+def leanp(copy: Path, model: str, oneshot: bool, auto: bool = False) -> dict:
     """GHM's shipped runner on the copy (as a git repo, which it expects): `--oneshot` with no file named, or `--edit`."""
     git = ["git", "-c", "user.name=d", "-c", "user.email=d@d"]
     for a in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "start"]):
@@ -184,7 +186,7 @@ def leanp(copy: Path, model: str, oneshot: bool) -> dict:
     mode = ["--oneshot"] if oneshot else ["--edit"]
     subprocess.run([sys.executable, "-B", str(LEANP), "--model", model, *mode, "--check", "python3 -m pytest -q -x", FIX],
                    cwd=str(copy), capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL,
-                   env={**__import__("os").environ, "LEANP_LOG": str(log)})
+                   env={**__import__("os").environ, "LEANP_LOG": str(log), "LEANP_ONESHOT": "1" if auto else "0"})
     shutil.rmtree(copy / ".git", ignore_errors=True)
     rows = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()] if log.is_file() else []
     return {"calls": sum(int(r.get("calls") or r.get("turns") or 0) for r in rows),
@@ -201,8 +203,8 @@ def one(arm: str, fixture: Path, model: str) -> dict:
         try:
             if arm in ("driver", "wide"):
                 got = driver(copy, model, wide=arm == "wide")
-            elif arm in ("leanp", "oneshot"):
-                got = leanp(copy, model, oneshot=arm == "oneshot")
+            elif arm in ("leanp", "oneshot", "auto"):
+                got = leanp(copy, model, oneshot=arm == "oneshot", auto=arm == "auto")
             elif arm == "hybrid":                     # the driver first; an agentic session only if tests stay red
                 got = driver(copy, model)
                 if not pytest(copy)[0]:

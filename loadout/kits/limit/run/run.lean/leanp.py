@@ -20,6 +20,9 @@
     python .claude/bin/leanp.py --oneshot --check "python -m pytest -q" "task"
                                                         no file named: the repo's tracked text files are packed (to
                                                         60 KB, shallowest first); a check that already fails is shown
+    python .claude/bin/leanp.py --edit --check "python -m pytest -q" "task"
+                                                        a check that fails now, in a repo under 60 KB: that one call
+                                                        is tried first, the tool session only if the check stays red
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -201,6 +204,15 @@ def tracked(repo: Path, cap: int = WIDE) -> list:
     return out
 
 
+def small(repo: Path, cap: int = WIDE) -> bool:
+    """A git repo whose tracked files, all of them, are under cap bytes together: nothing would be left out."""
+    if not repo.is_dir():
+        return False
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    names = list(filter(None, done.stdout.split("\0")))
+    return done.returncode == 0 and bool(names) and sum((repo / f).stat().st_size for f in names if (repo / f).is_file()) <= cap
+
+
 def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None) -> int:
     usd, wrote, calls = 0.0, [], 0
     if not files:
@@ -346,7 +358,15 @@ def typed() -> str | None:
 
 def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
         check: str | None = None, stack: str = "e", more: tuple = ()) -> int:
-    """more: the caller's own claude flags, last (lean_p.py passes them through)."""
+    """more: the caller's own claude flags, last (lean_p.py passes them through).
+    FIRST: an --edit task whose check fails now, in a repo small enough to send whole, is tried as one tool-less
+    call first (oneshot); the session below starts only if the check still fails, and finds that try's files.
+    LEANP_ONESHOT=0 switches it off. Measured 2026-12-18 on the 4 lace-4 fixtures (haiku, 3 runs each, arm `auto`
+    of drive.py): 12 of 12 right, $0.0013 and 6.3 s against $0.0018 and 9.9 s with it off (-28%); the session was
+    never needed there. A try that misses costs its calls (at most 3, about $0.001 each on those repos)."""
+    if tools == "edit" and check and not more and os.environ.get("LEANP_ONESHOT") != "0" and small(repo):
+        if subprocess.run(check, shell=True, cwd=repo, capture_output=True).returncode and oneshot(task, repo, [], model, check) == 0:
+            return 0
     d = once(task, repo, model, tools, tuple(more), stack=stack)
     if d is None:
         return 1
@@ -416,6 +436,22 @@ def selftest() -> int:
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         subprocess.run(["git", "add", "s.md", "sub", "bin.dat"], cwd=repo, check=True)
         assert tracked(repo) == ["s.md", "sub/big.txt"] and tracked(repo, 10) == ["s.md"]   # text, tracked, inside the cap
+        assert small(repo) and not small(repo, 20) and not small(repo / "sub" / "none")
+        seen, real = [], (globals()["oneshot"], globals()["once"])
+        try:                                       # FIRST: oneshot before a session, and only when the check fails now
+            globals()["once"] = lambda *a, **k: seen.append("session") or {"total_cost_usd": 0}
+            for fixed, flag, want in ((0, None, ["oneshot"]), (1, None, ["oneshot", "session"]), (0, "0", ["session"])):
+                globals()["oneshot"] = lambda *a, fixed=fixed: seen.append("oneshot") or fixed
+                os.environ.pop("LEANP_ONESHOT", None) if flag is None else os.environ.update(LEANP_ONESHOT=flag)
+                seen.clear()
+                run("t", repo, tools="edit", check=f'"{sys.executable}" -c "raise SystemExit(1)"')
+                assert seen == want, (seen, want)
+            os.environ.pop("LEANP_ONESHOT", None)
+            seen.clear()
+            run("t", repo, tools="edit", check=f'"{sys.executable}" -c "pass"')
+            assert seen == ["session"]             # a check that passes now is not a fix: the session does the task
+        finally:
+            globals()["oneshot"], globals()["once"] = real
     print("selftest ok")
     return 0
 
