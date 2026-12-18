@@ -341,7 +341,10 @@ def ablate(repo: Path, timeout: float = 120) -> list:
     rows = []
     with tempfile.TemporaryDirectory(prefix="startpack-ablate-") as tmp:
         clone = Path(tmp) / "c"
-        if subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True).returncode:
+        made = subprocess.run(["git", "-c", "safe.directory=*", "clone", "-q", "--local", str(repo), str(clone)],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if made.returncode:            # said, not swallowed: an empty answer hid why Windows CI failed (2026-12-18)
+            print(f"ablate: git clone failed ({made.returncode}): {made.stderr.strip()[:300]}", file=sys.stderr)
             return rows
         if (Path(repo) / LIST).is_file():
             (clone / ".claude").mkdir(exist_ok=True)

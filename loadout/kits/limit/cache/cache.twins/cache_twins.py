@@ -94,7 +94,7 @@ def selftest() -> int:
     (top / "c.md").write_text("1. Batch independent calls in one message, always.\nshort line\n")
     (top / "d.md").write_text("- **batch independent   calls** in one message, always.\n- a unique line that is long enough here\n")
     got = line_twins([top / "c.md", top / "d.md"])
-    bad += ["line twin missed"] * (len(got) != 1 or [w.rsplit("/", 1)[-1] for w in got[0][1]] != ["c.md:1", "d.md:1"])
+    bad += ["line twin missed"] * (len(got) != 1 or [w.replace("\\", "/").rsplit("/", 1)[-1] for w in got[0][1]] != ["c.md:1", "d.md:1"])
     bad += ["line false alarm"] * bool(line_twins([top / "c.md"]))
     return kit.report("cache.twins", bad)
 
