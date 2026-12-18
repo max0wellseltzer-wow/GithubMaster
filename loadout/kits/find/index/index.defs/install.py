@@ -121,6 +121,15 @@ def selftest() -> int:
     full = defs_map.guard.index()
     same = [n for n in sorted(full)[::97] + ["forms", "replay", "no_such_name"] if set(full.get(n, ())) != defs_map.indexed(n)]
     bad += [f"indexed() differs from guard.index() on {same}"] * bool(same)
+    rk = Path(tempfile.mkdtemp())
+    (rk / "mod.py").write_text("def public_one():\n    pass\n\ndef _private_two():\n    pass\n\ndef public_three():\n    pass\n", encoding="utf-8")
+    (rk / "notes.py").write_text("public_three is used here\n", encoding="utf-8")
+    (rk / "broken.py").write_text("def f(:\n  x\n", encoding="utf-8")
+    bad += ["--order without a log did not list 3 defs"] * (len(defs_map.order_file(rk, rk / "mod.py")) != 3)
+    defs_map.read_hits(rk, rk / "notes.py")
+    bad += ["--order did not put the read-log def first"] * (not defs_map.order_file(rk, rk / "mod.py")[0].endswith("def public_three():"))
+    bad += ["--order did not cut at the budget"] * (len(defs_map.order_file(rk, rk / "mod.py", 5)) >= 3)
+    bad += ["--order on a syntax error was not one line"] * (len(defs_map.order_file(rk, rk / "broken.py")) != 1)
     for item in bad:
         print("  " + item)
     print("INDEX DEFS FAILED" if bad else f"INDEX DEFS OK ({len(entries)} definitions of this repo ranked; budgets kept; module, alias and import references counted, json.loads and plain words not)")

@@ -3,6 +3,7 @@
     PostToolUse and PostToolUseFailure hook for the Bash and PowerShell tools:  python -S -B .claude/hooks/trim_pointer.py
     python trim_pointer.py --selftest
     python trim_pointer.py --rate [<folder>] [<transcript.jsonl> ...]    how many cuts were read back
+    python trim_pointer.py --checks [checks file]    run config/checks.txt: one ok line per check, a failing one in full
 
 RTK shortens the commands it knows. This is the floor under it for every other command: when stdout or
 stderr is over LIMIT bytes the whole text is written to scratch/out/<tool_use_id>.txt (stderr: .err.txt)
@@ -32,6 +33,8 @@ scratch/out/last-test.txt (the state packet names it), and a failing run over TE
 evidence, never to head and tail, which can cut a failure in half. Every cut is a row in
 scratch/out/trim-ledger.txt, and so is every later shell command that names a cut's file (a read-back);
 --rate counts both, and Read or Grep calls in the transcripts it is given. Standard library only.
+
+Carries one ok line per check plus the full FAIL output (--checks) from tools.concise (folded 2026-12-18).
 
 PowerShell since 2026-11-23: in every transcript on Max's PC (2026-10-04 to 2026-11-23) reply() would have cut 2,903
 Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,646,807 (measured on the 40+40-line
@@ -335,6 +338,35 @@ def rate(folder: Path, transcripts: list[Path]) -> dict:
     return {"cuts": len(made), "back": len(set(backs) & set(made)), "reads": len(backs), "bytes_kept_out": kept_out}
 
 
+def checks_of(file: Path) -> list[str]:
+    """The commands of a checks file: one a line, blanks and # comments skipped; [] when it cannot be read."""
+    try:
+        raw = file.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [text for text in map(str.strip, raw.splitlines()) if text and text[0] != "#"]
+
+
+def run_check_list(commands: list[str], where: Path) -> tuple[list[str], int]:
+    """Each command run from here: a pass is one line `ok   <command>  (1.2s, N lines in <file>)` with its output in
+    <where>/NN.txt; a failure is `FAIL <command>  (exit N)` and its whole output, never cut. Returns (lines, failures)."""
+    import subprocess
+    out, failed = [], 0
+    where.mkdir(parents=True, exist_ok=True)
+    for n, command in enumerate(commands, 1):
+        began = time.time()
+        done = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        text = (done.stdout or "") + (done.stderr or "")
+        file = where / f"{n:02d}.txt"
+        file.write_text(text, encoding="utf-8")
+        if done.returncode == 0:
+            out.append(f"ok   {command}  ({time.time() - began:.1f}s, {len(text.splitlines())} lines in {file.as_posix()})")
+        else:
+            failed += 1
+            out.append(f"FAIL {command}  (exit {done.returncode})\n{text.rstrip()}")
+    return out, failed
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], tempfile.mkdtemp()
@@ -501,6 +533,17 @@ def selftest() -> int:
     chat.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Read", "input": {
         "file_path": str(lab / "scratch/out/toolu_02.txt"), "offset": 10}}]}}) + "\n", encoding="utf-8")
     bad += ["a Read in a transcript was not counted as a read-back"] * (rate(lab, [chat])["back"] != 2)
+    # --checks, folded in from tools.concise (2026-12-18): one ok line per check, a failing one in full
+    chk = lab / "checks.txt"
+    chk.write_text("# a comment\n" + f'"{sys.executable}" -c "print(1);print(2)"\n\n'
+                   f'"{sys.executable}" -c "print(\'the evidence\');raise SystemExit(3)"\n', encoding="utf-8")
+    lines, nfail = run_check_list(checks_of(chk), lab / "detail")
+    bad += [f"--checks gave {len(lines)} results, not 2"] * (len(lines) != 2)
+    bad += ["a passing check is not one ok line with its detail file"] * (
+        len(lines) < 2 or not lines[0].startswith("ok   ") or "2 lines in" not in lines[0] or "\n" in lines[0])
+    bad += ["a failing check cut its evidence"] * (len(lines) < 2 or not lines[1].startswith("FAIL ") or "the evidence" not in lines[1])
+    bad += [f"{nfail} checks failed, not 1"] * (nfail != 1)
+    bad += ["a missing checks file gave commands"] * bool(checks_of(lab / "none.txt"))
     for item in bad:
         print("  " + item)
     print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())}; "
@@ -513,6 +556,14 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--checks"]:
+        todo = checks_of(Path(sys.argv[2] if sys.argv[2:] else "config/checks.txt"))
+        if not todo:
+            print("trim.pointer --checks: no checks to run (config/checks.txt is missing or empty)")
+            sys.exit(1)
+        shown, bad_ones = run_check_list(todo, Path(".claude/state/checks"))
+        print("\n".join(shown) + f"\n{len(todo) - bad_ones} of {len(todo)} checks ok")
+        sys.exit(1 if bad_ones else 0)
     if sys.argv[1:2] == ["--rate"]:
         names = sys.argv[2:]
         place = Path(names.pop(0)) if names and Path(names[0]).is_dir() else Path(".")

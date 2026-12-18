@@ -35,6 +35,11 @@ the handoffs); else `ghm-compactions/` in the repo's git folder. A prompt is sho
     --after       SessionStart, source compact: give back the words saved before the summary
     --note        PostCompact: file the summary, its trigger and sizes, and what it did not keep verbatim
     --selftest
+
+Carries the size-target line from compact.budget, the keep-list of identifiers from compact.names and the ruling lines of
+older prompts from compact.rulings (folded 2026-12-18). The PreCompact print gains a size line (about 150 bytes) and a list of
+up to 30 identifiers (about 300 bytes); the words file gains up to 1,500 bytes of the owner's ruling lines (never, always,
+only, must, don't) from prompts that fell out of the WORDS window, which compact.base alone loses.
 """
 
 from __future__ import annotations
@@ -147,6 +152,64 @@ def words(transcript: Path) -> list[str]:
     return kept[::-1]
 
 
+RULE = re.compile(r"(?i)\b(never|always|only|must|don'?t|do not|not allowed)\b")
+RULES = 1500        # bytes of ruling lines from prompts older than the word window
+
+
+def older_rules(transcript: Path) -> list[str]:
+    """Lines that rule (never, always, only, must, don't, do not, not allowed), as typed, from the owner's prompts that fell
+    out of the WORDS window, newest first, without repeats, within RULES bytes. From compact.rulings."""
+    entries = keep_entries(transcript)
+    strict = marked(entries)
+    said = [text for text in (typed(e, strict) for e in entries) if text]
+    older = said[:max(0, len(said) - len(words(transcript)))]
+    out, seen, used = [], set(), 0
+    for text in reversed(older):
+        for line in text.splitlines():
+            line = line.strip()
+            if RULE.search(line) and line not in seen:
+                seen.add(line)
+                used += len(line.encode("utf-8")) + 1
+                if used > RULES:
+                    return out[::-1]
+                out.append(line)
+    return out[::-1]
+
+
+def size_line(event: dict) -> str:
+    """How big the summary may be: the files the last 20 assistant turns read or edited, their bytes on disk, plus 25 percent.
+    "" when they name no file that exists. From compact.budget."""
+    rows = [e for e in keep_entries(Path(str(event.get("transcript_path") or ""))) if e.get("type") == "assistant"][-20:]
+    files = set()
+    for row in rows:
+        for part in (row.get("message") or {}).get("content") or []:
+            ask = part.get("input") if isinstance(part, dict) and part.get("type") == "tool_use" else None
+            raw = isinstance(ask, dict) and (ask.get("file_path") or ask.get("notebook_path"))
+            if raw and part.get("name") in EDITS + ("Read",):
+                path = Path(str(raw)) if Path(str(raw)).is_absolute() else ROOT / str(raw)
+                if path.is_file():
+                    files.add(path.resolve())
+    if not files:
+        return ""
+    total = sum(f.stat().st_size for f in files)
+    return (f"Keep the summary to about {int(total * 1.25)} bytes: the next task is likely to read {len(files)} file(s), "
+            f"{total} bytes, named in the last 20 turns, plus a 25 percent margin.")
+
+
+IDENT = re.compile(r"(?<![\w/.])(?:[A-Za-z_]\w*_\w+|[a-z]+[A-Z]\w*|[\w/.-]+\.(?:py|md|json|txt|sh|ts|js))(?!\w)")
+
+
+def kept_names_line(event: dict) -> str:
+    """The 30 identifiers (snake_case, camelCase, code file names) used at least twice in the session's text; "" if none.
+    From compact.names."""
+    from collections import Counter
+    counts = Counter()
+    for e in keep_entries(Path(str(event.get("transcript_path") or ""))):
+        counts.update(n for n in IDENT.findall(keep_entry_text(e)) if len(n) >= 4)
+    names = [n for n, c in counts.most_common(30) if c >= 2]
+    return "The summary must keep these identifiers: " + ", ".join(names) if names else ""
+
+
 def saved(session: str) -> Path:
     name = "".join(c for c in session if c.isalnum() or c in "-_")[:64] or "session"
     return ROOT / "scratch" / "compact" / f"{name}.txt"
@@ -154,8 +217,10 @@ def saved(session: str) -> Path:
 
 def keep_words(event: dict) -> None:
     said = words(Path(str(event.get("transcript_path") or "")))
+    rules = older_rules(Path(str(event.get("transcript_path") or "")))
     where = saved(str(event.get("session_id") or ""))
     if said:
+        said = said + (["Rulings from older prompts, as typed:\n" + "\n".join(rules)] if rules else [])
         where.parent.mkdir(parents=True, exist_ok=True)
         mark = where.parent / ".gitignore"                   # the owner's words may hold a pasted secret: never committed
         if not mark.exists():
@@ -424,6 +489,26 @@ def selftest() -> int:
             os.environ["GHM_COMPACT_DIR"] = "notes/c"
             if note_home() != ROOT / "notes" / "c":
                 problems.append("GHM_COMPACT_DIR was not obeyed")
+        (ROOT / "sized.txt").write_text("z" * 1000, encoding="utf-8")
+        sized = ROOT / "sized.jsonl"
+        sized.write_text(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "name": "Read", "input": {"file_path": str(ROOT / "sized.txt")}}]}}), encoding="utf-8")
+        if "about 1250 bytes" not in size_line({"transcript_path": str(sized)}) or size_line({"transcript_path": str(ROOT / "none.jsonl")}):
+            problems.append("the size-target line (from compact.budget) is wrong or spoke with no file")
+        namey = ROOT / "namey.jsonl"
+        namey.write_text("\n".join(json.dumps({"type": "user", "message": {"content": t}}) for t in (
+            "rename compact_window in parser.py", "compact_window again, parser.py ok", "once_only_name is unused")), encoding="utf-8")
+        listed = kept_names_line({"transcript_path": str(namey)})
+        if "compact_window" not in listed or "parser.py" not in listed or "once_only_name" in listed or kept_names_line({}):
+            problems.append(f"the keep-list of identifiers (from compact.names) is wrong: {listed!r}")
+        old_rule = ROOT / "rule.jsonl"
+        old_rule.write_text("\n".join(json.dumps({"type": "user", "message": {"content": t}}) for t in (
+            ["we talk\nnever force push to main\nthanks"] + [f"msg {i} " + "q" * 900 for i in range(40)])), encoding="utf-8")
+        revent = {"transcript_path": str(old_rule), "session_id": "rule-1"}
+        keep_words(revent)
+        back = give_back({**revent, "source": "compact"})
+        if "never force push to main" not in back or "we talk" in back:
+            problems.append("a ruling line from a prompt older than the word window was not given back (from compact.rulings)")
         os.environ.pop("GHM_COMPACT_DIR", None)
         os.environ.pop("GHM_HANDOFF_DIR", None)
         where, _ = file_note({"session_id": "", "compact_summary": ""}, now="2026-11-27_101700")
@@ -462,4 +547,5 @@ if __name__ == "__main__":
     except Exception:                                       # whatever went wrong, the summary still gets KEEP
         pass
     if "--after" not in sys.argv and "--note" not in sys.argv:
-        print(KEEP + ("\n\n" + facts() if facts() else ""))
+        extra = [line for line in (size_line(event), kept_names_line(event)) if line]
+        print(KEEP + ("\n\n" + facts() if facts() else "") + "".join("\n\n" + line for line in extra))

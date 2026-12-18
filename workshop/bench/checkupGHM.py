@@ -371,6 +371,16 @@ def neighbours_selftest() -> bool:
             and drive_letters(good) == [] and len(drive_letters(bad)) == 2 and drive_letters("{") == [])
 
 
+def hooklogs() -> list:
+    """A file a hook writes on every run (sweep.hookfiles' rule: .claude/error-atlas.jsonl, prompts.log, *-state.json)
+    tracked in git keeps the tree dirty, and every Stop check sends the session back for it. .claude/error-atlas.jsonl
+    was, until Max had it untracked on 2026-12-13: keep it out of the index and in .gitignore."""
+    sweep = load(GM / "loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py")
+    return [f"{name} is a hook's log and is tracked: `git rm --cached {name}` and add it to .gitignore"
+            for name in git("ls-files", ".claude").splitlines()
+            if name.count("/") == 1 and sweep.hookfile(name.split("/", 1)[1])]
+
+
 def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
     """The native port (plugins/native/hookkit.hpp) knows the same machine-delivered tags and heads as hookkit.py's
     from_person: a tag added on one side only makes a native hook read another session's words as the owner's."""
@@ -983,6 +993,15 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
+def idle_pieces() -> list:
+    """WARNINGS, not faults: retireGHM's idle list, pieces no preset, stack or code names and nothing measured. On
+    2026-12-18 198 of 543 had piled up unseen; each one tried and sorted (workshop/research/2026-12-18_idle-triage.md).
+    Named at every checkup so a new idle piece is wired into a stack or retired while its maker still remembers it."""
+    usage = GM / "workshop/bench/usage.txt"
+    return load(GM / "workshop/bench/retireGHM.py").retire_idle(
+        GM, usage.read_text(encoding="utf-8", errors="ignore") if usage.is_file() else "")
+
+
 def small_verdicts(root: Path | None = None) -> list:
     """WARNINGS, not faults: a skill eval's RESULTS.md that reports TIE, WIN or LOSS on fewer than MIN_CASES (6)
     cases. Under 6 no sign test can be under ALPHA, so such a verdict is TOO FEW, not a TIE or a WIN (benchGHM.
@@ -1026,7 +1045,7 @@ def small_verdicts_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo]
+          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, hooklogs]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
@@ -1113,8 +1132,12 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     found = faults(parallel="--serial" not in sys.argv)
     small = small_verdicts()
+    idle = idle_pieces()
     print("".join(line + "\n" for line in found) + (f"WARN {len(small)} skill evals report TIE, WIN or LOSS on under 6 cases "
           f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES): " + ", ".join(small) + "\n" if small else "")
+          + (f"WARN {len(idle)} idle pieces (no preset, stack or code uses them, nothing measured them; "
+             f"`python -B workshop/bench/retireGHM.py idle`, then wire each into a stack or retire it): "
+             + ", ".join(p.rsplit("/", 1)[-1] for p in idle) + "\n" if idle else "")
           + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)
