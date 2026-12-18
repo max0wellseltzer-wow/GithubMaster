@@ -25,17 +25,22 @@ Give the user these steps, filled in with their goal:
 
 ```
 # STATE: <goal in one line>   updated <date>
-## Goal and done-when
-## Now: the next 1-3 steps
-## Settled (do not reopen without new evidence): decision - why - what would reopen it
-## Facts with dates: fact - true as of <date> - recheck <when>
-## Open asks: ask - status
-## Words: term - meaning
+GOAL: <goal> - WHY: <reason>          DONE WHEN: <test>
+KEEP: <standing rules and preferences>
+FLOW: <name: step k/n block (loop i/max) | rest | parts done>     MODULES: <active rooms>
+NOW: <current values: numbers, dates, names, references>
+SETTLED: decision - why - what would reopen it
+TASKS: task - status (todo/doing/blocked/waiting on X)
+IDEAS: idea - condition or "maybe later"
+FACTS WITH DATES: fact - true as of <date> - recheck <when>
+OPEN: questions not yet answered
+NEXT: the exact next step
+WORDS: term - meaning
 ```
 
 ## Save state (user says "save state", or before the chat gets long, or at 85% usage)
 
-1. Merge this chat's new decisions, facts, asks and next steps into the current STATE.md. Drop what is done and no
+1. Merge this chat's new decisions, facts, tasks, ideas, flow position, modules and next step into the current STATE.md (same lines as the ghm continue packet, so either can restart the work). Drop what is done and no
    longer matters; keep Settled entries.
 2. Write the whole file to `/mnt/user-data/outputs/STATE.md` and tell the user: download it, delete the old
    STATE.md from the project files, upload the new one, then start a new chat in the project.

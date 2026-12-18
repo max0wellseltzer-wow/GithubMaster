@@ -1,4 +1,4 @@
-# GithubMaster Jr for free Claude accounts (ghm-free) 3.0
+# GithubMaster Jr for free Claude accounts (ghm-free) 3.1
 
 A usage saver for the free Claude plan, which runs on Sonnet. Each message re-sends the whole chat, so most of a
 free limit goes on re-reading old turns. GHM Jr keeps chats short. It also offers a fresh chat with a short
@@ -24,9 +24,10 @@ whole handoff. If you would rather keep going, ignore the block.
 
 | Piece | What it does |
 |---|---|
-| `ghm` (always on, 2.6 KB) | Counts your messages. At 8, 16, 24, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet: under 180 words, holding the goal, your rules, current values only, settled decisions, what's open, and the next step. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
+| `ghm` (always on, 2.6 KB) | Counts your messages. At 8, 16, 24, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words): goal and why, your rules, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, and the next step. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
 | `code-map` | Big uploaded repos or note sets (40+ files or 300 KB+) mapped with graphify, so Claude reads only the lines it needs. |
-| 73 rooms | Playbooks opened only when you name one, so they cost nothing otherwise: `ghm workspace` (a Project that keeps a STATE.md across chats), `ghm artifact-build`, `ghm doc-build`, `ghm debug-root-cause`, `ghm steps`… Say `ghm rooms` for the list. |
+| Flows and modules | `ghm flow build <goal>` runs a job as named steps (goal > split > plan > work > check > decide > save), looping where needed. Ready flows: build, decide, write, learn, fix, or compose your own (`ghm flow compose plan > work > check x3 > save`). `ghm stack artifact-build + stress-test` keeps up to 3 rooms active for the whole job. The flow step and modules ride in the packet, so a new chat resumes at the same step with the same rooms. |
+| 75 rooms | Playbooks opened only when you name one, so they cost nothing otherwise: `ghm workspace` (a Project that keeps a STATE.md across chats), `ghm artifact-build`, `ghm doc-build`, `ghm debug-root-cause`, `ghm steps`… Say `ghm rooms` for the list. |
 
 ## Your habits that save the most (no plugin needed)
 
@@ -51,6 +52,12 @@ whole handoff. If you would rather keep going, ignore the block.
 | fresh chat every 8 turns, ghm-free handoffs | 558k | $2.94 (−54%) | 27/27 | 1.1–1.7k chars |
 | ghm-free always on, you say "handoff" when offered (3.0 beta) | 576k | $2.68 (−58%) | 27/27 | 1.1–1.8k chars |
 | **ghm-free always on, packet comes in the reply, you copy it to a new chat (3.0)** | **459k (−31%)** | **$2.52 (−61%)** | **27/27** | 0.8–1.4k chars |
+
+**Tasks and ideas across handoffs** (24 turns with 14 planted to-dos, reminders and "maybe later" ideas, 3 runs):
+one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 (both misses were grader wording:
+"Talisker tour" for "distillery", "Portree x3" for "3 nights").
+
+**Flows and modules across handoffs:** bench running; result added when it finishes.
 
 "Cost" counts cached tokens at their discount, as Claude Code bills them; "tokens in" counts every token equally.
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
