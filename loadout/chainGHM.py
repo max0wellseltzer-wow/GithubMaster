@@ -76,7 +76,7 @@ RUNS_KEPT = 200           # lines of chain-runs.txt: the newest runs on this PC
 START_BUDGET = 240        # seconds all of one workspace's start buttons may take together (the hook's own limit is 1800)
 STEP_TIMEOUT = 3600       # seconds one step may take with nobody to answer it (ghmGHM.ALONE_TIMEOUT's reason)
 
-CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update", "deck", "fit", "prune")      # the fence: a step's first word
+CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update", "deck", "fit", "prune", "pulse")      # the fence: a step's first word
 DECK_STEPS = ("brief", "board", "tasks", "recall", "history", "log", "handoff", "note")   # `deck <one of these>` only (#16)
 DECK_WRITES = ("log", "handoff", "note")        # deck steps that add to Deck's state: a second click, never a trigger
 EXAMINERS = ("doctor", "clinic", "ready")       # these exit 1 when they FOUND something; that is not a failure to run
@@ -110,6 +110,12 @@ PHRASES = (
     ("show the deck board", ("deck", "board"), "Deck's control panel: projects, tasks, sessions, queue, recent log"),
     ("list unheard pieces", ("prune", "--days", "30"), "installed pieces no session named in 30 days: a proposal list, retires nothing"),
     ("pick the stacks that fit", ("fit", WS), "the stacks that fit this workspace, each with a reason and its measured start bytes"),
+    # the repair blocks (workshop/build/recipes/repair-ghm.md): one clinic call per symptom, so one cause shows at a time
+    ("check memory and handoffs", ("clinic", WS, "--only", "coroner,hospitalist,somnologist"),
+     "why the last session died, whether handoffs were used, work left asleep on branches"),
+    ("check token leaks", ("clinic", WS, "--only", "pulmonologist,acupuncturist,optometrist"),
+     "where context and usage leak: blocked flow, hot spots, files the agent cannot read whole"),
+    ("where the last session leaked", ("pulse", WS), "where the last session spent more than this workspace usually does; reads only"),
 )
 STARTERS = {
     "morning": ("Morning check", ("check health", "full checkup", "what did I spend")),
@@ -120,6 +126,11 @@ STARTERS = {
     "day-start": ("Start the day", ("read the deck brief", "check health", "what did I spend")),
     "day-end": ("End the day", ("show the deck board", "what did I spend")),
     "rent-day": ("Rent day", ("list unheard pieces", "pick the stacks that fit", "full checkup")),
+    # the repair workflow, triage -> rebuild -> prove -> record (workshop/build/recipes/repair-ghm.md)
+    "triage": ("Triage what is broken", ("check health", "full checkup", "what did I spend")),
+    "rebuild": ("Rebuild what is missing", ("install missing programs", "bring the stack up to date", "check health")),
+    "memory-check": ("Memory and handoffs", ("check memory and handoffs",)),
+    "token-check": ("Token leaks", ("check token leaks", "where the last session leaked", "what did I spend")),
 }
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, then one ghm command per line. {ws} is the\n" \
