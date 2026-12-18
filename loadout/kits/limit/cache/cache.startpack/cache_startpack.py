@@ -135,8 +135,9 @@ def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
             out, err = proc.communicate(given, timeout=timeout)
             code = proc.returncode
         except subprocess.TimeoutExpired:        # kill the whole group: a shell's child would hold the pipes open
-            try:
-                os.killpg(proc.pid, 9) if os.name != "nt" else proc.kill()
+            try:                                 # Windows: kill() ends cmd.exe only; /T takes its children too
+                os.killpg(proc.pid, 9) if os.name != "nt" else subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
             except OSError:
                 proc.kill()
             proc.communicate()
@@ -341,7 +342,10 @@ def ablate(repo: Path, timeout: float = 120) -> list:
     rows = []
     with tempfile.TemporaryDirectory(prefix="startpack-ablate-") as tmp:
         clone = Path(tmp) / "c"
-        if subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True).returncode:
+        cloned = subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True,
+                                text=True, errors="replace")
+        if cloned.returncode:
+            print(f"ablate: git clone failed: {cloned.stderr.strip()[-300:]}", file=sys.stderr)
             return rows
         if (Path(repo) / LIST).is_file():
             (clone / ".claude").mkdir(exist_ok=True)
