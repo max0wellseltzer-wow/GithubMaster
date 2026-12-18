@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/limit/spend/spend.receipt/install.py <repo>
     python <GithubMaster>/loadout/kits/limit/spend/spend.receipt/install.py <repo> --to <tracked/file.csv>
 
-Copies spend_receipt.py, hookkit.py and budget.bill's bill.py to .claude/hooks/, adds one Stop hook, and allows the new
+Copies spend_receipt.py, hookkit.py and budget.bill's bill.py and prices.json to .claude/hooks/, adds one Stop hook, and allows the new
 file (scratch/spend/receipts.csv, or the --to file). --to: a path relative to the repo, no spaces, kept by git, so a
 cloud session's row survives the container; mark it `merge=union` in .gitattributes. Cost every session: 0 at start,
 one hook run a turn. Measured: not measured. Safe to run again.
@@ -30,7 +30,7 @@ def target(args: list) -> str | None:
 
 
 def install(repo: Path, to: str | None = None) -> None:
-    settings_merge.place(HERE.parents[1] / "budget" / "budget.bill", repo, "bill.py")
+    settings_merge.place(HERE.parents[1] / "budget" / "budget.bill", repo, "bill.py", "prices.json")
     settings_merge.kit(HERE, repo, "spend_receipt.py", {"Stop": ""}, "--hook" + (f" --to {to}" if to else ""))
     settings_merge.allow_new(repo, [to or "scratch/spend/receipts.csv"], "spend.receipt")
 

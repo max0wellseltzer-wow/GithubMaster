@@ -415,6 +415,15 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "Stop:spend_receipt.hook",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/spend_receipt.py\" --hook --to workshop/bench/sessions.csv",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }

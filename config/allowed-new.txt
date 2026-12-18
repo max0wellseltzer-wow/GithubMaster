@@ -17,3 +17,6 @@ CLAUDE.md
 # added by memory.base
 memory/*
 config/memory-types.txt
+
+# added by spend.receipt
+workshop/bench/sessions.csv

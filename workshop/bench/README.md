@@ -36,3 +36,5 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
 Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`, `soup.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.
+
+- `sessions.csv`: added by spend.receipt; that piece's docstring in GithubMaster says what it is.

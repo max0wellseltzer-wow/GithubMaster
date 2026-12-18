@@ -1,20 +1,24 @@
 # 2026-12-18 spark-savers: spark-long with lean-long's cost pieces, against spark-long, lean-long and bare, on the long cloud exam
 why: Max (2026-12-18) wants long, context-heavy sessions cheaper. On long-cloud-exam (sonnet, usage.txt) lean-long cost -16% against bare (340/380 right, bare 166/196) and spark-long, the everywhere default, -7% (50/60). spark-savers (loadout/presets/experiments/drafts/spark-savers.json) keeps spark-long whole and adds 8 lean-long pieces.
-arms: spark-savers, spark-long, lean-long, bare.
-score: questions right (usage.txt checks), then cost. spark-savers replaces spark-long as the default only if it is right as often and cheaper; else it stays a draft.
+arms: spark-savers, spark-long, lean-long, bare; and the hybrids (Max, 2026-12-18: "hybridize for quality and savings"), each one change from the arm it is read against: spark-savers-core (+tools.core) and spark-savers-skeleton (+skills.skeleton, Skeleton style) against spark-savers; spark-savers-max (both) against each; spark-savers-unattended (max with a 5-minute cache) against spark-savers-max.
+score: questions right (usage.txt checks), then cost. A hybrid replaces spark-long as the default only if it is right as often and cheaper; else it stays a draft. The sheet has no pauses, so it flatters the 5-minute cache: spark-savers-unattended can win only the unattended slot (batch, away, headless), never the attended default; workshop/bench/sessions.csv (spend.receipt) shows what real sessions pay.
 not bought: paid runs. Max buys them; no session starts this series on its own.
 resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-18_spark-savers.txt
 status only: add --status. Runs resume from exams.txt; a worker restart costs only the run in flight.
-series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-18T00:00 --arm spark-savers --arm spark-long --arm lean-long --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-18T00:00 --arm spark-savers --arm spark-long --arm lean-long --arm bare --arm spark-savers-core --arm spark-savers-skeleton --arm spark-savers-max --arm spark-savers-unattended
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-18T19:10Z
+status at 2026-12-18T19:27Z
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-18T00:00):
   spark-savers: 0/5 runs; checks -; cost -
   spark-long: 0/5 runs; checks -; cost -
   lean-long: 0/5 runs; checks -; cost -
   bare: 0/5 runs; checks -; cost -
-  NO VERDICT YET: under 5 counted runs for spark-savers, spark-long, lean-long, bare (rule 2)
+  spark-savers-core: 0/5 runs; checks -; cost -
+  spark-savers-skeleton: 0/5 runs; checks -; cost -
+  spark-savers-max: 0/5 runs; checks -; cost -
+  spark-savers-unattended: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for spark-savers, spark-long, lean-long, bare, spark-savers-core, spark-savers-skeleton, spark-savers-max, spark-savers-unattended (rule 2)
 OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
 <!-- /status -->
