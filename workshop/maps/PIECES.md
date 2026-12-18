@@ -30,6 +30,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/coroner/coroner.base` | Install the coroner at session start: a new session is told how the last one here died, once. |  | max |
 | `checks/docs/docs.commands` | Install the docs command check (docs_commands.py): a command written in a .md file is checked when the file is written. |  | orbit |
 | `checks/doctor/doctor.base` | Install the doctor at session start: a workspace says for itself when one of its pieces is not working. |  | max |
+| `checks/doctor/doctor.cloud` | doctor.cloud: lists which of a workspace's hooks, MCP servers and statusline do not run in a cloud session or a project thread, and what carries each there. | not benched yet: run the full bench |  |
 | `checks/dupes/dupes.clones` | Install the duplicate check (dupes_check.py): a session cannot end with something new that exists twice. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/dupes/dupes.hooks` | dupes.hooks: nothing to install into a repo's settings; run the check. |  | probes |
 | `checks/dusk/dusk.branch` | dusk.branch: notes the branch and commit a session ended on; says at the next start if the repo moved. | not benched yet: run the full bench |  |
@@ -58,6 +59,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/pharmacist/pharmacist.base` | Install the pharmacist at session start: a Python workspace says for itself where its prescriptions are off. |  | probes |
 | `checks/rebuild/rebuild.island` | Install the island check (island_check.py): new code that uses nothing the repo had is reported as a rebuild. | dupes.graph | full, guarded, judged, knowing, max, project |
 | `checks/rebuild/rebuild.judge` | Install the judge (judge_check.py): a small model says whether a new code file redoes an existing one. | dupes.graph | judged |
+| `checks/rerun/rerun.ci` | rerun.ci: reads a CI failure log, reruns each failed test once here, and labels it REAL or FLAKY before anyone fixes it. | not benched yet: run the full bench |  |
 | `checks/rerun/rerun.pair` | rerun.pair: at Stop, reruns each test that failed last time once and labels it REAL or FLAKY (card 288; bred from tests.lastfail x lift.second). | not benched yet: run the full bench |  |
 | `checks/review/review.diff` | Install the diff review check (review_diff.py): 20 or more lines written since the last independent review, and the session is sent back once to have a fresh helper review the diff. |  | probes |
 | `checks/somnologist/somnologist.base` | Install the somnologist at session start: a workspace says for itself what fell asleep in it. |  | max |
@@ -96,10 +98,11 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/fractal/fractal.obsidian` | Show the fractal in the workspace's Obsidian vault: notes for its folders and groups, and one canvas. |  | full, knowing, max |
 | `kits/find/fractal/fractal.rules` | Put each top folder's card in front of a session when it first touches a file there, at no cost before. |  | full, knowing, max, recall, swarm |
 | `kits/find/graphify/graphify.base` | Give a repo graphify: the code graph, kept true by hooks so nobody runs graphify by hand, and the graph as MCP tools for Claude sessions (.mcp.json; other servers there are kept). |  | guarded, judged, project, recall, swarm, toolbox |
-| `kits/find/graphify/graphify.base+map` | graphify.base, plus a map of what already exists printed at every session start. |  | frugal, full, knowing, max |
+| `kits/find/graphify/graphify.base+map` | graphify.base, plus a map of what already exists printed at every session start. |  | frugal, full, knowing, loom, max |
 | `kits/find/graphify/graphify.base+repos` | graphify.base, plus one graph across repos: a session is told when another repo already has what it is about to build. | graphify.base | max |
 | `kits/find/graphify/graphify.cloud` | graphify.cloud: graphify's MCP server (query_graph, get_neighbors, ...) working on Linux and in cloud sessions. |  | scouts |
 | `kits/find/graphify/graphify.nomcp` | Keep graphify's code graph and the hooks that keep it true, but take its MCP server out of a repo's sessions. |  |  |
+| `kits/find/graphify/graphify.route` | A Grep or Glob for a bare symbol is advised graphify def/callers, only while the graph is newer than HEAD; a 1-in-20 grep twin logs graph misses. | not benched yet: run the full bench | loom |
 | `kits/find/gravity/gravity.fanin` | Install gravity_fanin.py: ranks code files by how many other files import them. |  | scouts |
 | `kits/find/index/index.alias` | index.alias: card 197. | not benched yet: run the full bench |  |
 | `kits/find/index/index.bits` | index.bits: rerank a shortlist of chunks by the popcount distance between bit codes hashed from words and trigrams. | not benched yet: run the full bench |  |
@@ -139,8 +142,9 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.words` | index.words: Chunk names drawn from a word list whose words are far apart in spelling. | not benched yet: run the full bench |  |
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. |  | scouts |
 | `kits/find/reads/reads.budget` | reads.budget: wires reads_budget.py as a PreToolUse hook on Read, with hookkit and reads.outline's outline beside it. | not benched yet: run the full bench |  |
+| `kits/find/reads/reads.deckx` | A whole Read of a long file is advised `deck x outline FILE`, once per file per session, only when deck is on PATH. | not benched yet: run the full bench | loom |
 | `kits/find/reads/reads.fence` | Deny reads of what no session should spend context on: virtual environments, installed packages, caches, minified bundles and git's object store. |  |  |
-| `kits/find/reads/reads.hash` | Refuse a Read of a file part whose bytes are unchanged since this session last read it (and no compaction since). | not benched yet: run the full bench |  |
+| `kits/find/reads/reads.hash` | Refuse a Read of a file part whose bytes are unchanged since this session last read it (and no compaction since). | not benched yet: run the full bench | loom |
 | `kits/find/reads/reads.limit` | reads.limit: a Read of a file over 400 lines with no limit is read to 400 lines, with a note (card 238). | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.logtail` | reads.logtail: a Read of a big log file starts at its tail and lists the lines that match the task's words. | not benched yet: run the full bench |  |
 | `kits/find/reads/reads.once` | A file read again, unchanged, in the same context: one line instead of the whole file. |  |  |
@@ -189,6 +193,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.cwdpin` | route.cwdpin: rewrites the relative paths in a Task brief to absolute ones under the session's folder, when they exist. | not benched yet: run the full bench |  |
 | `kits/find/route/route.delegid` | route.delegid: stamps each Task spawn with an id, logs it, and adds [d:<id>] to the brief. | not benched yet: run the full bench |  |
 | `kits/find/route/route.dispatch` | Names one preset for a task from a table of rules, before the first request. | not benched yet: run the full bench |  |
+| `kits/find/route/route.door` | route.door: registers GithubMaster's MCP server in a workspace's .mcp.json: six core tools and one door (ghm_tool) to the rest of the read-only ghm surface. | not benched yet: run the full bench | loom |
 | `kits/find/route/route.dupspawn` | route.dupspawn: refuses a Task whose brief, with ids and spaces removed, was already sent this session. | not benched yet: run the full bench |  |
 | `kits/find/route/route.echo` | route.echo: prints one line when a subagent's report runs over the `at most N lines` its brief set. | not benched yet: run the full bench |  |
 | `kits/find/route/route.fanout` | route.fanout: Counts the live subagents and refuses a spawn once six are running. | not benched yet: run the full bench |  |
@@ -220,6 +225,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. |  | history |
 | `kits/guide/guide/guide.whyline` | Install guide_whyline.py: a tool that says why some lines of a file exist, from git blame. |  | orbit |
 | `kits/guide/guide/guide.yes` | guide.yes: a yes the owner gives without reading cannot lower quality. | not benched yet: run the full bench | foolproof |
+| `kits/guide/protocol/protocol.style` | protocol.style: Max's rigor protocols (Crucible, Controlled Fire, Keystone) as Claude Code output styles, with a Stop check that a reply under one has its required lines. | not benched yet: run the full bench |  |
 | `kits/guide/start/start.layers` | Start layers: add a few measured lines to every session's start context (atlas, ledger, proof, recap). | not benched yet: run the full bench |  |
 | `kits/limit/agent/agent.lead` | Run a repo's main session as a lead agent with a short tool list, so the tool definitions every request carries are only the ones it uses. | not benched yet: run the full bench |  |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
@@ -233,7 +239,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.dead` | The dead weight of a session, measured from its transcript: the file reads it never named again, in bytes x turns. |  | reins |
 | `kits/limit/budget/budget.deck` | budget.deck: wire a repo to Deck, Max's program that runs many Claude sessions at once (desktop and cloud). | not benched yet: run the full bench | deck |
 | `kits/limit/budget/budget.forecast` | budget.forecast: Forecasts a task's cost from its levers and records how far it missed. | not benched yet: run the full bench |  |
-| `kits/limit/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. |  | frugal, rhythm |
+| `kits/limit/budget/budget.fresh` | budget.fresh: tell the owner, once, when a fresh session with a handoff has become cheaper than going on. |  | frugal, loom, rhythm |
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  | reins |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
 | `kits/limit/budget/budget.plan` | Tell every session, once per level, how much of Max's plan window is spent (70, 85, 95%), without any model call. | not benched yet: run the full bench |  |
@@ -269,21 +275,22 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/cache/cache.resume` | cache.resume: Says once when a resumed or cleared session starts with a different start set from the first start. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.siblings` | cache.siblings: Counts how many of the last 10 subagent briefs share their first 2 KB, and prints that share. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.startfile` | cache.startfile: Warn once a file a session before an edit rewrites a file loaded at start. |  | reins |
+| `kits/limit/cache/cache.startpack` | cache.startpack: one SessionStart entry that runs the start hooks listed in .claude/startpack.txt in parallel and gives back one deduped, stable-first, byte-capped packet, logging each hook's bytes and ms to ~/.githubmaster/startbytes.tsv. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.stub` | cache.stub: Moves the long sections of a start file into docs/ and leaves a one-line pointer in their place. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.tail` | cache.tail: One UserPromptSubmit place where other pieces drop changing text, best item last, capped at 1500 tokens. |  | reins |
 | `kits/limit/cache/cache.twins` | cache.twins: finds a paragraph that appears twice in the start files, by hash. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.unused` | cache.unused: Lists start-file sections whose heading words never appear in the last N session transcripts. | not benched yet: run the full bench |  |
-| `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | frugal, knowing, lean, max, project, recall, swarm, talk |
+| `kits/limit/deny/deny.base` | Deny rules for what cannot be taken back: secrets read into the transcript, rewritten or deleted GitHub history, thrown-away uncommitted work. |  | frugal, knowing, lean, loom, max, project, recall, swarm, talk |
 | `kits/limit/deny/deny.junk` | Refuse Grep and Glob into generated folders (node_modules, .venv, dist, build ...) and Read of minified files and git objects. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.priced` | deny.priced: copies priced.py to .claude/hooks/, where a person runs it over a repo's transcripts. | not benched yet: run the full bench |  |
 | `kits/limit/deny/deny.tools` | Deny the tools a coding repo never calls, so their schemas leave every request of every session. |  |  |
 | `kits/limit/deny/deny.widesearch` | deny.widesearch: refuses a Grep or Glob that would return over 200 hits, and says how many it counted. | not benched yet: run the full bench |  |
 | `kits/limit/dry/dry.switch` | Install dry mode (dry_switch.py): a read-only switch for the checkout, flipped by a file, ended by the owner. |  | reins |
 | `kits/limit/goal/goal.four` | goal.four: a long rambled prompt is told which of the four questions it left open. | not benched yet: run the full bench | craft |
-| `kits/limit/goal/goal.line` | Give each session one goal, said once when it is set and again after a compaction, never on every prompt. |  | frugal, full, knowing, max, rhythm, spark |
+| `kits/limit/goal/goal.line` | Give each session one goal, said once when it is set and again after a compaction, never on every prompt. |  | frugal, full, knowing, loom, max, rhythm, spark |
 | `kits/limit/goal/goal.word` | One-word starts: type `deep` (or batch, plan, review, away) alone and the session follows that type's steps and asks for one goal. | not benched yet: run the full bench | full, knowing, max, rhythm |
 | `kits/limit/plugins/plugins.drift` | Install the plugin drift note (plugins_drift.py): an edit a plugin is built from says which plugin to rebuild. |  | orbit |
-| `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | frugal, full, knowing, lean, max, recall, swarm, talk |
+| `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | frugal, full, knowing, lean, loom, max, recall, swarm, talk |
 | `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
 | `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench | reins |
 | `kits/limit/run/run.hint` | run.hint: when Max asks a one-line lookup question, the session is told run.lean's leanp can answer it cheaply. | not benched yet: run the full bench |  |
@@ -319,6 +326,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/limit/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. |  |  |
 | `kits/limit/timebox/timebox.minutes` | Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up. |  | reins |
+| `kits/limit/tools/tools.allowmine` | tools.allowmine: derives a read-only permission allowlist (Bash prefixes, MCP read tools) from the Claude Code transcripts on this machine, ranked by how often each was asked. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.cloudcut` | Deny the four tools a cloud session loads that a coding job never calls: 8,473 characters of tool text at every start. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.codemode` | tools.codemode: After N like tool calls in a row it says once: write one script. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.concise` | tools.concise: One command runs a workspace's checks and prints one line each, the detail kept in a file. | not benched yet: run the full bench |  |
@@ -329,8 +337,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/tools/tools.noskill` | Deny the Skill tool in a repo's sessions: the skills listing leaves every start, typed /skill-name still runs. |  | reins |
 | `kits/limit/tools/tools.price` | tools.price: adds price.py to .claude/hooks/, which prints the bytes each configured tool entry costs at start. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.subset` | tools.subset: wires tools_subset.py as a SubagentStart hook, with hookkit beside it. | not benched yet: run the full bench |  |
-| `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | frugal, top5 |
+| `kits/limit/tools/tools.unused` | Deny the tools this repo's own sessions are offered and never call: the list comes from its transcripts, not from a fixed list. |  | frugal, loom, top5 |
 | `kits/limit/wip/wip.cap` | Install the work-in-progress cap (wip_cap.py): too many uncommitted files, no new file is touched. |  | reins |
+| `kits/loom/bridge/bridge.deck` | bridge.deck: GHM's clinic findings, memory notes, pulse and rejected ledger sent to Deck once each, dry-run by default. | not benched yet: run the full bench | loom |
+| `kits/loom/bus/bus.base` | bus.base: An append-only events.jsonl that GHM hooks, Deck and graphify all read: emit, tail, since. | not benched yet: run the full bench | loom |
 | `kits/mirror/mirror/mirror.agents` | Other agents (Codex, Cursor, Gemini) get the rules this workspace's Claude follows, as a block for AGENTS.md. |  | scouts |
 | `kits/remember/antigram/antigram.base` | Give a repo an immune memory: a shell command like one that went wrong here gets that mistake's lesson as context. |  | keepers |
 | `kits/remember/capsule/capsule.date` | A prompt 'capsule: <YYYY-MM-DD> <message>' leaves a note that a later session is shown on or after that date. |  | plain |
@@ -363,7 +373,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/handoff/handoff.pins` | handoff.pins: a summary's block that copies a repo file becomes a pointer to that file's lines. | not benched yet: run the full bench |  |
 | `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench |  |
 | `kits/remember/handoff/handoff.size` | handoff.size: sums the bytes of the files a handoff names, and lists the largest to drop until under a cap (card 242). | not benched yet: run the full bench |  |
-| `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | frugal, full, knowing, max, memory-lab |
+| `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | frugal, full, knowing, loom, max, memory-lab |
 | `kits/remember/memory/memory.boxes` | memory.boxes: Moves memory lines between boxes by what transcripts show was used or worked out again. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
 | `kits/remember/memory/memory.clock` | A commit clock for memory files: a fact names the commit it was set at, and git says what was believed when. |  | memory-lab |
@@ -376,10 +386,10 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/memory/memory.indra` | Hold a memory file to indra form by code: a session cannot end with a memory that grew a second value for a fact. |  | memory-lab |
 | `kits/remember/memory/memory.recipes` | Workflow memory: a task solved here leaves its recipe (files, commands, the test that passed); a like prompt later is handed it, so the session goes to the files instead of searching for them. |  |  |
 | `kits/remember/memory/memory.tiers` | The memory a session loads at every start: which files, in what order, and a byte budget for each. |  | memory-lab |
-| `kits/remember/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | frugal, project |
+| `kits/remember/obsidian/obsidian.base` | Make a repo an Obsidian vault: vault settings, where new notes go, which template folder to use. |  | frugal, loom, project |
 | `kits/remember/obsidian/obsidian.base+canvas` | Install the architecture canvas (canvas_map.py): the repo drawn for Obsidian, redrawn when a session starts. | graphify.base+map, obsidian.base | max |
 | `kits/remember/obsidian/obsidian.base+dash` | obsidian.base, plus dashboards: live tables over the header block of the repo's notes. |  | full, knowing, max |
-| `kits/remember/obsidian/obsidian.inbox` | obsidian.inbox: At session start, name each vault note the owner changed since the last session ended, and the code it points to, found through graphify's graph. | not benched yet: run the full bench | frugal |
+| `kits/remember/obsidian/obsidian.inbox` | obsidian.inbox: At session start, name each vault note the owner changed since the last session ended, and the code it points to, found through graphify's graph. | not benched yet: run the full bench | frugal, loom |
 | `kits/remember/owner/owner.todo` | Install the owner's to-do (owner_todo.py): what a session asks the owner to do ("👉 YOU: ...") is kept and shown again. |  | orbit |
 | `kits/remember/packet/packet.brief` | Counts a handoff against 600 tokens and fails it over, or without its closed/never words. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.delta` | Handoffs as a chain of deltas: one block a commit range, appended by code, the last one given at a session start. | packet.state | keepers |
@@ -400,7 +410,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/rescue/rescue.reflog` | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said. |  | orbit |
 | `kits/remember/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | foolproof, max, quality |
 | `kits/remember/shutdown/shutdown.mine` | At Stop, mine the session's own transcript for owed work and send the session back once with a list. | not benched yet: run the full bench | keepers |
-| `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | deck, frugal, full, knowing, max, rhythm |
+| `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | deck, frugal, full, knowing, loom, max, rhythm |
 | `kits/remember/shutdown/shutdown.stub+ask` | shutdown.stub, plus one question at Stop: name what is open before leaving work uncommitted. |  | keepers |
 | `kits/remember/sleep/sleep.brief` | sleep.brief: a night job rewrites the handbrief from the night ledger and the last commit, held to 600 tokens. | not benched yet: run the full bench |  |
 | `kits/remember/sleep/sleep.cards` | sleep.cards: a night job counts the questions kept transcripts asked and keeps the top three a folder, with the lines that answered. | not benched yet: run the full bench |  |
@@ -418,6 +428,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/unsaved/unsaved.push+ask` | unsaved.push, plus the send-back: when work is still only on this machine at Stop, the session goes on to save it. | not benched yet: run the full bench |  |
 | `kits/shrink/ansi/ansi.strip` | Shell output full of color codes and progress-bar rewrites reaches the session without them. |  | trims |
 | `kits/shrink/briefs/briefs.base` | One owner for start text: fold every SessionStart hook under one runner with one byte budget and a resume diet. |  | trims |
+| `kits/shrink/briefs/briefs.style` | briefs.style: installs the ghm-lean output style (terse work, replies end RESULT / FILES / OPEN) and turns it on when no style is set. | not benched yet: run the full bench |  |
 | `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  | marathon |
 | `kits/shrink/caveman/caveman.gate` | Caveman only where a person reads: a one-line style reminder on a prompt that asks something, none on a build order. |  | quiet |
 | `kits/shrink/caveman/caveman.later` | Caveman only once a session is long: nothing on the first two prompts, then caveman's full ultracave rules once and a one-line reminder on each prompt after. |  | marathon |

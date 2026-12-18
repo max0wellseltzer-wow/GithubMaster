@@ -271,7 +271,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
             "timeout": 1800
           }
         ]
@@ -334,7 +334,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
             "timeout": 1800
           }
         ]
@@ -454,7 +454,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
             "timeout": 1800
           }
         ]
@@ -481,7 +481,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
             "timeout": 1800
           }
         ]
@@ -533,7 +533,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
             "timeout": 1800
           }
         ]
@@ -602,7 +602,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
             "timeout": 90
           },
           {
@@ -626,7 +626,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
             "timeout": 90
           }
         ]

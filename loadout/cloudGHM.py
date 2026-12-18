@@ -125,6 +125,9 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
             for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
+    # `ghm` on PATH even when the package install failed (2026-12-18: a cloud session got "ghm: command not found").
+    if not shutil.which("ghm"):
+        out.append(("ghm on PATH (shim to this clone)", ["sh", str(ghm / "install" / "cloud-setup.sh"), "--shim", str(ghm)]))
     # Every session, any folder, not only GithubMaster's (Max, 2026-12-12: "every session opened with claude"): the
     # user-level hook that gives a folder with no preset the default at its start, as on a PC.
     out.append(("everywhere hook: every folder gets the default preset", [py, "-B", str(LOADOUT / "presets" / "everywhereGHM.py"), "on"]))
