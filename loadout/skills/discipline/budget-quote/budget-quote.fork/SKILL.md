@@ -1,6 +1,6 @@
 ---
 name: budget-quote-fork
-description: When a request is too big for one turn, stop and offer a fork instead of guessing - the cheapest slice you can finish now, the full job over several turns, or another cut - and let the user choose. Use when a task would take many turns, when scope is unclear, or when you feel tempted to attempt everything at once. Pairs with budget-quote-quote.
+description: Use when asked to do a big multi-file job "all in this turn" (a migration, every call site plus tests plus docs, a whole folder rewritten) or when scope is unclear - stop and offer a fork, the cheapest slice you can finish now, the whole job over several turns, or another cut, and let the user choose. Pairs with budget-quote-quote.
 ---
 
 # Budget quote (fork)
