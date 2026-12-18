@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 131 `spend.admit`
+### 131 spend.admit
 - bred: `budget.startgate` x `mistral-spend-governor`, crossover (the start gate checks a session; admission checks each prompt, so a huge paste is flagged before it is read)
 - asks: should this prompt be admitted at this size?
 - runs: a UserPromptSubmit hook; if the prompt is over N bytes (default 20000) it prints a note asking Max to confirm; never blocks
@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: exit 0 on a fresh file, 1 on a 31-day-old file
 - dies if: budget.price already warns on stale dates
 
-### 133 `spend.cachehit`
+### 133 spend.cachehit
 - bred: `budget.fresh` x `cohere-cost-governor`, crossover (freshness shows age; the graft shows what share of input came from cache, the figure that moves cost)
 - asks: what share of input came from cache?
 - runs: a Stop hook; sums `cache_read_input_tokens` over total input in the transcript usage lines; prints one percent
@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the line is 20 characters wide
 - dies if: Max reads budget.plot instead on 10 sessions
 
-### 136 `meter.drift`
+### 136 meter.drift
 - bred: `budget.forecast` x `cost-myth-test`, crossover (the forecast is never scored; the myth test scores a claim against a measure; the child scores each forecast)
 - asks: how wrong were the forecasts?
 - runs: `drift.py`; reads `forecast.log` and the final total; prints the error per task and the mean
@@ -56,16 +56,16 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the mean error is printed with its sample size
 - dies if: fewer than 5 forecasts a month, so it never shows a trend
 
-### 137 `meter.outputs`
+### 137 meter.outputs
 - bred: `budget.count` x `cost-myth-test`, crossover (the count gives a total; the child names the 5 biggest tool outputs, which is the measured answer to where bytes went)
 - asks: which 5 tool outputs were biggest?
-- runs: `outputs.py <transcript>`; sorts tool results by bytes; prints 5 lines with tool name and size
+- runs: outputs.py <transcript>; sorts tool results by bytes; prints 5 lines with tool name and size
 - costs: 0 at start
 - rests on: budget.count; brain `cost-myth-test`
 - floor: the top 5 match a hand check on 3 transcripts
 - dies if: the same top 5 appear in budget.count output
 
-### 138 `spend.refund`
+### 138 spend.refund
 - bred: `budget.window` x `token-bank-balance-check`, symbiogenesis (the bank's balance idea joins the window, so unused budget from the last window carries over, capped)
 - asks: how much unused budget carries into this session?
 - runs: a SessionStart hook; reads last session's left-over from `bank.json`; adds up to 20% of the cap; prints the new cap
@@ -83,7 +83,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: exactly one line per session
 - dies if: the thermostat already warns at 50%
 
-### 140 `spend.receipt`
+### 140 spend.receipt
 - bred: `budget.bill` x `budget.tide`, reassortment (swaps the tide's turn-by-turn view for one end receipt, so each session leaves a one-line record)
 - asks: what did this session cost in total?
 - runs: a Stop hook on session end; appends `date,turns,tokens,top-tool` to `scratch/spend/receipts.csv`
