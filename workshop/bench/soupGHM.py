@@ -550,8 +550,9 @@ def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, dra
 
 
 def sheet_rows(sheet: str = "") -> list[dict]:
-    """usage.txt's rows, only those of sheets whose name holds `sheet` when one is given."""
-    return [r for r in x22GHM.usage_file_rows() if sheet.lower() in str(r.get("sheet", "")).lower()]
+    """usage.txt's rows, only those of sheets whose name holds `sheet` when one is given; a void row (receiptsGHM.void_row:
+    a void sheet or window, or a session that escaped its copy) never decides anything."""
+    return [r for r in x22GHM.usage_file_rows() if sheet.lower() in str(r.get("sheet", "")).lower() and not receiptsGHM.void_row(r)]
 
 
 def genes_table(sheet: str = "") -> list[str]:
