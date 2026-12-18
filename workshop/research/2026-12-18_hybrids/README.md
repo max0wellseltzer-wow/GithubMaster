@@ -201,9 +201,7 @@ Lessons that cost something to learn:
 - A survivor called "cannot change behaviour" is a claim. A skeptic who tries to break five of them finds the one
   that was excused too fast (here: one in the vault tools, two in Deck).
 - Text copied out of a private repo (commit messages, file lists) does not belong in a public repo, even inside a
-  measurement file. The first copy of quarry's index files here held such rows for a few hours on this branch
-  (commit c6682afa5); they were cut to numbers in 8cdc76f38. The old rows are still in that one commit of the
-  branch's history until the pull request is squashed or the branch is deleted.
+  measurement file. Keep numbers here and the full rows in a private repo, and check that before the first push.
 - A joint between two tools inherits the weaker guard. The Deck bridge counts a Deck answer only when Deck's own
   card log shows a person pressed it, and the README says in plain words that this stops accidents, not forgery.
 
