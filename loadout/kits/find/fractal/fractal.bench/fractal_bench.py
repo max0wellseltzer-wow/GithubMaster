@@ -78,14 +78,17 @@ def run_grep(root: Path, words: str) -> tuple[int, bytes]:
     return p.returncode, p.stdout            # grep: 0 = matched, 1 = nothing matched, 2 = error
 
 
-def measure_all() -> list[dict]:
+def measure_all(grep: bool = True) -> list[dict]:
+    """Every question through find and (grep=True) grep. The selftest passes grep=False: ten whole-repo greps were 81%
+    of its time and swelled 9x beside the gate's 859 selftests (2026-12-18, 55 s v 6 s alone); grep is proven there
+    on a fixture and once on the repo, and the bench itself still greps every question."""
     if not CARDS.is_file():
         raise SystemExit(f"fractal.bench: no {CARDS.relative_to(REPO)}: run `graphify update . --force`, "
                          f"then `python -B {FRACTAL.relative_to(REPO)} build`")
     rows = []
     for qid, question, words, answer in QUESTIONS:
         frc, fout = run_find(words)
-        grc, gout = run_grep(REPO, words)
+        grc, gout = run_grep(REPO, words) if grep else (0, b"")
         if frc != 0:
             raise SystemExit(f"fractal.bench: find failed on {qid} (exit {frc})")
         if grc not in (0, 1):
@@ -163,11 +166,11 @@ def selftest() -> int:
     if not CARDS.is_file():
         print(f"  skipped the live run: no {CARDS.relative_to(REPO)} here (build the cards, then run the bench itself)")
     else:
-        for row in measure_all():
+        for row in measure_all(grep=False):
             if row["find_bytes"] == 0:
                 bad.append(f"{row['id']}: find printed nothing")
-            if row["grep_bytes"] == 0:
-                bad.append(f"{row['id']}: grep printed nothing")
+        if not out:
+            bad.append(f"{QUESTIONS[0][0]}: grep printed nothing on the repo")
     for item in bad:
         print("  " + item)
     print("fractal.bench FAILED" if bad else "fractal.bench OK")
