@@ -1,6 +1,7 @@
 // ghm-find's hooks in C++: each GHM_HOOK(name) does what loadout/kits/.../<name>.py does; that file is the rule
 // and its docstring the documentation. parity.py (cases_find.py) runs both on the same events. Written by hand.
 // read_outline stays Python: it outlines Python files with Python's own parser (ast).
+// read_once stays Python: on a changed file it answers with difflib's diff, and a port would have to match it byte for byte.
 
 #include <cstdlib>
 #ifndef _WIN32
@@ -267,16 +268,6 @@ std::string fd_session(const Json& ev) {          // re.sub(r"[^A-Za-z0-9_-]", "
     return out.empty() ? "none" : out;
 }
 
-std::string fd_normcase(const std::string& p) {                                   // os.path.normcase
-#ifdef _WIN32
-    std::string out = p;
-    for (char& c : out) { if (c == '/') c = '\\'; else if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a'); }
-    return out;
-#else
-    return p;
-#endif
-}
-
 bool fd_stat(const fs::path& p, double& mtime, long long& size) {                // os.stat: follows links
 #ifdef _WIN32
     struct _stat64 st;
@@ -437,54 +428,6 @@ GHM_HOOK(recent_files) {
     std::string text = "[recent] where you left off, last modified:";
     for (auto& [t, f] : rows) text += "\n  " + recent_ago(now - t) + "  " + f;
     return kit::context("SessionStart", text);
-}
-
-// ---- find/reads/reads.once ---------------------------------------------------------------------------------
-GHM_HOOK(read_once) {
-    const Json& event = ev["hook_event_name"];
-    fs::path ledger = kit::temp_dir() / "ghm-read-once" / fd_session(ev);
-    if (fd_is(event, "PreCompact") || fd_is(event, "SessionStart")) {
-        if (fd_is(event, "PreCompact") || fd_is(ev["source"], "compact") || fd_is(ev["source"], "clear")) {
-            std::error_code e;
-            fs::remove(ledger, e);
-        }
-        return Json();
-    }
-    const Json& out = ev["tool_response"];
-    Json ask = ev["tool_input"].truthy() ? ev["tool_input"] : Json::object();
-    if (!fd_is(ev["tool_name"], "Read") || !out.is_obj() || !fd_is(out["type"], "text")) return Json();
-    const Json& file = out["file"];
-    if (!file.is_obj() || !file["content"].is_str()) return Json();
-    if (!ask.is_obj()) return Json();
-    const std::string& text = file["content"].str;
-    Json key_list = Json::array();
-    key_list.arr.push_back(fd_or(ev["agent_id"]));
-    key_list.arr.push_back(fd_normcase(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"])));
-    key_list.arr.push_back(ask["offset"]);
-    key_list.arr.push_back(ask["limit"]);
-    std::string key = fd_dumps(key_list);
-    std::string digest = kit::sha256(kit::encoded(text)).substr(0, 20);     // text.encode("utf-8", "replace")
-    Json seen = Json::object();
-    if (fd_read_json(ledger, seen) && !seen.is_obj()) throw 0;
-    if (!seen.is_obj()) seen = Json::object();
-    Json before = seen[key];
-    if (before.truthy() && !before.is_obj()) throw 0;
-    Json entry = Json::object();
-    entry.set("sha", digest);
-    entry.set("n", fd_plus_one(before.has("n") ? before["n"] : Json(0)));
-    seen.set(key, entry);
-    kit::write_file(ledger, fd_dumps(seen));
-    if (!before.truthy()) return Json();
-    if (!before.has("sha")) throw 0;
-    if (!fd_is(before["sha"], digest.c_str()) || kit::encoded(text).size() < 400) return Json();
-    std::string note = "[read.once: unchanged since you last read it in this context (" +
-                       (file.has("numLines") ? fd_str(file["numLines"]) : std::string("?")) +
-                       " lines, the same bytes); use that copy. If it is not in your context, Read it again with offset 1.]";
-    Json changed_file = file;
-    changed_file.set("content", note);
-    Json changed = out;
-    changed.set("file", changed_file);
-    return fd_said("PostToolUse", changed);
 }
 
 // ---- find/reads/reads.search -------------------------------------------------------------------------------

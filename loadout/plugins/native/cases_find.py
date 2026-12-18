@@ -1,6 +1,7 @@
 """ghm-find's parity cases: events that reach every branch of each ported hook. parity.py loads CASES from here.
 
 read_outline is not ported (it outlines Python files with Python's own parser, ast), so it has no case.
+read_once is not ported either (its diff of a changed file is difflib's), so it has no case.
 again.py reads a folder of transcripts: both sides read the same folder (built in the system temp folder, the same
 bytes for both), so its cache file, named after the folder, has the same name on both sides. again.py marks a
 session it has answered with an empty file; the last step writes JSON into those marks on both sides alike, so
@@ -79,46 +80,6 @@ def recent_events(t: Path) -> list:
             {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(t / "docs")},
             {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(tmp(t))},
             *[{"hook_event_name": "SessionStart", "source": "startup", "cwd": no} for no in (0, -0.0)]]   # "." (fuzz)
-
-
-# ---- reads.once --------------------------------------------------------------------------------------------
-BIG = "a line of text that repeats\n" * 20
-BIG2 = "another line, other bytes\n" * 20
-
-
-def read(path, content=BIG, sid="s1", lines: object = 20, ask: object = None, keep_path=True, **more) -> dict:
-    file = {"filePath": path, "content": content, "numLines": lines, "startLine": 1, "totalLines": 20}
-    if not keep_path:
-        del file["filePath"]
-    if lines is ...:
-        del file["numLines"]
-    return {"hook_event_name": "PostToolUse", "tool_name": "Read", "session_id": sid,
-            "tool_input": {"file_path": path} if ask is None else ask,
-            "tool_response": {"type": "text", "file": file}, **more}
-
-
-def read_once_events(t: Path) -> list:
-    a = str(t / "a.txt")
-    def garbage():
-        (tmp(t) / "ghm-read-once").mkdir(parents=True, exist_ok=True)
-        (tmp(t) / "ghm-read-once" / "s5").write_text("not json", encoding="utf-8")
-    return [read(a), read(a), read(a, lines=...), read(a, BIG2), read(a, BIG2, lines=None), read(a, "small"),
-            read(a, "small"), read(a, agent_id="ag1"), read(a, agent_id="ag1"),
-            read(a, ask={"file_path": a, "offset": 1.0, "limit": 5}), read(a, ask={"file_path": a, "offset": 1.0, "limit": 5}),
-            read(a, ask={"file_path": a, "offset": "10"}), read(str(t / "é ü.txt")), read(str(t / "é ü.txt")),
-            read(a, keep_path=False, ask={"file_path": str(t / "b.txt")}),
-            read(a, keep_path=False, ask={"file_path": str(t / "b.txt")}),
-            read(a, keep_path=False, ask={}), read(a, keep_path=False, ask={}),
-            {**read(a), "tool_name": "Grep"}, {**read(a), "tool_response": {"type": "image", "file": {}}},
-            {**read(a), "tool_response": {"type": "text", "file": "x"}},
-            {**read(a), "tool_response": {"type": "text", "file": {"content": 5}}}, read(a, ask="a.txt"),
-            {"hook_event_name": "SessionStart", "source": "startup"}, read(a),
-            {"hook_event_name": "SessionStart", "source": "compact"}, read(a), read(a),
-            {"hook_event_name": "PreCompact"}, read(a, sid="s2"), read(a, sid="s2"), read(a, sid="a/b c"),
-            read(a, sid="a/b c"), garbage, read(a, sid="s5"), read(a, sid="s5"), read(a, sid=None),
-            # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
-            read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
-            read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7")]
 
 
 # ---- reads.search ------------------------------------------------------------------------------------------
@@ -274,7 +235,6 @@ CASES = {
     "coupling_git (no commits)": ("kits/find/coupling/coupling.git/coupling_git.py", [], lambda t: None,
                                   lambda t: [touched(str(t / "a.py")), touched(str(t / "a.py"), "s2")], {}),
     "recent_files": ("kits/find/recent/recent.files/recent_files.py", [], aged, recent_events, {}),
-    "read_once": ("kits/find/reads/reads.once/read_once.py", [], lambda t: None, read_once_events, {}),
     "read_search": ("kits/find/reads/reads.search/read_search.py", [], lambda t: None, read_search_events, {}),
     "again": ("kits/find/recall/recall.again/again.py", [], lambda t: None, again_events, {}),
     "error_atlas": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, atlas_events, NO_PROJECT),
