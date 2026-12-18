@@ -1,6 +1,6 @@
 ---
 name: assumption-ledger-file
-description: Keep a running ASSUMPTIONS file for a project - each unstated premise becomes one dated line with its mark (VERIFIED, ASSUMED, ELIMINATED), and old lines are only ever re-marked, never deleted. Use when an assumption will matter again in a later session, or when someone says "keep track of what we assume". Asks before creating or adding to the file.
+description: Use when asked to record, keep, update or re-mark premises or assumptions in a project's ASSUMPTIONS.md, or when a fact (a count, a test, a date) proves an assumption wrong - each premise one dated line marked VERIFIED, ASSUMED or ELIMINATED, old lines re-marked, never deleted. Asks before creating or adding to the file.
 ---
 
 # Assumption ledger (file)
