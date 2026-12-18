@@ -200,14 +200,15 @@ def through_board(repo: Path, parsed: dict) -> dict:
     return {**parsed, "hooks": hooks}
 
 
-def runners(repo: Path) -> str:
+def runners(repo: Path, servers: bool = True) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out that last
+    one: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo)
 
 
 def switchboard_commands(repo: Path) -> str:
@@ -227,6 +228,13 @@ def not_run(path: Path, runs: str) -> bool:
     whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
     return path.name not in BY_HAND and not whole.search(runs) and not any(
         whole.search(other.read_text(encoding="utf-8", errors="replace")) for other in path.parent.glob("*.py") if other != path)
+
+
+def wired_by(source: Path) -> str:
+    """Stitching 1 (handoffs/2026-12-18_stitchings_handoff.md): a 'not run' line names the installer that wires the
+    hook, so the fix is one command, not a hunt. Empty when the piece has no install.py."""
+    installer = source.parent / "install.py"
+    return f" (wire it: python {installer.relative_to(G.parent).as_posix()} <repo>)" if installer.is_file() else ""
 
 
 def faults(repo: Path, starting: bool = False) -> list[str]:
@@ -266,7 +274,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
         if source and not_run(path, runs):
-            out.append(f"not run     {path.name} is installed and nothing runs it")
+            out.append(f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
@@ -402,7 +410,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a slot's hook is run as surely
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -638,7 +646,9 @@ def unserved(repo: Path) -> list[str]:
     hooks, gone = repo / ".claude" / "hooks", []
     if not hooks.is_dir():
         return gone
-    runs, kept = runners(repo), kept_local(hooks)
+    # A graph server in ~/.claude.json does graph_serve.py's job without running it: the copy is idle, so it goes
+    # (seen 2026-12-15: no process ran it; spark-long's graphify.nomcp takes it out anyway). The fault stays untold.
+    runs, kept = runners(repo, servers=False), kept_local(hooks)
     for path in sorted(hooks.glob("*.py")):
         source = SHIPPED.get(path.name)
         if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
@@ -663,6 +673,8 @@ def selftest() -> int:
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
+    problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
+    problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
         repo.mkdir()
@@ -836,6 +848,17 @@ def selftest() -> int:
         tracked_stays = unserved(repo) == [] and serve.is_file()
         subprocess.run(["git", "rm", "-q", "--cached", ".claude/hooks/graph_serve.py"], cwd=repo, capture_output=True)
         taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())          # a graph server ~/.claude.json starts for
+        home, os.environ["HOME"] = os.environ.get("HOME"), str(Path(tmp) / "home")   # the folder runs graphify.serve,
+        (Path(tmp) / "home").mkdir(exist_ok=True)                           # not this file
+        (Path(tmp) / "home" / ".claude.json").write_text(json.dumps(served), encoding="utf-8")
+        try:
+            told_run = not any("graph_serve" in f for f in faults(repo))
+            idle_taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        finally:
+            os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
+        cases += [("a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun", told_run),
+                  ("and the idle copy is taken out: the server never runs the file", idle_taken)]
         inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports
         inbox.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
         kit.write_bytes(SHIPPED["memory_links.py"].read_bytes())
@@ -870,6 +893,11 @@ def selftest() -> int:
                   ("a slot of an event the settings do not send to the board runs nothing",
                    "a.py" not in slots({**slot, "event": "SessionStart"})),
                   ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
+        slots(slot)                         # 2026-12-18: twins of slot hooks were told at every start, never taken out
+        (board / ".claude" / "settings.json").write_text(json.dumps(entry), encoding="utf-8")
+        (board / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"'}]}]}}), encoding="utf-8")
+        cases += [("untwin takes out a settings.local.json twin of a hook a switchboard slot runs", untwin(board) == ["Stop a.py"])]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)

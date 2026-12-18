@@ -34,13 +34,16 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = [p for p in HERE.parents if p.name == "loadout"][:1]
-sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in LOADOUT] + [
-    str(p / "kits/test" / sub) for p in LOADOUT for sub in ("tests/tests.near", "twice/twice.diff", "mutate/mutate.flip")]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folders, after the standard library
+    LOADOUT = [p for p in HERE.parents if p.name == "loadout"][:1]
+    sys.path += [str(p / "kits") for p in LOADOUT] + [
+        str(p / "kits/test" / sub) for p in LOADOUT for sub in ("tests/tests.near", "twice/twice.diff", "mutate/mutate.flip")]
 import hookkit as kit  # noqa: E402
-import mutate_flip  # noqa: E402
-import tests_near  # noqa: E402
-import twice_diff  # noqa: E402
+AS_HOOK = __name__ == "__main__" and sys.argv[1:2] != ["--selftest"]      # a part gone or damaged, as a hook: silence and a logged line
+mutate_flip = kit.part("mutate_flip", AS_HOOK)
+tests_near = kit.part("tests_near", AS_HOOK)
+twice_diff = kit.part("twice_diff", AS_HOOK)
 
 MAX_FILES = 3
 MAX_SEEN = 50       # changed files looked at for tests; the workspace's own .claude/ never counts
@@ -144,7 +147,7 @@ def check(top: Path, files: dict, deadline: float) -> list:
             if codes[0] != 0:
                 found.append(f"{rel}: its tests fail ({', '.join(tests)}); fix them first")
                 continue
-            copy = kit.home(top) / BACKUP / rel
+            copy = kit.own_home(top) / BACKUP / rel       # never through a `.claude` that is a link (no git): OSError
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes((top / rel).read_bytes())
             # passed: both compared runs just passed on this very file, so flip skips its own baseline run

@@ -14,7 +14,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 242 `handoff.size`
 - bred: `handoff-loadout-size` x `packet.brief`, mediant (the first measures the load a handoff asks for; the second caps the brief; the child cuts the named files to the cap)
 - asks: how many bytes will the next session load if it follows this handoff?
-- runs: `size.py HANDOFF.md --cap N`: sums the bytes of every named file, prints the total and the files to drop, largest first, until under the cap.
+- runs: size.py HANDOFF.md --cap N: sums the bytes of every named file, prints the total and the files to drop, largest first, until under the cap.
 - costs: 0 at start; one script run.
 - rests on: `handoff-loadout-size`, `packet.brief`.
 - floor: the byte sum equals `wc -c` of the files (exact).
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no false loss on a name still in the summary (0 in 100).
 - dies if: the lost names, once shown, are not asked for again in the next 10 turns less often than without it.
 
-### 244 `compact.flip`
+### 244 compact.flip
 - bred: `summary-flip-cadence` x `compact.probe`, grafting (probe tests what a summary kept; flip cadence finds a decision that reversed across summaries)
 - asks: did a decision change between two compactions without anyone saying so?
 - runs: `flip.py`: keeps the last row per decision name from each summary in `scratch/cadence.jsonl`; SessionStart (`compact`) prints names whose value changed.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: zero false stale on untouched files (0 in 200).
 - dies if: git diff since the packet date shows the same set as fast.
 
-### 248 `handoff.pins`
+### 248 handoff.pins
 - bred: `[found]` x `compact.drop`, grafting (the handoff skill points at artifacts instead of copying; the drop piece removes text; the child drops text that an artifact already holds)
 - asks: what in this summary is already stored in a file, so it can be a pointer?
 - runs: `pins.py SUMMARY`: finds blocks of 3 or more lines that occur verbatim in a repo file and replaces each with `see path:lines`.
@@ -86,7 +86,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 250 `packet.expiry`
 - bred: `packet.state` x logrotate, conjugation (far: a log tool ages lines out by date; a packet line gets a date and drops after N days)
 - asks: which facts in the packet are too old to trust?
-- runs: `expiry.py PACKET --days N`: lines carry `@YYYY-MM-DD`; older ones move under `expired:` and are not loaded.
+- runs: expiry.py PACKET --days N: lines carry `@YYYY-MM-DD`; older ones move under `expired:` and are not loaded.
 - costs: 0 at start; a packet shrinks by what expired.
 - rests on: `packet.state`, logrotate (far).
 - floor: no live line moves (0 in 100).
