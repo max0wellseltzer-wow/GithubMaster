@@ -1,0 +1,185 @@
+{
+ "id": "H4",
+ "pids": [
+  "organism-2"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "quarry = ember race bench x assay x Deck brace book and tri x Deck sys [graft]",
+  "kind": "structure",
+  "parents": [
+   "ember race bench (ember): ember/bench.py load_exam(), keeper(), race, verdict; exam.toml + fixture/ hidden/ reference/",
+   "assay: assay/native.py mine(repo, rev=...), judge_file(); soul 'the judge is the file's own history'",
+   "Deck brace book + tri (gap-5): `deck tri --plan`, `deck book claim|ingest|judge|bury`",
+   "Deck sys + heavy-job lock (deck-core): deck/systems/*.toml, kind = heavy"
+  ],
+  "operator": "graft (cross-breed table: 'a new scion on a proven rootstock: a new idea on mature infra'; in breed_plan.choose_operator('modules','1:1')). Scion: history as the exam writer (a repo's own test-carrying commits, judged by the commit's own tests and the laws the files held at the parent). Rootstock: ember's exam format, keeper and race, with the book and tri as the registrar.",
+  "goal_taken_from": "ember: cost per right answer proven by hidden-test receipts, with every exam proven fair by `ember keeper` before a cent is spent.",
+  "hardest_limit_taken_from": "assay: the judge is the file's own history, never a model and never a hand-written rule; every alarm must earn its place on evidence, and what fails that test is kept by name. Applied here: no exam is written by hand; each must earn its place by red-before/green-after proof; unfair commits stay on file with the fault.",
+  "clash": [
+   "Who writes the judge (chimera conflict 'who_writes_the_judge'): ember = a person, by hand (9 exams); assay = history only. Child: history only: the commit's own changed tests are the fail-to-pass judge, and assay's laws at the parent commit are a second, silent judge.",
+   "Runs per arm (conflict 'runs_per_arm'): ember's RECEIPT rule needs 3; `deck tri --plan` run today on the 20-run A/A pool says a 20% change in turns has power 0.285 at 10 runs an arm and 0.8 at 30. Child: n comes from tri --plan and is written into the claim before the race; ember's 3-run RECEIPT stays a smoke label.",
+   "History walk (conflict 'history_walk'): assay walks first-parent only; here deck has 15 first-parent non-merge commits but 227 non-merge commits that touch both tests/ and deck/. Child mines all non-merge commits for tasks and asks assay for laws with rev=C^ (assay's own first-parent walk from that parent), so assay's interface is untouched.",
+   "Visible check: ember's ladder needs a check that is red before work, but a mined commit's old tests are green at the parent. Child: the commit's changed test files are shown to the solver (red at the fixture) and re-copied from hidden/ at judge time, so editing them does not help.",
+   "Unmet requirements (chimera unmet_requires): model_runs (a key; outside the slice) and aa_pool_on_same_tasks (the existing pool comes from another bench, so the plan is a prior and the first paid race must carry a twin arm)."
+  ],
+  "what_it_does": "Today every paid bench in ember, Deck and deck-lab sat at the ceiling on a handful of hand-written exams, and nothing turns Max's own repos into tasks without his PC transcripts. After the first slice a session types, with no API key: `python3 -m ember quarry /home/user/deck --limit 20` (mines test-carrying commits, casts each as an ember exam, proves each with keeper, writes an index with fair and NOT fair rows) and `python3 -m ember keeper <cache>/deck/<sha10>/exam.toml` on any one of them; then `python -m deck tri bench/tri/round3-results.jsonl --plan --control plain --null null --metric turns --effect 0.2` and `python -m deck book claim quarry-ladder-vs-bare --treat ladder --control bare:opus --metric cost --better lower --n 30 --guard right:higher --falsifier \"...\"` register a race before it is run. With a key, `python3 -m ember race <exam.toml> --arm bare:opus --arm ladder --runs N`, then `deck book ingest` and `deck book judge`. The same bank can measure any arm ember race accepts.",
+  "data_flow": [
+   "QUARRY: `git -C REPO log --no-merges --name-status --format='C %H %s'` (plain git, the reader my scratch probe used) -> commits that add or modify tests/test_*.py and source files, with no deletions -> new ember/quarry.py mine()",
+   "CAST: quarry.py -> `git archive C^` into fixture/, `git show C:<test file>` into hidden/ (and into fixture/ as the visible red check), `git show C:<source file>` into reference/, plus exam.toml `[exam] name, fixture, hidden, check, test, ask` (ask = commit subject and body) -> read by ember.bench.load_exam(path) (/home/user/ember/ember/bench.py:43; shape confirmed in exams/calc/exam.toml)",
+   "LAWS: quarry.py -> native.mine(REPO, say=quiet, rev=C^) (/home/user/assay/assay/native.py:500; returns laws{path:{law:held}} and families; 1 s on deck here) -> hidden/laws.json for the changed files; hidden/test_laws.py calls native.judge_file(path, prev_bytes, cur_bytes, own, fams) (native.py:612) and fails when it returns any (law, held, note)",
+   "SCALE: ember.bench.keeper(exam_path) (bench.py:215; CLI `python3 -m ember keeper <exam.toml>`): the fixture must fail the hidden test and fixture + reference/ must pass the check and the hidden test; prints `FAULT <name>: ...` and `<name>: fair|NOT fair`, returns 0|1 -> one row per commit appended to ember/exams/quarry/<repo>.jsonl {repo, commit, parent, ask, tests[], src[], fair, fault, laws}",
+   "PLAN: `python -m deck tri RESULTS.jsonl --plan --control ARM [--null ARM] --metric M --effect X` (run today; prints runs/arm against power) -> n",
+   "REGISTER: `python -m deck book claim ID --what W --treat ARM --control ARM --metric M --better lower|higher --n N --falsifier TEXT [--guard M:higher]` (book.claim, /home/user/deck/deck/brace/book.py:114) -> claim line before any run",
+   "RACE: `python3 -m ember race <exam.toml> --arm bare:opus --arm ladder [--runs N]` (model command from ladder.claude_cmd(), ladder.py:28, which honours EMBER_CLAUDE; keyless smoke uses a replay shim like tests/fake_claude.py) -> <exam dir>/results.jsonl rows {exam, arm, right, cost, turns, secs, round}",
+   "JUDGE: `python -m deck book ingest ID results.jsonl --arm ladder=treat --arm bare:opus=control` (book.ingest, book.py:157: needs only an `arm` key and the metric key in each row) -> trial lines; `python -m deck book judge ID` (book.py:240) -> verdict; FAIL -> `deck book bury ID CAUSE --lesson TEXT --reopen-if TEXT`",
+   "BUS: `python -m deck sys run ember quarry REPO` through a new deck/systems/ember.toml (same shape as deck/systems/assay.toml: about, folders, words, probe, [actions.X] cmd/kind/args) with kind = \"heavy\" so the mining job takes the machine-wide heavy-job lock"
+  ],
+  "new_code": [
+   "/home/user/ember/ember/quarry.py, about 200 lines: mine(), cast(), prove() (calls bench.keeper), index writer; deterministic order, no clock or random in what it writes; smallest slice = mine + cast + keeper on one repo, without the laws judge",
+   "/home/user/ember/ember/cli.py: verb `quarry` (`python3 -m ember quarry <repo> [--limit N] [--src PREFIX] [--out DIR]`), about 25 lines",
+   "/home/user/ember/tests/test_quarry.py, about 110 lines: a throwaway git repo with a fair commit, a commit whose tests already pass at the parent, and a commit whose reference fails; asserts the index rows, the keeper verdicts, that NOT fair rows stay with their fault, and a keyless race through an EMBER_CLAUDE replay shim that yields results rows",
+   "/home/user/ember/tests/replay_claude.py, about 15 lines: stand-in model that copies reference/ for every model but haiku, in the manner of tests/fake_claude.py",
+   "/home/user/deck/deck/systems/ember.toml, about 35 lines: actions selftest (test), keeper (read), quarry (heavy), verdict (read)",
+   "Second step: hidden/test_laws.py + laws.json writer inside quarry.py, about 40 lines, importing assay's native.py by path when an assay checkout sits beside ember, skipped otherwise",
+   "/home/user/ember/README.md layout row and docs/05-quarry.md (counts per repo), about 30 lines"
+  ],
+  "vigor_metric": "Exams proven fair by the keeper rule (count, higher is better). Parent A alone (ember) today: 9 (`cd /home/user/ember && for e in exams/*/exam.toml; do python3 -m ember keeper $e; done | grep -c ': fair'`; ran it, 9 of 9 fair). Parent B alone (assay) today: 0 (no exam writer; its nearest raw material is 69 plants and, on deck, 4 breaks of which 3 were repaired). Child, measured today by a read-only scratch probe that re-implements keeper's rule on deck's own commits (/tmp/claude-0/s/384849942045/scratchpad/probe/keeper_probe.py; tests run in temp copies with HOME and DECK_HOME redirected): 16 of 21 distinct sampled commits fair (8 of 10 on the first-parent sample; 10 of 13 on the all-commits sample before I stopped it on a slow test; 2 commits in both). 16 > 9, so breed_plan.vigor(9, 0, 16) reads KEEP on count. Of the 5 unfair: 3 had tests that already pass at the parent, 2 had a reference that does not pass. 227 deck commits are candidates; the share that is fair across all of them, and whether any exam is below the ceiling, is not measured. Command once built: `python3 -m ember quarry /home/user/deck | tail -1`.",
+  "expression_site": "First real work, keyless: the committed index of deck's mined exams is the task bank deck-lab's notes ask for (every paid bench hit the ceiling), and it answers a grave: the buried claim edit-guard-turns says reopen on 'a preregistered task where edits often miss by whitespace or break syntax'; commit e57a223 ('editfix: CRLF files are matched as LF, never rewrite old_string with \\r\\n ...') is such a task in deck's own history and was fair in the probe. With a key: re-race ember's ladder against bare:opus on mined exams with n from tri --plan.",
+  "why_not_average_or_copy": "An average would be ember exams with an assay check appended, or assay reports listing commits. A copy would be ten more hand-written exams. The child drops ember's exam author and drops assay's purpose (alarming on a change): what remains is ember's goal (receipts by hidden test) under assay's limit (only history may write the judge), with the book fixing n before the race. No part can do it alone: ember cannot produce tasks, assay cannot race or price anything, the book has had nothing below the ceiling to judge, and Deck's bus only carries the job.",
+  "risks": [
+   "Ceiling is unmeasured: showing the failing tests may make many exams easy. quarry should record source-file and line counts per exam as a difficulty dial; `ember verdict` already flags SUSPECT EXAM.",
+   "The commit subject as the ask can leak the fix or say too little; no code check for that.",
+   "The fairness number comes from my scratch re-implementation of keeper's rule on deck only, not from `ember keeper`; ember and forge have few candidates (10 and 2 commits touching both tests and source).",
+   "assay's second judge will rarely fire on these young repos (1 alarm commit in 94 first-parent commits on deck); it needs an assay checkout beside ember at judge time, and ember's rule is no dependencies, so it must be an optional import by path.",
+   "The A/A pool behind `deck tri --plan` comes from a different bench (plain/null arms of round 3), so the planned n is a prior; `ember race` has no way to label a twin arm of the same name, so a null arm needs a second results file or a small change.",
+   "Fixture = the whole tree at the parent commit per exam; materialise on demand in a cache outside the repo and commit only the index.",
+   "Running old test code has side effects and can be slow (one sampled commit took 91 s, one exceeded 240 s); on Max's 3.9 GB PC it must go through the heavy-job lock.",
+   "Shallow clones here (deck 527 commits, GithubMaster shallow), so counts will differ on Max's PC.",
+   "Exams drawn from Deck measure Deck-shaped Python work; a preset tuned on them may not carry to other repos.",
+   "Not confirmed: GithubMaster's bench sheet format and deck-lab's real_tasks rows as second export targets; left out of the wiring on purpose."
+  ],
+  "skills_used": [
+   "cross-breed (/home/user/brain/skill-library/cross-breed/SKILL.md read in full; breed_plan.choose_operator('modules','1:1') run; vigor rule applied to 9, 0, 16)",
+   "chimera (/home/user/brain/skill-library/chimera/SKILL.md; chimerize run on the four organs plus glue: 4 conflicts, unmet model_runs and aa_pool_on_same_tasks)",
+   "librarian (find.py, to locate the skills above)"
+  ],
+  "angle": "organism",
+  "pid": "organism-2"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "No miner or caster exists: grep for quarry, fail-to-pass, 'git archive', 'mined commits' over ember, deck, forge, assay, deck-lab found no code that turns commits into exams; `ember quarry` is not a verb in /home/user/ember/ember/cli.py:272-313.",
+   "The whole judging side already exists and needs no new code: keeper (/home/user/ember/ember/bench.py:215), race with interleaved rounds (bench.py:160), hidden re-copied over the work folder at judge time (bench.py:139), `deck tri --plan` (/home/user/deck/deck/tri.py:316), book claim/ingest/judge/bury (/home/user/deck/deck/brace/book.py:114,157,240,183), the heavy-job lock and `deck sys` TOML runner (/home/user/deck/deck/systems/assay.toml).",
+   "A keyless race through a stand-in model is already tested: /home/user/ember/tests/test_ladder.py:17 and :68 run bench.race with EMBER_CLAUDE pointing at tests/fake_claude.py. The proposed replay_claude.py is a second copy of that shim.",
+   "A different real-task source already exists in deck-lab: /home/user/deck-lab/bench/learn/learn.py:1836 harvests 'real tasks from Max's own past sessions' (first typed prompt per transcript), read by real_tasks() at :670. It needs PC transcripts; quarry would be the git-only alternative.",
+   "The 'laws learned up to the commit before, then judge the commit' replay is already assay's own evidence run (/home/user/assay/assay/evidence.py:56), so the rev=C^ trick is reuse, not invention.",
+   "ember's keeper is itself a port of GithubMaster's lift.keeper (docstring bench.py:216; /home/user/GithubMaster/workshop/bench/benchGHM.py also has a keeper)."
+  ],
+  "what_is_left_new": "About 200 lines: mine() (pick commits that add or modify tests/test_*.py plus source), cast() (parent tree as fixture, the commit's tests as hidden and visible check, the commit's other files as reference, exam.toml), a loop that calls keeper, and an index with fair and NOT fair rows. Plus one deck/systems/ember.toml. Everything else in the data flow is existing commands typed by hand. I confirmed the core works with the real keeper, not a re-implementation: I hand-cast deck commit e57a223bad into /tmp/claude-0/s/384849942045/scratchpad/inspect-h4/exam and `python3 -B -m ember keeper` printed `deck-e57a223bad: fair`, exit 0, in 1.4 s.",
+  "interfaces_checked": [
+   {
+    "claim": "ember.bench.load_exam(path) reads [exam] name, fixture, hidden, check, test, ask",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/bench.py:43-47; shape matches /home/user/ember/exams/calc/exam.toml"
+   },
+   {
+    "claim": "ember.bench.keeper(exam_path) proves fixture red and fixture+reference green, prints FAULT lines and '<name>: fair|NOT fair', returns 0|1",
+    "verdict": "real",
+    "evidence": "bench.py:215-248. Ran it on a hand-cast mined commit: 'deck-e57a223bad: fair', exit 0. Two gaps: no timeout on either subprocess.run (bench.py:227, 230), so a hanging old test hangs quarry; and no env key in exam.toml, so HOME/DECK_HOME redirection must sit in the shell string (I used a POSIX 'VAR=x cmd' prefix, which does not work in Windows cmd, and Max's PC is Windows)."
+   },
+   {
+    "claim": "CLI `python3 -m ember keeper <exam.toml>` and `ember race <exam> --arm A --arm B --runs N`",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/cli.py:305-307"
+   },
+   {
+    "claim": "race writes <exam dir>/results.jsonl rows {exam, arm, right, cost, turns, secs, round}",
+    "verdict": "real",
+    "evidence": "bench.py:156-168 (also note, tokens). cost is None when a bare run returns unparsable output (bench.py:54, 65), and race then crashes nothing but book._vals silently drops non-numeric values (book.py:207-210)."
+   },
+   {
+    "claim": "Editing the shown tests does not help: hidden/ is re-copied at judge time",
+    "verdict": "real",
+    "evidence": "bench.py:139 copies exam['hidden'] over the work folder before running exam['test']"
+   },
+   {
+    "claim": "ladder.claude_cmd() honours EMBER_CLAUDE, so a replay shim can stand in for the model",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/ladder.py:28-32 (JSON list or shlex string); already used by tests/test_ladder.py:17,68"
+   },
+   {
+    "claim": "native.mine(repo, say=quiet, rev=C^) returns laws {path:{law:held}} and families; about 1 s on deck",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/native.py:500-532. Ran it with rev=e57a223bad^: keys include laws and families; 3.25 s, not 1 s. But only 59 files had laws and the file that commit changes (deck/lace/editfix.py) had none, so the second judge is empty for the proposal's own showcase exam."
+   },
+   {
+    "claim": "native.judge_file(path, prev_bytes, cur_bytes, own, fams) returns [(law, held, note)]",
+    "verdict": "real",
+    "evidence": "native.py:612-621"
+   },
+   {
+    "claim": "assay walks first-parent only",
+    "verdict": "real",
+    "evidence": "native.py:340 'git log rev --first-parent'"
+   },
+   {
+    "claim": "`deck tri RESULTS --plan --control plain --null null --metric turns --effect 0.2` gives power 0.285 at 10 runs and 0.8 at 30",
+    "verdict": "real",
+    "evidence": "Ran it on /home/user/deck/bench/tri/round3-results.jsonl: '10 0.285', '30 0.8', '80% power ... needs 30 runs per arm'"
+   },
+   {
+    "claim": "`deck book claim ID --treat ladder --control bare:opus --metric cost --better lower --n 30 --guard right:higher --falsifier ...` (first example in 'what it does')",
+    "verdict": "wrong",
+    "evidence": "book.claim requires a non-empty `what` (/home/user/deck/deck/brace/book.py:123-126); the example leaves out --what and would raise 'what: required'. The data-flow line that includes --what matches /home/user/deck/deck/commands/book.py:4."
+   },
+   {
+    "claim": "book ingest needs only an `arm` key and the metric key; judge and bury exist",
+    "verdict": "real",
+    "evidence": "book.py:157-180, 240, 183. A bool metric such as right is cast to float (book.py:207-208). The judge is unpaired across exams (gain_interval on pooled values), so exam-to-exam cost spread widens the interval."
+   },
+   {
+    "claim": "`ember race` cannot label a twin arm, so a null arm needs a second file or a change",
+    "verdict": "wrong",
+    "evidence": "Half wrong: the book already takes a twin role (commands/book.py:6-7 '--arm NAME=treat|control|twin'), and `ladder:haiku,sonnet,opus` is the default ladder under another name (bench.py:68-69, ladder.py DEFAULT_LADDER). Only bare:<model> has no alias."
+   },
+   {
+    "claim": "A new deck/systems/ember.toml in the same shape as assay.toml, with kind = heavy",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/systems/assay.toml; KINDS at /home/user/deck/deck/run/operate.py:41; `deck sys list` printed four systems, none for ember."
+   },
+   {
+    "claim": "Index at ember/exams/quarry/<repo>.jsonl",
+    "verdict": "wrong",
+    "evidence": "Exams live at the repo root, /home/user/ember/exams/, not under the package folder ember/ember/. Path should be exams/quarry/<repo>.jsonl."
+   },
+   {
+    "claim": "deck has 15 first-parent non-merge commits and 227 non-merge commits touching both tests/ and deck/",
+    "verdict": "real",
+    "evidence": "git log --first-parent --no-merges = 15; my own count of commits touching tests/test_*.py and deck/*.py = 229 (any status). Clone is shallow (527 commits). ember has 10 such commits, forge 2, assay 0."
+   },
+   {
+    "claim": "ember has 9 fair exams; every paid bench sat at the ceiling",
+    "verdict": "real",
+    "evidence": "10 exam folders, 9 with keeper-shaped exam.toml; results.jsonl tallies: bare:haiku 3/3 on calc, intervals, rename, sample, semver, shop, textstats; deck-lab/bench/brace/PREREG_SHOP.md:49 'plain passed 60 of 60'."
+   }
+  ],
+  "repo_rules_broken": [
+   "Deck test pins the shipped systems to exactly four: /home/user/deck/tests/test_operate.py:248 asserts names == ['assay','autotrade2','brain','githubmaster']. Adding deck/systems/ember.toml turns Deck's suite red until that test (and possibly the ROUTES accuracy set, :257-268) is edited in the same change.",
+   "ember law 12 in words ('No exam is raced unless it is proven fair', /home/user/ember/LAWS.md): its holder only globs exams/*/exam.toml (tests/test_mites.py:115) and bench.race never calls keeper (bench.py:160). quarry writes an exam.toml for NOT fair commits too, in a cache the holder cannot see, so an unfair mined exam can be raced. The builder must leave no runnable exam.toml for unfair rows, or gate race on the index.",
+   "ember CLAUDE.md 'No dependencies' and assay CLAUDE.md 'run everything as python -I -B': step 2's hidden/test_laws.py imports assay's native.py by path inside a plain `python3 -m unittest` run. An optional import softens it but still crosses both rules.",
+   "ember law 3 / CLAUDE.md 'no clock, no random': not broken if quarry writes no timestamps, but the fair/NOT fair column depends on the machine (two sampled commits are Windows-only fixes that are already green on Linux), so a committed index is not a same-input-same-output file. Record the platform in each row or do not commit verdicts.",
+   "Not a written law, but a boundary: the index would put deck's commit subjects and hashes (deck is listed as private in the joints notes) into ember, whose README carries a public clone line. Keep the index in the mined repo or under DECK_HOME."
+  ],
+  "feasibility": 8,
+  "smallest_slice": "Add /home/user/ember/ember/quarry.py (mine + cast + prove + index) and a `quarry` verb in /home/user/ember/ember/cli.py; add /home/user/ember/tests/test_quarry.py. No laws judge, no Deck TOML, no docs page in this slice. The test builds a throwaway git repo with three commits (a fair one, one whose new test already passes at the parent, one whose reference fails), runs quarry on it, and asserts: three index rows in a fixed order; fair is true, false, false with the keeper fault text kept on the two unfair rows; only the fair row has a runnable exam.toml; `bench.keeper` on that exam returns 0; and `bench.race(exam, ['bare:opus','ladder'], runs=2)` through EMBER_CLAUDE set to the existing tests/fake_claude.py pattern writes results rows. Then one real run: `python3 -m ember quarry /home/user/deck --limit 20 --out <scratch>` and report fair count, with a per-exam timeout. Proof it is reachable today: my hand-cast of deck e57a223bad passed the real `ember keeper` in 1.4 s. Finish with ember's `python3 -m unittest discover -s tests -q`.",
+  "corrections": "1. Change the vigor number. Count of fair exams is beaten by any generator and parent B is zero by construction. The number that matters is fair exams that are below the ceiling (the cheapest arm fails at least once). ember's own figure on that is near zero (bare:haiku 3/3 on seven of its exams). It needs a key: one bare:haiku pass per fair exam before any 30-run race.\n2. Call assay a slogan, not a parent, in slice 1. No assay code runs until step 2, and at e57a223bad^ assay had no laws for the changed file (59 files with laws on a 15-commit first-parent shallow history). mine() took 3.25 s, not 1 s.\n3. Give keeper calls a timeout (bench.py:227, 230 have none) or run each cast in a subprocess with one; the proposal itself saw 91 s and over 240 s.\n4. Put the HOME/DECK_HOME redirect in a small runner file inside hidden/ (test = 'python3 run_judge.py'), not a shell prefix, so exams run on Windows.\n5. Isolate the raced session. The fixture is the whole deck tree, including CLAUDE.md ('every session works through Deck') and .claude-plugin; bench.one passes no env for bare arms (bench.py:58), so a raced model can run `deck log` or `deck handoff` against Max's real DECK_HOME and its turns are inflated by Deck's own start steps. Set DECK_HOME to a temp folder for the race or strip those files from the fixture, and say which.\n6. Strip commit trailers (Co-Authored-By, Claude-Session) from the ask.\n7. Files under tests/ that are not test_*.py are neither hidden nor reference in the probe; add them to reference or some commits read as 'reference fails'.\n8. Fix the wrong details: add --what to the claim example; index path is exams/quarry/, not ember/exams/quarry/; the twin arm exists for ladder (ladder:haiku,sonnet,opus) and the book has a twin role.\n9. Edit /home/user/deck/tests/test_operate.py:248 in the same change as ember.toml, or leave the TOML out.\n10. Reuse tests/fake_claude.py's pattern with a reference path passed through the EMBER_CLAUDE JSON list instead of adding a second shim.\n11. bench.one copies every .py of the work folder into <exam>/wrong/ on a wrong answer (bench.py:146-152); with a whole-repo fixture that is hundreds of files per miss. Note it or cap it.",
+  "average_or_copy": false,
+  "vigor_measurable": true,
+  "symbiosis": "commensalism",
+  "value": 5,
+  "boldness": 5,
+  "strongest_objection": "It is ember plus a git miner, and the number offered as vigor does not measure the thing Max lacks. The problem stated is that every bench sits at the ceiling; the child's evidence is a count of fair exams (16 of 21 in a scratch re-implementation, 1 confirmed by me with the real keeper), with no evidence that even one mined exam is below the ceiling. The failing tests are shown to the solver, and the showcase commit e57a223bad is a 4-line fix in one file, which is likely easy for haiku (source change per test-carrying deck commit: median 77 lines, quartiles 19 and 232, so harder ones exist but are unproven). If the mined exams are also at the ceiling, the result is a larger bank of exams that cannot separate arms, and finding that out costs paid runs. assay contributes no running code in the first slice and an empty second judge on the showcase exam; Deck's book and tri are used as they are. So two of the four named parents are along for the ride: ember and Deck gain, assay neither gains nor loses. What Max gets per week keyless is one command and an index; the payoff only arrives after a paid ceiling scan, which should be the first menu item (one bare:haiku run per fair exam), not a 30-runs-per-arm race."
+ }
+}

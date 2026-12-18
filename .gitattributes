@@ -11,3 +11,7 @@ workshop/vaults/sessions/ANSWERS.tsv merge=union
 workshop/research/2026-12-14_primordial-soup/*.json linguist-generated
 workshop/research/2026-12-14_primordial-soup/*.log linguist-generated
 workshop/research/2026-12-14_primordial-soup/nursery/** linguist-generated
+# Hybrids record: collapsed in pull request diffs
+workshop/research/2026-12-18_hybrids/briefs/*.json linguist-generated
+workshop/research/2026-12-18_hybrids/reviews/*.json linguist-generated
+workshop/research/2026-12-18_hybrids/measured/*.jsonl linguist-generated
