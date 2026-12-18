@@ -24,6 +24,11 @@ Taking a piece out is Max's decision (article 12); the lines are text. A cost is
 Coverage is printed first: rows read, piece rows, COSTS among them, whole-preset rows. A report with no COSTS piece
 says so with that coverage, and is not "clean".
 Cost to a session: nothing, it runs only when asked, reads files, writes none. Standard library only.
+
+    python -B workshop/bench/retireGHM.py unheard [--days 30] [--projects DIR]   (idea #56, `ghm prune`)
+usage input from real sessions: every piece a tracked workspace installs (its .claude/settings.json names the piece's
+folder or script) whose name no transcript of the last N days holds (hook output, a command, a skill). A silent hook
+that ran and said nothing is unheard too, so this is a proposal list beside `idle`, never a verdict.
 """
 
 from __future__ import annotations
@@ -111,6 +116,42 @@ def retire_idle(repo: Path, usage: str) -> list:
                 and not any(p.name in text and p not in f.parents for f, text in corpus)):
             out.append(p.relative_to(repo).as_posix())
     return out
+
+
+def retire_unheard(installed: dict, transcripts: list, days: float = 30, now: float | None = None) -> dict:
+    """{workspace: [piece names it installs that no transcript of the last `days` days names]}. `installed` is
+    {workspace: [piece names]}; `transcripts` is [(path, workspace)]. Bytes are searched as text: a piece is heard when
+    its name is anywhere in a session's rows (hook output, a Bash command, a Skill call)."""
+    import time
+    cut = (now or time.time()) - days * 86400
+    heard: dict = {}
+    for path, ws in transcripts:
+        try:
+            if path.stat().st_mtime < cut:
+                continue
+            heard[ws] = heard.get(ws, "") + path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            pass
+    return {ws: [p for p in pieces if p not in heard.get(ws, "")] for ws, pieces in installed.items()}
+
+
+def retire_unheard_inputs(projects: Path) -> tuple:
+    """The tracked workspaces (~/.githubmaster/workspaces.txt, else this repo) with the piece names their settings
+    name, and their transcripts (~/.claude/projects/<path with / as ->/*.jsonl)."""
+    import os
+    import re
+    data = Path(os.environ.get("GHM_DATA", Path.home() / ".githubmaster"))
+    listed = data / "workspaces.txt"
+    spaces = [Path(x) for x in listed.read_text(encoding="utf-8").split("\n") if x.strip()] if listed.is_file() else [GM]
+    names = {p.parent.name for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts}
+    installed, transcripts = {}, []
+    for ws in spaces:
+        settings = ws / ".claude/settings.json"
+        text = settings.read_text(encoding="utf-8", errors="ignore") if settings.is_file() else ""
+        installed[str(ws)] = sorted(n for n in names if n in text or n.replace(".", "_") in text)
+        folder = projects / re.sub(r"[^A-Za-z0-9]", "-", str(ws))
+        transcripts += [(f, str(ws)) for f in folder.glob("*.jsonl")]
+    return installed, transcripts
 
 
 def retire_called(lines: list) -> dict:
@@ -397,6 +438,18 @@ def retire_main() -> int:
         print("\n".join(idle + [f"IDLE {len(idle)} of {total} pieces: nothing uses them, nothing measured them "
                                   "(keep each with a reason, or retire it on Max's word)"]))
         return 1 if idle else 0
+    if argv[:1] == ["unheard"]:
+        opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
+        days = float(opt("--days", 30))
+        installed, transcripts = retire_unheard_inputs(Path(opt("--projects", Path.home() / ".claude/projects")))
+        got = retire_unheard(installed, transcripts, days)
+        for ws, pieces in got.items():
+            n = sum(1 for _, w in transcripts if w == ws)
+            print(f"{ws}: {len(pieces)} of {len(installed[ws])} installed pieces unheard in {n} transcripts, {days:g} days"
+                  + ("" if n else " (no transcript: nothing can be said)"))
+            print("".join(f"  {p}\n" for p in pieces) if n else "", end="")
+        print("PROPOSAL only: a silent hook is unheard too; keep each with a reason or retire it on Max's word")
+        return 0
     if argv[:2] == ["simplify", "--all"]:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
         sys.path.insert(0, str(HERE))
@@ -520,6 +573,15 @@ def retire_selftest() -> int:
         (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
         got = retire_idle(root, '{"arm": "x~a.rows"}')
     bad += [f"idle found {got}, not a.idle and a.silent"] * (got != ["loadout/kits/a/a.idle", "loadout/kits/a/a.silent"])
+    # unheard: a piece named in a fresh transcript is heard; an old transcript does not count
+    with tempfile.TemporaryDirectory() as tmp:
+        import os
+        fresh, old = Path(tmp) / "a.jsonl", Path(tmp) / "b.jsonl"
+        fresh.write_text('{"attachment": {"content": "[compact.rejected: record it]"}}\n', encoding="utf-8")
+        old.write_text('{"x": "memory.base said hi"}\n', encoding="utf-8")
+        os.utime(old, (1, 1))
+        got = retire_unheard({"w": ["compact.rejected", "memory.base", "gate.base"]}, [(fresh, "w"), (old, "w")], 30)
+    bad += [f"unheard found {got}"] * (got != {"w": ["memory.base", "gate.base"]})
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 

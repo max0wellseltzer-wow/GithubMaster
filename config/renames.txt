@@ -31,6 +31,8 @@ loadout/skills/cost/cache-cost-advisor/cache-cost-advisor.pause/evals/pause-30-m
 loadout/skills/cost/price-before-task/price-before-task.base/evals/no-similar-history/graders/02-the-reply-says-no-comparison:-no-earlier.md -> loadout/skills/cost/price-before-task/price-before-task.base/evals/no-similar-history/graders/02-the-reply-says-no-comparison-no-earlier.md
 loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-the-repo's-claude/settingsjson-is-unchanged:-no-deny.md -> loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-the-repo's-claude/settingsjson-is-unchanged-no-deny.md
 loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question:.md -> loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question.md
+# 2026-12-13, Max: "go with B keep the copy and remove" (copy kept whole on branch archive/workshop-archived, same tree as master's workshop/archived)
+workshop/archived -> (deleted)
 # 2026-12-14, Max (PR 350 follow-up): "what are you waiting for" to deleting the now-identical Windows twin
 workshop/bench/surface/16-new-seed.windows.txt -> (deleted)
 # 2026-12-16, Max ("ok"): budget.plot retired; budget.bill now names the tool result before the largest growth
@@ -43,10 +45,8 @@ loadout/checks/dusk/dusk.exitkind -> (deleted)
 loadout/checks/dusk/dusk.leaks -> (deleted)
 loadout/checks/dusk/dusk.promises -> (deleted)
 loadout/checks/nap/nap.blur -> (deleted)
-loadout/checks/nap/nap.gitgc -> (deleted)
 loadout/checks/nap/nap.hotlist -> (deleted)
 loadout/checks/nap/nap.slice -> (deleted)
-loadout/checks/nap/nap.stale -> (deleted)
 loadout/kits/find/index/index.bits -> (deleted)
 loadout/kits/find/index/index.ring -> (deleted)
 loadout/kits/find/index/index.cascade -> (deleted)
@@ -64,8 +64,6 @@ loadout/kits/find/route/route.scopefence -> (deleted)
 loadout/kits/find/route/route.survival -> (deleted)
 loadout/kits/limit/cache/cache.paths -> (deleted)
 loadout/kits/limit/cache/cache.siblings -> (deleted)
-loadout/kits/limit/cache/cache.twins -> (deleted)
-loadout/kits/limit/cache/cache.unused -> (deleted)
 loadout/kits/limit/tools/tools.subset -> (deleted)
 loadout/kits/limit/spend/spend.admit -> (deleted)
 loadout/kits/limit/spend/spend.bank -> (deleted)
@@ -171,3 +169,6 @@ loadout/kits/find/reads/reads.limit -> (deleted)
 loadout/kits/find/reads/reads.logtail -> (deleted)
 loadout/kits/limit/spend/spend.split -> (deleted)
 loadout/kits/find/route/route.resumepin/prices.json -> loadout/kits/find/route/route.stamp/prices.json
+# 2026-12-18, Max ("delete any rule you find that might improve the whole of the operation"): the RULES.md ritual, never re-read in session 276c7ae1
+.claude/braces/rules-ledger.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/rules-ledger.brace -> (deleted)

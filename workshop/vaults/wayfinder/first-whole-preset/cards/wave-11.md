@@ -50,7 +50,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 106 proof.assay
 - bred: `assayer` x `ledger.grades`, graft (assayer takes a sample and tests it for purity; grades gives a grade by evidence; the child re-checks 3 random cited lines and sets the grade from how many hold)
 - asks: how many of this answer's cited lines are really there?
-- runs: `assay.py ANSWER`. Picks 3 cited `path:line` marks by a fixed seed, opens each file, checks the quoted text is on that line, prints held/3.
+- runs: assay.py ANSWER. Picks 3 cited `path:line` marks by a fixed seed, opens each file, checks the quoted text is on that line, prints held/3.
 - costs: 0 at start; 3 file reads a run.
 - rests on: `assayer`, `ledger.grades`.
 - floor: none on tasks; its own error: agrees with a full check on 30 answers in at least 27.

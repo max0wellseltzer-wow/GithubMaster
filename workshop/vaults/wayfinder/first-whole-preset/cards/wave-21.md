@@ -41,7 +41,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 205 recall.halflife
 - bred: `memory.decay` x `ic-decay`, crossover (decay uses a guessed rate; rank correlation over horizons gives a measured one)
 - asks: how many days until a note stops being used?
-- runs: script `halflife.py`: for each note, age at last use from the recall ledger; Spearman of age against later use at 1, 7, 30 days; prints the age where it drops below 0.1.
+- runs: script halflife.py: for each note, age at last use from the recall ledger; Spearman of age against later use at 1, 7, 30 days; prints the age where it drops below 0.1.
 - costs: 0 at start.
 - rests on: memory.decay, ic-decay, recall.ledger.
 - floor: none; read only.

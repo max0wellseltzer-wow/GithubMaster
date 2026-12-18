@@ -1,7 +1,0 @@
-pid 8372
-idle 90 start 104
-1 {"path": "/v1/messages", "t": 21, "model": "claude-sonnet-5-5", "msgs": 1, "tools": 0, "chars": 315, "sys": "", "status": 429, "input": 0, "write": 0, "read": 0, "out": 0}
-2 {"path": "/v1/messages", "t": 50, "model": "claude-sonnet-5-5", "msgs": 2, "tools": 12, "chars": 53664, "sys": "x-anthropic-billing-header: cc_version=2.1.316.057; cc_entrypoint=cli; You are Claude Code, Anthropic's offici", "status": 200, "input": 2, "write": 15518, "read": 0, "out": 4}
-3 {"path": "/v1/messages", "t": 64, "model": "claude-sonnet-5-5", "msgs": 4, "tools": 12, "chars": 53871, "sys": "x-anthropic-billing-header: cc_version=2.1.316.057; cc_entrypoint=cli; You are Claude Code, Anthropic's offici", "status": 200, "input": 4, "write": 2389, "read": 13154, "out": 74}
-4 {"path": "/v1/messages", "t": 88, "model": "claude-sonnet-5-5", "msgs": 6, "tools": 12, "chars": 54862, "sys": "x-anthropic-billing-header: cc_version=2.1.316.057; cc_entrypoint=cli; You are Claude Code, Anthropic's offici", "status": 200, "input": 2, "write": 168, "read": 15543, "out": 11}
-other []

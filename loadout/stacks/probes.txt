@@ -16,3 +16,4 @@ checks/assay/assay.order
 kits/test/lift/lift.bisect
 kits/test/lift/lift.dupes
 kits/test/lift/lift.snapshot
+checks/rerun/rerun.ci

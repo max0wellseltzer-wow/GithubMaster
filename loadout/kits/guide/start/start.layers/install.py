@@ -23,7 +23,7 @@ G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any de
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-KNOWN = ("atlas", "ledger", "proof", "recap")
+KNOWN = ("atlas", "ledger", "proof", "recap", "finish")
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/layers.py" {}'
 
 

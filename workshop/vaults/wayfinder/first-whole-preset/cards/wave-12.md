@@ -32,7 +32,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 114 claims.lineage
 - bred: `lineage-parent-older-check` x `ledger.cite`, crossover (lineage checks a parent is older than its child; cite names a source; the child checks the cited file is older than the claim)
 - asks: was the source written before the claim that cites it?
-- runs: `lineage.py LEDGER`. For each row, compares the modified time of the cited file with the row's date; prints rows where the file is newer.
+- runs: lineage.py LEDGER. For each row, compares the modified time of the cited file with the row's date; prints rows where the file is newer.
 - costs: 0 at start; one run a ledger.
 - rests on: `lineage-parent-older-check`, `ledger.cite`.
 - floor: none on tasks; runs in under 1 second on 500 rows.
@@ -86,7 +86,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 120 proof.inverse
 - bred: `adversary-eye` x `claims.tests`, crossover (adversary looks for the way a claim breaks; tests runs tests; the child inverts one assert in a copy and checks the test then fails)
 - asks: does this test fail when its claim is false?
-- runs: `inverse.py TESTFILE`. In a temp copy, rewrites one `==` to `!=` per run for 5 asserts, runs the test, prints how many asserts changed the result. Never edits the real file.
+- runs: inverse.py TESTFILE. In a temp copy, rewrites one `==` to `!=` per run for 5 asserts, runs the test, prints how many asserts changed the result. Never edits the real file.
 - costs: 0 at start; 5 test runs a file.
 - rests on: `adversary-eye`, `claims.tests`.
 - floor: none on tasks; the real file is byte-identical after a run.

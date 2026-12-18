@@ -2,6 +2,7 @@
 away: skillOverrides "user-invocable-only", the list coming from the repo's transcripts.
 
     python <GithubMaster>/loadout/kits/limit/skills/skills.shelf/install.py <repo> [--plan] [--local]
+    python install.py <repo> --bytes         what the repo's own skills cost in the listing: listed vs shelved bytes
     python install.py --selftest
 
 Listed: the names in every `skill_listing` attachment of the repo's last WINDOW sessions (~/.claude/projects/<repo as
@@ -25,6 +26,9 @@ listing is 21,577 chars for the same 42 (chars, not billed tokens: not measured 
 this repo used no skill, so --plan shelves all 42 (17 built in, 25 of the claude.ai plugin).
 Not known: whether a cloud session honours the repo's skillOverrides for skills the platform adds; and refusals:
 a session that needed a shelved skill sees only /name. Kill test: a Skill call that fails on a shelved name.
+--bytes (IDEAS.md #4, 2026-12-18): measures, with no transcript needed, the listing bytes of the repo's own skills
+(.claude/skills/*/SKILL.md: name plus description, the text every request carries) split into listed and shelved by
+the skillOverrides in .claude/settings.json and settings.local.json: the before/after of a shelf in bytes.
 Safe to run again.
 """
 
@@ -116,6 +120,25 @@ def install(repo: Path, projects: Path = Path.home() / ".claude" / "projects", w
     return got
 
 
+def listing_bytes(repo: Path) -> dict:
+    """{"listed": [n, bytes], "shelved": [n, bytes]} for the repo's own skills: name + description, as listed."""
+    over = {}
+    for name in ("settings.json", "settings.local.json"):
+        target = Path(repo) / ".claude" / name
+        try:
+            over |= (json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}).get("skillOverrides") or {}
+        except ValueError:
+            pass
+    got = {"listed": [0, 0], "shelved": [0, 0]}
+    for skill in sorted((Path(repo) / ".claude" / "skills").glob("*/SKILL.md")):
+        text = skill.read_text(encoding="utf-8", errors="replace")
+        desc = re.search(r"^description:\s*(.*)$", text, re.M)
+        size = len(skill.parent.name.encode()) + len((desc.group(1) if desc else "").encode()) + 4   # "- name: desc\n"
+        side = got["shelved" if over.get(skill.parent.name) in (HIDE, "off") else "listed"]
+        side[0], side[1] = side[0] + 1, side[1] + size
+    return got
+
+
 def selftest() -> int:
     import tempfile
     bad, home = [], Path(tempfile.mkdtemp())
@@ -154,6 +177,12 @@ def selftest() -> int:
     wrote = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("skillOverrides", {})
     bad += ["--local did not write settings.local.json"] * (sorted(wrote) != local["shelve"] or not wrote)
     bad += ["--local wrote settings.json"] * ("skillOverrides" in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")))
+    for n, desc in (("aa", "x" * 96), ("bb", "y" * 46)):
+        (repo / ".claude" / "skills" / n).mkdir(parents=True)
+        (repo / ".claude" / "skills" / n / "SKILL.md").write_text(f"---\nname: {n}\ndescription: {desc}\n---\n", encoding="utf-8")
+    (repo / ".claude" / "settings.local.json").write_text(json.dumps({"skillOverrides": {"bb": HIDE}}), encoding="utf-8")
+    measured = listing_bytes(repo)
+    bad += [f"--bytes measured {measured}, not 1 listed of 102 B and 1 shelved of 52 B"] * (measured != {"listed": [1, 102], "shelved": [1, 52]})
     for item in bad:
         print("  " + item)
     print("SKILLS SHELF FAILED" if bad else f"SKILLS SHELF OK (shelved {', '.join(got['shelve'])}; kept {', '.join(got['kept'])})")
@@ -166,12 +195,19 @@ if __name__ == "__main__":
     ap.add_argument("repo", nargs="?", type=Path)
     ap.add_argument("--plan", action="store_true", help="print the list; write nothing")
     ap.add_argument("--local", action="store_true", help="write .claude/settings.local.json, not settings.json")
+    ap.add_argument("--bytes", action="store_true", help="listing bytes of the repo's own skills: listed vs shelved")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
+    if a.bytes:
+        m = listing_bytes(a.repo)
+        total = m["listed"][1] + m["shelved"][1]
+        print(f"skills.shelf --bytes: {m['listed'][0] + m['shelved'][0]} skills, {total:,} B if all listed; "
+              f"{m['listed'][0]} listed {m['listed'][1]:,} B; {m['shelved'][0]} shelved {m['shelved'][1]:,} B saved per request")
+        sys.exit(0)
     done = install(a.repo, write=not a.plan, file="settings.local.json" if a.local else "settings.json")
     print(f"skills.shelf: {done['sessions']} sessions read, {done['listed']} skills listed; "
           f"{'would shelve' if a.plan else 'shelved'} {len(done['shelve'])}: {', '.join(done['shelve']) or 'none'}; "

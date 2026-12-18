@@ -1,7 +1,0 @@
-# Editing the live mod reaches every open tab (2026-11-01). A lesson, not a rule.
-What happened: session 0f77bdf2 put automatic handoff (at 200k context) into ~/.claude/mods/max-buttons/hooks/tools.tsx before its tests passed, and told Max tabs load it at restart. Claude Code polls the plugin folder every 30 s (debug log: "plugin-dir watch ... polling every 30000ms"), so running tabs took it. Three sessions over 200k each got an unasked "handoff" prompt, 02:45-02:49 EST.
-Harm: 946c83a1 wrote a note, cleared, and its tab's process is gone (cause unknown); its worker on model routing ended with it. 0f77bdf2 treated the prompt as Max's words and wrote a note, then cancelled the clear. 4723a0fd was told to ignore it. Transcripts and notes were kept.
-Also wrong: Max had not asked for automatic handoff. It was Claude's own reading of "apply all our tests".
-Do instead: copy the mod folder, edit and run `claude plugin test <copy>`, and copy files back only when all pass. Scratch script that does this: session 0f77bdf2's safe_fix.py.
-Note the same reload means tabs may already run mod edits that earlier notes said needed a restart. Also, a prompt in the transcript is not proof Max typed it: the mod can submit prompts.
-Automatic handoff is removed. The 2.9 billion token figure (sessions past 180k went on a mean 395 more requests, 14 days) still stands; the cue on the status line remains the only nudge unless Max asks for more.

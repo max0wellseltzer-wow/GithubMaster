@@ -1,6 +1,0 @@
-{
- "control": [],
- "permission": [
-  "If the text does not contain the answer, say I don't know. Do not guess."
- ]
-}
