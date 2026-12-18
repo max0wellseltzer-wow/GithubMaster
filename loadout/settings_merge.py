@@ -107,7 +107,14 @@ def name_owner(name: str) -> str:
 def save(target: Path, settings: dict) -> None:
     """Write the settings whole beside the file, then swap it in: a session starting meanwhile never reads
     half a file. A settings file is read as utf-8-sig, so one PowerShell saved with a mark still parses;
-    one that does not parse raises here in the installer, and is never written over."""
+    one that does not parse raises here in the installer, and is never written over.
+    Where the workspace runs a switchboard (.claude/switchboard.json), every plain hook written is moved into it
+    as a slot first, so an installer run after `ghm context adopt` still stacks (kits/limit/switchboard)."""
+    board = target.with_name("switchboard.json")
+    if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
+        slots = json.loads(board.read_text(encoding="utf-8-sig"))
+        settings = switchboard().absorb(settings, slots)
+        board.write_text(json.dumps(slots, indent=2) + "\n", encoding="utf-8")
     target.parent.mkdir(parents=True, exist_ok=True)
     whole = target.with_name(target.name + ".tmp")
     whole.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
@@ -285,6 +292,11 @@ def piece(path: Path):
     return module
 
 
+def switchboard():
+    """kits/limit/switchboard's code: absorb() and unhook() for a workspace whose hooks run through one."""
+    return piece(LOADOUT / "kits" / "limit" / "switchboard" / "switchboard.base" / "switchboard.py")
+
+
 def start_hook(repo: Path, program: Path) -> str:
     """The SessionStart hook that runs one of GithubMaster's own tools (`<program> --start <workspace>`) on a
     workspace. The command names the tool where GithubMaster is kept on this PC; in GithubMaster's own settings
@@ -414,6 +426,8 @@ def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
             del settings["hooks"][event]
     if removed:
         save(target, settings)
+    if (target.parent / "switchboard.json").is_file():
+        removed += switchboard().unhook(repo_folder(repo), needle, matcher)
     return removed
 
 
