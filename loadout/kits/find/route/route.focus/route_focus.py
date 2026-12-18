@@ -66,7 +66,7 @@ then at most 6 offered names are checked here with one realpath each (plus one f
 Measured: not measured on the bench. No token saving is claimed and no hit rate: the selftest proves the card, its silence
 and its ledger on a made-up table, not that a card helps.
 
-Not proven here, said so: git runs through hookkit.git_path (every GIT_* variable dropped, 60 s limit), not a boxed child with its own
+Not proven here, said so: git runs through hookkit.git_answer (every GIT_* variable dropped, 60 s limit), not a boxed child with its own
 process group and a bounded output (the git calls are `rev-parse` with fixed arguments). The table is not carried with a sum
 of its own bytes: a table cut short still parses and says less, so this hook says less (silence is its default), and the
 next `learn` rebuilds it whole.
@@ -357,9 +357,9 @@ def selftest() -> int:
     bad += ["an agent id of 200 characters was refused"] * (focus(ev("fix the invoice total", "SubagentStart", agent_id="a" * 200), NOW) is None)
 
     # 4. what is counted: two git calls for a prompt with words, none without; a prompt is read to its 4,000th character
-    calls, real_git, real_path = [], kit.git, kit.git_path             # both of the kit's ways to run git are counted
+    calls, real_git, real_path = [], kit.git, kit.git_answer             # both of the kit's ways to run git are counted
     kit.git = lambda *a, **k: calls.append(a) or real_git(*a, **k)
-    kit.git_path = lambda *a, **k: calls.append(a) or real_path(*a, **k)
+    kit.git_answer = lambda *a, **k: calls.append(a) or real_path(*a, **k)
     try:
         focus(ev("fix the invoice total"), NOW)
         wordy = len(calls)
@@ -375,7 +375,7 @@ def selftest() -> int:
             focus(event, NOW)
             early[label] = len(calls)
     finally:
-        kit.git, kit.git_path = real_git, real_path
+        kit.git, kit.git_answer = real_git, real_path
     bad += [f"a prompt with words made {wordy} git calls, wanted 2; one with none made {wordless}, wanted 0"] * (wordy != 2 or wordless != 0)
     bad += [f"these were not refused before any git call: {[k for k, v in early.items() if v]}"] * any(early.values())
     bad += ["a one-character session id was refused"] * (focus(ev("fix the invoice total", session_id="s"), NOW) is None)
@@ -673,7 +673,7 @@ def selftest() -> int:
     if work.is_dir():
         main_lines = len(lines())
         card = focus({**ev("fix the invoice total"), "cwd": str(work)}, NOW)
-        own = Path(kit.git_path(work, "rev-parse", "--absolute-git-dir")) / synapse.LEDGER
+        own = Path(kit.git_answer(work, "rev-parse", "--absolute-git-dir")) / synapse.LEDGER
         bad += [f"a linked worktree gave {card!r}, wanted the main repo's table to be read"] * (said(card) != want)
         bad += ["a linked worktree's card went to the main repo's ledger, or to none"] * (len(lines()) != main_lines or len(lines(own)) != 1)
     else:
@@ -798,13 +798,13 @@ def selftest() -> int:
             bad += [f"wired in one repository, the session in {label}: the card is {got!r}, wanted {'one' if want else 'none'}"] * (bool(got) is not want)
         bad += [f"a ledger or anything else was kept in a repository the hook is not wired in: {sorted(set(os.listdir(other / '.git')) - set(listed))}"] * (
             sorted(os.listdir(other / ".git")) != listed)
-        calls, real_git, real_path = [], kit.git, kit.git_path
+        calls, real_git, real_path = [], kit.git, kit.git_answer
         kit.git = lambda *a, **k: calls.append(a) or real_git(*a, **k)
-        kit.git_path = lambda *a, **k: calls.append(a) or real_path(*a, **k)
+        kit.git_answer = lambda *a, **k: calls.append(a) or real_path(*a, **k)
         try:
             focus(ev("fix the invoice total"), NOW)
         finally:
-            kit.git, kit.git_path = real_git, real_path
+            kit.git, kit.git_answer = real_git, real_path
         bad += [f"in the project's own folder the project rule cost {len(calls) - 2} more git calls, wanted none"] * (len(calls) != 2)
     finally:
         os.environ.pop("CLAUDE_PROJECT_DIR", None)

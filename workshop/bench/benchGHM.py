@@ -110,6 +110,7 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
 PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
+SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -2726,6 +2727,9 @@ def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) ->
 
 def case_verdict_selftest() -> bool:
     return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(0, 0, 0).startswith("TOO FEW")      # 0 cases: never TIE, WIN or LOSS
+            and not case_verdict(3, 3).startswith("TOO FEW")     # exactly MIN_CASES (6): a verdict
+            and case_verdict(5, 1).startswith("TIE") and case_verdict(0, 0, 5).startswith("TOO FEW")
             and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
             and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
 
@@ -2885,6 +2889,40 @@ def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(lambda job: eval_run(*job, model), jobs))
     return rows, eval_verdicts(rows)
+
+
+def skill_report(rows: list[dict]) -> list[str]:
+    """What every skill-eval run so far says, per skill (its newest run of each case and arm): the lift (mean pass rate
+    with the skill minus without), how often the Skill tool was called, and two lists to act on. NEVER CALLED: the
+    skill was installed and no with-run called it, so its description does not match the asks it is for (fix the
+    description, not the body). WORSE THAN NONE: with the skill the runs passed less. Lifts are one run an arm on a
+    few cases each: they rank where to look, not verdicts (case_verdict gives those)."""
+    newest: dict = {}
+    for row in rows:
+        newest[(row["skill"], row["case"], row["arm"])] = row
+    by: dict = {}
+    for (skill, _, arm), row in newest.items():
+        if row.get("rate") is not None:
+            got = by.setdefault(skill, {"with": [], "without": [], "called": 0})
+            got[arm].append(row["rate"])
+            got["called"] += arm == "with" and bool(row.get("skill_called"))
+    ranked = sorted(((sum(v["with"]) / len(v["with"]) - sum(v["without"]) / len(v["without"]), k, len(v["with"]), v["called"])
+                     for k, v in by.items() if v["with"] and v["without"]), key=lambda x: (-x[0], x[1]))
+    lines = [f"{len(ranked)} skills, {len(newest)} newest runs. Lift = pass rate with the skill minus without (one run an arm).",
+             "| lift | skill | cases | Skill called |", "|---|---|---|---|"]
+    lines += [f"| {lift:+.2f} | {skill} | {n} | {called} of {n} |" for lift, skill, n, called in ranked]
+    never = [skill for _, skill, _, called in ranked if called == 0]
+    worse = [f"{skill} ({lift:+.2f})" for lift, skill, _, _ in ranked if lift < 0]
+    return lines + ["", "NEVER CALLED (fix the description): " + (", ".join(never) or "none"),
+                    "WORSE THAN NONE (read its with-runs): " + (", ".join(worse) or "none")]
+
+
+def skill_report_selftest() -> bool:
+    row = lambda skill, case, arm, rate, called=True: {"skill": skill, "case": case, "arm": arm, "rate": rate, "skill_called": called}
+    lines = skill_report([row("a", "c", "with", 0.0), row("a", "c", "with", 1.0), row("a", "c", "without", 0.5),
+                          row("b", "c", "with", 0.2, False), row("b", "c", "without", 0.5)])
+    return (lines[3] == "| +0.50 | a | 1 | 1 of 1 |" and lines[4] == "| -0.30 | b | 1 | 0 of 1 |"
+            and lines[-2].endswith(": b") and lines[-1].endswith(": b (-0.30)"))
 
 
 def skill_evals_selftest() -> bool:
@@ -4458,6 +4496,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
                     "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
     ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
+    ap.add_argument("--skill-evals-report", action="store_true", help="every skill ranked by its lift over no skill, from "
+                    "skillevals.txt (each case's newest runs), and the skills NEVER CALLED or WORSE THAN NONE. Reads only")
     return ap
 
 
@@ -4608,10 +4648,17 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = build_parser()
     a = ap.parse_args()
+    if a.skill_evals_report:
+        rows = [json.loads(line) for line in SKILLEVALS.read_text(encoding="utf-8").splitlines() if line.strip()] \
+            if SKILLEVALS.is_file() else []
+        print("\n".join(skill_report(rows)))
+        return 0
     if a.skill_evals:
         rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
-        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
-        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        kept = SKILLEVALS
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S")
+        with kept.open("a", encoding="utf-8") as record:
+            record.write("".join(json.dumps({"t": stamp, **row}) + "\n" for row in rows))
         cost = sum(row["cost"] + row["judge_cost"] for row in rows)
         print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
               f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "

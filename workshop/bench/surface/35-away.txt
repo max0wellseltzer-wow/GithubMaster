@@ -1,0 +1,19 @@
+# command: ghm away --help
+usage: ghm away [-h] [--repo REPO] [--max-usd MAX_USD]
+                [--max-tokens MAX_TOKENS] [--max-minutes MAX_MINUTES]
+                [--plan-stop PLAN_STOP]
+                task
+
+a capped overnight claude run on its own branch
+
+positional arguments:
+  task
+
+options:
+  -h, --help            show this help message and exit
+  --repo REPO
+  --max-usd MAX_USD
+  --max-tokens MAX_TOKENS
+  --max-minutes MAX_MINUTES
+  --plan-stop PLAN_STOP
+[exit 0]

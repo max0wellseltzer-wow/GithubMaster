@@ -100,13 +100,23 @@ def swallowed(ev: dict, err: BaseException) -> None:
         pass
 
 
+def arg(text: str):
+    """text as the child gets it: as is when the locale can encode it, else its UTF-8 bytes."""
+    try:
+        os.fsencode(text)
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-8")
+
+
 def git(top, *args: str, given: dict | None = None) -> str:
     """git run in `top`. Every GIT_* variable is dropped: git exports its index, folder, author and date to its own
     hooks, so from pre-commit a selftest's sandbox would reach the real repo. The folder alone decides. `given`
-    adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...})."""
+    adds variables on purpose (a selftest's dated commit: {"GIT_AUTHOR_DATE": ...}). An argument the locale cannot
+    encode (a path holding U+2028 under an ASCII locale) goes as UTF-8 bytes, as git stores paths, not as a crash."""
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(given or {})}
     try:
-        return subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+        return subprocess.run(["git", "-c", "core.quotepath=false", *map(arg, args)], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=60, env=env).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -165,6 +175,30 @@ def home(top) -> Path:
     """The checkout's git folder (a worktree has its own), or .claude/ where there is no git."""
     found = git(top, "rev-parse", "--absolute-git-dir").strip()
     return Path(found) if found else Path(top) / ".claude"
+
+
+def git_path(top, name: str):
+    """Where git keeps `name` (info/exclude, info/keep-uncommitted) for this checkout, or None without git. In a
+    linked worktree that is the main clone's .git/info/, not <git dir>/info/: git reads exclude only from there."""
+    where = git(top, "rev-parse", "--git-path", name).strip()
+    return (Path(where) if Path(where).is_absolute() else Path(top) / where) if where else None
+
+
+KEEP_LIST = "info/keep-uncommitted"
+
+
+def kept(top) -> list:
+    """Paths (relative to the checkout, / separators) a session listed as left uncommitted on purpose, in the clone's
+    own <git dir>/info/keep-uncommitted: one per line, '#' starts a comment. Never committed. sweep.hookfiles
+    writes it (`keep`, `unkeep`) and hides each path from git status; savepoint.autosave never commits one."""
+    path = git_path(top, KEEP_LIST)
+    if path is None:
+        return []
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []    # git cuts only at \n
+    except OSError:
+        return []
+    return [p for p in (x.split("#")[0].strip().lstrip("/") for x in lines) if p]
 
 
 def exclude(top, rel: str) -> None:
@@ -1072,7 +1106,7 @@ def part(name: str, hook: bool):
         half_installed(ImportError(f"{name}.py, a part of this hook, did not load: {type(err).__name__}: {err}"))
 
 
-def git_path(top, *args: str) -> str:
+def git_answer(top, *args: str) -> str:
     """The one path git answers `args` with in `top` (`rev-parse --show-toplevel`), "" where it gives none. Read as
     the BYTES git wrote (named): git() reads text, and Python's text reading turns every carriage return into a line
     feed, in the middle of a name too."""
@@ -1120,20 +1154,20 @@ def root_lace(ev: dict) -> Path:
         start = start.resolve()
     except (OSError, RuntimeError):                     # the process's own folder is gone, or a loop of links
         return start
-    top = git_path(start, "rev-parse", "--show-toplevel")
+    top = git_answer(start, "rev-parse", "--show-toplevel")
     return Path(top) if top else start
 
 
 def home_lace(top) -> Path:
     """The checkout's git folder (a worktree has its own), or .claude/ where there is no git."""
-    found = git_path(top, "rev-parse", "--absolute-git-dir")
+    found = git_answer(top, "rev-parse", "--absolute-git-dir")
     return Path(found) if found else Path(top) / ".claude"
 
 
 def repository(top) -> str:
     """The git folder a checkout shares with its worktrees (git's common folder), by its real path; "" where git
     names none."""
-    found = git_path(top, "rev-parse", "--git-common-dir")
+    found = git_answer(top, "rev-parse", "--git-common-dir")
     return os.path.realpath(os.path.join(top, found)) if found else ""
 
 
@@ -2218,6 +2252,11 @@ def selftest() -> int:
     (Path(top) / odd).write_bytes(b"x = 1\n")
     git(top, "add", odd)
     bad += ["a non-ASCII path was quoted"] * ("\u00e9.py" not in git(top, "ls-files").splitlines())
+    try:                                    # under an ASCII locale this name cannot go as text: it goes as bytes
+        git(top, "ls-files", "--", "a\u2028b")
+        bad += ["arg() changed a name the locale can encode"] * (arg("a.py") != "a.py")
+    except UnicodeError:
+        bad += ["git() raised on a name the locale cannot encode"]
     bad += ["save left a temp file"] * any(p.name.endswith(".tmp") for p in home(top).iterdir())
     bad += ["command not read"] * (command({"tool_input": {"command": "ls"}}) != "ls")
     gt = chr(62)                                     # ">" spelled out: a guard reading this file sees no redirect
