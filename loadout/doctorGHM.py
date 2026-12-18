@@ -878,9 +878,14 @@ def selftest() -> int:
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
                   ("a library another hook imports stays", library_stays)]
         (repo / ".claude" / "startpack.txt").write_text('# the start list\nfirst python -S -B "x/graph_map.py"\n', encoding="utf-8")
+        unrun = "graph_map.py" not in runners(repo)        # no hook runs cache_startpack.py --hook yet
+        local.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command":
+                         'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}]}}), encoding="utf-8")
         listed = "graph_map.py" in runners(repo) and "start list" not in startpack_commands(repo)
         (repo / ".claude" / "startpack.txt").unlink()
-        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed)]
+        local.unlink()
+        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed),
+                  ("a start list no hook runs wires nothing", unrun)]
         cases += [("a graph_serve.py .mcp.json runs stays", run_by_mcp),
                   ("an edited graph_serve.py stays", edited),
                   ("a tracked graph_serve.py stays", tracked_stays),
