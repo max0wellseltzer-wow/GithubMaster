@@ -22,5 +22,4 @@ Read `CONTRACT.md` only (`ghm contract` prints it anywhere), then run `ghm`. Do 
 
 - Then `README.md` (front page only) and the README of the folder you work in.
 - Making a tool, testing, or a new kind of record: `workshop/maps/DEEPER.md` first. Every piece: `workshop/maps/PIECES.md`.
-- Before a commit: `python -B workshop/bench/benchGHM.py --selftests --changed` (about 20 s, on the gate's hostile machine) runs only the selftests your change reaches; the gate's full pass takes 20+ minutes.
 - Done when `python -B workshop/bench/verifyGHM.py` prints `VERIFY OK`.
