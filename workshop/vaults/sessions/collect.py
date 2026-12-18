@@ -317,7 +317,8 @@ def selftest():
     said = {ask_key("t.md", "say yes to A"): {**row, "answer": "yes"}, ask_key("t.md", "B waits"): {**row, "answer": "later"},
             ask_key("t.md", "C old"): {**row, "answer": "forget"}, ask_key("t.md", "remove D?"): {**row, "answer": "remove it"},
             ask_key("t.md", "Reply `discard` so the stash is dropped"): {**row, "answer": "discard"},
-            ask_key("t.md", "E"): {**row, "answer": "done"}, "gone.md:00000000": {**row, "answer": "yes"}}
+            ask_key("t.md", "E"): {**row, "answer": "done"}, "zeta.md:00000000": {**row, "answer": "no"},
+            "gone.md:00000000": {**row, "answer": "yes"}, "alpha.md:ffffffff": {**row, "answer": "go"}}
     _, und = build([c], {}, said)
     assert "Max answered: a session can do it now (2)" in und and "Waits on Max (2)" in und, und     # later stays
     assert "Forgotten by Max (1)" in und and "Max says done (1)" in und, und
@@ -329,18 +330,71 @@ def selftest():
     assert "- remove D? [Max answered `remove it` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und
     held = [ln for ln in und.split("## Waits on Max")[1].split("## ")[0].splitlines() if "stash" in ln]
     assert held and "only the asking session can act: https://claude.ai/code/session_x" in held[0], und   # never 'a session can do it'
-    assert "match no bullet now (1)" in und and "- gone.md:00000000: `yes` on 2026-12-10\n" in und, und   # an orphan is shown, not dropped
+    # an answer that matches no bullet is shown, not dropped; three of them come in a-z order of their keys
+    assert "match no bullet now (3)" in und and und.endswith(
+        "\n\n- alpha.md:ffffffff: `go` on 2026-12-10\n- gone.md:00000000: `yes` on 2026-12-10\n- zeta.md:00000000: `no` on 2026-12-10\n"), und
+    orphans = [f"{name}.md:{i:08x}" for i, name in enumerate(("kilo", "bravo", "tango", "echo", "papa", "delta", "yankee", "golf"))]
+    assert lost_answers([c], dict.fromkeys(orphans + [ask_key("t.md", "E")])) == sorted(orphans), lost_answers([c], dict.fromkeys(orphans))
     # the name an answer is filed under is on disk in ANSWERS.tsv: it must not change (spaces in the bullet do not count)
     assert ask_key("t.md", "B waits") == ask_key("t.md", " B   waits ") == "t:d7e8ed16", ask_key("t.md", "B waits")
     assert build([c], {}) == build([c], {}, {}) and "Max answered" not in build([c], {})[1]   # no answers: nothing new
     c["sections"]["done"] = [c["sections"]["left undone"].pop(0)]                             # the work got done
-    assert lost_answers([c], said) == ["gone.md:00000000"] and "a session can do it now (1)" in build([c], {}, said)[1]
+    assert lost_answers([c], said) == ["alpha.md:ffffffff", "gone.md:00000000", "zeta.md:00000000"]     # a bullet in Done still matches
+    assert "a session can do it now (1)" in build([c], {}, said)[1]
     assert origin_only("they stay uncommitted") and not origin_only("Nothing unpushed.") and not origin_only("merge #5")
     assert origin_only("say push", True) and not origin_only("say push") and not origin_only("commit on your PC", True)
     # two shapes two blind readers called origin-only and the words above missed (second read, 2026-12-18)
     assert origin_only("preset.txt still modified in the `acu` worktree") and origin_only("Decide what to do with the saved patch.")
     assert not origin_only("the worktree on your PC") and not origin_only("apply the patch from #12")
     assert not origin_only("tell the session; that session is finished; a new one must continue the stash")
+    # the word lists, one row for each of their words: (bullet, its session reports unpushed work, the words origin_only hands back)
+    for text, unpushed, held in (
+            ("Stashed changes wait for a decision.", False, "stash"), ("Two files stay uncommitted.", False, "uncommitted"),
+            ("The fix is not committed yet.", False, "not committed"), ("An untracked notes file is left.", False, "untracked"),
+            ("The branch is not pushed.", False, "not pushed"), ("One unpushed branch is left.", False, "unpushed"),
+            ("Nothing unpushed is left.", False, ""), ("There is no unpushed work.", False, ""),
+            ("Say yes and it will commit it.", False, "commit it"), ("It will commit items one by one.", False, ""),
+            ("The file is on the cloud machine.", False, "cloud machine"), ("See /home/user/notes.txt first.", False, "/home/user/"),
+            ("The build is in its container.", False, "in its container"), ("The build is in the container.", False, "in the container"),
+            ("The build is in that container.", False, "in that container"), ("The build is in this container.", False, "in this container"),
+            ("The build is in a container.", False, ""), ("The session is blocked until then.", False, "session is blocked"),
+            ("Answer so the session can go on.", False, "so the session can"), ("Allow the force-push of the branch.", False, "force-push"),
+            ("Pick what to do with the worktree.", False, "worktree"), ("Two worktrees are left.", False, ""),
+            ("Decide about the saved patch.", False, "saved patch"),
+            # HELD_IF: these count only when the session's record says unpushed work
+            ("Say go and it will commit.", True, "commit"), ("Say go and it will commit.", False, ""),
+            ("It will commit items one by one.", True, "commit"), ("Say go to push the branch.", True, "push"),
+            ("Say go to push the branch.", False, ""), ("Say go and it will proceed.", True, "proceed"),
+            ("Say go and it will proceed.", False, ""), ("Approve the plan first.", True, "approve"),
+            ("Approve the plan first.", False, ""), ("Answer the permission prompt.", True, "permission prompt"),
+            ("Answer the permission prompt.", False, ""), ("The commits are pushed already.", True, ""),
+            ("Its approval is pending.", True, ""), ("The plan is approved and the run proceeds.", True, ""),
+            # MAX_PC: the bullet names Max's own computer, so no session's machine holds it
+            ("Drop the stash on your PC.", True, ""), ("Drop the stash on your pc.", False, ""), ("The stash is in C:\\brain.", True, ""),
+            ("The stash is in C:/brain.", True, ""), ("Run the stash step in PowerShell.", True, ""),
+            ("The stash holds the NPC notes.", False, "stash"), ("The stash has doc:/notes in it.", False, "stash"),
+            # FREED: the bullet itself says another session can take it
+            ("The stash is left; a new one must take it.", True, ""), ("The stash is left; a new session can take it.", True, ""),
+            ("The stash is left; a new one should take it.", True, ""), ("The stash is left; that session is finished.", True, ""),
+            ("The stash is something any session can pop.", True, ""), ("The stash is left. Any session can pop it.", True, ""),
+            ("The stash is left; a new one will take it.", False, "stash")):
+        assert origin_only(text, unpushed) == held, (text, unpushed, origin_only(text, unpushed))
+
+    def answered(bullet, answer):
+        """The line UNDONE.md holds, under "Max answered", for one [max] bullet that Max answered `answer`."""
+        card = {**parse(sample), "file": "t.md"}
+        card["sections"]["left undone"] = ["[max] " + bullet]
+        lines = group_of(build([card], {}, {ask_key("t.md", bullet): {**row, "answer": answer}})[1], "Max answered").splitlines()
+        return next(ln for ln in lines if ln.startswith(f"- {bullet} [Max answered `{answer}` on 2026-12-10 in session s9"))
+
+    # an act that cannot be taken back is re-confirmed, whether the answer names it or only the bullet does (a plain `yes`)
+    confirm = ": re-confirm with Max before the act] ("
+    assert confirm in answered("Delete the old logs of item F?", "yes") and confirm not in answered("Keep the old logs of item F?", "yes")
+    for act in ("discard both", "delete it", "removing is fine", "Drop it", "wipe it", "erase it", "purge it", "overwrite it", "FORCE it"):
+        assert confirm in answered("Pick what happens to item F.", act), act                 # the answer names the act
+        assert confirm in answered(f"Item F: {act}?", "yes"), act                             # only the bullet does
+    for plain in ("yes", "keep both", "enforce the rule", "the backdrop stays"):
+        assert confirm not in answered("Pick what happens to item F.", plain), plain
     # the same bullet: held when its session's record says unpushed work, any session's when the record says no or is not there
     c2 = {**parse(sample), "file": "t.md"}
     c2["sections"]["left undone"] = ["[max] say push"]
@@ -469,7 +523,8 @@ def selftest_lessons():
     assert words("a fix on CI ran") == {"fix", "ran"}                    # three letters are a word, two are not
     got = group_lessons(cards)
     assert [(g[0], len(g[1])) for g in got] == [(("hook", "stop"), 5), (("conflict", "merge"), 3)], got
-    assert [len(g[2]) for g in got] == [5, 3] and got[0][2][0] == (lines[0], cards[0]), got       # a group holds its own lines
+    first_line, first_card = got[0][2][0]
+    assert [len(g[2]) for g in got] == [5, 3] and first_line == lines[0] and first_card == cards[0], got      # a group holds its own lines
     # cards with no id count by file name; two pairs seen in as many sessions come out in a-z order, not in card order
     loose = [{"id": "", "file": f"n{i}.md", "sections": {"lessons": ["zeta yoke", "alpha beta"]}} for i in range(3)]
     assert [(g[0], sorted(g[1])) for g in group_lessons(loose)] == [

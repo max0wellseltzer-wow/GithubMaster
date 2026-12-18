@@ -37,8 +37,8 @@ deck pull  reads Deck's asks and files an answer in ANSWERS.tsv only when Deck's
         That is as strong as Deck's rule that a session may not reply, and no stronger.
         Deck is looked for as: the command in GHM_DECK, else `deck` on PATH, else `python -m deck` in the checkout
         DECK_SRC names or a deck folder beside this repo. Not found: one line, exit 0, nothing written. A Deck
-        call that fails, runs over 60 seconds or prints something else, or an ANSWERS.tsv that cannot be written:
-        one line, exit 2, nothing written.
+        call that fails, runs over 60 seconds or prints something else, a file of the vault that cannot be read
+        (a card, ANSWERS.tsv), or an ANSWERS.tsv that cannot be written: one line, exit 2, nothing written.
 
 The reply line:   ask-3fa2c1: 1 remove archived; 2 01 yes; 3 later
   ask-3fa2c1  names the menu (6 hex made from the bullets it shows). No bullet holds such a word, so a line
@@ -180,9 +180,10 @@ def find_menu(keys, code):
             if menu_code(keys[s:s + n]) == code]
 
 
-def brain_lint():
-    """brain's menu_lint module, loaded by path (BRAIN_HOME, else a brain folder beside GithubMaster), or None."""
-    for home in (os.environ.get("BRAIN_HOME"), HERE.parents[3] / "brain"):
+def brain_lint(here=HERE):
+    """brain's menu_lint module, loaded by path (BRAIN_HOME, else a brain folder beside GithubMaster), or None.
+    here: the folder this file is in, inside GithubMaster (the selftest gives a made-up one)."""
+    for home in (os.environ.get("BRAIN_HOME"), here.parents[3] / "brain"):
         f = Path(home).joinpath(*LINT_AT) if home else None
         if f and f.is_file():
             spec = importlib.util.spec_from_file_location("brain_menu_lint", f)
@@ -247,9 +248,10 @@ def menu_rows(rows, n, start):
                                            else "Nothing waits on Max in the session cards.")
 
 
-def ask_menu(here=HERE, n=7, start=1, today=None):
+def ask_menu(here=HERE, n=7, start=1, today=None, lint_here=HERE):
     """-> (menu text, the lint verdict or None when no brain checkout is found). start: the place in the list of
-    the first item shown, counted from 1; the items are numbered from 1 in every menu."""
+    the first item shown, counted from 1; the items are numbered from 1 in every menu. lint_here: the folder
+    brain_lint starts from; it is this file's own, whichever vault `here` names (the selftest gives a made-up one)."""
     rows, lost = vault(here, today)
     first, shown, none = menu_rows(rows, n, start)
     if none:
@@ -277,7 +279,7 @@ def ask_menu(here=HERE, n=7, start=1, today=None):
         body.append(f"{len(unread)} rows in ANSWERS.tsv cannot be read (fewer than 5 fields); they are listed at the end of UNDONE.md.")
     code = menu_code([r["key"] for r in shown])
     body += ["", f'Reply now: "{code}: ' + "; ".join(f"{i} later" for i in range(1, len(shown) + 1)) + '"']
-    lint, note, verdict = brain_lint(), "menu_lint skipped: no brain checkout found (set BRAIN_HOME).", None
+    lint, note, verdict = brain_lint(lint_here), "menu_lint skipped: no brain checkout found (set BRAIN_HOME).", None
     if lint:
         res = lint.lint("\n".join(head + body))
         verdict = res["verdict"]
@@ -681,7 +683,8 @@ def deck_pull(deck, out, here, today):
 
 def deck_job(job, here=HERE, today=None, **span):
     """Run deck_push or deck_pull -> (exit code, lines). No Deck on this machine: one line, 0. A Deck call that
-    fails, or an ANSWERS.tsv that cannot be written: 2, with one line that says so after the lines already made."""
+    fails, a file of the vault that cannot be read, or an ANSWERS.tsv that cannot be written: 2, with one line that
+    says so after the lines already made."""
     out = []
     try:
         deck = find_deck()
@@ -690,6 +693,8 @@ def deck_job(job, here=HERE, today=None, **span):
         job(deck, out, here, today, **span)
     except DeckFault as e:
         return 2, out + [f"{e}. Nothing was written to the vault."]
+    except OSError as e:                             # the one write is caught where it is made: this is a read
+        return 2, out + [f"The vault could not be read ({e}). Nothing was written to the vault."]
     return 0, out
 
 
@@ -861,6 +866,19 @@ def selftest():
         assert reply_words('say "twin allowed", or say "rename the fallback".') == ["twin allowed", "rename the fallback"]
         assert reply_words("came after no reply from the bot") == [] and reply_words("Merge brain#35") == []
         assert reply_words("Reply `" + "y" * 60 + "` or `" + "n" * 61 + "`") == ["y" * 60]         # 60 letters are offered, 61 are not
+        # the words that offer an answer, one line for each: tell it / tell the session, the kinds of quote, `and`, a named session
+        for text, offered in (
+                ('Tell the session "go ahead".', ["go ahead"]), ("Tell it `stop` when the run ends.", ["stop"]),
+                ("Type \u201ckeep both\u201d to keep them.", ["keep both"]), ("Answer 'ship it' when ready.", ["ship it"]),
+                ("Say it's fine and that's all.", []),                                     # an apostrophe opens no quote
+                ("Reply `merge` and `close`.", ["merge", "close"]), ("Type `one`, and type `two`.", ["one", "two"]),
+                ("Say `a` or say `b` or reply `c`.", ["a", "b", "c"]), ("Reply `yes` OR `no`.", ["yes", "no"]),
+                ('Tell the session "Push helper" to "go".', ["go"]),                       # the session's name is no answer
+                ("Tell the session `Push helper` to `go` or `stop`.", ["go", "stop"]),
+                ("Tell it `go` to end the wait.", ["go"]),                                 # `to` with no quoted word after it names nothing
+                ("Reply `Later`, or `done`, or `forget`, or `undo`, or `Yes`.", ["Yes"]),      # the fixed words are in every menu already
+                ("reply " + "x" * 29 + "`near`", ["near"]), ("reply " + "x" * 30 + "`far`", [])):     # 30 letters between at most
+            assert reply_words(text) == offered, (text, reply_words(text))
         # a heading holds 60 letters at most, cut at a word; a Meaning line holds 300 letters and two sentences at most
         w11, w59, note = " ".join(["abcd"] * 11), " ".join(["abcd"] * 59), " (cut; the rest is in the card)"
         assert short_title(w11 + " abcde") == w11 + " abcde" and short_title(w11 + " abcdef") == w11 == short_title(w11 + " abcde tail")
@@ -988,12 +1006,16 @@ def selftest():
         # (7) the reply line the largest menu prints is one `answer` takes
         wide = Path(tmp) / "wide"
         fixture(wide, extra=100)
+        for span in (slice(0, 100), slice(7, 107)):      # places 1 to 100 and 8 to 107: no menu holds 100, so none printed that name
+            rc, out = say(wide, menu_code(places(wide)[span]) + ": 1 later", "2026-12-10T08:30:00Z")
+            assert rc == 2 and "no longer" in out[0] and "Nothing was written" in out[0] and not filed(wide), (span, out)
         reply99 = ask_menu(wide, 99, today=DAY)[0].splitlines()[-1].split('"')[1]
         assert len(reply99) > 900 and reply99.count(" later") == 99, reply99[:80]
         rc, out = say(wide, reply99, "2026-12-10T09:00:00Z")
         assert rc == 0 and len(filed(wide)) == 99 and "99 rows added" in out[-1], out[-1]
         assert places(wide)[:8] == [r["key"] for r in line0[99:]] and places(wide, 7) == [r["key"] for r in line0]
-        print(f"(7) the 99-item menu's own reply line ({len(reply99)} letters) was filed: 99 rows")
+        print(f"(7) the 99-item menu's own reply line ({len(reply99)} letters) was filed: 99 rows; the name 100 places would make "
+              "is no menu's and filed nothing")
 
         # (8) one answer per line is read as typed; a comma between items is refused; `undo` takes a reply back
         nl = Path(tmp) / "nl"
@@ -1060,6 +1082,35 @@ def selftest():
         assert rc == 0 and sum("taken back" in o for o in out) == 4 and group_sizes(und_now(fs)) == group_sizes(und0), out
         print("(8c) `later.`, `Done!` and `forget.` were filed as later, Done and forget (on a held bullet too) and `undo.` took "
               "a reply back; two marks, a question mark or a space before the mark stay part of a free answer")
+
+        # (8d) the same reply line handed in twice at the same time is filed once: a row with the same time is not a newer one
+        eq = Path(tmp) / "eq"
+        fixture(eq)
+        all_later = ask_menu(eq, 7, today=DAY)[0].splitlines()[-1].split('"')[1]      # all 7 go to the back: the menu keeps its name
+        rc, out = say(eq, all_later, "2026-12-10T09:00:00Z")
+        assert rc == 0 and len(filed(eq)) == 7 and "7 rows added" in out[-1], out
+        once = (eq / "ANSWERS.tsv").read_bytes()
+        for same in ("2026-12-10T09:00:00Z", "2026-12-10T10:00:00+01:00", "2026-12-10T08:59:59Z"):     # the same moment twice, then an older one
+            rc, out = say(eq, all_later, same)
+            assert rc == 0 and len(out) == 8 and all("NOT written. A row with the same or a newer time" in o for o in out[:7]), (same, out)
+            assert "0 rows added" in out[-1] and (eq / "ANSWERS.tsv").read_bytes() == once and len(filed(eq)) == 7, (same, out)
+        rc, out = say(eq, all_later, "2026-12-10T09:00:01Z")                           # one second on: a newer answer, filed
+        assert rc == 0 and "7 rows added" in out[-1] and len(filed(eq)) == 14, out
+        print("(8d) the same line handed in again at the same time (written two ways) or an older one: 0 rows, the 7 filed stay; "
+              "one second later: filed")
+
+        # (8e) `done` and `forget` on a bullet only its session can act on are written, as `later` is: none of them is the act
+        hf = Path(tmp) / "hf"
+        fixture(hf)
+        unc = num["uncommitted"]
+        rc, out = say(hf, f"{code}: {st} forget; {unc} Done", "2026-12-10T09:00:00Z")
+        assert rc == 0 and "NOT written" not in "".join(out) and "2 rows added" in out[-1], out
+        assert {r[0]: r[1] for r in filed(hf)} == {rows[st - 1]["key"]: "forget", rows[unc - 1]["key"]: "Done"}, filed(hf)
+        g = group_sizes(und_now(hf))
+        assert (g["Waits on Max"], g["Forgotten by Max"], g["Max says done"]) == (5, 1, 1) and len(g) == 6, g
+        assert [weigh(rows[st - 1], w)[0] for w in ("later", "done", "forget", "LATER", "Forget", "yes", "discard", "drop")] == [
+            True] * 5 + [False] * 3
+        print("(8e) `forget` and `done` on a held bullet: 2 rows, the bullets left Waits on Max; an act word there is not written")
 
         # (9) a transcript with no origin marks is refused whole; the session id is checked before it becomes part of a row
         solo = Path(tmp) / "solo"
@@ -1160,18 +1211,20 @@ def selftest():
                    "menu_problems": ["no reply line"] * (verdict == "FAIL")}
             lint_file.write_text(f"def lint(text):\n    return {res!r}\n", encoding="utf-8")
 
-        keep_here, keep_home = HERE, os.environ.pop("BRAIN_HOME", None)
-        globals()["HERE"] = Path(tmp) / "pc" / "GithubMaster" / "workshop" / "vaults" / "sessions"
+        keep_home = os.environ.pop("BRAIN_HOME", None)
+        pc = Path(tmp) / "pc" / "GithubMaster" / "workshop" / "vaults" / "sessions"     # where this file sits in a made-up checkout
         try:
-            assert brain_lint() is None                                    # no BRAIN_HOME and no brain folder beside the repo
+            assert brain_lint(pc) is None                                  # no BRAIN_HOME and no brain folder beside the repo
             os.environ["BRAIN_HOME"] = str(Path(tmp) / "nobrain")           # a BRAIN_HOME that holds no lint
-            skipped = ask_menu(big, today=DAY)
-            assert brain_lint() is None and skipped[1] is None, skipped[1]
+            skipped = ask_menu(big, today=DAY, lint_here=pc)
+            assert brain_lint(pc) is None and skipped[1] is None, skipped[1]
             assert skipped[0].splitlines()[1].endswith("menu_lint skipped: no brain checkout found (set BRAIN_HOME)."), skipped[0][:300]
             stub_lint(Path(tmp) / "pc" / "brain", "PASS")                   # a brain folder beside the repo
-            passed = ask_menu(big, today=DAY)
+            assert brain_lint(pc).lint("")["verdict"] == "PASS"
+            passed = ask_menu(big, today=DAY, lint_here=pc)
             assert passed[1] == "PASS" and passed[0].splitlines()[1] == (
                 "Made by code from the session cards in workshop/vaults/sessions. menu_lint: PASS."), passed[0][:300]
+            os.environ["BRAIN_HOME"] = str(Path(tmp) / "pc" / "brain")      # the command line reads the lint BRAIN_HOME names
             rc, text = cli("menu", here=big)
             assert rc == 0 and text == passed[0] + "\n" and text.startswith("# Waits on Max: 7 of 67 shown\n"), text[:200]
             rc, text = cli("menu", "-n", "20", "--from", "8", here=big)
@@ -1182,13 +1235,12 @@ def selftest():
             assert cli("menu", here=bare) == (0, "Nothing waits on Max in the session cards.\n")
             stub_lint(Path(tmp) / "strict", "FAIL")                         # BRAIN_HOME is looked in first
             os.environ["BRAIN_HOME"] = str(Path(tmp) / "strict")
-            failed = ask_menu(big, today=DAY)
+            failed = ask_menu(big, today=DAY, lint_here=pc)                  # the made-up checkout still has its PASS lint beside it
             assert failed[1] == "FAIL", failed[1]
             assert failed[0].splitlines()[1].endswith("menu_lint: FAIL (item 1 no default; no reply line)."), failed[0][:300]
             rc, text = cli("menu", here=big)
             assert rc == 1 and text == failed[0] + "\n", text[:200]           # the menu is still printed; the exit code says FAIL
         finally:
-            globals()["HERE"] = keep_here
             os.environ.pop("BRAIN_HOME", None) if keep_home is None else os.environ.update(BRAIN_HOME=keep_home)
         cmd, cmd2, said_file = Path(tmp) / "cmd", Path(tmp) / "cmd2", Path(tmp) / "said.jsonl"
         fixture(cmd)
@@ -1259,7 +1311,7 @@ def selftest():
         assert sorted(p.name for p in bare.iterdir()) == ["ANSWERS.tsv", "PR-STATE.tsv", "SESSION-META.tsv", "cards"]
         print("(14) collect.py --selftest ran collect's selftest and wrote no page")
 
-        # (15) to (26): Deck. Every Deck call goes to the stand-in above, named through GHM_DECK.
+        # (15) to (27): Deck. Every Deck call goes to the stand-in above, named through GHM_DECK.
         box, dk = Path(tmp) / "deckbox", Path(tmp) / "dk"
         box.mkdir()
         fixture(dk)
@@ -1678,6 +1730,34 @@ def selftest():
             assert rc == 0 and out[-1].startswith("1 rows added") and tsv(pv).startswith(was) and not (pv / "ANSWERS.tsv.new").exists(), out
             print("(26) ANSWERS.tsv could not be written: exit 2, the rows named and one line that none was added; the file as "
                   "it was; written at the next pull")
+
+            # (27) a file of the vault that cannot be read (a card, ANSWERS.tsv): one line, exit 2, no ask made, nothing written
+            rv = Path(tmp) / "rv"
+            fixture(rv)
+            use_deck("deck27")
+            rc, out = deck_job(deck_push, rv, DAY, n=2)
+            a1 = ask_ids()[rows[0]["key"]]
+            assert rc == 0 and len(book()["asks"]) == 2, out
+            press(a1, "later", "2026-12-10 10:02:00")                           # so pull has a row to file
+            good, asked, names = tsv(rv), (box / "deck.json").read_bytes(), sorted(p.name for p in rv.iterdir())
+            for bad in (rv / "cards" / "2026-12-09_unread00.md", rv / "ANSWERS.tsv"):
+                if bad.exists():
+                    bad.unlink()
+                bad.mkdir()                                                     # a folder where a file is read: no system reads it
+                try:
+                    got = [deck_job(deck_push, rv, DAY), pull(rv), cli("deck", "push", here=rv), cli("deck", "pull", here=rv)]
+                finally:
+                    bad.rmdir()
+                    (rv / "ANSWERS.tsv").write_bytes(good)
+                for rc, out in got:
+                    lines = out if isinstance(out, list) else out.splitlines()      # the job's lines; what the command printed
+                    assert rc == 2 and len(lines) == 1 and lines[0].startswith("The vault could not be read ("), (bad.name, out)
+                    assert bad.name in lines[0] and lines[0].endswith("). Nothing was written to the vault."), (bad.name, out)
+                assert (box / "deck.json").read_bytes() == asked and sorted(p.name for p in rv.iterdir()) == names, bad.name
+            rc, out = pull(rv)                                                  # readable again: the press is filed
+            assert rc == 0 and out[-1].startswith("1 rows added") and tsv(rv).startswith(good) and len(filed(rv)) == 1, out
+            print("(27) a card or an ANSWERS.tsv that cannot be read: deck push and deck pull each print one line and exit 2; "
+                  "no ask made, nothing written; readable again, pull filed the answer")
         finally:
             for k, v in keep_env.items():
                 os.environ.pop(k, None) if v is None else os.environ.update({k: v})
