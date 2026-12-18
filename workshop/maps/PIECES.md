@@ -332,11 +332,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/briefs/briefs.base` | One owner for start text: fold every SessionStart hook under one runner with one byte budget and a resume diet. |  | trims |
 | `kits/shrink/briefs/briefs.style` | briefs.style: installs the ghm-lean output style (terse work, replies end RESULT / FILES / OPEN) and turns it on when no style is set. | not benched yet: run the full bench |  |
 | `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  | marathon |
-| `kits/shrink/caveman/caveman.gate` | Caveman only where a person reads: a one-line style reminder on a prompt that asks something, none on a build order. |  | quiet |
+| `kits/shrink/caveman/caveman.emote` | caveman.emote: Stack an emote legend onto whatever output style a repo uses: status, actions and answers as fixed one-meaning emotes, facts still in words. | not benched yet: run the full bench | emote |
+| `kits/shrink/caveman/caveman.gate` | Caveman only where a person reads: a one-line style reminder on a prompt that asks something, none on a build order. |  | emote, quiet |
 | `kits/shrink/caveman/caveman.later` | Caveman only once a session is long: nothing on the first two prompts, then caveman's full ultracave rules once and a one-line reminder on each prompt after. |  | marathon |
 | `kits/shrink/caveman/caveman.steps` | Step-by-step beats terse when a person asks how, and what only they can do is marked: a prompt that asks how gets numbered literal steps, and each session is told to put the person's own steps under YOUR TURN, whatever reply style is on. |  |  |
-| `kits/shrink/caveman/caveman.style` | Give a repo's sessions the Max output style: short, plain and exact, with full numbered steps whenever the reader must act. |  | quiet |
-| `kits/shrink/caveman/caveman.sub` | Caveman for helpers: a subagent's final report is written as fragments, so the parent carries less. |  | quiet |
+| `kits/shrink/caveman/caveman.style` | Give a repo's sessions the Max output style: short, plain and exact, with full numbered steps whenever the reader must act. |  | emote, quiet |
+| `kits/shrink/caveman/caveman.sub` | Caveman for helpers: a subagent's final report is written as fragments, so the parent carries less. |  | emote, quiet |
 | `kits/shrink/glossary/glossary.compile` | A short code for each long string this repo's tool outputs keep repeating, told once at the start, used after. |  | trims |
 | `kits/shrink/json/json.skeleton` | A big JSON output reaches the session as its skeleton: the keys, the types, the lengths. |  | trims |
 | `kits/shrink/rtk/rtk.base` | Give a repo RTK: shell commands are rewritten to their `rtk` form, so their output reaches the session filtered and shorter (`rtk gain` shows what was saved). |  | full, knowing, lean, max, recall, swarm, talk |
