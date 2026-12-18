@@ -148,7 +148,7 @@ def selftest() -> int:
     bad += ["session start did not show the open items"] * ("waiting on the owner" not in got or "merge #109" not in got)
     bad += ["session start shown twice to one session"] * (start("s2") is not None)
     bad += ["a second session was not shown the items"] * (start("s4") is None)
-    lone, top2 = kit.sandbox() / "one.jsonl", None
+    lone = kit.sandbox() / "one.jsonl"
     lone.write_text(entry("assistant", [{"type": "text", "text": "👉 YOU: only line"}]), encoding="utf-8")   # its first byte is read
     reply({"cwd": str(lone.parent), "transcript_path": str(lone), "hook_event_name": "Stop", "session_id": "s9"})
     bad += ["the first byte of a short transcript was skipped"] * (

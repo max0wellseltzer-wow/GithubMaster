@@ -31,6 +31,7 @@ KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
          ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}|(?<![A-Za-z0-9])sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}"),
          ("Google API key", r"AIza[0-9A-Za-z_-]{35}"),
          ("Stripe live key", r"(?:sk|rk)_live_[0-9A-Za-z]{24,}"),
+         ("JSON web token", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{16,}"),   # header.payload.signature
          ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]+):"      # user:pw@, unless pw is the user,
                                r"(?!\1@)(?![A-Z0-9_-]+@)"                              # an ALL_CAPS placeholder,
                                r"(?!(?i:pass(?:word)?|secret|changeme|hunter2|x+|\*+)@)"  # a well-known stand-in,
@@ -68,7 +69,8 @@ def selftest() -> int:
              "GitHub token": "ghp_" + "a" * 36, "Slack token": "xoxb-" + "1234567890-abc",
              "Anthropic key": "sk-ant-" + "api03-abcdefgh", "OpenAI-style key": "sk-" + "A1" * 20,
              "Google API key": "AIza" + "B" * 35, "Stripe live key": "sk_live_" + "c" * 24,
-             "password in a URL": "postgres://admin:" + "hunter2pass@db.example.com/x"}
+             "password in a URL": "postgres://admin:" + "hunter2pass@db.example.com/x",
+             "JSON web token": "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + "." + "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"}
     for want, text in cases.items():
         for tool in ({"content": text}, {"new_string": text}, {"edits": [{"new_string": text}]},
                      {"new_source": text}, {"command": "echo " + text}):

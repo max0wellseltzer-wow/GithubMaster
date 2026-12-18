@@ -24,6 +24,7 @@ A second review (2026-11-24) found 20 faults in this piece and the ledger built 
 Safe to run again: the copy in the workspace is replaced by this one.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -206,6 +207,23 @@ def selftest() -> int:
         run("asof", str(mixed), "2026-10-05T10:30").stdout.strip() != "A|v=1")
     gone = run("set", str(repo / "none" / "f.md"), "a", "b", "c", "--because", "x")
     bad += ["`set` on a missing file was a traceback, not a refusal"] * ("REFUSED" not in gone.stderr or "Traceback" in gone.stderr)
+
+    # `lost`: a line a git rewrite dropped (carried from recall.palimpsest).
+    g = repo / "g"
+    g.mkdir()
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],  # noqa: E731
+                                       cwd=g, env=env, capture_output=True, check=True)
+    git("init", "-q")
+    for text, msg in (("keep A\nport 8080\nretry 3\n", "one"), ("keep A\nport 9090\nretry 3\n", "two"),
+                      ("keep A\nport 9090\n", "three"), ("keep A\nport 9090\nretry 3\n", "four")):
+        (g / "n.md").write_text(text, encoding="utf-8")
+        git("add", "n.md")
+        git("commit", "-q", "-m", msg)
+    gone = run("lost", str(g / "n.md")).stdout
+    bad += [f"`lost` did not find the dropped line only: {gone!r}"] * ("port 8080" not in gone or "retry 3" in gone)
+    (g / "x.md").write_text("x\n", encoding="utf-8")
+    bad += ["`lost` on a note git never saw did not say so"] * ("no history" not in run("lost", str(g / "x.md")).stdout)
 
     for item in bad:
         print("  " + item)

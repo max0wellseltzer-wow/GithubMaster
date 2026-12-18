@@ -9,6 +9,8 @@
                                                                  differs from GithubMaster's (refresh()), and takes
                                                                  out of settings.local.json each hook settings.json
                                                                  already runs (untwin())
+    python <GithubMaster>/loadout/doctorGHM.py --settings <repo>     only the settings fault below (a key named twice, a
+                                                                 core tool denied): fast, for a commit gate; exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
                                                                  its own folder, and whether it is there
 
@@ -20,6 +22,9 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
     broken        a hook in the settings runs a file that is not there
+    settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
+                  is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
+                  2026-12-16), or its deny list takes away a tool no session works without (CORE)
     missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
@@ -119,6 +124,29 @@ def dead_hooks(entries: list, files: list[Path]) -> list[str]:
     return sorted(set(out))
 
 
+CORE = ("Bash", "Read", "Edit", "Write", "Grep", "Glob", "Task", "Agent", "ToolSearch")   # a bare deny of one cripples a session
+
+
+def settings_shape(text: str, where: str = ".claude/settings.json") -> list[str]:
+    """Faults json.loads hides: a key named twice in one object (the first is dropped), and a deny rule that takes
+    away a CORE tool whole (a rule with a pattern, Edit(x), takes only part and is fine)."""
+    twice = []
+
+    def pairs(items: list) -> dict:
+        seen = [key for key, _ in items]
+        twice.extend(sorted({key for key in seen if seen.count(key) > 1} - set(twice)))
+        return dict(items)
+
+    try:
+        parsed = json.loads(text, object_pairs_hook=pairs)
+    except ValueError:
+        return []                              # faults() already says it does not parse
+    deny = (parsed.get("permissions") or {}).get("deny") or [] if isinstance(parsed, dict) else []
+    cut = [tool for tool in CORE if tool in deny]
+    return ([f"settings    {where} names {', '.join(map(repr, twice))} twice in one place: JSON keeps the last, the first never runs"] * bool(twice)
+            + [f"settings    {where} denies {', '.join(cut)}: no session can work without them"] * bool(cut))
+
+
 def hooks_off(repo: Path, home: Path | None = None) -> list[str]:
     """`disableAllHooks: true` in the repo's settings, its settings.local.json or the user's own settings turns every hook
     off, so no piece runs however well it is wired (2026-12-13: the doctor said ALIVE over it; apply only warned)."""
@@ -151,14 +179,47 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
     return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
-def runners(repo: Path) -> str:
+def through_board(repo: Path, parsed: dict) -> dict:
+    """The settings with a switchboard's slots read as the hooks they are (kits/limit/switchboard). settings.json
+    then holds one `switchboard.py run <event>` entry per event and .claude/switchboard.json holds the hooks: read
+    alone, the settings called 11 wired hooks unrun and RTK off at every session start (2026-12-18). A slot switched
+    off is left out, and so is an event whose board entry is gone: nothing runs those."""
+    try:
+        board = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return parsed
+    slots = board.get("slots") if isinstance(board, dict) else None
+    hooks = {event: list(groups) for event, groups in parsed.get("hooks", {}).items() if isinstance(groups, list)}
+    boarded = {event for event, groups in hooks.items() if re.search(r"switchboard\.py\\?\"? run " + re.escape(event) + r"\b",
+                                                                    json.dumps(groups))}
+    for slot in slots if isinstance(slots, list) else []:
+        if (isinstance(slot, dict) and slot.get("event") in boarded and slot.get("mode", "on") != "off"
+                and isinstance(slot.get("command"), str)):
+            hook = {"type": "command", "command": slot["command"], "timeout": slot.get("timeout", 1800)}
+            hooks[slot["event"]].append({"matcher": slot["matcher"], "hooks": [hook]} if slot.get("matcher") else {"hooks": [hook]})
+    return {**parsed, "hooks": hooks}
+
+
+def runners(repo: Path, servers: bool = True) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out that last
+    one: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo)
+
+
+def switchboard_commands(repo: Path) -> str:
+    """The commands of .claude/switchboard.json's slots that are not off. settings.json then holds one line,
+    `switchboard.py run <event>`, and the switchboard runs each slot, so a hook only a slot names is wired
+    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
+    try:
+        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -181,7 +242,10 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         parsed = None
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
+    out += settings_shape(wired)
     out += hooks_off(repo)
+    parsed = through_board(repo, parsed)       # a switchboard's slots are hooks too; the shape above is the file's own
+    wired += switchboard_commands(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -244,7 +308,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         names, hooks_at = git(repo, ("log", f"--since=@{built}", *fresh.CHANGED), ("rev-parse", "--git-path", "hooks"))
         if not shutil.which("graphify"):
             out.append("tool        graphify is not installed")
-        elif starting and "graph_fresh.py" in wired:
+        elif starting and ("graph_fresh.py" in wired or "graph_map.py" in wired):   # the map runs the fresh check
             pass                       # that hook is rebuilding it at this same session start, and says so itself
         elif not graph.is_file() or fresh.code_in(names):
             out.append("tool        the code graph is missing, or a commit newer than it changed code")
@@ -383,6 +447,35 @@ def preset_differs(repo: Path, got: dict, named: str) -> str:
                 f"applied {got.get('preset')}, and .claude/preset.txt names {named} now. {fix}")[:400]
     return (f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: "
             f"{got.get('told', '')}"[:300] + f". {fix}")
+
+
+def catch_up(repo: Path, remote: bool | None = None, run=None) -> str:
+    """At a cloud session start: when the setup's receipt names an older commit than this checkout's, run the
+    setup again (cloudGHM.py, in the background, once), so the preset's local settings, carried hooks and `ghm`
+    shim match the code. On 2026-12-18 a container's setup had run 44 commits back: settings.local.json lacked the
+    preset's SessionStart hooks and `ghm` was not on PATH, and nothing said so (the preset's name was the same).
+    cloudGHM writes a new receipt with this commit when it ends; CATCHUP keeps a second start from running it twice."""
+    remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
+    folder = shared(repo)
+    setup = Path(repo) / "loadout" / "cloudGHM.py"
+    # A linked worktree (its .git is a file) is on its own commit and its parent is not the workspace folder: the
+    # verify of a master worktree ran the setup on .claude/worktrees/ mid-run and left graphify half installed (2026-12-18).
+    if not remote or not folder or not setup.is_file() or not (Path(repo) / ".git").is_dir():
+        return ""
+    try:
+        head = str(json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8")).get("head") or "")
+        now = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return ""
+    mark = folder / "cloudGHM.catchup"
+    if not head or not now or head == now or (mark.is_file() and time.time() - mark.stat().st_mtime < 900):
+        return ""
+    mark.write_text(now, encoding="utf-8")
+    command = [sys.executable, "-B", str(setup), str(Path(repo).resolve().parent)]
+    (run or (lambda cmd: subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL, start_new_session=True)))(command)
+    return (f"doctorGHM: the cloud setup ran at {head[:8]}, an older commit than this checkout ({now[:8]}); "
+            "running it again in the background (cloudGHM.py). Its hooks reach the next session")
 
 
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
@@ -546,7 +639,9 @@ def unserved(repo: Path) -> list[str]:
     hooks, gone = repo / ".claude" / "hooks", []
     if not hooks.is_dir():
         return gone
-    runs, kept = runners(repo), kept_local(hooks)
+    # A graph server in ~/.claude.json does graph_serve.py's job without running it: the copy is idle, so it goes
+    # (seen 2026-12-15: no process ran it; spark-long's graphify.nomcp takes it out anyway). The fault stays untold.
+    runs, kept = runners(repo, servers=False), kept_local(hooks)
     for path in sorted(hooks.glob("*.py")):
         source = SHIPPED.get(path.name)
         if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
@@ -561,9 +656,16 @@ def unserved(repo: Path) -> list[str]:
 
 def selftest() -> int:
     """What a session start is told about the same faults, start after start. The faults are made up: this
-    tests the telling, not the examining."""
+    tests the telling, not the examining. Then settings_shape() on made-up settings."""
     import tempfile
     problems = []
+    good = '{"permissions": {"deny": ["Edit(x)", "WebFetch"]}, "hooks": {"SessionEnd": []}}'
+    two = '{"hooks": {"SessionEnd": [], "Stop": [], "SessionEnd": []}}'
+    core = '{"permissions": {"deny": ["Grep", "Task", "Bash(rm -rf*)"]}}'
+    problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
+    problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
+    problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
+    problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
         repo.mkdir()
@@ -663,6 +765,19 @@ def selftest() -> int:
         said_old = cloud_fault(repo, remote=True)
         cases += [("a setup run on an older checkout is told so, with the fix line",
                    any("older checkout" in f and "cloudGHM.py ." in f for f in said_old) if (repo / ".git").exists() else True)]
+        ran: list = []
+        (repo / "loadout").mkdir(exist_ok=True)
+        (repo / "loadout" / "cloudGHM.py").write_text("", encoding="utf-8")
+        (repo / "tree" / "loadout").mkdir(parents=True, exist_ok=True)
+        (repo / "tree" / "loadout" / "cloudGHM.py").write_text("", encoding="utf-8")
+        cases += [("a linked worktree never runs the setup again (its commit is not the workspace's)",
+                   catch_up(repo / "tree", remote=True, run=ran.append) == "" and not ran)]
+        first, second = catch_up(repo, remote=True, run=ran.append), catch_up(repo, remote=True, run=ran.append)
+        cases += [("a setup run on an older commit is run again once, in the background",
+                   ("older commit" in first and second == "" and len(ran) == 1 and str(repo.resolve().parent) in ran[0])
+                   if (repo / ".git").exists() else True),
+                  ("no cloud: the setup is never run again", catch_up(repo, remote=False, run=ran.append) == "")]
+        (shared(repo) / "cloudGHM.catchup").unlink(missing_ok=True)
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
         cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
                   ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]
@@ -724,6 +839,17 @@ def selftest() -> int:
         tracked_stays = unserved(repo) == [] and serve.is_file()
         subprocess.run(["git", "rm", "-q", "--cached", ".claude/hooks/graph_serve.py"], cwd=repo, capture_output=True)
         taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())          # a graph server ~/.claude.json starts for
+        home, os.environ["HOME"] = os.environ.get("HOME"), str(Path(tmp) / "home")   # the folder runs graphify.serve,
+        (Path(tmp) / "home").mkdir(exist_ok=True)                           # not this file
+        (Path(tmp) / "home" / ".claude.json").write_text(json.dumps(served), encoding="utf-8")
+        try:
+            told_run = not any("graph_serve" in f for f in faults(repo))
+            idle_taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        finally:
+            os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
+        cases += [("a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun", told_run),
+                  ("and the idle copy is taken out: the server never runs the file", idle_taken)]
         inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports
         inbox.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
         kit.write_bytes(SHIPPED["memory_links.py"].read_bytes())
@@ -745,6 +871,19 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
+        board = Path(tmp) / "board"
+        (board / ".claude").mkdir(parents=True)
+        entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}
+        slot = {"id": "Stop:a", "event": "Stop", "matcher": "", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "mode": "on"}
+
+        def slots(*made: dict) -> str:
+            (board / ".claude" / "switchboard.json").write_text(json.dumps({"slots": list(made)}), encoding="utf-8")
+            return json.dumps(through_board(board, entry)["hooks"])
+        cases += [("a hook a switchboard slot runs is read as a hook of its event", "a.py" in slots(slot)),
+                  ("a slot switched off runs nothing", "a.py" not in slots({**slot, "mode": "off"})),
+                  ("a slot of an event the settings do not send to the board runs nothing",
+                   "a.py" not in slots({**slot, "event": "SessionStart"})),
+                  ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -765,6 +904,12 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    if "--settings" in sys.argv:
+        found = [line for repo in (args or ["."]) for line in settings_shape(
+            (Path(repo) / ".claude" / "settings.json").read_text(encoding="utf-8-sig", errors="replace")
+            if (Path(repo) / ".claude" / "settings.json").is_file() else "{}", f"{repo}/.claude/settings.json")]
+        print("\n".join(found) or "SETTINGS OK")
+        sys.exit(1 if found else 0)
     if "--ties" in sys.argv:
         rows = ties()
         print("".join(f"  {kind:7} {'there' if ok else 'NOT THERE':10} {what}  ({', '.join(sorted(files))})\n".replace("  ()", "")
@@ -794,7 +939,7 @@ if __name__ == "__main__":
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
                 "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
                 if gone else "") if line)
-            busy = "\n".join(line for line in (busy, occupied(repo, event)) if line)
+            busy = "\n".join(line for line in (busy, occupied(repo, event), catch_up(repo) if repo else "") if line)
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]

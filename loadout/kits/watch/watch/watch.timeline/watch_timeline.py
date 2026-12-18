@@ -9,7 +9,6 @@ Streak = most consecutive calendar days with at least one commit, over the whole
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

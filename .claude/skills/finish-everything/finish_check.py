@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "literal-execution"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # literal_parse.py sits beside it: the literal-execution
+                                                          # skill it came from was never installed here (2026-12-15)
 from literal_parse import parse  # noqa: E402
 
 

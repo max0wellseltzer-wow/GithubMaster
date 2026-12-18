@@ -30,6 +30,7 @@ rules were made before KEEP and cut plan mode, tasks and messages. With KEEP, fr
 33 offered and never called, 11 kept by KEEP, 22 cut; the tokens with those 22 are not measured.
 Refusals of a cut tool: not measured (no session has run under the rules). One session is not the year: a tool used
 once a month can be cut; delete its rule to bring it back.
+Carries the schema bytes of each cut tool, costliest first, where a transcript carries the schema (the print says "schema bytes"), from deny.priced (folded 2026-12-18). Cost: the same.
 Safe to run again.
 """
 from __future__ import annotations
@@ -71,10 +72,27 @@ def offered(paths: list[Path]) -> set:
     return names
 
 
+def schema_bytes(paths: list[Path]) -> dict:
+    """Bytes of each tool's schema where a transcript carries one (a row with "name" and "input_schema"). A floor of
+    nothing: a tool no transcript carries a schema for is not listed. Carried from deny.priced."""
+    sizes = {}
+    for path in paths:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if '"input_schema"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and isinstance(row.get("input_schema"), dict) and row.get("name"):
+                sizes[str(row["name"])] = len(json.dumps(row, separators=(",", ":")).encode())
+    return sizes
+
+
 def plan(repo: Path, projects: Path, start: str | None = None) -> dict:
     window = sessions(repo, projects)
     if not window:                                           # nothing says which tools it uses: cut nothing
-        return {"sessions": 0, "cut": [], "kept": [], "refused_in": 0, "permissions": {}}
+        return {"sessions": 0, "cut": [], "bytes": {}, "kept": [], "refused_in": 0, "permissions": {}}
     called = [set(calls_made(files)["tools"]) for files in window]
     loaded = offered([f for files in window for f in files]) | set(start_session(repo, start, [])["loaded"]["tools"] if start else [])
     used = set().union(*called)
@@ -82,7 +100,9 @@ def plan(repo: Path, projects: Path, start: str | None = None) -> dict:
     perms = (json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}).get("permissions", {})
     denied = set(perms.get("deny") or []) if isinstance(perms, dict) else set()
     kept = {n for n in loaded if n in used | NEVER or KEEP.search(n)}
-    return {"sessions": len(window), "cut": sorted(n for n in loaded - kept if not n.startswith("mcp__")),
+    cut = sorted(n for n in loaded - kept if not n.startswith("mcp__"))
+    sizes = schema_bytes([f for files in window for f in files])
+    return {"sessions": len(window), "cut": cut, "bytes": dict(sorted(((n, sizes[n]) for n in cut if n in sizes), key=lambda kv: -kv[1])),
             "kept": sorted(kept), "refused_in": sum(bool(c & denied) for c in called), "permissions": perms}
 
 
@@ -133,6 +153,13 @@ def selftest() -> int:
     again = install(repo, home / "projects", write=False)
     bad += ["a session past the window still counted"] * ("Monitor" not in again["cut"])
     bad += ["a call of a denied tool was not counted as a refusal"] * (again["refused_in"] != WINDOW)
+    # schema bytes per cut tool, folded in from deny.priced (2026-12-18): where a transcript carries a tool's input_schema
+    schema = json.dumps({"name": "WebSearch", "description": "d", "input_schema": {"type": "object", "properties": {"cron": {"type": "string"}}}})
+    (folder / "n0.jsonl").write_text(hand + "\n" + use("CronCreate") + "\n" + schema, encoding="utf-8")   # CronCreate is called: never cut
+    sized = install(repo, home / "projects", write=False)
+    bad += [f"schema bytes for WebSearch wrong: {sized.get('bytes')}"] * (sized.get("bytes", {}).get("WebSearch") != len(json.dumps(json.loads(schema), separators=(",", ":")).encode()))
+    bad += ["bytes invented for a tool whose schema no transcript carries"] * ("NotebookEdit" in sized.get("bytes", {}))
+    bad += ["the ranking is not costliest first"] * (list(sized.get("bytes", {})) != sorted(sized.get("bytes", {}), key=lambda n: -sized["bytes"][n]))
     for item in bad:
         print("  " + item)
     print("TOOLS UNUSED FAILED" if bad else f"TOOLS UNUSED OK (cut {', '.join(got['cut'])}; never ToolSearch or a tool called in the window)")
@@ -154,4 +181,5 @@ if __name__ == "__main__":
     done = install(a.repo, start=a.start, write=not a.plan)
     print(f"tools.unused: {done['sessions']} sessions read; {'would cut' if a.plan else 'cut'} {len(done['cut'])}: "
           f"{', '.join(done['cut']) or 'none'}; kept {', '.join(done['kept'])}; "
-          f"sessions that called a tool already denied: {done['refused_in']}")
+          f"sessions that called a tool already denied: {done['refused_in']}"
+          + (f"; schema bytes of the cut tools, costliest first: {', '.join(f'{n} {b}' for n, b in done['bytes'].items())}" if done["bytes"] else ""))

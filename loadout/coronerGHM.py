@@ -294,6 +294,13 @@ def selftest() -> int:
             os.utime(pd / f"{name}.jsonl", (when, when))
         cases.append(("the current session is skipped", previous(repo, skip="bbbb2222").stem == "aaaa1111"))
         cases.append(("a named session is found", previous(repo, session="aaaa").stem == "aaaa1111"))
+        def hook(source):
+            return subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True,
+                                  text=True, input=json.dumps({"cwd": str(repo), "source": source, "session_id": "bbbb2222"}),
+                                  timeout=120)
+        resumed, started = hook("resume"), hook("startup")
+        cases.append(("the SessionStart hook prints the last session's death at startup, not on resume",
+                      resumed.stdout == "" and started.returncode == 0 and "THE LAST SESSION HERE (aaaa1111" in started.stdout))
     problems = [label for label, held in cases if not held]
     for p in problems:
         print("  " + p, file=sys.stderr)

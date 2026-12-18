@@ -23,7 +23,7 @@ FILE = Path("docs") / "decisions.md"
 
 
 def reply(ev: dict) -> dict | None:
-    top, path = kit.root(ev), kit.root(ev) / FILE
+    path = kit.root(ev) / FILE
     if ev.get("hook_event_name") == "UserPromptSubmit":
         want = kit.prompt(ev).strip()
         if not want.lower().startswith("decide:") or not want[7:].strip():

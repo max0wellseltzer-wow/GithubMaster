@@ -13,6 +13,10 @@
                                                         ONE session, one after another, as a chat would send them
     python .claude/bin/leanp.py --edit --chat           the same, typed: one line is one message; :q or Ctrl-D ends
     python .claude/bin/leanp.py --edit --more "task"    one more message to the last leanp session in this repo
+    python .claude/bin/leanp.py --oneshot --check "python test_x.py" "task" spec.md x.py
+                                                        one call, no tools: the named files are packed into the
+                                                        prompt, Claude answers with whole files, leanp writes them
+                                                        and runs the check; on a failure at most two repair calls
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -33,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +55,8 @@ LEAN = ("Work lean: batch independent commands into one Bash call; answer with g
         "whole file when a grep answers; no explanations, only the answer lines asked for.")
 # The wave 7 stacks (ticket 22; haiku, 5 tasks x 5 runs, median cost v the bare `claude -p`; right/answered).
 # Each changes only what differs from "e", the default. tools None = keep the --read/--edit choice.
+# Thinking: a stack that sets CLAUDE_CODE_DISABLE_THINKING (lowthink, p4) keeps its measured saving, but the saving
+# is not from thinking: on haiku no setting stops it (probe 2026-12-18, 3 v 3, memory/facts): read it as effort and size.
 STACKS = {
     "e":        dict(why="-81% 25/25: own short system prompt, Bash only (the default)"),
     "lowthink": dict(why="-82% 21/21: e, effort low, thinking off", more=("--effort", "low"),
@@ -127,7 +134,7 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
          stack: str = "e") -> dict | None:
     """env None = this process's environment plus the stack's; the retry passes thinking_on() (it thinks)."""
     env = env if env is not None else {**base_env(), **STACKS[stack].get("env", {})}
-    p = subprocess.run(command(task, repo, model, tools, more, stack), cwd=repo, capture_output=True, text=True,
+    p = subprocess.run(command(task, repo, model, tools, more, stack), cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        stdin=subprocess.DEVNULL, env=env)
     try:
         d = json.loads(p.stdout)
@@ -140,6 +147,67 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
         with open(log, "a", encoding="utf-8") as f:
             f.write(json.dumps({"usd": d.get("total_cost_usd"), "turns": d.get("num_turns"), "task": task[:80]}) + "\n")
     return d
+
+
+ONESHOT = ("You write code with no tools. Reply ONLY with whole files, each as a fenced block whose opening line is "
+           "```<language> <path relative to the repo>. No prose. No comments, no docstrings, no prints. Tests: plain "
+           "asserts, one line per rule, under 25 lines, runnable with python. Every file as short as the task allows.")
+FENCE = re.compile(r"```[\w+.-]*[ \t]+([^\s`]+)[ \t]*\n(.*?)```", re.S)
+
+
+def oneshot_command(prompt: str, model: str = "haiku") -> tuple:
+    """One call with no tools and no prompt cache (a call nobody resumes never reads it back; the default 1-hour
+    write bills input 2x). Bench 2026-12-18, workshop/research/2026-12-18_burst-control: a dur.py parser from a
+    spec, haiku, 17 hidden checks: one live --job session $0.0029 (6 runs), --oneshot $0.0022 (-24%, 6 runs), 17/17
+    every run. For a task whose inputs can be named; a task that must search the repo first is a --job.
+    Thinking is most of the output and no setting turns it off on haiku (memory/facts, 2026-12-18)."""
+    c = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--setting-sources", "",
+         "--strict-mcp-config", "--disable-slash-commands", "--system-prompt", ONESHOT, "--tools", "", "--max-turns", "1"]
+    return c, {**os.environ, "DISABLE_PROMPT_CACHING": "1"}
+
+
+def fenced_files(text: str, repo: Path) -> list:
+    """(path, body) of each fenced block headed by a path inside repo; a path that leaves it is dropped."""
+    top = repo.resolve()
+    return [(p, b) for p, b in FENCE.findall(text) if top in (top / p).resolve().parents]
+
+
+def packed(repo: Path, files) -> str:
+    return "\n\n".join(f"=== {f} ===\n{(repo / f).read_text(encoding='utf-8')}" for f in files if (repo / f).is_file())
+
+
+def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None) -> int:
+    usd, wrote, calls = 0.0, [], 0
+    prompt = f"{task}\n\n{packed(repo, files)}"
+    for attempt in range(3):
+        c, env = oneshot_command(prompt, model)
+        p = subprocess.run(c, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL, env=env)
+        try:
+            d = json.loads(p.stdout)
+        except ValueError:
+            sys.stderr.write((p.stdout + p.stderr)[-2000:])
+            return 1
+        calls, usd = calls + 1, usd + (d.get("total_cost_usd") or 0)
+        for path, body in fenced_files(d.get("result", ""), repo):
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(body, encoding="utf-8")
+            wrote = sorted(set(wrote) | {path})
+        if not check:
+            break
+        r = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode == 0 or attempt == 2:
+            break
+        prompt = (f"The check `{check}` failed:\n{(r.stdout + r.stderr)[-2000:]}\n\nFix it. The task was: {task}\n\n"
+                  f"{packed(repo, sorted(set(files) | set(wrote)))}")
+    code = subprocess.run(check, shell=True, cwd=repo).returncode if check else (0 if wrote else 1)
+    log = os.environ.get("LEANP_LOG")
+    if log:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"usd": usd, "calls": calls, "task": "oneshot " + task[:70]}) + "\n")
+    sys.stderr.write(f"[leanp oneshot ${usd:.4f}, {calls} calls, wrote {', '.join(wrote) or 'nothing'}"
+                     f"{'' if not check else '; check passes' if code == 0 else '; check fails'}]\n")
+    return code
 
 
 def stream_command(repo: Path, model: str, tools: str, stack: str) -> list:
@@ -211,7 +279,7 @@ def job(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost: b
             pass
     usd, code, said = chat.usd, 0 if n else 1, f"{n} messages, one session"
     if check and chat.session:
-        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True)
+        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
         code = c.returncode
         if code:
             again, more = retry(c.stdout + c.stderr, chat.session)
@@ -254,7 +322,7 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
     usd, said = d.get("total_cost_usd", 0), "cheap run only"
     code = 1 if d.get("is_error") else 0
     if check:
-        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True)
+        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
         code = c.returncode
         if code and d.get("session_id"):
             again, extra = retry(c.stdout + c.stderr, d["session_id"])
@@ -304,6 +372,12 @@ def selftest() -> int:
         sc = stream_command(repo, "haiku", "edit", "e")
         assert sc[:5] == ["claude", "-p", "--input-format", "stream-json", "--verbose"] and "q" not in sc
         assert sc[sc.index("--output-format") + 1] == "stream-json" and "--setting-sources" in sc
+        text = "x\n```python dur.py\nA = 1\n```\n```python ../out.py\nB\n```\n```python sub/t.py\nC\n```"
+        assert fenced_files(text, repo) == [("dur.py", "A = 1\n"), ("sub/t.py", "C\n")]     # ../ is dropped
+        oc, env = oneshot_command("q")
+        assert oc[oc.index("--tools") + 1] == "" and env["DISABLE_PROMPT_CACHING"] == "1" and "--max-turns" in oc
+        (repo / "s.md").write_text("spec")
+        assert packed(repo, ["s.md", "none.md"]) == "=== s.md ===\nspec"
     print("selftest ok")
     return 0
 
@@ -335,10 +409,14 @@ if __name__ == "__main__":
             mode = "chat"
         elif flag == "--more":
             mode = "more"
+        elif flag == "--oneshot":
+            mode = "oneshot"
         else:
             sys.exit(__doc__)
     if mode == "job":
         sys.exit(job(split_job(Path(path).read_text(encoding="utf-8")), Path.cwd(), model, tools, cost, check, stack))
+    if mode == "oneshot" and a:
+        sys.exit(oneshot(a[0], Path.cwd(), a[1:], model, check))
     if mode == "chat":
         sys.exit(job([], Path.cwd(), model, tools, cost, check, stack, ask=typed))
     if len(a) != 1:

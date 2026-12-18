@@ -11,6 +11,7 @@ guards/cut/cut.ask
 guards/envdump/envdump.refuse
 guards/guard/guard.curlpipe
 guards/secrets/secrets.write
+guards/rules/rules.base
 kits/find/fractal/fractal.base
 kits/find/fractal/fractal.rules
 kits/find/fractal/fractal.herdr

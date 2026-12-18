@@ -64,11 +64,11 @@ A session that wants one of these extends the file named, in place. A second one
 | a repo's prescriptions, its read costs | `loadout/pharmacistGHM.py`, `loadout/optometristGHM.py`; findings per repo in `workshop/vaults/repos/` |
 | put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
 | where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
-| a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface) |
+| a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
 | make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
 | ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
-| gate, commit named files, merge base, push, draft PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
+| gate, commit named files, merge base, push, ready PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
 | pass a fact (SHA, number, path) to later sessions | `memory.py add facts` (memory.base, `memory/facts/`); one PC only: brain `fractal-memory/bus.py` |
 | which memory notes helped or hurt the sessions that saw them | `memory.py list` (+helpful -harmful of uses, ACE's counters from transcripts), `memory.py prune` (a report, never deletes) |
 | a start map for a prompt in a token budget (Aider's repo map) | `fractal.py rank "<prompt>" --budget TOKENS` (personalized PageRank over graphify's def-ref edges); `fractal.py exam ... --by rank` |
@@ -108,7 +108,7 @@ every session start (`--start`), where a finding is told once a day.
 | pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
 | optometrist | eyesight: what Read and Grep see badly | on demand |
 | physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says; `--prefix <repo>` (or `--prefix --preset NAME`) starts it three times and names each SessionStart hook whose bytes change between starts (a prompt-cache miss) | on demand |
-| allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
+| allergist | allergies: the same error in three or more sessions, or five times in one; `--propose` turns each into one proposed rule line with its evidence in `.claude/rule-proposals.md`, applied only when Max ticks it | on demand |
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
 | audiologist | hearing: which start and prompt hook messages sessions acted on; a voice nobody heeds still costs its bytes | on demand |
 | gastroenterologist | digestion: files read into context and never named again; a session that read most for nothing | on demand |
@@ -178,9 +178,13 @@ session's edit to any file git tracks in the main folder, and answers with the c
 
 ## Proof
 
+Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
+
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
+    python workshop/bench/benchGHM.py --selftests --changed   # before a commit: only the selftests your change reaches,
+                                                   # on the gate's hostile machine (about 20 s; the gate's full pass 20+ min)
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
                                                    # repo's memory; its own code grades them; a line in exams.txt

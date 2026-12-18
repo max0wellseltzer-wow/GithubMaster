@@ -53,6 +53,29 @@ def selftest() -> int:
     bad += ["newly failing not listed"] * (failing != ["t/test_a.py::a"])
     bad += ["removed test not listed as missing"] * (missing != ["t/test_c.py::c"])
     bad += ["removed test counted as passing"] * ("t/test_c.py::c" in results(top, fake))
+    # main(): save, diff (exit 1 with FAILING / MISSING lines, 0 when clean) and usage (exit 2), in a git sandbox with
+    # the fake runner (mutantsGHM 2026-12-14: main was never run, 39 of 57 mutants lived).
+    import contextlib
+    import io
+    import os
+    repo, here, saved = kit.sandbox(), os.getcwd(), RUNNER[:]
+    RUNNER[:] = fake
+    steps = (("PASSED t/a.py::a\nPASSED t/b.py::b\nPASSED t/c.py::c\n", ["save"], 0, "saved 3 nodes\n"),
+             ("FAILED t/a.py::a\nPASSED t/b.py::b\n", ["diff"], 1, "FAILING t/a.py::a\nMISSING t/c.py::c\n"),
+             ("PASSED t/a.py::a\nPASSED t/b.py::b\nPASSED t/c.py::c\n", ["diff"], 0, ""),
+             ("PASSED t/a.py::a\nPASSED t/b.py::b\n", ["diff"], 1, "MISSING t/c.py::c\n"),
+             ("", [], 2, "python snap.py save"), ("", ["load"], 2, "python snap.py save"))
+    try:
+        os.chdir(repo)
+        for res, argv, want, says in steps:
+            (repo / "res.txt").write_text(res, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = main(argv)
+            ok = out.getvalue() == says if argv[:1] in (["save"], ["diff"]) else says in out.getvalue()
+            bad += [f"main {argv} exit {code} printed {out.getvalue()!r}"] * (code != want or not ok)
+    finally:
+        RUNNER[:] = saved
+        os.chdir(here)
     return kit.report("LIFT.SNAPSHOT", bad)
 
 

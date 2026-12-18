@@ -85,6 +85,19 @@ def selftest() -> int:
         bad += ["a second install changed the workspace"] * (tree(repo) != before)
         said = subprocess.run([sys.executable, "-S", "-B", str(copied)], capture_output=True, text=True, encoding="utf-8").stdout
         bad += ["the installed hook does not name the skill with its description"] * ("alpha - a test skill" not in said)
+        # opt-in BRAIN_REPO mode, folded in from skills.librarian (2026-12-18)
+        brain = Path(tmp) / "brain"
+        (brain / "skill-library" / "librarian").mkdir(parents=True)
+        (brain / "skill-library" / "librarian" / "find.py").write_text(
+            "print('0.9  gamma  /p/gamma  - g')\nprint('0.8  delta  /p/delta  - d')\nprint('0.7  eps  /p/eps  - e')\nprint('0.1  zeta  /p  - z')\n", encoding="utf-8")
+        (repo / "README.md").write_text("# t\n\nA workspace for sessions that check their own claims.\n", encoding="utf-8")
+        run = lambda **env: subprocess.run([sys.executable, "-S", "-B", str(copied)], capture_output=True, text=True, encoding="utf-8",
+                                           env={**__import__("os").environ, "BRAIN_REPO": "", **env}).stdout
+        bad += ["BRAIN_REPO unset still named brain skills"] * ("[librarian]" in run())
+        said = run(BRAIN_REPO=str(brain))
+        bad += [f"BRAIN_REPO set did not name three skills: {said!r}"] * ("[librarian] skills for this repo's work: gamma, delta, eps" not in said or "zeta" in said)
+        bad += ["BRAIN_REPO mode dropped the pinned skill"] * ("alpha - a test skill" not in said)
+        bad += [f"a BRAIN_REPO with no find.py was not refused: {run(BRAIN_REPO=str(Path(tmp) / 'none'))!r}"] * ("REFUSED" not in run(BRAIN_REPO=str(Path(tmp) / "none")))
     for item in bad:
         print("  " + item)
     print("SKILLS.BASE FAILED" if bad else "SKILLS.BASE OK")

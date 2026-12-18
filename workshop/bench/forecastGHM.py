@@ -4,6 +4,9 @@
                        WHO is the predictor (a session id, a person, a model); P_RIGHT 0-1 is the chance ONE run is RIGHT;
                        COST_USD is the guessed mean cost of a run; SHEET is a word of the exam's sheet name
     python -B workshop/bench/forecastGHM.py score          every bet that has N runs after it, graded; then per predictor
+    python -B workshop/bench/forecastGHM.py score --curve  per predictor, settled bets in order: Brier first half vs second
+                       half against a "no change" predictor (the arm's RIGHT share on the sheet before the bet; 0.5 when
+                       none); LEARNING needs 10 settled, a later half better than the first and skill above 0 (idea C3)
     python -B workshop/bench/forecastGHM.py bots [--dry]   the repo's own tools bet now on every open tournament plan
     python -B workshop/bench/forecastGHM.py --selftest
 
@@ -77,7 +80,7 @@ def forecast_settle(bet: dict, sessions: list[dict]) -> dict | None:
     """The bet graded on its first `runs` sessions after it, or None while there are fewer."""
     mine = sorted((r for r in sessions if r.get("arm") == bet["arm"] and bet["sheet"] in str(r.get("sheet"))
                    and (not bet["model"] or r.get("model") == bet["model"]) and str(r.get("t")) > bet["t"]
-                   and r.get("verdict")), key=lambda r: str(r["t"]))[:bet["runs"]]
+                   and r.get("verdict") in ("RIGHT", "WRONG")), key=lambda r: str(r["t"]))[:bet["runs"]]
     if len(mine) < bet["runs"]:
         return None
     outs = [1.0 if r["verdict"] == "RIGHT" else 0.0 for r in mine]
@@ -109,6 +112,38 @@ def forecast_score(bets: list[dict], rows: list[dict]) -> list[str]:
                      f"log {statistics.fmean(s['log'] for _, s in got):.3f}, "
                      f"cost off by x{2 ** statistics.fmean(errs) if errs else 0:.2f} (geometric); {cal}")
     return lines
+
+
+def forecast_curve(bets: list[dict], rows: list[dict], need: int = 10) -> list[str]:
+    """Predict-first as a learning curve (Keystone A3, idea C3). Each settled bet is set beside what "no change" would
+    have said: the arm's RIGHT share on that sheet and model in the sessions before the bet (0.5 with none). Skill =
+    1 - Brier / Brier(no change). LEARNING: at least `need` settled, the later half's Brier below the earlier half's,
+    and skill above 0; otherwise NOT YET (too few) or NO BETTER (the claim fails)."""
+    sessions = armsGHM.whole_sessions(rows)
+    got: dict = {}
+    for b in sorted(bets, key=lambda b: b["t"]):
+        s = forecast_settle(b, sessions)
+        if s is None:
+            continue
+        before = [r for r in sessions if r.get("arm") == b["arm"] and b["sheet"] in str(r.get("sheet"))
+                  and (not b["model"] or r.get("model") == b["model"]) and str(r.get("t")) <= b["t"]
+                  and r.get("verdict") in ("RIGHT", "WRONG")]
+        p0 = statistics.fmean(1.0 if r["verdict"] == "RIGHT" else 0.0 for r in before) if before else 0.5
+        right = s["right"]
+        base = right * (1 - p0) ** 2 + (1 - right) * p0 ** 2      # Brier of p0 over outcomes with this RIGHT share
+        got.setdefault(b["who"], []).append((s["brier"], base))
+    lines = []
+    for who, pts in sorted(got.items()):
+        half = len(pts) // 2
+        mine, base = statistics.fmean(b for b, _ in pts), statistics.fmean(z for _, z in pts)
+        skill = 1 - mine / base if base > 0 else 0.0
+        first = statistics.fmean(b for b, _ in pts[:half]) if half else mine
+        later = statistics.fmean(b for b, _ in pts[half:])
+        verdict = ("NOT YET" if len(pts) < need else
+                   "LEARNING" if later < first and skill > 0 else "NO BETTER")
+        lines.append(f"{who}: {len(pts)} settled, brier {mine:.3f} vs no-change {base:.3f} (skill {skill:+.2f}), "
+                     f"first half {first:.3f} later half {later:.3f}: {verdict}")
+    return lines or ["no settled bets: nothing to draw a curve from"]
 
 
 # ---- bots: the bench's own tools bet on the open tournaments -----------------------------------------------------
@@ -331,7 +366,9 @@ def selftest() -> int:
         bets = forecast_read(p)
         text = "\n".join(forecast_score(bets, rows))
         sure = forecast_settle(bets[0], armsGHM.whole_sessions(rows))
-    ok = [("bet refused out of range", bad and len(bets) == 4),
+        scored = [{**r, "verdict": "planted 4/4 derived 2/3"} for r in armsGHM.whole_sessions(rows)]
+    ok = [("a score-string verdict is not graded (not counted WRONG)", forecast_settle(bets[0], scored) is None),
+          ("bet refused out of range", bad and len(bets) == 4),
           ("the row before the bet does not count", sure["right"] == 2 / 3),
           ("brier of a sure bet = share wrong", abs(sure["brier"] - 1 / 3) < 1e-9),
           ("cost ratio is guess over measured", abs(sure["cost_x"] - 2.0) < 1e-9),
@@ -340,6 +377,20 @@ def selftest() -> int:
           ("calibration says the P it said", "P>=0.5 said 1.00 got 0.67" in text),
           ("log score holds a sure bet at 0.99: one WRONG in three costs ln 100 / 3",
            abs(sure["log"] - (2 * -math.log(0.99) - math.log(0.01)) / 3) < 1e-9 and "log 1.542" in text)]
+    # curve: 12 bets of one learner who gets better, one that always says 0.5 (no better than no change at 0.5)
+    crows, cbets = [], []
+    for i in range(12):
+        t = f"2026-04-{i + 1:02d}T00:00:00"
+        hit = i % 2 == 0                                   # a world whose history says nothing: RIGHT, WRONG, ...
+        lean = 0.5 + (0.04 * i if hit else -0.04 * i)       # the learner leans further toward the truth each bet
+        cbets += [{"t": t, "who": "learner", "arm": "c", "sheet": "x-exam", "model": "m", "p": lean, "cost": 0.1, "runs": 1},
+                  {"t": t, "who": "flat", "arm": "c", "sheet": "x-exam", "model": "m", "p": 0.5, "cost": 0.1, "runs": 1}]
+        crows.append({**row(i, hit, arm="c"), "q": f"c{i}", "t": f"2026-04-{i + 1:02d}T12:00:00"})
+    curve = "\n".join(forecast_curve(cbets, crows))
+    few = forecast_curve(cbets[:6], crows)
+    ok += [("curve: a predictor that sharpens is LEARNING", "learner: 12 settled" in curve and "LEARNING" in curve.split("\n")[1]),
+           ("curve: a flat 0.5 is NO BETTER than no change", "flat: 12 settled" in curve and "NO BETTER" in curve.split("\n")[0]),
+           ("curve: under 10 settled is NOT YET", all("NOT YET" in x for x in few))]
     ok += bots_selftest()
     for name, good in ok:
         print(("ok   " if good else "FAIL ") + name)
@@ -353,6 +404,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--model", default="")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--curve", action="store_true")
     ap.add_argument("--dry", action="store_true", help="with bots: print the bets, write nothing")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -363,6 +415,9 @@ def main(argv: list[str]) -> int:
         return 0
     if a.cmd == "bots":
         print("\n".join(forecast_bots(BETS, bots_plans(), armsGHM.load(), write=not a.dry)))
+        return 0
+    if a.cmd == "score" and "--curve" in argv:
+        print("\n".join(forecast_curve(forecast_read(BETS), armsGHM.load())))
         return 0
     if a.cmd == "score":
         print("\n".join(forecast_score(forecast_read(BETS), armsGHM.load()) or ["no bets yet"]))

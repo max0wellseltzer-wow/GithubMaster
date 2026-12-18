@@ -4,6 +4,11 @@ Max, 2026-12-10: "yes replace": frugal is the preset now (`on` with no name), an
 Max, 2026-12-12: "make it fully done": spark-long is the preset now (`on` with no name); frugal and sure-quality folders move.
 Max, 2026-12-13: "save the winner as default": soup-champion is the preset now; frugal and sure-quality folders
 move. A folder on spark-long (long projects, GithubMaster itself) keeps it: that is a choice, not an old default.
+Max, 2026-12-18: "do, commit, push, save, and merge everything you recommend": bone-layers is the preset now, on a
+held-out, code-graded three-session exam (workshop/research/2026-12-17_start-layers/RESULTS.md); soup-champion,
+frugal and sure-quality folders move.
+The same day, a second paired bench: bone-ledger (the ledger layer only) matched bone-layers on the three-session
+exam (7, 9, 7 both) at less cost (GHM proof 0.53x bare against 0.61x), so it is the preset now; bone-layers folders move.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -49,12 +54,14 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
+REPLACES = {"bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
+            "bone-layers": ("soup-champion", "frugal", "sure-quality"),
+            "soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
             "frugal": ("sure-quality",)}
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
 # too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
-DEFAULT = "soup-champion"
+DEFAULT = "bone-ledger"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found

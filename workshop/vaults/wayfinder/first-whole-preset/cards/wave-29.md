@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 281 `falsify.cheap`
+### 281 falsify.cheap
 - bred: `tests.lastfail` x `cheapest-falsifier-first`, crossover (lastfail reruns by name only; the child orders them by recorded cost, so the first run is the cheapest that can break the claim)
 - asks: which failing test do I rerun first?
 - runs: PostToolUse, matcher `Edit|Write`: reads `.pytest_cache/v/cache/lastfailed` and `scratch/durations.json`, prints one line with the failing tests sorted by seconds, cheapest first. Writes nothing.
@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the same set of failing tests named as lastfail alone, none dropped.
 - dies if: the first rerun is not faster than lastfail's order on 20 failing edits.
 
-### 282 `bins.five`
+### 282 bins.five
 - bred: `lift.triage` x `five-bin-test-triage`, grafting (triage sorts by risk; the child adds five bins with counts, so a red run reads as five numbers not a wall)
 - asks: how many of these failures are new, known, real, unprovable or waiting on a decider?
 - runs: `bins.py < pytest.log`: reads a log, compares to `scratch/known_fails.txt`, prints `novel/known/failed/unverifiable/open` counts and the nodes. Writes known_fails on `--save`.
@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: every failing node from the log lands in exactly one bin (sum equals failures).
 - dies if: a 40-failure log still needs more than 300 bytes of output, or the sum is wrong once.
 
-### 283 `falsify.chain`
+### 283 falsify.chain
 - bred: `lift.decider` x `drill-gap-falsifier-queue`, reassortment (decider picks one path; the child queues every gap with its test and falsifier, untested last, so the order is stated)
 - asks: what is the next gap to close, and what would prove it wrong?
 - runs: `chain.py gaps.md`: parses lines `gap: ... | test: ... | falsifier: ...`, sorts tested before untested, prints the queue. Reads one file.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a gap without a falsifier line is always printed, last, never dropped.
 - dies if: a session working from the queue closes no more gaps than one working from the raw list on 10 gaps.
 
-### 284 `assay.count`
+### 284 assay.count
 - bred: `lift.cage` x `five-bin-test-triage`, crossover (cage fences the edit; the child also counts asserts per test, catching tests that cannot fail)
 - asks: does this test file contain a test with no assert?
 - runs: PostToolUse, matcher `Edit|Write` on `test_*.py`: `ast` walk, counts `assert` and `pytest.raises` per test function, warns for zero.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a green suite stays green: no output when both orders pass.
 - dies if: it finds no order fault on a suite seeded with 3, or costs over 20 s on a clean one.
 
-### 287 `assay.slow`
+### 287 assay.slow
 - bred: `tests.prefetch` x `cheapest-falsifier-first`, symbiogenesis (prefetch warms tests; the child also records seconds per test, the data the cheap-first ordering needs)
 - asks: which tests cost the most per run?
 - runs: PostToolUse on `Bash` when the command contains `pytest`: reads `--durations` text from the result, merges into `scratch/durations.json`. Prints nothing.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: pytest output is unchanged; the file stays under 20 KB.
 - dies if: the slowest three recorded are not the slowest three of a fresh run.
 
-### 288 `rerun.pair`
+### 288 rerun.pair
 - bred: `tests.lastfail` x `lift.second`, crossover (lastfail names a failure; second reruns once; the child tells flaky from real by one repeat)
 - asks: did that failure repeat?
 - runs: Stop hook: reruns each last-failed node once, prints `REAL` or `FLAKY` per node, appends flaky ones to `scratch/flaky.txt`.
@@ -74,10 +74,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a real failure is never labelled FLAKY on 20 seeded real faults.
 - dies if: more than 1 in 20 seeded real faults is called flaky.
 
-### 289 `flaky.vote`
+### 289 flaky.vote
 - bred: `lift.numbers` x `claims.tests`, heterosis (claims.tests checks one run; the child takes three and a majority, so one lucky pass does not stand as proof)
 - asks: does the claim hold in two of three runs?
-- runs: `vote.py claim-id`: runs the claim's test three times, prints `3/3`, `2/3`, `1/3` or `0/3` and exits nonzero below 2.
+- runs: vote.py claim-id: runs the claim's test three times, prints `3/3`, `2/3`, `1/3` or `0/3` and exits nonzero below 2.
 - costs: 0 at start; three runs on demand.
 - rests on: claims.tests, lift.numbers.
 - floor: a deterministic pass gives 3/3 and a deterministic fail 0/3, on 20 claims.

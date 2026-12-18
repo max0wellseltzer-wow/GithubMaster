@@ -7,7 +7,7 @@ Prints: the four kinds of token summed over every request (cache read, cache wri
 minutes, input, output), the same for helpers (sidechain requests, and the transcripts in the subagents/ folder
 beside this one), what the session's running total holds beyond every request line (a /compact's own model call),
 the cost in units of the input price (a cache read 0.1, a 5-minute write 1.25, a 1-hour write 2: Anthropic's
-prompt-caching page), the turn where the context grew most, every turn where the cache broke (a request that read
+prompt-caching page), the turn where the context grew most (with the largest tool result that came before it), every turn where the cache broke (a request that read
 under half of the prompt the request before it held, on the same model, when that prompt held 2,000 tokens or
 more), and the bytes each hook put into the session.
 Added: dollars per model, from prices.json beside this file (or --prices). A model is priced only under its own
@@ -15,6 +15,10 @@ name: the table's name, with nothing after it but a date (`-20261001`) or a brac
 higher tier when a request's prompt is over 100,000 tokens. Any other model, and a request in fast mode, has no
 row: its tokens are listed, the total is marked INCOMPLETE and the exit code is 1. Nothing is estimated. With
 --usd-in and --usd-out (per million tokens, flat, every request alike) those prices are used instead.
+Carries the cache-hit line (cache read over all input-side tokens, every request once, helpers included, lead alone beside it) from spend.cachehit (folded 2026-12-18).
+Carries prices.json's age check (STALE over 30 days) from spend.rates (folded 2026-12-18).
+Carries `prompts N, requests M` (a one-prompt session is prompts 1; hook notes and sidechains are not prompts) from spend.receipt (folded 2026-12-18).
+Carries the five biggest tool outputs by bytes from meter.outputs (folded 2026-12-18). Cost: the same, one pass over the transcript.
 Several transcripts in one run are one bill: a request (message id) that is in two of them is counted once.
 A running total written before the session's last request is a snapshot, not the total (a live session): it is not
 used, and the report says so (2026-11-28: its 'unseen' had gone negative by 15.1 dollars on a live session).
@@ -24,6 +28,7 @@ server tools (web search, web fetch) are billed a call. Standard library only.
 
 from __future__ import annotations
 
+import datetime
 import io
 import json
 import re
@@ -35,6 +40,7 @@ KINDS = ("read", "write_1h", "write_5m", "input", "output")
 UNITS = {"read": 0.1, "write_1h": 2.0, "write_5m": 1.25, "input": 1.0}
 REQUEST_KINDS = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")
 BREAK_SHARE = 0.50        # a request that reads back less than this share of the prompt before it (same model) broke the cache
+PRICES_MAX_DAYS = 30      # prices.json older than this is flagged STALE (carried from spend.rates)
 BREAK_FLOOR = 2000        # ... when that prompt was at least this many tokens: a tiny first exchange breaks nothing
 
 
@@ -83,13 +89,23 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
     line carries a message's output count at its start, and its message_delta the final one. Given `billed` (the ids
     counted earlier in the run), a request already in it is left out and the rest are added to it (see fresh)."""
     seen, late, current = {}, {}, None
+    names, biggest, after = {}, None, {}          # the largest lead tool result since the last request (budget.plot's)
     for line in text.split("\n"):
-        if '"usage"' not in line:
+        if '"usage"' not in line and '"tool_result"' not in line:
             continue
         try:
             event = json.loads(line)
         except ValueError:
             continue
+        body = (event.get("message") or {}).get("content")
+        for block in body if isinstance(body, list) and not event.get("isSidechain") else []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                names[block.get("id")] = block.get("name", "?")
+            elif isinstance(block, dict) and block.get("type") == "tool_result":
+                c = block.get("content")
+                size = len(c) if isinstance(c, str) else sum(len(x.get("text", "")) for x in c or [] if isinstance(x, dict))
+                if biggest is None or size >= biggest[1]:
+                    biggest = (names.get(block.get("tool_use_id"), "?"), size)
         streamed = (event.get("event") if event.get("type") == "stream_event" else None) or {}
         current = (streamed.get("message") or {}).get("id", current)
         if streamed.get("type") == "message_delta":
@@ -102,6 +118,8 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
         if not any(turn.values()):
             continue                                          # no tokens: a notice, not a request
         key = message.get("id") or f"no id {len(seen)}"
+        if key not in after and not event.get("isSidechain"):
+            after[key], biggest = biggest, None
         one = {"id": key, "model": (message.get("model") or "") + (" fast" if used.get("speed") == "fast" else ""),
                "helper": bool(event.get("isSidechain")),
                "input": turn["input"], "output": turn["output"], "cache_read": turn["read"],
@@ -110,6 +128,7 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
             seen[key] = one
     for key, one in seen.items():
         one["output"] = max(one["output"], late.get(key, 0))
+        one["after"] = after.get(key)
     found = list(seen.values())
     return fresh(found, billed) if billed is not None else found
 
@@ -130,7 +149,7 @@ def fresh(found: list[dict], billed: set) -> list[dict]:
 def turn_of(one: dict) -> dict:
     """A request as read() keeps it: its tokens under the kind names of KINDS, and its model."""
     return {"read": one["cache_read"], "write_1h": one["cache_write_1h"], "write_5m": one["cache_write_5m"],
-            "input": one["input"], "output": one["output"], "model": one["model"]}
+            "input": one["input"], "output": one["output"], "model": one["model"], "after": one.get("after")}
 
 
 def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
@@ -140,6 +159,7 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
     billed = set() if billed is None else billed
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     hooks, compactions, state, state_at, last_request = {}, 0, {}, -1, -1
+    prompts, names, outputs = 0, {}, []
     for index, line in enumerate(text.splitlines()):
         try:
             event = json.loads(line)
@@ -147,6 +167,18 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
             continue
         if event.get("type") == "assistant" and isinstance((event.get("message") or {}).get("usage"), dict):
             last_request = index                              # the running total must be written after this line
+        body = (event.get("message") or {}).get("content")
+        blocks = [b for b in body if isinstance(b, dict)] if isinstance(body, list) else []
+        if (event.get("type") == "user" and not event.get("isSidechain") and not event.get("isMeta")
+                and (isinstance(body, str) or not any(b.get("type") == "tool_result" for b in blocks))):
+            prompts += 1                                      # a typed prompt, not a tool result or a hook's note
+        for b in blocks:
+            if b.get("type") == "tool_use":
+                names[b.get("id")] = b.get("name", "?")
+            elif b.get("type") == "tool_result":
+                raw = b.get("content")
+                said = raw if isinstance(raw, str) else "".join(x.get("text", "") for x in raw or [] if isinstance(x, dict))
+                outputs.append((len(said.encode("utf-8")), names.get(b.get("tool_use_id"), "?")))
         note = event.get("attachment") or {}
         if str(note.get("type", "")).startswith("hook_") and "error" not in note["type"]:
             # what entered the session is `content`; a PreToolUse decision is JSON on stdout with content "" and enters
@@ -181,7 +213,8 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
         if any(rest.values()):
             unseen_requests.append({"model": model, "input": rest["input"], "output": rest["output"], "cache_read": rest["read"],
                                     "cache_write_5m": rest["write_5m"], "cache_write_1h": rest["write_1h"]})
-    return {"turns": [turn_of(one) for one in own if not one["helper"]], "sides": [turn_of(one) for one in own if one["helper"]],
+    return {"prompts": prompts, "outputs": sorted(outputs, reverse=True)[:5] + [o for sub in subs for o in sub["outputs"]],
+            "turns": [turn_of(one) for one in own if not one["helper"]], "sides": [turn_of(one) for one in own if one["helper"]],
             "helpers": helpers, "hooks": hooks, "subagents": len(subs), "compactions": compactions,
             "unseen": total and {kind: total[kind] - counted[kind] for kind in KINDS}, "unseen_requests": unseen_requests,
             "stale_total": stale or any(sub["stale_total"] for sub in subs),
@@ -190,9 +223,11 @@ def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
 
 def merge_bills(bills: list[dict]) -> dict:
     """Several reads (one run's transcripts) as one bill: their turns in order, and the sums of the rest."""
-    out = {"turns": [], "sides": [], "helpers": add([]), "hooks": {}, "subagents": 0, "compactions": 0, "unseen": None,
+    out = {"prompts": 0, "outputs": [], "turns": [], "sides": [], "helpers": add([]), "hooks": {}, "subagents": 0, "compactions": 0, "unseen": None,
            "unseen_requests": [], "stale_total": False, "requests": [], "seen": []}
     for bill in bills:
+        out["prompts"] += bill["prompts"]
+        out["outputs"] = sorted(out["outputs"] + bill["outputs"], reverse=True)[:5]
         out["turns"] += bill["turns"]
         out["sides"] += bill["sides"]
         out["helpers"] = add([out["helpers"], bill["helpers"]])
@@ -242,7 +277,14 @@ def cache_breaks(turns: list[dict]) -> list[int]:
     return broke
 
 
-def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = False, prices: dict | None = None) -> list[str]:
+def cache_hit(rows: list[dict]) -> tuple[int, int]:
+    """(tokens read from cache, all input-side tokens: input + cache read + cache written) over `rows` (requests)."""
+    got = sum(r["cache_read"] for r in rows)
+    return got, got + sum(r["input"] + r["cache_write_5m"] + r["cache_write_1h"] for r in rows)
+
+
+def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = False, prices: dict | None = None,
+           today: datetime.date | None = None) -> list[str]:
     turns, unseen = bill["turns"], bill.get("unseen")
     total = add(turns)
     lines = [f"requests {len(turns)}: " + ", ".join(f"{kind} {total[kind]:,}" for kind in KINDS),
@@ -257,6 +299,12 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
     if bill.get("stale_total"):
         lines.append("running total not used: it was written before the last request (or holds less than the requests); "
                      "the requests are the bill, and a /compact's call, if any, is not counted")
+    lines.append(f"prompts {bill.get('prompts', 0)}, requests {len(turns)} (a long session of one prompt is prompts 1)")
+    got, whole = cache_hit(bill.get("requests") or [])
+    lead = cache_hit([one for one in bill.get("requests") or [] if not one["helper"]])
+    if whole:
+        lines.append(f"cache hit: {100 * got / whole:.1f}% of input-side tokens came from cache ({got:,} of {whole:,}; every request "
+                     f"counted once, helpers included; lead alone {100 * lead[0] / max(lead[1], 1):.1f}%)")
     lines.append(f"input side in units of the input price: {units(total):,.0f} (a token read from cache 0.1, written 1.25 or 2)")
     if usd_in and usd_out:
         both = add([total, bill["helpers"]] + [unseen] * bool(unseen))
@@ -264,6 +312,12 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
         lines.append(f"at the prices given (helpers priced as the lead, which is wrong when they run another model): ${dollars:.4f}")
     elif prices is not None:
         got = priced(bill, prices)
+        try:
+            days = ((today or datetime.date.today()) - datetime.date.fromisoformat(str(prices["read_on"]))).days
+            lines.append(f"prices.json is {days} days old (limit {PRICES_MAX_DAYS})" +
+                         (": STALE, check the table against Anthropic's price list" if days > PRICES_MAX_DAYS else ""))
+        except (KeyError, ValueError):
+            lines.append("prices.json has no readable read_on date: its age is not known")
         lines.append(f"dollars at prices.json ({prices['read_on']}; {prices['unit']}), each model at its own row: ${got['usd']:.4f}"
                      + (" (INCOMPLETE: some tokens are not priced, below)" if got["unpriced"] else ""))
         lines += [f"not priced, no row in the table for {model!r}: {tokens:,} tokens" for model, tokens in got["unpriced"].items()]
@@ -272,7 +326,10 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
     grew = [(held(turn) - held(turns[i]), i + 2) for i, turn in enumerate(turns[1:])]
     if grew:
         most, at = max(grew)
-        lines.append(f"largest growth: request {at} held {most:,} tokens more than the one before it")
+        came = turns[at - 1].get("after")
+        lines.append(f"largest growth: request {at} held {most:,} tokens more than the one before it"
+                     + (f", after a {came[0]} result of {came[1]:,} characters" if came else ""))
+    lines += [f"biggest tool output: {size:,} bytes {tool}" for size, tool in bill.get("outputs") or []]
     lines.append("cache broke at request: " + (", ".join(map(str, cache_breaks(turns))) or "never"))
     for (name, command, starts), (count, size) in sorted(bill["hooks"].items(), key=lambda item: -item[1][1]):
         lines.append(f"hook {name} {command} '{starts}': {count} times, {size:,} bytes into the session")
@@ -304,6 +361,27 @@ def selftest() -> int:
         for want in ("requests 3:", "output 255", "write_1h 10,000", "cache broke at request: 3"):
             bad += [f"the bill does not say {want!r}"] * (want not in text)
         bad += ["a priced session was marked INCOMPLETE"] * ("INCOMPLETE" in text)
+        # budget.plot folded in (2026-12-16): the largest growth names the tool result that came before it
+        call = json.dumps({"type": "assistant", "message": {"id": "t1", "model": "claude-opus-5-5", "content": [
+            {"type": "tool_use", "id": "u1", "name": "Read"}], "usage": {"input_tokens": 10, "output_tokens": 5}}})
+        back = json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "u1", "content": "x" * 4000}]}})
+        grown = Path(tmp) / "g.jsonl"
+        ask = json.dumps({"type": "user", "message": {"role": "user", "content": "go"}})
+        meta = json.dumps({"type": "user", "isMeta": True, "message": {"role": "user", "content": "hook note"}})
+        grown.write_text("\n".join([ask, meta, call, back, line("t2", "claude-opus-5-5", 5, read=9_000)]), encoding="utf-8")
+        text = "\n".join(report(read(grown), prices=prices))
+        bad += [f"the largest growth does not name the Read result before it: {text!r}"] * (
+            "after a Read result of 4,000 characters" not in text)
+        # folded 2026-12-18: cache-hit line, prices age, prompts vs requests, biggest tool outputs
+        import datetime
+        quiet = "\n".join(report(read(grown), prices=prices, today=datetime.date.fromisoformat(prices["read_on"]) + datetime.timedelta(days=31)))
+        bad += [f"no stale-prices line at 31 days: {quiet!r}"] * ("prices.json is 31 days old (limit 30): STALE" not in quiet)
+        text = "\n".join(report(read(grown), prices=prices, today=datetime.date.fromisoformat(prices["read_on"])))
+        bad += ["a fresh price table was called stale"] * ("STALE" in text)
+        bad += [f"cache-hit line wrong (9,000 of 9,010 plus 10 earlier): {text!r}"] * ("cache hit: 99.8% of input-side tokens came from cache (9,000 of 9,020" not in text)
+        bad += [f"prompts/requests line wrong: {text!r}"] * ("prompts 1, requests 2" not in text)
+        bad += [f"biggest tool output not listed: {text!r}"] * ("4,000 bytes Read" not in text)
         billed = set()
         text = "\n".join(report(merge_bills([read(priced_only, billed=billed), read(both, billed=billed)]), prices=prices))
         bad += ["a request in two transcripts was counted twice"] * ("requests 4:" not in text)
@@ -311,6 +389,11 @@ def selftest() -> int:
         import contextlib
         with contextlib.redirect_stdout(io.StringIO()):
             codes = (main([str(priced_only)]), main([str(both)]))
+        gone = io.StringIO()
+        with contextlib.redirect_stdout(gone):
+            code = main([str(priced_only), "--prices", str(Path(tmp) / "nope.json")])
+        bad += [f"a missing prices.json was not named plainly: {gone.getvalue()!r}"] * (
+            code != 2 or "prices.json is missing" not in gone.getvalue() or "--usd-in" not in gone.getvalue())
         bad += [f"exit codes {codes}, not (0, 1)"] * (codes != (0, 1))
     for model, has in (("claude-opus-5-5-20261001", True), ("claude-opus-5-5[1m]", True), ("claude-opus-5-6", False),
                        ("claude-opus-5-5 fast", False)):
@@ -342,7 +425,8 @@ def main(argv: list[str]) -> int:
     prices = None
     if not flat:
         if not a.prices.is_file():
-            print(f"REFUSED: no prices at {a.prices}")
+            print(f"REFUSED: prices.json is missing: no file at {a.prices}. bill.py prices from it, and it must sit beside bill.py "
+                  "(budget.bill's install.py copies both); or give --usd-in and --usd-out, or --prices <file>")
             return 2
         prices = json.loads(a.prices.read_text(encoding="utf-8"))
     billed = set()

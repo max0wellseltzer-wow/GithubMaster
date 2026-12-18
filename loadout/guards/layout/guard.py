@@ -52,7 +52,8 @@ import re
 import shlex
 import subprocess
 import sys
-from pathlib import Path
+import time
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve()
 MASTER = HERE.parent.name == "layout"      # run where it lives, in GithubMaster: loadout/guards/layout/guard.py
@@ -292,9 +293,11 @@ def inside_layout(relative: str) -> bool:
 
 
 def deny(reason: str) -> int:
+    # named like dupes.graph's "REFUSED (dupes.graph): ": on 2026-12-14 6 of 10 hook refusals in GithubMaster's
+    # transcripts were this guard's and none said so, so no count of refusals per guard could find it
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
-        "permissionDecisionReason": reason}}))
+        "permissionDecisionReason": "REFUSED (layout): " + reason}}))
     return 0
 
 
@@ -305,7 +308,9 @@ def own_handoff(relative: str, session: str, exists: bool) -> bool:
     session's first 8 hex digits, so no session can fill (or overwrite) another's, and the hook must have made it."""
     folder = (os.environ.get("GHM_HANDOFF_DIR") or "").strip("/")
     sid = re.sub(r"[^0-9a-f]", "", (session or "").lower())[:8]
-    return bool(exists and folder and sid and not os.path.isabs(folder)
+    # not os.path.isabs: on Windows that passes C:x and \\x (2026-12-13, the stack-line guard in applyGHM.py)
+    outside = PureWindowsPath(folder).anchor or ".." in PurePosixPath(folder.replace("\\", "/")).parts
+    return bool(exists and folder and sid and not outside
                 and re.fullmatch(re.escape(folder) + r"/\d{4}-\d{2}-\d{2}_\d{4}_" + sid + r"_handoff\.md", relative))
 
 
@@ -341,6 +346,17 @@ def startup_load(override=None) -> int:
     return total
 
 
+STALE_DAYS = 7     # a handoff older than this is named by its age and its body left out (from dawn.age)
+
+
+def handoff_text(note, relative: str) -> str:
+    age = int((time.time() - note.stat().st_mtime) // 86400)
+    if age > STALE_DAYS:
+        return ("--- newest handoff: " + relative + " ---\nhandoff " + str(age) + " day" + ("s" if age != 1 else "")
+                + " old (stale); its body is left out. Read " + relative + " only if this task follows it.")
+    return "--- newest handoff: " + relative + " ---\n" + clip(note)
+
+
 def start() -> int:
     out = [RULES]
     readme = ROOT / "README.md"
@@ -348,7 +364,7 @@ def start() -> int:
         out.append("\n--- README.md ---\n" + clip(readme))
     note = newest_handoff()
     if note is not None:
-        out.append("--- newest handoff: " + note.relative_to(ROOT).as_posix() + " ---\n" + clip(note))
+        out.append(handoff_text(note, note.relative_to(ROOT).as_posix()))
     print("\n".join(out))
     return 0
 
@@ -397,11 +413,21 @@ def strip_heredocs(command: str) -> str:
         position = len(head)
 
 
+LONG_RUN = re.compile(r"[A-Za-z0-9+/=_.:,@%-]{4096,}")   # longer than any path a file system takes (PATH_MAX 4096)
+
+
+def squeeze(text: str) -> str:
+    """A long run of plain characters (a pasted base64 blob) cut to its first 64, so shlex, which grows each token one
+    character at a time (quadratic), stays fast on a 1 MB command: no run this long can be a path, and no quote,
+    space or shell sign is touched, so every token boundary stays where it was."""
+    return LONG_RUN.sub(lambda m: m.group()[:64] + "~", text) if len(text) > 4096 else text
+
+
 def tokens(segment: str) -> list:
     """Shell-aware split. shlex unquotes, so a quoted redirect target survives and a
     quoted sentence stays one token - which can never start a command."""
     try:
-        return shlex.split(segment, posix=True)
+        return shlex.split(squeeze(segment), posix=True)
     except ValueError:
         return segment.split()
 
@@ -677,7 +703,7 @@ def python_inline(text: str):
     """The code of a `python [flags] -c CODE` at the start of `text`, or None (a script file, -m, no -c). Read with
     quotes kept, since the splitter above cuts inside them."""
     try:
-        lexer = shlex.shlex(text.lstrip("({ "), posix=True, punctuation_chars=";&|()")
+        lexer = shlex.shlex(squeeze(text.lstrip("({ ")), posix=True, punctuation_chars=";&|()")
         lexer.whitespace_split = True
         words = []
         for word in lexer:
@@ -1072,6 +1098,9 @@ def selftest() -> int:
     def expect(label, got, want):
         if got != want:
             problems.append(label + ": got " + repr(got) + ", wanted " + repr(want))
+    # a 1 MB pasted blob took shlex over a minute (2026-12-15): squeezed, its token boundaries stay put
+    expect("squeeze: a long blob is one short token", tokens("echo '" + "QUJD" * 2500 + "' > out.bin"),
+           ["echo", "QUJD" * 16 + "~", ">", "out.bin"])
     try:
         run("init", "-q", "--template=")
         for relative in ("loadout/a.py", "loadout/old/b.py", "workshop/w.py"):
@@ -1121,6 +1150,15 @@ def selftest() -> int:
         expect("merge: the other branch's moves are not counted", names_staged(), [])
         run("mv", "loadout/old/b.py", "loadout/old/c.py")
         expect("merge: a move of our own still fails", names_staged(), [("loadout/old/b.py", "loadout/old/c.py")])
+        old = tmp / "old-note.md"
+        old.write_text("the whole old body\n")
+        os.utime(old, (time.time() - 30 * 86400, time.time() - 30 * 86400))
+        stale = handoff_text(old, "old-note.md")
+        expect("stale handoff: the age is named", "30 days old" in stale, True)
+        expect("stale handoff: the body is left out", "the whole old body" in stale, False)
+        fresh = tmp / "fresh-note.md"
+        fresh.write_text("the fresh body\n")
+        expect("fresh handoff: passed whole", handoff_text(fresh, "fresh-note.md").endswith("the fresh body\n"), True)
     finally:
         ROOT = held
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1148,6 +1186,8 @@ def selftest() -> int:
             problems.append("layout glob " + pattern + (" misses " if want else " lets in ") + path)
     if not matches("config/a/b.txt", "config/*", crosses=True) or not protected("CONFIG/checks.txt"):
         problems.append("a protected pattern no longer covers what is below it")
+    if MASTER and (not protected("CLAUDE.md") or not protected("claude.MD") or protected("loadout/x/CLAUDE.md")):
+        problems.append("GithubMaster's root CLAUDE.md is not locked, or a CLAUDE.md below it is")
     # the session's own handoff note is the one main-folder edit allowed; another session's, or one not yet made, is not
     held_dir = os.environ.get("GHM_HANDOFF_DIR")
     os.environ["GHM_HANDOFF_DIR"] = "workshop/vaults/perm handoffs"
@@ -1157,6 +1197,9 @@ def selftest() -> int:
     expect("a note the hook never made", own_handoff(note, "8bb5a5b4-8e5d-5735", False), False)
     expect("a note in another folder", own_handoff("loadout/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
     expect("another file in the folder", own_handoff("workshop/vaults/perm handoffs/x.md", "8bb5a5b4", True), False)
+    for outside in ("C:x", "C:/x", "D:", "\\x", "../x"):      # a drive or a climb names no folder of this repo, on any system
+        os.environ["GHM_HANDOFF_DIR"] = outside
+        expect("handoff folder " + outside, own_handoff(outside + "/2026-12-02_0250_8bb5a5b4_handoff.md", "8bb5a5b4", True), False)
     os.environ.pop("GHM_HANDOFF_DIR")
     expect("no handoff folder set", own_handoff(note, "8bb5a5b4", True), False)
     if held_dir is not None:
@@ -1184,6 +1227,13 @@ def selftest() -> int:
     expect("status move", status_move("t/open/a.txt", "t/done/a.txt", table), True)
     expect("status move renames", status_move("t/open/a.txt", "t/done/b.txt", table), False)
     expect("status move elsewhere", status_move("r/a.md", "t/done/a.md", table), False)
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        deny("x is not allowed")
+    expect("a refusal names the guard", json.loads(said.getvalue())["hookSpecificOutput"]["permissionDecisionReason"],
+           "REFUSED (layout): x is not allowed")
     for problem in problems:
         print("FAIL " + problem)
     print("guard selftest: " + ("FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"))
@@ -1203,7 +1253,8 @@ def guard_bash(command: str, cwd=None) -> int:
         return deny(frozen_reason)
     for target in shell_targets(command or "", cwd, edits=True):
         if (relative := target_relative(target)) is not None and protected(relative):
-            return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
+            return deny(CLAUDE_MD_LOCKED if relative.lower() == "claude.md" else
+                        relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
     for target in shell_targets(command or "", cwd):
         if target is None:                # like the opaque writers: what cannot be read is not waved through
             return deny("this command writes a file whose path the guard cannot read from the text: a variable "
@@ -1254,8 +1305,18 @@ def startup_allowance(relative: str):
     return None
 
 
+# GithubMaster's own CLAUDE.md is Max's: sessions kept growing what every session reads (22 lines to 40 in ten days).
+# Max edits it on GitHub. Only here: a workspace's CLAUDE.md stays its owner's to edit (2026-12-16).
+CLAUDE_MD_LOCKED = ("CLAUDE.md is Max's and locked: he edits it on GitHub, no session does. Do not work around this. "
+                    "A fact a later session needs goes in `python .claude/hooks/memory.py add ...`; a rule for one kind of "
+                    "task goes in workshop/maps/DEEPER.md or the README of its folder. If CLAUDE.md is wrong, say so and stop.")
+
+
 def protected(relative: str) -> bool:
-    """In config/do-not-edit.txt, or one of Max's lists that is protected whatever that file says; case ignored (Windows, macOS)."""
+    """In config/do-not-edit.txt, or one of Max's lists that is protected whatever that file says; case ignored (Windows, macOS).
+    In GithubMaster also its root CLAUDE.md."""
+    if MASTER and relative.lower() == "claude.md":
+        return True
     return any(matches(relative.lower(), pattern.lower(), crosses=True) for pattern in (*ALWAYS_PROTECTED, *globs(PROTECTED_LIST)))
 
 
@@ -1425,6 +1486,8 @@ def homes_check() -> int:
 
 
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
+    if protected(relative) and relative.lower() == "claude.md":
+        return deny(CLAUDE_MD_LOCKED)
     if protected(relative):
         return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                     "is genuinely wrong, say so and stop; the owner changes that list.")
@@ -1559,14 +1622,14 @@ def main() -> int:
     if "--stop" in sys.argv:
         return stop()
     tool = event.get("tool_name", "")
-    tool_input = event.get("tool_input") or {}
+    tool_input = asked                # not a dict (a malformed event): read as empty, never a crash (exit 1, guard off)
     if tool == "Bash":
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
                           event.get("cwd") if isinstance(event.get("cwd"), str) else None)
     try:
-        path = Path(tool_input.get("file_path") or tool_input.get("notebook_path") or "").resolve()
+        path = Path(str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")).resolve()
         relative = path.relative_to(ROOT).as_posix()
-    except (ValueError, OSError):
+    except (ValueError, OSError, TypeError):
         return 0                      # not a file in this repo
     if tool in EDITING:               # ROOT is already the checkout that holds the file; a worktree's .git is a file
         return guard_edit(tool, tool_input, path, relative, copy=(ROOT / ".git").is_file(),

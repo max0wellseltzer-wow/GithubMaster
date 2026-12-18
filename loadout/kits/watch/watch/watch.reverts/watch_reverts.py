@@ -19,7 +19,6 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
 import hookkit as kit  # noqa: E402
 import watch_churn as churn  # noqa: E402
 
-from datetime import date  # noqa: E402
 
 LAST = 200
 SHOWN = 8

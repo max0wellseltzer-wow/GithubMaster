@@ -108,13 +108,22 @@ def name_owner(name: str) -> str:
 def save(target: Path, settings: dict) -> None:
     """Write the settings whole (swap_in). Refused when the `.claude` folder it is in is a link (own_file), and when
     what would be written is more than this module's own reader takes (MAX_TEXT): an installer never writes a file
-    the next installer refuses to read."""
+    the next installer refuses to read.
+    Where the workspace runs a switchboard (.claude/switchboard.json), every plain hook written is moved into it
+    as a slot first, so an installer run after `ghm context adopt` still stacks (kits/limit/switchboard)."""
     if target.parent.name == ".claude":
         own_file(target.parent.parent, target)
+    board = target.with_name("switchboard.json")
+    slots = None
+    if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
+        slots = json.loads(board.read_text(encoding="utf-8-sig"))
+        settings = switchboard().absorb(settings, slots)
     text = jsontext(target, settings)
     if on_disk(text) > MAX_TEXT:                         # counted as the reader counts: bytes of the file
         raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
                          f"{ends('It was left as it is.')}")
+    if slots is not None:
+        swap_in(board, json.dumps(slots, indent=2) + "\n")
     swap_in(target, text)
 
 
@@ -287,6 +296,11 @@ def piece(path: Path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def switchboard():
+    """kits/limit/switchboard's code: absorb() and unhook() for a workspace whose hooks run through one."""
+    return piece(LOADOUT / "kits" / "limit" / "switchboard" / "switchboard.base" / "switchboard.py")
 
 
 def start_hook(repo: Path, program: Path) -> str:
@@ -466,6 +480,8 @@ def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = F
             del settings["hooks"][event]
     if removed:
         save(target, settings)
+    if (target.parent / "switchboard.json").is_file():
+        removed += switchboard().unhook(repo_folder(repo), needle, matcher)
     return removed
 
 
