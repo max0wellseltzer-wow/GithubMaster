@@ -22,11 +22,9 @@ until it actually does merge". This is what that day taught, in the order to do 
    queue is empty; then every session re-clones (rule 8).
 4. **Merge only on READY.** `python .claude/skills/merge-queue/queue_status.py OWNER/REPO <PR...>` says READY only
    when the PR is not a draft, every check run succeeded, it merges into the base without conflicts, and the two
-   guards pass (`--not-after <pre-rewrite commit>`, `--forbid <removed text>`). Read-only; run it any time. Max, 2026-12-14: PRs open ready for review,
-   never as drafts; a session merges when Max asks, or itself once `verifyGHM.py` says VERIFY OK on the PR head
-   and this says READY (the merge-readiness check). Max, 2026-12-18, for every GithubMaster session: when Max
-   asked for the work and you recommend merging, merge it yourself, in the order and way you recommend (conflicts
-   fixed by merging the base in, overlapping PRs one after another); never hand the merge back to him.
+   guards pass (`--not-after <pre-rewrite commit>`, `--forbid <removed text>`). Read-only; run it any time. Who merges, and after which check, is
+   the flow block `merge-self` (loadout/skills/flow/flow-blocks/blocks/merge-self.md): when Max asked for the work and
+   you recommend merging, merge it yourself after one passing check, Claude's or CI's.
 5. **One merge, then look.** After each merge: the base branch tip is the merge commit
    (`gh api repos/OWNER/REPO/activity?ref=refs/heads/master` shows `pr_merge`, not `force_push`), then the next PR.
 
