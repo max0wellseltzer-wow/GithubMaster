@@ -84,6 +84,8 @@ def recent_events(t: Path) -> list:
 # ---- reads.once --------------------------------------------------------------------------------------------
 BIG = "a line of text that repeats\n" * 20
 BIG2 = "another line, other bytes\n" * 20
+ROWS = "".join(f"row {n}\n" for n in range(200))
+SAME = "same\n" * 150 + "".join(f"own {n}\n" for n in range(150))   # 300 lines: `same` is too common to start a match
 
 
 def read(path, content=BIG, sid="s1", lines: object = 20, ask: object = None, keep_path=True, **more) -> dict:
@@ -118,7 +120,18 @@ def read_once_events(t: Path) -> list:
             read(a, sid="a/b c"), garbage, read(a, sid="s5"), read(a, sid="s5"), read(a, sid=None),
             # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
             read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
-            read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7")]
+            read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
+            # a small change of a long file comes back as a diff; the key is the real path (folded 2026-12-18)
+            read(a, ROWS, sid="s8"), read(a, ROWS.replace("row 7\n", "seven\n"), sid="s8"),
+            read(a, ROWS.replace("row 7\n", "seven\n").replace("row 150\n", ""), sid="s8"),
+            read(a, ROWS + "one more\r\nand a last, no line end", sid="s8"), read(a, ROWS.replace("row 1", "r"), sid="s8"),
+            read(a, ROWS, sid="s8"), read(a, "--- dashes\n+++ plusses\n" + ROWS, sid="s8"), read(a, ROWS[:-1], sid="s8"),
+            read(a, BIG, sid="s8"), read(a, BIG + "x\n", sid="s8"), read(a, SAME, sid="s8"),
+            read(a, SAME.replace("same\n", "other\n", 1), sid="s8"), read(a, SAME + "tail\x0cform\u2028sep\n", sid="s8"),
+            read(a, "é" * 39_999, sid="s8"), read(a, "é" * 39_998 + "\nü", sid="s8"),
+            read(a, "é" * 40_000, sid="s8"), read(a, "é" * 39_999 + "\nü", sid="s8"),
+            read(str(t / "sub" / ".." / "a.txt"), ROWS, sid="s9"), read(a, ROWS, sid="s9"),
+            read(str(t / "." / "a.txt"), ROWS.replace("row 9\n", ""), sid="s9")]
 
 
 # ---- reads.search ------------------------------------------------------------------------------------------

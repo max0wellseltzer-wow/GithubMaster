@@ -445,8 +445,13 @@ def carried(repo: Path, lost: set) -> set:
     """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
+    lost = {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
         json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    # graphify.base+map unwires graph_fresh.py's start hook on purpose: graph_map.py, wired at start, runs its check.
+    mapped = (repo / ".claude/hooks/graph_fresh.py").is_file() and any(
+        e.startswith("hook:SessionStart:") and "graph_map.py" in e for e in entries(repo))
+    return {e for e in lost if not (mapped and e.startswith("hook:SessionStart:") and all(
+        "graph_fresh.py" in h.get("command", "") for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -4167,6 +4172,14 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def absent(verdict: str) -> str:
+    """The outside program a `needs-X` verdict names when X is no piece and is not on this machine's PATH, else ''.
+    Such a stack was not proven here; that is not a failure to stack (deck is installed by hand, on Max's PCs)."""
+    name = verdict[6:] if verdict.startswith("needs-") else ""
+    known = {short(p) for p in pieces()} | {short(p).split("+")[0] for p in pieces()}
+    return name if name and name not in known and "." not in name and not shutil.which(name) else ""
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4180,6 +4193,12 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        if absent(verdict):      # a row proven where the program is installed stays; else the row says it was not proven
+            had = next((line for line in (OUT.read_text(encoding="utf-8") if OUT.is_file() else "").splitlines()
+                        if line.startswith(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ |")), None)
+            lines.append(had or f"| **{name}** | {' + '.join(short(p) for p in order)} | not proven here: this machine has no "
+                                f"`{absent(verdict)}` program for {short(at)} | | | | | | | | | |")
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
@@ -4379,7 +4398,7 @@ def prove_only(wanted: list) -> int:
         lines.insert(later[0] if later else (rows[-1] + 1 if rows else len(lines)), row)
     OUT.write_text("\n".join(lines), encoding="utf-8")
     print(f"wrote {len(names)} row(s) of {OUT}")
-    return 0 if all(results[n][1] == "ok" for n in names) else 1
+    return 0 if all(results[n][1] == "ok" or absent(results[n][1]) for n in names) else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
