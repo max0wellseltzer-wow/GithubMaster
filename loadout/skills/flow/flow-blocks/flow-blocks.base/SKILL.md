@@ -128,7 +128,7 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `pr-sort` | decide | one open PR by queue_status and its owner's word: land, fix, hold, close |
 | `pr-green` | do | a `fix` PR to READY by the steward skill: merge base in, real red fixed, one push |
 | `recheck` | check | one recorded claim's own command rerun today: HOLDS, BROKE, UNKNOWN |
-| `merge-self` | carry | merge it yourself when Max asked and you recommend it, after one passing check |
+| `merge-self` | carry | merge it yourself when Max asked: immediate (before CI) after Claude's check, else on READY |
 | `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
 | `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
 | `start-price` | check | each arm's start context: first-request tokens, tool and skill counts |

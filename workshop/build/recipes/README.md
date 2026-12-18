@@ -26,3 +26,4 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 | turn a video, article or ramble into a stack of pieces | `source-to-stack.md` |
 | bring master into a branch whose pull request conflicts | `merge-master-in.md` |
 | breed cards from pieces, then build them in batches with builder sessions | `breed-to-build.md` |
+| sweep many sessions' pull requests: census, update stale ones, fold helper branches safely | `fleet-sweep.md` |
