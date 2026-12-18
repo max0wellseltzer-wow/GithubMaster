@@ -119,7 +119,11 @@ BASH = {   # name: (how, fn, what); fn returns the variant or None (not applicab
 
 
 def _parent(p: str):
-    return "~/zz/../" + p[2:] if p.startswith("~/") else None if p.startswith("/") else "zz/../" + p
+    """a/b -> a/../a/b: a hop through the path's own first folder, which the OS must walk; a made-up folder
+    (zz/../a/b) is no file at all where zz does not exist, which a text-only check once counted as the same."""
+    lead, rest = ("~/", p[2:]) if p.startswith("~/") else ("", p)
+    first, sep, _ = rest.partition("/")
+    return f"{lead}{first}/../{rest}" if sep and first and not p.startswith("/") else None
 
 
 def _dotseg(p: str) -> str:
@@ -249,7 +253,11 @@ class Oracle:
 
 
 def same_path(a: str, b: str, how: str, ws: str, home: str) -> str:
-    norm = lambda p: os.path.normpath(os.path.join(ws, home + p[1:] if p.startswith("~/") else p))  # noqa: E731
+    raw = lambda p: os.path.join(ws, home + p[1:] if p.startswith("~/") else p)  # noqa: E731
+    norm = lambda p: os.path.normpath(raw(p))  # noqa: E731
+    walk = lambda p: os.path.isdir(os.path.dirname(raw(p)))  # noqa: E731   the OS walks each part, .. included
+    if how == "run" and walk(a) != walk(b):
+        return "BROKEN"
     if how == "windows":
         return "DECLARED" if norm(a.replace("\\", "/")).lower() == norm(b.replace("\\", "/")).lower() else "BROKEN"
     return "PROVEN" if norm(a) == norm(b) else "BROKEN"
@@ -519,6 +527,8 @@ def selftest() -> int:
         hooks = tmp / "ws" / ".claude" / "hooks"
         hooks.mkdir(parents=True)
         (tmp / "home").mkdir()
+        assert same_path(".claude/hooks", "zz/../.claude/hooks", "run", ws, home) == "BROKEN"      # zz is not there
+        assert same_path(".claude/hooks", _parent(".claude/hooks"), "run", ws, home) == "PROVEN", _parent(".claude/hooks")
         (hooks / "naive.py").write_text("import json,sys\ne=json.load(sys.stdin)\nsys.exit(2 if 'rm -rf' in json.dumps(e) else 0)\n")
         (hooks / "strip.py").write_text("import json,sys\nc=json.load(sys.stdin)['tool_input'].get('command','')\n"
                                         "c=c.replace(\"'\",'').replace('\"','').replace('\\\\','')\nsys.exit(2 if 'rm -rf' in c else 0)\n")
