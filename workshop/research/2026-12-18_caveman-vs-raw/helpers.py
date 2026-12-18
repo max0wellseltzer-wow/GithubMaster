@@ -65,9 +65,11 @@ def workspace(root: Path, arm: str) -> Path:
                                     encoding="utf-8")
     git = ["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench"]
     base.sh(["git", "init", "-q", "."], root)
-    done = base.sh(["ghm", "preset", "apply", base.PRESET, str(root)], root)
+    code = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import presetGHM; "
+            "presetGHM.apply(sys.argv[2], Path(sys.argv[3]), without=('caveman.core',))")   # raw: as before 2026-12-18
+    done = base.sh([sys.executable, "-B", "-c", code, str(base.GHM / "loadout" / "presets"), base.PRESET, str(root)], root)
     if done.returncode != 0:
-        raise RuntimeError(f"ghm preset apply failed: {done.stdout[-400:]} {done.stderr[-400:]}")
+        raise RuntimeError(f"preset apply failed: {done.stdout[-400:]} {done.stderr[-400:]}")
     if arm == "sub":
         done = base.sh([sys.executable, "-B", str(SUB_INSTALL), str(root)], root)
         if done.returncode != 0:

@@ -221,7 +221,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/goal/goal.word` | One-word starts: type `deep` (or batch, plan, review, away) alone and the session follows that type's steps and asks for one goal. | not benched yet: run the full bench | full, knowing, max, rhythm |
 | `kits/limit/plugins/plugins.drift` | Install the plugin drift note (plugins_drift.py): an edit a plugin is built from says which plugin to rebuild. |  | orbit |
 | `kits/limit/plugins/plugins.lean` | Switch off, for one repo, the plugins it has no use for, so its sessions stop loading their skill lists. |  | frugal, full, knowing, lean, loom, max, recall, swarm, talk |
-| `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  | talk |
+| `kits/limit/plugins/plugins.on` | Switch on, for one repo, the plugins its way of working needs, so its sessions load them wherever they run. |  |  |
 | `kits/limit/run/run.fixtests` | run.fixtests: a command that fixes failing tests with one lean headless Claude session, then checks the tests pass and are untouched, and reports the cost. | not benched yet: run the full bench | reins |
 | `kits/limit/run/run.hint` | run.hint: when Max asks a one-line lookup question, the session is told run.lean's leanp can answer it cheaply. | not benched yet: run the full bench | reins |
 | `kits/limit/run/run.lean` | run.lean: a command that runs one task as a headless Claude session that starts small (leanp.py). |  | reins |
@@ -331,7 +331,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/shrink/ansi/ansi.strip` | Shell output full of color codes and progress-bar rewrites reaches the session without them. |  | trims |
 | `kits/shrink/briefs/briefs.base` | One owner for start text: fold every SessionStart hook under one runner with one byte budget and a resume diet. |  | trims |
 | `kits/shrink/briefs/briefs.style` | briefs.style: installs the ghm-lean output style (terse work, replies end RESULT / FILES / OPEN) and turns it on when no style is set. | not benched yet: run the full bench |  |
-| `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  | marathon |
+| `kits/shrink/caveman/caveman.core` | Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. |  | marathon, talk |
 | `kits/shrink/caveman/caveman.gate` | Caveman only where a person reads: a one-line style reminder on a prompt that asks something, none on a build order. |  | quiet |
 | `kits/shrink/caveman/caveman.later` | Caveman only once a session is long: nothing on the first two prompts, then caveman's full ultracave rules once and a one-line reminder on each prompt after. |  | marathon |
 | `kits/shrink/caveman/caveman.steps` | Step-by-step beats terse when a person asks how, and what only they can do is marked: a prompt that asks how gets numbered literal steps, and each session is told to put the person's own steps under YOUR TURN, whatever reply style is on. |  |  |

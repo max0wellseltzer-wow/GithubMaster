@@ -64,9 +64,9 @@ def third_party() -> Path:
 
 def one(arm: str, run_no: int, model: str, out: Path) -> dict:
     tag = f"{arm}-{run_no}"
-    repo = base.workspace(out / "ws" / tag, commit=False)
-    if arm in ("core", "tight"):
-        done = base.sh([sys.executable, "-B", str(CORE_INSTALL), str(repo), "--style", "terse" if arm == "core" else "tight"], repo)
+    repo = base.workspace(out / "ws" / tag, False, arm)      # `tight`: the preset as it is; the others: without caveman.core
+    if arm == "core":
+        done = base.sh([sys.executable, "-B", str(CORE_INSTALL), str(repo), "--style", "terse"], repo)
         if done.returncode != 0:
             raise RuntimeError(f"caveman.core install failed: {done.stdout[-400:]} {done.stderr[-400:]}")
     git = ["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench"]

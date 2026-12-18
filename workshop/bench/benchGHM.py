@@ -155,6 +155,22 @@ PLANT = {
 # run with it (2026-11-28) left 247 /tmp/bench-* projects in the real ~/.claude.json, and two runs at once raced on
 # its temp file. They are installed with HOME set to a folder beside the throwaway repo.
 OWN_HOME = {"kits/find/graphify/graphify.cloud"}
+# A piece that only hands a repo to a program GithubMaster does not ship (budget.deck: `deck install <repo>`). Where
+# that program is not on PATH (CI, a cloud container) the bench puts a stand-in there that does nothing and exits
+# 0: what is proven is the piece beside the others (nothing dropped or overwritten), never the program. Without
+# it `stack deck` read `needs-deck` on every machine but Max's and held master's checkup red (2026-12-18).
+OUTSIDE = {"kits/limit/budget/budget.deck": "deck"}
+
+
+def outside_stand_in(program: str, folder: Path) -> Path:
+    """A do-nothing `program` in `folder` (a shell script, and a .cmd for Windows); returns the folder for PATH."""
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / program
+    script.write_text("#!/bin/sh\necho stand-in " + program + "\n", encoding="utf-8", newline="\n")
+    script.chmod(0o755)
+    (folder / (program + ".cmd")).write_text("@echo stand-in " + program + "\r\n", encoding="utf-8", newline="")
+    return folder
+
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
@@ -388,6 +404,9 @@ def install(piece: str, repo: Path, given: dict | None = None) -> str:
     if piece in OWN_HOME:      # it writes the user's own files: give it a home of its own beside the repo
         (repo.parent / "home").mkdir(exist_ok=True)
         env = dict(os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
+    if piece in OUTSIDE and not shutil.which(OUTSIDE[piece]):
+        env = dict(env or os.environ)
+        env["PATH"] = str(outside_stand_in(OUTSIDE[piece], repo.parent / "outside")) + os.pathsep + env.get("PATH", "")
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)
     if done.returncode == 0:
@@ -442,11 +461,39 @@ def check(start: str, repo: Path) -> bool:
 
 
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks that still run from somewhere else: those briefs.base folded into
+    .claude/briefs.json, and graph_fresh.py's once graph_map.py is wired (graphify.base+map makes one start hook for
+    the graph: graph_map runs graph_fresh's check and prints its line; 228985ab). Stacks full and max, which put
+    graphify.base+map on project.base's graph_fresh hook, read as `drops` until 2026-12-18."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    shared = repo / ".claude" / "settings.json"
+    wired = shared.read_text(encoding="utf-8") if shared.is_file() else ""
+    mapped = "graph_map.py" in wired and (repo / ".claude" / "hooks" / "graph_map.py").is_file() \
+        and (repo / ".claude" / "hooks" / "graph_fresh.py").is_file()
+
+    def still_runs(command: str) -> bool:
+        return bool(kept and json.dumps(command) in kept) or (mapped and "graph_fresh.py" in command)
+    def hooks_of(entry: str) -> list:
+        return json.loads(entry.split(":", 2)[2]).get("hooks", [])
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and hooks_of(e) and all(
+        still_runs(h.get("command", "")) for h in hooks_of(e)))}
+
+
+def carried_selftest() -> bool:
+    """graph_fresh's start hook is carried once graph_map is wired and both files are there; any other lost hook,
+    and graph_fresh's own with no graph_map, stay lost."""
+    def entry(command: str) -> str:
+        return "hook:SessionStart:" + json.dumps({"hooks": [{"command": command, "type": "command"}]}, sort_keys=True)
+    fresh, other = entry('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'), entry("python other.py")
+    with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+        repo = Path(tmp)
+        (repo / ".claude" / "hooks").mkdir(parents=True)
+        bare = carried(repo, {fresh, other}) == {fresh, other}
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionStart": [{"hooks": [{"command": "graph_map.py"}]}]}}', encoding="utf-8")
+        for name in ("graph_map.py", "graph_fresh.py"):
+            (repo / ".claude" / "hooks" / name).write_text("", encoding="utf-8")
+        return bare and carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -917,6 +964,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
+              ("bench stack: a start hook another hook now runs is not dropped", carried_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
               ("bench --exam: every arm installs before any session", arms_install_selftest),

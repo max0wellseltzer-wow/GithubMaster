@@ -3,10 +3,11 @@
     python -B run.py --out <dir outside the repo> [--runs 5] [--model sonnet] [--workers 3] [--only raw,cave]
     python -B run.py --out <dir> --report        (tables from <dir>/rows.jsonl; no session is started)
 
-Each run: copy fixture/ to a new git repo, `ghm preset apply spark-long` on it (GHM raw), then one open headless
+Each run: copy fixture/ to a new git repo, spark-long applied to it without caveman.core (GHM raw, as the
+preset was before 2026-12-18; sets 1 and 2 ran `ghm preset apply spark-long` when it had no such piece), then one open headless
 session (`claude -p --input-format stream-json`), tools on, fed TURNS one by one as a person would type them.
 Arm `cave` is the same with GithubMaster's caveman plugin loaded and `/caveman:caveman` typed first.
-Arm `tight` is the same with caveman.core --style tight installed (reply rules at session start, no plugin).
+Arm `tight` is spark-long as it is now, with caveman.core --style tight (reply rules at session start, no plugin).
 After the session: the fixture's tests and hidden/ tests are run on what the session left, and a judge (blind to
 the arm) marks each reply's must-say facts. One JSON row per run to <dir>/rows.jsonl, transcripts beside it.
 """
@@ -75,14 +76,16 @@ def workspace(root: Path, commit: bool = False, arm: str = "") -> Path:
     sh(["git", "init", "-q", "."], root)
     sh([*git, "add", "."], root)
     sh([*git, "commit", "-qm", "fixture"], root)
-    done = sh(["ghm", "preset", "apply", PRESET, str(root)], root)
+    # Since 2026-12-18 spark-long holds caveman.core --style tight. Arm `tight` is the preset as it is; every other
+    # arm is the preset without that piece (presetGHM's leave-one-out), so `raw` stays what it was when sets 1 and 2 ran.
+    without = () if arm == "tight" else ("caveman.core",)
+    code = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import presetGHM; "
+            "print(chr(10).join(presetGHM.apply(sys.argv[2], Path(sys.argv[3]), without=tuple(sys.argv[4:]))))")
+    done = sh([sys.executable, "-B", "-c", code, str(GHM / "loadout" / "presets"), PRESET, str(root), *without], root)
     if done.returncode != 0 or not (root / ".claude" / "settings.json").is_file():
-        raise RuntimeError(f"ghm preset apply failed: {done.stdout[-400:]} {done.stderr[-400:]}")
-    if arm == "tight":   # caveman.core --style tight: about 140 words of reply rules at session start, no plugin
-        core = GHM / "loadout" / "kits" / "shrink" / "caveman" / "caveman.core" / "install.py"
-        done = sh([sys.executable, "-B", str(core), str(root), "--style", "tight"], root)
-        if done.returncode != 0:
-            raise RuntimeError(f"caveman.core install failed: {done.stdout[-400:]} {done.stderr[-400:]}")
+        raise RuntimeError(f"preset apply failed: {done.stdout[-400:]} {done.stderr[-400:]}")
+    if (arm == "tight") != ("cave_line.py" in (root / ".claude" / "settings.json").read_text(encoding="utf-8")):
+        raise RuntimeError(f"arm {arm}: the workspace's caveman.core hook is not what the arm says")
     sh(["ghm", "untrack", str(root)], root)
     if commit:   # GHM's files committed, as in a repo that uses it: else its hooks report them as unsaved work
         sh([*git, "add", "-A"], root)

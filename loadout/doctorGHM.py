@@ -602,10 +602,23 @@ def occupied(repo: Path | None, event: dict) -> str:
     """What a new session is told when its checkout already holds uncommitted work: the work may be another
     session's, and two sessions in one folder overwrite each other. A resumed or compacted session is told
     nothing: there the work is its own."""
-    changed = git(repo, ("status", "--porcelain"))[0].splitlines() if repo and event.get("source") == "startup" else []
+    return occupied_says(git(repo, ("status", "--porcelain"))[0].splitlines() if repo and event.get("source") == "startup" else [])
+
+
+def occupied_says(changed: list[str]) -> str:
+    """occupied()'s words for `git status --porcelain`'s lines. A .claude/ folder git has never seen is not another
+    session's work: the pieces were installed here and not committed, so the words are how to commit them. Until
+    2026-12-18 every first session after `ghm apply` was told another session might be writing here
+    (workshop/research/2026-12-18_caveman-vs-raw, set 1)."""
+    if not changed:
+        return ""
+    if any(line.split(maxsplit=1)[-1].strip('"') == ".claude/" and line.startswith("??") for line in changed):
+        return (f"doctorGHM: the pieces installed in this folder were never committed ({len(changed)} uncommitted entries, "
+                ".claude/ among them). Commit them before other work, or every session reads them as unsaved work: "
+                '`git add -A && git commit -m "ghm pieces"`.')
     return (f"doctorGHM: THIS FOLDER ALREADY HOLDS UNCOMMITTED WORK ({len(changed)} files, first: {changed[0].split(maxsplit=1)[-1]}). "
             "If another session is working here, do not write here: two sessions in one folder overwrite each other. "
-            "Start this one in its own worktree (`claude -w <name>`).") if changed else ""
+            "Start this one in its own worktree (`claude -w <name>`).")
 
 
 def refresh(repo: Path) -> list[str]:
@@ -662,6 +675,12 @@ def selftest() -> int:
     good = '{"permissions": {"deny": ["Edit(x)", "WebFetch"]}, "hooks": {"SessionEnd": []}}'
     two = '{"hooks": {"SessionEnd": [], "Stop": [], "SessionEnd": []}}'
     core = '{"permissions": {"deny": ["Grep", "Task", "Bash(rm -rf*)"]}}'
+    problems += ["a clean folder was called occupied"] * bool(occupied_says([]))
+    problems += ["uncommitted work is not told as possibly another session's"] * (
+        "ALREADY HOLDS UNCOMMITTED WORK (2 files, first: a.py)" not in occupied_says([" M a.py", "?? b.py"]))
+    fresh = occupied_says([" M README.md", "?? .claude/", "?? config/"])
+    problems += ["pieces installed and never committed are told as another session's work, or with no commit command"] * (
+        "ALREADY HOLDS" in fresh or "git add -A && git commit" not in fresh)
     problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))

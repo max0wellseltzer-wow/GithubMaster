@@ -53,7 +53,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm chain save ...` | button | done line | `~/.githubmaster/chains.txt` | 0 | not pinned |
 | `ghm owner <name>` | a name | `On this PC the owner is now called "<name>"` | `~/.claude/ghm-owner.txt` | 0 | 17-owner |
 | `ghm track <ws>` / `ghm untrack <ws>` | folder | `tracked <ws>` / `untracked <ws>` | `~/.githubmaster/workspaces.txt` | 0 | 20-track, 18-untrack |
-| `ghm preset apply ...` | preset, folder | like apply | like apply | 0 | not pinned |
+| `ghm preset apply ...` | preset, folder | like apply; in a git repo with uncommitted files, a last line `next       commit what was installed, ...` with the commit command | like apply | 0 | not pinned |
 
 ## Not tested here (network, interactive, system-wide, or slow)
 

@@ -42,8 +42,10 @@ TIGHT = ("Reply style (caveman.core tight, a hook of this workspace): every repl
          "Bad: \"The component re-renders because an inline object prop creates a new reference each render.\" "
          "Good: \"Inline object prop, new ref, re-render. `useMemo`.\"\n"
          "Never cut: code, commands, paths, numbers, error strings, not/never/only. "
-         "Full sentences, and numbered steps with none skipped: when the person must act or asks how, a security "
-         "warning, a confirm before something irreversible, a fragment with two readings. "
+         "The person must act or asks how: these rules stop. Numbered steps for a beginner, none skipped: where to "
+         "click, the exact command and where to type it, how to check each step worked, what success looks like. "
+         "Full sentences also for: a security warning, a confirm before something irreversible, a fragment with "
+         "two readings. "
          "Saved text (code, commits, files, docs): normal prose.")
 GLOSS = " An id, file name or coined term the reader may not know: a few plain words on first use."
 GATE = "Reply terse (caveman.gate): fragments, no filler or recap, every fact and number kept."
@@ -133,7 +135,8 @@ def selftest() -> int:
     bad += ["an explanation got no line"] * (not line("--prompt", "Explain the cache cost", "terse"))
     bad += ["a build order got a line"] * bool(line("--prompt", "Add rent_csv beside rent() and run the tests", "terse"))
     bad += ["tight is not the tight rules at a start"] * (line("--start", style="tight") != TIGHT)
-    bad += ["tight is over 170 words, or loses the steps rule"] * (len(TIGHT.split()) > 170 or "numbered steps" not in TIGHT)
+    bad += ["tight is over 190 words, or loses the steps rule"] * (
+        len(TIGHT.split()) > 190 or "Numbered steps for a beginner, none skipped" not in TIGHT)
     bad += ["the core is over 120 words"] * (len((CORE + GLOSS).split()) > 120)
     out = json.loads(answer("--sub", {}))["hookSpecificOutput"]
     bad += ["the subagent answer is not SubagentStart"] * (out["hookEventName"] != "SubagentStart")

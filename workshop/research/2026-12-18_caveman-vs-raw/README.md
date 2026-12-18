@@ -61,9 +61,39 @@ Reading:
   box, getting the files, opening a terminal there, what success looks like, `python` not found, checking the
   install) marked on the 20 steps replies of sets 1 and 2 gave 56/60 against raw's 53/60, for twice the tokens.
 
+## After tight went into spark-long (same day)
+
+| test | arm | $ a session, median | vs raw | reply words | verdict |
+|---|---|---|---|---|---|
+| 30 turns (`long.py`, 3 sessions an arm) | raw | 0.252 | - | 1,121 / 797 / 1,469 by third | - |
+| | tight, first wording | 0.205 | -18% | 685 / 366 / 814 | WINS: 0.194-0.212, each under each raw run (0.250-0.267); the rule does not fade |
+| talk on haiku (`talk.py --model haiku`) | raw | 0.008 | - | 977 | - |
+| | tight, first wording | 0.008 | +4% | 801 | TIE on cost; facts 118/120 against 119/120 |
+| talk, sonnet, steps clause strengthened | raw | 0.109 | - | 1,163 | - |
+| | tight, kept wording | 0.103 | -5% | 816 | TIE on cost (0.094-0.109 against 0.101-0.112); facts 117/120 in both |
+
+Why the wording changed: six finer beginner facts marked on the "how do I run this on Windows" reply. The first
+wording said 18 of 30 against raw's 49 of 60 (it dropped how to open a terminal in the folder and how to check the
+install). The kept wording ("the person must act or asks how: these rules stop ...") said 24 of 24 judged (one
+reply's judge call failed) against raw's 23 of 30, with a steps reply of 206 words against 149. On the nine other
+questions the two wordings give the same reply lengths, so the 30-turn and haiku rows should carry over; they were
+not run again. What the kept wording is proven to buy is reading (30% fewer words, facts and steps kept); the
+money is 5% on ten questions, inside run-to-run spread.
+
+Two runs before these are void and not kept: once the piece was in spark-long, `ghm preset apply spark-long` gave
+it to the raw arm too. The harness now applies raw as spark-long without caveman.core and refuses a workspace
+whose hook does not match its arm.
+
+Also fixed on the way (they held master's checkup red, not caused here): stacks `full` and `max` read `drops`
+because graphify.base+map folds graph_fresh's start hook into graph_map's; `stack deck` read `needs-deck` wherever
+Deck is not installed. benchGHM now counts the first as carried and gives the second a stand-in program.
+
 ## What went into GithubMaster
 
 - `loadout/kits/shrink/caveman/cave_line.py`: the style `tight`. `spark-long` now holds `caveman.core --style tight`.
+  The `talk` stack holds it too, in place of the caveman plugin that measured a loss.
+- `loadout/doctorGHM.py`: a start in a folder whose `.claude/` git has never seen is told to commit the installed
+  pieces, not that another session may be writing there.
 - `loadout/presets/presetGHM.py`: `apply` ends with the commit command when the repo has uncommitted files. A
   preset's own files, left uncommitted, made every session of set 1 start with "this folder already holds
   uncommitted work" and a save-point line on every prompt.
