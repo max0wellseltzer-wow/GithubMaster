@@ -15,12 +15,11 @@ prompt  the owner's own words (not a relayed notification) about slowness or a h
         failing or cancelled CI/checks, or a merge conflict -> steward; a flaky test, or one that passes on retry ->
         flaky-test-verdict. Each skill in HIDDEN (taken out of the start listing by skillOverrides) whose words the
         prompt holds -> its short summary and the path of its SKILL.md: 0 bytes at start, one line when it fits.
-        Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
-        Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
-        line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
-        A plugin skill installed later and not in PLUGINS is cued too, on words read from its own SKILL.md: its
-        name, `/name`, and the quoted phrases of its description (auto_words). LEFT_OUT names the ones never cued.
-bash    a command that timed out -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
+        Plugin skills are no longer cued at a prompt (cut 2026-12-18, Max: rules to the bone): `--audit` found 0 of
+        the cued plugin skills used, and a cloud session often has no Skill tool to invoke them. `cued()` and
+        `--plugins` still say which would fit.
+bash    a command that timed out (the harness's "Command timed out" or a TimeoutExpired traceback line; not
+        source that names them) -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
         made a commit -> staged-secret-scan (scan before the push, not after).
 edit    the first edit of a file this session, when origin/<base> already holds commits on that file that this
         branch lacks -> already-done, naming them. Local refs only: no fetch, a few ms. The first edit of
@@ -318,7 +317,7 @@ def from_prompt(text: str) -> list:
 
 def from_bash(command: str, output: str) -> list:
     out = []
-    if re.search(r"\btimed out\b|Command timed out|TimeoutExpired", output):
+    if re.search(r"Command timed out|^\S*TimeoutExpired: ", output, re.M):   # the run itself, not source that names it
         out.append("profile-first")
     if re.search(r"\bgit (merge|pull|rebase|cherry-pick)\b", command) and "CONFLICT" in output:
         out.append("steward")
@@ -381,9 +380,6 @@ def reply(ev: dict, mode: str):
     if mode == "prompt":
         if LIBRARY.search(hookkit.prompt(ev)) and not said(top, session, "skill-library"):
             lines.append(LIBRARY_LINE)
-        for key in cued(hookkit.prompt(ev)):
-            if not said(top, session, "plugin:" + key):
-                lines.append(plugin_line(key))
     return hookkit.context(name, "\n".join(lines)) if lines else None
 
 

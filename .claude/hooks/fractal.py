@@ -606,7 +606,7 @@ def rank_map(db, prompt: str, budget: int = 1024) -> str:
 # graphify first; sure-quality's step 1 says fractal first. One fixed line contradicted one of them: so when the preset
 # sends code lookups to graphify (GRAPH_FIRST), the card is offered for folders, files and notes (lace-2, 2026-12-04:
 # the card bought no saving on lookups, 11/12 right vs bare 12/12); otherwise it is the first tool, as before.
-GRAPH_FIRST = "Card index for folders, files and notes (code names: graphify first, as the preset says). Before ls, find or Glob, run:\n"
+GRAPH_FIRST = "Card index for folders, files and notes. Before ls, find or Glob, run:\n"
 HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
@@ -957,7 +957,7 @@ def selftest() -> int:
     frugal = helped(tmp)
     (tmp / ".claude" / "preset.md").write_text("PRESET sure-quality\n1. Locate: `fractal.py find`, then `open`.\n", encoding="utf-8")
     sure = helped(tmp)
-    bad += ["a graph-first preset was told fractal comes before any grep"] * ("graphify first" not in frugal or "BEFORE any grep" in frugal)
+    bad += ["a graph-first preset was told fractal comes before any grep"] * ("Card index for folders, files and notes." not in frugal or "BEFORE any grep" in frugal)
     bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
     bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
