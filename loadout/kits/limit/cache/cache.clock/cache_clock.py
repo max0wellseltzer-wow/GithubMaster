@@ -36,16 +36,9 @@ KINDS = (("date", re.compile(r"\b(?:19|20)\d\d-\d\d-\d\d\b")),
 
 
 def hooks(top: Path) -> list[str]:
-    """Every SessionStart command in the repo's settings files, in file order."""
-    found = []
-    for name in ("settings.json", "settings.local.json"):
-        try:
-            data = json.loads((Path(top) / ".claude" / name).read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            continue
-        for group in kit.wired(top, data).get("SessionStart", []):
-            found += [h["command"] for h in group.get("hooks", []) if h.get("type", "command") == "command" and h.get("command")]
-    return found
+    """Every SessionStart command the repo runs, in file order: the settings files, switchboard slots and
+    startpack.txt lines. The line that runs those is not one: its hooks are checked each alone."""
+    return [row["command"] for row in kit.hooks_in_force(top) if row["event"] == "SessionStart" and not row["runner"]]
 
 
 def allowed(cmd: str, top: Path) -> bool:
