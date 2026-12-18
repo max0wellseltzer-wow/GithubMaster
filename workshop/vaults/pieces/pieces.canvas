@@ -1963,11 +1963,20 @@
    "height": 70
   },
   {
+   "id": "kits/guide/start/start.layers",
+   "type": "text",
+   "text": "**start.layers**\nStart layers: add a few measured lines to every session's start context (atlas, ",
+   "x": 1200,
+   "y": 12060,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/limit/agent/agent.lead",
    "type": "text",
    "text": "**agent.lead**\nRun a repo's main session as a lead agent with a short tool list, so the tool de",
    "x": 1200,
-   "y": 12060,
+   "y": 12150,
    "width": 300,
    "height": 70
   },
@@ -1976,7 +1985,7 @@
    "type": "text",
    "text": "**breath.commit**\nInstall breath_commit.py: after 8 turns with uncommitted changes and no commit, ",
    "x": 1200,
-   "y": 12150,
+   "y": 12240,
    "width": 300,
    "height": 70
   },
@@ -1985,7 +1994,7 @@
    "type": "text",
    "text": "**breath.ladder**\nInstall save_ladder.py: work is told, then held, at three save rungs (commit, pu",
    "x": 1200,
-   "y": 12240,
+   "y": 12330,
    "width": 300,
    "height": 70
   },
@@ -1994,7 +2003,7 @@
    "type": "text",
    "text": "**breath.preflight**\nbreath.preflight: one command run before work starts that says whether the task ",
    "x": 1200,
-   "y": 12330,
+   "y": 12420,
    "width": 300,
    "height": 70
   },
@@ -2003,7 +2012,7 @@
    "type": "text",
    "text": "**breath.ship**\nbreath.ship: one command for the save-and-ship cycle (gate, commit named files, ",
    "x": 1200,
-   "y": 12420,
+   "y": 12510,
    "width": 300,
    "height": 70
   },
@@ -2012,7 +2021,7 @@
    "type": "text",
    "text": "**budget.bill**\nPrice a finished session from its transcript: tokens by kind, the turn the conte",
    "x": 1200,
-   "y": 12510,
+   "y": 12600,
    "width": 300,
    "height": 70
   },
@@ -2021,7 +2030,7 @@
    "type": "text",
    "text": "**budget.cap**\nTell the owner, once, when a session's spend passes the limit set for it, and na",
    "x": 1200,
-   "y": 12600,
+   "y": 12690,
    "width": 300,
    "height": 70
   },
@@ -2030,7 +2039,7 @@
    "type": "text",
    "text": "**budget.conductor**\nbudget.conductor: Conductor: attributes the usage-saving hooks' footprints in th",
    "x": 1200,
-   "y": 12690,
+   "y": 12780,
    "width": 300,
    "height": 70
   },
@@ -2039,7 +2048,7 @@
    "type": "text",
    "text": "**budget.count**\nReal token counts for a workspace: Anthropic's own counter asked once a text, th",
    "x": 1200,
-   "y": 12780,
+   "y": 12870,
    "width": 300,
    "height": 70
   },
@@ -2048,7 +2057,7 @@
    "type": "text",
    "text": "**budget.dead**\nThe dead weight of a session, measured from its transcript: the file reads it ne",
    "x": 1200,
-   "y": 12870,
+   "y": 12960,
    "width": 300,
    "height": 70
   },
@@ -2057,7 +2066,7 @@
    "type": "text",
    "text": "**budget.deck**\nbudget.deck: wire a repo to Deck, Max's program that runs many Claude sessions a",
    "x": 1200,
-   "y": 12960,
+   "y": 13050,
    "width": 300,
    "height": 70
   },
@@ -2066,7 +2075,7 @@
    "type": "text",
    "text": "**budget.forecast**\nbudget.forecast: Forecasts a task's cost from its levers and records how far it ",
    "x": 1200,
-   "y": 13050,
+   "y": 13140,
    "width": 300,
    "height": 70
   },
@@ -2075,7 +2084,7 @@
    "type": "text",
    "text": "**budget.fresh**\nbudget.fresh: tell the owner, once, when a fresh session with a handoff has beco",
    "x": 1200,
-   "y": 13140,
+   "y": 13230,
    "width": 300,
    "height": 70
   },
@@ -2084,7 +2093,7 @@
    "type": "text",
    "text": "**budget.lean**\nMake every interactive session in a repo lean: the levers of ticket 22-cards tha",
    "x": 1200,
-   "y": 13230,
+   "y": 13320,
    "width": 300,
    "height": 70
   },
@@ -2093,7 +2102,7 @@
    "type": "text",
    "text": "**budget.meter**\nA price meter: once a conversation is long, each prompt is told what the next tu",
    "x": 1200,
-   "y": 13320,
+   "y": 13410,
    "width": 300,
    "height": 70
   },
@@ -2101,15 +2110,6 @@
    "id": "kits/limit/budget/budget.plan",
    "type": "text",
    "text": "**budget.plan**\nTell every session, once per level, how much of Max's plan window is spent (70, ",
-   "x": 1200,
-   "y": 13410,
-   "width": 300,
-   "height": 70
-  },
-  {
-   "id": "kits/limit/budget/budget.plot",
-   "type": "text",
-   "text": "**budget.plot**\nbudget.plot: Plots cost a turn from a transcript and names the biggest jump with",
    "x": 1200,
    "y": 13500,
    "width": 300,

@@ -220,6 +220,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. |  | history |
 | `kits/guide/guide/guide.whyline` | Install guide_whyline.py: a tool that says why some lines of a file exist, from git blame. |  | orbit |
 | `kits/guide/guide/guide.yes` | guide.yes: a yes the owner gives without reading cannot lower quality. | not benched yet: run the full bench | foolproof |
+| `kits/guide/start/start.layers` | Start layers: add a few measured lines to every session's start context (atlas, ledger, proof, recap). | not benched yet: run the full bench |  |
 | `kits/limit/agent/agent.lead` | Run a repo's main session as a lead agent with a short tool list, so the tool definitions every request carries are only the ones it uses. | not benched yet: run the full bench |  |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
 | `kits/limit/breath/breath.ladder` | Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of workspace. | not benched yet: run the full bench | reins |
@@ -236,7 +237,6 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  | reins |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
 | `kits/limit/budget/budget.plan` | Tell every session, once per level, how much of Max's plan window is spent (70, 85, 95%), without any model call. | not benched yet: run the full bench |  |
-| `kits/limit/budget/budget.plot` | budget.plot: Plots cost a turn from a transcript and names the biggest jump with the output before it. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. |  | reins |
 | `kits/limit/budget/budget.spend` | budget.spend: a call to a paid generation service is refused until the owner sets a spend allowance. | not benched yet: run the full bench | craft |
 | `kits/limit/budget/budget.startgate` | budget.startgate: Fails when a preset's start bytes pass its json budget, through the bench's --startgate (card 011). |  | lab |

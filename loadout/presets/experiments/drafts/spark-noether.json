@@ -33,7 +33,7 @@
     "2. Turn 1: copy every rule and every planned item VERBATIM into $TMPDIR/RULES.md, outside the repo (numbered, one line each). Before each change and after any compaction, read RULES.md first; never trust memory of it.",
     "3. A message that changes a rule: edit RULES.md, then sweep EVERY earlier change for the old form and fix it (grep, one batch) before the new item.",
     "4. Batch independent calls in one reply. Read line ranges, not whole files. No recap.",
-    "5. Newest correction wins. End: RESULT / FILES / OPEN."
+    "5. Newest correction wins. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "obsidian.inbox (broke a grader key on long-cloud), compaction helpers, checkers that send a session back",
   "measured": "not measured"

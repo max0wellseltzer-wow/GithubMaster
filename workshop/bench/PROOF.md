@@ -58,9 +58,35 @@ Proven (`python -B loadout/physiotherapistGHM.py --show SessionStart .`, a clean
   under 10 files (`open .` shows them); under a graph-first preset the `~` ties sentence goes (graphify's line
   names `callers`). `fractal.py --selftest` covers the trim.
 
+The paired half (session_012R3CndTmSV566b4XnkkxRJ, PR 394):
+- `GHM_START=full` prints fractal's card and memory's start as they were before the cut (declared in lean-deep,
+  which carries fractal; an exam arm replaces `.claude/`, so spark-long, which has no fractal, never ran it).
+  Both arms dry-run first, and one transcript each checked: each session got its own card.
+- recall-exam haiku, 3 runs a side: `--paired lean-deep lean-deep@GHM_START=full --model haiku`: TIE, right
+  15/15 (cut) against 14/15 (old start), tokens a run 366k against 369k. Earlier misses were right answers
+  graded wrong: the preset's END rule put RESULT / FILES / OPEN after the answer. Fixed in the presets (a reply
+  to a question ends on its answer), not in the grader.
+- Max's rule (2026-12-16, memory/decisions): keep anything that adds any quality; cut only zero-value text;
+  prove each cut paired. GithubMaster's own start limit: 6,000 B (was a 4,000 B target).
+- Bench fix: a `<preset>@KEY=value` arm ran its session, then died writing its row (`pieces_sha` got the whole
+  arm name); `arm_preset(arm)` now, with a selftest. presetGHM's steps limit is 1,200 B, as fractal prints.
+
+Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
+- Exam copies made clean: `exam_told` marks the doctor's faults in each copy as already told (found once per arm,
+  written to the copy's git folder), so a session's start gets one "known faults" line, not 26. Checked in a
+  lean-deep copy: `doctorGHM.py --start` printed 1 line in place of 26; `exam_told_selftest` in `--selftests`.
+  Start bytes for every arm that runs the doctor drop alike; rows before this pool with a louder start.
+- Memory sheet: `workshop/vaults/wayfinder/first-whole-preset/memory-task/memory-exam.toml`, six answers that live
+  only in memory notes (`--keys`: every key gives one truth). lean-deep carries no memory.base, so the pair is
+  `spark-long` against `spark-long@GHM_START=full` (GHM_START now declared in spark-long; the arm dry-run sets it).
+- Favourites: `loadout/presets/experiments/drafts/FAVOURITES.md`, 30 ranked from usage.txt and `--odds`.
+
 Open:
-- The plan's second half: a paired bench run showing no drop in right answers. Not bought (paid); the cut text
-  is repeats and small-file rows, the guidance lines all stay.
+- headroom-exam, lean-deep pair: only 1 run of `lean-deep` landed (6/6 checks, $0.19) and none of
+  `lean-deep@GHM_START=full`. Needs 3 of the full arm and 2 more of the cut arm (~$0.95 haiku). A LOSS for
+  `lean-deep` puts the old start back (`GHM_START=full` is the old text).
+- memory-exam, `--paired spark-long spark-long@GHM_START=full --model haiku`, 3 runs a side: 36 haiku questions,
+  not bought.
 
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
@@ -80,8 +106,7 @@ Open:
   words are given back word for word (`python -S -B .claude/hooks/compact_keep.py --selftest`).
 
 ### Open
-- Task 7 (GithubMaster's own start under 4,000 B): fractal's card (2,233 B) and memory's notes (1,624 B) are most
-  of it, and both were tuned by paid bench runs. A cut needs a paired run that shows no drop in right answers.
+- Task 7: see the round of 2026-12-16 above (cut, paired on recall; headroom open).
 - The gate (`config/checks.txt`) is Max's: startgate runs in verify, not in the pre-commit gate, until he adds it.
 
 ## Round 2026-12-15: every merge on master audited (session_012R3Cnaoby3DRqHFc2f2soj)
@@ -490,14 +515,15 @@ start. (3) The soup predicts, and the bench grades it. A 4-lens finder workflow 
 and 19 survived. Six isolated builders landed them on branches, each with VERIFY OK, and they were merged here.
 Before and after are in soup.txt (`soupGHM.py metrics`; snapshots of 2026-12-12 and 2026-12-13).
 
-The default. soup-champion is everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
+The default (since 2026-12-18): bone-layers, on the held-out start-layers bench
+(workshop/research/2026-12-17_start-layers/RESULTS.md). Until then: soup-champion was everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
 another session set at 07:07). Folders on spark-long keep it, GithubMaster included.
 `soupGHM.py proven soup-champion`: 7 runs beside bare, 0.47x cost, +16 RIGHT points; PROVEN.
 spark-long: 4 runs, 4/4 RIGHT, 0.65x; needs 6.
 soup-winner-2 (the bred winner after workflow genes): 2/3 RIGHT, 0.44x; not good enough to replace the default.
 
 The ledger (each is in git, with the command that shows it):
- 1. Default = soup-champion (everywhereGHM DEFAULT, REPLACES; README rows).
+ 1. Default = bone-layers since 2026-12-18 (everywhereGHM DEFAULT, REPLACES; README rows); soup-champion before.
  2. `soup proven [PRESET]`: exit 0 only if 6+ runs beside bare are cheaper and lose at most 1 RIGHT point.
  3. checkup `default`: the build fails if the everywhere default is not proven by rows (37 checks).
  4. `soup predict PRESET --record`: the guess is kept in soup.txt BEFORE the bench runs.

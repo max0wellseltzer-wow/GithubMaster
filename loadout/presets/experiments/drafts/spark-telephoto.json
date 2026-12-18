@@ -37,7 +37,7 @@
     "2. Quote a rule by its words, never a paraphrase.",
     "3. A message that changes a rule: edit RULES.md, then sweep EVERY earlier change for the old form and fix it (grep, one batch) before the new item.",
     "4. Batch independent calls in one reply. Read line ranges, not whole files. No recap.",
-    "5. End: RESULT / FILES / OPEN."
+    "5. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "obsidian.inbox, fractal cards, packet.state",
   "measured": "not measured"
