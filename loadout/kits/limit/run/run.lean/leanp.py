@@ -55,6 +55,8 @@ LEAN = ("Work lean: batch independent commands into one Bash call; answer with g
         "whole file when a grep answers; no explanations, only the answer lines asked for.")
 # The wave 7 stacks (ticket 22; haiku, 5 tasks x 5 runs, median cost v the bare `claude -p`; right/answered).
 # Each changes only what differs from "e", the default. tools None = keep the --read/--edit choice.
+# Thinking: a stack that sets CLAUDE_CODE_DISABLE_THINKING (lowthink, p4) keeps its measured saving, but the saving
+# is not from thinking: on haiku no setting stops it (probe 2026-12-18, 3 v 3, memory/facts): read it as effort and size.
 STACKS = {
     "e":        dict(why="-81% 25/25: own short system prompt, Bash only (the default)"),
     "lowthink": dict(why="-82% 21/21: e, effort low, thinking off", more=("--effort", "low"),
