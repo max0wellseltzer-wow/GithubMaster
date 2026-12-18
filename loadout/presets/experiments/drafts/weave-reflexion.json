@@ -1,0 +1,30 @@
+{
+  "name": "weave-reflexion",
+  "for": "Every failure leaves a one-line lesson that the next start shows. Mixes: Reflexion (write a self-critique after a failure, then retry with it), the 'rejected' record (a turned-down idea comes back after a compaction), blameless postmortems. Skills: postmortem-writing, failing-test-ownership, debugger, silent-failure-hunter. Family weave (2026-12-18), see WEAVE.md.",
+  "pieces": [
+    "deny.base",
+    "goal.line",
+    "memory.base",
+    "compact.rejected",
+    "packet.state",
+    "shutdown.stub"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "skillListingBudgetFraction": 0.001
+  },
+  "workflow": [
+    "PRESET weave-reflexion (a failure is a lesson)",
+    "1. When a check fails or a guard refuses: first name who owns the failure, CODE, TEST or ENV, by re-running it alone (failing-test-ownership).",
+    "2. Then debug: capture the error, reproduce it, isolate it, make the smallest fix, verify. Never retry the same command blind.",
+    "3. After the fix: write one lesson, `python .claude/hooks/rejected.py add \"<what failed>\" \"<the conditions that let it fail>\"`. Write what allowed the failure, never who caused it.",
+    "4. A broad except, or a fallback that only logs, hides a failure: surface it (silent-failure-hunter).",
+    "5. End: RESULT / FILES / LESSONS / OPEN."
+  ],
+  "leaves_out": "the code graph and the commit gate; the lesson is typed by the session, not caught by a hook",
+  "measured": "not measured"
+}

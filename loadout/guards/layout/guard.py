@@ -52,6 +52,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HERE = Path(__file__).resolve()
@@ -345,6 +346,17 @@ def startup_load(override=None) -> int:
     return total
 
 
+STALE_DAYS = 7     # a handoff older than this is named by its age and its body left out (from dawn.age)
+
+
+def handoff_text(note, relative: str) -> str:
+    age = int((time.time() - note.stat().st_mtime) // 86400)
+    if age > STALE_DAYS:
+        return ("--- newest handoff: " + relative + " ---\nhandoff " + str(age) + " day" + ("s" if age != 1 else "")
+                + " old (stale); its body is left out. Read " + relative + " only if this task follows it.")
+    return "--- newest handoff: " + relative + " ---\n" + clip(note)
+
+
 def start() -> int:
     out = [RULES]
     readme = ROOT / "README.md"
@@ -352,7 +364,7 @@ def start() -> int:
         out.append("\n--- README.md ---\n" + clip(readme))
     note = newest_handoff()
     if note is not None:
-        out.append("--- newest handoff: " + note.relative_to(ROOT).as_posix() + " ---\n" + clip(note))
+        out.append(handoff_text(note, note.relative_to(ROOT).as_posix()))
     print("\n".join(out))
     return 0
 
@@ -1338,6 +1350,15 @@ def selftest() -> int:
         expect("merge: the other branch's moves are not counted", names_staged(), [])
         run("mv", "loadout/old/b.py", "loadout/old/c.py")
         expect("merge: a move of our own still fails", names_staged(), [("loadout/old/b.py", "loadout/old/c.py")])
+        old = tmp / "old-note.md"
+        old.write_text("the whole old body\n")
+        os.utime(old, (time.time() - 30 * 86400, time.time() - 30 * 86400))
+        stale = handoff_text(old, "old-note.md")
+        expect("stale handoff: the age is named", "30 days old" in stale, True)
+        expect("stale handoff: the body is left out", "the whole old body" in stale, False)
+        fresh = tmp / "fresh-note.md"
+        fresh.write_text("the fresh body\n")
+        expect("fresh handoff: passed whole", handoff_text(fresh, "fresh-note.md").endswith("the fresh body\n"), True)
     finally:
         ROOT = held
         shutil.rmtree(tmp, ignore_errors=True)

@@ -1,6 +1,0 @@
-the same job as an obvious existing skill under a new file name
-unrelated counts glued into one skill
-a one-time finding written up as a method
-exercises on empty or trivial inputs
-a harness or method named without doing real work
-a rule invented by the skill and then reported as a finding

@@ -10,3 +10,4 @@ Turn 1: one message with EVERY Grep -n you need. Turn 2: one message with every 
 around hits. Never Read a whole file. Never re-read a region you saw.
 Return only what the brief asked, in at most the lines it names. Numbers come from a command you ran, never memory.
 End: one line: RESULT.
+Output cap: the final reply is at most 40 lines and 3000 characters; a longer finding goes in a file, named in one line.

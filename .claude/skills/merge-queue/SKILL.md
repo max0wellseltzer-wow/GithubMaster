@@ -22,18 +22,18 @@ until it actually does merge". This is what that day taught, in the order to do 
    queue is empty; then every session re-clones (rule 8).
 4. **Merge only on READY.** `python .claude/skills/merge-queue/queue_status.py OWNER/REPO <PR...>` says READY only
    when the PR is not a draft, every check run succeeded, it merges into the base without conflicts, and the two
-   guards pass (`--not-after <pre-rewrite commit>`, `--forbid <removed text>`). Read-only; run it any time. Max, 2026-12-14: PRs open ready for review,
-   never as drafts; a session merges when Max asks, or itself once `verifyGHM.py` says VERIFY OK on the PR head
-   and this says READY (the merge-readiness check). Max, 2026-12-18, for every GithubMaster session: when Max
-   asked for the work and you recommend merging, merge it yourself, in the order and way you recommend (conflicts
-   fixed by merging the base in, overlapping PRs one after another); never hand the merge back to him.
+   guards pass (`--not-after <pre-rewrite commit>`, `--forbid <removed text>`). Read-only; run it any time. Who merges, and after which check, is
+   the flow block `merge-self` (loadout/skills/flow/flow-blocks/blocks/merge-self.md): when Max asked for the work and
+   you recommend an immediate merge, merge it yourself as soon as Claude's check passes, before CI (Max,
+   2026-12-18); otherwise only on READY.
 5. **One merge, then look.** After each merge: the base branch tip is the merge commit
    (`gh api repos/OWNER/REPO/activity?ref=refs/heads/master` shows `pr_merge`, not `force_push`), then the next PR.
 
 ## Never wait on CI by hand (Max, 2026-12-14)
 
 CI takes 3-9 minutes; the hours came from drafts (CI skips them) and from a session waiting instead of working.
-Once a PR's work is final: mark it ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND
+If you recommend an immediate merge, merge-self merges before CI and no loop is needed. Otherwise, once a
+PR's work is final: mark it ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND
 task and go on with other work. It merges on READY; exit 2 (red check, conflict) wakes the session, which fixes
 the root cause, pushes and starts it again. Do not push more work onto a PR while it waits: each push restarts CI.
 Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a session chose to finish.

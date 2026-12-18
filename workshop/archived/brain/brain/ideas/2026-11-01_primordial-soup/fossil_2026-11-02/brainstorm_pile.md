@@ -1,1 +1,0 @@
-- errata-eigenform-premortem | outside | `tv-forward/errata.md` | Use this whenever tv-forward/errata.md gains an entry; it rewrites entries repeatedly and keeps what survives unchanged, then assumes the next failure already happened.

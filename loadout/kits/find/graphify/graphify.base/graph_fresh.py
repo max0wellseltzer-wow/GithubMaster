@@ -307,7 +307,24 @@ def git_hooks() -> None:
                         encoding="utf-8", newline="\n")
 
 
-def keep(wait: int = WAIT) -> str:
+def start_wait() -> int:
+    """Seconds a session start waits for a rebuild (idea #26, 2026-12-18): 0 once git's post-commit hook carries
+    GUARD, since then every commit rebuilds the graph and a start only starts one in the background and goes on;
+    WAIT otherwise. GHM_GRAPH_WAIT (seconds) overrides both. Measured: a fresh clone of GithubMaster waited 20.4 s in
+    graph_map.py and 20.2 s in fractal.py for one rebuild (cache_startpack.py ablate, build-A.md)."""
+    try:
+        return max(0, int(os.environ["GHM_GRAPH_WAIT"]))
+    except (KeyError, ValueError):
+        pass
+    folder = git("rev-parse", "--git-path", "hooks")
+    post = (ROOT / folder / "post-commit") if folder else None
+    try:
+        return 0 if post and GUARD in post.read_text(encoding="utf-8", errors="replace") else WAIT
+    except OSError:
+        return WAIT
+
+
+def keep(wait: int | None = None) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
     In a folder of repos with no code of its own, each repo's graph instead, one line for each.
     A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
@@ -316,6 +333,7 @@ def keep(wait: int = WAIT) -> str:
     if os.environ.get("GHM_SUBAGENT") == "1":
         why = stale() if own_code(ROOT) else ""
         return f"The code graph is behind ({why}); a subagent does not rebuild it, so it may miss the newest files." if why else ""
+    wait = start_wait() if wait is None else wait
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()
@@ -493,6 +511,7 @@ def selftest() -> int:
             bad += [f"a subagent spoke of a fresh graph: {keep(wait=0)!r}"] * (keep(wait=0) != "")
     finally:
         os.environ.pop("GHM_SUBAGENT") if sub is None else os.environ.__setitem__("GHM_SUBAGENT", sub)
+    bad += wait_selftest(tempfile)
     if os.name == "posix":
         bad += shrink_selftest(tempfile)
     bad += heavy_selftest(tempfile)
@@ -500,6 +519,32 @@ def selftest() -> int:
         print("  " + item)
     print("GRAPH FRESH FAILED" if bad else "GRAPH FRESH OK (own graph; a folder of two repos keeps both, no fault)")
     return 1 if bad else 0
+
+def wait_selftest(tempfile) -> list:
+    """A start waits WAIT with no guarded post-commit hook, 0 with one, and GHM_GRAPH_WAIT wins over both."""
+    global ROOT
+    old, bad, at = ROOT, [], Path(tempfile.mkdtemp())
+    saved = os.environ.pop("GHM_GRAPH_WAIT", None)
+    try:
+        subprocess.run(["git", "init", "-q", str(at)], capture_output=True)
+        # its own hooks folder: a global core.hooksPath (the bench's hostile machine has one, shared by every
+        # selftest) would let another run's guarded post-commit answer this one's "no guard" question
+        subprocess.run(["git", "-C", str(at), "config", "core.hooksPath", ".git/hooks"], capture_output=True)
+        ROOT = at
+        bad += [f"no guard: waited {start_wait()}, not {WAIT}"] * (start_wait() != WAIT)
+        hooks = at / (git("rev-parse", "--git-path", "hooks") or ".git/hooks")   # where git looks (core.hooksPath too)
+        hooks.mkdir(parents=True, exist_ok=True)
+        (hooks / "post-commit").write_text(f"#!/bin/sh\n{GUARD}: x\n", encoding="utf-8")
+        bad += [f"guarded post-commit: waited {start_wait()}, not 0"] * (start_wait() != 0)
+        os.environ["GHM_GRAPH_WAIT"] = "7"
+        bad += ["GHM_GRAPH_WAIT was not honoured"] * (start_wait() != 7)
+    finally:
+        ROOT = old
+        os.environ.pop("GHM_GRAPH_WAIT", None)
+        if saved is not None:
+            os.environ["GHM_GRAPH_WAIT"] = saved
+    return bad
+
 
 def shrink_selftest(tempfile) -> list:
     """A rebuild that loses more than half the graph is refused, unless .graphifyignore is what changed."""
@@ -562,7 +607,7 @@ def heavy_selftest(tempfile) -> list:
         hooks.mkdir(parents=True, exist_ok=True)
         (hooks / "post-commit").write_text("#!/bin/sh\n# graphify-hook-start\necho rebuild\n", encoding="utf-8")
         (hooks / "post-merge").write_text("#!/bin/sh\n# graphify-merge-hook-start\necho rebuild\n", encoding="utf-8")
-        (hooks / "post-checkout").write_text("#!/bin/sh\necho someone else's hook\n", encoding="utf-8")
+        (hooks / "post-checkout").write_text("#!/bin/sh\necho \"someone else's hook\"\n", encoding="utf-8")
         git_hooks()
         git_hooks()
         text = (hooks / "post-commit").read_text(encoding="utf-8")

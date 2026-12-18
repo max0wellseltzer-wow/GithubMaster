@@ -87,6 +87,21 @@ def lines(path: Path) -> list:
     return [ln.split("#")[0].strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.split("#")[0].strip()]
 
 
+def servers(folder: Path) -> dict | None:
+    """The MCP servers a plugin registers: `<plugin>/mcp.json` ({"mcpServers": {...}}), written into its marketplace
+    entry. Never a root .mcp.json (it would load into every plugin: AUTOLOADED). A server's file is named from
+    ${CLAUDE_PLUGIN_ROOT} (this repo), like a hook's. None when the plugin has no mcp.json."""
+    path = folder / "mcp.json"
+    if not path.is_file():
+        return None
+    found = json.loads(path.read_text(encoding="utf-8")).get("mcpServers") or {}
+    for name, entry in found.items():
+        for arg in [entry.get("command", "")] + list(entry.get("args", [])):
+            if "${CLAUDE_PLUGIN_ROOT}/" in arg and not (LOADOUT.parent / arg.split("${CLAUDE_PLUGIN_ROOT}/", 1)[1]).is_file():
+                raise SystemExit(f"{folder.name}/mcp.json: server {name} runs {arg}, which is not in GithubMaster")
+    return found or None
+
+
 def source(piece: Path, name: str) -> Path | None:
     """The file in GithubMaster an installer copied to .claude/hooks/<name>."""
     if (piece / name).is_file():
@@ -330,7 +345,7 @@ def pages(only: str | None = None, say=print) -> dict:
                  "author": {"name": OWNER}, "category": "productivity",
                  "homepage": f"https://github.com/{OWNER}/GithubMaster", "keywords": KEYWORDS.get(plugin),
                  "strict": False, "hooks": merged or None,
-                 "skills": lines(folder / "skills.txt") or None}
+                 "skills": lines(folder / "skills.txt") or None, "mcpServers": servers(folder)}
         entries.append({k: v for k, v in entry.items() if v is not None})
     # The marketplace also lists plugins that live in apps/: only this file's own entries are written, in place
     market_file = ROOT / ".claude-plugin" / "marketplace.json"
@@ -871,6 +886,27 @@ def selftest_one_warning() -> list:
     return [f"no-Python warnings a plugin, a session: {said} (want [1, 0, 0, 0, 1])"] * (said != [1, 0, 0, 0, 1])
 
 
+def selftest_servers() -> list:
+    """A plugin's mcp.json reaches its marketplace entry; a server file that is not in GithubMaster is refused."""
+    bad = []
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        bad += ["a plugin without mcp.json got servers"] * (servers(folder) is not None)
+        (folder / "mcp.json").write_text(json.dumps({"mcpServers": {"ghm": {"command": "python", "args": [
+            "-B", "${CLAUDE_PLUGIN_ROOT}/apps/mcp/ghm_mcp.py"]}}}), encoding="utf-8")
+        bad += ["mcp.json servers not read"] * ("ghm" not in (servers(folder) or {}))
+        (folder / "mcp.json").write_text(json.dumps({"mcpServers": {"x": {"command": "python", "args": [
+            "${CLAUDE_PLUGIN_ROOT}/apps/mcp/none.py"]}}}), encoding="utf-8")
+        try:
+            servers(folder)
+            bad.append("a server file not in GithubMaster passed")
+        except SystemExit:
+            pass
+    lean = servers(HERE / "ghm-lean") or {}
+    bad += ["ghm-lean registers no ghm MCP server"] * ("ghm" not in lean)
+    return bad
+
+
 def selftest() -> int:
     bad = []
     ok, why = take("kits/watch/watch/watch.selfmood")
@@ -884,6 +920,7 @@ def selftest() -> int:
     bad += ["a .claude/hooks path is run"] * (command.count(".claude/hooks/") != 1)
     none, why = take("kits/nothing/here")
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
+    bad += selftest_servers()
     bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe() + selftest_smoke() + selftest_one_warning()
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)

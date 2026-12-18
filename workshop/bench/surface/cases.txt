@@ -48,3 +48,4 @@
 43-shell-integ   | shell-integration bogus
 44-spell         | spell
 45-fleet         | fleet leaks {ws}
+33-context-none  | context show {ws}

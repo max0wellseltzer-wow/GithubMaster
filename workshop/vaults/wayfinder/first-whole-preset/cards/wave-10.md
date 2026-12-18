@@ -11,7 +11,7 @@ family only by a receipt.
 - floor: a fresh reader recovers 18 of 20 packets.
 - dies if: real token counts are not lower than plain sutra once the glossary's own cost is added.
 
-### 092 `lab.deltacheck`
+### 092 lab.deltacheck
 - asks: does a packet use a term the codebook lacks?
 - runs: a checker: every coined term in a packet must be in the codebook, or the packet is refused.
 - costs: one script run a packet.
@@ -19,7 +19,7 @@ family only by a receipt.
 - floor: plain English words are never flagged.
 - dies if: 091 dies.
 
-### 093 `lab.sutrafilter`
+### 093 lab.sutrafilter
 - asks: can sutra be applied by code and not by asking?
 - runs: a filter with fixed rules rewrites packets, briefs and cards; never what Max reads. Counted with card 008.
 - costs: one script run a packet.
@@ -35,7 +35,7 @@ family only by a receipt.
 - floor: a fresh reader gives the meaning for 9 of 10 words.
 - dies if: the words cost more real tokens than the phrases they replace (card 008 decides).
 
-### 095 `lab.glyph`
+### 095 lab.glyph
 - asks: does bulk reference prose survive as an image?
 - runs: sutra-glyph for that one job, with a check that holds the ratio under 2.5 text tokens an image token.
 - costs: image tokens in place of text.
@@ -43,7 +43,7 @@ family only by a receipt.
 - floor: exact read-back of 20 planted facts.
 - dies if: one planted fact is read wrong.
 
-### 096 `lab.cagewright`
+### 096 lab.cagewright
 - asks: does banning the obvious design give a better piece?
 - runs: the Cagewright harness as a design step for the second hundred. A checker holds a BINDING block to its form: a named KILL, at most three restrictions, an ANCHOR that is the piece's proof (selftest, floor, kill test).
 - costs: none on a workspace. A design step.
@@ -51,7 +51,7 @@ family only by a receipt.
 - floor: the anchor is never a target of a restriction.
 - dies if: caged pieces earn receipts no more often than uncaged ones, over 20 pieces.
 
-### 097 `lab.evo`
+### 097 lab.evo
 - asks: can presets be bred by code under honest fitness?
 - runs: a preset is a genome and its pieces are genes; crossover and mutation by script (Max's `cross-breed` tool does the crossing); fitness is the billed total on a held-out sheet; every genome is counted (card 074); a run on noise (card 004) rides beside it.
 - costs: the bench runs, with the budget written before it starts.

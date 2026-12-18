@@ -1,0 +1,18 @@
+# forge: build a new piece (tool, guard, check, kit) the GHM way. Search before writing; stop if it exists;
+# build in inspire loops; prove it on a hostile machine; trim; the repo's gate decides; receipts; release the claim.
+goal: (give one with --goal)
+budget: steps=40
+fence
+search-first stop=exists
+loop max=4 until=save-gate:pass|drop
+  inspire
+  work
+  first-hand
+  verify-gate
+  save-gate
+hostile
+no-bloat
+verify-gate stop=fail
+receipts
+claim act=release
+handoff

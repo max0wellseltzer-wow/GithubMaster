@@ -8,7 +8,13 @@ workshop/bench/exams.txt merge=union
 shared/skill-maestro/ledger.jsonl merge=union
 workshop/bench/surface/cases.txt merge=union
 config/renames.txt merge=union
+workshop/vaults/sessions/ANSWERS.tsv merge=union
 # Primordial soup run records: collapsed in pull request diffs
 workshop/research/2026-12-14_primordial-soup/*.json linguist-generated
 workshop/research/2026-12-14_primordial-soup/*.log linguist-generated
 workshop/research/2026-12-14_primordial-soup/nursery/** linguist-generated
+# Hybrids record: collapsed in pull request diffs
+workshop/research/2026-12-18_hybrids/briefs/*.json linguist-generated
+workshop/research/2026-12-18_hybrids/reviews/*.json linguist-generated
+workshop/research/2026-12-18_hybrids/measured/*.jsonl linguist-generated
+workshop/research/2026-12-18_hybrids/measured/*.json linguist-generated

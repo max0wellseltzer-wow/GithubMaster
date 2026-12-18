@@ -75,7 +75,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: no worse than card 027 on one-hop questions.
 - dies if: no better than card 027 on ten two-hop questions.
 
-### 090 `index.bits`
+### 090 index.bits
 - asks: can a shortlist be reranked by bit counts alone?
 - runs: each chunk gets a bit code from hashed word and trigram features (no embedding model; that is the experiment); distance by popcount, compiled, with a fallback.
 - costs: a few bytes a chunk.
