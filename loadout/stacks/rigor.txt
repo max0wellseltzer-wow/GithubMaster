@@ -1,0 +1,4 @@
+# Max's rigor protocols (Crucible by default; Controlled Fire and Keystone by the piece's --protocol) as the
+# session's output style, with a Stop check that a reply under one carries its required lines. On top of any
+# stack whose work should be argued, not just done.
+kits/guide/protocol/protocol.style

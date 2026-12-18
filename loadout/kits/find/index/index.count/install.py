@@ -20,6 +20,7 @@ one-character message counted three times lay 5 tokens apart, so a real count is
 Not measured: whether another model counts the same text the same. Safe to run again.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -94,6 +95,19 @@ def selftest() -> int:
     bad += ["the worst miss is not given to 2 decimals"] * (skewed["worst_pct"] != round(skewed["worst_pct"], 2))
     bad += ["the median miss is not given to 2 decimals"] * (skewed["median_pct"] != round(skewed["median_pct"], 2))
     bad += [f"the skewed fit's worst miss is {skewed['worst_pct']}%, not the 66.67% worked out"] * (abs(skewed["worst_pct"] - 66.67) > 0.1)
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    (root / "big").mkdir()
+    (root / "big" / "a.txt").write_bytes(b"x" * 3000)
+    (root / "small").mkdir()
+    (root / "small" / "s.txt").write_bytes(b"z" * 10)
+    old = 1_000_000_000
+    os.utime(root / "big" / "a.txt", (old, old))
+    rows = {r[3]: r for r in count.folders(root, now=old + 5 * 86400)}
+    bad += [f"folders rows {rows}"] * (rows.get("big", (0, 0, 0))[:3] != (3000, 1, 5.0))
+    bad += ["folders: small folder is missing"] * ("small" not in rows)
+    bad += ["atime_works did not answer a bool"] * (not isinstance(count.atime_works(root), bool))
+    bad += ["folders printed on an empty root"] * bool(count.folders(Path(tempfile.mkdtemp())))
     for item in bad:
         print("  " + item)
     print("INDEX COUNT FAILED" if bad else "INDEX COUNT OK (real by difference, a fit that knows its worst miss, estimates refused past it)")

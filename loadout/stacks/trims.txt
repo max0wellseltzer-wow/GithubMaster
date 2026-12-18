@@ -17,4 +17,11 @@ kits/shrink/json/json.skeleton
 kits/shrink/trace/trace.frames
 kits/shrink/glossary/glossary.compile
 kits/find/reads/reads.search
+kits/shrink/trim/trim.headtail
+kits/shrink/trim/trim.jsonkeys
+kits/shrink/trim/trim.ansi
+kits/shrink/trim/trim.retry
+kits/shrink/trim/trim.generated
+kits/test/lift/lift.budget
+kits/shrink/trim/trim.chunkptr
 kits/shrink/briefs/briefs.base

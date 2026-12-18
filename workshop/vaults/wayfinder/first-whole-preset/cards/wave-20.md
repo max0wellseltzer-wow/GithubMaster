@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 191 `index.inverted`
+### 191 index.inverted
 - bred: `index.words` x `index.sections`, crossover (words found by section, so the answer is a heading and not a line)
 - asks: which heading holds this word?
 - runs: `inverted.py <word>`; reads the section table; prints heading path.
@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: every word hit maps to one heading.
 - dies if: the heading is wrong in more than 2 of 30 spot checks.
 
-### 192 `index.minhash`
+### 192 index.minhash
 - bred: `index.bloom` x `trim.novel`, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
 - asks: is this text nearly a copy of something stored?
 - runs: `minhash.py <file>`; 64 hashes per file under `scratch/mh/`; prints best overlap and the file.
@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no exact copy is called new.
 - dies if: it calls a 90% copy under 70% on 20 pairs.
 
-### 193 `index.cascade`
+### 193 index.cascade
 - bred: `index.bloom` x `index.trigram`, grafting (bloom first, then trigram, so most misses cost one lookup)
 - asks: does this string occur at all, cheaply?
 - runs: `cascade.py <string>`; checks bloom, then trigram only on a maybe.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no hit lost against trigram alone on 50 queries.
 - dies if: misses are not at least 2 times quicker than trigram alone.
 
-### 194 `index.tombstone`
+### 194 index.tombstone
 - bred: `index.cold` x `index-staleness-sweep`, pollination (deleted notes leave a marker, so the index drops them without a rebuild)
 - asks: which index lines are for deleted files?
 - runs: `tombstone.py <index.md>`; lists dead lines; with `--apply` rewrites the index.
@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no false alarm over 50 sessions.
 - dies if: start time rises over 30 ms with 20 indexes.
 
-### 196 `index.lookup`
+### 196 index.lookup
 - bred: `trim.search` x `index.finder`, mediant (a path-and-line answer first, with context only on request, between trim.search and finder)
 - asks: where is it, in one line?
 - runs: PostToolUse, matcher `Grep`; trims results over 40 lines to path:line plus the first 20.
@@ -56,16 +56,16 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the wanted line is still in the output on 30 greps.
 - dies if: output bytes fall under 30% against trim.search alone.
 
-### 197 `index.alias`
+### 197 index.alias
 - bred: `index.finder` x `skills-index`, grafting (a one-line reach-for-this note per name, found by word)
 - asks: which piece do I want for this job?
-- runs: `alias.py <words>`; reads a generated catalog; prints 5 names with one line each.
+- runs: alias.py <words>; reads a generated catalog; prints 5 names with one line each.
 - costs: 0 at start.
 - rests on: index.finder; brain skill skills-index.
 - floor: the right name is in the top 5 as often as with finder.
 - dies if: fewer than 24 of 30 jobs find the right piece.
 
-### 198 `index.vocab`
+### 198 index.vocab
 - bred: `index.words` x `sleep.index`, crossover (a vocabulary file of words used in the notes, rebuilt at stop, for query rewriting)
 - asks: which words does this repo actually use?
 - runs: Stop hook; writes `scratch/vocab.txt` sorted by count; no reads at start.
@@ -74,10 +74,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: stop time rises under 100 ms on 2,000 notes.
 - dies if: no query on 30 is improved by a rewrite from it.
 
-### 199 `index.size`
+### 199 index.size
 - bred: `index.count` x `index.cold`, mediant (per-folder bytes and counts so cold folders show first)
 - asks: which folders are big and never read?
-- runs: `size.py <root>`; prints 10 folders by bytes over days since last read.
+- runs: size.py <root>; prints 10 folders by bytes over days since last read.
 - costs: 0 at start.
 - rests on: index.count, index.cold.
 - floor: totals match `du` within 1%.

@@ -3,6 +3,7 @@
     python count.py real <file> [...] [--model haiku]     one small call a file; what the API itself counted
     python count.py fit <file> [...] [--model haiku]      real counts for these files, then a fit kept for `estimate`
     python count.py estimate <file> [...] [--within 3]    no call; refused unless the kept fit was within that percent
+    python count.py folders <root>                        no call; per folder "<bytes> <files> <days since read> <folder>", with a note when atime is off
 
 `real` sends the text as the only message of a call with no tools, no settings and a one-line system prompt, reads
 the input tokens the reply reports (fresh, cache-written and cache-read together) and takes away the same for a
@@ -11,6 +12,8 @@ one-character message, measured three times: the middle one is used and their sp
 outside ASCII), tests the fit on each file while leaving that file out, and keeps the worst miss beside the fit in
 .claude/count-fit.json. `estimate` refuses when there is no fit or its worst miss was over --within percent.
 A count is the model's named by --model; another model may count differently. Standard library only.
+Carries the days-since-read column from index.size (folded 2026-12-18): `folders` costs no call; it says so when the
+filesystem does not update atime, since then every folder looks old or every one looks fresh.
 """
 
 import json
@@ -70,6 +73,42 @@ def solve(rows: list[list[float]], wanted: list[float]) -> list[float]:
     return out
 
 
+def atime_works(root: Path) -> bool:
+    """True when reading a file moves its access time on the filesystem holding ROOT (probe in a scratch folder under it)."""
+    import tempfile
+    import time
+    try:
+        scratch = Path(tempfile.mkdtemp(dir=root))
+    except OSError:
+        return True
+    try:
+        probe = scratch / "p"
+        probe.write_text("x", encoding="utf-8")
+        stamp = time.time() - 100000
+        os.utime(probe, (stamp, stamp - 1))
+        probe.read_text(encoding="utf-8")
+        return os.stat(probe).st_atime > stamp + 1
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def folders(root: Path, now: float | None = None) -> list:
+    """[(bytes, files, days since read or None, name)] for each direct folder and '.', biggest first, at most 10."""
+    import time
+    now, rows = now or time.time(), []
+    for name in ["."] + sorted(p.name for p in root.iterdir() if p.is_dir()):
+        size = files = 0
+        newest = 0.0
+        walked = [(root, [], [p.name for p in root.iterdir() if p.is_file()])] if name == "." else os.walk(root / name)
+        for dirpath, _d, names in walked:
+            for file in names:
+                st = (Path(dirpath) / file).stat()
+                size, files, newest = size + st.st_size, files + 1, max(newest, st.st_atime)
+        if files:
+            rows.append((size, files, (now - newest) / 86400 if newest else None, name))
+    return sorted(rows, key=lambda r: (-r[0], r[3]))[:10]
+
+
 def fit(texts: list[str], counts: list[int]) -> dict:
     """The weights, and the worst miss in percent when each text is estimated by a fit that never saw it."""
     rows = [traits(text) for text in texts]
@@ -87,6 +126,13 @@ def estimate(text: str, kept: dict) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["folders"] and len(sys.argv) == 3:
+        root = Path(sys.argv[2])
+        if not atime_works(root):
+            print("note: this filesystem does not update access times; the days column is not trustworthy")
+        for size, files, days, name in folders(root):
+            print(f"{size} {files} {'never' if days is None else f'{days:.0f}'} {name}")
+        sys.exit(0)
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("verb", choices=["real", "fit", "estimate"])

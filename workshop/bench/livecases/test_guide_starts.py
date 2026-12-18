@@ -2,6 +2,7 @@
 
 liveGHM.py gives this file S, LONGDIR and __file__; the rest is made here.
 """
+S = globals()["S"]   # injected by liveGHM.py before this file runs
 import json
 import os
 from pathlib import Path
