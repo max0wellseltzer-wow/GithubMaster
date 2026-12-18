@@ -1,4 +1,5 @@
 """Live cases for the watch kits: real headless sessions, loaded by liveGHM.py (wants only the piece can make appear)."""
+S = globals()["S"]   # injected by liveGHM.py before this file runs
 # Live cases for kits/watch/watch/*: the repo across time. The history is planted with cmd steps (several commits,
 # two authors, a revert); the on-demand pieces are then run by a real session, the hooks speak at their own event.
 # Two things are set for the whole run, read only by these pieces: a fake `gh` first on PATH (watch.ci, watch.merge

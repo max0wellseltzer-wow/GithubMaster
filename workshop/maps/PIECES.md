@@ -32,6 +32,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/gate/gate.still` | gate.still: the gate, but the same failure with nothing changed is shown to the owner, not sent back again. | not benched yet: run the full bench |  |
 | `checks/guard/guard.canary` | guard.canary: proves one guard still refuses the bad input it exists for, in a copy of the workspace (canary.py). | not benched yet: run the full bench |  |
 | `checks/guard/guard.sentinel` | guard.sentinel: feeds a fake key to every guard hook and names each guard that lets it through (sentinel.py). | not benched yet: run the full bench | lab |
+| `checks/law/law.edge` | law.edge: the constitution speaks when a session edits the code that holds one of its articles. | not benched yet: run the full bench |  |
 | `checks/logs/logs.append` | Install the append-only check (append_check.py): a listed file never loses a line it had at HEAD. |  | lab |
 | `checks/nap/nap.gap` | nap.gap: measures the idle gap between a finished turn and the next prompt (card 267). | not benched yet: run the full bench | rhythm |
 | `checks/nap/nap.gitgc` | nap.gitgc: runs git's auto maintenance at session end, when memory is free (card 271). | not benched yet: run the full bench |  |
@@ -57,7 +58,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.grades` | guard.grades: a session may not write a grade of its own work (guard_grades.py). | not benched yet: run the full bench | lab |
-| `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, safe |
+| `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench | marathon |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
@@ -104,6 +105,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/index/index.sections` | index.sections: Pages the best-matching section of memory into a prompt, from an index of headings built by code. | not benched yet: run the full bench |  |
 | `kits/find/index/index.sessions` | Where did a past session see that line? A trigram index over kept transcripts, found exactly (ticket 19, card 39). |  | scouts |
 | `kits/find/index/index.sugram` | index.sugram: Notes kept terse on disk with the search index holding their expansion. | not benched yet: run the full bench |  |
+| `kits/find/index/index.synapse` | index.synapse: Learns from past transcripts which files and commands a prompt's words lead to, and names them before the first tool call. | not benched yet: run the full bench |  |
 | `kits/find/index/index.trigram` | A trigram index of the workspace: "which files hold this word" answered as a few path lines from one SQLite file, instead of a Grep over the tree whose matching lines all enter the context. |  | toolbox |
 | `kits/find/index/index.words` | index.words: Chunk names drawn from a word list whose words are far apart in spelling. | not benched yet: run the full bench | toolbox |
 | `kits/find/orphans/orphans.unref` | Install orphans_unref.py: lists tracked code and notes that no other tracked file names. |  | scouts |
@@ -141,11 +143,14 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.dispatch` | Names one preset for a task from a table of rules, before the first request. | not benched yet: run the full bench |  |
 | `kits/find/route/route.door` | route.door: registers GithubMaster's MCP server in a workspace's .mcp.json: six core tools and one door (ghm_tool) to the rest of the read-only ghm surface. | not benched yet: run the full bench | loom |
 | `kits/find/route/route.dupspawn` | route.dupspawn: refuses a Task whose brief, with ids and spaces removed, was already sent this session. | not benched yet: run the full bench | helpers |
+| `kits/find/route/route.focus` | route.focus: At prompt time, names the files that sessions which began like this prompt went to, as a short facts-only card, and stays silent when the table has nothing. | not benched yet: run the full bench |  |
 | `kits/find/route/route.helpcost` | route.helpcost: A wrapper records a helper's usage as a ledger line, or exits non-zero. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.ladder` | The bookkeeping of a haiku-first ladder: each attempt is recorded, a failed grade names the next rung, the sum is shown. | not benched yet: run the full bench |  |
+| `kits/find/route/route.nerve` | route.nerve: A native first layer for prompt hooks: it shows in about a millisecond that the Python reflex hook would do nothing, or hands the prompt to that hook unchanged. | not benched yet: run the full bench |  |
 | `kits/find/route/route.pastecap` | route.pastecap: Finds big pasted blocks in a subagent brief that match a file in the repo, and names the path to send instead. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.pool` | route.pool: One helper per top folder in parallel; a script merges the cards and prints the summed cost. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.reader` | route.reader: Past N distinct files read in a task, it tells the lead once to hand the rest to a helper. | not benched yet: run the full bench |  |
+| `kits/find/route/route.reflex` | route.reflex: answer an exact read-only phrase ("status", "what changed", "recent commits", "which branch") with a command's output, no model request; and warn once before a prompt that would rewrite an expired 150k+ cache. | not benched yet: run the full bench |  |
 | `kits/find/route/route.retrylimit` | route.retrylimit: counts failed reports per job and says stop and ask at the third. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.returncap` | route.returncap: saves a subagent report over 3,000 bytes whole to scratch/route/returns and hands the parent its head. | not benched yet: run the full bench | helpers |
 | `kits/find/route/route.stamp` | route.stamp: Records the model and effort at each session start, and says one line when a resumed session differs. | not benched yet: run the full bench | helpers |
