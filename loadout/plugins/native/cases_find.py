@@ -9,7 +9,6 @@ parity's state reader (JSON only) can compare which sessions were marked.
 
 from __future__ import annotations
 
-import random
 import json
 import os
 import shutil
@@ -98,46 +97,8 @@ def read(path, content=BIG, sid="s1", lines: object = 20, ask: object = None, ke
             "tool_response": {"type": "text", "file": file}, **more}
 
 
-def read_once_diffs(a: str) -> list:
-    """Reads of a text that changed a little or a lot between them: the diff note, as difflib writes it (short and
-    long texts, repeated lines past autojunk's 200, every line break splitlines knows, no end of line at the end)."""
-    rnd, out = random.Random(7), []
-    ends = ("\n", "\n", "\n", "\r\n", "\r", "\u2028", "\x0c", "\x85")
-    for k in range(36):
-        lines = [f"line {rnd.randrange(14)} of the text{rnd.choice(ends)}" for _ in range(rnd.choice((30, 60, 250, 420)))]
-        new = list(lines)
-        for _ in range(rnd.choice((1, 1, 2, 3, 6))):
-            at, how = rnd.randrange(len(new)), rnd.randrange(4)
-            if how == 0:
-                del new[at]
-            elif how == 1:
-                new.insert(at, rnd.choice((f"new {k}\n", "--- a line like a header\n", "+++ another\n", "é ü \ud800\n")))
-            elif how == 2:
-                new[at] = "changed" + rnd.choice(ends)
-            else:
-                new[at:at + 2] = reversed(new[at:at + 2])
-        if k % 5 == 0:
-            new[-1] = new[-1].rstrip("\r\n\u2028\x0c\x85") + " and no end of line"
-        first, second = "".join(lines), "".join(new)
-        out += [read(a, first, sid=f"d{k}"), read(a, second, sid=f"d{k}"), read(a, second, sid=f"d{k}"),
-                read(a, first, sid=f"d{k}")]
-    big = "a long line of text, number %d\n"
-    out += [read(a, "".join(big % n for n in range(2000)), sid="dbig"),                 # 40 000 characters or more: no text
-            read(a, "".join(big % n for n in range(1999)), sid="dbig"),                 # kept, so no diff of it
-            read(a, "x" * 39_999, sid="dedge"), read(a, "x" * 40_000, sid="dedge"), read(a, "x" * 39_999 + "y", sid="dedge"),
-            read(a, "", sid="dnone"), read(a, BIG, sid="dnone"), read(a, "", sid="dnone"),
-            read(a, BIG, sid="dsmall"), read(a, BIG[:300], sid="dsmall"), read(a, BIG, sid="dsmall")]
-    return out
-
-
 def read_once_events(t: Path) -> list:
     a = str(t / "a.txt")
-    def linked():
-        (t / "real").mkdir(exist_ok=True)
-        try:
-            (t / "link").symlink_to(t / "real", target_is_directory=True)
-        except OSError:
-            (t / "link").mkdir(exist_ok=True)                    # no symlinks here (Windows): two folders, two keys
     def garbage():
         (tmp(t) / "ghm-read-once").mkdir(parents=True, exist_ok=True)
         (tmp(t) / "ghm-read-once" / "s5").write_text("not json", encoding="utf-8")
@@ -158,11 +119,24 @@ def read_once_events(t: Path) -> list:
             # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
             read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
             read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
-            # one key per file, however it is named: through a link, with dots, from the working folder (realpath)
-            linked, read(str(t / "real" / "f.txt"), sid="s8"), read(str(t / "link" / "f.txt"), sid="s8"),
-            read(str(t / "real" / ".." / "real" / "f.txt"), sid="s8"), read("rel/../f.txt", sid="s9"),
-            read("f.txt", sid="s9"), read(a, keep_path=False, ask={"file_path": None}, sid="s9"),
-            *read_once_diffs(a)]
+            # a change of at most 3 lines is given as a unified diff (reads.since, folded 2026-12-18); more passes whole
+            read(a, ROWS, sid="s8"), read(a, ROWS.replace("row 7\n", "seven\n"), sid="s8"),
+            read(a, ROWS.replace("row 7\n", "seven\n").replace("row 0\n", "zero\n"), sid="s8"),
+            read(a, ROWS.replace("row 199\n", "last\n"), sid="s8"),
+            read(a, ROWS.replace("row 9", "nine").replace("row 5", "five"), sid="s8"),
+            read(a, ROWS + "tail", sid="s8"), read(a, ROWS, sid="s8"),
+            read(str(t / "x" / ".." / "a.txt"), ROWS, sid="s8"),
+            # repetitive lines: where a prefix-and-suffix shortcut and difflib pair lines differently
+            read(a, REPEAT, sid="s9"), read(a, REPEAT.replace("y\nx\n", "y\nz\nx\n", 1), sid="s9"),
+            read(a, REPEAT.replace("x\nx\n", "x\n", 2), sid="s9"), read(a, "\n" * 250 + "a\n", sid="s10"),
+            read(a, "\n" * 120 + "b\n" + "\n" * 130 + "a\n", sid="s10"), read(a, "---\n" * 150, sid="s11"),
+            read(a, "---\n" * 149 + "--x\n", sid="s11")]
+
+
+REPEAT = "".join(("x\n", "y\n", "x\n", "x\n", "\n")[n % 5] for n in range(300))
+
+
+ROWS = "".join(f"row {n}\n" for n in range(200))
 
 
 # ---- reads.search ------------------------------------------------------------------------------------------

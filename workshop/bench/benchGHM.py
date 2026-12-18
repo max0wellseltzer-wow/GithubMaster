@@ -442,23 +442,21 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-# A start hook one piece takes over from another, on purpose: the hook file on the left is unhooked by the piece that
-# wires the one on the right, which runs the left one's check itself. graphify.base+map (plan task 9, 2026-12-16):
-# graph_map.py runs graph_fresh.py's start check, so a start pays for one hook. The bench called it a drop, and
-# the stacks full and max, which put the map on a start that already has the graph, failed from then on.
-TAKEN_OVER = {"graph_fresh.py": "graph_map.py"}
+FOLDED_INTO = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check the other one now runs (228985ab, task 9)
 
 
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json (moved there, run from there)
-    and less a start hook another piece's start hook took over (TAKEN_OVER), while that one is still wired."""
+    """The lost entries, less start hooks folded on purpose: into .claude/briefs.json by briefs.base (moved there, run
+    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    starts = "".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
-    lost = {e for e in lost if not (e.startswith("hook:SessionStart:") and any(
-        old in e and new in starts for old, new in TAKEN_OVER.items()))}
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    now = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
+
+    def moved(e: str) -> bool:
+        commands = [h.get("command", "") for h in json.loads(e.split(":", 2)[2]).get("hooks", [])]
+        return (kept and all(json.dumps(c) in kept for c in commands)) or all(
+            any(old in c and new in now for old, new in FOLDED_INTO.items()) for c in commands)
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
