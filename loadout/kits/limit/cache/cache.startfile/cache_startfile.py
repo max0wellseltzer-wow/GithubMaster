@@ -9,7 +9,7 @@ next request write the whole conversation again, uncached. The hook says so once
 price from `.claude/state/price.json` (budget.meter's file) when it exists. It warns and never refuses. A Bash
 command is taken for a write when it names the file and holds `>`, tee, sed -i, mv, cp, rm, truncate or perl -i.
 Builds the core only: start files are CLAUDE.md, CLAUDE.local.md, .claude/rules/**.md and the .claude/hooks/
-scripts that settings.json names under SessionStart; a file only a skill or a command pulls in is not known.
+scripts a SessionStart hook in force names (hookkit.hooks_in_force: settings, switchboard slots, the start list); a file only a skill or a command pulls in is not known.
 Carries the marker rule (a file holding `<!-- volatile below -->`: edits below it are not warned, only edits above it) from cache.fence (folded 2026-12-18).
 Cost every session: 0 at start; one hook run a write (a settings read), no tokens unless it speaks.
 Measured: not measured.
@@ -34,11 +34,9 @@ WRITES = re.compile(r">|\btee\b|\bsed\s+-\S*i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|
 def start_files(top: Path) -> list[str]:
     found = [n for n in ("CLAUDE.md", "CLAUDE.local.md") if (top / n).is_file()]
     found += [p.relative_to(top).as_posix() for p in sorted((top / ".claude" / "rules").glob("**/*.md"))]
-    try:
-        hooks = json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
-        text = json.dumps(hooks.get("SessionStart", []))
-    except (OSError, ValueError, AttributeError):
-        text = ""
+    # every start hook in force, not settings.json's alone: where a switchboard or the start list runs the hooks the
+    # settings name one runner, and only switchboard.py was known as a start file here (2026-12-18)
+    text = "\n".join(row["command"] for row in kit.hooks_in_force(top, "SessionStart"))
     found += [f".claude/hooks/{n}" for n in dict.fromkeys(re.findall(r"\.claude/hooks/([\w.-]+)", text))]
     return found
 
@@ -126,6 +124,16 @@ def selftest() -> int:
     bad += ["no warning on an edit above the marker"] * (reply(ev("Edit", "f2", file_path=str(fenced), old_string="stable two")) is None)
     bad += ["warned on a write that keeps the top"] * (reply(ev("Write", "f3", file_path=str(fenced), content=f"stable one\nstable two\n{MARK}\nnew\n")) is not None)
     bad += ["no warning on a write that changes the top"] * (reply(ev("Write", "f4", file_path=str(fenced), content=f"CHANGED\n{MARK}\nv\n")) is None)
+    run = lambda line: {"hooks": [{"type": "command", "command": line}]}  # noqa: E731
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+        run("python .claude/hooks/switchboard.py run SessionStart"), run("python .claude/hooks/cache_startpack.py --hook")]}}), encoding="utf-8")
+    (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "SessionStart", "command": "python .claude/hooks/slot.py"},
+        {"event": "SessionStart", "command": "python .claude/hooks/off.py", "mode": "off"}]}), encoding="utf-8")
+    (top / ".claude" / "startpack.txt").write_text("first python .claude/hooks/listed.py --start\n", encoding="utf-8")
+    known = start_files(top)
+    bad += [f"a start hook a slot or the start list runs is not a start file: {known}"] * (
+        not {".claude/hooks/slot.py", ".claude/hooks/listed.py"} <= set(known) or ".claude/hooks/off.py" in known)
     inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
     if inst.is_file():
         repo = kit.sandbox()

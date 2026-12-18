@@ -53,8 +53,8 @@ def alive() -> str:
                     "env": {**part.get("env", {}), **settings.get("env", {})}}
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
-    wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
-    wired += boarded(wired, ROOT / ".claude" / "switchboard.json")
+    rows = pre_hooks(SOURCES[0].parent.parent)
+    wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []) if rows is None else rows)   # no hookkit: the settings alone
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
@@ -69,18 +69,18 @@ def alive() -> str:
     return pytest_raw().strip()
 
 
-def boarded(wired: str, manifest: Path) -> str:
-    """The PreToolUse hooks a switchboard runs (kits/limit/switchboard): the settings then hold one
-    `switchboard.py run PreToolUse` entry and the manifest holds the hooks. Read alone, the settings said RTK IS OFF
-    at every session start and the installer ran again each time (2026-12-18). A slot switched off runs nothing."""
-    if "switchboard.py" not in wired or "run PreToolUse" not in wired:
-        return ""
-    try:
-        slots = json.loads(manifest.read_text(encoding="utf-8-sig")).get("slots", [])
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return json.dumps([slot.get("command") for slot in slots if isinstance(slot, dict)
-                       and slot.get("event") == "PreToolUse" and slot.get("mode", "on") != "off"])
+def pre_hooks(top: Path) -> list | None:
+    """The PreToolUse commands the workspace runs, from hookkit.hooks_in_force: the one reader of the settings, the
+    switchboard's slots that are not off and the start list. Read alone, the settings said RTK IS OFF at every
+    session start and the installer ran again each time (2026-12-18). hookkit.py is beside this file where it was
+    installed and in kits/ where it lives; None where it is in neither place."""
+    place = next((p for p in (HERE.parent, *HERE.parents[1:4]) if (p / "hookkit.py").is_file()), None)
+    if place is None:
+        return None
+    if str(place) not in sys.path:
+        sys.path.insert(0, str(place))
+    import hookkit
+    return [row["command"] for row in hookkit.hooks_in_force(top, "PreToolUse")]
 
 
 # rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
@@ -184,10 +184,26 @@ def selftest_start() -> list:
         fake = Path(tmp) / ("rtk.exe" if os.name == "nt" else "rtk")
         fake.write_text("#!/bin/sh\n", encoding="utf-8")
         fake.chmod(0o755)
-        (Path(tmp) / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
-        SOURCES, os.environ["PATH"] = [Path(tmp) / "settings.json", Path(tmp) / "none.json"], tmp + os.pathsep + path
+        conf = Path(tmp) / ".claude"
+        conf.mkdir()
+        (conf / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
+        SOURCES, os.environ["PATH"] = [conf / "settings.json", conf / "none.json"], tmp + os.pathsep + path
+        entry = {"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'}]}
+        slots = [{"event": "PreToolUse", "command": "rtk hook claude"}, {"event": "PreToolUse", "command": "python rtk_guard.py"}]
         try:
             unwired = alive()
+            # the hooks as a switchboard's slots: settings.json then names the board only (said RTK IS OFF, 2026-12-18)
+            (conf / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [entry]}}), encoding="utf-8")
+            for name, board, held_on in [("slots of the board", slots, True),
+                                         ("a slot switched off", [{**slots[0], "mode": "off"}, slots[1]], False),
+                                         ("another event's slots", [{**slot, "event": "Stop"} for slot in slots], False)]:
+                (conf / "switchboard.json").write_text(json.dumps({"slots": board}), encoding="utf-8")
+                if ("RTK IS OFF" not in alive() and "put back" not in alive()) != held_on:
+                    bad.append(f"RTK's hooks as {name} were read as {'not ' * held_on}wired")
+            (conf / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
+            (conf / "switchboard.json").write_text(json.dumps({"slots": slots}), encoding="utf-8")
+            if "RTK IS OFF" not in alive() and "put back" not in alive():
+                bad.append("slots of a board the settings do not run were read as wired")
         finally:
             SOURCES, os.environ["PATH"] = held, path
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
@@ -268,16 +284,6 @@ def selftest() -> int:
             bad.append(f"rtk-wrapped denied command gave {got!r}")
     finally:
         rules, unreadable = saved
-    with tempfile.TemporaryDirectory() as tmp:
-        board, entry = Path(tmp) / "switchboard.json", 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'
-        slot = {"event": "PreToolUse", "command": "rtk hook claude", "mode": "on"}
-        for name, slots, held in [("a slot of the board", [slot], True), ("a slot switched off", [{**slot, "mode": "off"}], False),
-                                  ("another event's slot", [{**slot, "event": "Stop"}], False)]:
-            board.write_text(json.dumps({"slots": slots}), encoding="utf-8")
-            if ("rtk hook claude" in boarded(entry, board)) != held:
-                bad.append(f"{name} was read as {'not ' * held}wired")
-        if boarded("rtk hook claude", board) or boarded(entry, Path(tmp) / "none.json"):
-            bad.append("settings with no board entry, or no manifest, read as a board's hooks")
     bad += selftest_start()
     for line in bad:
         print("  " + line)

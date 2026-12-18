@@ -124,21 +124,36 @@ def split(text: str) -> list[str]:
     return [part for part in out if part]
 
 
+LISTS = ("settings.json", "settings.local.json", "switchboard.json", "startpack.txt")   # where start hooks are listed
+
+
+def start_commands(settings: dict) -> list[dict]:
+    """[{matcher, command}] for each SessionStart hook the workspace runs, from hookkit.hooks_in_force: the settings,
+    the switchboard's slots that are not off and the start list, less the lines that only run those two. Read alone,
+    the settings name one runner and a subagent was told almost nothing (2026-12-18). hookkit.py is beside this
+    file where a kit put it and in kits/ where this lives; where it is in neither, the settings alone are read."""
+    place = next((p for p in (HERE.parent, *HERE.parents[1:4]) if (p / "hookkit.py").is_file()), None)
+    if place is None:
+        return [{"matcher": group.get("matcher"), "command": hook.get("command")}
+                for group in settings.get("hooks", {}).get("SessionStart", []) for hook in group.get("hooks", [])]
+    if str(place) not in sys.path:
+        sys.path.insert(0, str(place))
+    import hookkit
+    return [row for row in hookkit.hooks_in_force(ROOT, "SessionStart") if not row["runner"]]
+
+
 def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     """(kind, text, command) for each thing the workspace's SessionStart hooks say, each hook run once."""
     payload = json.dumps(dict(event, hook_event_name="SessionStart", source="startup"))
     env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT.as_posix(), GHM_SUBAGENT="1")
     ran, jobs = set(), []
-    for group in settings.get("hooks", {}).get("SessionStart", []):
-        if not matches(group):
-            continue
-        for hook in group.get("hooks", []):
-            command = str(hook.get("command") or "").strip()
-            key = sub_key(command)
-            if not command or not key or "subagent_start.py" in command or key in ran:
-                continue                          # a hook registered twice (two copies of one script) runs once
-            ran.add(key)
-            jobs.append((command, key))
+    for row in start_commands(settings):
+        command = str(row.get("command") or "").strip()
+        key = sub_key(command)
+        if not matches(row) or not command or not key or "subagent_start.py" in command or key in ran:
+            continue                              # a hook registered twice (two copies of one script) runs once
+        ran.add(key)
+        jobs.append((command, key))
 
     def one(job: tuple[str, tuple]) -> list[tuple[str, str, str]]:
         command, key = job
@@ -169,10 +184,11 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
 
 def cached(settings_file: Path, settings: dict, event: dict) -> list:
     """The parts, heard at most once per TTL seconds for one settings file: a fan-out of ten subagents runs the
-    workspace's hooks once, not ten times. The cache is keyed on the settings file's path and mtime."""
+    workspace's hooks once, not ten times. The cache is keyed on the workspace and the mtime of each file that
+    lists start hooks (LISTS)."""
     if TTL <= 0:
         return heard(settings, event)
-    stamp = str(settings_file.stat().st_mtime_ns)
+    stamp = " ".join(str(f.stat().st_mtime_ns) if f.is_file() else "-" for f in map(settings_file.with_name, LISTS))
     where = ROOT.as_posix() + "\n" + str(event.get("cwd") or "")   # a subagent in a worktree hears that worktree's card
     spot = Path(tempfile.gettempdir()) / ("ghm-subagent-" + hashlib.sha1(where.encode()).hexdigest()[:12] + ".json")
     try:
@@ -291,6 +307,27 @@ def selftest() -> int:
             problems.append("a GHM_SUBAGENT_CACHE that is not a number did not keep the default")
         del os.environ["GHM_SUBAGENT_CACHE"]
         TTL = 0
+        # hooks behind the two runners: settings.json then names only them (a subagent was told almost nothing, 2026-12-18)
+        run = lambda line: {"hooks": [{"type": "command", "command": line}]}  # noqa: E731
+        (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+            run("python switchboard.py run SessionStart"), run("python cache_startpack.py --hook")]}}), encoding="utf-8")
+        (ROOT / ".claude/switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", **say("SLOT RULE")["hooks"][0]},
+            {"event": "SessionStart", "mode": "off", **say("OFF RULE")["hooks"][0]},
+            {"event": "Stop", **say("STOP RULE")["hooks"][0]}]}), encoding="utf-8")
+        (ROOT / ".claude/startpack.txt").write_text("# the start list\n" + "\n".join(
+            lead + say(text)["hooks"][0]["command"] for lead, text in (("first ", "LIST RULE"), ("@compact ", "COMPACT RULE"))) + "\n",
+            encoding="utf-8")
+        text = told({})
+        for want, name in (("SLOT RULE", "a switchboard slot"), ("LIST RULE", "a start-list line")):
+            if want not in text:
+                problems.append(f"what {name} says at a start did not reach the subagent")
+        for never, name in (("OFF RULE", "a slot switched off"), ("STOP RULE", "another event's slot"),
+                            ("COMPACT RULE", "a start-list line for compact starts only")):
+            if never in text:
+                problems.append(f"{name} was run for a subagent")
+        for name in ("switchboard.json", "startpack.txt"):
+            (ROOT / ".claude" / name).unlink()
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
