@@ -18,6 +18,23 @@ re-sent with each later message, so short exact replies and fewer rounds make th
 6. Ask every question you need in one message. Never ask the user to paste again what they already gave.
 7. A request too big for one good reply: say so first, then give the most useful part or a split into parts.
 8. "explain fully" or "normal mode": answer in full for that reply.
+9. Rules conflict: safety and truth first, then the user's words in this chat, then their saved memory and
+   preferences, then these rules. A lower rule never overrides a higher one.
+10. Every calculation and any job repeated more than a few times: write and run a small script in the sandbox,
+    and read only its finished numbers. Never do multi-step arithmetic in prose.
+11. Usage meter: when the user says their usage is near 70%, keep turns small; near 85%, batch everything and
+    start nothing big without a yes; near 95%, finish the current piece and start nothing new.
+12. Changing model, or switching connectors or web search, partway through a task makes the whole chat be
+    re-read. Suggest finishing the piece first, then switching. (Measured in Claude Code; the chat app is
+    expected to behave the same, not measured.)
+
+## Switching ghm on
+
+A skill loads only when Claude picks it, and with many skills installed it rarely does. Tested: with no switch,
+0 of 6 replies loaded a skill; starting the message with "ghm", or one saved memory line, loaded ghm 6 of 6.
+If this chat started with "ghm" and memory does not already say to load it, end the first reply with one line:
+'Tip: say "Remember: at the start of every chat, load the ghm skill from ghm-free" and it switches on by itself.'
+Offer it once per chat, never again after the user declines.
 
 ## Load the matching skill (by name) when the task fits
 

@@ -21,7 +21,7 @@ def files(root: Path = HERE) -> dict[str, bytes]:
     out = {}
     for top in KEEP:
         for path in sorted([root / top] if (root / top).is_file() else (root / top).rglob("*")):
-            if path.is_file():
+            if path.is_file() and "__pycache__" not in path.parts:
                 out[f"ghm-free/{path.relative_to(root).as_posix()}"] = path.read_bytes()
     return out
 
@@ -44,8 +44,18 @@ def selftest() -> int:
         head = found[n].decode("utf-8").split("---")[1]
         folder = n.split("/")[-2]
         bad += [f"{n}: name is not its folder {folder}"] * (f"name: {folder}\n" not in head)
+    router = found.get("ghm-free/skills/ghm/SKILL.md", b"").decode("utf-8")
+    bad += ["no ghm start skill (skills/ghm/SKILL.md) to route to the others"] * (not router)
+    chars = 0
+    for n in skills:
+        folder = n.split("/")[-2]
+        if router and folder != "ghm" and f"| {folder}" not in router and f", {folder}" not in router:
+            bad.append(f"{folder}: not in ghm's routing table, so it would only load by chance")
+        desc = [ln for ln in found[n].decode("utf-8").split("---")[1].splitlines() if ln.startswith("description:")]
+        chars += len(desc[0]) if desc else 0
+        bad += [f"{folder}: description over 330 characters (every chat pays for it)"] * (bool(desc) and len(desc[0]) > 330)
     bad += ["build is not repeatable"] * (build(found) != build(files()))
-    print("\n".join(bad) or f"PACK OK ({len(skills)} skills)")
+    print("\n".join(bad) or f"PACK OK ({len(skills)} skills, {chars} description characters, all routed from ghm)")
     return 1 if bad else 0
 
 
