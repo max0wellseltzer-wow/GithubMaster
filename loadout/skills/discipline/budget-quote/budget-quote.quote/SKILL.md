@@ -1,6 +1,6 @@
 ---
 name: budget-quote-quote
-description: Open a multi-step turn with one line that quotes its size - estimated tool calls, files read and changed - and names the first thing that gets cut if the budget runs out. Use at the start of any turn that will take many steps, or when the user asks how big a job is. Skipped for quick questions and small edits.
+description: Use at the start of any multi-step job (a rename across folders, a refactor, a change plus its tests) and when asked how big a job is - open with one line quoting its size (tool calls, files read and changed) and what gets cut first if the budget runs out. Skipped for quick questions and one-line fixes.
 ---
 
 # Budget quote (quote)

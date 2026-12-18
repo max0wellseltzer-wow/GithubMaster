@@ -1,0 +1,9 @@
+# fleet-wave: ask once, mine N tasks, work them (helpers per group, see wave-run), fold them into one PR, judge.
+goal: N bounded fixes the repo itself asks for, landed as one checked PR
+budget: steps=10
+ask-once
+mine
+work
+integrate
+no-bloat
+save-gate
