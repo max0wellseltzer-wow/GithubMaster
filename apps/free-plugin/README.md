@@ -18,16 +18,18 @@ then at https://claude.ai/customize/plugins/yours click **Add**, **Upload plugin
 
 Then turn on **Code execution and file creation** (Settings, Capabilities): skills need it.
 
-## Switch it on (important)
+## How to use it (cheapest first)
 
-With many skills installed, Claude seldom picks one by itself. Tested: with no switch, 1 of 80 replies loaded a
-skill. Use one of these:
+Claude seldom picks a skill by itself (tested: 1 of 80 replies), so you call it:
 
-- **Automatic:** say once, in any chat: `Remember: at the start of every chat, load the ghm skill from ghm-free`
-  (Memory is on by default on free accounts.)
-- **Per message:** start a message with `ghm`, for example `ghm review this code: ...`
+- **Per task (recommended):** start the message with `ghm` and, if you know it, the playbook name:
+  `ghm debug this error: ...`, `ghm steps: set up my router`, `ghm workspace`. `ghm rooms` lists them.
+- **Every chat:** say once `Remember: at the start of every chat, load the ghm skill from ghm-free`. Measured on
+  everyday 8-turn chats, loading ghm in every chat cost 5-23% more than plain Sonnet with no quality gain, so use
+  this only if you want ghm's rules all the time.
+- **One Project:** the `workspace` room switches ghm on for one Project and keeps a STATE.md across its chats.
 
-`ghm` sets short, exact replies for the chat and opens the matching skill or room. Ask for one by name: `ghm steps`, or `ghm rooms` to list them.
+Installed but not called, the plugin costs about 338 tokens per message.
 
 ## Skills and rooms
 
@@ -61,20 +63,24 @@ v1's original long descriptions cost about 3.7k tokens more per message on top o
 chat, and so does any room opened. The `longrun` room's section 0 lists where a free plan's limit goes and how to
 cut it.
 
-## Measured (Sonnet, Claude Code headless with `--plugin-dir`, not the chat app itself)
+## Measured (Sonnet, Claude Code headless with `--plugin-dir`, not the chat app itself, 2026-12-18)
 
-- **Switch:** with no switch, 1/80 replies loaded a skill. Starting with `ghm`, 79/80.
-- **Routing:** 72 realistic requests, one per skill. With `ghm`, the right task skill loaded 36/72 at first. After
-  the load-first rule, 58/72. Most misses loaded a close neighbour, such as idea-sweep for evolve-ideas.
-- **Single-message quality:** 16 domains × 5 runs, judged blind. No gain over plain Sonnet (69 vs 69 passes of
-  80). Sonnet already answers one-shot questions well.
-- **Multi-turn chats:** 4 everyday 8-turn chats × 3 runs. All pass with and without the plugin. The plugin cut
-  output tokens on the trip chat (9.0k to 6.1k) and the student chat (3.0k to 1.9k), but cost about 4.7k more
-  context per chat. That run used the old long descriptions; they are now about 3.7k tokens shorter.
-- **Uploaded repo questions (code-map):** on a mid-size repo (networkx), plain Sonnet answered 3/3 correctly, as did the
-  plugin, at about twice the cost. code-map pays off only on repos too big to read, so it now targets those.
+- **Standing cost:** +338 tokens per message installed (v1 with 73 skills: +2,633).
+- **A `ghm` task message:** $0.031 on average over 72 requests (v1: $0.084).
+- **Routing:** 72 realistic requests, one per playbook, each starting with `ghm`: the right playbook opened 48/72
+  (v1: 57/72). Most misses opened a close neighbour (claim-check for receipt-cage, idea-sweep for evolve-ideas).
+- **Everyday multi-turn chats:** 4 scripts × 8 turns × 3 runs, judged against a rubric. Plain Sonnet 12/12, ghm
+  in every chat 12/12, at 5-33% more cost in 3 of 4 chats and 9% less in one. Hence: call ghm per task.
+- **Single-message quality:** 16 domains × 5 runs: no gain over plain Sonnet (69 vs 69 of 80).
+- **Hard exact-answer set:** 20 tasks (sums, loans, dates, counting, a 2,500-line log, bugs, false premises,
+  formats) × 3: plain 51/60, ghm 51/60. Both missed the same ones (loan totals with code blocked; a false
+  date premise). The front skill now tells Claude to check premises and recheck totals.
+- **Uploaded repo (code-map):** on a mid-size repo plain Sonnet was as correct at half the cost, so code-map
+  now runs only for big uploads.
 
-Honest summary: the plugin's value is in long chats, uploads, checks and habits, not in one-shot answers.
+Honest summary: Sonnet is already strong on everyday chats, and ghm-free does not beat it there. Its value is in
+the playbooks you call for specific jobs (uploads, checks, handoffs, workspaces, scripts), at a standing cost
+of about 338 tokens per message.
 
 ## Data
 

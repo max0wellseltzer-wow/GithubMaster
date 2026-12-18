@@ -34,6 +34,7 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 - per message: start with `ghm`
 - every chat: memory line `Remember: at the start of every chat, load the ghm skill from ghm-free`
+  (measured: 5-33% more per everyday chat in 3 of 4 chats, no quality gain; per task is the default)
 - per goal: workspace room puts the same line in a Project's instructions
 
 ## How it is checked

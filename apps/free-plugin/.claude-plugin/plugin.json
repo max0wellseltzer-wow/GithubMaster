@@ -1,8 +1,8 @@
 {
   "name": "ghm-free",
   "displayName": "GithubMaster Jr (for free Claude accounts)",
-  "version": "1.1.0",
-  "description": "GithubMaster Jr for free Claude accounts (Sonnet): 73 chat skills. Start a message with 'ghm' or save one memory line, and it keeps replies short and exact and loads the right skill for code, writing, planning, claim checks, long chats and uploaded repos.",
+  "version": "2.0.0",
+  "description": "GithubMaster Jr for free Claude accounts (Sonnet). Only 7 skills installed (about 338 tokens per message); start a message with 'ghm' and it opens one of 67 playbooks stored inside it: code, writing, planning, claim checks, long chats, uploaded repos, and Project workspaces that keep state across chats.",
   "author": {
     "name": "GithubMaster",
     "url": "https://github.com/max0wellseltzer-wow/GithubMaster"

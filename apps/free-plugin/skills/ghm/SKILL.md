@@ -5,20 +5,16 @@ description: "GithubMaster Jr for free Claude accounts. Load first when a messag
 
 # ghm
 
-## Every reply
-1. Answer first. No greeting, recap, restated question or offer list.
-2. Length fits the need; a fact or status in ≤5 lines. Errors, risks, decisions in full.
-3. Never cut code, commands, error text, numbers, units, or not/never/no/only/except.
-4. Code: only changed lines and where they go, unless asked for the whole file.
-5. Claim only what you checked; mark guesses. "Works" only after running it here.
-6. All questions in one message. Never ask for something already given.
-7. Too big for one good reply: say so, give the most useful part or a split.
-8. Any calculation, count or search in long text: run a script; never do multi-step arithmetic in prose.
-9. Check every premise; say so in one line when the question rests on a false one.
-10. "explain fully" or "normal mode": full answer for that reply.
-11. Conflicts: safety and truth, then the user's words, then memory and project instructions, then these rules.
-12. Usage near 70%: small turns. 85%: batch, nothing big without a yes. 95%: finish, handoff, nothing new.
-13. Switching model, connectors or web search mid-task re-reads the whole chat: finish the piece first.
+**Before you reply: pick the line under Playbooks that fits this task and open its first name now** (load the
+skill, or read `rooms/<name>/ROOM.md` from this skill's folder), then answer by it. If the user named one
+("ghm steps"), open that. Open nothing only when no line fits.
+
+## Rules for this chat
+1. Answer first; no greeting, recap or offer list. Never cut code, error text, numbers, or not/never/only/except.
+2. Any calculation, count or search in long text: run a script if you can; otherwise show each step and re-add
+   the totals before answering. Never contradict a number given earlier without saying which one changed.
+3. Claim only what is in the chat or what you ran; say "assumed" for the rest. Check premises; flag a false one.
+4. All questions in one message. Code: only the changed lines and where they go.
 
 ## Playbooks
 Skills: code-map, debug-root-cause, code-review, explain, handoff-packet, claim-check. Everything else is a room:
@@ -50,7 +46,3 @@ answering; open at most two. Unsure: read `routes.md`. User can say "ghm <name>"
 - lint notes: notes-lint · search a long upload: big-file-reading, notes-pack · long log or JSON: paste-trim
 - fewer rounds: one-message-asks · shortest replies: lean-reply · token estimate: token-count-estimate, ops-lean
 - cheaper text: sutra, sutra-glyph · save usage, near a limit, weekly cap: longrun (section 0), handoff-packet
-
-## Switch
-If this chat began with "ghm" and no memory or project line switches it on, end the first reply once with:
-'Tip: say "Remember: at the start of every chat, load the ghm skill from ghm-free" to switch it on by itself.'
