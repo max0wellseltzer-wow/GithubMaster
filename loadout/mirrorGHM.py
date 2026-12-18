@@ -39,9 +39,14 @@ SCRIPT = re.compile(r"([\w.+-]+\.py)\b")
 BORN = re.compile(r"(^|[._-])v?\d+$|_v\d|^new$|new$|^old$|copy$")
 
 
+_INDEX: dict = {}      # the walk, once a run: no command here adds or removes a piece
+
+
 def index() -> dict:
-    """Every piece: folder name -> folder."""
-    return {f.parent.name: f.parent for f in sorted(HERE.rglob("install.py")) if "__pycache__" not in f.parts}
+    """Every piece: folder name -> folder. The walk of loadout/ is made once a run (23 times in the selftest, 2026-12-13)."""
+    if not _INDEX:
+        _INDEX.update({f.parent.name: f.parent for f in sorted(HERE.rglob("install.py")) if "__pycache__" not in f.parts})
+    return dict(_INDEX)
 
 
 def shipped(folder: Path) -> list:

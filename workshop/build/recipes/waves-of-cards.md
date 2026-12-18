@@ -15,3 +15,5 @@ or cut before the next, so no wave built on an unproven one.
 ## Real example
 
 `workshop/vaults/wayfinder/first-whole-preset/19-the-hundred-cards.md` and `22-cards/`.
+
+Many cards bred from pieces, built by several builders at once: `breed-to-build.md` and `../breedGHM.py`.

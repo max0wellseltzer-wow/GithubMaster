@@ -154,6 +154,12 @@ def end(event: dict) -> int:
     return 0
 
 
+def idle(text: str) -> bool:
+    """A stub of a session that left nothing: no commit, nothing uncommitted, no goal, no words on what is open."""
+    return ("Commits made in the session: 0 (none)" in text and "Left uncommitted: 0 (nothing)" in text
+            and "\nGoal: " not in text and "\nIn its own words" not in text)
+
+
 def start(event: dict) -> int:
     if event.get("source") not in ("startup", "clear", None):
         return 0
@@ -168,6 +174,9 @@ def start(event: dict) -> int:
     except OSError:
         pass
     text = stubs[-1].read_text(encoding="utf-8", errors="replace")
+    if idle(text):                       # nothing to resume: telling a new session so is bytes and no fact (2026-12-14)
+        seen.write_text(stubs[-1].name, encoding="utf-8")
+        return 0
     print(text if len(text) <= CAP else text[:CAP] + f"\n(cut; the whole stub: {stubs[-1].as_posix()})")
     seen.write_text(stubs[-1].name, encoding="utf-8")
     return 0
@@ -278,6 +287,11 @@ def selftest() -> int:
             ask({"session_id": "ask2", "transcript_path": str(bare)})
         if said_now.getvalue():
             problems.append("+ask sent back a session that left nothing uncommitted")
+        (home() / FOLDER / "29990101-000000_idle.md").write_text(stub({"session_id": "idle0001"}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as said_now:
+            start({"source": "startup"})
+        if said_now.getvalue() or not idle(stub({"session_id": "idle0001"})):
+            problems.append("a session that left nothing was shown as a stub to resume")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SHUTDOWN STUB " + ("FAILED" if problems else "OK"))

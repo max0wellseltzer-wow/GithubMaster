@@ -1,0 +1,3 @@
+{"gate": "python -B workshop/bench/verifyGHM.py",
+ "regen": {"workshop/maps/PIECES.md": "python -B workshop/bench/benchGHM.py --map",
+           "workshop/vaults/pieces/pieces.canvas": "python -B workshop/bench/benchGHM.py --map"}}

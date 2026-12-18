@@ -1,6 +1,7 @@
 """graphify.base, plus a map of what already exists printed at every session start.
 
     python "<GithubMaster>/loadout/kits/find/graphify/graphify.base+map/install.py" <repo> [--no-graph]
+    python install.py --selftest
 
 Installs graphify.base first (the graph, the post-commit rebuild, the MCP server), then graph_map.py as a
 SessionStart hook. The map is the cheap half of stopping duplicates: a session that has been shown what
@@ -40,7 +41,36 @@ def install(repo: Path, build: bool = True) -> None:
     settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        install(repo, build=False)
+        hooks = repo / ".claude" / "hooks"
+        assert (hooks / "graph_map.py").read_bytes() == (HERE / "graph_map.py").read_bytes()
+        assert (hooks / "graph_fresh.py").is_file() and (repo / ".mcp.json").is_file()   # graphify.base came first
+        groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        assert sorted(g["hooks"][0]["command"] for g in groups) == sorted([HOOK, base().HOOK])
+        before = {p.name: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+        install(repo, build=False)                       # twice is safe: nothing changes
+        assert before == {p.name: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+    with tempfile.TemporaryDirectory() as t:
+        ghost = Path(t) / "ghost-dir"
+        try:
+            install(ghost, build=False)
+        except SystemExit as e:
+            assert str(e.code).startswith("REFUSED"), e.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and not list(Path(t).iterdir()), "refusal left something behind"
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--no-graph", action="store_true")

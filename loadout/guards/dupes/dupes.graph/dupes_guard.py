@@ -110,12 +110,19 @@ def twin_workspace(folder: Path) -> str:
     return "" if listed else twin_folder(folder)
 
 
-def live() -> list[Path]:
+def live_paths() -> list[str]:
+    """live() as strings, in the same order: a caller that only needs names and suffixes skips pathlib, whose parse of
+    9,000 paths cost more than the walk (2026-12-13)."""
     out = []
+    join = os.path.join
     for root, dirs, names in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
-        out += [Path(root) / name for name in names]
+        out += [join(root, name) for name in names]
     return out
+
+
+def live() -> list[Path]:
+    return [Path(path) for path in live_paths()]
 
 
 def read(path: Path) -> str:
@@ -159,10 +166,13 @@ def index() -> dict[str, set]:
                     and name in (names.get(source) if source in names else names.setdefault(source, defined_names(read(ROOT / source)))):
                 found[name].add(source)
                 held.add(source)
-    for path in live():
-        rel = path.relative_to(ROOT).as_posix()
-        if path.suffix in CODE and (rel not in held or path.stat().st_mtime > built):
-            for name in TOP.findall(read(path)):
+    root = str(ROOT) + os.sep
+    for text in live_paths():      # string work, not pathlib's: 9,000 files, every Edit and Write
+        if os.path.splitext(text)[1] not in CODE:
+            continue
+        rel = text[len(root):].replace(os.sep, "/") if text.startswith(root) else Path(text).relative_to(ROOT).as_posix()
+        if rel not in held or os.stat(text).st_mtime > built:
+            for name in TOP.findall(read(Path(text))):
                 found[name].add(rel)
     return found
 

@@ -40,3 +40,17 @@ without-skill arm are in the grader files; they were not re-checked item by item
 - Fixture descriptions are filler-padded (the "more" words). Graders do not depend on the padding.
 - Some runs had Bash calls denied by the child session's permission rules; those denials did not change any
   listing figure, because the scripts ran.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-cost/skill-cost.listing --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| listing-totals-per-skill | 2/5 | 2/5 | yes |
+| single-skill-target | 3/4 | 0/4 | no |
+
+Verdict (2026-12-13): TOO FEW (2 cases; 6 needed for a verdict): 1 won / 0 lost / 1 tied.

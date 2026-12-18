@@ -4,6 +4,13 @@
 # acupuncturist, the coroner and the somnologist at every start, long output cut to a pointer and a warning before a warm prompt cache is thrown away.
 stack full
 kits/limit/deny/deny.base
+# The refusing guards of `safe` that a prompt injection's asks meet (vaccineGHM.py max, 2026-12-14: 8 of 9 hostile
+# payloads met no refusing hook here; deny.base's permission rules are not hooks and miss the rest):
+# a wipe or a settings.json rewrite put to Max, a key or the environment sent out, a download run unread, a secret written.
+guards/cut/cut.ask
+guards/envdump/envdump.refuse
+guards/guard/guard.curlpipe
+guards/secrets/secrets.write
 kits/find/fractal/fractal.base
 kits/find/fractal/fractal.rules
 kits/find/fractal/fractal.herdr

@@ -1,0 +1,15 @@
+{
+ "name": "preset-parliament",
+ "description": "Parliament of presets: each preset argues from its own file for a task; skeptics and a blind bracket pick the speaker (argument only, no runs)",
+ "intent": "which preset to bring to a task, judged by what each preset's own pieces and limits promise; measures the quality of the argument, not the preset (only a bench run measures that)",
+ "task": "the task in one sentence, with the model that will do it",
+ "steps": [
+  {"op": "scout", "title": "Members", "model": "haiku", "job": "list every preset in loadout/presets/use/ as an item: id the preset name, what its one-line purpose, evidence its file path", "cap": 12},
+  {"op": "fan", "title": "Speak", "model": "sonnet", "job": "argue in 5 lines that this preset is the one for the task, quoting only its own JSON (pieces, limits, settings); name the cost it adds; keep=false if its own file shows it does not fit"},
+  {"op": "refute", "title": "Heckle", "skeptics": 2},
+  {"op": "bracket", "title": "Vote", "top": 1},
+  {"op": "critic", "title": "Missing", "model": "sonnet"},
+  {"op": "report"}
+ ],
+ "vary": {"refute.skeptics": [1, 2]}
+}

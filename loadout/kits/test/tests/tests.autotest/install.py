@@ -82,6 +82,31 @@ def selftest() -> int:
         print("  (pytest is not installed here: only the silent paths were tested)")
     else:
         bad += ["a failing test was not handed back after an edit"] * ("1 failed" not in said)
+        import os
+
+        def ran(folder: Path, flag: str, event: dict, **env: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, "-B", str(folder / ".claude/hooks/tests_hook.py"), flag], input=json.dumps(event),
+                                  capture_output=True, text=True, timeout=120, env={**os.environ, "CLAUDE_PROJECT_DIR": str(folder), **env})
+        (repo / "shop" / "extra.py").write_text("VALUE = 1\n", encoding="utf-8")       # reached only as `from shop import extra`
+        (repo / "tests" / "test_cart.py").write_text("from shop.cart import total\nfrom shop import extra\n\ndef test_total():\n"
+                                                     "    assert total(2) == 4 and extra.VALUE == 1\n", encoding="utf-8")
+        start = ran(repo, "--start", {"source": "startup"})
+        bad += ["--start exited non-zero"] * (start.returncode != 0)
+        bad += ["--start did not hand back the failing tests"] * ("Failing tests at session start" not in start.stdout
+                                                                  or "1 failed" not in start.stdout)
+        listed = start.stdout.split("(read these first): ")[-1].split('"')[0].split(", ")
+        bad += [f"--start did not name exactly the repo files the failing test imports: {listed}"] * (
+            set(listed) != {"shop/cart.py", "shop/__init__.py", "shop/extra.py", "shop/price.py"} or len(listed) != 4)
+        bad += ["--start spoke on a resume"] * bool(ran(repo, "--start", {"source": "resume"}).stdout)
+        bad += ["an unknown flag ran the tests"] * bool(ran(repo, "--bogus", {"source": "startup"}).stdout)
+        good = sample(passing=True)
+        install(good)
+        bad += ["--start spoke although the tests pass"] * bool(ran(good, "--start", {"source": "startup"}).stdout)
+        slow = sample(passing=True)
+        install(slow)
+        (slow / "tests" / "test_cart.py").write_text("import time\n\ndef test_slow():\n    time.sleep(30)\n", encoding="utf-8")
+        late = ran(slow, "--edit", {"tool_input": {"file_path": "x.py"}}, GHM_TESTS_SECONDS="1").stdout
+        bad += ["a run past GHM_TESTS_SECONDS was not reported"] * ("ran past 1 seconds and were stopped" not in late)
     bare = Path(tempfile.mkdtemp())
     install(bare)
     bad += ["a repo with no tests/ folder got a message"] * bool(fire(bare, "--edit", {"tool_input": {"file_path": "x.py"}}))

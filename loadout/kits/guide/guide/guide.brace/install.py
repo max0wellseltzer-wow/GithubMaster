@@ -9,7 +9,8 @@ cost a few hundred bytes to hand over. brain has had this since its fractal-memo
 and Max asked on 2026-12-04 to "focus a little more on harnessing bracing and enhancing" Claude, "all models":
 this makes brain's brace a piece any workspace can take. The text names no model, so every model gets the same route.
 
-The starters (braces/ beside this file): fix-bug is brain's own; add-feature, review-change and find-code are new
+The starters (braces/ beside this file): fix-bug is brain's own; edit-many, read-big and resume-long come from the closed
+brace.recipes (PR 238); add-feature, review-change and find-code are new
 here. A brace that is already in the repo is never written over, so a brace its owner changed stays changed and
 running this again only adds the starters that are missing. Braces are the owner's: tracked files, edited by hand.
 

@@ -15,7 +15,6 @@ Measured: not measured. The replay of commit 114e610's ambiguity is the bench's 
 
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 
@@ -30,6 +29,7 @@ def rerun(sheets: list[str], here: Path) -> int:
 
 
 def selftest() -> int:
+    import tempfile                              # the selftest's alone: a run does not pay its import
     bad, tmp = [], Path(tempfile.mkdtemp())
     me = [sys.executable, "-B", str(Path(__file__).resolve()), "rerun"]
     bad += ["ran with no bench"] * (subprocess.run(me, cwd=tmp, capture_output=True).returncode != 2)

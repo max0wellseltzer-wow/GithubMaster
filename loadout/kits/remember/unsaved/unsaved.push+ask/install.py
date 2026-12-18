@@ -15,6 +15,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 G = next(p for p in HERE.parents if p.name == "loadout")
+sys.path.insert(0, str(G))
+import settings_merge  # noqa: E402
 
 
 def base():
@@ -29,7 +31,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
-        sys.exit("usage: install.py <repo>")
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("unsaved.push+ask installed")

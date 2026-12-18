@@ -11,8 +11,8 @@ Needs rtk on PATH. Adds two PreToolUse Bash hooks:
                       `git reset --hard`. It applies the deny and ask rules to the command with `rtk` taken
                       off, at run time, so install order does not matter. See its docstring.
 `rtk run` and `rtk bypass` execute any command string, so they are denied outright.
-And one SessionStart hook, `rtk_guard.py --start`: every session is told RTK is on and what it saved, or
-that it is off and why, and a hook that went missing is put back. Nobody has to keep RTK on by hand.
+And one SessionStart hook, `rtk_guard.py --start`: silent while RTK is on; every session is told loudly
+when it is off and why, and a hook that went missing is put back. Nobody has to keep RTK on by hand.
 """
 
 import shutil

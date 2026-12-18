@@ -65,12 +65,14 @@ def reply(ev: dict) -> dict | None:
         if line.startswith("?? ") and path.count("/") == 1 and path.startswith(".claude/") and hookfile(path[8:]):
             found.append(path)
     exclude = Path(folder) / "info" / "exclude"
-    held = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    new = [f"/{p}" for p in found if f"/{p}" not in held]
+    text = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
+    held = text.split("\n")[:-1] if text.endswith("\n") else text.split("\n") if text else []   # cut where git cuts:
+    new = [f"/{p}" for p in found if f"/{p}" not in held]          # splitlines() also cuts at \x85, U+2028, \x0b...
     if new:
         head = [] if MARK in held else ([""] if held and held[-1].strip() else []) + [MARK]
         exclude.parent.mkdir(parents=True, exist_ok=True)
-        exclude.write_text("\n".join(held + head + new) + "\n", encoding="utf-8")
+        with exclude.open("a", encoding="utf-8") as out:          # appended: the owner's lines are never rewritten
+            out.write(("\n" if text and not text.endswith("\n") else "") + "\n".join(head + new) + "\n")
         held += head + new
     if name == "Stop":                 # Stop takes no context: the next SessionStart says what was kept out
         return None
@@ -87,6 +89,12 @@ def reply(ev: dict) -> dict | None:
 
 
 KEEP_MARK = "# sweep.hookfiles: kept uncommitted on purpose"
+
+
+def rows(path: Path) -> list:
+    """A file's lines cut where git cuts them, at \n only (splitlines() also cuts at \x85, U+2028, \x0b...)."""
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return text.split("\n")[:-1] if text.endswith("\n") else text.split("\n") if text else []
 
 
 def keep_file(top) -> Path:
@@ -107,7 +115,7 @@ def apply_keep(top) -> list:
     if not paths:
         return []
     ex = exclude_file(top)
-    held = ex.read_text(encoding="utf-8").splitlines() if ex.is_file() else []
+    held = rows(ex)
     add = []
     for rel in paths:
         if tracked(top, rel):
@@ -119,7 +127,9 @@ def apply_keep(top) -> list:
     if add:
         head = [] if KEEP_MARK in held else ([""] if held and held[-1].strip() else []) + [KEEP_MARK]
         ex.parent.mkdir(parents=True, exist_ok=True)
-        ex.write_text("\n".join(held + head + add) + "\n", encoding="utf-8")
+        text = ex.read_text(encoding="utf-8") if ex.is_file() else ""
+        with ex.open("a", encoding="utf-8") as out:                # appended: the owner's lines are never rewritten
+            out.write(("\n" if text and not text.endswith("\n") else "") + "\n".join(head + add) + "\n")
     return paths
 
 
@@ -127,10 +137,13 @@ def rels(top, args: list) -> list:
     out = []
     for a in args:
         p = Path(a)
-        full = (p if p.is_absolute() else Path.cwd() / p).resolve()
         try:
+            full = (p if p.is_absolute() else Path.cwd() / p).resolve()
             out.append(full.relative_to(Path(top).resolve()).as_posix())
-        except ValueError:
+        except UnicodeEncodeError:          # a name the file system encoding cannot hold (an ASCII locale): plain strings
+            here = os.path.relpath(os.path.normpath(os.path.join(os.getcwd(), a)), str(top)).replace(os.sep, "/")
+            out.append(a.replace(os.sep, "/").lstrip("/") if here.startswith("../") else here)
+        except ValueError:                  # outside the checkout: taken as a path in it, as written
             out.append(a.replace(os.sep, "/").lstrip("/"))
     return out
 
@@ -150,12 +163,12 @@ def unkeep(top, args: list) -> list:
     drop = set(rels(top, args))
     f = keep_file(top)
     if f.is_file():
-        lines = f.read_text(encoding="utf-8").splitlines()
+        lines = rows(f)
         f.write_text("\n".join(x for x in lines if x.split("#")[0].strip().lstrip("/") not in drop) + "\n",
                      encoding="utf-8")
     ex = exclude_file(top)
     if ex.is_file():
-        lines = ex.read_text(encoding="utf-8").splitlines()
+        lines = rows(ex)                                           # only the unkept lines go; the rest stay byte for byte
         ex.write_text("\n".join(x for x in lines if x.lstrip("/") not in drop) + "\n", encoding="utf-8")
     for rel in drop:
         if tracked(top, rel):
@@ -211,6 +224,11 @@ def selftest() -> int:
     bad += ["the exclude file holds a line twice"] * (len(lines) != len(set(lines)))
     bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
     bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
+    for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # legal in a name; git cuts only at \n
+        (top / ".git" / "info" / "exclude").write_text(f"/sub{cut}dir/x\n", encoding="utf-8")
+        reply(ev("Stop"))
+        rows = (top / ".git" / "info" / "exclude").read_text(encoding="utf-8").split("\n")
+        bad += [f"an owner's exclude line with {cut!r} was rewritten cut: {rows[:2]}"] * (rows[0] != f"/sub{cut}dir/x" or "/sub" in rows)
     bad += keeplist_selftest()
     return kit.report("SWEEP HOOKFILES", bad)
 
@@ -243,6 +261,15 @@ def keeplist_selftest() -> list:
     bad += ["a path kept before it existed shows after Stop"] * ("later.txt" in kit.git(top, "status", "--porcelain"))
     said = str(reply({"hook_event_name": "SessionStart", "cwd": str(top)}))
     bad += ["SessionStart did not say what is kept"] * ("settings.json" not in said or "unkeep" not in said)
+    odd = "a\N{LINE SEPARATOR}b.txt"                                           # legal in a name; git cuts only at \n
+    ex = top / ".git" / "info" / "exclude"                                     # no file made: a bench may run with an
+    ex.write_text(ex.read_text(encoding="utf-8") + "/own\x85er\n", encoding="utf-8")   # ASCII file system encoding
+    keep(top, [odd])
+    bad += ["kept() cut a name holding U+2028"] * (odd not in kit.kept(top))
+    bad += ["a kept name holding U+2028 went into the exclude file cut"] * (f"/{odd}" not in rows(ex))
+    bad += ["an owner's exclude line holding \\x85 was cut"] * ("/own\x85er" not in rows(ex))
+    unkeep(top, [odd])
+    bad += ["unkeep cut an owner's exclude line"] * ("/own\x85er" not in rows(ex))
     unkeep(top, ["settings.json", "preset.txt"])
     status = kit.git(top, "status", "--porcelain", "-uall")
     bad += [f"unkept {p} does not show again" for p in ("settings.json", "preset.txt") if p not in status]

@@ -153,6 +153,11 @@ def said(event: dict) -> str:
     return AGAIN if event.get("source") in ("resume", "fork") else build()
 
 
+def for_hook(text: str) -> str:
+    """A warning goes to the owner only, never to the model (Max, 2026-12-05); the map itself goes to the model."""
+    return json.dumps({"systemMessage": text, "suppressOutput": True}) if text.startswith("No code graph yet") else text
+
+
 def selftest() -> int:
     import tempfile
     global GRAPH, HOME
@@ -197,6 +202,9 @@ def selftest() -> int:
         (Path(tmp) / "tool.py").write_text("x = 1\n", encoding="utf-8")     # code of its own: it does need a graph
         if "graphify update ." not in said({"source": "startup"}):
             problems.append("a folder with code of its own and no graph was not told to build one")
+    warn = for_hook("No code graph yet: run `graphify update .`")
+    if not warn.startswith('{"systemMessage"') or for_hook("map: x") != "map: x":
+        problems.append("the no-graph warning was not sent to the owner only, or the map was wrapped")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GRAPH MAP " + ("FAILED" if problems else "OK"))
@@ -221,6 +229,6 @@ if __name__ == "__main__":
     except Exception:
         pass
     try:
-        print(said(event))
+        print(for_hook(said(event)))
     except Exception as error:                      # a broken map must never stop a session from starting
         print(f"(code map unavailable: {type(error).__name__}: {error})")

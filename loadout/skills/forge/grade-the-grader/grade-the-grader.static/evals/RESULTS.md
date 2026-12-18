@@ -43,3 +43,18 @@ Changes: none. Iteration 2 not run (no skill text change; no failure traced to t
 - Sessions ran non-bare (bare mode has no auth here); the user's global settings and CLAUDE.md still loaded for
   both arms. Slash commands and skills were disabled.
 - Not a paid bench run: 6 headless haiku sessions, capped at $1 each.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/grade-the-grader/grade-the-grader.static --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| static-clean-case | 0/2 | 0/2 | yes |
+| static-finds-weak-graders | 4/6 | 2/6 | yes |
+| static-leaked-answer | 0/5 | 0/5 | yes |
+
+Verdict (2026-12-13): TOO FEW (3 cases; 6 needed for a verdict): 1 won / 0 lost / 2 tied.

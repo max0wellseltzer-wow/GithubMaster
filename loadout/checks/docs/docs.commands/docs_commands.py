@@ -9,7 +9,11 @@ code in the file is read (``` blocks and `inline` spans), and two kinds of line 
     <source>`, `/plugin marketplace list`, `/plugin install|uninstall|enable|disable <name>[@<marketplace>]`.
     A `--option` on it is named (the slash command takes none).
   - `python[3] [-flags] <path>.py` and `sh <path>.sh`: the path must exist, from the repo root or from the .md's
-    own folder. Paths with no `/`, absolute paths and placeholders (`<`, `$`, `*`, `{`) are skipped.
+    own folder. Paths with no `/`, absolute paths and placeholders (`<`, `$`, `*`, `{`) are skipped. A skill's
+    steps run in the workspace it is used in, so a path GithubMaster installs there also holds when this runs from
+    GithubMaster: `.claude/hooks/<name>` when a piece ships a file of that name, and any path a piece ships at the
+    end of its own (`tests/plants.py`, from a start's skeleton). An .md in an eval case's `files/` folder is a
+    fixture the eval reads as it is, and is not checked.
 At most 5 findings per edit, each told once per session (state: docs-commands.json in the git folder). Never
 blocks: Claude is told what is wrong and where, and fixes it.
 """
@@ -34,6 +38,28 @@ NAME = r"[\w.-]+(?:@[\w.-]+)?"
 FORMS = [re.compile(f) for f in (r"/plugin", r"/plugin marketplace( (add|remove|update) \S+| list)?",
                                  rf"/plugin (install|uninstall|enable|disable)( {NAME})?")]
 TEMPLATE = re.compile(r"[A-Z]{4,}")                       # PROJNAME, PROJSTAMP: filled in when a template is used
+LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)   # None in a workspace's installed copy
+_SHIPPED: list = []
+
+
+def shipped(path: str) -> bool:
+    """GithubMaster ships `path` into a workspace: a file named as the hook is, for `.claude/hooks/<name>`, or one
+    whose path ends with `path`. Only known when this runs from GithubMaster's own loadout/."""
+    if LOADOUT is None:
+        return False
+    if not _SHIPPED:
+        _SHIPPED.append({p.relative_to(LOADOUT).as_posix() for p in LOADOUT.rglob("*") if p.is_file()})
+    files = _SHIPPED[0]
+    if path.startswith(".claude/hooks/") and path.count("/") == 2:
+        name = path.rsplit("/", 1)[1]
+        return any(f == name or f.endswith("/" + name) for f in files)
+    return any(f.endswith("/" + path) for f in files)
+
+
+def fixture(md: Path) -> bool:
+    """An .md inside an eval case's files/ folder: input an eval reads as it is, dead paths and all."""
+    parts = md.parts
+    return "evals" in parts and "files" in parts[parts.index("evals"):]
 
 
 def code_lines(text: str) -> list:
@@ -52,6 +78,8 @@ def code_lines(text: str) -> list:
 def problems(md: Path, top: Path) -> list:
     """What is wrong with the commands in `md`, one line each."""
     found = []
+    if fixture(md):
+        return found
     for n, line in code_lines(md.read_text(encoding="utf-8", errors="replace")):
         for cmd in PLUGIN.findall(line):
             cmd = " ".join(cmd.split()).rstrip(".,;")
@@ -65,7 +93,7 @@ def problems(md: Path, top: Path) -> list:
             if "/" not in path or path.startswith(("/", "~")) or re.match(r"[A-Za-z]:[/\\]", path) or any(c in path for c in "<$*{") or TEMPLATE.search(path):
                 continue
             # from the repo root, the .md's folder, or the folder that holds the repo ("python Repo/x.py")
-            if not any((base / path).exists() for base in (top, md.parent, top.parent)):
+            if not any((base / path).exists() for base in (top, md.parent, top.parent)) and not shipped(path):
                 found.append(f"line {n}: `{path}` does not exist (from the repo root or from {md.name}'s folder)")
     return found
 
@@ -89,6 +117,12 @@ def reply(ev: dict) -> dict | None:
     where = md.relative_to(top) if md.is_relative_to(top) else md
     return kit.context("PostToolUse", f"[docs.commands] {where} has a command that will not work for a reader:\n"
                        + "\n".join(f"  {p}" for p in new) + "\nFix it in the file now.")
+
+
+def _md(folder: Path, text: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "SKILL.md").write_text(text + "\n", encoding="utf-8")
+    return folder / "SKILL.md"
 
 
 def selftest() -> int:
@@ -116,6 +150,9 @@ def selftest() -> int:
     md.write_text("".join(f"`python a/m{i}.py`\n" for i in range(9)), encoding="utf-8")
     got = str((reply(ev) or {}).get("hookSpecificOutput", {}).get("additionalContext"))
     bad += [f"more than {MOST} at once"] * (got.count("does not exist") != MOST)
+    bad += ["a hook GithubMaster installs is named missing"] * bool(LOADOUT and problems(_md(top, "`python .claude/hooks/docs_commands.py`"), top))
+    bad += ["a hook nothing ships is not named"] * (not problems(_md(top, "`python .claude/hooks/no_such_hook.py`"), top))
+    bad += ["an eval fixture is checked"] * bool(problems(_md(top / "evals" / "case" / "files", "`python gone/x.py`"), top))
     bad += ["non-.md checked"] * (reply(dict(ev, tool_input={"file_path": str(top / "tools" / "run.py")})) is not None)
     return kit.report("DOCS.COMMANDS", bad)
 

@@ -1,0 +1,20 @@
+# Every output trim, to stack on any other stack: what reaches the session is the part it uses. Minified lines and
+# blobs as tags, a changed file as its diff, echoes and install progress as one line, lines already in context left
+# out, paths made relative, passing checks as one line, a whole file printed by the shell as its outline, color codes
+# out, big JSON as its skeleton, library traceback frames counted, repeated strings as short codes, a repeated
+# search as one line, and all start text under one budget (briefs.base last: it folds the others' start hooks).
+# Each is measured alone (workshop/bench/PROOF.md); not measured as a stack.
+kits/shrink/trim/trim.blob
+kits/shrink/trim/trim.diff
+kits/shrink/trim/trim.echo
+kits/shrink/trim/trim.install
+kits/shrink/trim/trim.novel
+kits/shrink/trim/trim.paths
+kits/shrink/trim/trim.quiet
+kits/shrink/trim/trim.shell
+kits/shrink/ansi/ansi.strip
+kits/shrink/json/json.skeleton
+kits/shrink/trace/trace.frames
+kits/shrink/glossary/glossary.compile
+kits/find/reads/reads.search
+kits/shrink/briefs/briefs.base

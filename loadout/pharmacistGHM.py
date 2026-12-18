@@ -176,12 +176,30 @@ def imports(repo: Path) -> tuple[dict, set]:
     return used, own
 
 
+_INSTALLED: dict = {}       # the last answer, under the sys.path folders' state it was read from
+
+
 def installed_modules() -> dict:
-    """import name -> distributions, for what is installed."""
+    """import name -> distributions, for what is installed. Reading every distribution costs ~0.5 s, so the answer
+    is kept while no folder on sys.path has changed (an install or a removal changes its folder's mtime)."""
     try:
-        return dict(metadata.packages_distributions())
-    except Exception:
-        return {}
+        seen = [os.getcwd()]        # "" on sys.path is the folder a run is in
+    except OSError:
+        seen = [None]
+    for folder in sys.path:
+        try:
+            seen.append((folder, os.stat(folder or ".").st_mtime_ns))
+        except OSError:
+            seen.append((folder, None))
+    key = tuple(seen)
+    if key not in _INSTALLED:
+        try:
+            found = dict(metadata.packages_distributions())
+        except Exception:
+            found = {}
+        _INSTALLED.clear()
+        _INSTALLED[key] = found
+    return {mod: list(dists) for mod, dists in _INSTALLED[key].items()}
 
 
 def findings(repo: Path) -> list[str]:

@@ -80,3 +80,100 @@ pub fn settings_save(app: AppHandle, settings: AppSettings) -> Result<AppSetting
     }
     Ok(clean)
 }
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// A fresh, empty folder under the system temp folder for one test (no tempfile crate here).
+    pub(crate) fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ghm-desktop-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_missing_file_gives_the_defaults() {
+        let dir = scratch("settings-missing");
+        let s = load_app_settings(&dir.join("not-there"));
+        assert_eq!(s.poll_minutes, 10);
+        assert_eq!(s.doctor_every_hours, 0);
+        assert!(!s.bench_nightly);
+        assert_eq!(s.token_alert, 2_000_000);
+        assert!(s.ghm_override.is_empty());
+    }
+
+    #[test]
+    fn a_broken_file_gives_the_defaults() {
+        let dir = scratch("settings-broken");
+        fs::write(dir.join(FILE_NAME), "{ not json").unwrap();
+        assert_eq!(load_app_settings(&dir).poll_minutes, 10);
+    }
+
+    #[test]
+    fn an_old_file_keeps_its_values_and_fills_the_rest() {
+        let dir = scratch("settings-partial");
+        fs::write(dir.join(FILE_NAME), r#"{"poll_minutes": 3, "unknown_key": true}"#).unwrap();
+        let s = load_app_settings(&dir);
+        assert_eq!(s.poll_minutes, 3);
+        assert_eq!(s.token_alert, 2_000_000);
+    }
+
+    #[test]
+    fn save_then_load_round_trips_and_leaves_no_temp_file() {
+        let dir = scratch("settings-roundtrip");
+        let nested = dir.join("a").join("b");
+        let saved = AppSettings {
+            ghm_override: "python3 \"/path with space/ghmGHM.py\"".to_string(),
+            poll_minutes: 7,
+            doctor_every_hours: 24,
+            bench_nightly: true,
+            token_alert: 12345,
+        };
+        save_app_settings(&nested, &saved).unwrap();
+        let back = load_app_settings(&nested);
+        assert_eq!(back.ghm_override, saved.ghm_override);
+        assert_eq!(back.poll_minutes, 7);
+        assert_eq!(back.doctor_every_hours, 24);
+        assert!(back.bench_nightly);
+        assert_eq!(back.token_alert, 12345);
+        assert!(!nested.join(format!("{FILE_NAME}.tmp")).exists());
+        // A second save replaces the first.
+        save_app_settings(&nested, &AppSettings::default()).unwrap();
+        assert_eq!(load_app_settings(&nested).poll_minutes, 10);
+    }
+
+    #[test]
+    fn the_settings_file_has_no_secret_fields() {
+        // Keys go to the keychain only: the file's keys are exactly these five.
+        let value = serde_json::to_value(AppSettings::default()).unwrap();
+        let mut keys: Vec<&String> = value.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            ["bench_nightly", "doctor_every_hours", "ghm_override", "poll_minutes", "token_alert"]
+        );
+    }
+
+    #[test]
+    fn tidy_keeps_values_in_range() {
+        let wild = AppSettings {
+            ghm_override: "  ghm --flag \n".to_string(),
+            poll_minutes: 0,
+            doctor_every_hours: 100_000,
+            bench_nightly: false,
+            token_alert: 0,
+        };
+        let t = tidy(wild);
+        assert_eq!(t.poll_minutes, 1);
+        assert_eq!(t.doctor_every_hours, 720);
+        assert_eq!(t.token_alert, 1);
+        assert_eq!(t.ghm_override, "ghm --flag");
+        assert_eq!(tidy(AppSettings { poll_minutes: 99_999, ..AppSettings::default() }).poll_minutes, 1440);
+        // In-range values pass through unchanged.
+        let ok = tidy(AppSettings::default());
+        assert_eq!((ok.poll_minutes, ok.doctor_every_hours, ok.token_alert), (10, 0, 2_000_000));
+    }
+}

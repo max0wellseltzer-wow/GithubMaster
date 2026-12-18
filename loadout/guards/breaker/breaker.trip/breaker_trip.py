@@ -130,6 +130,10 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     return answer
 
 
+def _dict(event):
+    return event if isinstance(event, dict) else {}
+
+
 def selftest() -> int:
     bad, home = [], Path(tempfile.mkdtemp())
     def say(event, command="pytest -q", tool="Bash", session="s1", **more):

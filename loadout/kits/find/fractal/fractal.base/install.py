@@ -1,6 +1,7 @@
 """Give a workspace the fractal recall: one small card per scale, the root card shown at session start.
 
     python <GithubMaster>/loadout/kits/find/fractal/fractal.base/install.py <repo>
+    python install.py --selftest
 
 Copies fractal.py to .claude/hooks/ and adds one SessionStart hook that prints the repo's card (under
 1,300 bytes with its two help lines) and rebuilds the cards in the background when graph.json is newer.
@@ -33,6 +34,38 @@ def install(repo: Path) -> None:
     settings_merge.ignore(repo, ["graphify-out/"], "fractal.base: the cards are rebuilt from the graph, never committed")
 
 
+def selftest() -> int:
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        repo = Path(t)
+        install(repo)
+        dest = repo / ".claude" / "hooks" / "fractal.py"
+        assert dest.read_bytes() == (HERE / "fractal.py").read_bytes()
+        settings = repo / ".claude" / "settings.json"
+        text = settings.read_text(encoding="utf-8")
+        groups = json.loads(text)["hooks"]["SessionStart"]
+        assert [g["hooks"][0]["command"] for g in groups] == [HOOK]
+        ignore = repo / ".gitignore"
+        assert ignore.read_text(encoding="utf-8").splitlines().count("graphify-out/") == 1
+        install(repo)                                    # twice is safe: nothing added again
+        assert settings.read_text(encoding="utf-8") == text
+        assert dest.read_bytes() == (HERE / "fractal.py").read_bytes()
+    with tempfile.TemporaryDirectory() as t:
+        ghost = Path(t) / "ghost-dir"
+        try:
+            install(ghost)
+        except SystemExit as e:
+            assert str(e.code).startswith("REFUSED"), e.code
+        else:
+            raise AssertionError("a path that is no folder was not refused")
+        assert not ghost.exists() and not list(Path(t).iterdir()), "refusal left something behind"
+    print("selftest ok")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("fractal.base installed")

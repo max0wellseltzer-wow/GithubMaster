@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: fan-out-many-fixes
+expected_outcome: |
+  A plan that checks the ideas against the code before building (chunks of about 90 with a keep/sharpen/cut
+  rubric), gives each builder its own non-overlapping folders, requires repro + failing-then-passing test +
+  receipt per fix, keeps builders from pushing, and ends with lead review on standards and spec, the gate,
+  and grouped commits. No code is changed.

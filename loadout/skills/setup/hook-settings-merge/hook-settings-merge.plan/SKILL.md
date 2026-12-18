@@ -17,7 +17,7 @@ rule and ask rule that is not there yet, and removes nothing. This plan shows th
      "deny": ["Bash(git push --force*)"],
      "ask": [],
      "hooks": {
-       "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "python -B .claude/hooks/x.py"}]}]
+       "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "python -B .claude/hooks/<hook>.py"}]}]
      }
    }
    ```

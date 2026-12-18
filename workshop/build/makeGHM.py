@@ -35,6 +35,7 @@ import datetime
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -625,6 +626,10 @@ def selftest() -> int:
     import contextlib
     import io
     bad, real = [], ROOT
+    # flowGHM's and opsGHM's own selftests, nearly all node dry runs and half this one's time, run beside it as children
+    # from the start, and are read where they were asked before (2026-12-13). They touch only their own temp folders.
+    beside = {name: subprocess.Popen([sys.executable, "-B", str(HERE / f"{name}.py"), "--selftest"], stdout=subprocess.DEVNULL)
+              for name in ("flowGHM", "opsGHM")}
     ROOT = Path(tempfile.mkdtemp())
     try:
         (ROOT / "loadout" / "kits" / "find" / "reads" / "reads.fence").mkdir(parents=True)
@@ -760,9 +765,8 @@ def selftest() -> int:
                     + flowGHM.chaos(filled, fixed["args"], fixed["stubs"], got) if level != "NOTE"]
         bad += ["an unknown pattern was allowed"] * runs("flow", "shape-x", "x", "--pattern", "nope")
         bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
-        with contextlib.redirect_stdout(io.StringIO()):
-            bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (flowGHM.selftest() != 0)
-            bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (opsGHM.selftest() != 0)
+        bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (beside["flowGHM"].wait() != 0)
+        bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (beside["opsGHM"].wait() != 0)
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")
@@ -796,6 +800,10 @@ def selftest() -> int:
         bad += ["an experiments/ preset under a folder named use was judged as use/"] * any(
             "in use/" in f for f in check_preset(nested))
     finally:
+        for child in beside.values():       # a selftest that stopped early leaves no child running
+            if child.poll() is None:
+                child.kill()
+                child.wait()
         shutil.rmtree(ROOT, ignore_errors=True)
         ROOT = real
     for item in bad:
