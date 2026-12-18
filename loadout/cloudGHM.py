@@ -47,6 +47,7 @@ if it must move, change the environment's setup script in the same hour (a missi
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import subprocess
@@ -98,6 +99,19 @@ def add_excludes(repo: Path) -> list[str]:
     return settings_merge.append_lines(repo / ".git" / "info" / "exclude", list(EXCLUDE))
 
 
+@functools.lru_cache(maxsize=None)
+def graphify_ready(base: Path, home: Path | None = None) -> bool:
+    """graphify is installed, starts, and holds its MCP extra: the setup then leaves it alone. A setup run again in
+    a live session (doctorGHM's catch-up) force-reinstalled it under the running graph server and the hooks that
+    call it; stopped part way, it left a graphify that could not start (2026-12-18)."""
+    sys.path.insert(0, str(base))
+    import graph_serve
+    py = graph_serve.graphify_python(home or Path.home(), shutil.which("graphify"))
+    # its command line is imported (0.1 s); mcp and the server are only looked for (importing them takes 0.9 s)
+    look = "import sys, importlib.util as u, graphify.__main__; sys.exit(not (u.find_spec('mcp') and u.find_spec('graphify.serve')))"
+    return bool(py) and subprocess.run([py, "-c", look], capture_output=True).returncode == 0
+
+
 def steps(folder: Path) -> list[tuple[str, object]]:
     """(what it is, a command list or a function) for every step, in order."""
     py, ghm = sys.executable or "python3", ROOT
@@ -106,7 +120,7 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     sys.path.insert(0, str(LOADOUT))
     import settings_merge                               # a piece by its name: kits/graphify moved to kits/find/graphify on 2026-11-28
     graph_cloud = str(settings_merge.find_piece("graphify.cloud") / "install.py")
-    out: list[tuple[str, object]] = [
+    out: list[tuple[str, object]] = [] if graphify_ready(settings_merge.find_piece("graphify.base")) else [
         ("graphify (uv)", ["uv", "tool", "install", "--force", "graphifyy[mcp]"]),
     ]
     if not shutil.which("rtk"):
@@ -260,6 +274,16 @@ def selftest() -> int:
         if record.is_file():
             bad += [f"this checkout's preset.txt names no preset: {preset_of(ROOT)[1]}"] * ("NOT FOUND" in preset_of(ROOT)[1])
         listed = [what for what, _ in steps(Path(tmp))]
+        sys.path.insert(0, str(LOADOUT))
+        import settings_merge
+        base, path = settings_merge.find_piece("graphify.base"), os.environ.get("PATH", "")
+        bad += ["a graphify that works is installed over, or a missing one is not installed"] * (
+            ("graphify (uv)" in listed) == graphify_ready(base))
+        os.environ["PATH"] = tmp
+        try:
+            bad += ["no graphify anywhere was called ready"] * graphify_ready(base, home=Path(tmp))
+        finally:
+            os.environ["PATH"] = path
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
         bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
         cuts = [i for i, w in enumerate(listed) if w.startswith("cloud host's unused tools denied")]
