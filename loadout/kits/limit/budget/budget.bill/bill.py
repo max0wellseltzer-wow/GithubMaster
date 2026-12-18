@@ -3,6 +3,7 @@ what each model cost.
 
     python bill.py <transcript.jsonl> [<transcript.jsonl> ...] [--turns] [--usd-in X --usd-out Y] [--prices <file>]
     Stop hook:  python -S -B .claude/hooks/bill.py --receipt <tracked/file.csv>     (install.py <repo> --receipt <file>)
+    python bill.py --ledger [<file.csv>]        the rows read back, one line a preset (default workshop/bench/sessions.csv)
 
 --receipt writes one row a session (date, session, preset, prompts, requests, usd, peak, breaks, cache_hit) into a
 file of the workspace, rewritten in place at each Stop; silent, exits 0 always (receipt_hook). Kept in git, the rows
@@ -388,6 +389,40 @@ def other_work(top: Path, out: Path) -> bool:
     return any(line[3:].strip('"') != mine for line in done.stdout.splitlines() if line.strip())
 
 
+def ledger(path: Path) -> list[str]:
+    """The --receipt rows read back (`bill.py --ledger FILE`): one line a preset, most sessions first, with sessions,
+    the median and total dollars of the priced ones, the median largest context, cache breaks a session and the
+    median cache-hit share. A row of another shape (an older header's) is counted as skipped, never guessed."""
+    import statistics
+    if not Path(path).is_file():
+        return [f"no ledger at {path}: wire it with budget.bill's install.py <repo> --receipt <file>"]
+    by, skipped = {}, 0
+    names = RECEIPT_HEADER.split(",")
+    for line in Path(path).read_text(encoding="utf-8").splitlines()[1:]:
+        cells = line.split(",")
+        if len(cells) != len(names):
+            skipped += bool(line.strip())
+            continue
+        row = dict(zip(names, cells))
+        try:
+            by.setdefault(row["preset"] or "(none)", []).append(
+                {"usd": float(row["usd"]) if row["usd"] else None, "peak": int(row["peak"]), "breaks": int(row["breaks"]),
+                 "hit": float(row["cache_hit"]) if row["cache_hit"] else None})
+        except ValueError:
+            skipped += 1
+    total = sum(map(len, by.values()))
+    out = [f"{path}: {total} session{'s' * (total != 1)}" +(f", {skipped} row{'s' * (skipped != 1)} skipped (another shape)" if skipped else "")]
+    for preset, rows in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        usd = [r["usd"] for r in rows if r["usd"] is not None]
+        hits = [r["hit"] for r in rows if r["hit"] is not None]
+        out.append(f"  {preset}: {len(rows)} session{'s' * (len(rows) != 1)}; "
+                   + (f"median ${statistics.median(usd):.2f} ({len(usd)} priced), total ${sum(usd):.2f}; " if usd else "no priced row; ")
+                   + f"median peak {statistics.median(r['peak'] for r in rows):,.0f} tokens; "
+                   + f"breaks {sum(r['breaks'] for r in rows) / len(rows):.1f} a session"
+                   + (f"; median cache hit {statistics.median(hits):.1%}" if hits else ""))
+    return out
+
+
 def receipt_hook(event_text: str, to: str) -> int:
     """Stop hook (`--receipt FILE`): write this session's row into FILE (relative to the workspace), or rewrite the
     row it wrote at an earlier Stop (same session column), so a session is one line however many turns it has.
@@ -509,6 +544,21 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()):
             receipt_hook(event("sess-three", grown), "bench/sessions.csv")
         bad += ["with other work uncommitted the row was not written"] * ("sess-thr" not in out.read_text(encoding="utf-8"))
+        # --ledger: the rows read back, one line a preset
+        led = Path(tmp) / "led.csv"
+        led.write_text(RECEIPT_HEADER + "\n" + "\n".join([
+            "2026-12-18,a1,spark-long,3,100,4.0000,150000,1,0.980",
+            "2026-12-18,a2,spark-long,2,50,2.0000,90000,0,0.990",
+            "2026-12-18,a3,spark-long,1,10,,20000,0,0.900",
+            "2026-12-18,b1,spark-savers,2,40,1.0000,60000,0,0.970",
+            "2026-01-01,1,2,Read",                         # an old 4-column row is skipped, not counted
+        ]) + "\n", encoding="utf-8")
+        text = "\n".join(ledger(led))
+        for want in ("spark-long: 3 sessions", "median $3.00 (2 priced)", "total $6.00", "median peak 90,000",
+                     "breaks 0.3 a session", "spark-savers: 1 session", "1 row skipped"):
+            bad += [f"--ledger does not say {want!r}: {text!r}"] * (want not in text)
+        bad += [f"--ledger on no file did not say so: {ledger(Path(tmp) / 'none.csv')}"] * (
+            "no ledger at" not in "\n".join(ledger(Path(tmp) / "none.csv")))
     for model, has in (("claude-opus-5-5-20261001", True), ("claude-opus-5-5[1m]", True), ("claude-opus-5-6", False),
                        ("claude-opus-5-5 fast", False)):
         bad += [f"{model} {'has no' if has else 'has a'} price"] * ((price_of(prices, model) is not None) != has)
@@ -525,6 +575,9 @@ def main(argv: list[str]) -> int:
         return selftest()
     if argv[:1] == ["--receipt"]:
         return receipt_hook(sys.stdin.read(), argv[1]) if len(argv) > 1 else 0
+    if argv[:1] == ["--ledger"]:
+        print("\n".join(ledger(Path(argv[1]) if len(argv) > 1 else Path("workshop/bench/sessions.csv"))))
+        return 0
     import argparse
     ap = argparse.ArgumentParser(description="what a finished session cost, by kind of token, and where its cache broke")
     ap.add_argument("transcript", nargs="+", type=Path)
