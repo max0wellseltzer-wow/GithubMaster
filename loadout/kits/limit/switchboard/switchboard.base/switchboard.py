@@ -673,6 +673,15 @@ def selftest() -> int:
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}]), encoding="utf-8")
         got = rent(t)["sources"]
         assert got["result:Read"]["rent"] == 200 and got["hook_success:SessionStart:startup"]["rent"] == 200, got
+        board = {"slots": [{"id": "S:big", "event": "S", "command": "x", "mode": "on", "cap": 0},
+                           {"id": "S:bad", "event": "S", "command": "x", "mode": "on", "cap": 0}]}
+        write_whole(repo / MANIFEST, board)
+        hookkit.save(repo, STATE, {"S:big": {"made": HEAVY + 1, "code": 0}, "S:bad": {"made": 1, "code": -1}})
+        os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+        assert tune(repo, False) == 0 and json_in(repo, MANIFEST)["slots"][0]["cap"] == 0, "no --apply, no change"
+        tune(repo, True)
+        capped = json_in(repo, MANIFEST)["slots"]
+        assert capped[0]["cap"] == HEAVY and capped[1]["cap"] == 0 and capped[1]["mode"] == "on", capped
     print("switchboard selftest: ok")
     return 0
 

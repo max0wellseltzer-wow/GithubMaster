@@ -336,6 +336,15 @@
       "cap": 0
     },
     {
+      "id": "SessionEnd:switchboard.tune",
+      "event": "SessionEnd",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" tune --apply",
+      "timeout": 30,
+      "mode": "quiet",
+      "cap": 0
+    },
+    {
       "id": "SessionStart:cache_startpack.hook",
       "event": "SessionStart",
       "matcher": "",
