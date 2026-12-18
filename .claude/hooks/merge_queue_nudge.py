@@ -28,7 +28,7 @@ def wants(text: str) -> bool:
 
 
 def reply(ev: dict):
-    return hookkit.context("UserPromptSubmit", LINE) if wants(hookkit.prompt(ev)) else None
+    return hookkit.context("UserPromptSubmit", LINE) if wants(hookkit.asked(ev)) else None
 
 
 def selftest() -> int:
