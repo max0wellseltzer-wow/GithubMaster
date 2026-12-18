@@ -156,6 +156,9 @@ PLANT = {
 # run with it (2026-11-28) left 247 /tmp/bench-* projects in the real ~/.claude.json, and two runs at once raced on
 # its temp file. They are installed with HOME set to a folder beside the throwaway repo.
 OWN_HOME = {"kits/find/graphify/graphify.cloud"}
+# Pieces that hand off to a program of Max's own, not shipped here (budget.deck runs `deck install <repo>`). The bench
+# proves the piece's own part with a stand-in on PATH that succeeds and writes nothing; Deck's hooks are Deck's to prove.
+STAND_INS = {"kits/limit/budget/budget.deck": ["deck"]}
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
@@ -386,9 +389,19 @@ def install(piece: str, repo: Path, given: dict | None = None) -> str:
             subprocess.run(["git", "add", rel], cwd=repo, capture_output=True)
         args = [str(G / piece / "install.py"), str(repo), *(a.replace("{repo}", str(repo)) for a in ARGS.get(piece) or (given or {}).get(piece, []))]
     env = None
+    if piece in STAND_INS:     # it needs a program GHM does not ship: put a stand-in that succeeds on PATH
+        bin_dir = repo.parent / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        for program in STAND_INS[piece]:
+            stub = bin_dir / program
+            stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+            stub.chmod(0o755)
+            if os.name == "nt":
+                (bin_dir / (program + ".cmd")).write_text("@exit /b 0\r\n", encoding="utf-8")
+        env = dict(env or os.environ, PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
     if piece in OWN_HOME:      # it writes the user's own files: give it a home of its own beside the repo
         (repo.parent / "home").mkdir(exist_ok=True)
-        env = dict(os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
+        env = dict(env or os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)
     if done.returncode == 0:
@@ -442,12 +455,23 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+# A start hook another hook now runs itself: graphify.base+map's graph_map.py runs graph_fresh.py's start check
+# (plan task 9), so graph_fresh's own SessionStart group leaves when the map comes. Moved, not dropped.
+ABSORBED = {"graph_fresh.py": "graph_map.py"}
+
+
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json (moved there, run from there)
+    and less start hooks a hook still wired runs itself (ABSORBED)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    now = "\n".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
+
+    def absorbed(command: str) -> bool:
+        return any(old in command and new in now for old, new in ABSORBED.items())
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and all(
+        (kept and json.dumps(h.get("command", "")) in kept) or absorbed(h.get("command", ""))
+        for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
