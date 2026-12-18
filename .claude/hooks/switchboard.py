@@ -121,9 +121,22 @@ def slot_name(command: str) -> str:
     return f"{name}.{word}" if word else name
 
 
+_WARM_PY = re.compile(r"^(?:sh \"\$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" )?python[\d.]*(\s+-[A-Za-z]+)*\s+")
+_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')
+
+
+def same_hook(a: str, b: str) -> bool:
+    """One hook however it is run: `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --start`, the piece's own
+    `.../loadout/kits/.../x.py --start` and the warm `sh .../hookrun python ... x.py --start` are the same hook (no two
+    hook files share a name: checkupGHM). Matched on the exact command, an installer run again on GithubMaster added
+    `rtk_guard~2` beside the slot that runs the piece where it lives, and the guard ran twice per Bash (2026-12-18)."""
+    norm = lambda c: _FOLDER.sub(r"\1", _WARM_PY.sub("python ", c.strip()))
+    return a == b or norm(a) == norm(b)
+
+
 def absorb(settings: dict, board: dict) -> dict:
     """Move every plain (not async) hook in settings into board's slots; wire one board entry per event.
-    A hook already a slot (same event, matcher and command) is dropped from settings, never doubled."""
+    A hook already a slot (same event, matcher and hook: same_hook) is dropped from settings, never doubled."""
     taken = {s["id"] for s in board["slots"]}
     hooks = settings.get("hooks", {})
     for event, groups in list(hooks.items()):
@@ -135,7 +148,7 @@ def absorb(settings: dict, board: dict) -> dict:
                 if hook.get("type", "command") != "command" or hook.get("async") or is_board(command):
                     left.append(hook)
                     continue
-                if any(s["event"] == event and s["command"] == command and s.get("matcher", "") == group.get("matcher", "")
+                if any(s["event"] == event and same_hook(s["command"], command) and s.get("matcher", "") == group.get("matcher", "")
                        for s in board["slots"]):
                     continue
                 sid, n = f"{event}:{slot_name(command)}", 2
@@ -631,6 +644,19 @@ def selftest() -> int:
             assert is_board(json_in(repo, SETTINGS)["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])
             assert run("UserPromptSubmit", {"prompt": "hi"})[1]["hookSpecificOutput"]["additionalContext"] == "X"
             assert settings_merge.unhook(repo, "x.py") == 1 and "UserPromptSubmit" not in json_in(repo, SETTINGS)["hooks"]
+            # the same hook run from its installed copy beside a slot that runs it warm where it lives: not doubled
+            lives = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/zz/zz.py"'
+            b = json_in(repo, MANIFEST)
+            b["slots"].append({"id": "PreToolUse:zz", "event": "PreToolUse", "matcher": "Bash", "command": lives,
+                               "timeout": 5, "mode": "on", "cap": 0})
+            write_whole(repo / MANIFEST, b)
+            n = len(b["slots"])
+            settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
+                                 "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/zz.py"'}]}]})
+            assert len(json_in(repo, MANIFEST)["slots"]) == n, "a hook already a slot under another path was doubled"
+            assert same_hook(lives + " --start", "python -B .claude/hooks/zz.py --start")
+            assert not same_hook(lives, lives + " --start") and not same_hook(lives, lives.replace("zz.py", "zy.py"))
+            assert settings_merge.unhook(repo, "/zz.py") == 1
 
         set_lever(repo, "env.MAX_THINKING_TOKENS", "8000")
         set_lever(repo, "claudeMdExcludes", '["**/old/CLAUDE.md"]')
