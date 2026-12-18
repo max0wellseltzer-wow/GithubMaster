@@ -46,6 +46,7 @@ only) and `.shelve` (acts). Each version is a whole skill on its own.
 | meta | the skills about skills and notes: output-shape lints, skill and CLAUDE.md size, lead measures, dense tables |
 | guards | guards and safety: refusals and checks the owner can trust (deny rules tested, gate set up, tripwires, breakers, loop and package asks, refusal digest, safe renames) |
 | flow | flow blocks: Claude's own work as stackable steps (inspire, work, first-hand, save-gate) and flows built from them; `flow.py` runs them |
+| fleet | many sessions and PRs at once: PR census, stale-branch update, duplicate PRs, task mining, waves of helpers, integrating branches and their silent collisions, premise checks, union merges of logs, refused actions (flows: `fleet-sweep`, `fleet-wave`) |
 | nodupes | no rebuilds, no duplicates: search before writing, twin and stray checks, merge planning, corrections turned into checks, sealed questions |
 
 Every idea not built yet, and its theme: `BACKLOG.md`.
