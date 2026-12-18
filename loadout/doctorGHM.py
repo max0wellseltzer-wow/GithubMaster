@@ -192,23 +192,23 @@ def runners(repo: Path) -> str:
 def startpack_commands(repo: Path) -> str:
     """The start hooks .claude/startpack.txt lists: cache.startpack is then the one SessionStart entry and runs each
     line, so a hook only that list names is wired (2026-12-18: graph_map.py and rtk_guard.py ran from the list, the
-    doctor read settings.json only, called the graph a fault at every stale start and skipped the RTK check)."""
-    try:
-        lines = (repo / ".claude" / "startpack.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines()
-    except OSError:
-        return ""
-    return "\n" + "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
+    doctor read settings.json only, called the graph a fault at every stale start and skipped the RTK check).
+    hookkit.hooks_in_force() is the one reader of where hooks are listed."""
+    return "\n" + "\n".join(row["command"] for row in in_force(repo) if row["source"] == "startpack.txt")
 
 
 def switchboard_commands(repo: Path) -> str:
     """The commands of .claude/switchboard.json's slots that are not off. settings.json then holds one line,
     `switchboard.py run <event>`, and the switchboard runs each slot, so a hook only a slot names is wired
-    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
-    try:
-        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
+    (2026-12-18: 11 hooks were called 'not run' on GithubMaster)."""
+    return "\n".join(row["command"] for row in in_force(repo) if row["source"] == "switchboard.json")
+
+
+def in_force(repo: Path) -> list:
+    if str(G / "kits") not in sys.path:
+        sys.path.insert(0, str(G / "kits"))
+    import hookkit
+    return hookkit.hooks_in_force(repo)
 
 
 def not_run(path: Path, runs: str) -> bool:

@@ -25,6 +25,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     ask(text, system)                one call to a small model (haiku) with nothing loaded but `system`: no tools,
                                      project, settings or session kept. None when it cannot be made, so the
                                      caller fails open. GHM_ASK_STUB=<answer> stands in for the model (selftests)
+    hooks_in_force(top)              every hook command the checkout runs: settings.json, settings.local.json,
+                                     switchboard.json slots that are not off, startpack.txt lines. Ask this, never
+                                     settings.json alone, whether a hook is wired
     sandbox()                        a throwaway git repo for a selftest, with one commit
     report(name, bad)                prints each problem and "<NAME> OK" or "<NAME> FAILED"; the exit code
 
@@ -967,6 +970,55 @@ def one_line(text: str) -> bool:
     return text == "" or text.splitlines() == [text]
 
 
+def hooks_in_force(top) -> list:
+    """Every hook command a checkout runs, wherever it is listed: [{event, matcher, command, source, runner}].
+    Three files hold them, and a reader of settings.json alone sees one line per event (2026-12-18: the doctor and
+    rtk_guard called RTK and the graph off; herdr_guard refused every helper): .claude/settings.json and
+    settings.local.json (`source` is the file's name); .claude/switchboard.json's slots that are not off, which
+    `switchboard.py run <event>` runs; .claude/startpack.txt's lines, which `cache_startpack.py --hook` runs at
+    SessionStart, less the ones demoted in <git folder>/ghm-startpack-off.txt. `runner` is True for those two lines
+    themselves: they run, and what they run is in the rows after them. A file that is missing or does not parse
+    gives no rows; never raises."""
+    top, out = Path(top), []
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            events = json.loads((top / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks", {})
+            for event, groups in events.items():
+                for group in groups:
+                    for hook in group.get("hooks", []):
+                        command = str(hook.get("command", ""))
+                        if hook.get("type", "command") == "command" and command:
+                            runner = bool(re.search(r"switchboard\.py\W+run\b|cache_startpack\.py\W+--hook\b", command))
+                            out.append({"event": event, "matcher": group.get("matcher") or "", "command": command,
+                                        "source": name, "runner": runner})
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+    try:
+        slots = json.loads((top / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        out += [{"event": str(s.get("event", "")), "matcher": s.get("matcher") or "", "command": str(s["command"]),
+                 "source": "switchboard.json", "runner": "cache_startpack.py" in str(s["command"])}
+                for s in slots if isinstance(s, dict) and s.get("command") and s.get("mode", "on") != "off"]
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    try:
+        lines = (top / ".claude" / "startpack.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    try:
+        off = {n.strip() for n in (home(top) / "ghm-startpack-off.txt").read_text(encoding="utf-8").splitlines()}
+    except OSError:
+        off = set()
+    for line in lines:
+        line = line.strip()
+        if line.startswith("@"):                      # `@REGEX `: only when the start's source matches
+            line = line.partition(" ")[2].strip()
+        if line.startswith("first "):
+            line = line[6:].strip()
+        if line and not line.startswith("#") and not any(n and n in line for n in off):
+            out.append({"event": "SessionStart", "matcher": "", "command": line, "source": "startpack.txt", "runner": False})
+    return out
+
+
 def sandbox() -> Path:
     top = Path(tempfile.mkdtemp(prefix="hookkit-"))
     for args in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t"),
@@ -1100,6 +1152,23 @@ def selftest() -> int:
     pasted = "Please fix the CI.\n\n" + "\n".join(f"{i}. merge every session" for i in range(60)) + "\n\n| a |\n\nDo it now."
     bad += ["own_words kept a pasted list"] * (own_words(pasted) != "Please fix the CI.\n\nDo it now.")
     bad += ["own_words cut a short prompt"] * (own_words("merge all sessions") != "merge all sessions")
+    (top / ".claude").mkdir(exist_ok=True)
+    line = lambda name: {"hooks": [{"type": "command", "command": f"python {name}"}]}  # noqa: E731
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [line("own.py")]}}), encoding="utf-8")
+    (top / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
+    (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "PreToolUse", "matcher": "Bash", "command": "rtk hook claude", "mode": "quiet"},
+        {"event": "PreToolUse", "matcher": "Bash", "command": "python gone.py", "mode": "off"}, "junk"]}), encoding="utf-8")
+    (top / ".claude" / "startpack.txt").write_text("# a comment\n@compact first python keep.py --start\npython demoted.py\n", encoding="utf-8")
+    (home(top) / "ghm-startpack-off.txt").write_text("demoted.py\n", encoding="utf-8")
+    got = {(r["event"], r["matcher"], r["command"], r["source"], r["runner"]) for r in hooks_in_force(top)}
+    want = {("PreToolUse", "Bash", "python switchboard.py run PreToolUse", "settings.json", True),
+            ("Stop", "", "python own.py", "settings.json", False),
+            ("PreToolUse", "Bash", "rtk hook claude", "switchboard.json", False),
+            ("SessionStart", "", "python keep.py --start", "startpack.txt", False)}
+    bad += [f"hooks_in_force gave {sorted(got ^ want)} more or less than the hooks that run"] * (got != want)
+    bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
     return report("HOOKKIT", bad)
 
 
