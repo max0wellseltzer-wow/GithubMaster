@@ -24,6 +24,7 @@ BYTES_A_TOKEN bytes a token, then printed by folder and file, a file's names in 
 import argparse
 import builtins
 import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -45,21 +46,63 @@ ASKED = re.compile(r"(?i:\bwhere\s+(?:is|are)\s+(?:the\s+)?" + KIND + r"|\bdefin
 STOP = {"it", "the", "this", "that", "these", "those", "there", "which", "what", "how"}   # not a name, whatever a prompt says
 
 
+_SEEN: dict = {}       # str(path) -> ((mtime_ns, size), text, uses): one read and one parse of a file per process
+
+
+def _stamped(path) -> list | None:
+    """The cache entry for PATH, made or remade when its date or size moved; None for a file that cannot be read.
+    ranked() and indexed() read every live file; a caller asking many names (the selftest asks 35) read each again."""
+    key = str(path)
+    try:
+        stat = os.stat(key)
+    except OSError:
+        return None
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    held = _SEEN.get(key)
+    if held is None or held[0] != stamp:
+        held = _SEEN[key] = [stamp, guard.read(Path(key)), None]
+    return held
+
+
+def _text(path) -> str:
+    held = _stamped(path)
+    return held[1] if held else ""
+
+
+def _uses(path) -> tuple:
+    """((call and import words, (module, attribute) pairs), (module, alias) pairs) of one file, parsed once."""
+    held = _stamped(path)
+    if held is None:
+        return (set(), set()), []
+    if held[2] is None:
+        text = held[1]
+        found = USE.findall(text)
+        words = {word for call, _, _, imported in found for word in WORD.findall(call + " " + imported)}
+        held[2] = ((words, {(before, attribute) for _, before, attribute, _ in found if before}), ALIAS.findall(text))
+    return held[2]
+
+
+def _rel(path) -> str:
+    """path.relative_to(guard.ROOT).as_posix() for a path live() made (it starts with ROOT), without pathlib's cost."""
+    root, text = str(guard.ROOT), str(path)
+    return text[len(root) + 1:].replace(os.sep, "/") if text.startswith(root + os.sep) else Path(path).relative_to(guard.ROOT).as_posix()
+
+
 def ranked(root: Path) -> list:
     """(other files that refer to it, name, the file that defines it), most referred to first."""
     guard.ROOT = Path(root).resolve()
     defined = {name: files for name, files in guard.index().items()
                if len(files) < COMMON and len(name) > 2 and not name.startswith(("__", "test_")) and name not in dir(builtins)}
     kinds = {name: {Path(file).suffix for file in files} | NOTES for name, files in defined.items()}
-    naming, readable = Counter(), [path for path in guard.live() if path.suffix in guard.CODE | NOTES]
-    modules = {path.stem for path in readable if path.suffix in guard.CODE}
-    for path in readable:
-        text = guard.read(path)
-        found, ours = USE.findall(text), modules | {alias for module, alias in ALIAS.findall(text) if module in modules}
-        used = {word for call, _, _, imported in found for word in WORD.findall(call + " " + imported)}
-        used |= {attribute for _, before, attribute, _ in found if before in ours}
-        rel = path.relative_to(guard.ROOT).as_posix()
-        naming.update(name for name in used & defined.keys() if rel not in defined[name] and path.suffix in kinds[name])
+    readable = [(path, os.path.splitext(path)[1]) for path in guard.live_paths()]
+    readable = [(path, suffix) for path, suffix in readable if suffix in guard.CODE | NOTES]
+    naming, modules = Counter(), {os.path.splitext(os.path.basename(str(path)))[0] for path, suffix in readable if suffix in guard.CODE}
+    for path, suffix in readable:
+        found, aliases = _uses(path)
+        ours = modules | {alias for module, alias in aliases if module in modules}
+        used = found[0] | {attribute for before, attribute in found[1] if before in ours}
+        rel = _rel(path)
+        naming.update(name for name in used & defined.keys() if rel not in defined[name] and suffix in kinds[name])
     out = [(naming[name], name, sorted(files)[0]) for name, files in defined.items()]
     return sorted(out, key=lambda item: (-item[0], item[1]))
 
@@ -89,46 +132,56 @@ def build(root: Path, tokens: int, entries: list | None = None) -> str:
     return render(entries[:low], len(entries))
 
 
-_GRAPH: list = [None, []]     # [(graph path, its date), its nodes]: indexed() parses the graph once
+_GRAPH: list = [None, {}]     # [(graph path, its date), source -> the names its graph nodes claim]: parsed once
 
 
-def indexed(name: str) -> set:
-    """guard.index().get(name), for one name: the same files, without building every name's entry. The whole index
-    compiled one regex per graph node (about 6,000 here) to look up one name: 1.8 s a where-prompt, 2026-12-05.
-    Here only the nodes labelled NAME, and the nodes of files whose text holds NAME, are checked."""
-    graph, built, nodes = guard.ROOT / "graphify-out" / "graph.json", 0.0, []
-    if graph.is_file():
-        try:
-            built = graph.stat().st_mtime
-            key = (str(graph), built)
-            if _GRAPH[0] != key:            # parsed once per graph file and date: a caller asking many names
-                _GRAPH[:] = [key, json.loads(guard.read(graph) or "{}").get("nodes", [])]
-            nodes = _GRAPH[1]
-        except (ValueError, AttributeError, OSError):
-            nodes, built = [], 0.0
-    labels, texts, found = defaultdict(list), {}, set()      # source -> the names its graph nodes claim
+def _labels(nodes: list) -> dict:
+    labels = defaultdict(list)
     for node in nodes:
         label, source = str(node.get("label") or ""), str(node.get("source_file") or "").replace("\\", "/")
         label = label[:-2] if label.endswith("()") else label
         if node.get("file_type") == "code" and WORD.fullmatch(label) and not set(source.split("/")) & guard.SKIP \
                 and not any(part.startswith(".") for part in source.split("/")):
             labels[source].append(label)
+    return labels
 
-    def text(source: str) -> str:
-        if source not in texts:
-            texts[source] = guard.read(guard.ROOT / source)
-        return texts[source]
 
-    found |= {source for source, names in labels.items() if name in names and guard.defined(name, text(source))}
-    for path in guard.live():
-        if path.suffix not in guard.CODE:
+def _defines(path) -> set:
+    """guard.defined_names() of one file, made once per file date (indexed() asked defined() once per label)."""
+    held = _stamped(path)
+    if held is None:
+        return set()
+    while len(held) < 4:
+        held.append(None)
+    if held[3] is None:
+        held[3] = guard.defined_names(held[1])
+    return held[3]
+
+
+def indexed(name: str) -> set:
+    """guard.index().get(name), for one name: the same files, without building every name's entry. The whole index
+    compiled one regex per graph node (about 6,000 here) to look up one name: 1.8 s a where-prompt, 2026-12-05.
+    Here only the nodes labelled NAME, and the nodes of files whose text holds NAME, are checked."""
+    graph, built, labels = guard.ROOT / "graphify-out" / "graph.json", 0.0, {}
+    if graph.is_file():
+        try:
+            built = graph.stat().st_mtime
+            key = (str(graph), built)
+            if _GRAPH[0] != key:            # parsed once per graph file and date: a caller asking many names
+                _GRAPH[:] = [key, _labels(json.loads(guard.read(graph) or "{}").get("nodes", []))]
+            labels = _GRAPH[1]
+        except (ValueError, AttributeError, OSError):
+            labels, built = {}, 0.0
+    found = {source for source, names in labels.items() if name in names and name in _defines(guard.ROOT / source)}
+    for path in guard.live_paths():
+        if os.path.splitext(path)[1] not in guard.CODE:
             continue
-        rel = path.relative_to(guard.ROOT).as_posix()
-        body = texts.get(rel) if rel in texts else guard.read(path)
+        body = _text(path)
         if name not in body:
             continue
-        held = any(guard.defined(label, text(rel)) for label in labels.get(rel, ()))
-        if (not held or path.stat().st_mtime > built) and name in guard.TOP.findall(body):
+        rel = _rel(path)
+        held = bool(_defines(path) & set(labels.get(rel, ())))
+        if (not held or os.stat(path).st_mtime > built) and name in guard.TOP.findall(body):
             found.add(rel)
     return found
 

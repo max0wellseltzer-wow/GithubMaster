@@ -1,0 +1,216 @@
+# Question sheet made by workshop/bench/sheetsGHM.py for GithubMaster: seed 0, 35 questions.
+# Kinds: contract 35.
+# Each key runs in an untouched copy of the repo at grading time and is checked twice before it is kept.
+# Frozen: this file is the sheet. Its label is its name and the sha256 of its text, so an edit makes a new label.
+# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare
+# The copy leaves out: nothing beyond the copy rules.
+
+[[q]]
+id = "contract-01"
+ask = "The surface test pins the output of `ghm where` in workshop/bench/surface/01-where.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/01-where.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-02"
+ask = "The surface test pins the output of `ghm version` in workshop/bench/surface/02-version.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/02-version.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-03"
+ask = "The surface test pins the output of `ghm list` in workshop/bench/surface/03-list-empty.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/03-list-empty.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-04"
+ask = "The surface test pins the output of `ghm chain list` in workshop/bench/surface/04-chain-list.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/04-chain-list.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-05"
+ask = "The surface test pins the output of `ghm compile \"Friday: check health, then what did I spend\"` in workshop/bench/surface/05-compile.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/05-compile.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-06"
+ask = "The surface test pins the output of `ghm plan {ws} handoff` in workshop/bench/surface/06-plan-stack.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/06-plan-stack.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-07"
+ask = "The surface test pins the output of `ghm doctor {ws}` in workshop/bench/surface/07-doctor-bare.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/07-doctor-bare.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-08"
+ask = "The surface test pins `ghm doctor {ws}` in workshop/bench/surface/07-doctor-bare.txt. What exit code does that saved file record?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/07-doctor-bare.txt').read_text(encoding='utf-8'); print('exit', re.findall(r'\\[exit (\\d+)\\]', t)[-1])\""
+pick = "^exit (\\d+)$"
+
+[[q]]
+id = "contract-09"
+ask = "The surface test pins the output of `ghm usage {ws}` in workshop/bench/surface/08-usage-none.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/08-usage-none.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-10"
+ask = "The surface test pins the output of `ghm pulse {ws}` in workshop/bench/surface/09-pulse-none.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/09-pulse-none.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-11"
+ask = "The surface test pins the output of `ghm apply {ws} handoff` in workshop/bench/surface/10-apply-stack.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/10-apply-stack.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-12"
+ask = "The surface test pins the output of `ghm doctor {ws}` in workshop/bench/surface/11-doctor-applied.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/11-doctor-applied.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-13"
+ask = "The surface test pins the output of `ghm list` in workshop/bench/surface/12-list-tracked.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/12-list-tracked.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-14"
+ask = "The surface test pins the output of `ghm uninstall {ws}` in workshop/bench/surface/13-uninstall-show.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/13-uninstall-show.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-15"
+ask = "The surface test pins the output of `ghm uninstall {ws} --yes` in workshop/bench/surface/14-uninstall-yes.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/14-uninstall-yes.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-16"
+ask = "The surface test pins the output of `ghm doctor {ws}` in workshop/bench/surface/15-doctor-removed.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/15-doctor-removed.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-17"
+ask = "The surface test pins the output of `ghm new seed {new} --purpose \"a surface test\"` in workshop/bench/surface/16-new-seed.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/16-new-seed.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-18"
+ask = "The surface test pins the output of `ghm owner Tester` in workshop/bench/surface/17-owner.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/17-owner.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-19"
+ask = "The surface test pins the output of `ghm untrack {ws}` in workshop/bench/surface/18-untrack.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/18-untrack.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-20"
+ask = "The surface test pins the output of `ghm list` in workshop/bench/surface/19-list-untracked.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/19-list-untracked.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-21"
+ask = "The surface test pins the output of `ghm track {ws}` in workshop/bench/surface/20-track.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/20-track.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-22"
+ask = "The surface test pins the output of `ghm apply {ws} handoff --plan` in workshop/bench/surface/21-apply-plan.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/21-apply-plan.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-23"
+ask = "The surface test pins the output of `ghm apply {ws} handoff` in workshop/bench/surface/22-apply-again.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/22-apply-again.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-24"
+ask = "The surface test pins the output of `ghm apply {ws}` in workshop/bench/surface/23-apply-update.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/23-apply-update.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-25"
+ask = "The surface test pins the output of `ghm compile \"Friday: check health, then what did I spend\" --save` in workshop/bench/surface/24-compile-save.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/24-compile-save.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-26"
+ask = "The surface test pins the output of `ghm chain show friday` in workshop/bench/surface/25-chain-show.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/25-chain-show.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-27"
+ask = "The surface test pins the output of `ghm chain on friday {ws}` in workshop/bench/surface/26-chain-on.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/26-chain-on.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-28"
+ask = "The surface test pins the output of `ghm chain off friday {ws}` in workshop/bench/surface/27-chain-off.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/27-chain-off.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-29"
+ask = "The surface test pins the output of `ghm chain delete friday` in workshop/bench/surface/28-chain-delete.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/28-chain-delete.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-30"
+ask = "The surface test pins the output of `ghm chain show friday` in workshop/bench/surface/29-chain-gone.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/29-chain-gone.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-31"
+ask = "The surface test pins `ghm chain show friday` in workshop/bench/surface/29-chain-gone.txt. What exit code does that saved file record?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/29-chain-gone.txt').read_text(encoding='utf-8'); print('exit', re.findall(r'\\[exit (\\d+)\\]', t)[-1])\""
+pick = "^exit (\\d+)$"
+
+[[q]]
+id = "contract-32"
+ask = "The surface test pins the output of `ghm contract` in workshop/bench/surface/30-contract.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/30-contract.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-33"
+ask = "The surface test pins the output of `ghm brief` in workshop/bench/surface/31-brief.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/31-brief.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-34"
+ask = "The surface test pins the output of `ghm api plan` in workshop/bench/surface/32-api-plan-bare.txt. How many lines does that saved file have?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/32-api-plan-bare.txt').read_text(encoding='utf-8'); print('lines', t.count(chr(10)))\""
+pick = "^lines (\\d+)$"
+
+[[q]]
+id = "contract-35"
+ask = "The surface test pins `ghm api plan` in workshop/bench/surface/32-api-plan-bare.txt. What exit code does that saved file record?"
+key = "python -c \"import pathlib,re; t=pathlib.Path('workshop/bench/surface/32-api-plan-bare.txt').read_text(encoding='utf-8'); print('exit', re.findall(r'\\[exit (\\d+)\\]', t)[-1])\""
+pick = "^exit (\\d+)$"

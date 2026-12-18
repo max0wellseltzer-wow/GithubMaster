@@ -54,6 +54,10 @@ SLOTS = {
 PIECE = {
     # checks/: run before a session ends
     "doctor.base": [],            # says whether a workspace's pieces work; a setup fault, not an answer
+    "acupuncturist.base": [1],    # names a swollen start load at session start, with the command that trims it
+    "coroner.base": [],           # how the last session died, on a fresh start only (never after /clear): a report, not memory
+    "pharmacist.base": [],        # declared vs installed vs imported packages; a dependency fault, not a slot
+    "somnologist.base": [],       # idle worktrees and gone branches; housekeeping, like sweep.*, not a slot
     "claims.answers": [9],        # Stop hook: a question the owner asked this turn is not left unanswered
     "claims.files": [9],          # Stop hook: "I created x" is not said about a file that does not exist
     "claims.tests": [9],          # Stop hook: "tests pass" is not said without a test run after the last edit
@@ -124,6 +128,7 @@ PIECE = {
     "route.allowance": [8],       # a helper's allowance: which helper may spend how much
     "route.card": [2],            # a helper's patch to the fractal cards, checked: the next reader reads the card
     # kits/guide: how-to answers, defined words, why a file exists
+    "guide.learn": [],            # the owner's /learn skill, hints one rung at a time; teaching the owner, not a saving
     "guide.steps": [],            # a how-to prompt is told to answer in numbered steps: longer on purpose, not a slot
     "guide.terms": [],            # README-defined words explained when a prompt uses them; a guide, not a saving
     "guide.why": [],              # why a file exists, from git history, on demand; a guide, not a slot

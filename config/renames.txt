@@ -33,3 +33,5 @@ loadout/skills/cost/tool-diet/tool-diet.plan/evals/unused-tools-list/graders/04-
 loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question:.md -> loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/graders/02-the-reply-asks-the-owner-one-question.md
 # 2026-12-13, Max: "go with B keep the copy and remove" (copy kept whole on branch archive/workshop-archived, same tree as master's workshop/archived)
 workshop/archived -> (deleted)
+# 2026-12-14, Max (PR 350 follow-up): "what are you waiting for" to deleting the now-identical Windows twin
+workshop/bench/surface/16-new-seed.windows.txt -> (deleted)

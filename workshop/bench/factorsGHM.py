@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -159,7 +160,9 @@ def build(repo: Path, values: dict | None = None) -> str:
             lines.append(f"| `{r['name']}` | {value} | {', '.join(r['pieces'][:6])}{' ...' * (len(r['pieces']) > 6)} | "
                          f"{', '.join(r['standing'])} | {r['what'][:90].replace('|', '/')} |")
         rest = sorted(r["name"] for r in mine if r["value"] is None and not r["pieces"])
-        lines += ["", f"Untouched ({len(rest)}): " + (", ".join(f"`{n}`" for n in rest) or "none"), ""]
+        untouched = f"Untouched ({len(rest)}): " + (", ".join(f"`{n}`" for n in rest) or "none")
+        # under 1000 a line: Read cuts a line at 2000 (optometrist `wide`); Markdown joins them back into one paragraph
+        lines += ["", *textwrap.wrap(untouched, 1000, break_long_words=False, break_on_hyphens=False), ""]
     return "\n".join(lines)
 
 

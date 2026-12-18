@@ -1,0 +1,12 @@
+# 2026-12-14 specialists per setting: does a preset made for one kind of work win only there (idea 14)
+why: one default preset for every folder is a bet; if each use/ preset wins only on its kind of exam, a start that picks by setting pays.
+arms: solo-recall (made for recall), deep-read (reading), lean-long (long tasks), frugal (everywhere default), bare. Four settings: recall, read, hard, long-resume.
+score: right per arm per sheet, then cost. A specialist is shown only if it wins its own sheet AND loses or ties on the others; a table of arm by sheet is read off with armsGHM.py <sheet words>.
+limit: one model (haiku; resume is sonnet) per sheet, so a setting is mixed with a model; the plan cannot separate them.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-14_specialists.txt
+status only: add --status.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm solo-recall --arm deep-read --arm lean-long --arm frugal --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/read-task/read-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm solo-recall --arm deep-read --arm lean-long --arm frugal --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/hard2-task/hard2-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm solo-recall --arm deep-read --arm lean-long --arm frugal --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/resume-exam.toml --model sonnet --runs 5 --since 2026-12-14T00:00 --arm solo-recall --arm deep-read --arm lean-long --arm frugal --arm bare
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

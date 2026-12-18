@@ -122,8 +122,38 @@ def branch_pr(top, state: str = "open") -> tuple:
     return owner, repo, pr if isinstance(pr, dict) else None
 
 
-def ci(owner: str, repo: str, head: str, top) -> tuple:
-    """(mark, line) for check runs on HEAD."""
+def minutes(run: dict, end=None) -> float | None:
+    """A check run's minutes from started_at to completed_at (or to `end`, a datetime), or None."""
+    from datetime import datetime, timezone
+    try:
+        start = datetime.fromisoformat(str(run.get("started_at")).replace("Z", "+00:00"))
+        stop = end or datetime.fromisoformat(str(run.get("completed_at")).replace("Z", "+00:00"))
+        return max((stop - start).total_seconds() / 60, 0.0)
+    except (TypeError, ValueError):
+        return None
+
+
+def how_long(owner: str, repo: str, going: list, base: str) -> str:
+    """', 6 min so far; on the base it took about 9 min: about 3 min more' (idea of 2026-11-30: a ⏳ says how long)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    so_far = [m for m in (minutes(r, now) for r in going) if m is not None]
+    text = f", {round(max(so_far))} min so far" if so_far else ""
+    done = asked(["api", f"repos/{owner}/{repo}/commits/{base}/check-runs?per_page=100"]) if base else None
+    runs = done.get("check_runs") if isinstance(done, dict) else None
+    names = {r.get("name") for r in going}
+    took = [m for m in (minutes(r) for r in runs or [] if isinstance(r, dict) and r.get("status") == "completed"
+                        and r.get("name") in names) if m is not None]
+    if not took:
+        return text
+    full = max(took)                         # the merge waits for the slowest job
+    left = full - max(so_far or [0.0])
+    return text + f"; on the base they took about {max(round(full), 1)} min" + (
+        f": about {max(round(left), 1)} min more" if left > 0.5 else ": should end any moment")
+
+
+def ci(owner: str, repo: str, head: str, top, base: str = "") -> tuple:
+    """(mark, line) for check runs on HEAD; `base` (the PR's base commit) says how long a running CI usually takes."""
     runs = asked(["api", f"repos/{owner}/{repo}/commits/{head}/check-runs?per_page=100"])
     if not isinstance(runs, dict) or not isinstance(runs.get("check_runs"), list):
         return WAIT, "CI: GitHub did not answer: ask again in a minute"
@@ -134,7 +164,7 @@ def ci(owner: str, repo: str, head: str, top) -> tuple:
         return OK, "CI: this repo has none"
     going = [r for r in runs if r.get("status") != "completed"]
     if going:
-        return WAIT, f"CI: {len(going)} of {len(runs)} jobs still running: wait"
+        return WAIT, f"CI: {len(going)} of {len(runs)} jobs still running{how_long(owner, repo, going, base)}: wait"
     failed = [r for r in runs if r.get("conclusion") not in GOOD]
     if not failed:
         return OK, f"CI: {len(runs)} jobs passed"
@@ -161,7 +191,8 @@ def check(top, ev: dict) -> tuple:
             rows.append((OK, f"PR open: #{pr.get('number')}" + (" (a draft)" if pr.get("draft") else "")))
             rows.append({True: (OK, "no conflicts"), False: (NO, "no conflicts: there are: tell Claude \"fix conflicts\"")}
                         .get(pr.get("mergeable"), (WAIT, "no conflicts: GitHub is still checking: ask again in a minute")))
-            rows.append(ci(owner, repo, head, top) if head == pushed else (WAIT, "CI: waits for the push"))
+            base = str((pr.get("base") or {}).get("sha") or "") if isinstance(pr.get("base"), dict) else ""
+            rows.append(ci(owner, repo, head, top, base) if head == pushed else (WAIT, "CI: waits for the push"))
     else:
         rows.append((NO, "PR open: no github.com origin or no branch"))
     running = workers(ev)
@@ -365,6 +396,19 @@ def selftest() -> int:
     kit.git(top, "checkout", "-q", "feat")
     answers["feat&state=open"] = "[]"
     bad += ["no PR told ready"] * (reply(ev) is not None)
+    # a running CI says how long: minutes so far, and what the same jobs took on the base (idea of 2026-11-30)
+    from datetime import datetime, timedelta, timezone
+    stamp = lambda m: (datetime.now(timezone.utc) - timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    answers.clear()
+    answers.update({"feat&state=open": json.dumps([{"number": 12}]), "pulls/12": json.dumps(dict(pr, base={"sha": "b45e"})),
+                    "commits/b45e/check-runs": json.dumps({"check_runs": [
+                        {"name": "tests", "status": "completed", "started_at": stamp(30), "completed_at": stamp(21)}]}),
+                    f"commits/{head}/check-runs": json.dumps({"check_runs": [
+                        {"name": "tests", "status": "in_progress", "started_at": stamp(6)},
+                        {"name": "lint", "status": "completed", "conclusion": "success"}]})})
+    got = said(ask)
+    bad += [f"running CI not timed: {got}"] * ("1 of 2 jobs still running, 6 min so far; on the base they took about "
+                                               "9 min: about 3 min more" not in got)
     answers.clear()
     bad += ["no answer from gh spoke"] * (reply(ev) is not None)
     gh = real

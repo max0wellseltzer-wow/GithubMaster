@@ -2,6 +2,7 @@
 
     python -B workshop/bench/powerGHM.py                      # the table for five plausible differences
     python -B workshop/bench/powerGHM.py --usd 0.05           # the same, with the price of one session
+    python -B workshop/bench/powerGHM.py --cost               # runs an arm to see a cost change, from the bench's own noise
     python -B workshop/bench/powerGHM.py --selftest
 
 Given a guessed share of RIGHT for arm A and for arm B (say 90% and 75%), it asks how many questions the sheet
@@ -143,7 +144,53 @@ def selftest() -> bool:
     print(f"ok   the sign test by hand: 9-1 p=22/1024, 8-2 p=112/1024, 6-0 p=1/32, 5-0 never a WIN -> {hand}")
     print(f"{'ok  ' if len(rows) == 2 + len(PLAUSIBLE) else 'FAIL'} the table: {len(rows) - 2} rows")
     print(f"{'ok  ' if ok else 'FAIL'} 90% against 75%: {search} questions reach {got:.2f} (one fewer is under {POWER + 0.05:.0%})")
-    return ok
+    cost_ok = cost_runs(0.18, 0.20) == 13 and cost_runs(0.18, 0.10) == 51 and cost_runs(0.0, 0.1) == 2
+    cvs = measured_cvs([{"sheet": "s", "model": "m", "arm": "a", "verdict": "RIGHT", "cost_list_usd": c, "t": str(i)}
+                        for i, c in enumerate([1.0, 1.2, 0.8, 1.0, 1.0])])
+    cv_ok = len(cvs) == 1 and abs(cvs[0] - 0.1414) < 1e-3
+    print(f"{'ok  ' if cost_ok else 'FAIL'} runs an arm for a cost change: CV 0.18 -> 13 for 20%, 51 for 10%")
+    print(f"{'ok  ' if cv_ok else 'FAIL'} a cell's cost CV from its RIGHT runs")
+    return ok and cost_ok and cv_ok
+
+
+# ---- cost: how many runs an arm to see a change in price ---------------------------------------------------------
+# The table above is about RIGHT shares. Most claims on this bench are about cost, and cost is noisy: across the 99
+# (sheet, model, arm) cells with 5+ RIGHT runs, the median coefficient of variation is 0.18 (p90 0.42; measured
+# 2026-12-13). Two-sided 5%, 80% power, normal approximation on the ratio: n = 2 * ((1.96 + 0.8416) * cv / effect)^2.
+
+Z_ALPHA, Z_POWER = 1.959964, 0.841621
+
+
+def cost_runs(cv: float, effect: float) -> int:
+    """Runs an arm (and as many of the other) to tell a cost change of `effect` (0.2 = 20%) at this noise."""
+    return max(2, math.ceil(2 * ((Z_ALPHA + Z_POWER) * cv / effect) ** 2))
+
+
+def measured_cvs(rows: list[dict], least: int = 5) -> list[float]:
+    """Each (sheet, model, arm) cell's cost CV over its RIGHT whole sessions, for cells with `least`+ of them."""
+    from armsGHM import cost, whole_sessions
+    cells: dict = {}
+    for r in whole_sessions(rows):
+        if r.get("verdict") == "RIGHT" and r.get("stop") != "api_error":
+            cells.setdefault((r["sheet"], r.get("model"), r["arm"]), []).append(cost(r))
+    out = []
+    for v in cells.values():
+        if len(v) >= least and statistics.mean(v) > 0:
+            out.append(statistics.stdev(v) / statistics.mean(v))
+    return sorted(out)
+
+
+def cost_table(rows: list[dict]) -> list[str]:
+    cvs = measured_cvs(rows)
+    if not cvs:
+        return ["no cell has 5+ RIGHT runs: no cost noise to measure"]
+    med, p90 = cvs[len(cvs) // 2], cvs[int(0.9 * len(cvs))]
+    lines = [f"cost noise over {len(cvs)} cells with 5+ RIGHT runs: CV median {med:.2f}, p90 {p90:.2f}",
+             "change | runs an arm (median cell) | runs an arm (noisy cell, p90)"]
+    for eff in (0.5, 0.3, 0.2, 0.1):
+        lines.append(f"{eff:.0%} | {cost_runs(med, eff)} | {cost_runs(p90, eff)}")
+    lines.append("A cost claim made on fewer runs than its row is below what the bench can see.")
+    return lines
 
 
 def main() -> int:
@@ -151,9 +198,14 @@ def main() -> int:
     ap.add_argument("--usd", type=float, default=None, help="the price of one session, for the cost columns")
     ap.add_argument("--trials", type=int, default=1500)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--cost", action="store_true", help="runs an arm to see a cost change, from usage.txt's own noise")
     a = ap.parse_args()
     if a.selftest:
         return 0 if selftest() else 1
+    if a.cost:
+        from nextGHM import graded
+        print("\n".join(cost_table(graded())))
+        return 0
     print("\n".join(table(a.trials, a.usd)))
     return 0
 

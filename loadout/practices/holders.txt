@@ -13,3 +13,6 @@ Reports to him | none
 Tests | none
 A number or a rule he did not give | built | loadout/checks/gate/gate.base/check_gate.py | LIMIT
 A draft he has not approved | none
+Compaction | none
+Cost of tests | none
+A turn he does not have | none

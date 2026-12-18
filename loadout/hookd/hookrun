@@ -1,0 +1,8 @@
+# hookrun: what a hook command runs instead of python. `sh hookrun python -S -B "SCRIPT.py" ARGS` runs the script warm
+# through the session's hook server (hookd.py): the built C client if it is newer than its source, else hookc.py.
+# Windows (Git Bash, MSYS, Cygwin) keeps plain python. GHM_HOOKD=0 turns it off.
+case "${OSTYPE:-}" in msys* | cygwin* | win*) exec "$@" ;; esac
+[ "${GHM_HOOKD:-}" = 0 ] && exec "$@"
+d=${0%/*}
+[ -x "$d/hookc" ] && [ "$d/hookc" -nt "$d/hookc.c" ] && exec "$d/hookc" "$@"
+exec "$1" -S -B "$d/hookc.py" "$@"

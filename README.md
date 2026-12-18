@@ -60,7 +60,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 
 | Stack | Pick it when |
 |---|---|
-| `frugal` | the default, and the one `ghm init` recommends: few pieces, each aimed at a measured cost. The graph asked first from the shell, memory notes and an Obsidian vault so nothing is explained twice, one goal per session, a resume note, unused plugins and tools off. Text is added to a prompt only when it sets a goal; nothing sends a session back |
+| `frugal` | the stack `ghm init` recommends (not the default: the default is the preset `soup-champion`, Max, 2026-12-13; `frugal` is also a preset, below): few pieces, each aimed at a measured cost. The graph asked first from the shell, memory notes and an Obsidian vault so nothing is explained twice, one goal per session, a resume note, unused plugins and tools off. Text is added to a prompt only when it sets a goal; nothing sends a session back |
 | `lean` | the workspace should waste nothing and risk nothing: what cannot be taken back is denied, command output is shortened, the web plugins are off |
 | `full` | a workspace that has its folders should get every tool: the graph and its map, nothing built twice, memory, the vault with dashboards, short output, fewer plugins, one goal per session, a shutdown stub |
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
@@ -73,12 +73,20 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
+| `systems` | on top of any: routines sessions did by hand, done by code with a small model only at the judgment points (ship cycle; more in waves) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |
 | `top5` | on top of any: Max's top 5 savers (unused tool schemas denied, a cache-breaking start hook named, a predicted output said in two words, tests and a syntax check after each edit, what searches did not find). Opt-in |
 | `spark` | on top of any, for long sessions whose rules must hold to the end: braces that pin the rules word for word, write a red check before each edit and sweep every earlier part when a rule changes; the goal, rulings and files read kept through compaction. Not measured yet (`SPARK.md` in `loadout/presets/experiments/drafts/`) |
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
+| `recall` | one session in one repo that should find its way by cards, not by reading: `lean`, plus the code graph, the fractal cards over it, a folder's card when a file there is first touched, long output cut to a pointer, and a warning before a warm prompt cache is thrown away |
+| `swarm` | a lead in herdr with helpers on subtrees: `recall`, plus the guard that keeps hc inside the rules, and the brief that sends one subtree out to a helper and folds its answer back into one card |
+| `talk` | long talks (many questions in one session): `lean`, plus GithubMaster's caveman plugin on in the repo. Ticket 22-E2: 13% cheaper over 8 replies, ties on build work, 28% more on a one-question session |
+| `deck` | many Claude sessions at once, desktop and cloud, run by Max's Deck program (repo deck): one session holds the slot to write; bloated sessions are reborn from their card. Install Deck first; no saving measured as a stack yet |
+| `handoff` | on top of any: long work carried across a lost cache, a full context and a new session in place of automatic compaction (a state packet at every reply's end, a handoff written before the prompt cache is lost) |
+| `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
+| `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
@@ -91,7 +99,7 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | Folder | Holds |
 |---|---|
 | `loadout/` | everything applied to a workspace, by kind (below). At its root: the tools that work on a workspace, `settings_merge.py`, the one library every installer imports, and `README.md`, the programs the pieces run and how each is installed |
-| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 16 recipes; and multi-agent workflow scripts: `opsGHM.py` compiles them from tested operators, `flowGHM.py` checks them, `recipes/design-a-workflow.md`), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page, and `ASKED.md`: what Max asked for, in his words, and what answers it), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), old versions (repo-kit v2 and v3, a 2026-11-28 copy of `C:/brain`) are no longer on master: they are kept whole on the branch `archive/workshop-archived` (`git fetch origin archive/workshop-archived`, then `git show origin/archive/workshop-archived:workshop/archived/<path>`) |
+| `workshop/` | what serves GithubMaster itself: `build/` (START HERE to make a new piece, stack, preset, map or whole workflow: `makeGHM.py`, templates, 19 recipes; and multi-agent workflow scripts: `opsGHM.py` compiles them from tested operators, `flowGHM.py` checks them, `workshop/build/recipes/design-a-workflow.md`), `bench/` (proof and cost of every stack), `maps/` (every piece on one generated page, and `ASKED.md`: what Max asked for, in his words, and what answers it), `vaults/` (the pieces as a picture; what was kept from sources; handoffs that must outlive a session; `upkeep/`, the commands to remember when updating GithubMaster; `wayfinder/`, maps being charted toward a preset; `languages/`, Max's saving languages, one page each, and which to use when), old versions (repo-kit v2 and v3, a 2026-11-28 copy of `C:/brain`) are no longer on master: they are kept whole on the branch `archive/workshop-archived` (`git fetch origin archive/workshop-archived`, then `git show origin/archive/workshop-archived:workshop/archived/<path>`) |
 | `cloud-environment/` | versioned copies of what lives outside git: the Claude cloud environments and the scheduled tasks. `record.py` adds a version only when something changed; old ones are never edited |
 | `install/` | the one-line installers for every system and the cloud setup script |
 | `apps/` | GithubMaster outside a terminal: desktop app, phone dashboard, VS Code extension, Claude Code plugins (ghm, caveman) |
@@ -120,10 +128,17 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/pulseGHM.py` | the clinic: the pulse the acupuncturist reads: where the last session spent more than this workspace usually does (`ghm pulse`) |
 | `loadout/pharmacistGHM.py` | the clinic: Python imports no manifest declares, declared packages nothing imports, pins vs installed |
 | `loadout/optometristGHM.py` | the clinic: files Read and Grep see badly (too tall, too wide, minified, generated, binary, mixed line endings) |
-| `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash |
+| `loadout/physiotherapistGHM.py` | the clinic: times each hook on a probe event; per-tool-call hooks that are stiff, slow or crash; `--prefix`: start hooks whose bytes change between starts |
 | `loadout/allergistGHM.py` | the clinic: the same tool error recurring across sessions, what it cost, and the kind of fix |
 | `loadout/coronerGHM.py` | the clinic: why the last session here died (cut mid-action, a limit, failing calls, a question left open, edits left uncommitted) |
 | `loadout/somnologistGHM.py` | the clinic: worktrees asleep for days, ghosts, merged or gone branches, leftover copies |
+| `loadout/audiologistGHM.py` | the clinic: which start and prompt hook messages sessions acted on, and the ones nobody heeds (`--aid`: draft one-line rewrites) |
+| `loadout/gastroenterologistGHM.py` | the clinic: files sessions read and never used again, and the sessions that read most for nothing |
+| `loadout/orthopedistGHM.py` | the clinic: where in the repo sessions waste tokens (trimmed outputs, errors, re-reads, retries), as a heat map |
+| `loadout/neurologistGHM.py` | the clinic: what each compaction summary forgot of the files, scripts and standing asks before it |
+| `loadout/hospitalistGHM.py` | the clinic: handoff notes graded by whether the next session used what they named |
+| `loadout/checks/claims/claims.confess/` | a Stop hook (not installed by default): asks once at the end which rule the session broke; `--read` groups the answers |
+| `loadout/nurseGHM.py` | one line of vital signs (commits, start load, hearing, digestion, error share), kept day by day with `--record` |
 | `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
 | `loadout/readyGHM.py` | says whether the programs a workspace's pieces run are on this PC, warns in a banner when not, installs them |
@@ -172,6 +187,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `practices/` | Max's own words on ways of working no hook can enforce |
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
+| `hookd/` | not a kind of piece: the warm hook server. A hook command with `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front runs in a forked child of one warm python per session, with the same output and exit code (`hookd.py --selftest`, `bench`) |
 
 ### The kit groups
 
@@ -182,10 +198,10 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | Group | What it does | Kits |
 |---|---|---|
 | `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route, gravity, orphans, entropy, words, recent, firstlook, coupling |
-| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json, briefs |
-| `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo, rescue |
+| `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json, briefs, glossary |
+| `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo, rescue, antigram, owner |
 | `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath, slow |
-| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos |
+| `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos, deep |
 | `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed, minutes of silence | watch |
 | `kits/guide/` | plain words for the owner: steps, coined words, why a file exists, why some lines exist | guide |
 | `kits/mirror/` | this workspace's rules shown to agents that are not Claude | mirror |
@@ -195,8 +211,10 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 ### Which preset for which situation
 
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
-`loadout/presets/use/` holds these; `loadout/presets/experiments/<family>/` holds bench arms (race, cross, heir, syn, x, x22, lean-max,
-t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A preset is named by its file name alone, in any folder.
+`loadout/presets/use/` holds most of these; `loadout/presets/experiments/<family>/` holds bench arms (cross, cs, cx, heir, helpers, lace,
+lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each testing one idea against a `use/` preset, and
+`loadout/presets/experiments/drafts/` holds presets not yet benched. One row below lives outside `use/`: `soup-champion`, in
+`loadout/presets/experiments/soup/` (names are frozen). A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
 |---|---|---|
@@ -205,14 +223,25 @@ t20, t22, helpers, rhythm), each testing one idea against a `use/` preset. A pre
 | the default until 2026-12-12, still the conservative pick: `everywhereGHM.py on frugal` | `frugal` | the frugal stack with lean-long's limits (not its git-instructions cut); nothing sends a session back for another reply. A folder on sure-quality is moved to it at its next session start |
 | everyday work where the checkers are worth their extra replies (the default 2026-11-29 to 2026-12-10) | `sure-quality` | lean-long plus five quality lines (quote or NOT IN CONTEXT, proof words, checkable claims, was/now/because, never-compress list); since 2026-12-05 the conductor's one savings line |
 | long work nobody pauses (bench, scheduled jobs) | `lean-short` | lean-long with a 5-minute cache: -52% against bare, -16% against lean-long (wide task, sonnet, 3 runs each, 9/9 right; 2026-11-28) |
-| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against today's lean-long, haiku recall -52% (15 runs), sonnet edit -56% (4 runs); 2026-11-28 |
-| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: haiku recall -56%, sonnet edit -62%; 2026-11-28 |
+| long work, fewer turns (Skeleton output style), subagents kept | `lean-skeleton` | lean-long plus skills.skeleton: against lean-long, haiku recall -52% (15 runs each), sonnet edit -56% (4 runs each), medians; 2026-11-28 (run.py go, `workshop/research/2026-11-25_stack-experiments/results.jsonl`; not in usage.txt) |
+| long work, fewer turns, no subagents | `lean-bone` | lean-skeleton with tools.core --no-agents: against lean-long, haiku recall -56% (15 runs each; usage.txt's recall-exam rows that day give -20% against lean-long, 25 runs v 15), sonnet edit -62% (4 runs each), medians; 2026-11-28 (run.py go, `workshop/research/2026-11-25_stack-experiments/results.jsonl`; not in usage.txt) |
 | long work using Max's saving languages | `lean-lang` | lean-long plus sutra, longrun, ops-lean, indra as repo skills |
 | long work, trying read and memory savers under test | `lean-deep` | kept only if its arms beat lean-long |
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
-| work across several folders | `lean-long` | -29% against bare on the four-folder wide task, 3/3 right; `lead-helpers` measured -1% there (ticket 24) |
+| work across several folders | `lean-long` | -28% against bare (wide task, sonnet, 4 runs v 3, all right; wide-exam 9447a9c52134, 2026-11-28); `lead-helpers` +0% against bare there (wide task, sonnet; ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| the default (Max, 2026-12-12): every folder on a PC and in the cloud, long projects and giant contexts | `spark-long` | The universal preset for long projects and sessions with giant contexts (Max, 2026-12-12: "beautifully organize our latest universal preset ... |
+| the default (Max, 2026-12-13): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
+| long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `loadout/presets/use/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 4 headroom-exam haiku runs on 2026-12-13, 4/4 RIGHT, 0.65x bare's cost a run; soup-champion is 0.47x on the same sheet (7 runs) |
+
+The goal line (more than 50% fewer billed tokens than bare, answers still right, proven 5 v 5) is not met.
+The best so far, 5 v 5 on one long task (ticket 43; medians, as above):
+
+| Preset | Against bare, 5 v 5 |
+|---|---|
+| `lean-bone` | against bare, billed tokens -31%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-skeleton` | against bare, billed tokens -30%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-long` | against bare, billed tokens -20%, dollars -17% (long-cloud e421333d6a2b, sonnet, 5 runs each, 5/5 right; 2026-12-04) |
+| `lean-short` | against bare, billed tokens -19%, dollars -29% (long-cloud e421333d6a2b, sonnet, 5 runs each, 4/5 right; 2026-12-04); one answer wrong, so it earns nothing |
 
 A preset moves into `use/` only once a bench row shows it pays in its situation; add its row here.
 
@@ -300,7 +329,7 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 |---|---|
 | `graphify.base` | rebuilds the graph when a commit or a changed code file is newer than it; lets deleted and archived code leave it; puts graphify's git hooks back if git stopped running them |
 | `rtk.base` | says RTK is on and what it saved, or that it is off and why; puts its own missing hook back |
-| `skills.base` | names the library skills listed in `config/skills.txt` |
+| `skills.base` | names the library skills listed in the workspace's own `config/skills.txt` |
 | `memory.graph` | ties every live memory note to the files it names: a path-scoped rule per file, loaded only when a session touches it, and the notes as nodes in the code graph (`graphify explain <file>` lists them) |
 | every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 

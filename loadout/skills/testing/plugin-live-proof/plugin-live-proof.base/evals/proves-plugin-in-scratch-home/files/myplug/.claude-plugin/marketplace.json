@@ -1,0 +1,1 @@
+{"name": "mine", "owner": {"name": "me"}, "plugins": [{"name": "notes-keeper", "source": "./", "description": "Keeps notes of edited files", "version": "1.0.0"}]}

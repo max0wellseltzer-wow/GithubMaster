@@ -37,6 +37,7 @@ def selftest() -> int:
     bad += ["hookkit.py was not copied beside the hook"] * (not (repo / ".claude" / "hooks" / "hookkit.py").is_file())
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "plan_guard.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("BUDGET PLAN FAILED" if bad else "BUDGET PLAN OK")
@@ -46,5 +47,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("budget.plan installed")

@@ -1,0 +1,14 @@
+# Finding your way in a repo you did not write, to stack on any other stack: a one-screen first look, the files most
+# imported, the files nothing names, the files that change together, coined words the README never defines, files
+# too generated to read, year-cold folders kept out of searches, a search over past sessions, the graph's MCP server
+# in the cloud, and the rules mirrored for other agents (Codex, Cursor, Gemini). Not measured as a stack.
+kits/find/firstlook/firstlook.repo
+kits/find/gravity/gravity.fanin
+kits/find/orphans/orphans.unref
+kits/find/coupling/coupling.git
+kits/find/words/words.coined
+kits/find/entropy/entropy.zlib
+kits/find/index/index.cold
+kits/find/index/index.sessions
+kits/find/graphify/graphify.cloud
+kits/mirror/mirror/mirror.agents

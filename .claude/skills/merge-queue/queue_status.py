@@ -70,6 +70,10 @@ def tally(runs: list[dict]) -> dict[str, int]:
         state = r.get("conclusion") or r.get("status") or "unknown"
         if state == "skipped" and proven:
             continue
+        # a cancelled run that a newer suite ran again (the draft run cancelled on "ready", #378) is no blocker
+        if state == "cancelled" and any(job(o) == job(r) and o["check_suite"]["id"] > r["check_suite"]["id"]
+                                        and o.get("conclusion") != "cancelled" for o in real):
+            continue
         out[state] = out.get(state, 0) + 1
     return out
 
@@ -294,7 +298,10 @@ def selftest() -> int:
                and tally(draft_run + [run_(9, None)]) == {"success": 1, "completed": 1, "skipped": 2}
                and tally(draft_run + [run_(9, "success", "release (x)")]) == {"success": 2, "skipped": 2}  # other app
                and tally(draft_run + full[:2]) == {"success": 3, "skipped": 2}        # apps not yet rerun
-               and tally([run_(5, "success")]) == {"success": 1})
+               and tally([run_(5, "success")]) == {"success": 1}
+               # #378, 2026-12-14: the draft run was cancelled when the PR was marked ready; a newer run replaces it
+               and tally([run_(5, "cancelled")] + full) == {"success": 3}
+               and tally([run_(5, "cancelled")]) == {"cancelled": 1})                  # nothing newer: it still blocks
     ok = ok and tallies
     ok = ok and grace and gone_ok
     print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace} "

@@ -5,7 +5,7 @@ another tool met no guard at all. Git itself tells a pre-push hook the exact rem
 mainpush.refuse's own `target` and `TRUNKS`: one list of trunks, nothing copied. Not a wall: `git push --no-verify` skips
 every git hook, and the page says so where it refuses.
 
-    python -B install.py <repo>          adds; safe to run twice; refuses before writing if the folder is no git checkout
+    python -B install.py <repo>          adds; safe to run twice; a folder that is no git checkout is told and left alone
     python -B mainpush_githook.py --selftest     a real push to a real bare remote: main refused, a branch let through,
                                          a hook that is not ours left alone
 

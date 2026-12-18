@@ -4,6 +4,15 @@ Reads only. No session, no tokens.
     python -B workshop/bench/creditGHM.py              every piece the runs can tell apart: cost and RIGHT-rate effect
     python -B workshop/bench/creditGHM.py --exact      only runs whose pieces_sha is the preset as it is now (fewer, surer)
     python -B workshop/bench/creditGHM.py --md         the same as a markdown table
+    python -B workshop/bench/creditGHM.py --pairs      the always-together groups ("a + b") as fusion candidates (idea 15)
+    python -B workshop/bench/creditGHM.py --parasites  pieces that cost more while a piece beside them in a preset is
+                                                       called SAVES or HELPS RIGHT: they may ride on its credit (idea 16)
+    python -B workshop/bench/creditGHM.py --shapley [PRESET ...]
+                                                       each piece's Shapley share of $ per RIGHT from the subsets of
+                                                       the preset that ran (PRESET~a~b arms), per sheet and model, beside
+                                                       the ridge's verdict in the same unit; DISAGREE where they point
+                                                       opposite ways; coverage and missing coalitions said plainly.
+                                                       No PRESET: every preset with two coalitions in one cell.
     python -B workshop/bench/creditGHM.py --selftest   fake runs with known piece effects: must find them, and must
                                                        refuse to split two pieces that are always on together
 
@@ -295,6 +304,167 @@ def next_runs(out: list, rows: list, presets: dict, sd: float, top: int = 10) ->
     return [s for _, s in sorted(said, key=lambda t: -t[0])[:top]] or ["  none: every column is judged"]
 
 
+def credit_fusions(out: list, presets: dict) -> list:
+    """Lines for every always-on-together group: one fusion candidate each, with the presets that hold it and its verdict."""
+    lines = []
+    for d in out:
+        if " + " not in d["piece"]:
+            continue
+        names = d["piece"].split(" + ")
+        held = sorted(p for p, v in presets.items() if set(names) <= {x.split()[0] for x in v.get("pieces", []) if x.split()})
+        lines.append(f"  FUSE {d['piece']}   ({len(names)} pieces, one verdict: {d['verdict']}; in {len(held)} presets: {', '.join(held[:4])})")
+    return lines or ["  none: no two pieces are always on together"]
+
+
+def credit_parasites(out: list, presets: dict, bar: float = math.log(1.05)) -> list:
+    """Lines for pieces whose cost effect is up (point estimate over `bar`, not tangled) and that sit in a preset beside
+    a piece called SAVES or HELPS RIGHT. A reading of rows, not a proof: the benefit may be theirs and the cost real."""
+    def members(col: str) -> set:
+        return set(col.split(" + "))
+    good = {d["piece"] for d in out if d["verdict"].split(" (")[0].split(", ")[0] in ("SAVES", "HELPS RIGHT")}
+    lines = []
+    for d in out:
+        c = d["cost"]
+        if not c or c[2] > VIF_MAX or c[0] <= bar or d["piece"] in good:
+            continue
+        mine = members(d["piece"])
+        near = sorted({g for g in good for v in presets.values()
+                       for held in [{x.split()[0] for x in v.get("pieces", []) if x.split()}]
+                       if mine & held and members(g) & held})
+        if near:
+            lines.append(f"  PARASITE? {d['piece']}: cost {math.exp(c[0]) - 1:+.0%} ({d['verdict']}), beside {', '.join(near[:4])}")
+    return lines or ["  none: no costing piece sits beside a saving or helping one"]
+
+
+# ---- --shapley: each piece's Shapley share of $ per RIGHT, from the coalitions that ran --------------------------
+# The ridge above splits a preset by assuming effects add. Shapley (L. S. Shapley 1953, "A value for n-person games",
+# Contributions to the Theory of Games II, Annals of Math. Studies 28, 307-317, unchecked) asks instead: averaged over
+# every order in which the pieces could be added, what does adding piece i change? phi_i = mean over orders of
+# v(before + i) - v(before). It needs v on every subset ("coalition") of the preset's pieces; the bench runs a
+# coalition when it runs `PRESET~a~b` (the pieces minus a and b). Permutation sampling (Castro, Gomez & Tejada 2009,
+# "Polynomial calculation of the Shapley value based on sampling", Computers & OR 36(5):1726-1730, unchecked) draws
+# random orders and averages the marginals; here a marginal counts only when BOTH coalitions ran, so each piece's
+# coverage (the share of its sampled marginals that were observable) is printed, and an estimate under 100% coverage
+# is the average over the orders the rows can see, not the Shapley value. With only PRESET and PRESET~x runs, the only
+# observable marginal of x is the last one, v(all) - v(all - x): leave-one-out, at 1/k coverage, said plainly.
+# v(C) is $ per RIGHT session (list price / RIGHT count) of coalition C's runs in one sheet and model; a marginal is
+# taken over the questions both coalitions ran (two arms run on different questions would compare the questions).
+# Positive phi: adding the piece makes a RIGHT answer dearer. `bare` (no pieces and no workflow lines) is not the
+# empty coalition of a preset (which keeps the workflow) and is never used as one.
+
+
+def credit_coalitions(rows: list, presets: dict, preset: str) -> dict:
+    """{(sheet, model): {coalition (frozenset of pieces on): {question: [cost, RIGHT count, sessions]}}} for PRESET's
+    own arms (PRESET, PRESET~a, PRESET~a~b, ...; no @knob arms), whole sessions, errored ones left out."""
+    sys.path.insert(0, str(HERE))
+    import armsGHM
+    mine = [r for r in rows if (r.get("arm") or "").split("~")[0] == preset and "@" not in (r.get("arm") or "")
+            and r.get("stop") != "api_error"]
+    cells: dict = {}
+    for s in armsGHM.whole_sessions(mine):
+        on = arm_pieces(s.get("arm"), presets)
+        if on is None:
+            continue
+        got = cells.setdefault((s.get("sheet"), s.get("model")), {}).setdefault(on, {}).setdefault(
+            (s.get("q"), s.get("phase"), bool(s.get("implements"))), [0.0, 0, 0])
+        got[0] += armsGHM.cost(s)
+        got[1] += s.get("verdict") == "RIGHT"
+        got[2] += 1
+    return cells
+
+
+def credit_shapley(coal: dict, pieces: list, samples: int = 2000, seed: int = 7) -> dict:
+    """{piece: (phi or None, coverage, marginals seen)} by permutation sampling over the observed coalitions of one
+    cell (credit_coalitions). All k! orders when that is fewer than `samples`."""
+    import itertools
+    rng = random.Random(seed)
+    k = len(pieces)
+    orders = (list(itertools.permutations(pieces)) if math.factorial(k) <= samples
+              else [rng.sample(pieces, k) for _ in range(samples)])
+    memo: dict = {}
+
+    def marginal(before: frozenset, after: frozenset):
+        if (before, after) not in memo:
+            a, b = coal.get(before), coal.get(after)
+            shared = set(a or {}) & set(b or {})
+            ca, ra = sum(a[q][0] for q in shared) if shared else 0, sum(a[q][1] for q in shared) if shared else 0
+            cb, rb = sum(b[q][0] for q in shared) if shared else 0, sum(b[q][1] for q in shared) if shared else 0
+            memo[(before, after)] = cb / rb - ca / ra if ra and rb else None
+        return memo[(before, after)]
+    sums = {p: [0.0, 0] for p in pieces}
+    for order in orders:
+        before = frozenset()
+        for p in order:
+            after = before | {p}
+            m = marginal(before, after)
+            if m is not None:
+                sums[p][0] += m
+                sums[p][1] += 1
+            before = after
+    return {p: (s / n if n else None, n / len(orders), n) for p, (s, n) in sums.items()}
+
+
+def credit_vs_ridge(rows: list, presets: dict, preset: str, out: list | None = None, samples: int = 2000) -> list:
+    """Shapley shares of PRESET's pieces per (sheet, model) cell with two coalitions or more, beside the ridge's
+    verdict for the same piece (`out`: report()'s table) turned into the same unit: a ridge cost effect b and RIGHT
+    effect d (points) at the full preset's RIGHT rate r imply $ per RIGHT x exp(b) * (r - d) / r when the piece is on
+    against off (cost x exp(b), RIGHT rate r - d off against r on), so the ridge share is that ratio - 1 (the ridge's numbers are pooled over every preset and question).
+    DISAGREE: the two point opposite ways and each is 5% or more of the full preset's $ per RIGHT; "one says under 5%"
+    when only one of them is that large."""
+    pieces = [p.split()[0] for p in presets[preset].get("pieces", []) if p.split()]
+    full = frozenset(pieces)
+    ridge = {}
+    for d in out or []:
+        for member in d["piece"].split(" + "):
+            ridge[member] = d
+    lines = []
+    cells = credit_coalitions(rows, presets, preset)
+    for (sheet, model), coal in sorted(cells.items(), key=lambda kv: (-len(kv[1]), str(kv[0]))):
+        if len(coal) < 2:
+            continue
+        top = coal.get(full)
+        base_cost = sum(v[0] for v in top.values()) if top else 0
+        base_right = sum(v[1] for v in top.values()) if top else 0
+        ref = base_cost / base_right if base_right else None
+        rate = base_right / sum(v[2] for v in top.values()) if top else None
+        phi = credit_shapley(coal, pieces, samples)
+        seen = [p for p in pieces if phi[p][0] is not None]
+        lines += ["", f"{preset} | {sheet} | {model}: {len(coal)} of {2 ** len(pieces)} coalitions ran "
+                  f"({', '.join(sorted('all' if c == full else 'all - ' + '/'.join(sorted(full - c)) for c in coal))}); "
+                  f"full preset ${ref:.4f} per RIGHT" if ref else f"{preset} | {sheet} | {model}: {len(coal)} coalitions; the full preset has no RIGHT run here"]
+        if not seen:
+            lines.append("  no piece has a marginal both of whose coalitions ran with a RIGHT answer: no Shapley share")
+            continue
+        lines.append(f"  {'piece':22} {'Shapley $/RIGHT':>16} {'coverage':>9}  {'ridge cost':>10} {'ridge RIGHT':>11} {'ridge $/RIGHT':>13}  agree?")
+        for p in sorted(seen, key=lambda p: phi[p][0]):
+            v, cov, _ = phi[p]
+            rel = v / ref if ref else None
+            d = ridge.get(p)
+            c, r = (d or {}).get("cost"), (d or {}).get("right")
+            implied = None
+            if c and rate is not None:
+                drop = r[0] if r else 0.0
+                implied = math.exp(c[0]) * (rate - drop) / rate - 1 if rate > 0 else None
+            big = (rel is not None and abs(rel) >= 0.05, implied is not None and abs(implied) >= 0.05)
+            word = ("no ridge column" if d is None else "ridge cannot say" if implied is None or rel is None else
+                    ("DISAGREE" if rel * implied < 0 else "agree") if all(big) else "agree (both small)" if not any(big)
+                    else "one says under 5%")
+            pairs = [c for c in coal if p not in c and (c | {p}) in coal]
+            leave = " (leave-one-out only)" if pairs == [full - {p}] else ""
+            lines.append(f"  {p[:22]:22} {v:>+9.4f} {'' if rel is None else f'{rel:+.0%}':>6} {cov:>8.0%}  "
+                         f"{'-' if not c else f'{math.exp(c[0]) - 1:+.0%}':>10} {'-' if not r else f'{r[0] * 100:+.0f}p':>11} "
+                         f"{'-' if implied is None else f'{implied:+.0%}':>13}  {word}{leave}")
+        unseen = [p for p in pieces if phi[p][0] is None]
+        if unseen:
+            lines.append(f"  no observable marginal (never knocked out here, or no RIGHT on a side): {', '.join(unseen)}")
+        missing = 2 ** len(pieces) - len(coal)
+        lines.append(f"  missing coalitions: {missing}; coverage under 100% means the share is averaged over the orders "
+                     f"the rows can see, not the Shapley value. A screen (variantsGHM.py screen {preset}) fills them.")
+    if not lines:
+        return [f"{preset}: no sheet and model holds two of its coalitions (PRESET and PRESET~piece runs): nothing to share"]
+    return lines
+
+
 def selftest() -> int:
     rng = random.Random(7)
     presets = {"P1": {"pieces": ["a", "b"]}, "P2": {"pieces": ["a", "c"]}, "P3": {"pieces": ["b", "c", "d"]},
@@ -342,8 +512,48 @@ def selftest() -> int:
         problems.append("the run with an unknown preset was not counted as left out")
     if not any("~f" in line and "split f + g" in line for line in lines):
         problems.append("NEXT does not name the run that splits f + g")
+    fz = credit_fusions(out, presets)
+    if not any("FUSE f + g" in x and "P4" in x for x in fz) or len(fz) != 1:
+        problems.append(f"fusions must list f + g only: {fz}")
+    pz = credit_parasites(out, presets)
+    if not any("PARASITE? c:" in x and "beside" in x and "a" in x for x in pz) or any("PARASITE? a" in x for x in pz):
+        problems.append(f"c costs +28% beside a (SAVES) and must be a parasite, a not: {pz}")
+    if credit_parasites([{"piece": "x", "verdict": "NO CLEAR EFFECT", "cost": (0.3, 0.1, 1.0, 9)}], {"P": {"pieces": ["x"]}})[0].strip()[:4] != "none":
+        problems.append("a costing piece with no saving beside it is no parasite")
     if invert([[2.0, 1.0], [1.0, 3.0]])[0][0] - 0.6 > 1e-9:
         problems.append("invert is wrong")
+    # Shapley on planted coalitions: per-session cost 1 + 0.5 a - 0.3 b + 0.4 (a and b), all RIGHT, every subset of
+    # {a, b, c} run on 4 questions. Shapley splits the a-b interaction evenly: a +0.7, b -0.1, c 0; they sum to
+    # v(all) - v(none) = 0.6. The leave-one-out marginals would say a +0.9, b +0.1.
+    sp = {"S": {"pieces": ["a", "b", "c"]}}
+    every = [{"arm": "S" + "".join(f"~{x}" for x in "abc" if x not in on), "sheet": "s", "model": "m", "q": f"q{q}",
+              "verdict": "RIGHT", "cost_list_usd": 1 + 0.5 * ("a" in on) - 0.3 * ("b" in on) + 0.4 * ("a" in on and "b" in on),
+              "t": f"2026-12-14T00:00:0{q}"}
+             for on in ("", "a", "b", "c", "ab", "ac", "bc", "abc") for q in range(4)]
+    every.append({"arm": "bare", "sheet": "s", "model": "m", "q": "q0", "verdict": "RIGHT", "cost_list_usd": 0.01})
+    cells = credit_coalitions(every, sp, "S")
+    phi = credit_shapley(cells[("s", "m")], ["a", "b", "c"])
+    want = {"a": 0.7, "b": -0.1, "c": 0.0}
+    if len(cells[("s", "m")]) != 8 or any(abs(phi[x][0] - want[x]) > 1e-9 or phi[x][1] != 1.0 for x in want):
+        problems.append(f"Shapley on a full game must give a +0.7, b -0.1, c 0 at 100% coverage: {phi}")
+    if abs(sum(phi[x][0] for x in want) - 0.6) > 1e-9:
+        problems.append("Shapley shares must sum to v(all) - v(none)")
+    loo = [r for r in every if r["arm"].count("~") <= 1]
+    lphi = credit_shapley(credit_coalitions(loo, sp, "S")[("s", "m")], ["a", "b", "c"])
+    if abs(lphi["a"][0] - 0.9) > 1e-9 or abs(lphi["a"][1] - 1 / 3) > 1e-9:
+        problems.append(f"with leave-one-out runs only, a's share is v(all) - v(all - a) = 0.9 at 1/3 coverage: {lphi['a']}")
+    fake = [{"piece": "a", "cost": (math.log(0.8), 0.01, 1.0, 9), "right": (0.0, 0.01, 1.0, 9)},
+            {"piece": "b + c", "cost": (math.log(0.9), 0.01, 1.0, 9), "right": (0.0, 0.01, 1.0, 9)}]
+    vs = "\n".join(credit_vs_ridge(loo, sp, "S", fake))
+    if "leave-one-out only" not in vs or "missing coalitions: 4" not in vs:
+        problems.append(f"the comparison must say the coverage is leave-one-out and name the missing coalitions: {vs}")
+    if not any(x.strip().startswith("a ") and "DISAGREE" in x for x in vs.splitlines()):
+        problems.append(f"a costs per Shapley (+0.9) and saves per ridge (-20%): must DISAGREE: {vs}")
+    whole = "\n".join(credit_vs_ridge(every, sp, "S", fake))
+    if not any(x.strip().startswith("b ") and "agree" in x and "DIS" not in x and "100%" in x for x in whole.splitlines()):
+        problems.append(f"b (in ridge's 'b + c') saves both ways on the full game and must agree: {whole}")
+    if credit_vs_ridge(every[:1], sp, "S")[0].find("nothing to share") < 0:
+        problems.append("one coalition alone must say there is nothing to share")
     print("\n".join("  " + p for p in problems) + ("\n" if problems else "") + "CREDIT " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 
@@ -366,7 +576,21 @@ def main(argv: list) -> int:
                 exact[name] = bench.pieces_sha(name)
             except Exception:           # a preset naming a piece that is gone: none of its runs can match
                 exact[name] = None
-    lines, _ = report(rows, presets, exact, md="--md" in argv)
+    lines, out = report(rows, presets, exact, md="--md" in argv)
+    if "--shapley" in argv:
+        named = [a for a in argv[argv.index("--shapley") + 1:] if not a.startswith("--")]
+        named = named or sorted({(r.get("arm") or "").split("~")[0] for r in rows if "~" in (r.get("arm") or "")} & set(presets))
+        lines = []
+        for name in named:
+            if name not in presets:
+                lines += [f"{name}: no such preset"]
+                continue
+            lines += credit_vs_ridge(rows, presets, name, out)
+        print("\n".join(lines + ["", "Shapley: one sheet and model, the questions both coalitions ran; ridge: every run "
+                                 "pooled. A DISAGREE is where to buy the next knockout or screen, not a verdict."]))
+        return 0
+    if "--pairs" in argv or "--parasites" in argv:
+        lines = (credit_fusions(out, presets) if "--pairs" in argv else []) + (credit_parasites(out, presets) if "--parasites" in argv else [])
     print("\n".join(lines))
     return 0
 

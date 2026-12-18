@@ -295,7 +295,8 @@ Cps decode(const std::string& s) {                    // bytes.decode("utf-8", e
         unsigned lo = 0x80, hi = 0xBF;
         int32_t cp;
         if (c >= 0xC2 && c <= 0xDF) { need = 1; cp = c & 0x1F; }
-        else if (c >= 0xE0 && c <= 0xEF) { need = 2; cp = c & 0x0F; if (c == 0xE0) lo = 0xA0; if (c == 0xED) hi = 0x9F; }
+        else if (c >= 0xE0 && c <= 0xEF) { need = 2; cp = c & 0x0F; if (c == 0xE0) lo = 0xA0; }   // ED A0..BF: a lone
+        // surrogate, as kit::parse keeps a JSON \udxxx without its other half, so a str's slices and case keep it
         else if (c >= 0xF0 && c <= 0xF4) { need = 3; cp = c & 0x07; if (c == 0xF0) lo = 0x90; if (c == 0xF4) hi = 0x8F; }
         else { out.push_back(0xFFFD); ++i; continue; }
         size_t j = i + 1;
@@ -471,6 +472,24 @@ std::string encode(const Cps& cps) { return ::encode(cps); }
 std::string lower(const std::string& s) { return ::lower(s); }
 std::string strip(const std::string& s, bool right) { return ::strip(s, right); }
 std::vector<std::string> split(const std::string& s) { return ::split(s); }
+
+bool to_int(const std::string& s, long long* out) {   // int(s): white space around, a sign, \d digits, one _ between
+    Cps t = ::decode(::strip(s, true));
+    size_t i = 0;
+    bool minus = false, after_digit = false;
+    if (i < t.size() && (t[i] == '+' || t[i] == '-')) minus = t[i++] == '-';
+    long long v = 0;
+    for (; i < t.size(); ++i) {
+        if (t[i] == '_' && after_digit && i + 1 < t.size()) { after_digit = false; continue; }
+        if (!::digit(t[i])) return false;
+        long long d = digit_value(t[i]);
+        v = v > (INT64_MAX - d) / 10 ? INT64_MAX : v * 10 + d;
+        after_digit = true;
+    }
+    if (!after_digit) return false;
+    *out = minus ? -v : v;
+    return true;
+}
 }  // namespace py
 
 // ---- kits/guide/guide/guide.steps ----------------------------------------------------------------------------

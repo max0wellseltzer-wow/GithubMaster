@@ -38,3 +38,4 @@ filled ends in `_handoff.md`.
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
+| `2026-12-13_1200_012R3Cnb_token-rent-and-retire-noise.md` | no folder. Written in the vault. Start-hook token waste (seven fixes, PR 312), the retire-noise forge, retire reading odds(), the same fixes carried into brain; what was kept on evidence and what is Max's |

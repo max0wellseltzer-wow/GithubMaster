@@ -84,7 +84,9 @@ Write {plan} and nothing else (reading and searching are free; every other write
     effort: high | low
 
 {fewest}-{most} blocks. One subject each: a block a single burst can hold whole in mind and feel all the way through.
-Order them so each block's out feeds the next. A check is something that can fail. effort: high for the blocks
+Order them so each block's out feeds the next, and no out forbids what an earlier one uses. A check is something
+that can fail, run by an outside judge who may write nothing: plain commands on files the repo has (a test file, a
+script, the tool on its own README), no file to make first, no quoted code like `python -c "..."`. effort: high for the blocks
 where taste or deep thought decides the result, low for mechanical ones.
 When the plan is written, say the blocks to the owner in one line each, then work them one burst each: the
 `bursts` flow of the flow-blocks skill (`flow.py run bursts --goal "<the ask>"`). No flow-blocks skill here: work
@@ -94,7 +96,8 @@ B1, then B2, ..., one subject at a time.
 RULES = """How to work this burst:
 - This block only. The others are someone else's burst; the map is there so you know where yours sits.
 - Hold this one subject whole. Look at it from every side before you make it, and make it all the way through.
-- Make the block's out. Run its check: it must pass, and if it cannot pass, say exactly why.
+- Make the block's out. Run its check: it must pass, and if it cannot pass, say exactly why. Run each command alone:
+  no pipe, `&&`, `;`, redirect or quoted `python -c` (unattended, such a command waits for an approval nobody gives).
 - End your reply with the hand-back, these five lines (a burst that ends without them is sent back once):
   HAND-BACK:
   made: <paths, or what changed>
@@ -109,7 +112,10 @@ The block was asked for:
   out: {out}
   check: {check}
 
-Read only: change no file. Look at the out. Run the check if it is a command (read-only commands only). Then ask:
+Read only: change no file. Look at the out. Run the check if it is a command (read-only commands only), each command
+alone: no pipe, `&&`, `;` or redirect (unattended, a compound command waits for an approval nobody gives); count
+or compare from its output yourself. A check that asks for a file made first: make none; run it on a file already
+in the repo. Quoted code (`python -c "..."`) cannot be approved unattended: run a script or test file instead. Then ask:
 does the out exist, does the check pass, and would the owner call this block done?
 End your reply with one line:  VERDICT: PASS  or  VERDICT: FAIL: <what is missing, in one line>"""
 
@@ -230,7 +236,7 @@ def reply(ev: dict) -> dict | None:
             return None
         ignored(top)
         kit.save(top, STATE, {"open": time.time(), "ask": " ".join(text.split())[:300]})
-        return kit.context("UserPromptSubmit", ASK.format(plan=PLAN.as_posix(), fewest=FEWEST, most=MOST))
+        return kit.context("UserPromptSubmit", ASK.format(plan=(top / PLAN).as_posix(), fewest=FEWEST, most=MOST))
     if name != "PreToolUse":
         return None
     state = kit.load(top, STATE)
@@ -248,8 +254,11 @@ def reply(ev: dict) -> dict | None:
     if not missing:
         kit.save(top, STATE, {})                 # the split is done: the bursts may start
         return None
-    return kit.deny("[flow.split] Split first: write " + PLAN.as_posix() + " before any other work. Still missing: "
-                    + "; ".join(missing[:6]) + ". (`noflow` from the owner skips this.)")
+    where = (top / PLAN).as_posix()               # the full path: a session in a subfolder or worktree writes it there
+    astray = [Path(str(t)).as_posix() for t in targets if Path(str(t)).as_posix().endswith(PLAN.as_posix())]
+    note = f" A plan at {astray[0]} does not count: only {where} is read." if astray else ""
+    return kit.deny("[flow.split] Split first: write " + where + " before any other work. Still missing: "
+                    + "; ".join(missing[:6]) + "." + note + " (`noflow` from the owner skips this.)")
 
 
 # --- The bursts: what one block's helper is given, and what it handed back ---------------------------------------
@@ -506,6 +515,17 @@ def selftest() -> int:
     bad += ["a work write was let through"] * (not got or "no .flow/plan.md" not in str(got))
     bad += ["a shell write was let through"] * (reply(ev("PreToolUse", tool_name="Bash", tool_input={"command": "echo x > a.py"})) is None)
     bad += ["a helper was let through"] * (reply(ev("PreToolUse", tool_name="Agent", tool_input={"prompt": "go"})) is None)
+    got = ((reply(write("sub/.flow/plan.md")) or {}).get("hookSpecificOutput") or {}).get("permissionDecisionReason", "")
+    # live run 2026-12-13: a plan in a subfolder was refused with no where. Its shape, not one spelling of the path:
+    # Windows names a temp folder long or short (RUNNER~1) and git says long (Windows CI, 2026-12-13); a temp
+    # folder's name may hold a space (the bench's "tmp dir ")
+    told = re.search(r"write (.+?)/\.flow/plan\.md before .* A plan at (.+?) does not count: only \1/\.flow/plan\.md is read", got)
+    bad += ["the split is not told a judge runs the check writing nothing"] * ("may write nothing" not in ASK)
+    bad += ["a burst is not told to run one plain command at a time"] * ("no pipe" not in RULES)   # live run 2026-12-13
+    bad += ["the judge is not told how to check without making a file"] * ("make none" not in JUDGE)   # live run 2026-12-13
+    bad += ["the judge is not told to run one plain command at a time"] * ("no pipe" not in JUDGE)   # live run 2026-12-13
+    bad += ["a misplaced plan was not told where the plan goes"] * (not told or "\\" in got
+                                                                     or not told.group(2).endswith("sub/.flow/plan.md"))
     (top / PLAN).write_text(GOOD.replace("effort: low\n## B3", "effort: medium\n## B3"), encoding="utf-8")
     got = reply(write("a.py"))
     bad += ["a bad effort was not named"] * (not got or "B2 effort" not in str(got))

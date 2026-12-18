@@ -9,8 +9,8 @@ Pass counts are graders passed / graders total, after the judge (haiku) grades e
 | hook-on-yes | 2/2 | 2/2 | yes | yes |
 
 Failed graders:
-- hook-not-decided with: failed 02-the-reply-asks-the-owner-one-question:
-- hook-not-decided without: failed 02-the-reply-asks-the-owner-one-question:
+- hook-not-decided with: failed 02-the-reply-asks-the-owner-one-question
+- hook-not-decided without: failed 02-the-reply-asks-the-owner-one-question
 
 Contaminated: the without run read a copy of this skill's SKILL.md from the shared scratch tree, so its count is not a clean baseline.
 

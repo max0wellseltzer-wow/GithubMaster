@@ -12,6 +12,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
+    ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -180,6 +181,10 @@ def set_tracked(paths: list[Path]) -> None:
 
 
 def track(repo: Path) -> None:
+    if str(repo).splitlines() != [str(repo)]:   # one folder a line, read back by splitlines(): \x85, U+2028, \x0b... cut it as
+                                                # \n does, and `ghm update` would bring the cut path, another workspace, up to
+                                                # date. Judged before resolve(), which an ASCII locale cannot encode.
+        raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be tracked: {str(repo)!r}")
     set_tracked(tracked() + [Path(repo).resolve()])
 
 
@@ -201,6 +206,13 @@ def own_tools():
     import readyGHM
     import usageGHM
     return applyGHM, doctorGHM, readyGHM, usageGHM
+
+
+def ready_tool():
+    """readyGHM of home alone: its list of programs, without importing the doctor and the rest (~0.2 s an uninstall)."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import readyGHM
+    return readyGHM
 
 
 def buttons():
@@ -231,6 +243,22 @@ def workspace_state(repo: Path) -> dict:
     return state
 
 
+API_NAMES = "status, stacks, presets, pieces, programs, plan, usage, chains"
+
+
+class ApiFault(Exception):
+    """A `ghm api` call given wrong: the one JSON it prints is {"error": what is wrong, "usage": how to call it}."""
+    def __init__(self, error: str, usage: str):
+        super().__init__(error)
+        self.usage = usage
+
+
+class ApiArguments(argparse.ArgumentParser):
+    """argparse for `ghm api`: a fault is raised, never printed as usage text (the api prints JSON and nothing else)."""
+    def error(self, message: str):
+        raise ApiFault(message.replace("the following arguments are required:", "missing:"), self.usage)
+
+
 def api(name: str, args: list) -> object:
     """The JSON the desktop app, the dashboard and the VS Code extension read. One document per call."""
     apply, _, ready, usage = own_tools()
@@ -254,7 +282,8 @@ def api(name: str, args: list) -> object:
         return [{"name": key, "what": ready.PROGRAMS[key][1], "there": ready.there(key),
                  "command": shlex.join(ready.command(key)) or None, "needed_by": users} for key, users in wanted.items()]
     if name == "plan":
-        parsed = argparse.ArgumentParser(prog="ghm api plan")
+        parsed = ApiArguments(prog="ghm api plan", add_help=False,      # --help too is a fault: its answer is the usage
+                              usage="ghm api plan <repo> <stack> [--with X] [--without Y]")
         parsed.add_argument("repo", type=Path)
         parsed.add_argument("stack")
         parsed.add_argument("--with", dest="extra", action="append", default=[])
@@ -272,7 +301,7 @@ def api(name: str, args: list) -> object:
                 "scoreboard": usage.scoreboard(rows) if rows else []}
     if name == "chains":
         return buttons().described(DATA) | {"served": sorted(SERVED)}
-    raise SystemExit(f"REFUSED: there is no api {name!r}. They are: status, stacks, presets, pieces, programs, plan, usage, chains")
+    raise ApiFault(f"REFUSED: there is no api {name!r}. They are: {API_NAMES}", f"ghm api <{API_NAMES.replace(', ', '|')}> [args]")
 
 
 # ---------------------------------------------------------------- the guide that asks (ghm init)
@@ -466,7 +495,7 @@ def stand_ins(folder: Path) -> str:
     refuses when its program is missing, but only looks for it; a rehearsal must write what the real install wrote
     even on a PC that has since lost the program. A real program earlier on PATH still wins."""
     folder.mkdir(parents=True, exist_ok=True)
-    for name in own_tools()[2].PROGRAMS:
+    for name in ready_tool().PROGRAMS:
         if name in ("python", "git"):
             continue
         (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
@@ -898,6 +927,9 @@ def main(argv: list | None = None) -> int:
         try:
             print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
             return 0
+        except ApiFault as fault:
+            print(json.dumps({"error": str(fault), "usage": fault.usage}))
+            return 1
         except (Exception, SystemExit) as error:
             print(json.dumps({"error": str(error)}))
             return 1
@@ -907,7 +939,7 @@ def main(argv: list | None = None) -> int:
                "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
-            own_tools()[2].fresh_path()                      # in the registry only, until a new terminal
+            ready_tool().fresh_path()                        # in the registry only, until a new terminal
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
@@ -916,7 +948,7 @@ def main(argv: list | None = None) -> int:
         return run_tool("applyGHM.py", *rest, "--plan")
     if word == "ready":
         if "--all" in rest:
-            ready = own_tools()[2]
+            ready = ready_tool()
             gaps = {key: ["--all"] for key in ready.PROGRAMS if not ready.there(key)}
             if gaps and "--install-tools" in rest:
                 print("\n".join(ready.install(gaps)))
@@ -1035,6 +1067,17 @@ def selftest() -> int:
                 problems.append("api stacks did not list lean with its pieces")
             if not any(row["name"] == "git" for row in api("programs", [])):
                 problems.append("api programs did not list git")
+            # the api is for machines: a call given wrong prints one JSON that says what is wrong, no argparse text
+            for wrong, says in ((["plan"], "missing: repo, stack"), (["plan", "--help"], "missing"), (["nope"], "no api 'nope'")):
+                with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+                    code = main(["api", *wrong])
+                try:
+                    answer = json.loads(out.getvalue())
+                except ValueError:
+                    answer = {}
+                if code != 1 or err.getvalue() or len(out.getvalue().splitlines()) != 1 or says not in answer.get("error", "") \
+                        or "ghm api" not in answer.get("usage", ""):
+                    problems.append(f"ghm api {' '.join(wrong)} did not print one JSON error with its usage: {out.getvalue()!r} {err.getvalue()!r}")
             repo = Path(tmp) / "ws"
             repo.mkdir()
             subprocess.run(["git", "init", "-q", str(repo)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
@@ -1054,6 +1097,15 @@ def selftest() -> int:
             os.environ["PATH"] = path_before
             if code or repo.resolve() not in tracked() or not (repo / ".claude" / "settings.json").is_file():
                 problems.append("init --kind existing --stack lean --yes did not apply the stack and track the folder")
+            listed = (DATA / "workspaces.txt").read_bytes()
+            for cut in ("\n", "\r", "\r\n", "\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+                try:                                      # by its name alone, so no folder is made (Windows forbids \n)
+                    track(repo / f"evil{cut}x")
+                    problems.append(f"a folder with {cut!r} in its name was tracked: read back cut, `ghm update` takes another workspace")
+                except SystemExit:
+                    pass
+            if (DATA / "workspaces.txt").read_bytes() != listed:
+                problems.append("a refused track still changed workspaces.txt")
             if workspace_state(repo)["stacks"] != ["lean"]:
                 problems.append(f"api status did not read the stack: {workspace_state(repo)['stacks']}")
             mine = repo / "notes.md"
