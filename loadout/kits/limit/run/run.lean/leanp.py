@@ -17,6 +17,9 @@
                                                         one call, no tools: the named files are packed into the
                                                         prompt, Claude answers with whole files, leanp writes them
                                                         and runs the check; on a failure at most two repair calls
+    python .claude/bin/leanp.py --oneshot --check "python -m pytest -q" "task"
+                                                        no file named: the repo's tracked text files are packed (to
+                                                        60 KB, shallowest first); a check that already fails is shown
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -176,9 +179,37 @@ def packed(repo: Path, files) -> str:
     return "\n\n".join(f"=== {f} ===\n{(repo / f).read_text(encoding='utf-8')}" for f in files if (repo / f).is_file())
 
 
+WIDE = 60000        # --oneshot with no file named sends the repo's tracked text files, up to this many bytes
+
+
+def tracked(repo: Path, cap: int = WIDE) -> list:
+    """The repo's tracked text files, shallowest first, that fit in cap bytes together: a small project whole.
+    Bench 2026-12-04 (workshop/research/2026-12-04_lace-4-driver-limits): a one-call fix that is sent only the
+    files the tests import was right 1 of 12; sent everything, 11 of 12. This form on those 4 bug-fix fixtures
+    (2026-12-18, haiku, 3 runs each, bench/rows-oneshot-wide.jsonl in 2026-12-18_burst-control): 12 of 12 right, each
+    fix in the reference's files, mean $0.0012 and 6 s against `--edit --check` at $0.0018 and 10 s (-31%); dearer
+    only where a repair call was needed (two bugs, one hidden behind the other: $0.0021 v $0.0018)."""
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out, size = [], 0
+    for f in sorted(filter(None, done.stdout.split("\0")), key=lambda f: (f.count("/"), f)):
+        try:
+            n = len((repo / f).read_text(encoding="utf-8").encode("utf-8"))
+        except (UnicodeDecodeError, OSError):
+            continue
+        if size + n <= cap:
+            out, size = out + [f], size + n
+    return out
+
+
 def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None) -> int:
     usd, wrote, calls = 0.0, [], 0
+    if not files:
+        files, task = tracked(repo), task + " Reply with only the files you change, each whole and otherwise as it is."
     prompt = f"{task}\n\n{packed(repo, files)}"
+    if check:                                  # a check that fails before the first call is what the task is about
+        r = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode:
+            prompt = f"{task}\n\nNow `{check}` fails:\n{(r.stdout + r.stderr)[-2000:]}\n\n{packed(repo, files)}"
     for attempt in range(3):
         c, env = oneshot_command(prompt, model)
         p = subprocess.run(c, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -378,6 +409,13 @@ def selftest() -> int:
         assert oc[oc.index("--tools") + 1] == "" and env["DISABLE_PROMPT_CACHING"] == "1" and "--max-turns" in oc
         (repo / "s.md").write_text("spec")
         assert packed(repo, ["s.md", "none.md"]) == "=== s.md ===\nspec"
+        (repo / "sub").mkdir()
+        (repo / "sub" / "big.txt").write_text("x" * 50)
+        (repo / "bin.dat").write_bytes(b"\xff\xfe\x00")
+        (repo / "loose.md").write_text("untracked")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "s.md", "sub", "bin.dat"], cwd=repo, check=True)
+        assert tracked(repo) == ["s.md", "sub/big.txt"] and tracked(repo, 10) == ["s.md"]   # text, tracked, inside the cap
     print("selftest ok")
     return 0
 

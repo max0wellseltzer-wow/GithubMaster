@@ -7,7 +7,10 @@ For each top-level folder of the repo (hidden folders and node_modules left out)
 same time in a shell, with GHM_FOLDER (the folder) and GHM_TASK (the question) in its environment. The line must
 print `claude -p --output-format json`: `result` is the folder's card, `total_cost_usd` its cost. Output: one
 `## folder` section per card in folder order, then `N helpers, summed cost $X`. A helper that fails or prints no
-JSON is shown as FAILED, never dropped. Run one bench at a time (ticket 18). Core only: it starts the helpers and
+JSON is shown as FAILED, never dropped. WARM: with three folders or more the first helper runs alone and the rest
+start when it ends, so one helper writes the shared start of the prompt to the cache and the others read it (measured
+2026-12-18, workshop/research/2026-12-18_burst-control/bench/poolwarm.py: 4 haiku helpers on a 20 KB brief nobody had
+cached, $0.0064 and $0.0063 all together, $0.0026 and $0.0025 first alone, -60%, for 1 to 2 seconds more). Run one bench at a time (ticket 18). Core only: it starts the helpers and
 merges; it does not build briefs (fractal_helper.py brief does that).
 """
 
@@ -39,10 +42,15 @@ def pool_one(command: str, repo: Path, folder: str, task: str) -> tuple[str, flo
         return f"FAILED (exit {done.returncode}): {(done.stderr or done.stdout).strip()[:200]}", None
 
 
-def pool_run(repo: Path, task: str, command: str) -> str:
+def pool_run(repo: Path, task: str, command: str, warm: bool = True) -> str:
+    """warm: the first helper runs alone and the rest start when it ends. Helpers started together each write the
+    shared start of their prompt to the cache; after one has written it the others read it at a tenth of the price
+    (WARM in the docstring above). It costs the first helper's seconds, so it is skipped under three folders."""
     folders = pool_folders(repo)
-    with ThreadPoolExecutor(max_workers=max(1, len(folders))) as pool:
-        got = list(pool.map(lambda f: pool_one(command, repo, f, task), folders))
+    first = [pool_one(command, repo, folders[0], task)] if warm and len(folders) > 2 else []
+    rest = folders[len(first):]
+    with ThreadPoolExecutor(max_workers=max(1, len(rest))) as pool:
+        got = first + list(pool.map(lambda f: pool_one(command, repo, f, task), rest))
     cost = sum(c for _, c in got if c is not None)
     parts = [f"## {f}\n{text}" for f, (text, _) in zip(folders, got)]
     unknown = sum(1 for _, c in got if c is None)
@@ -59,7 +67,20 @@ def selftest() -> int:
             "print(json.dumps({'result':'card of '+f+' for '+os.environ['GHM_TASK'],'total_cost_usd':0.25}))")
     command = f'"{sys.executable}" -c "{code}"'
     out = pool_run(repo, "q1", command)
+    for name in ("gamma", "delta"):
+        (repo / name).mkdir()
+    stamp = ("import json,os,time;f=os.environ['GHM_FOLDER'];a=time.time();time.sleep(0.3);"
+             "print(json.dumps({'result':f+' %f %f'%(a,time.time()),'total_cost_usd':0}))")
+    spans = lambda warm: [tuple(map(float, line.split()[1:])) for line in  # noqa: E731
+                          pool_run(repo, "q", f'"{sys.executable}" -c "{stamp}"', warm).splitlines() if line[:1].isalpha()]
+    w, c = spans(True), spans(False)
+    bad_warm = ["the first helper did not end before the others started"] * (not all(w[0][1] <= s for s, _ in w[1:]))
+    bad_warm += ["the others did not run together"] * (max(s for s, _ in w[1:]) >= min(e for _, e in w[1:]))
+    bad_warm += ["warm=False did not start all together"] * (max(s for s, _ in c) >= min(e for _, e in c))
+    for name in ("gamma", "delta"):
+        (repo / name).rmdir()
     bad = ["folders wrong"] * (pool_folders(repo) != ["alpha", "beta"])
+    bad += bad_warm
     bad += ["cards not merged in order"] * ("## alpha\ncard of alpha for q1\n\n## beta\ncard of beta for q1" not in out)
     bad += ["cost not summed"] * ("2 helpers, summed cost $0.5000" not in out)
     os.environ["BREAK"] = "1"
