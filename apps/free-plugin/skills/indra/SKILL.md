@@ -40,6 +40,16 @@ Define once, point many times; keep names far apart.
 - drop no-decision noise (syncs, chit-chat); note its existence in one L3 line
 - large L2: render with sutra-glyph and keep L0/L1 as text. Tested: 3.7k text + 9.2k image tokens answered all 42 Qs that a 42.7k raw log answered
 
+## Decision log
+- One dated line per decision, with the owner's ruling in their own words. A changed ruling is a new row that supersedes the old one by id; never edit history.
+- Start such lines with "decide:" or "quote:". Keep the user's own decisions apart from ones made on their behalf. Paste the last five decisions into each new chat.
+- Standing rules get an ISO date; show the row and ask before saving. Ask before saving any memory or rule.
+
+## Layout and harvest
+- Eight kinds of note: working, events, facts, procedures, decisions, failures, glossary, drafts. One canonical source per project, one owner file per fact; a second decisions list beside the first is the duplicate to avoid.
+- Cap the budget; shed least-read, oldest first, leaving a one-line epitaph. Append instead of rewriting (one rewrite went from 18,282 tokens to 122 in a Claude Code case). Keep a fact only if it recurs; archive, never delete.
+- Write a recipe per solved task. After 3 or more repeats of the same move, offer a script or skill (names stripped). Once only? Do not make one. A correction made twice becomes a checklist or regex scan.
+
 ## Update, don't append
 Consolidate: edit the line in place, move the old value into `was`. Claude picks arbitrarily between contradicting instructions, so one current value per fact. Hand the user the whole updated block (or a small patch) to replace their stored copy.
 

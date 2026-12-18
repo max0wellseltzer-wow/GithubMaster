@@ -15,6 +15,16 @@ Answer from the few sections that matter, and show where they came from.
 4. If the answer looks cut off, raise the budget once (`-t 3000`) or read the neighbouring line range; do not read the whole file.
 5. Tag what you say: [CHECKED] if a packed section states it, [GUESS] if you are filling in.
 
+## Quote or say NOT IN CONTEXT
+Never answer about the notes unless you can quote the line (file:line). Otherwise say NOT IN CONTEXT; never answer from memory of the topic. Retry once with broader terms and list the terms searched. Reply "I don't know" rather than a near-miss figure.
+
+## Several questions at once
+Pack one short verbatim context per question; never put the whole file beside them. Scan the outline first and go deep only where the answers disagree.
+
+## Packing the passages
+- Prefix each passage with its file path and heading chain (a passage that never names its own topic is still found by it).
+- Put the best passages first and last, the weakest in the middle; drop near-duplicates.
+
 ## Limits
 
 - Scoring is word overlap, not meaning; a section phrased with different words can be missed.

@@ -26,6 +26,9 @@ The main failure here is self-flattery: a pattern from three cases becomes a "la
    - UNSEARCHED: could not search.
 5. Before saying that a document or earlier answer missed something, search that material for it first.
 
+## Before writing new code or a skill
+Write the job as input -> action -> output, then find the nearest existing thing (search the user's uploaded files and the web first) and answer one of: EXTEND (add to it), WRAP (call it from a thin layer), EXISTS (use it as is), NEW. Never answer NEW without having searched, and list the queries run.
+
 ## For each survivor
 
 State its single point of failure: the one assumption every link in its argument shares. Stress it (change it and report how much the answer moves) and say whether anyone has measured it. A result that survives the stress is a strength; say so.

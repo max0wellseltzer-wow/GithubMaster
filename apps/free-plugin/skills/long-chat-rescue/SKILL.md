@@ -42,7 +42,13 @@ Rules:
 - Drop dead ends and pleasantries; keep a dead end only when it stops a repeat (one line under DECISIONS).
 - Optimize for total effort to finish the task, not the shortest summary.
 
+Carry the user's words, not your paraphrase:
+- Copy rulings ("never", "always", "only ...") and the newest messages word for word, and restate the last request verbatim. A summary loses rulings; in a Claude Code measure only 17% of user constraints survived compaction. Where summary and the user's words differ, the user's words win.
+- Name tool outputs nothing later refers to (listings, greps, whole-document reads) and drop them before summarising. Keep the reads and test results a later edit relies on.
+
 ## 3. Check the summary
+
+After any summary or rewrite, diff old against new: list the numbers, paths and names that vanished (and quoted strings and commands kept; check both directions), and say what would be lost. A claim with a single supporting source is kept, labelled [weak]. Do the diff by eye or with a short script (`re.findall` for numbers and paths in each text, then a set difference).
 
 Ask five test questions of the summary alone: what was the original error, which files changed, what was decided about the main issue, what is the next step, what constraints did the user set. If any answer is missing or guessed, the summary lost something: add it.
 

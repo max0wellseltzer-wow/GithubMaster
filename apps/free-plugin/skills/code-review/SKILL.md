@@ -29,6 +29,16 @@ Score each possible issue 0 to 100 internally:
 - 100: certain; the code as written fails.
 Report only issues at 80 or above. If something below that matters a lot (for example a possible security hole you cannot confirm), list it under "Worth checking" in one line, marked unconfirmed.
 
+## Lenses (run each once, silently)
+- Silent failures: for each catch or except block, list every kind of unexpected error it could hide.
+- Comments and docs: does each claim (stated scope, regex, counts, cited line, imports) match the code? Flag AI-sounding filler comments.
+- Hidden dependencies: time zone, locale, current directory, environment. Flipped operators and logic no test checks. Nondeterminism: would two runs give the same output? Duplicated logic that will drift.
+- Rules a file states once in its header apply to everything below it; they are the layer most often missed.
+- Before calling code dead, check entry points, flags, documented commands, dynamic loaders and selftests; a function can have a real caller elsewhere.
+
+## Never pre-filter by severity
+Do not tell yourself or a second reviewer "only report high-severity issues": it is followed literally, precision rises and recall collapses. Collect every finding with a severity first; filter in a second pass.
+
 ## Output
 
 1. One line saying what was reviewed and what it appears to do.
@@ -36,5 +46,7 @@ Report only issues at 80 or above. If something below that matters a lot (for ex
 3. If nothing clears the bar, say the code meets the standard, plus a one-line summary. Do not invent findings to look thorough.
 
 Group all fixes so the user can apply them once.
+
+Make findings actionable: location, replacement text, priority, one chosen option (not a menu). Lead with the real finding. Close cheap-to-check risks now; for the rest give the exact command or check to run. "NOT CHECKED" with no next step is padding. End with a verdict or action line, for example "Action: none, all 9 names are live" or "Action: fix 2 and 3, then ship".
 
 Adapted from GithubMaster role code-reviewer-official.md

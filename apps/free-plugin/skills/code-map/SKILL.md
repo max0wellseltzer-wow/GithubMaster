@@ -37,6 +37,12 @@ When the user uploads a zip, a repo, or 5+ code or note files, run map.py init f
 - `map.py init --graph bundle.zip` alone (no source): def, callers, outline answer from graph.json; opening line ranges needs the source uploaded too.
 - At the end of a long session with an uploaded project, offer once: download the graph bundle (or put it in a Project) to skip the rebuild next chat.
 
+## Reading order and hygiene
+- Rank files by how many others import them (`importers FILE`, `god-nodes`) and read the most-imported first. Keep an index as fixed-size cards (path, what it holds, what it imports) so every file costs the same to scan. Reads were 76.1% of an agent's tokens in arXiv 2601.16746; the map exists to cut them.
+- Leave dependency, venv, cache, minified and archive folders out of the zip.
+- Twin code (`_v2`, `_new`, same body) may be deliberate: a same-body pair can be two real functions that happen to match. Report it; do not merge it unasked.
+- Before writing new code in someone's repo, sample 3 to 5 files and match their style (naming, error handling, imports).
+
 ## Caveats
 - graphify languages: Python, JS/TS, Go, Rust, Java, C/C++, C#, Ruby, PHP, Kotlin, Scala, Swift, Lua, Zig, Elixir, Bash and more.
 - Fallback is stdlib ast (Python only) plus Markdown headings: def, callers, callees, outline, importers, god-nodes, overview, section, query. No affected, cycles.
