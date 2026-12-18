@@ -51,4 +51,10 @@ Ask five test questions of the summary alone: what was the original error, which
 
 Then tell the user in one line: keep working with the summary pinned at the top of the next message, or paste it into a fresh chat.
 
+## Find what you keep re-sending
+
+If the user uploads their claude.ai export (Settings > Privacy > Export data > conversations.json) or a pasted chat,
+run `python3 -I scripts/repeats.py <file>`. It shows how much of what they send repeats earlier text and lists blocks
+pasted into 2+ chats. Offer to turn those blocks into one Project file or pinned note, sent once instead of every chat.
+
 Source: https://github.com/muratcankoylan/Agent-Skills-for-Context-Engineering (MIT)

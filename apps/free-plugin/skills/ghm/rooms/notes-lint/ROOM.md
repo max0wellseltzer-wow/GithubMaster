@@ -23,3 +23,9 @@ Notes rot: paths move, numbers change, copies drift. The script finds the mechan
 
 - The script only reads. Report its lines as printed, then your fixes.
 - Do not claim a path is gone just because it is not uploaded.
+
+## Provenance check
+
+For notes meant to last (findings, decisions), run `python3 -I scripts/provenance.py note.md [--today YYYY-MM-DD]`.
+Each note needs a --- header with date, by, sources ([^key] each), verified, stale_after; each source must be cited in
+the text, and a `type: finding` needs a "What would kill it" line. It warns on unverified and stale notes.

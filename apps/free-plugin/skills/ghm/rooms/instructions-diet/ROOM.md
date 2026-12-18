@@ -32,3 +32,9 @@ Then list each non-KEEP line with its tag and one-line reason.
 
 - Propose only. Apply cuts after the user approves, and give the trimmed text to paste back.
 - Never cut a safety or limit rule the user wrote in their own words without asking.
+
+## Script
+
+Save the instructions to a file and run `python3 -I scripts/instr_lines.py instructions.md [uploaded_repo_folder]`.
+It tags each line STALE / CODE / REPEAT / DEFAULT / KEEP and prints the bytes and tokens the cuts would save on
+every message. Propose cutting STALE, REPEAT and DEFAULT lines; ask before cutting CODE lines.

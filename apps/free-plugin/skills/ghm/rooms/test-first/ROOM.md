@@ -32,3 +32,9 @@ Fix what breaks, rerun. Report: "red run: names; green run: same names; hostile:
 
 - The sandbox cannot show Windows-only or other-OS behavior; say "not reproduced here" for those.
 - Tests written after the code tend to pass the code. If you already wrote the code, delete the tests' trust: plant bugs in a copy and confirm the tests catch them.
+
+## Scripts (uploaded Python code)
+
+- `python3 -I scripts/flip.py <file.py> -- <test command>` flips ==, <, >, and/or, True/False one at a time and names
+  each SURVIVOR line: logic no test checks. Write a test for each survivor, then rerun until none survive.
+- `python3 -I scripts/same_tests.py <folder>` lists tests whose bodies are the same once names are blanked: merge or delete them.

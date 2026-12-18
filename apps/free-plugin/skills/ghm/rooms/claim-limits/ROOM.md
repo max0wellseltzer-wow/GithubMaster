@@ -23,3 +23,9 @@ A cheap wrong answer is a loss. A shorter honest answer beats a longer confident
 ## Example
 
 "The total is 412 [CHECKED, summed the 9 rows pasted; the footnote rows were not included]. The export probably dropped blanks [GUESS; NO evidence in the file]."
+
+## Script
+
+For a long report, tag each bullet [S0] proved / [S1] estimated / [S2] testable guess / [S3] long shot, then run
+`python3 -I scripts/tiers.py draft.md`. It faults a claim with no tag, an S0 with no `proof:`, an S1 with no spread
+(n=, ±, range, CI), an S2 with no `test:`, and warns when an S3 is used as a premise. Fix every FAULT before sending.

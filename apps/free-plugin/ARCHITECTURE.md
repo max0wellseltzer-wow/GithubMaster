@@ -24,10 +24,12 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
    rules were dropped: current Sonnet matched them in every test.
 2. **Direct skill (1):** code-map. The handoff packet template lives in the door: at 8, 16, 24 messages the
    reply itself ends with a `ghm continue` block the user copies into a new chat (no extra turn).
-3. **Rooms (73):** `skills/ghm/rooms/<name>/ROOM.md` plus their scripts. Opened by name (`ghm <name>`), by
+3. **Rooms (75):** `skills/ghm/rooms/<name>/ROOM.md` plus their scripts. Opened by name (`ghm <name>`), by
    `routes.md` when the table is unclear, or by the user ("ghm room steps").
 4. **Tools:** stdlib or PyPI scripts inside the rooms (code-map's graphify map, scrub, seal, notes lint, page
-   check, quote check, image cost...). They run in the chat's own sandbox.
+   check, quote check, image cost...). They run in the chat's own sandbox. Six are ported from main GHM
+   with no hook kit: tiers (confidence tags), instr_lines (instructions diet), flip and same_tests (test strength),
+   provenance (lasting notes), repeats (what you keep re-sending, from a claude.ai export).
 5. **Workspace:** a free Project with ghm switched on in its instructions and a STATE.md file (goal, next steps,
    settled decisions, dated facts, open asks), rewritten on "save state" and re-uploaded by the user.
 
