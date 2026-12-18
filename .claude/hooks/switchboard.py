@@ -121,9 +121,35 @@ def slot_name(command: str) -> str:
     return f"{name}.{word}" if word else name
 
 
-def absorb(settings: dict, board: dict) -> dict:
+def bare(command: str) -> str:
+    """A hook command without the hookrun wrapper, so `sh ".../hookrun" python x.py` and `python x.py` are one hook."""
+    return re.sub(r'^sh\s+"[^"]*hookrun"\s+', "", command.strip())
+
+
+def packed(repo: Path) -> set:
+    """The start hooks cache.startpack runs itself (its list, `first ` and `@REGEX ` marks taken off)."""
+    listed = repo / ".claude" / "startpack.txt"
+    lines = listed.read_text(encoding="utf-8").splitlines() if listed.is_file() else []
+    return {bare(re.sub(r"^(?:first\s+|@\S+\s+)+", "", line.strip())) for line in lines if line.strip() and not line.startswith("#")}
+
+
+def absorb(settings: dict, board: dict, pack: set = frozenset()) -> dict:
     """Move every plain (not async) hook in settings into board's slots; wire one board entry per event.
-    A hook already a slot (same event, matcher and command) is dropped from settings, never doubled."""
+    A hook already a slot (same event, matcher and command) is dropped from settings, never doubled. While a slot runs
+    cache.startpack, a start hook its list (pack) holds is no slot of its own: it ran twice and the session read its
+    text twice (2026-12-18: an apply re-wired doctorGHM, readyGHM, state_packet and plan_guard; doctor's 473 B came twice)."""
+    starts = any(s["event"] == "SessionStart" and "cache_startpack" in s["command"] for s in board["slots"])
+    doubled = (lambda event, command: starts and event == "SessionStart" and bare(command) in pack)
+    board["slots"] = [s for s in board["slots"] if not doubled(s["event"], s["command"])]
+    # one hook, one slot per event and matcher: `sh .../hookrun python x.py` and `python x.py` are the same hook, and an
+    # apply that wired the bare form beside the wrapped one ran it twice (2026-12-18: save_ladder at 3 events, plan_guard)
+    seen, once = set(), []
+    for s in board["slots"]:
+        same = (s["event"], s.get("matcher", ""), bare(s["command"]))
+        if same not in seen:
+            seen.add(same)
+            once.append(s)
+    board["slots"] = once
     taken = {s["id"] for s in board["slots"]}
     hooks = settings.get("hooks", {})
     for event, groups in list(hooks.items()):
@@ -135,8 +161,9 @@ def absorb(settings: dict, board: dict) -> dict:
                 if hook.get("type", "command") != "command" or hook.get("async") or is_board(command):
                     left.append(hook)
                     continue
-                if any(s["event"] == event and s["command"] == command and s.get("matcher", "") == group.get("matcher", "")
-                       for s in board["slots"]):
+                if doubled(event, command) or any(
+                        s["event"] == event and bare(s["command"]) == bare(command) and s.get("matcher", "") == group.get("matcher", "")
+                        for s in board["slots"]):
                     continue
                 sid, n = f"{event}:{slot_name(command)}", 2
                 while sid in taken:
@@ -154,7 +181,7 @@ def absorb(settings: dict, board: dict) -> dict:
 
 def adopt(repo: Path) -> dict:
     board = json_in(repo, MANIFEST) or {"version": 1, "budgets": {}, "slots": []}
-    settings = absorb(json_in(repo, SETTINGS), board)
+    settings = absorb(json_in(repo, SETTINGS), board, packed(repo))
     write_whole(repo / MANIFEST, board)
     write_whole(repo / SETTINGS, settings)
     return board
@@ -580,6 +607,18 @@ def selftest() -> int:
             return (run("SessionStart", {"source": source})[1].get("hookSpecificOutput") or {}).get("additionalContext", "")
 
         assert slot_name('F="$D/fresh_start.py"; [ -f "$F" ] && python -S -B "$F" || true') == "fresh_start"
+        pack_board = {"slots": [{"id": "SessionStart:cache_startpack.hook", "event": "SessionStart", "command": "python cache_startpack.py --hook"},
+                                {"id": "SessionStart:doc.start", "event": "SessionStart", "command": "python doc.py --start"}]}
+        pack_settings = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": 'sh "$D/hookrun" python plan.py'},
+                                                               {"type": "command", "command": "python own.py"}]}]}}
+        absorb(pack_settings, pack_board, {"python doc.py --start", "python plan.py"})
+        assert [s["id"] for s in pack_board["slots"]] == ["SessionStart:cache_startpack.hook", "SessionStart:own"], \
+            f"a start hook cache.startpack runs was slotted again: {[s['id'] for s in pack_board['slots']]}"
+        wrapped = {"slots": [{"id": "UserPromptSubmit:p", "event": "UserPromptSubmit", "command": 'sh "$D/hookrun" python p.py'},
+                             {"id": "UserPromptSubmit:p~2", "event": "UserPromptSubmit", "command": "python p.py"}]}
+        absorb({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python p.py"}]}]}}, wrapped)
+        assert [s["id"] for s in wrapped["slots"]] == ["UserPromptSubmit:p"], \
+            f"a hook and its hookrun-wrapped twin both kept a slot: {[s['id'] for s in wrapped['slots']]}"
         assert slot_name('python -S -B "$D/memory.py" --start') == "memory.start"
         board = adopt(repo)
         wired = json_in(repo, SETTINGS)

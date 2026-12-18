@@ -113,7 +113,8 @@ def save(target: Path, settings: dict) -> None:
     board = target.with_name("switchboard.json")
     if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
         slots = json.loads(board.read_text(encoding="utf-8-sig"))
-        settings = switchboard().absorb(settings, slots)
+        board_code = switchboard()                            # a start hook cache.startpack lists is not slotted twice
+        settings = board_code.absorb(settings, slots, board_code.packed(target.parent.parent))
         board.write_text(json.dumps(slots, indent=2) + "\n", encoding="utf-8")
     target.parent.mkdir(parents=True, exist_ok=True)
     whole = target.with_name(target.name + ".tmp")

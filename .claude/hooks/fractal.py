@@ -642,7 +642,13 @@ def helped(repo: Path) -> str:
     """HELP as the workspace's preset has it: the graph-first opening when the preset's steps send code to graphify."""
     preset = repo / ".claude" / "preset.md"
     steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
-    graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
+    fractal_first = re.search(r"fractal[^\n]*find", steps, re.I)
+    # a workspace whose start runs graph_map.py is graph first: that hook says "Find code through the graph ... before
+    # grep" itself. The bone cut (2026-12-18) took that step out of preset.md, and this hook then told every session
+    # "BEFORE any grep" use fractal, the opposite of graph_map's line, 120 B more each start.
+    wired = any("graph_map.py" in (repo / ".claude" / f).read_text(encoding="utf-8", errors="replace")
+                for f in ("startpack.txt", "switchboard.json", "settings.json") if (repo / ".claude" / f).is_file())
+    graph_first = (re.search(r"graphify[^\n]*before grep", steps, re.I) or wired) and not fractal_first
     # graph first: the `~` ties sentence goes, graphify's own start line already says `graphify callers <name>` (GHM, 2026-12-16)
     if graph_first and os.environ.get("GHM_START") == "full":     # the bench's other arm: the sentence kept
         return GRAPH_FIRST + HELP.split("\n", 1)[1]
@@ -965,6 +971,12 @@ def selftest() -> int:
     frugal = helped(tmp)
     (tmp / ".claude" / "preset.md").write_text("PRESET sure-quality\n1. Locate: `fractal.py find`, then `open`.\n", encoding="utf-8")
     sure = helped(tmp)
+    (tmp / ".claude" / "preset.md").write_text("PRESET spark-long\nREAD: line ranges.\n", encoding="utf-8")
+    (tmp / ".claude" / "startpack.txt").write_text('python -S -B "$CLAUDE_PROJECT_DIR/x/graph_map.py"\n', encoding="utf-8")
+    mapped = helped(tmp)
+    (tmp / ".claude" / "startpack.txt").unlink()
+    bad += ["a workspace whose start runs graph_map was told fractal comes before any grep"] * ("BEFORE any grep" in mapped)
+    bad += ["a workspace with no graph step lost fractal first"] * ("BEFORE any grep" not in helped(tmp))
     bad += ["a graph-first preset was told fractal comes before any grep"] * ("Card index for folders, files and notes." not in frugal or "BEFORE any grep" in frugal)
     bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
     bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))

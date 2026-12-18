@@ -65,6 +65,7 @@ def configure(list_rel: str) -> None:
     stem = Path(list_rel).stem
     LIST, STATE, FULL, OFF = list_rel, f"ghm-{stem}.json", f"ghm-{stem}.md", f"ghm-{stem}-off.txt"
     TAG = "" if stem == "startpack" else ":" + stem
+STEADY = 0.5   # a hook that said the same thing in at least this share of past starts is laid out first
 MARK = re.compile(r"^\s*(?:[-*+>]|\d+[.)])\s*")
 SLOW_MS, RENT_SEEN, MIN_STARTS = 1500, 20, 5     # a median from fewer starts says too little
 
@@ -202,7 +203,9 @@ def pack(results: list, stable: dict, limit: int, pointer: str) -> tuple:
             continue
         keep.append((rank, name, body))
         total += size
-    keep.sort(key=lambda c: (-stable.get(c[1], 0.0), c[0]))  # stable first, then list order
+    # steady first, then list order. Two tiers, not the raw share: a share that moves 0.67 -> 0.75 at each start
+    # reordered the chunks, so two starts in a row never gave the same bytes and the prompt-cache prefix broke.
+    keep.sort(key=lambda c: (stable.get(c[1], 0.0) < STEADY, c[0]))
     text = "\n\n".join(body for _, _, body in keep)
     if cut:
         text += f"\n\n[startpack: {', '.join(cut)} cut past {limit} B; all of it: {pointer}]"
@@ -466,6 +469,9 @@ def selftest() -> int:
     reply(ev)
     again = (reply(ev) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += ["stable text not laid out before the clock"] * (not again.startswith("Batch") or again.find("now ") < again.find("own line"))
+    twins = [{"name": n, "text": f"{n} says the same long line", "system": ""} for n in ("a.py", "b.py", "c.py")]
+    orders = {pack(twins, shares, 9999, "")[0] for shares in ({"a.py": 0.67, "b.py": 0.75}, {"a.py": 0.75, "b.py": 0.8})}
+    bad += [f"a moving share reordered two steady hooks: {orders}"] * (len(orders) != 1 or not orders.pop().startswith("a.py"))
     rows = startpack_rows(top)
     bad += [f"ledger rows wrong: {sorted(rows)}"] * (len(rows.get("clock.py", [])) != 3 or len(rows) != 5)
     heads = {n: v.get("head") for n, v in kit.load(top, STATE).items()}
