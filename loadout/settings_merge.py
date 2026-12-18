@@ -184,6 +184,11 @@ def forms(rules: list) -> list:
     return out
 
 
+def protect(paths: list) -> list:
+    """One path or glob per entry -> its Edit and Write deny rules (the pair every protected file needs)."""
+    return [f"{tool}({path})" for path in paths for tool in ("Edit", "Write")]
+
+
 def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
     """Append each hook group, deny rule and ask rule that is not already present, a shell rule in every
     form (forms). Returns the new settings."""
