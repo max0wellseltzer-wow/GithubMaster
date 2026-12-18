@@ -88,3 +88,12 @@ Each is a paired run on one copy (the 2026-12-13 rule: no winner from cells that
 3. forge-ledger vs bone-ledger, start tokens only (`startctx.py`): the transposon's saving per request, no grading needed.
 4. forge-tide vs forge-ledger on a long-task sheet (none fits yet; bench plan item 3 needs one too).
 5. forge-soft vs ship-guarded on a sheet that trips guards: RIGHT and turns.
+
+## 6. First bench round: void (2026-12-18, 09:50-10:18 UTC)
+All six forge-max headroom rows (usage.txt 10986-10991) were WRONG, and none of them measures forge-max. Because forge-max
+was the default and not yet proven, doctorGHM told each exam copy `python /home/user/GithubMaster/loadout/doctorGHM.py .`.
+Haiku followed that whole path into the real GHM, did the exam there, and the grader read the copy, which nobody had touched.
+bone-ledger's RIGHT rows were run at 08:xx, when the doctor said nothing. Fixed in bfb5df82: `doctorGHM.tool_path` now names
+`loadout/<tool>` inside a GHM copy. The leaked answers were taken out of the main folder (saved to
+/tmp/usageGHM-leaked-exam-answers.diff). With no `base`, an exam sheet copies the working tree, so a dirty main folder spoils
+later copies. Rows written after 10:18 count; rows before it do not.
