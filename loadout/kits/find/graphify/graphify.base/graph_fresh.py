@@ -607,7 +607,7 @@ def heavy_selftest(tempfile) -> list:
         hooks.mkdir(parents=True, exist_ok=True)
         (hooks / "post-commit").write_text("#!/bin/sh\n# graphify-hook-start\necho rebuild\n", encoding="utf-8")
         (hooks / "post-merge").write_text("#!/bin/sh\n# graphify-merge-hook-start\necho rebuild\n", encoding="utf-8")
-        (hooks / "post-checkout").write_text("#!/bin/sh\necho someone else's hook\n", encoding="utf-8")
+        (hooks / "post-checkout").write_text("#!/bin/sh\necho another tool hook\n", encoding="utf-8")
         git_hooks()
         git_hooks()
         text = (hooks / "post-commit").read_text(encoding="utf-8")
