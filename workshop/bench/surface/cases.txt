@@ -36,3 +36,7 @@
 31-brief          | brief
 32-api-plan-bare | api plan
 33-context-none  | context show {ws}
+34-bare-here     |
+35-fix-alive     | fix {ws}
+36-fix-plan      | fix {ws} --plan
+37-go-again      | go {ws}

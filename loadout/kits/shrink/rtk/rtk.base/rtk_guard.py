@@ -53,6 +53,16 @@ def alive() -> str:
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+    if "switchboard.py" in wired:       # the switchboard runs the hooks then, and the settings name none of them: its
+        try:                            # slots are the wiring (2026-12-18: RTK was told off here while both hooks ran)
+            slots = json.loads((SOURCES[0].parent / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+            mine = [slot for slot in slots if slot.get("event") == "PreToolUse" and "rtk" in str(slot.get("command"))]
+            if any(slot.get("mode") == "off" for slot in mine):     # the owner's switch: said, never wired back unasked
+                return "RTK IS OFF: switched off on the switchboard. `ghm context on " + " ".join(
+                    str(slot.get("id") or "rtk") for slot in mine if slot.get("mode") == "off") + "` switches it back on."
+            wired += json.dumps([slot.get("command") for slot in mine])
+        except (OSError, ValueError, AttributeError):
+            pass
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
@@ -174,6 +184,23 @@ def selftest_start() -> list:
             unwired = alive()
         finally:
             SOURCES, os.environ["PATH"] = held, path
+    with tempfile.TemporaryDirectory() as tmp:            # rtk installed, its hooks slots of the switchboard: wired
+        fake = Path(tmp) / ("rtk.exe" if os.name == "nt" else "rtk")
+        fake.write_text("#!/bin/sh\n", encoding="utf-8")
+        fake.chmod(0o755)
+        board_hook = {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'}]}
+        (Path(tmp) / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [board_hook]}}), encoding="utf-8")
+        slots = [{"event": "PreToolUse", "mode": "on", "command": command} for command in ("rtk hook claude", "python rtk_guard.py")]
+        (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": slots}), encoding="utf-8")
+        SOURCES, os.environ["PATH"] = [Path(tmp) / "settings.json", Path(tmp) / "none.json"], tmp + os.pathsep + path
+        try:
+            on_board = alive()
+            (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [dict(slot, mode="off") for slot in slots]}), encoding="utf-8")
+            board_off = alive()
+        finally:
+            SOURCES, os.environ["PATH"] = held, path
+    bad += [f"rtk wired as switchboard slots was told off: {on_board[:80]!r}"] * ("RTK IS OFF" in on_board or "put back" in on_board)
+    bad += ["rtk's switchboard slots switched off, and the start was not told"] * ("ghm context on" not in board_off)
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
         "RTK IS OFF" not in unwired and "put back" not in unwired))
     return bad

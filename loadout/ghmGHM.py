@@ -4,11 +4,14 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 `python loadout/ghmGHM.py <command>`. Every command below is a thin door into a tool that already exists here
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
+    ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
     ghm plan <repo> <stack> [...]    what a stack would install; installs nothing (--measured: its bench row)
+    ghm                              where you are, what is wrong, the one command to run next (this list: ghm help)
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
+    ghm fix [<repo>] [--plan]        the doctor's faults repaired; what only a person can decide is left, with its command
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
@@ -937,11 +940,134 @@ Stuck: <name the one thing that blocks the Done check, then stop and ask; never 
 
 # ---------------------------------------------------------------- the door
 
+def here() -> Path:
+    """The workspace a command typed with no folder means: this folder, or the nearest one above it GHM was applied to."""
+    at = Path.cwd().resolve()
+    return next((folder for folder in (at, *at.parents) if has_ghm(folder)), at)
+
+
+def said(command: str, repo: Path) -> str:
+    """A doctor's remedy as a person types it here: the folder left out when it is the one they stand in."""
+    return command.replace(" {ws}", "" if repo == here() else f' "{repo.as_posix()}"')
+
+
+def status() -> int:
+    """Bare `ghm`: where you are, what is wrong, and the one command to run next. Until 2026-12-18 it printed the menu
+    of every command (`ghm help` still does), which answers "what is there?" and never "what now?"."""
+    repo = here()
+    if not has_ghm(repo):
+        known = [path for path in tracked() if path.is_dir()]
+        print(f"{repo.as_posix()}: not a GHM workspace" + (f" ({len(known)} tracked on this PC: ghm list)" if known else ""))
+        print("next: ghm go          (the stack that fits this folder, applied; `ghm go --plan` only shows it)")
+        print("every command: ghm help")
+        return 0
+    apply, doctor, ready, _ = own_tools()
+    try:
+        stacks, found = apply.chosen(repo)[0], doctor.faults(repo)
+        lacking = sorted(ready.missing(ready.workspace(repo)))
+    except (Exception, SystemExit) as error:
+        stacks, found, lacking = [], [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"], []
+    record = repo / ".claude" / "preset.txt"
+    preset = (record.read_text(encoding="utf-8").split() or [""])[0] if record.is_file() else ""
+    print(f"{repo.as_posix()}: " + "; ".join(part for part in (stacks and "stack " + ", ".join(stacks), preset and "preset " + preset) if part))
+    if found:
+        print(f"{len(found)} fault{'s' if len(found) > 1 else ''}:")
+        print("".join(f"    {line}\n" for line in found[:5]) + (f"    ... {len(found) - 5} more: ghm doctor\n" if len(found) > 5 else ""), end="")
+        fixable = any(doctor.remedy(line)[0] for line in found)
+        print("next: " + (said("ghm fix {ws}", repo) + "          (repairs what it can, then says what is left)" if fixable
+                          else said(doctor.remedy(found[0])[1], repo)))
+    elif lacking:
+        print(f"alive, but {len(lacking)} program{'s' if len(lacking) > 1 else ''} its pieces run {'are' if len(lacking) > 1 else 'is'} "
+              f"not installed: {', '.join(lacking)}")
+        print("next: " + said("ghm ready {ws} --install-tools", repo))
+    else:
+        print("alive: every piece is present, current and running")
+        print("next: nothing to repair. `ghm brief` is the brief to fill in before a task; "
+              + said("`ghm usage {ws}`", repo) + " what its sessions spent")
+    print("every command: ghm help")
+    return 1 if found else 0
+
+
+def fix(argv: list) -> int:
+    """`ghm fix [<ws>] [--plan]`: the doctor's faults repaired. The doctor says what is wrong and changes nothing; this
+    does what its lines used to tell a person to do: the carried hook copies put back or taken out (the doctor's own
+    start repairs), then the recorded stack applied again when a fault is one apply mends (doctorGHM.MEND). What only
+    a person can decide (a hook copy edited in the workspace, a program to install, a settings key named twice) is
+    left, each with its command. --plan shows the same and writes nothing."""
+    plan = "--plan" in argv
+    folders = [arg for arg in argv if not arg.startswith("-")]
+    repo = Path(folders[0]).resolve() if folders else here()
+    apply, doctor, _, _ = own_tools()
+    before = doctor.faults(repo)
+    if not before:
+        print(f"{repo.as_posix()}: alive\nNOTHING TO FIX")
+        return 0
+    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line)[0] else 'yours'}: "  # noqa: E731
+                                  f"{said(doctor.remedy(line)[1], repo)}\n" for line in found)
+    if plan:
+        print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}\n{lines(before)}PLAN ONLY: nothing was changed")
+        return 0
+    did = [f"put back {name} from GithubMaster" for name in doctor.refresh(repo)]
+    did += [f"took out {name}: nothing here runs it" for name in doctor.unserved(repo)]
+    did += [f"took the twin hook {name} out of .claude/settings.local.json" for name in doctor.untwin(repo)]
+    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and apply.chosen(repo)[0]:
+        done = subprocess.run([sys.executable, "-B", str(tool("applyGHM.py")), str(repo)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+        last = ((done.stdout if not done.returncode else done.stderr or done.stdout).strip().splitlines() or ["no output"])[-1]
+        did.append(f"applied the recorded stack again: {last}")
+    after = doctor.faults(repo)
+    print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}, {len(before) - len([f for f in after if f in before])} fixed")
+    print("".join(f"    {line}\n" for line in did), end="")
+    if after:
+        print(f"{lines(after)}NOT ALIVE: {len(after)} left, each with its command above")
+        return 1
+    print("FIXED: alive")
+    return 0
+
+
+def go(argv: list) -> int:
+    """`ghm go [<folder>] [--plan]`: a folder made a workspace with no question asked. `ghm fit` reads the folder and
+    names the stacks that fit it, `ghm apply` installs them, and the last lines are the undo and what to do next.
+    `ghm init` is the same with questions. A folder that is a workspace already gets `ghm fix`: go is safe to repeat."""
+    plan = "--plan" in argv
+    folders = [arg for arg in argv if not arg.startswith("-")]
+    repo = Path(folders[0]).expanduser().resolve() if folders else Path.cwd().resolve()
+    if not repo.is_dir():
+        print(f"REFUSED: {repo.as_posix()} is not a folder. A new one: ghm new seed <folder> --purpose \"<one sentence>\"")
+        return 1
+    if has_ghm(repo):
+        print(f"{repo.as_posix()} is a GHM workspace already: checking it instead")
+        return fix([str(repo), *(["--plan"] if plan else [])])
+    fit = home() / "workshop" / "bench" / "fitGHM.py"
+    read = subprocess.run([sys.executable, "-B", str(fit), str(repo), "--json"], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT) if fit.is_file() else None
+    try:
+        picks = [(row["stack"], row["why"]) for row in json.loads(read.stdout)["stacks"]]
+    except (AttributeError, ValueError, KeyError, TypeError):
+        picks = [("frugal", "the conservative default (the folder could not be read for a closer fit)")]
+    print(f"{repo.as_posix()}: fits")
+    print("".join(f"    {stack:<9} {why}\n" for stack, why in picks), end="")
+    sys.stdout.flush()
+    names = [stack for stack, _ in picks]
+    code = run_tool("applyGHM.py", str(repo), *names, *(["--plan"] if plan else []), alone=True)
+    if plan:
+        print("to do it: " + said("ghm go {ws}", repo))
+    elif code:
+        print(f"NOT SET UP: the lines above say why. Programs its pieces run: ghm ready \"{repo.as_posix()}\" --install-tools")
+    else:
+        track(repo)
+        print(f"undo: ghm uninstall \"{repo.as_posix()}\" --yes   (takes out only what this wrote; a backup is kept)")
+        print("next: start a session in the folder. `ghm` there says how it stands")
+    return code
+
+
 def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
         return selftest()
-    if argv[:1] in ([], ["-h"], ["--help"], ["help"]):
+    if not argv:
+        return status()
+    if argv[:1] in (["-h"], ["--help"], ["help"]):
         print(__doc__.split("\n\nWhere GithubMaster lives")[0])
         return 0
     word, rest = argv[0], argv[1:]
@@ -1036,7 +1162,7 @@ def main(argv: list | None = None) -> int:
         if not program.is_file():
             raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
         return subprocess.run([sys.executable, "-B", str(program), *rest[1:]]).returncode
-    doors = {"init": init, "update": update, "uninstall": uninstall, "serve": serve, "shell-integration": shell_integration}
+    doors = {"init": init, "update": update, "uninstall": uninstall, "fix": fix, "go": go, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
     raise SystemExit(f"REFUSED: {word!r} is not a ghm command. `ghm help` lists them.")
@@ -1166,6 +1292,34 @@ def selftest() -> int:
                 problems.append("a refused track still changed workspaces.txt")
             if workspace_state(repo)["stacks"] != ["lean"]:
                 problems.append(f"api status did not read the stack: {workspace_state(repo)['stacks']}")
+            # ghm fix: a hook file of the stack deleted is one fault; --plan names the repair and writes nothing; fix puts
+            # the file back and ends alive. Bare `ghm` in the folder says its state and the one next command.
+            lost = next(path for path in sorted((repo / ".claude" / "hooks").glob("*.py")) if path.name != "hookkit.py")
+            kept_bytes = lost.read_bytes()
+            lost.unlink()
+            os.environ["PATH"], cwd_before = stand_ins(Path(tmp) / "bin"), Path.cwd()
+            os.chdir(repo)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as said:
+                    bare_code = main([])
+                with contextlib.redirect_stdout(io.StringIO()) as planned:
+                    plan_code = fix([str(repo), "--plan"])
+                still_lost = not lost.exists()
+                with contextlib.redirect_stdout(io.StringIO()) as fixed:
+                    fix_code = fix([str(repo)])
+                with contextlib.redirect_stdout(io.StringIO()) as again:
+                    again_code = fix([str(repo)])
+            finally:
+                os.chdir(cwd_before)
+                os.environ["PATH"] = path_before
+            if bare_code != 1 or "2 faults" not in said.getvalue() or "next: ghm fix" not in said.getvalue():
+                problems.append(f"bare ghm in a workspace with a fault did not say so with `next: ghm fix`: {said.getvalue()!r}")
+            if plan_code != 0 or not still_lost or "PLAN ONLY" not in planned.getvalue() or lost.name not in planned.getvalue():
+                problems.append(f"ghm fix --plan did not name the fault and leave the folder alone: {planned.getvalue()!r}")
+            if fix_code != 0 or not lost.is_file() or lost.read_bytes() != kept_bytes or "FIXED" not in fixed.getvalue():
+                problems.append(f"ghm fix did not put a deleted hook file back: {fixed.getvalue()!r}")
+            if again_code != 0 or "NOTHING TO FIX" not in again.getvalue():
+                problems.append(f"ghm fix on an alive workspace did not say NOTHING TO FIX: {again.getvalue()!r}")
             mine = repo / "notes.md"
             mine.write_text("the owner's own file\n", encoding="utf-8")
             files = lambda: sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)  # noqa: E731

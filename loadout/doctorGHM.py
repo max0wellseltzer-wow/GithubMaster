@@ -21,6 +21,7 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   different on purpose is listed in .claude/hooks/kept-local.txt ("file.py sha12 why",
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
+                  (a slot of .claude/switchboard.json is a hook: board())
     broken        a hook in the settings runs a file that is not there
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
@@ -89,7 +90,30 @@ SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merg
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
+BOARD = ".claude/switchboard.json"     # the switchboard's slots (kits/limit/switchboard): the hooks it runs in the settings' place
 REMIND = 24 * 3600            # seconds: a fault still there this long after it was told is told again, once
+
+
+# What mends each kind of fault: (ghm fix does it itself, the command or the act). `ghm fix` and bare `ghm` read
+# it, so a fault never ends at "tell the owner": it ends at a line to run. {ws} is the workspace.
+MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"), "no limit": (True, "ghm apply {ws}"),
+        "not run": (True, "ghm apply {ws}"),
+        "differs": (False, "keep the workspace's edit (a line in .claude/hooks/kept-local.txt) or take GithubMaster's copy: ghm apply {ws}"),
+        "settings": (False, "edit .claude/settings.json by hand: the line says which key"),
+        "twice": (False, "take the hook out of the second settings file the line names"),
+        "preset": (False, "ghm preset list, then write one of its names in .claude/preset.txt"),
+        "cloud": (False, "run the cloud setup again (cloud-environment/)"),
+        "tool": (False, "ghm ready {ws} --install-tools"),
+        "nothing": (False, "ghm go {ws}"),
+        "doctor": (False, "ghm doctor {ws}")}
+
+
+def remedy(fault: str) -> tuple[bool, str]:
+    """(ghm fix repairs it itself, what repairs it) for one fault line, by the kind the line opens with."""
+    kind = next((kind for kind in MEND if fault.startswith(kind)), "")
+    if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
+        return False, "by hand: the line says what"          # a graph behind, a git hook gone: no program to install
+    return MEND.get(kind, (False, "by hand: the line says what"))
 
 
 def git(repo: Path, *asks: tuple) -> list[str]:
@@ -179,6 +203,23 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
     return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
+def board(repo: Path) -> str:
+    """The commands the switchboard runs here, as the settings would write them: one slot a line. The settings then
+    hold one hook an event (`switchboard.py run <event>`) and name no hook file, so whoever reads only the settings
+    sees every hook as unwired: on 2026-12-18 this repo's start was told 11 hooks nothing ran, RTK off and a graph
+    left behind, all of them running. A slot switched off counts too: off is the owner's choice (`ghm context`
+    shows it), and its file must be there to switch back on. Nothing when the settings do not run the switchboard:
+    a board file a release left behind runs nothing."""
+    places = [repo / ".claude" / name for name in ("settings.json", "settings.local.json")]
+    if not any("switchboard.py" in place.read_text(encoding="utf-8-sig", errors="replace") for place in places if place.is_file()):
+        return ""
+    try:
+        slots = json.loads((repo / BOARD).read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return "".join("\n" + json.dumps(slot["command"]) for slot in slots if isinstance(slot, dict) and isinstance(slot.get("command"), str))
+
+
 def runners(repo: Path) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
@@ -186,7 +227,7 @@ def runners(repo: Path) -> str:
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + board(repo) + user_servers(repo)
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -211,6 +252,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
     out += settings_shape(wired)
     out += hooks_off(repo)
+    wired += board(repo)                       # from here on: what is wired, in the settings or on the switchboard
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -525,7 +567,8 @@ def report(repo: Path | None, found: list[str], event: dict, now: float | None =
     lines, owner = [], apply.settings_merge.owner()      # what this PC's owner is called
     if new:
         lines += [f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(new)}). Tell {owner} before other work; a recorded stack is "
-                  f"re-applied with `python {(G / 'applyGHM.py').as_posix()} <this folder>`."] + ["  " + line for line in new]
+                  f"re-applied with `python {(G / 'applyGHM.py').as_posix()} <this folder>`; "
+                  f"`python {(G / 'ghmGHM.py').as_posix()} fix` repairs what it can and names the command for the rest."] + ["  " + line for line in new]
     if known and (new or event.get("source") != "resume"):
         since = time.strftime("%Y-%m-%d %H:%M", time.localtime(min(told[fault] for fault in known)))
         lines.append(f"doctorGHM: {len(known)}{' more' if new else ''} known fault{'s' if len(known) > 1 else ''} here, told to a "
@@ -781,6 +824,34 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
+        # A hook the switchboard runs (kits/limit/switchboard) is in no settings file: its command is a slot of
+        # .claude/switchboard.json. Until 2026-12-18 the doctor read no slot, and this repo's every start was told
+        # 11 hooks "installed and nothing runs it" that ran at every event.
+        slot = hooks / "obsidian_inbox.py"
+        slot.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
+        told_of = lambda: any("obsidian_inbox" in f and f.startswith("not run") for f in faults(repo))  # noqa: E731
+        unslotted = told_of()
+        keep = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
+        wired_board = json.loads(keep)
+        wired_board.setdefault("hooks", {})["Stop"] = [{"hooks": [{"type": "command", "timeout": 1800, "command":
+                                                     'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]
+        (hooks / "switchboard.py").write_bytes(SHIPPED["switchboard.py"].read_bytes())
+        (repo / ".claude" / "settings.json").write_text(json.dumps(wired_board), encoding="utf-8")
+        slots = lambda mode: (repo / BOARD).write_text(json.dumps({"slots": [{"id": "Stop:obsidian_inbox", "event": "Stop", "mode": mode,  # noqa: E731
+                              "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py"'}]}), encoding="utf-8")
+        slots("on")
+        slotted, kept_slot = told_of(), "obsidian_inbox.py" not in unserved(repo) and slot.is_file()
+        slots("off")
+        off = [f for f in faults(repo) if "obsidian_inbox" in f]
+        (repo / ".claude" / "settings.json").write_text(keep, encoding="utf-8")
+        released = told_of()                   # the board's file left behind by a release runs nothing
+        for path in (slot, hooks / "switchboard.py", repo / BOARD):
+            path.unlink(missing_ok=True)
+        cases += [("a hook nothing runs is told (the switchboard cases start from a fault)", unslotted),
+                  ("a hook a switchboard slot runs is not told as not run", not slotted),
+                  ("a hook a switchboard slot runs is not taken out at a start", kept_slot),
+                  ("a hook whose slot is switched off is the owner's choice, not a fault (`ghm context` shows it)", off == []),
+                  ("a switchboard.json the settings no longer run counts for nothing", released)]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -844,11 +915,13 @@ if __name__ == "__main__":
         if said:
             print(said)
         leave(0)
-    bad = 0
+    bad, mend = 0, []
     for repo in map(Path, args):
         found = faults(repo.resolve())
         bad += len(found)
+        mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else sorted(
+            {"next: " + remedy(line)[1].replace("{ws}", str(repo)) for line in found})[:1]
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in found), end="")
-    print(__doc__ if not args else f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults")
+    print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))
     leave(1 if bad else 0)
