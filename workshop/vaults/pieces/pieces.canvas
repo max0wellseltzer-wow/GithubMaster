@@ -2773,11 +2773,20 @@
    "height": 70
   },
   {
+   "id": "kits/remember/savepoint/savepoint.autosave",
+   "type": "text",
+   "text": "**savepoint.autosave**\nInstall savepoint.autosave: after each edit on a claude/* branch, that one file ",
+   "x": 1200,
+   "y": 21510,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "kits/remember/savepoint/savepoint.prompt",
    "type": "text",
    "text": "**savepoint.prompt**\nTake a savepoint of the whole working tree at every prompt, kept in git under re",
    "x": 1200,
-   "y": 21510,
+   "y": 21600,
    "width": 300,
    "height": 70
   },
@@ -2786,7 +2795,7 @@
    "type": "text",
    "text": "**shutdown.mine**\nAt Stop, mine the session's own transcript for owed work and send the session ba",
    "x": 1200,
-   "y": 21600,
+   "y": 21690,
    "width": 300,
    "height": 70
   },
@@ -2795,7 +2804,7 @@
    "type": "text",
    "text": "**shutdown.stub**\nEnd every session with a ready-to-resume note, written by a hook, and show it to",
    "x": 1200,
-   "y": 21690,
+   "y": 21780,
    "width": 300,
    "height": 70
   },
@@ -2804,7 +2813,7 @@
    "type": "text",
    "text": "**shutdown.stub+ask**\nshutdown.stub, plus one question at Stop: name what is open before leaving work ",
    "x": 1200,
-   "y": 21780,
+   "y": 21870,
    "width": 300,
    "height": 70
   },
@@ -2813,7 +2822,7 @@
    "type": "text",
    "text": "**sleep.brief**\nsleep.brief: a night job rewrites the handbrief from the night ledger and the la",
    "x": 1200,
-   "y": 21870,
+   "y": 21960,
    "width": 300,
    "height": 70
   },
@@ -2822,7 +2831,7 @@
    "type": "text",
    "text": "**sleep.cards**\nsleep.cards: a night job counts the questions kept transcripts asked and keeps t",
    "x": 1200,
-   "y": 21960,
+   "y": 22050,
    "width": 300,
    "height": 70
   },
@@ -2831,7 +2840,7 @@
    "type": "text",
    "text": "**sleep.fold**\nsleep.fold: a night job copies decision lines and quoted words from the transcri",
    "x": 1200,
-   "y": 22050,
+   "y": 22140,
    "width": 300,
    "height": 70
   },
@@ -2840,7 +2849,7 @@
    "type": "text",
    "text": "**sleep.handoff**\nsleep.handoff: scores variants of the handoff form on held-out questions with a ",
    "x": 1200,
-   "y": 22140,
+   "y": 22230,
    "width": 300,
    "height": 70
   },
@@ -2849,7 +2858,7 @@
    "type": "text",
    "text": "**sleep.index**\nsleep.index: a night job rebuilds the trigram index and the definition map only ",
    "x": 1200,
-   "y": 22230,
+   "y": 22320,
    "width": 300,
    "height": 70
   },
@@ -2858,7 +2867,7 @@
    "type": "text",
    "text": "**sleep.preanswer**\nsleep.preanswer: a night job finds the commands most sessions run in their first",
    "x": 1200,
-   "y": 22320,
+   "y": 22410,
    "width": 300,
    "height": 70
   },
@@ -2867,7 +2876,7 @@
    "type": "text",
    "text": "**sleep.rent**\nsleep.rent: a night job lists installed pieces with no fresh receipt and propose",
    "x": 1200,
-   "y": 22410,
+   "y": 22500,
    "width": 300,
    "height": 70
   },
@@ -2876,7 +2885,7 @@
    "type": "text",
    "text": "**sleep.runner**\nsleep.runner: a SessionEnd hook runs the jobs listed in config/night.txt, each u",
    "x": 1200,
-   "y": 22500,
+   "y": 22590,
    "width": 300,
    "height": 70
   },
@@ -2885,7 +2894,7 @@
    "type": "text",
    "text": "**spore.pack**\nspore.pack: one JSON file carries a thread, a state file and listed files, each ",
    "x": 1200,
-   "y": 22590,
+   "y": 22680,
    "width": 300,
    "height": 70
   },
@@ -2894,7 +2903,7 @@
    "type": "text",
    "text": "**templates.base**\nCopy the note templates (decision, finding, handoff, how-to, idea, prereg) into ",
    "x": 1200,
-   "y": 22680,
+   "y": 22770,
    "width": 300,
    "height": 70
   },
@@ -2903,7 +2912,7 @@
    "type": "text",
    "text": "**tombstone.names**\nWarns, without refusing, when a Write recreates a file that git history shows wa",
    "x": 1200,
-   "y": 22770,
+   "y": 22860,
    "width": 300,
    "height": 70
   },
@@ -2912,7 +2921,7 @@
    "type": "text",
    "text": "**undo.edit**\nCopies a file aside before every Write or Edit, so the owner can put the previou",
    "x": 1200,
-   "y": 22860,
+   "y": 22950,
    "width": 300,
    "height": 70
   },
@@ -2921,7 +2930,7 @@
    "type": "text",
    "text": "**unsaved.push**\nAt every Stop, push all work that exists only on this machine to hidden refs/bac",
    "x": 1200,
-   "y": 22950,
+   "y": 23040,
    "width": 300,
    "height": 70
   },
@@ -2930,7 +2939,7 @@
    "type": "text",
    "text": "**unsaved.push+ask**\nunsaved.push, plus the send-back: when work is still only on this machine at Sto",
    "x": 1200,
-   "y": 23040,
+   "y": 23130,
    "width": 300,
    "height": 70
   },
@@ -2939,7 +2948,7 @@
    "type": "text",
    "text": "**ansi.strip**\nShell output full of color codes and progress-bar rewrites reaches the session w",
    "x": 1200,
-   "y": 23130,
+   "y": 23220,
    "width": 300,
    "height": 70
   },
@@ -2948,7 +2957,7 @@
    "type": "text",
    "text": "**briefs.base**\nOne owner for start text: fold every SessionStart hook under one runner with one",
    "x": 1200,
-   "y": 23220,
+   "y": 23310,
    "width": 300,
    "height": 70
   },
@@ -2957,7 +2966,7 @@
    "type": "text",
    "text": "**briefs.style**\nbriefs.style: installs the ghm-lean output style (terse work, replies end RESULT",
    "x": 1200,
-   "y": 23310,
+   "y": 23400,
    "width": 300,
    "height": 70
   },
@@ -2966,7 +2975,7 @@
    "type": "text",
    "text": "**caveman.core**\nCaveman made constant by a hook: about 70 tokens of reply rules at every start, ",
    "x": 1200,
-   "y": 23400,
+   "y": 23490,
    "width": 300,
    "height": 70
   },

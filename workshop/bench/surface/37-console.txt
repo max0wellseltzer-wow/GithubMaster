@@ -1,0 +1,16 @@
+# command: ghm console {ws}
+GithubMaster console. Workspace: {ws}
+  1  morning       Morning check
+  2  fix-missing   Fix what is missing
+  3  update-all    Update everything
+  4  spark         Add the spark layer
+  5  day-start     Start the day
+  6  day-end       End the day
+  7  rent-day      Rent day
+  8  triage        Triage what is broken
+  9  rebuild       Rebuild what is missing
+  10  memory-check  Memory and handoffs
+  11  token-check   Token leaks
+Type a number, a name, a phrase or a ghm command. help, exit.
+ghm> 
+[exit 0]

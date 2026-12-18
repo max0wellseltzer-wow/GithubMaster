@@ -57,7 +57,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.grades` | guard.grades: a session may not write a grade of its own work (guard_grades.py). | not benched yet: run the full bench | lab |
-| `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, safe |
+| `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench | marathon |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
@@ -310,6 +310,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/recipe/recipe.bash` | Records each shell command that succeeded, per session, so the owner can replay what a session did as a script. |  | keepers |
 | `kits/remember/recipe/recipe.skill` | recipe.skill: drafts a skill from the process a session just followed, from its transcript. | not benched yet: run the full bench | craft |
 | `kits/remember/rescue/rescue.reflog` | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said. |  | orbit |
+| `kits/remember/savepoint/savepoint.autosave` | Install savepoint.autosave: after each edit on a claude/* branch, that one file is committed as a WIP commit and pushed to the session's own branch, so a reclaimed cloud container loses nothing. | not benched yet: run the full bench | handoff |
 | `kits/remember/savepoint/savepoint.prompt` | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back. |  | foolproof, max, quality |
 | `kits/remember/shutdown/shutdown.mine` | At Stop, mine the session's own transcript for owed work and send the session back once with a list. | not benched yet: run the full bench | keepers |
 | `kits/remember/shutdown/shutdown.stub` | End every session with a ready-to-resume note, written by a hook, and show it to the next session once. |  | deck, frugal, full, knowing, loom, max, rhythm |
