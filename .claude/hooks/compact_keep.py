@@ -199,7 +199,7 @@ def size_line(event: dict) -> str:
 IDENT = re.compile(r"(?<![\w/.])(?:[A-Za-z_]\w*_\w+|[a-z]+[A-Z]\w*|[\w/.-]+\.(?:py|md|json|txt|sh|ts|js))(?!\w)")
 
 
-def names_line(event: dict) -> str:
+def kept_names_line(event: dict) -> str:
     """The 30 identifiers (snake_case, camelCase, code file names) used at least twice in the session's text; "" if none.
     From compact.names."""
     from collections import Counter
@@ -498,8 +498,8 @@ def selftest() -> int:
         namey = ROOT / "namey.jsonl"
         namey.write_text("\n".join(json.dumps({"type": "user", "message": {"content": t}}) for t in (
             "rename compact_window in parser.py", "compact_window again, parser.py ok", "once_only_name is unused")), encoding="utf-8")
-        listed = names_line({"transcript_path": str(namey)})
-        if "compact_window" not in listed or "parser.py" not in listed or "once_only_name" in listed or names_line({}):
+        listed = kept_names_line({"transcript_path": str(namey)})
+        if "compact_window" not in listed or "parser.py" not in listed or "once_only_name" in listed or kept_names_line({}):
             problems.append(f"the keep-list of identifiers (from compact.names) is wrong: {listed!r}")
         old_rule = ROOT / "rule.jsonl"
         old_rule.write_text("\n".join(json.dumps({"type": "user", "message": {"content": t}}) for t in (
@@ -547,5 +547,5 @@ if __name__ == "__main__":
     except Exception:                                       # whatever went wrong, the summary still gets KEEP
         pass
     if "--after" not in sys.argv and "--note" not in sys.argv:
-        extra = [line for line in (size_line(event), names_line(event)) if line]
+        extra = [line for line in (size_line(event), kept_names_line(event)) if line]
         print(KEEP + ("\n\n" + facts() if facts() else "") + "".join("\n\n" + line for line in extra))
