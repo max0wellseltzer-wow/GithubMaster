@@ -1,2 +1,0 @@
-- errata-eigenform-premortem | outside | `tv-forward/errata.md` | Use this whenever tv-forward/errata.md gains an entry; it rewrites entries repeatedly and keeps what survives unchanged, then assumes the next failure already happened.
-- step-window-touch-audit | birth-by-use | `shared/bus.chain.jsonl` | Splits nightly step overlaps into rounding touches under one second and real overlaps, since the seconds field is rounded to a tenth. Use this whenever overlapping step windows are reported from the bus.

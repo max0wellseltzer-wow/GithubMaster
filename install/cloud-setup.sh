@@ -24,13 +24,26 @@
 # A failing step is said and skipped: a setup script that fails stops the whole session from starting.
 
 set -u
+if [ "${1:-}" = "--shim" ]; then SHIM_ONLY="${2:-GithubMaster}"; fi
 SOURCE="${GHM_SOURCE:-git+https://github.com/max0wellseltzer-wow/GithubMaster}"
 INSTALLER="${GHM_INSTALLER:-https://raw.githubusercontent.com/max0wellseltzer-wow/GithubMaster/master/install/install.sh}"
 export PATH="${HOME}/.local/bin:${PATH}"
+ghm_shim() {
+  py="$(command -v python3 || command -v python)" || return 1
+  mkdir -p "${HOME}/.local/bin" && clone="$(cd "$1" && pwd)" || return 1
+  printf '#!/bin/sh\nexec "%s" -B "%s/loadout/ghmGHM.py" "$@"\n' "$py" "$clone" > "${HOME}/.local/bin/ghm"
+  chmod +x "${HOME}/.local/bin/ghm" && echo "GithubMaster: ghm on PATH as a shim to ${clone}"
+}
+if [ -n "${SHIM_ONLY:-}" ]; then ghm_shim "${SHIM_ONLY}"; exit $?; fi
 
 if [ -f "${INSTALLER}" ]; then GHM_SOURCE="$SOURCE" sh "${INSTALLER}" || echo "GithubMaster: install failed (above); sessions start without it"
 else curl -fsSL "${INSTALLER}" | GHM_SOURCE="$SOURCE" sh || echo "GithubMaster: install failed (above); sessions start without it"
 fi
+# No ghm after the install (no network, a failed uv step): a shim to a GithubMaster clone here, so `ghm` is never
+# "command not found" in a cloud session. `sh cloud-setup.sh --shim <clone>` writes only the shim (cloudGHM.py can call it).
+command -v ghm >/dev/null 2>&1 || for repo in */; do
+  [ -f "${repo}loadout/ghmGHM.py" ] && { ghm_shim "${repo%/}"; break; }
+done
 command -v ghm >/dev/null 2>&1 || exit 0
 
 for repo in */; do

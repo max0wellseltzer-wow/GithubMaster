@@ -70,7 +70,7 @@ def run_find(words: str) -> tuple[int, bytes]:
 
 def run_grep(root: Path, words: str) -> tuple[int, bytes]:
     # the key (this file) is left out: it holds every question's words and answer path, so it would answer itself
-    cmd = ["grep", "-rn", "-i", "-I", "-F", "--exclude-dir=.git", "--exclude-dir=graphify-out",
+    cmd = ["grep", "-rn", "-i", "-I", "-F", "--exclude-dir=.git", "--exclude-dir=graphify-out", "--exclude-dir=scratch",
            "--exclude=fractal_bench.py"]
     for word in words.split():
         cmd += ["-e", word]

@@ -13,3 +13,11 @@ kits/remember/memory/memory.changelog
 # recall.focus is not in this list because it refuses a repo with no memory yet (memory.base makes memory/
 # only when the first note is written). After the first note, run once:
 #   python <GithubMaster>/loadout/kits/find/recall/recall.focus/install.py <repo>
+checks/nap/nap.links
+kits/find/recall/recall.symbolcheck
+kits/find/recall/recall.antigen
+kits/find/recall/recall.blindspot
+kits/find/recall/recall.cited
+kits/find/recall/recall.diffnote
+kits/find/recall/recall.dupe
+kits/remember/memory/memory.commitclock

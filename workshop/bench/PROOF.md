@@ -5,6 +5,17 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-18 (session_012R3Cndbdj9SiBqCKBFC8Gg): flow blocks for GHM's own loops; three old claims rerun
+
+Asked by Max: build the flow blocks GHM most needs. 13 blocks and 7 flows (pickup, forge, fix, undone-sweep,
+land-prs, stale-claims, whole-session); the runner learns `stop=` (a decide step ends the run).
+`python -B loadout/skills/flow/flow-blocks/flow.py --selftest` -> `FLOW OK (48 blocks, 18 flows)` (it was red
+before: 10 bench blocks were missing from the SKILL.md index). First real run, `stale-claims`, three claims:
+- skillsGHM selftest (its `loadout/skillsGHM.py` line further down): HOLDS, `selftest: ok (282 skills)` (was 268).
+- compact_keep word for word: HOLDS, `COMPACT KEEP OK`.
+- speed budget: HOLDS, `SPEED OK (883 selftests, 36 hooks; machine 0.66x)`; 34 hooks and selftests have no budget yet.
+Open: 46 more PROOF.md command lines never rerun; `run stale-claims` takes the next ones.
+
 ## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
 
 Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
@@ -523,14 +534,15 @@ start. (3) The soup predicts, and the bench grades it. A 4-lens finder workflow 
 and 19 survived. Six isolated builders landed them on branches, each with VERIFY OK, and they were merged here.
 Before and after are in soup.txt (`soupGHM.py metrics`; snapshots of 2026-12-12 and 2026-12-13).
 
-The default. soup-champion is everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
+The default (since 2026-12-18): bone-ledger (bone-layers for some hours before it), on the held-out start-layers bench
+(workshop/research/2026-12-17_start-layers/RESULTS.md). Until then: soup-champion was everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
 another session set at 07:07). Folders on spark-long keep it, GithubMaster included.
 `soupGHM.py proven soup-champion`: 7 runs beside bare, 0.47x cost, +16 RIGHT points; PROVEN.
 spark-long: 4 runs, 4/4 RIGHT, 0.65x; needs 6.
 soup-winner-2 (the bred winner after workflow genes): 2/3 RIGHT, 0.44x; not good enough to replace the default.
 
 The ledger (each is in git, with the command that shows it):
- 1. Default = soup-champion (everywhereGHM DEFAULT, REPLACES; README rows).
+ 1. Default = bone-ledger since 2026-12-18 (bone-layers for some hours before) (everywhereGHM DEFAULT, REPLACES; README rows); soup-champion before.
  2. `soup proven [PRESET]`: exit 0 only if 6+ runs beside bare are cheaper and lose at most 1 RIGHT point.
  3. checkup `default`: the build fails if the everywhere default is not proven by rows (37 checks).
  4. `soup predict PRESET --record`: the guess is kept in soup.txt BEFORE the bench runs.

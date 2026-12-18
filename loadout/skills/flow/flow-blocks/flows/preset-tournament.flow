@@ -1,0 +1,14 @@
+# preset-tournament: find the best start context / preset by live, held-out, code-graded, paired runs (2026-12-17).
+goal: a preset or PRESET:layer combo that beats the current default on quality and cost, past the noise rule
+budget: steps=40 usd=60
+pre-register
+hold-out-exam
+start-price
+loop max=3 until=ceiling-check:pass
+  arm-tournament
+  ceiling-check
+industry-bench
+loop max=3 until=paired-verdict:keep|drop
+  paired-verdict
+  arm-tournament
+handoff
