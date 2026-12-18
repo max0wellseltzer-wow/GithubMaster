@@ -1,6 +1,7 @@
 """Flips comparison and boolean operators in a Python file one at a time and reports which flips the tests miss.
 
     python -S -B .claude/hooks/mutate_flip.py <file.py> -- <test command>     [--timeout SECONDS]
+    python -S -B .claude/hooks/mutate_flip.py <test_file.py> --asserts -- <test command>   flip only `==` in assert lines
     python mutate_flip.py --selftest
 
 Operators: == <-> !=, < <-> >=, > <-> <=, and <-> or, True <-> False. For up to LIMIT of them (spread over the
@@ -8,6 +9,8 @@ file) the tool flips one, runs the test command from the current folder, and put
 command still passes is a SURVIVOR: logic the tests do not check; the report names its line. The file is restored
 whatever happens (try/finally) and its bytes are compared at the end. The command must pass first. Run it on
 one file and the narrowest test command: it runs once per flip.
+Carries the assert-flip weak-assert finder (up to 5 asserts, `==` -> `!=`, a survivor is a weak assert; runs from the
+current folder so sibling imports work) from proof.inverse (folded 2026-12-18).
 """
 
 from __future__ import annotations
@@ -129,16 +132,21 @@ def run_capped(command: str, timeout: float, env: dict | None = None, outs: tupl
         return None
 
 
-def flip(path: Path, command: str, timeout: int = 600, passed: bool = False) -> tuple[list, int, str]:
+def flip(path: Path, command: str, timeout: int = 600, passed: bool = False, asserts: bool = False) -> tuple[list, int, str]:
     """(survivors as (line, from, to), flips tried, problem or ""). `passed`: the caller has just seen the command
-    pass on this very file, so the baseline run is skipped (deep.check, 2026-12-13: one pytest run less per file)."""
+    pass on this very file, so the baseline run is skipped (deep.check, 2026-12-13: one pytest run less per file).
+    `asserts`: file is a test; flip only the `==` of its assert lines (a survivor is a weak assert). The command runs
+    from the current folder, so a test that imports a sibling folder still finds it."""
     original, stat = path.read_bytes(), path.stat()
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     def passes() -> bool:
         return run_capped(command, timeout, env) == 0
     found = sites(original)
+    if asserts:
+        rows = original.decode("utf-8", "replace").splitlines()
+        found = [x for x in found if x[1] == "==" and rows[x[2] - 1].lstrip().startswith("assert")]
     step = max(1, -(-len(found) // LIMIT))
-    chosen, alive, problem = found[::step][:LIMIT], [], ""
+    chosen, alive, problem = (found[:5] if asserts else found[::step][:LIMIT]), [], ""
     try:
         if not passed and not passes():
             return [], 0, "the test command fails before any change: fix it first"
@@ -210,16 +218,17 @@ def main() -> int:
     ask = argparse.ArgumentParser(description="flip operators one at a time; report the flips the tests miss")
     ask.add_argument("file")
     ask.add_argument("--timeout", type=int, default=600)
+    ask.add_argument("--asserts", action="store_true")
     got = ask.parse_args(sys.argv[1:cut])
     command = " ".join(sys.argv[cut + 1:])
     if not command or not Path(got.file).is_file():
         print("usage: mutate_flip.py <file.py> -- <test command>")
         return 2
-    alive, tried, problem = flip(Path(got.file), command, got.timeout)
+    alive, tried, problem = flip(Path(got.file), command, got.timeout, asserts=got.asserts)
     if problem:
         print(problem)
         return 1
-    print(f"{tried} flips tried in {got.file}; {len(alive)} survived (untested logic):")
+    print(f"{tried} flips tried in {got.file}; {len(alive)} survived (" + ("weak asserts" if got.asserts else "untested logic") + "):")
     print("\n".join(f"  line {line}: {a} -> {b} still passes" for line, a, b in alive))
     return 0
 

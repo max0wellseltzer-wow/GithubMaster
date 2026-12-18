@@ -91,6 +91,9 @@ def targets(command: str) -> list[tuple[str, str]]:
             continue
         head, args = words[0].rsplit("/", 1)[-1], [w for w in words[1:] if not w.startswith("-")]
         if head == "kill":
+            probe = "-0" in words or "--signal=0" in words or any(a in ("-s", "-n", "--signal") and b == "0" for a, b in zip(words, words[1:]))
+            if probe:
+                continue        # signal 0 only asks whether the pid is alive
             out += [("pid", w) for w in args if w.isdigit()]
         elif head in ("pkill", "killall") and args:
             out.append(("name", args[-1]))
@@ -137,6 +140,8 @@ def selftest() -> int:
         bad += ["a pkill by the name of live work was allowed"] * ("guard.running" not in judge("pkill sleep", os.getpid()))
         bad += ["a kill of a dead pid was refused"] * (judge(f"kill {done.pid}", os.getpid()) != "")
         bad += ["a kill outside the session was refused"] * (judge(f"kill {os.getppid()}", os.getpid()) != "")
+        bad += ["kill -0 (a liveness probe) was refused"] * (judge(f"kill -0 {child.pid}", os.getpid()) != ""
+                                                           or judge(f"kill -s 0 {child.pid}", os.getpid()) != "")
         bad += ["a plain command was refused"] * (judge("ls -la", os.getpid()) != "")
     finally:
         child.kill()

@@ -21,7 +21,8 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "route_stamp.py", {"SessionStart": ""}, "--hook")
+    settings_merge.kit(HERE, repo, "route_stamp.py", {"SessionStart": "", "PreCompact": ""}, "--hook")
+    settings_merge.place(HERE, Path(repo), "prices.json")
 
 
 def selftest() -> int:

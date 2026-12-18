@@ -114,6 +114,15 @@ def selftest() -> int:
     subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"], cwd=repo, capture_output=True)
     tracked = run()
     bad += [f"with no path the checked files are the tracked .md and .py ones: {tracked.stdout[:120]!r}"] * (tracked.returncode != 1 or "wrong.md line 3" not in tracked.stdout)
+    (repo / "claims.jsonl").write_text('{"id":"c1","claim":"fast on linux","limit":"only on linux"}\n{"id":"c2","claim":"works"}\n'
+                                       '{"id":"c3","source":"src.txt","date":"2020-01-01"}\n{"id":"c4","source":"old.txt","date":"2099-01-01"}\n', encoding="utf-8")
+    (repo / "src.txt").write_text("x", encoding="utf-8")
+    (repo / "old.txt").write_text("x", encoding="utf-8")
+    q1, q2 = run("--quote", "c1", "claims.jsonl"), run("--quote", "c2", "claims.jsonl")
+    bad += [f"--quote: {q1.stdout!r}"] * (q1.stdout.strip() != "c1: fast on linux | limit: only on linux")
+    bad += [f"--quote with no limit: {q2.stdout!r}"] * (q2.stdout.strip() != "c2: works | limit: NO LIMIT")
+    lin = run("--lineage", "claims.jsonl")
+    bad += [f"--lineage: {lin.returncode} {lin.stdout!r}"] * (lin.returncode != 1 or "c3: src.txt written" not in lin.stdout or "c4" in lin.stdout)
     for item in bad:
         print("  " + item)
     print("LEDGER CITE FAILED" if bad else f"LEDGER CITE OK (a real line tagged and passed, {len(wrong)} of {len(wrong)} planted wrong numbers caught)")

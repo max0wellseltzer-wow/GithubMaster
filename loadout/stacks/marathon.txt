@@ -9,3 +9,4 @@ kits/limit/breath/breath.commit
 kits/remember/compact/compact.indra
 kits/limit/skills/skills.forced --skill longrun
 kits/limit/skills/skills.harness --harness workshop/vaults/rules/harness-goal-drift-detector.md --skill
+guards/guard/guard.running
