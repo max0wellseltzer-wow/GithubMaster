@@ -52,9 +52,9 @@ def facts(path: str) -> tuple[int, int, str, int, int]:
 
 
 def preset(top: Path) -> str:
-    """The workspace's preset (.claude/preset.txt), or empty."""
+    """The workspace's preset: the first line of .claude/preset.txt (later lines list the keys it set), or empty."""
     try:
-        return (top / ".claude" / "preset.txt").read_text(encoding="utf-8").strip().replace(",", " ")
+        return ((top / ".claude" / "preset.txt").read_text(encoding="utf-8").splitlines() or [""])[0].strip().replace(",", " ")
     except OSError:
         return ""
 
@@ -104,7 +104,7 @@ def selftest() -> int:
     reply(ev("b"))
     bad += ["a second session did not add a line"] * (len((top / FILE).read_text(encoding="utf-8").splitlines()) != 3)
     (top / ".claude").mkdir(exist_ok=True)
-    (top / ".claude" / "preset.txt").write_text("spark-long\n", encoding="utf-8")
+    (top / ".claude" / "preset.txt").write_text('spark-long\n["GHM_START", "X"]\n["promptCacheTtl"]\n', encoding="utf-8")
     kept = top / "kept" / "sessions.csv"
     reply(ev("c"), str(kept))
     rows = kept.read_text(encoding="utf-8").splitlines() if kept.is_file() else []
