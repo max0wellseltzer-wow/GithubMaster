@@ -170,6 +170,15 @@ def add(book: Path, text: str, meaning: str = "", button: str = "", holder: str 
     word, rows = spell["word"], read(book)
     if any(row["word"] == word for row in rows):
         raise SystemExit(f"REFUSED: {word!r} is in the book already; `ghm spell show {word}`")
+    parts, known = list(spell["chain"]), {row["word"]: row["chain"] for row in rows}
+    reached = set()
+    while parts:                                       # every word the chain is built from, all the way down
+        part = parts.pop()
+        if part not in reached:
+            reached.add(part)
+            parts += known.get(part, "").split(" > ")[0].split("-") if known.get(part) else []
+    if word in reached:
+        raise SystemExit(f"REFUSED: {word!r} would be made of itself (its chain leads back to it); a word needs other words")
     if button:
         chain = chains()
         if word in chain.every(data or ghm_data()):
@@ -411,6 +420,10 @@ def selftest() -> int:
         tree = family(read(book), "tidehunger")
         expect("family goes down both parents", [t.split(" =")[0] for t in tree], ["tidehunger", "    flowtime", "    wavewant"])
         expect("^ parses", parse("tidehunger^")["what"], "family")
+        refused("a word made of itself", lambda: add(book, "selfie-selfie = selfie", "x"))
+        add(book, "ping-north = pong", "ping pointed north", today="2026-12-04")
+        refused("a word made of its own child", lambda: add(book, "pong-south = ping", "x"))
+        expect("refused cycle wrote no row", "ping" in [r["word"] for r in read(book)], False)
         # ! law
         add(book, "fast-honest-cheap = trustline !checked", "say what is true, quickly, for little", today="2026-12-04")
         expect("law kept", find(read(book), "trustline")["law"], "checked")
