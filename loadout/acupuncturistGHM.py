@@ -351,6 +351,11 @@ def selftest() -> int:
         first, second = report(repo, found), report(repo, found)
         later = report(repo, found, now=time.time() + REMIND + 1)
         cases.append(("a start tells a point once, and again a day later", bool(first) and second == "" and bool(later)))
+        (repo / ".git" / TOLD).unlink(missing_ok=True)
+        hook = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True, text=True,
+                              input=json.dumps({"cwd": str(repo / "scratch"), "source": "startup"}), timeout=120)
+        cases.append(("the SessionStart hook (stdin event, a subfolder's cwd) prints the point",
+                      hook.returncode == 0 and "FLOW BLOCKED" in hook.stdout and "scratch" in hook.stdout))
         plain = Path(tmp) / "plain"
         plain.mkdir()
         cases.append(("a folder that is no git checkout is examined without error", points(plain) == []))
