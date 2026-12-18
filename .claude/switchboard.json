@@ -489,6 +489,15 @@
       "cap": 0
     },
     {
+      "id": "PostToolUse:law_edge.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/law_edge.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "Stop:bill.receipt",
       "event": "Stop",
       "matcher": "",

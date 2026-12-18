@@ -530,7 +530,7 @@ def tracked(root: Path) -> set | None:
     return set(out.stdout.split("\0")) - {""} if out.returncode == 0 else None
 
 
-def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list:
+def hook_paths(settings: str, root: Path = GM, known: set | None = None, more: tuple = ()) -> list:
     """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
     ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
     UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
@@ -539,6 +539,7 @@ def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list
     except ValueError as err:
         return [f".claude/settings.json does not parse: {err}"]
     commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
+    commands += list(more)       # the commands switchboard slots and startpack.txt lines run: no part of settings.json
     # On disk is not enough: a hook file this clone has and git does not (a local apply's .git/info/exclude hides it)
     # is missing in every other clone. 2026-12-12: CI's checkup found 8 such hooks after the local one passed.
     return [f"a hook runs {command!r}, but {name} is no file" if not (root / name).is_file() else
@@ -547,9 +548,14 @@ def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list
             if not (root / name).is_file() or (known is not None and name not in known)]
 
 
-def hooks() -> list:
-    path = GM / ".claude" / "settings.json"
-    return hook_paths(path.read_text(encoding="utf-8"), GM, tracked(GM)) if path.is_file() else []
+def hooks(root: Path = GM) -> list:
+    """hook_paths over every hook the checkout runs: settings.json, and the switchboard slots and startpack.txt lines
+    its two runner lines run (2026-12-18: with the hooks in slots, a slot naming a missing file passed)."""
+    path = root / ".claude" / "settings.json"
+    sys.path[:0] = [p for p in [str(GM / "loadout" / "kits")] if p not in sys.path]
+    import hookkit
+    more = tuple(row["command"] for row in hookkit.hooks_in_force(root) if row["source"] in ("switchboard.json", "startpack.txt"))
+    return hook_paths(path.read_text(encoding="utf-8") if path.is_file() else "{}", root, tracked(root), more)
 
 
 def hooks_selftest() -> bool:
@@ -881,15 +887,17 @@ def generated() -> list:
 STRENGTHS = ("refused", "built", "checked", "told", "promised")       # strongest first: CONSTITUTION.md, "How an article is held"
 
 
-def articles(text: str) -> list[tuple[str, list[tuple[str, str, str]]]]:
-    """CONSTITUTION.md's articles: [(heading, [(strength, file, name)])]; a promise has no file or name."""
-    out = []
-    for line in text.splitlines():
-        if re.match(r"### \d+\. ", line):
-            out.append((line[4:], []))
-        elif out and (held := re.match(rf"- ({'|'.join(STRENGTHS)})\b(?: `([^`]+)` `([^`]+)`)?", line)):
-            out[-1][1].append((held[1], held[2] or "", held[3] or ""))
-    return out
+def _law_edge():
+    """loadout/checks/law/law.edge/law_edge.py, loaded by path: it owns the one reading of CONSTITUTION.md, so the
+    checkup after the fact and the hook at the edit cannot read the page two ways."""
+    spec = importlib.util.spec_from_file_location("checkup_law_edge", GM / "loadout/checks/law/law.edge/law_edge.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_LAW = _law_edge()
+articles = _LAW.articles               # CONSTITUTION.md's articles: [(heading, [(strength, file, name)])]
 
 
 def defines(path: Path, name: str) -> bool:
@@ -898,12 +906,7 @@ def defines(path: Path, name: str) -> bool:
         return name in path.read_text(encoding="utf-8", errors="replace")
     if path in TEXT:                   # a code file the checkup already parsed is not parsed again
         return name in summary(path)["defined"]
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
-            return True
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return True
-    return False
+    return _LAW.holds(path, name)
 
 
 def constitution(text: str | None = None, root: Path = GM) -> list:

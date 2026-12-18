@@ -687,17 +687,18 @@ def wired(repo: str = REPO) -> list:
     """(event, matcher, warm command, plain command) for every python hook of EVENTS in .claude/settings.json: those
     already wired through hookrun, and those still run as `python -S -B "$CLAUDE_PROJECT_DIR/..."`, which hookrun
     would run (so the proof holds before the wiring as after it)."""
-    import json
     from settings_merge import WARM_HOOK
-    with open(os.path.join(repo, ".claude", "settings.json"), encoding="utf-8") as handle:
-        hooks = json.load(handle).get("hooks", {})
+    sys.path[:0] = [p for p in [os.path.join(LOADOUT, "kits")] if p not in sys.path]
+    import hookkit
+    # settings.json and the switchboard's slots: with the hooks in slots, settings.json alone held one line per
+    # event and the proof ran none of the hooks (2026-12-18)
+    rows = [row for row in hookkit.hooks_in_force(repo) if row["source"] in ("settings.json", "switchboard.json")]
     out = []
     for event in EVENTS:
-        for group in hooks.get(event, []):
-            for hook in group.get("hooks", []):
-                plain = hook.get("command", "").removeprefix(WARM_HOOK)
-                if plain.startswith(PLAIN):
-                    out.append((event, group.get("matcher", ""), WARM_HOOK + plain, plain))
+        for row in rows:
+            plain = row["command"].removeprefix(WARM_HOOK)
+            if row["event"] == event and plain.startswith(PLAIN):
+                out.append((event, row["matcher"], WARM_HOOK + plain, plain))
     return out
 
 
