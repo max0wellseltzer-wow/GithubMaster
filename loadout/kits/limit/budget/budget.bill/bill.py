@@ -7,7 +7,7 @@ Prints: the four kinds of token summed over every request (cache read, cache wri
 minutes, input, output), the same for helpers (sidechain requests, and the transcripts in the subagents/ folder
 beside this one), what the session's running total holds beyond every request line (a /compact's own model call),
 the cost in units of the input price (a cache read 0.1, a 5-minute write 1.25, a 1-hour write 2: Anthropic's
-prompt-caching page), the turn where the context grew most, every turn where the cache broke (a request that read
+prompt-caching page), the turn where the context grew most (with the largest tool result that came before it), every turn where the cache broke (a request that read
 under half of the prompt the request before it held, on the same model, when that prompt held 2,000 tokens or
 more), and the bytes each hook put into the session.
 Added: dollars per model, from prices.json beside this file (or --prices). A model is priced only under its own
@@ -83,13 +83,23 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
     line carries a message's output count at its start, and its message_delta the final one. Given `billed` (the ids
     counted earlier in the run), a request already in it is left out and the rest are added to it (see fresh)."""
     seen, late, current = {}, {}, None
+    names, biggest, after = {}, None, {}          # the largest lead tool result since the last request (budget.plot's)
     for line in text.split("\n"):
-        if '"usage"' not in line:
+        if '"usage"' not in line and '"tool_result"' not in line:
             continue
         try:
             event = json.loads(line)
         except ValueError:
             continue
+        body = (event.get("message") or {}).get("content")
+        for block in body if isinstance(body, list) and not event.get("isSidechain") else []:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                names[block.get("id")] = block.get("name", "?")
+            elif isinstance(block, dict) and block.get("type") == "tool_result":
+                c = block.get("content")
+                size = len(c) if isinstance(c, str) else sum(len(x.get("text", "")) for x in c or [] if isinstance(x, dict))
+                if biggest is None or size >= biggest[1]:
+                    biggest = (names.get(block.get("tool_use_id"), "?"), size)
         streamed = (event.get("event") if event.get("type") == "stream_event" else None) or {}
         current = (streamed.get("message") or {}).get("id", current)
         if streamed.get("type") == "message_delta":
@@ -102,6 +112,8 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
         if not any(turn.values()):
             continue                                          # no tokens: a notice, not a request
         key = message.get("id") or f"no id {len(seen)}"
+        if key not in after and not event.get("isSidechain"):
+            after[key], biggest = biggest, None
         one = {"id": key, "model": (message.get("model") or "") + (" fast" if used.get("speed") == "fast" else ""),
                "helper": bool(event.get("isSidechain")),
                "input": turn["input"], "output": turn["output"], "cache_read": turn["read"],
@@ -110,6 +122,7 @@ def requests_in(text: str, billed: set | None = None) -> list[dict]:
             seen[key] = one
     for key, one in seen.items():
         one["output"] = max(one["output"], late.get(key, 0))
+        one["after"] = after.get(key)
     found = list(seen.values())
     return fresh(found, billed) if billed is not None else found
 
@@ -130,7 +143,7 @@ def fresh(found: list[dict], billed: set) -> list[dict]:
 def turn_of(one: dict) -> dict:
     """A request as read() keeps it: its tokens under the kind names of KINDS, and its model."""
     return {"read": one["cache_read"], "write_1h": one["cache_write_1h"], "write_5m": one["cache_write_5m"],
-            "input": one["input"], "output": one["output"], "model": one["model"]}
+            "input": one["input"], "output": one["output"], "model": one["model"], "after": one.get("after")}
 
 
 def read(path: Path, nested: bool = False, billed: set | None = None) -> dict:
@@ -272,7 +285,9 @@ def report(bill: dict, usd_in: float = 0.0, usd_out: float = 0.0, every: bool = 
     grew = [(held(turn) - held(turns[i]), i + 2) for i, turn in enumerate(turns[1:])]
     if grew:
         most, at = max(grew)
-        lines.append(f"largest growth: request {at} held {most:,} tokens more than the one before it")
+        came = turns[at - 1].get("after")
+        lines.append(f"largest growth: request {at} held {most:,} tokens more than the one before it"
+                     + (f", after a {came[0]} result of {came[1]:,} characters" if came else ""))
     lines.append("cache broke at request: " + (", ".join(map(str, cache_breaks(turns))) or "never"))
     for (name, command, starts), (count, size) in sorted(bill["hooks"].items(), key=lambda item: -item[1][1]):
         lines.append(f"hook {name} {command} '{starts}': {count} times, {size:,} bytes into the session")
@@ -304,6 +319,16 @@ def selftest() -> int:
         for want in ("requests 3:", "output 255", "write_1h 10,000", "cache broke at request: 3"):
             bad += [f"the bill does not say {want!r}"] * (want not in text)
         bad += ["a priced session was marked INCOMPLETE"] * ("INCOMPLETE" in text)
+        # budget.plot folded in (2026-12-16): the largest growth names the tool result that came before it
+        call = json.dumps({"type": "assistant", "message": {"id": "t1", "model": "claude-opus-5-5", "content": [
+            {"type": "tool_use", "id": "u1", "name": "Read"}], "usage": {"input_tokens": 10, "output_tokens": 5}}})
+        back = json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "u1", "content": "x" * 4000}]}})
+        grown = Path(tmp) / "g.jsonl"
+        grown.write_text("\n".join([call, back, line("t2", "claude-opus-5-5", 5, read=9_000)]), encoding="utf-8")
+        text = "\n".join(report(read(grown), prices=prices))
+        bad += [f"the largest growth does not name the Read result before it: {text!r}"] * (
+            "after a Read result of 4,000 characters" not in text)
         billed = set()
         text = "\n".join(report(merge_bills([read(priced_only, billed=billed), read(both, billed=billed)]), prices=prices))
         bad += ["a request in two transcripts was counted twice"] * ("requests 4:" not in text)
