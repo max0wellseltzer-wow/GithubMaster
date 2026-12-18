@@ -434,6 +434,7 @@ GHM_HOOK(recent_files) {
 
 // ---- find/reads/reads.once ---------------------------------------------------------------------------------
 namespace {
+#ifndef _WIN32
 std::string once_fsdecode(const std::string& b) {              // os.fsdecode on POSIX: a byte that is not UTF-8 is
     std::string out;                                            // the lone surrogate U+DC00 + byte, as parse keeps one
     auto tail = [&](size_t i) { return i < b.size() && (static_cast<unsigned char>(b[i]) & 0xC0) == 0x80; };
@@ -453,6 +454,7 @@ std::string once_fsdecode(const std::string& b) {              // os.fsdecode on
     }
     return out;
 }
+#endif
 
 std::string once_realpath(const std::string& given) {          // os.path.normcase(os.path.realpath(given))
 #ifdef _WIN32
