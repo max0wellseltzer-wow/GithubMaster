@@ -25,6 +25,8 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm doctor [<ws>...]` | folders (default: here) | per folder `alive` or `N faults` + one line per fault; ends `ALIVE: 0 faults` or `NOT ALIVE: N faults` | 0 alive, 1 faults | 07-doctor-bare, 11-doctor-applied, 15-doctor-removed |
 | `ghm usage <ws> [--week]` | folder | what its sessions spent; none: `No Claude Code transcripts found ...` | 0 | 08-usage-none |
 | `ghm pulse [<ws>]` | folder | where the last session leaked usage vs the norm; none: `no session transcript` | 0 | 09-pulse-none |
+| `ghm context [show <ws>]` | folder (default: here) | every hook of the workspace as a slot: event, mode (on, quiet, off), cap, tokens it added and kept last run, ms; then the settings levers and what has no switch; none: `no switchboard here: ...` | 0, 1 none | 33-context-none |
+| `ghm context rent [<transcript>\|<sid>]` | session (default: the newest) | what the context holds by source (hooks, tool results, prompts, CLAUDE.md), tokens and rent (tokens x turns re-read) | 0 | |
 | `ghm clinic [<ws>] [--only a,b]` | folder | one line per clinician (`clear`, `findings` or `broke`, what it found under it); ends `CLINIC CLEAR`, `CLINIC FOUND SOMETHING` or `CLINIC A CLINICIAN BROKE` | 0 clear, 1 findings or `REFUSED:` (an unknown clinician, no such folder), 2 a clinician broke | not pinned (list of clinicians grows) |
 | `ghm chain list` | nothing | each button: `[name] Label`, then its steps | 0 | 04-chain-list |
 | `ghm chain show <name>` | button | the button as one sentence, to paste into `ghm compile` on another PC; unknown name: `REFUSED: no button named ...` | 0, 1 unknown | 25-chain-show, 29-chain-gone |
@@ -40,6 +42,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | Command | You give | You get | Writes | Exit | Case |
 |---|---|---|---|---|---|
 | `ghm apply <ws> [<stack>]` | folder, stack (default: its recorded one, the update) | the plan, then each piece installed, the floor pieces last (`--without <name>` leaves one out); ends `STACK OK <stack>`. With `--plan`: the plan only | pieces into `<ws>/.claude/`, `<ws>/config/stack.txt`; tracks `<ws>` | 0 | 10-apply-stack, 21-apply-plan, 22-apply-again, 23-apply-update |
+| `ghm context adopt\|release [<ws>]`, `ghm context on\|quiet\|off <slot>...`, `cap <slot>... <tokens>`, `budget <event> <tokens>`, `move <slot> <n>`, `lever <key> <value>` | run in the workspace | `adopt`: `switchboard: N slots`; a switch: one line per slot hit; `release`: every hook back as it was | `<ws>/.claude/switchboard.json`, `<ws>/.claude/settings.json` | 0 | |
 | `ghm uninstall <ws> --yes` | folder | same list as without `--yes`; ends `UNINSTALLED ... saved in <backup>.zip` | removes only what GHM wrote; changed files kept and named; zip in `~/.githubmaster/backups/` | 0 | 14-uninstall-yes |
 | `ghm new <seed\|prototype\|project> <dir> --purpose "<sentence>"` | kind, new folder, purpose | `seeded N files`, guard checks, then `SEEDED <dir> (nothing committed, nothing pushed)` and what to read first | a new folder; tracks it | 0 | 16-new-seed |
 | `ghm compile "..." --save` | sentence | the button, then `saved` | `~/.githubmaster/chains.txt` | 0 | 24-compile-save |

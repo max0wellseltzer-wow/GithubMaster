@@ -200,7 +200,7 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | `kits/find/` | read less to find things | fractal, graphify, index, reads, recall, route, gravity, orphans, entropy, words, recent, firstlook, coupling |
 | `kits/shrink/` | shorter output and replies | rtk, trim, caveman, ansi, trace, json, briefs, glossary |
 | `kits/remember/` | state across clears and sessions | memory, packet, savepoint, compact, shutdown, obsidian, templates, capsule, prompts, decide, recipe, tombstone, undo, rescue, antigram, owner |
-| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, run, dry, wip, scope, timebox, breath, slow |
+| `kits/limit/` | what a session may spend or use | budget, cache, deny, goal, plugins, tools, skills, subagents, switchboard, run, dry, wip, scope, timebox, breath, slow |
 | `kits/test/` | tests, bug hunting, run records | tests, lift, bisect, ledger, stop, mutate, twice, golden, chaos, deep |
 | `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed, minutes of silence | watch |
 | `kits/guide/` | plain words for the owner: steps, coined words, why a file exists, why some lines exist | guide |
