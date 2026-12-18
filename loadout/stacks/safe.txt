@@ -23,3 +23,5 @@ kits/remember/undo/undo.edit
 kits/remember/tombstone/tombstone.names
 guards/cut/cut.ask
 kits/remember/unsaved/unsaved.push
+guards/guard/guard.forcepush
+guards/guard/guard.rmroot

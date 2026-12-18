@@ -6,6 +6,9 @@ read, and a session uses one only if it knows the name. config/skills.txt is thi
 every other line is a skill this repo's work needs. This prints each with what it is for, read from the
 skill itself at that moment, and how to find any other. A skill is a line Max or a stack's --skill adds;
 sessions cannot edit the file. A name with no skill behind it is said so, never dropped silently. At most CAP bytes.
+Opt-in: with $BRAIN_REPO set to a brain repo's folder, one more line names three skills its librarian find.py picks for
+the first prose line of README.md, or says REFUSED and why (no find.py, or it gave no names). Unset: nothing changes.
+Carries the brain librarian line from skills.librarian (folded 2026-12-18). Cost: one find.py run at start, only when set.
 """
 
 from __future__ import annotations
@@ -32,7 +35,38 @@ def purpose(library: Path, name: str) -> str:
     return " ".join(said.group(1).split()).strip("\"'")[:EACH] if said else "(no description)"
 
 
+def brain_line() -> str:
+    """Opt-in ($BRAIN_REPO): three skills named by the brain repo's librarian find.py on the README's purpose line."""
+    import subprocess
+    given = os.environ.get("BRAIN_REPO")
+    if not given:
+        return ""
+    try:
+        text = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    goal = next((t.strip()[:300] for t in text if len(t.strip()) > 15 and not t.strip().startswith(("#", "[", "!", "<", "-", "=", "`", ">", "|"))), "")
+    if not goal:
+        return ""
+    brain = Path(given)
+    found = next((brain / f for f in (".claude/skills/librarian/find.py", "skill-library/librarian/find.py") if (brain / f).is_file()), None)
+    if found is None:
+        return f"[librarian] REFUSED: no librarian find.py in BRAIN_REPO {brain}. No skills named."
+    try:
+        done = subprocess.run([sys.executable, str(found), "-n", "3", goal], capture_output=True, text=True, timeout=30, cwd=found.parent)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return f"[librarian] REFUSED: {found} did not run: {err}"
+    names = [p[1] for p in (x.split() for x in done.stdout.splitlines()) if len(p) > 1][:3]
+    if done.returncode or not names:
+        return f"[librarian] REFUSED: {found} gave no skill names (exit {done.returncode})."
+    return "[librarian] skills for this repo's work: " + ", ".join(names) + f" (found by find.py on: {goal[:80]})"
+
+
 def build() -> str:
+    return "\n".join(part for part in (pinned(), brain_line()) if part)
+
+
+def pinned() -> str:
     path = ROOT / PINNED
     lines = [line.strip() for line in (path.read_text(encoding="utf-8").splitlines() if path.is_file() else [])
              if line.strip() and not line.startswith("#")]
