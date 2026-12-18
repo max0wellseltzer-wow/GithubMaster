@@ -151,7 +151,6 @@
       "TaskGet",
       "TaskList",
       "TaskUpdate",
-      
       "Edit(config/memory-types.txt)",
       "Write(config/memory-types.txt)",
       "mcp__claude-code-remote__create_trigger",
@@ -318,7 +317,8 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
             "timeout": 1800
-          },          {
+          },
+          {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/bin/ship.py\" --stop",
             "timeout": 40
@@ -650,7 +650,7 @@
         ]
       }
     ],
-        "SessionEnd": [
+    "SessionEnd": [
       {
         "hooks": [
           {
