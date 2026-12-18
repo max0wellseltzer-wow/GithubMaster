@@ -150,7 +150,8 @@ BURST = {"effort": "low, medium, high or max: the burst's --effort",
          "think": "off, on, or a number: the burst's thinking budget in tokens (MAX_THINKING_TOKENS)",
          "tools": "bash, read or edit: the burst's tools (TOOLS)",
          "model": "the burst's model; another model than the last burst's reads no cache (each model has its own)",
-         "cap": "the burst's output cap in tokens (CLAUDE_CODE_MAX_OUTPUT_TOKENS)"}
+         "cap": "the burst's output cap in tokens (CLAUDE_CODE_MAX_OUTPUT_TOKENS)",
+         "fresh": "yes: the burst starts a new session, no history; state passes only through files it is told to read"}
 
 
 def burst_head(block: str) -> tuple:
@@ -163,6 +164,8 @@ def burst_head(block: str) -> tuple:
     bad = sorted(set(knobs) - set(BURST)) + [k for k in first[2:].split() if "=" not in k]
     if bad:
         raise ValueError(f"leanp: unknown burst setting {bad}; known: {sorted(BURST)}")
+    if knobs.get("fresh", "yes") != "yes":
+        raise ValueError("leanp: fresh=yes or leave it out")
     if knobs.get("tools", "bash") not in TOOLS:
         raise ValueError(f"leanp: tools={knobs['tools']}; known: {sorted(TOOLS)}")
     return knobs, rest.strip()
@@ -206,7 +209,8 @@ def bursts(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost
     plan = [burst_head(m) for m in messages]
     session, usd, n, code = None, 0.0, 0, 0
     for knobs, text in plan:
-        d = once(text, repo, knobs.get("model", model), knobs.get("tools", tools), burst_more(knobs, session),
+        d = once(text, repo, knobs.get("model", model), knobs.get("tools", tools),
+                 burst_more(knobs, None if knobs.get("fresh") else session),
                  burst_env(knobs, stack), stack)
         if d is None or not d.get("session_id"):
             sys.stderr.write(f"[leanp: burst {n + 1} gave no session; stopped]\n")
@@ -412,6 +416,7 @@ def selftest() -> int:
         assert "CLAUDE_CODE_DISABLE_THINKING" not in burst_env({"think": "on"}, "p4")       # the burst beats the stack
         assert burst_env({})["MAX_THINKING_TOKENS"] == "99" and burst_env({"cap": "300"})["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "300"
         os.environ.pop("MAX_THINKING_TOKENS")
+        assert burst_head("@ fresh=yes\nx")[0] == {"fresh": "yes"}
         assert burst_more({"effort": "low"}, "sid") == ("--effort", "low", "--resume", "sid") and burst_more({}, None) == ()
         line = usage_line(2, {"effort": "low"}, {"total_cost_usd": 0.001, "num_turns": 1,
                                                  "usage": {"cache_read_input_tokens": 8100, "output_tokens": 120}})

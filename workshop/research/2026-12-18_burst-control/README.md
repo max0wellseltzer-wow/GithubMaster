@@ -217,3 +217,19 @@ Each line is one thing the shell would set and when it helps.
 
 Next step offered: the conductor with each of these as a field in its burst-plan file, starting with the cheapest few
 (11, 19, 27, 34, 41) and measured on the bench.
+
+## Results, bench 1 (2026-12-18): resumed bursts cost more
+
+Task: `dur.py` parser from a 5-line spec, 3 messages (plan, implement, test and fix), haiku, `leanp.py --edit --job`,
+a fresh git repo per run, 17 hidden checks. 4 arms x 3 rounds, interleaved. Code: commit f286b566 (`@ ` burst lines).
+
+| Arm | What | Score | $ r1 | $ r2 | $ r3 | Mean |
+|---|---|---|---|---|---|---|
+| A | plain job: one live session | 17/17 x3 | 0.0032 | 0.0023 | 0.0028 | 0.0028 |
+| B | bursts, `@ effort=low` each, each resumes the last | 17/17 x3 | 0.0061 | 0.0038 | 0.0059 | 0.0053 (+90%) |
+| C | rhythm: high effort, thinking, read tools; then low, no thinking, edit | 17/17 x3 | 0.0049 | 0.0044 | 0.0046 | 0.0046 (+66%) |
+| D | as C, edit tools in every burst | 17/17 x3 | 0.0057 | 0.0052 | 0.0048 | 0.0052 (+88%) |
+
+Read: a resumed burst is a new process that reads the whole history again; that costs more than the rhythm saves.
+The rhythm itself helps (C under B and D). Changing the tools between bursts did not lose the cache (C under D).
+Caveat: later runs read cache earlier runs wrote (same start), so round 1 is dearer for every arm.
