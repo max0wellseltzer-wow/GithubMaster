@@ -442,11 +442,16 @@ def check(start: str, repo: Path) -> bool:
 
 
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there.
+    Less graph_fresh.py's start hook too, once graph_map.py's is wired: graphify.base+map takes it out because
+    graph_map runs that check itself (plan task 9), and the stacks full and max were recorded as dropping it."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    mapped = any(e.startswith("hook:SessionStart:") and "graph_map.py" in e for e in entries(repo))
+    hooks = lambda e: json.loads(e.split(":", 2)[2]).get("hooks", [])  # noqa: E731
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and (
+        (kept and all(json.dumps(h.get("command", "")) in kept for h in hooks(e)))
+        or (mapped and hooks(e) and all("graph_fresh.py" in h.get("command", "") for h in hooks(e)))))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -926,7 +931,8 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
-              ("bench --selftests --changed reaches the right selftests", touched_selftest)]
+              ("bench --selftests --changed reaches the right selftests", touched_selftest),
+              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
@@ -4167,6 +4173,44 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def last_proof(name: str, order: list, verdict: str, page: str | None = None, on_path=shutil.which) -> str:
+    """The stack's ✓ row already in STACKS.md, when this run could not prove it for want of a program and not of a
+    piece: `needs-deck` on a machine without Deck says nothing about the stack. '' when the row is to be written new:
+    any other verdict, a needed piece, a program that is here, the pieces changed since, or no ✓ row to keep.
+    2026-12-18: a cloud run without Deck wrote ✗ over the stack deck row proven on Max's PC, and the checkup failed."""
+    need = verdict[6:] if verdict.startswith("needs-") else ""
+    if not need or need in {short(piece) for piece in pieces()} or on_path(need):
+        return ""
+    page = (OUT.read_text(encoding="utf-8") if OUT.is_file() else "") if page is None else page
+    start = f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ |"
+    return next((line for line in page.splitlines() if line.startswith(start)), "")
+
+
+def held_selftest() -> bool:
+    """last_proof keeps a ✓ row only for a missing program; carried counts graph_fresh's start hook as folded only
+    once graph_map's is wired."""
+    order = ["kits/limit/budget/budget.deck", "kits/remember/shutdown/shutdown.stub"]
+    good = "| **stack deck** | budget.deck + shutdown.stub | ✓ | 5 |"
+    none = lambda name: None  # noqa: E731
+    kept = last_proof("stack deck", order, "needs-deck", good, none) == good
+    here = last_proof("stack deck", order, "needs-deck", good, lambda name: "/bin/deck") == ""
+    piece = last_proof("stack deck", order, "needs-" + short(pieces()[0]), good, none) == ""
+    other = last_proof("stack deck", order, "drops", good, none) == "" and last_proof("stack deck", order, "ok", good, none) == ""
+    changed = last_proof("stack deck", order[:1], "needs-deck", good, none) == ""
+    failed = last_proof("stack deck", order, "needs-deck", good.replace("✓", "✗ error"), none) == ""
+    group = lambda script: "hook:SessionStart:" + json.dumps({"hooks": [{"type": "command", "command": f"python {script}"}]}, sort_keys=True)  # noqa: E731
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        (repo / ".claude").mkdir()
+        wire = lambda script: (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [  # noqa: E731
+            {"hooks": [{"type": "command", "command": f"python {script}"}]}]}}), encoding="utf-8")
+        wire("graph_map.py")
+        folded = carried(repo, {group("graph_fresh.py")}) == set() and carried(repo, {group("memory.py")}) != set()
+        wire("other.py")
+        dropped = carried(repo, {group("graph_fresh.py")}) != set()
+    return all((kept, here, piece, other, changed, failed, folded, dropped))
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4180,6 +4224,10 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        held = last_proof(name, order, verdict)
+        if held:
+            lines.append(held)
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
