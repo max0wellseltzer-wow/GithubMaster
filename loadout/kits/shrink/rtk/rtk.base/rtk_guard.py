@@ -225,7 +225,9 @@ def reply(event) -> tuple[int, str, str]:
     if asked:
         return 0, json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
-            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}), ""
+            # the command's head, not all of it: a commit message was quoted whole at every commit (2026-12-18)
+            "permissionDecisionReason": f"`{asked if len(asked) <= 80 else asked[:77] + '...'}` needs {OWNER}'s yes "
+                                        "(an ask rule covers it)."}}), ""
     return 0, "", ""
 
 

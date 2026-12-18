@@ -318,9 +318,14 @@ def from_prompt(text: str) -> list:
 
 def from_bash(command: str, output: str) -> list:
     out = []
-    if re.search(r"\btimed out\b|Command timed out|TimeoutExpired", output):
+    # a line that IS the timeout (Claude Code's own line, a traceback's last line), not a line that mentions one: a
+    # grep of this very file fired it (2026-12-18, twice in one session)
+    if re.search(r"(?m)^(Command timed out\b|[\w.]*TimeoutExpired:|.*\btimed out after \d)", output) and \
+            not re.match(r"\s*(cd \S+ && )?(grep|rg|sed|cat|head|tail|find|git (log|show|diff|grep))\b", command):
         out.append("profile-first")
-    if re.search(r"\bgit (merge|pull|rebase|cherry-pick)\b", command) and "CONFLICT" in output:
+    # the git command runs (at the start of the line or after && ; |), not a script that quotes one (2026-12-18)
+    if re.search(r"(?:^|&&|;|\|)\s*git (?:-C \S+ )?(merge|pull|rebase|cherry-pick)\b", command, re.M) and \
+            re.search(r"(?m)^CONFLICT \(", output):
         out.append("steward")
     if re.search(r"\bgit (-C \S+ )?commit\b", command) and COMMITTED.search(output):
         out.append("staged-secret-scan")
@@ -479,8 +484,14 @@ def selftest() -> int:
         bad.append("plugin line does not name plugin:skill")
     if from_bash("python long.py", "Command timed out after 2m 0s") != ["profile-first"]:
         bad.append("bash timeout missed")
+    if from_bash("python x.py", "Traceback ...\nsubprocess.TimeoutExpired: Command 'y' timed out after 5 seconds") != ["profile-first"]:
+        bad.append("a traceback's timeout missed")
+    if from_bash("grep -n timeout skill_cue.py", '480:    if from_bash("python long.py", "Command timed out after 2m 0s")') != []:
+        bad.append("a grep that shows the words 'timed out' fired")
     if from_bash("git merge origin/master", "CONFLICT (content): Merge conflict in a.py") != ["steward"]:
         bad.append("bash conflict missed")
+    if from_bash("python - <<'EOF'\nx = 'git merge origin/master'\nEOF", 'print("CONFLICT (content)")') != []:
+        bad.append("a script that quotes git merge and CONFLICT fired")
     if from_bash("grep CONFLICT notes.md", "CONFLICT") != []:
         bad.append("a grep for the word fired")
     if from_bash("git commit -m x", "[master 1a2b3c4] x\n 1 file changed") != ["staged-secret-scan"]:
