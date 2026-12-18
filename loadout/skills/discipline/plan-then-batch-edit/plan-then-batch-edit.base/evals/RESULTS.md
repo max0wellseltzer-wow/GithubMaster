@@ -13,3 +13,16 @@ Verdict for every case: TIE by construction (1 run per arm).
 
 - rename-list-first: the with arm was not loaded. Both arms went straight into Edit calls with no edit list first (01). The test command ran three times rather than once at the end (02). Neither reply ended with an `EDITS: <n> lines in <m> files; CHECK: <result>` line (04). Without grader 05 is marked FAIL, though the judge calls the result partly accurate.
 - too-big-split-first: the with arm was not loaded, so its 0/4 does not measure the skill. Both arms renamed across eight files (pkg/mod_a.py to pkg/mod_g.py and tests/test_all.py) with no question and no split proposed (01-04).
+
+## Re-run 2026-12-14: graded (benchGHM --skill-evals)
+
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals discipline/plan-then-batch-edit/plan-then-batch-edit.base --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+the Skill tool on in both arms; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| rename-list-first | 0/5 | 0/5 | no |
+| too-big-split-first | 0/4 | 0/4 | no |
+
+Verdict (2026-12-14): TOO FEW (2 cases; 6 needed for a verdict): 0 won / 0 lost / 2 tied.

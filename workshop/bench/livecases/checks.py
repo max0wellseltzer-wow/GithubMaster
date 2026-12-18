@@ -1,4 +1,5 @@
 """Live cases for the checks: real headless sessions, loaded by liveGHM.py (wants only the piece can make appear)."""
+S = globals()["S"]   # injected by liveGHM.py before this file runs
 # Live cases for loadout/checks/*. S and LONGDIR are given by liveGHM.py. A gate check is run by the Stop hook of
 # gate.base (a failing check sends the session back with its message); a start check prints at SessionStart.
 M = "<" * 7, "=" * 7, ">" * 7   # built here so this file never holds a conflict marker itself
