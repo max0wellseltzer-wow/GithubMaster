@@ -20,7 +20,7 @@ Big repo (~14k files): find, then open; never read it whole.
 
 ## Rules
 - USING GHM (not changing it)? Read `CONTRACT.md` only (`ghm contract` prints it anywhere), then run `ghm`; do not open `loadout/` or `workshop/`.
-- `workshop/archived/` (7.8k old files) is off master since 2026-12-13, kept whole on branch `archive/workshop-archived`. Open it only if Max asks.
+- `workshop/archived/` (7.8k old files) is off master since 2026-12-13, kept whole on branch `archive/workshop-archived`; open it only if Max asks.
 - Read order: this file, `README.md` (front page only), then your folder's README.
 - Deeper topics (doctor, clinic, proof, walls, sessions): `workshop/maps/DEEPER.md`. Every piece: `workshop/maps/PIECES.md` (generated).
 - Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
