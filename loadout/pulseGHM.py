@@ -47,7 +47,7 @@ MOST = 3                 # points said at one start
 NEEDLE = {
     "cold": "cache.keep (kits/limit/cache), or /clear before a long break",
     "results": "trim.pointer / trim.shell (kits/shrink/trim): long output on disk, a pointer in context",
-    "hooks": "that event's hooks in .claude/settings.json: quiet the one that repeats itself",
+    "hooks": "that event's hooks (.claude/settings.json, or its switchboard: `ghm context show`): quiet the one that repeats itself",
     "helpers": "subagents.lean (kits/limit/subagents): helpers that start small and report short",
     "reread": "reads.once / reads.outline (kits/find/reads): read once, then by line ranges",
     "back": "read what the Stop hook said the first time; the quality stack refuses a third repeat",

@@ -305,7 +305,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += dead_hooks(entries, [path for path in sorted(hooks.glob("*.py")) if re.search(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])", runs)]
                       if hooks.is_dir() else [])
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
-            for event, matcher, name, where in twice(repo, parsed)]
+            for event, matcher, name, where in twice(repo, with_start_list(repo, parsed))]
     out += preset_fault(repo)
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
@@ -398,6 +398,17 @@ def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
     return ({**out, "hooks": hooks} if hooks else out), dropped
 
 
+def with_start_list(repo: Path, parsed: dict) -> dict:
+    """The settings with .claude/startpack.txt's lines read as the SessionStart hooks they are, when a hook in them
+    runs the list (cache_startpack.py --hook). through_board() does the same for switchboard slots."""
+    hooks = parsed.get("hooks") if isinstance(parsed, dict) else None
+    lines = [row["command"] for row in in_force(repo) if row["source"] == "startpack.txt"]
+    if not isinstance(hooks, dict) or not lines or "cache_startpack.py" not in json.dumps(hooks.get("SessionStart", [])):
+        return parsed
+    listed = [{"hooks": [{"type": "command", "command": line, "timeout": 1800}]} for line in lines]
+    return {**parsed, "hooks": {**hooks, "SessionStart": list(hooks.get("SessionStart", [])) + listed}}
+
+
 def untwin(repo: Path) -> list[str]:
     """Take out of .claude/settings.local.json each hook .claude/settings.json already runs (prune()), keeping the
     old file as settings.local.json.bak. Run at every session start (--start), so a twin is gone by the next start,
@@ -414,7 +425,9 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    # What settings.json runs is also what its switchboard and its start list run: a cloud setup wrote a preset's
+    # hooks into settings.local.json beside the slots that already ran them, and each ran twice (2026-12-18).
+    pruned, dropped = prune(mine, hook_keys(with_start_list(Path(repo), through_board(Path(repo), theirs))))
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -881,6 +894,24 @@ def selftest() -> int:
         listed = "graph_map.py" in runners(repo) and "start list" not in startpack_commands(repo)
         (repo / ".claude" / "startpack.txt").unlink()
         cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed)]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as twin_tmp:     # twins of a slot and of a list line
+            twin = Path(twin_tmp)
+            (twin / ".claude").mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=twin, capture_output=True)
+            run_board = lambda event: {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run {event}'}]}  # noqa: E731
+            own = lambda script: {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}  # noqa: E731
+            (twin / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+                "UserPromptSubmit": [run_board("UserPromptSubmit")], "SessionStart": [run_board("SessionStart")]}}), encoding="utf-8")
+            (twin / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+                {"event": "UserPromptSubmit", "command": own("goal_line.py")["hooks"][0]["command"]},
+                {"event": "SessionStart", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}), encoding="utf-8")
+            (twin / ".claude" / "startpack.txt").write_text(own("memory.py")["hooks"][0]["command"] + " --start\n", encoding="utf-8")
+            (twin / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {
+                "UserPromptSubmit": [own("goal_line.py"), own("mine_only.py")], "SessionStart": [own("memory.py")]}}), encoding="utf-8")
+            untwin(twin)
+            left = (twin / ".claude" / "settings.local.json").read_text(encoding="utf-8")
+            cases += [("a local twin of a switchboard slot and of a start-list line is taken out, a hook of its own stays",
+                       "goal_line.py" not in left and "memory.py" not in left and "mine_only.py" in left)]
         cases += [("a graph_serve.py .mcp.json runs stays", run_by_mcp),
                   ("an edited graph_serve.py stays", edited),
                   ("a tracked graph_serve.py stays", tracked_stays),
