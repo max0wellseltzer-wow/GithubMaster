@@ -204,3 +204,18 @@ spend.admit/bank/refund (no decision attached), meter.drift (nothing writes fore
 returns owner words whole), compact.flip (no "decision:" lines exist), dawn.verify (twin of handoff.census, unbounded), handoff.clock/hash/pins
 (manual, git covers it), packet.order (misses real references), lab.cagewright/evo/sutrafilter/glyph (no card uses them), proof.assay
 (manual, samples 3), receipts.pair (false positives on normal packets).
+
+## Outcome (same day, Max: "yes to both")
+
+- **All 84 folds carried**, each with a selftest case in its target, then the folder deleted. The 7 a first worker skipped were
+  re-aimed where the bit fits: assay.slow -> lift.reach (writes the durations it reads), claims.ahead -> claims.tests (already
+  covered; docstring only), index.bm25 + index.stem -> index.sections (`--rank`), reads.limit + reads.logtail -> reads.budget,
+  spend.split -> spend.abort (`probe` option); recall.orphan + recall.stale -> recall.dupe (`--links`).
+- **48 retired.** config/renames.txt holds all 132 delete lines under Max's word.
+- **Every keep is in a stack**, plus the 17 fold targets that turned idle when the only piece naming them went. New stacks:
+  `helpers` (subagent hooks) and `readers` (whole-read guards). Every touched stack holds on the bench (STACKS.md).
+- **Kept from going idle again:** checkupGHM prints `WARN N idle pieces` with their names at every run. After this: 0 of 411.
+- Bugs in the list above: fixed, each with a selftest case. Exceptions: guard.running's kill -0 and lift.snapshot's install
+  were written with their test; several folds were not run red first (workers said so).
+- Not done: no piece here is measured yet ("Measured: not measured"). The next step is bench rows for the strongest
+  keeps (trim.headtail, trim.jsonkeys, guard.forcepush, guard.rmroot, reads.budget, route.pastecap, handoff.redact).

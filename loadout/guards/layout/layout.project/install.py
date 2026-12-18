@@ -6,6 +6,7 @@
 There is one layout guard, ../guard.py. This piece holds no guard code: it copies that file to
 .claude/hooks/session_guard.py, and the guard picks the project layout because of where it sits.
 One layout guard per workspace: refuses a repo that already has one (.claude/guard.py, from seed).
+The guard also names a handoff older than 7 days by its age and leaves its body out (folded from dawn.age, 2026-12-18; selftest cases "stale handoff" in ../guard.py --selftest).
 Safe to run again; it only adds. Run again on an older workspace, it replaces the old guard file.
 """
 

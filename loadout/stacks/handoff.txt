@@ -5,3 +5,8 @@
 # In a project laid out by project.base, layout.project also shows the newest handoff at every start.
 kits/remember/packet/packet.state
 kits/limit/cache/cache.handoff
+kits/remember/handoff/handoff.census
+kits/remember/handoff/handoff.redact
+kits/remember/spore/spore.pack
+kits/remember/packet/packet.pair
+kits/remember/compact/compact.young
