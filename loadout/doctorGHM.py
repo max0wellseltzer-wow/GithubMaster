@@ -21,7 +21,6 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   different on purpose is listed in .claude/hooks/kept-local.txt ("file.py sha12 why",
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
-                  (a slot of .claude/switchboard.json is a hook: board())
     broken        a hook in the settings runs a file that is not there
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
@@ -90,7 +89,6 @@ SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merg
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
-BOARD = ".claude/switchboard.json"     # the switchboard's slots (kits/limit/switchboard): the hooks it runs in the settings' place
 REMIND = 24 * 3600            # seconds: a fault still there this long after it was told is told again, once
 
 
@@ -203,21 +201,25 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
     return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
-def board(repo: Path) -> str:
-    """The commands the switchboard runs here, as the settings would write them: one slot a line. The settings then
-    hold one hook an event (`switchboard.py run <event>`) and name no hook file, so whoever reads only the settings
-    sees every hook as unwired: on 2026-12-18 this repo's start was told 11 hooks nothing ran, RTK off and a graph
-    left behind, all of them running. A slot switched off counts too: off is the owner's choice (`ghm context`
-    shows it), and its file must be there to switch back on. Nothing when the settings do not run the switchboard:
-    a board file a release left behind runs nothing."""
-    places = [repo / ".claude" / name for name in ("settings.json", "settings.local.json")]
-    if not any("switchboard.py" in place.read_text(encoding="utf-8-sig", errors="replace") for place in places if place.is_file()):
-        return ""
+def through_board(repo: Path, parsed: dict) -> dict:
+    """The settings with a switchboard's slots read as the hooks they are (kits/limit/switchboard). settings.json
+    then holds one `switchboard.py run <event>` entry per event and .claude/switchboard.json holds the hooks: read
+    alone, the settings called 11 wired hooks unrun and RTK off at every session start (2026-12-18). A slot switched
+    off is left out, and so is an event whose board entry is gone: nothing runs those."""
     try:
-        slots = json.loads((repo / BOARD).read_text(encoding="utf-8-sig")).get("slots", [])
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return "".join("\n" + json.dumps(slot["command"]) for slot in slots if isinstance(slot, dict) and isinstance(slot.get("command"), str))
+        board = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return parsed
+    slots = board.get("slots") if isinstance(board, dict) else None
+    hooks = {event: list(groups) for event, groups in parsed.get("hooks", {}).items() if isinstance(groups, list)}
+    boarded = {event for event, groups in hooks.items() if re.search(r"switchboard\.py\\?\"? run " + re.escape(event) + r"\b",
+                                                                    json.dumps(groups))}
+    for slot in slots if isinstance(slots, list) else []:
+        if (isinstance(slot, dict) and slot.get("event") in boarded and slot.get("mode", "on") != "off"
+                and isinstance(slot.get("command"), str)):
+            hook = {"type": "command", "command": slot["command"], "timeout": slot.get("timeout", 1800)}
+            hooks[slot["event"]].append({"matcher": slot["matcher"], "hooks": [hook]} if slot.get("matcher") else {"hooks": [hook]})
+    return {**parsed, "hooks": hooks}
 
 
 def runners(repo: Path) -> str:
@@ -227,7 +229,18 @@ def runners(repo: Path) -> str:
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + board(repo) + user_servers(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
+
+
+def switchboard_commands(repo: Path) -> str:
+    """The commands of .claude/switchboard.json's slots that are not off. settings.json then holds one line,
+    `switchboard.py run <event>`, and the switchboard runs each slot, so a hook only a slot names is wired
+    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
+    try:
+        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -252,7 +265,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
     out += settings_shape(wired)
     out += hooks_off(repo)
-    wired += board(repo)                       # from here on: what is wired, in the settings or on the switchboard
+    parsed = through_board(repo, parsed)       # a switchboard's slots are hooks too; the shape above is the file's own
+    wired += switchboard_commands(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -465,7 +479,9 @@ def catch_up(repo: Path, remote: bool | None = None, run=None) -> str:
     remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
     folder = shared(repo)
     setup = Path(repo) / "loadout" / "cloudGHM.py"
-    if not remote or not folder or not setup.is_file():
+    # A linked worktree (its .git is a file) is on its own commit and its parent is not the workspace folder: the
+    # verify of a master worktree ran the setup on .claude/worktrees/ mid-run and left graphify half installed (2026-12-18).
+    if not remote or not folder or not setup.is_file() or not (Path(repo) / ".git").is_dir():
         return ""
     try:
         head = str(json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8")).get("head") or "")
@@ -772,6 +788,10 @@ def selftest() -> int:
         ran: list = []
         (repo / "loadout").mkdir(exist_ok=True)
         (repo / "loadout" / "cloudGHM.py").write_text("", encoding="utf-8")
+        (repo / "tree" / "loadout").mkdir(parents=True, exist_ok=True)
+        (repo / "tree" / "loadout" / "cloudGHM.py").write_text("", encoding="utf-8")
+        cases += [("a linked worktree never runs the setup again (its commit is not the workspace's)",
+                   catch_up(repo / "tree", remote=True, run=ran.append) == "" and not ran)]
         first, second = catch_up(repo, remote=True, run=ran.append), catch_up(repo, remote=True, run=ran.append)
         cases += [("a setup run on an older commit is run again once, in the background",
                    ("older commit" in first and second == "" and len(ran) == 1 and str(repo.resolve().parent) in ran[0])
@@ -860,34 +880,19 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
-        # A hook the switchboard runs (kits/limit/switchboard) is in no settings file: its command is a slot of
-        # .claude/switchboard.json. Until 2026-12-18 the doctor read no slot, and this repo's every start was told
-        # 11 hooks "installed and nothing runs it" that ran at every event.
-        slot = hooks / "obsidian_inbox.py"
-        slot.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
-        told_of = lambda: any("obsidian_inbox" in f and f.startswith("not run") for f in faults(repo))  # noqa: E731
-        unslotted = told_of()
-        keep = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
-        wired_board = json.loads(keep)
-        wired_board.setdefault("hooks", {})["Stop"] = [{"hooks": [{"type": "command", "timeout": 1800, "command":
-                                                     'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]
-        (hooks / "switchboard.py").write_bytes(SHIPPED["switchboard.py"].read_bytes())
-        (repo / ".claude" / "settings.json").write_text(json.dumps(wired_board), encoding="utf-8")
-        slots = lambda mode: (repo / BOARD).write_text(json.dumps({"slots": [{"id": "Stop:obsidian_inbox", "event": "Stop", "mode": mode,  # noqa: E731
-                              "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py"'}]}), encoding="utf-8")
-        slots("on")
-        slotted, kept_slot = told_of(), "obsidian_inbox.py" not in unserved(repo) and slot.is_file()
-        slots("off")
-        off = [f for f in faults(repo) if "obsidian_inbox" in f]
-        (repo / ".claude" / "settings.json").write_text(keep, encoding="utf-8")
-        released = told_of()                   # the board's file left behind by a release runs nothing
-        for path in (slot, hooks / "switchboard.py", repo / BOARD):
-            path.unlink(missing_ok=True)
-        cases += [("a hook nothing runs is told (the switchboard cases start from a fault)", unslotted),
-                  ("a hook a switchboard slot runs is not told as not run", not slotted),
-                  ("a hook a switchboard slot runs is not taken out at a start", kept_slot),
-                  ("a hook whose slot is switched off is the owner's choice, not a fault (`ghm context` shows it)", off == []),
-                  ("a switchboard.json the settings no longer run counts for nothing", released)]
+        board = Path(tmp) / "board"
+        (board / ".claude").mkdir(parents=True)
+        entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}
+        slot = {"id": "Stop:a", "event": "Stop", "matcher": "", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "mode": "on"}
+
+        def slots(*made: dict) -> str:
+            (board / ".claude" / "switchboard.json").write_text(json.dumps({"slots": list(made)}), encoding="utf-8")
+            return json.dumps(through_board(board, entry)["hooks"])
+        cases += [("a hook a switchboard slot runs is read as a hook of its event", "a.py" in slots(slot)),
+                  ("a slot switched off runs nothing", "a.py" not in slots({**slot, "mode": "off"})),
+                  ("a slot of an event the settings do not send to the board runs nothing",
+                   "a.py" not in slots({**slot, "event": "SessionStart"})),
+                  ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
