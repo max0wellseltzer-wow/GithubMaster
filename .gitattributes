@@ -7,6 +7,8 @@ workshop/bench/usage.txt merge=union
 workshop/bench/exams.txt merge=union
 workshop/bench/sessions.csv merge=union
 shared/skill-maestro/ledger.jsonl merge=union
+workshop/bench/surface/cases.txt merge=union
+config/renames.txt merge=union
 workshop/vaults/sessions/ANSWERS.tsv merge=union
 # Primordial soup run records: collapsed in pull request diffs
 workshop/research/2026-12-14_primordial-soup/*.json linguist-generated

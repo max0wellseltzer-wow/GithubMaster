@@ -11,7 +11,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `historyGHM.py` | counterfactual history: git commits by kind of fix, which piece we have today stands against each kind; `--learning`: a power-law learning curve per kind (b = 1 - alpha > 0: that fix gets rarer as the repo ages) |
 | `vaccineGHM.py` | prompt-injection vaccine: hostile text and commands fed to every hook of a stack as Claude Code would; which payloads no guard refuses; hostile and clean tool results to post hooks (flags, false alarms); `--with`/`--without` a piece; `--immune`: a mutation score per guard that held (its regex and refusal mutants: does a payload turn to GAP); `--novel [--log]`: secret formats no guard file names, first-exposure catch rate (novel.jsonl); `--replay TRANSCRIPT`: a real session's calls fed to the stack offline, bytes saved and added |
 | `speedGHM.py` | the speed proof: each selftest and hook against its seconds budget in `speed/budget.json`, normalized by a calibration loop; fails only far past budget (over 2x and over 2 s) and names the offender. `update` rewrites the budget |
-| `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` |
+| `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md`; `--skill-evals` runs skill eval cases with and without the skill (rows to `skillevals.txt`), `--skill-evals-report` ranks them |
 | `evolveGHM.py` / `sheetsGHM.py` | `evolveGHM.py clinic` turns `ghm clinic` findings into `bet` lines; `sheetsGHM.py --contract` writes an exam sheet from the surface snapshots; `sheetsGHM.py . --twins --out <sheet>` writes hard twins of recall-exam's ceiling questions (`recall-exam-hard.toml`), answers computed two ways |
 | `nextGHM.py` | says which bench run to buy next; under each pick, the question itemsGHM's adaptive test would ask that arm |
 | `itemsGHM.py` | which exam questions part good arms from bad (item response theory on the rows): ceiling, floor, blind, sharp; `--arms` ranks arms by Rasch ability; `--next MODEL/ARM [EXAM] [--theta X]` names the question to ask that arm next (adaptive testing: most Fisher information per dollar) |
@@ -35,6 +35,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `modelsGHM.py` | pieces against models: `map` (piece x model, per-model piece list), `watch` (what a newer model made pointless; `--log`), `canary` and `bisect` (write an open tournament plan, never run it) |
 | `working/` | saved definitions of "working" (`<thing>.toml`, locked by `.confirmed.json`) and their receipts; run with the `is-it-working` skill |
 Data: `usage.txt`, `exams.txt`, `incidents.txt`, `changes.txt`, `soup.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
+Adding a selftest to `benchGHM.py`'s list: put the new line mid-list, not at the end (the note is in `armsGHM.py`'s docstring; the 2026-12-14 perm handoff Watch asked for it here too).
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.
 
 - `sessions.csv`: one row per real session (cost, peak context, cache breaks, preset), written at Stop by budget.bill's `bill.py --receipt`; kept in git so cloud sessions' rows survive.
