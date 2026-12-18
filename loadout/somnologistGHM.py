@@ -296,6 +296,12 @@ def selftest() -> int:
         first, second = report(repo, got), report(repo, got)
         later = report(repo, got, now=time.time() + REMIND + 1)
         cases.append(("a start tells a finding once, and again a day later", bool(first) and second == "" and bool(later)))
+        common = Path(git(repo, "rev-parse", "--git-common-dir")[0])
+        (common if common.is_absolute() else repo / common).joinpath(TOLD).unlink(missing_ok=True)
+        hook = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True, text=True,
+                              input=json.dumps({"cwd": str(repo / ".claude"), "source": "startup"}), timeout=120)
+        cases.append(("the SessionStart hook (stdin event, a subfolder's cwd) prints the finding",
+                      hook.returncode == 0 and "FELL ASLEEP" in hook.stdout and "dreaming" in hook.stdout))
         shutil.rmtree(repo / ".claude")
         cases.append(("clean again", names() == []))
         plain = Path(tmp) / "plain"
