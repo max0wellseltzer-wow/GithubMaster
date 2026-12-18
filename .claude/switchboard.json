@@ -417,6 +417,51 @@
       "cap": 0
     },
     {
+      "id": "Stop:sweep_hookfiles",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:sweep_hookfiles",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:savepoint_autosave.hook",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:savepoint_autosave.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:savepoint_autosave.hook",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "PostToolUse:law_edge.hook",
       "event": "PostToolUse",
       "matcher": "Edit|Write|MultiEdit|Bash",
