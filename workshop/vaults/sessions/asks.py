@@ -3,6 +3,8 @@
 Run from the GithubMaster folder:
   python -B workshop/vaults/sessions/asks.py menu [-n 7] [--from 1]
   python -B workshop/vaults/sessions/asks.py answer "<the line Max typed>" --transcript PATH [--session ID]
+  python -B workshop/vaults/sessions/asks.py deck push [-n 7] [--from 1]
+  python -B workshop/vaults/sessions/asks.py deck pull
   python -B workshop/vaults/sessions/asks.py --selftest
 
 menu    prints -n [max] bullets of the cards, from place --from of the list, as a decision menu (the shape
@@ -19,6 +21,18 @@ answer  takes the line only when it is a whole message that the transcript named
         a menu name, so they file nothing.
         This stops accidents and pasted-in text. It does not stop forgery: a session can write its own transcript.
         Accepted answers are added to ANSWERS.tsv; collect.py then moves the bullets. No card is edited.
+deck push  makes one ask in Deck (Max's control screens, desktop and phone) for each bullet `menu` would show with
+        the same -n and --from. The ask starts with "[vault KEY] ", offers the bullet's own reply words and then
+        later, done, forget (only those three for an origin-session-only bullet), and falls to `later` after 7 days.
+        A bullet with an open ask is not asked twice; one Max answered `later` is not asked again for 7 days.
+deck pull  reads Deck's asks and files an answer in ANSWERS.tsv only when Deck's own card log shows a person
+        pressed it: a reply card for that ask that went through, was not undone, and is by `max`, which Deck
+        writes for a person and never for a session. An ask that only ran out of time files nothing. A reply undone
+        in Deck after it was filed here is taken back with an `undo` row. Run twice, pull adds nothing new.
+        That is as strong as Deck's rule that a session may not reply, and no stronger.
+        Deck is looked for as: the command in GHM_DECK, else `deck` on PATH, else `python -m deck` in the checkout
+        DECK_SRC names or a deck folder beside this repo. Not found: one line, exit 0, nothing written. A Deck
+        call that fails, runs over 60 seconds or prints something else: one line, exit 2, nothing written.
 
 The reply line:   ask-3fa2c1: 1 remove archived; 2 01 yes; 3 later
   ask-3fa2c1  names the menu (6 hex made from the bullets it shows). No bullet holds such a word, so a line
@@ -29,6 +43,7 @@ The reply line:   ask-3fa2c1: 1 remove archived; 2 01 yes; 3 later
               a menu number and a word follow an answer ("1 yes, 3 later") is refused whole. Items left out stay.
   later       ask me again: the bullet keeps waiting at the back of the list for 7 days, then returns to its place.
   done / forget I did it / forget the bullet (nothing it names is done). Anything else is passed on as the answer.
+              One full stop or exclamation mark right after later, done, forget or undo is not part of the word.
   ask-3fa2c1: undo   takes back every answer that the reply to that menu filed; those bullets wait again.
 """
 import datetime
@@ -39,6 +54,9 @@ import io
 import json
 import os
 import re
+import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -67,6 +85,20 @@ PIECE = re.compile(r"([1-9]\d?)\s+(\S.*)")
 NEXT_ITEM = re.compile(r",\s*([1-9]\d?)\s+\S")   # inside one answer: a comma used where ";" was meant
 STAMP = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)?")
 SESSION_ID = re.compile(r"[\w.-]{1,80}")
+CUT_NOTE = " (cut; the rest is in the card)"
+# ---- Deck (github.com/max0wellseltzer-wow/deck): the shapes read here are cited where the selftest's stand-in copies them
+DECK_TAG = re.compile(r"\[vault (\S+)\] ")       # a Deck ask made here starts with this; it carries the bullet's key
+DECK_ID = re.compile(r"(A\d+): asked")           # the line `deck ask-max` prints for a new ask
+DECK_TIME = re.compile(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)")    # Deck's stamps are UTC, a space between day and time
+DECK_WAIT = 60                                   # seconds one Deck call may take
+ASK_MOST = 400                                   # Deck keeps this many letters of an ask
+ASK_SAID = 220                                   # of them, the bullet's own words; the rest is for the tag and the notes
+DECK_CARDS = "1000"                              # `deck cards N`: more than Deck keeps (its newest 100), so all of them
+ASK_KEYS = {"id": str, "status": str, "text": str}                                  # what is read of `deck asks --json`
+CARD_KEYS = {"id": str, "t": str, "verb": str, "params": dict, "by": str, "ok": bool}   # and of `deck cards N --json`
+NO_DECK = ("Deck was not found on this machine (no GHM_DECK, no `deck` on PATH, no checkout at DECK_SRC or beside this "
+           "repo): nothing was sent, read or written. Set GHM_DECK to the command that runs Deck, or DECK_SRC to a Deck "
+           "checkout.")
 
 
 def squash(text):
@@ -163,10 +195,10 @@ def cut(text, most=300):
     """A bullet as the menu's Meaning line: at most `most` letters and two sentences (more fails the lint)."""
     text, note = " ".join(text.split()), ""
     if len(text) > most:
-        text, note = text[:most].rsplit(" ", 1)[0], " (cut; the rest is in the card)"
+        text, note = text[:most].rsplit(" ", 1)[0], CUT_NOTE
     ends = [m.end() for m in ENDS.finditer(text)]
     if len(ends) > 2:
-        text, note = text[:ends[1]], " (cut; the rest is in the card)"
+        text, note = text[:ends[1]], CUT_NOTE
     return text + note
 
 
@@ -201,16 +233,23 @@ def menu_item(i, r, states):
             f"- From: {c['title']}, {c['dates'].split(' to ')[0]} (cards/{c['file']})", ""]
 
 
+def menu_rows(rows, n, start):
+    """The waiting bullets one menu shows -> (the place of the first counted from 0, those bullets, or the line that
+    says why there are none). n: 1 to 99, where the reply grammar and the lint stop."""
+    first = max(1, start) - 1
+    shown = rows[first:first + min(max(1, n), 99)]
+    return first, shown, "" if shown else (f"No item at place {start}: {len(rows)} wait on Max." if rows
+                                           else "Nothing waits on Max in the session cards.")
+
+
 def ask_menu(here=HERE, n=7, start=1, today=None):
     """-> (menu text, the lint verdict or None when no brain checkout is found). start: the place in the list of
     the first item shown, counted from 1; the items are numbered from 1 in every menu."""
     rows, lost = vault(here, today)
-    if not rows:
-        return "Nothing waits on Max in the session cards.", None
-    first = max(1, start) - 1
-    shown, states = rows[first:first + min(max(1, n), 99)], pr_states(here)      # the reply grammar and the lint stop at 99
-    if not shown:
-        return f"No item at place {start}: {len(rows)} wait on Max.", None
+    first, shown, none = menu_rows(rows, n, start)
+    if none:
+        return none, None
+    states = pr_states(here)
     head = [f"# Waits on Max: {len(shown)} of {len(rows)} shown"
             + (f" (places {first + 1} to {first + len(shown)} of the list; answer with the numbers printed here)" if first else ""),
             f"Each item also takes `N later` (ask me again in {LATER_DAYS} days), `N done` (you did it) or `N forget` "
@@ -274,6 +313,13 @@ def typed_by_user(path):
     return (human, "typed") if marks else ([], "unmarked")
 
 
+def bare_word(word):
+    """`later.` or `Done!` -> `later`, `Done`: one full stop or exclamation mark right after a fixed word or undo is
+    the end of a sentence, not part of the answer. Every other answer is handed back as typed."""
+    bare = word[:-1] if word[-1:] in (".", "!") else word
+    return bare if bare.lower() in FIXED + (UNDO,) else word
+
+
 def read_reply(text):
     """The message as typed -> (menu name, {number: answer}), or (menu name, None) for `ask-xxxxxx: undo`.
     An item ends at ";" or at a new line. ValueError says in plain words what is wrong."""
@@ -282,13 +328,13 @@ def read_reply(text):
         raise ValueError('the line must start with the menu\'s name (ask- and 6 letters or digits, then ":"); without it a '
                          'line is not read as a reply')
     code, got = m.group(1).lower(), {}
-    if squash(m.group(2)).lower() == UNDO:
+    if bare_word(squash(m.group(2))).lower() == UNDO:
         return code, None
     for part in filter(None, (" ".join(p.split()) for p in re.split(r"[;\n]", m.group(2)))):
         p = PIECE.fullmatch(part)
         if not p:
             raise ValueError(f'"{part}" must start with a menu number (1 to 99, no leading zero) and then the answer')
-        i, word = int(p.group(1)), p.group(2).strip()
+        i, word = int(p.group(1)), bare_word(p.group(2).strip())
         if i in got:
             raise ValueError(f"item {i} is answered twice")
         if word.lower() == UNDO:
@@ -304,6 +350,34 @@ def read_reply(text):
     if not got:
         raise ValueError("the line answers no item")
     return code, got
+
+
+def filing_time():
+    """Now, UTC, in the form the `at` of a row takes when the answer itself carries no time."""
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def weigh(r, word):
+    """Max's `word` for the waiting bullet r -> (True, what filing it means) or (False, why it is not written)."""
+    if r["held"] and word.lower() not in FIXED:
+        return False, (f"NOT written. Only the asking session can act on \"{word}\": answer it there, "
+                       f"{collect.SESSION_URL}{r['card']['id']}")
+    risky = collect.NO_UNDO.search(word) or collect.NO_UNDO.search(r["text"])
+    return True, {
+        "later": f"stays in Waits on Max, at the back of the list; asked again after {LATER_DAYS} days",
+        "done": "Max says done", "forget": "Forgotten by Max: the bullet is forgotten, nothing it names is done"}.get(
+            word.lower(), "Max answered: a session can do it now" + (" (it must re-confirm with Max before the act)" if risky else ""))
+
+
+def add_rows(here, new):
+    """Add rows to a vault's ANSWERS.tsv (no rows: the file is left as it is) -> the line that says what comes next."""
+    f = here / "ANSWERS.tsv"
+    old = f.read_text(encoding="utf-8") if f.exists() else TSV_HEAD
+    if new:
+        with f.open("w", encoding="utf-8", newline="\n") as h:
+            h.write(old + ("" if old.endswith("\n") else "\n") + "".join(row + "\n" for row in new))
+    return (f"{len(new)} rows added to ANSWERS.tsv. Next: python -B workshop/vaults/sessions/collect.py, then commit "
+            "ANSWERS.tsv and UNDONE.md. Other sessions see the answers once that commit is merged.")
 
 
 def take_answer(line, transcript, here=HERE, session=None, today=None):
@@ -332,7 +406,7 @@ def take_answer(line, transcript, here=HERE, session=None, today=None):
         code, got = read_reply(hit[-1][0])                     # the message itself, so its new lines still end items
     except ValueError as e:
         return 2, [f"REFUSED: {e}." + end]
-    at = hit[-1][1] if STAMP.fullmatch(hit[-1][1]) else datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    at = hit[-1][1] if STAMP.fullmatch(hit[-1][1]) else filing_time()
     have = collect.answer_rows(here)[0]                        # the latest row for each key, an `undo` row too
     if got is None:
         texts = {r["key"]: r["text"] for r in collect.undone(load(here / "cards"))}
@@ -355,16 +429,8 @@ def take_answer(line, transcript, here=HERE, session=None, today=None):
         picks = []
         for i, word in sorted(got.items()):
             r = rows[first + i - 1]
-            said = f"{i} `{word}` for \"{short_title(r['text'])}\""
-            if r["held"] and word.lower() not in FIXED:
-                picks.append((None, word, said, f"NOT written. Only the asking session can act on \"{word}\": answer it there, "
-                              f"{collect.SESSION_URL}{r['card']['id']}"))
-                continue
-            risky = collect.NO_UNDO.search(word) or collect.NO_UNDO.search(r["text"])
-            picks.append((r["key"], word, said, {
-                "later": f"stays in Waits on Max, at the back of the list; asked again after {LATER_DAYS} days",
-                "done": "Max says done", "forget": "Forgotten by Max: the bullet is forgotten, nothing it names is done"}.get(
-                    word.lower(), "Max answered: a session can do it now" + (" (it must re-confirm with Max before the act)" if risky else ""))))
+            ok, means = weigh(r, word)
+            picks.append((r["key"] if ok else None, word, f"{i} `{word}` for \"{short_title(r['text'])}\"", means))
     new, out = [], []
     for key, word, said, means in picks:
         if key and key in have and have[key]["at"] >= at:      # an old line run again must not read as newly filed
@@ -372,14 +438,190 @@ def take_answer(line, transcript, here=HERE, session=None, today=None):
         elif key:
             new.append("\t".join((key, word, "Max", at, f"{rule}:{sid}", code)))
         out.append(f"{said} -> {means}")
-    f = here / "ANSWERS.tsv"
-    old = f.read_text(encoding="utf-8") if f.exists() else TSV_HEAD
-    with f.open("w", encoding="utf-8", newline="\n") as h:
-        h.write(old + ("" if old.endswith("\n") else "\n") + "".join(row + "\n" for row in new))
-    return 0, out + [f"{len(new)} rows added to ANSWERS.tsv. Next: python -B workshop/vaults/sessions/collect.py, then commit "
-                     "ANSWERS.tsv and UNDONE.md. Other sessions see the answers once that commit is merged."
-                     + (f' Filed wrong? Max types "{code}: {UNDO}" as one whole message and these rows are taken back.'
-                        if new and got is not None else "")]
+    return 0, out + [add_rows(here, new) + (f' Filed wrong? Max types "{code}: {UNDO}" as one whole message and these rows '
+                                            "are taken back." if new and got is not None else "")]
+
+
+# ---- Deck: the same bullets as asks on Max's Deck screens, and his answers there carried back into the vault -----
+
+class DeckFault(Exception):
+    """A Deck call that failed, ran too long or printed something else than expected. Its words go to the user."""
+
+
+def find_deck():
+    """-> (the command that runs Deck as a list, the folder to run it in or None for this one), or (None, None).
+    GHM_DECK wins (split the way a shell splits it), then `deck` on PATH, then `python -m deck` in a Deck checkout:
+    the one DECK_SRC names, else a deck folder beside this repo."""
+    named = os.environ.get("GHM_DECK", "").strip()
+    if named:
+        try:
+            argv = shlex.split(named, posix=os.name != "nt")
+        except ValueError as e:
+            raise DeckFault(f"GHM_DECK cannot be read as a command ({e})") from None
+        return ([a.strip('"') for a in argv] if os.name == "nt" else argv), None     # Windows: a \ stays, and so do the quotes
+    on_path = shutil.which("deck")
+    if on_path:
+        return [on_path], None
+    for src in (os.environ.get("DECK_SRC"), HERE.parents[3] / "deck"):
+        if src and Path(src, "deck", "__main__.py").is_file():
+            return [sys.executable, "-B", "-m", "deck"], str(src)
+    return None, None
+
+
+def deck_run(deck, *args):
+    """One Deck command, DECK_WAIT seconds at most -> what it printed. The environment goes through untouched, so
+    Deck sees a session as a session and holds it to a session's rights."""
+    name = f"`deck {args[0]}`"
+    try:
+        p = subprocess.run(deck[0] + list(args), cwd=deck[1], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=DECK_WAIT)
+    except subprocess.TimeoutExpired:
+        raise DeckFault(f"{name} did not end in {DECK_WAIT} seconds") from None
+    except OSError as e:
+        raise DeckFault(f"{name} could not be run ({e})") from None
+    if p.returncode:
+        said = " ".join((p.stdout.strip() or p.stderr.strip()).split())[:200].rstrip(".")
+        raise DeckFault(f"{name} failed with exit code {p.returncode}" + (f": {said}" if said else ""))
+    return p.stdout
+
+
+def deck_list(deck, *args, keys):
+    """A Deck command run with --json -> the list of records it printed, each holding `keys` (name: type)."""
+    try:
+        rows = json.loads(deck_run(deck, *args, "--json"))
+    except ValueError:
+        rows = None
+    if not isinstance(rows, list) or not all(isinstance(r, dict) and all(isinstance(r.get(k), kind) for k, kind in keys.items())
+                                             for r in rows):
+        raise DeckFault(f"`deck {args[0]} --json` did not print the list of records expected")
+    return rows
+
+
+def deck_at(stamp):
+    """Deck's time stamp (`2026-12-18 09:30:00`, UTC) -> the form the rows of ANSWERS.tsv use
+    (`2026-12-18T09:30:00Z`), or "" when it is not such a stamp."""
+    m = DECK_TIME.fullmatch(str(stamp))
+    return f"{m.group(1)}T{m.group(2)}Z" if m else ""
+
+
+def deck_said(r):
+    """How the Deck ask of a waiting bullet starts: the tag that carries the bullet's key, then the bullet as the
+    menu cuts it, ASK_SAID letters at most. A bullet's key is made from its words, so this never changes for a key."""
+    return (f"[vault {r['key']}] " + cut(r["text"], ASK_SAID))[:ASK_MOST]
+
+
+def deck_ask(r):
+    """One waiting bullet -> (the words of its Deck ask, its options). ASK_MOST letters in all, the most Deck keeps.
+    A bullet only its own session can act on says so, names that session and offers the fixed words only. A reply
+    word that is all digits or starts with -- is left out (Deck reads a number as the place of an option and -- as
+    one of its switches); so is one that differs from an earlier word only in capitals."""
+    c, words = r["card"], [] if r["held"] else r["words"]
+    note = (" (only the session that asked can act: " + (collect.SESSION_URL + c["id"] if c["id"] else "see its card") + ")"
+            if r["held"] else "")
+    return (deck_said(r) + note)[:ASK_MOST], [w for i, w in enumerate(words) if not w.isdigit() and not w.startswith("--")
+                                              and w.lower() not in [x.lower() for x in words[:i]]] + list(FIXED)
+
+
+def deck_push(deck, out, here, today, n=7, start=1):
+    """One Deck ask for each bullet the menu with the same -n and --from shows. A line for each goes on `out`."""
+    rows = waiting(here, today)
+    first, shown, none = menu_rows(rows, n, start)
+    if none:
+        out.append(none)
+        return
+    asked = {m.group(1): a["id"] for a in deck_list(deck, "asks", "--all", keys=ASK_KEYS)
+             if a["status"] == "open" and (m := DECK_TAG.match(a["text"]))}
+    for place, r in enumerate(shown, first + 1):
+        head = f'{place}. "{short_title(r["text"])}" -> '
+        if r["key"] in asked:
+            out.append(head + f"already open as {asked[r['key']]}")
+        elif r["off"]:
+            out.append(head + f"not asked: Max answered `later` on {r['answer']['at'][:10]}; asked again {LATER_DAYS} days after that")
+        else:
+            text, options = deck_ask(r)
+            made = DECK_ID.match(deck_run(deck, "ask-max", text, *(x for o in options for x in ("--option", o)),
+                                          "--default", FIXED[0], "--minutes", str(LATER_DAYS * 24 * 60)))      # later, as the menu's default
+            if not made:
+                raise DeckFault("`deck ask-max` did not print the id of a new ask")
+            asked[r["key"]] = made.group(1)
+            out.append(head + f"pushed as {made.group(1)}")
+
+
+def deck_proof(mine):
+    """The reply cards Deck holds for one ask -> (when a person answered it, "") or ("", why that is not shown).
+    Proof is the newest reply card that went through and was not undone, when it is by a person: Deck writes
+    `max` or `max (phone)` there, and `claude LABEL` for a session, which it never lets reply."""
+    good = [c for c in mine if c["ok"] and not c.get("undone")]
+    if not good:
+        return "", ("its reply card was undone or did not go through" if mine else
+                    "no reply card for it is in Deck's card log (Deck keeps its newest 100 cards)")
+    by, at = good[-1]["by"], deck_at(good[-1]["t"])
+    if not (by == "max" or by.startswith("max (")):
+        return "", f"its reply card is by `{by}`, and Deck writes `max` for a person"
+    return at, "" if at else f"the time on its reply card ({good[-1]['t']}) cannot be read"
+
+
+def deck_pull(deck, out, here, today):
+    """Deck's answers to the asks push made -> rows in ANSWERS.tsv, each only with a person's reply card as proof.
+    Both Deck calls end before anything is written."""
+    asks = [(m.group(1), a) for a in deck_list(deck, "asks", "--all", keys=ASK_KEYS) if (m := DECK_TAG.match(a["text"]))]
+    cards = [c for c in deck_list(deck, "cards", DECK_CARDS, keys=CARD_KEYS) if c["verb"] == "reply"]
+    have, rows = collect.answer_rows(here)[0], {r["key"]: r for r in waiting(here, today)}
+    new, quiet = [], {"open": 0, "defaulted": 0, "old": 0}
+    for key, a in asks:
+        aid, r, filed = a["id"], rows.get(key), have.get(key)
+        via, mine = f"deck:{aid}", [c for c in cards if c["params"].get("id") == aid]
+        name = f'"{short_title(r["text"])}"' if r else f"the bullet {key}"
+        if a["status"] != "answered":
+            if not (filed and filed["via"] == via and filed["answer"].strip().lower() != UNDO):
+                quiet["defaulted" if a["status"] == "defaulted" else "open"] += 1
+                continue
+            took = [deck_at(c["undone"].get("t")) for c in mine if isinstance(c.get("undone"), dict)]
+            word, at = UNDO, max((t for t in took if t >= filed["at"]), default=filing_time())
+            out.append(f"{aid} is not answered in Deck any more (the reply was undone there): `{filed['answer']}` for {name} "
+                       "-> taken back: it waits on Max again")
+        else:
+            word, (at, why) = str(a.get("answer", "")).strip(), deck_proof(mine)
+            when = at or deck_at(a.get("at"))
+            if filed and when and filed["at"] >= when:               # filed by an earlier pull, or a newer answer is: nothing to say
+                quiet["old"] += 1
+                continue
+            ok, means = False, ""
+            if why:
+                means = f"NOT written. Deck's card log does not show that a person answered: {why}"
+            elif not r:
+                means = "NOT written. That bullet no longer waits on Max"
+            elif not a["text"].startswith(deck_said(r)):
+                means = ("NOT written. The ask does not start with the words push writes for that bullet, so what Max "
+                         "answered may not be what the bullet says")
+            elif (not word or len(word) > 120 or re.search(r"[`\t\r\n]", word) or word.lower() == UNDO
+                  or not SESSION_ID.fullmatch(aid)):
+                means = ("NOT written. The answer or the id Deck holds is one no row takes (empty, over 120 letters, a "
+                         "backtick, a tab, a new line, or the word undo)")
+            else:
+                ok, means = weigh(r, word)
+            out.append(f"{aid} `{word[:120]}` for {name} -> {means}")
+            if not ok:
+                continue
+        new.append("\t".join((key, word, "Max", at, via, "deck")))
+        have[key] = {"answer": word, "by": "Max", "at": at, "via": via, "menu": "deck"}
+    out.append(f"Deck asks with a vault tag: {len(asks)} ({quiet['open']} open, {quiet['defaulted']} ran out of time and file "
+               f"nothing, {quiet['old']} answered with nothing newer than what is filed).")
+    out.append(add_rows(here, new))
+
+
+def deck_job(job, here=HERE, today=None, **span):
+    """Run deck_push or deck_pull -> (exit code, lines). No Deck on this machine: one line, 0. A Deck call that
+    fails: 2, with one line that says so after the lines for what was already done."""
+    out = []
+    try:
+        deck = find_deck()
+        if not deck[0]:
+            return 0, [NO_DECK]
+        job(deck, out, here, today, **span)
+    except DeckFault as e:
+        return 2, out + [f"Deck: {e}. Nothing was written to the vault."]
+    return 0, out
 
 
 # ---- selftest: a 7-bullet vault and two transcripts in a temp folder ---------------------------------------------
@@ -411,6 +653,63 @@ WHO_CARDS = {
     "2026-12-04_whoCCCCC.md": ("No record", "session_whoC", ["[max] Say `go` to push the branch."]),
 }
 WHO_META = {"session_whoA": "true", "session_whoB": ""}
+# A stand-in for the `deck` command. The selftest writes it into its temp folder and names it through GHM_DECK; it
+# keeps asks and cards in deck.json beside itself and prints what Deck prints. Each shape was copied from Deck's code
+# (github.com/max0wellseltzer-wow/deck at commit f73934b); the file and line are beside it. No case runs the real Deck.
+STAND_IN = r'''import json
+import sys
+import time
+from pathlib import Path
+
+book = Path(__file__).with_name("deck.json")
+s = json.loads(book.read_text(encoding="utf-8")) if book.exists() else {"asks": {}, "cards": [], "seq": 0}
+a = [x for x in sys.argv[1:] if x != "--json"]              # deck/base/cli.py:275: --json is taken out wherever it stands
+now = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())     # deck/base/store.py:75-76: Deck's stamps are UTC
+mode = s.get("mode", "")                                    # set by the selftest: how this Deck is broken
+if mode == "slow":
+    time.sleep(20)
+if mode == "fail":                                          # deck/base/cli.py:237-238: a dead live link, exit 4
+    print(f"deck {a[0]}: the live link is not reachable (timed out). Open the Deck window, or run: deck live")
+    sys.exit(4)
+if mode in ("rubbish", "shape"):                            # no JSON at all; JSON that is not a list of records
+    print("[1, 2]" if mode == "shape" else "Deck: words no command prints")
+    sys.exit(0)
+
+
+def take(name, many=False):                                 # deck/base/args.py:9-16: every `name VALUE` leaves argv
+    vals = []
+    while name in a:
+        i = a.index(name)
+        vals.append(a[i + 1] if i + 1 < len(a) else "")
+        del a[i:i + 2]
+    return vals if many else (vals[-1] if vals else None)
+
+
+if a[:1] == ["ask-max"]:                                    # deck/interfaces/controlcli.py:40-54
+    opts, dflt, mins = take("--option", True), take("--default") or "", take("--minutes") or 30
+    text = " ".join(" ".join(a[1:]).split())                # deck/interfaces/control.py:86
+    if dflt and opts and dflt not in opts:                  # control.py:90-91, printed with exit 2 (controlcli.py:53-54)
+        print(f"default {dflt!r} is not one of the options {opts}")
+        sys.exit(2)
+    s["seq"] += 2                                           # control.py:56-59: asks and cards count on one number
+    aid = f"A{s['seq'] - 1}"
+    s["asks"][aid] = {"text": text[:400], "options": opts, "default": dflt or (opts[0] if opts else ""),   # control.py:93-94
+                      "minutes": float(mins), "who": "claude stand-in", "sid": "", "tid": "", "t": now, "status": "open"}
+    said = f"{aid}: asked the user (deck ask-max status {aid}; past the deadline the default holds)"       # control.py:490
+    s["cards"].append({"id": f"C{s['seq']}", "t": now, "verb": "ask_max", "by": "claude stand-in", "from": "agent",   # control.py:68-70
+                       "params": {"text": text[:200], "options": str(opts)[:200], "default": dflt, "minutes": str(mins), "task": ""},
+                       "result": said[:300], "ok": True})   # control.py:585-586: every value of params is text
+    print(said if mode != "no id" else "asked the user")    # controlcli.py:53
+elif a[:1] == ["asks"]:                                     # controlcli.py:57-65; one row is {"id": ..., **the ask} (control.py:231)
+    rows = [{"id": k, **v} for k, v in s["asks"].items() if "--all" in a or v["status"] == "open"]
+    print(json.dumps(rows, indent=1, ensure_ascii=False))   # deck/base/args.py:43-44
+elif a[:1] == ["cards"]:                                    # controlcli.py:86-88: the newest N cards, 15 when no N
+    print(json.dumps(s["cards"][-int(a[1] if a[1:] and a[1].isdigit() else 15):], indent=1, ensure_ascii=False))
+else:
+    print(f"deck: unknown command {' '.join(a[:1])}. deck help")      # deck/base/cli.py:282-283
+    sys.exit(2)
+book.write_text(json.dumps(s), encoding="utf-8")
+'''
 
 
 def fixture(folder, extra=0, cards=FIX_CARDS, meta=FIX_META):
@@ -674,6 +973,24 @@ def selftest():
         assert "[Max answered `drop` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und_dr, und_dr
         print("(8b) `N drop` is filed as an answer to re-confirm, not as forget; on a held bullet it is not written")
 
+        # (8c) one full stop or exclamation mark right after later, done, forget or undo is not part of the word
+        fs = Path(tmp) / "fs"
+        fixture(fs)
+        a, b = num["remove archived"], num["Ticket 01"]
+        rc, out = say(fs, f"{code}: {st} later.; {a} Done!; {b} forget.; {c} later", "2026-12-10T09:00:00Z")
+        assert rc == 0 and {r[0]: r[1] for r in filed(fs)} == {rows[st - 1]["key"]: "later", rows[a - 1]["key"]: "Done",
+                                                               rows[b - 1]["key"]: "forget", rows[c - 1]["key"]: "later"}, (out, filed(fs))
+        assert "NOT written" not in "".join(out) and "Max says done" in next(o for o in out if o.startswith(f"{a} `Done`")), out
+        assert group_sizes(und_now(fs)).get("Max answered: a session can do it now", 0) == 0, und_now(fs)     # none is a free answer
+        assert read_reply("ask-0a1b2c: 1 later..; 2 done?; 3 later .; 4 no.; 5 forget.!; 6 later!") == (
+            "ask-0a1b2c", {1: "later..", 2: "done?", 3: "later .", 4: "no.", 5: "forget.!", 6: "later"})
+        rc, out = say(fs, f"{code}: {b} undo.", "2026-12-10T09:05:00Z")
+        assert rc == 2 and "whole reply" in out[0] and len(filed(fs)) == 4, out
+        rc, out = say(fs, f"{code}: Undo.", "2026-12-10T09:06:00Z")
+        assert rc == 0 and sum("taken back" in o for o in out) == 4 and group_sizes(und_now(fs)) == group_sizes(und0), out
+        print("(8c) `later.`, `Done!` and `forget.` were filed as later, Done and forget (on a held bullet too) and `undo.` took "
+              "a reply back; two marks, a question mark or a space before the mark stay part of a free answer")
+
         # (9) a transcript with no origin marks is refused whole; the session id is checked before it becomes part of a row
         solo = Path(tmp) / "solo"
         fixture(solo)
@@ -871,6 +1188,226 @@ def selftest():
         assert shown.getvalue() == "collect selftest ok\n", shown.getvalue()
         assert sorted(p.name for p in bare.iterdir()) == ["ANSWERS.tsv", "PR-STATE.tsv", "SESSION-META.tsv", "cards"]
         print("(14) collect.py --selftest ran collect's selftest and wrote no page")
+
+        # (15) to (19): Deck. Every Deck call goes to the stand-in above, named through GHM_DECK.
+        box, dk = Path(tmp) / "deckbox", Path(tmp) / "dk"
+        box.mkdir()
+        fixture(dk)
+        (box / "deck_stand_in.py").write_text(STAND_IN, encoding="utf-8")
+        stand_in = f'"{sys.executable}" -I -S -B "{box / "deck_stand_in.py"}"'
+        keep_env = {k: os.environ.get(k) for k in ("GHM_DECK", "DECK_SRC", "PATH")}
+        os.environ.pop("DECK_SRC", None)
+        os.environ["GHM_DECK"] = stand_in
+
+        def book(edit=None):
+            """The stand-in's deck.json as a dict; `edit` changes it first."""
+            got = json.loads((box / "deck.json").read_text(encoding="utf-8"))
+            if edit:
+                edit(got)
+                (box / "deck.json").write_text(json.dumps(got), encoding="utf-8")
+            return got
+
+        def press(aid, choice, at, by="max (phone)", **card):
+            """What a reply leaves in Deck, written straight into the stand-in's book: the ask answered (deck/interfaces/
+            control.py:121) and one control card (control.py:68-70, :449-454, :585-586). card=None: no card is left."""
+            def edit(s):
+                s["asks"][aid].update(status="answered", answer=choice, by=by, at=at)
+                s["cards"] = [c for c in s["cards"] if not (c["verb"] == "reply" and c["params"]["id"] == aid and c["t"] == at)]
+                if card.get("card", True) is not None:
+                    s["seq"] += 1
+                    s["cards"].append({"id": f"C{s['seq']}", "t": at, "verb": "reply", "params": {"id": aid, "choice": choice},
+                                       "by": by, "from": "phone", "result": f"{aid} answered: {choice}", "ok": True,
+                                       "undo": {"op": "ask_reopen", "args": {"aid": aid}}, **card})
+            book(edit)
+
+        def pull(v=dk, days=0):
+            return deck_job(deck_pull, v, DAY + datetime.timedelta(days=days))
+
+        try:
+            # (15) push: one ask for each bullet the menu shows, with its tag, options, default and minutes
+            rc, out = deck_job(deck_push, dk, DAY)
+            aid = {DECK_TAG.match(v["text"]).group(1): k for k, v in book()["asks"].items()}       # bullet key -> ask id
+            assert rc == 0 and len(out) == 7 and list(aid) == [r["key"] for r in rows], (out, aid)
+            for i, r in enumerate(rows):
+                v = book()["asks"][aid[r["key"]]]
+                assert out[i] == f'{i + 1}. "{short_title(r["text"])}" -> pushed as {aid[r["key"]]}', out[i]
+                assert v["text"].startswith(f"[vault {r['key']}] {cut(r['text'])}") and len(v["text"]) <= ASK_MOST, v["text"]
+                assert (v["default"], v["status"], v["minutes"]) == ("later", "open", LATER_DAYS * 24 * 60) and v["minutes"] == 10080, v
+                assert v["options"] == ([] if r["held"] else r["words"]) + ["later", "done", "forget"], v     # (16) a held bullet: the three fixed words
+                assert v["text"].endswith(f"(only the session that asked can act: {collect.SESSION_URL}{r['card']['id']})") == bool(r["held"]), v
+            t01, t02, arch, stash = (aid[rows[num[w] - 1]["key"]] for w in ("Ticket 01", "Ticket 02", "remove archived", "stash"))
+            assert book()["asks"][t01]["options"][:2] == ["01 yes", "01 no"] and len(book()["asks"][stash]["options"]) == 3
+            odd = {"key": "k:00000000", "text": "x" * 500, "held": "", "card": {"id": ""}, "words": ["2", "Yes", "yes", "--json", "no"]}
+            assert deck_ask(odd) == ("[vault k:00000000] " + "x" * ASK_SAID + CUT_NOTE, ["Yes", "no", "later", "done", "forget"])
+            assert deck_ask({**odd, "held": "stash"}) == (deck_said(odd) + " (only the session that asked can act: see its card)", list(FIXED))
+            rc, again = deck_job(deck_push, dk, DAY)
+            assert rc == 0 and len(book()["asks"]) == 7 and again == [o.replace("pushed as", "already open as") for o in out], again
+            rc, part = deck_job(deck_push, dk, DAY, n=2, start=3)
+            assert rc == 0 and part == again[2:4] and len(book()["asks"]) == 7, part
+            assert deck_job(deck_push, dk, DAY, start=9) == (0, ["No item at place 9: 7 wait on Max."])
+            assert deck_job(deck_push, bare, DAY) == (0, ["Nothing waits on Max in the session cards."])
+            print("(15) deck push: 7 asks, each with its [vault KEY] tag, the bullet's own reply words and then later, done, forget, "
+                  "default later, 10080 minutes; pushed again: none new; -n and --from pick the menu's rows")
+            print("(16) a held bullet's ask offers only later, done, forget and names the session that must act")
+
+            # (17) pull files nothing for an open ask or one that ran out of time, and nothing without a person's reply card
+            empty = (dk / "ANSWERS.tsv").read_bytes()
+            rc, out = pull()
+            assert rc == 0 and len(out) == 2 and "7 (7 open, 0 ran out" in out[0] and out[1].startswith("0 rows added"), out
+            book(lambda s: s["asks"][t02].update(status="defaulted", answer="later", at="2026-12-10 09:30:00"))     # control.py:149
+            rc, out = pull()
+            assert rc == 0 and len(out) == 2 and "7 (6 open, 1 ran out" in out[0] and (dk / "ANSWERS.tsv").read_bytes() == empty, out
+            m35, after, unc = (aid[rows[num[w] - 1]["key"]] for w in ("brain#35", "After merge", "uncommitted"))
+            for shape, why in (({"by": "claude fix-1"}, "is by `claude fix-1`"), ({"undone": {"t": "2026-12-10 10:01:00", "who": "max"}}, "was undone"),
+                               ({"ok": False}, "did not go through"), ({"card": None}, "no reply card"), ({"by": "maxine"}, "is by `maxine`")):
+                press(m35, "done", "2026-12-10 10:00:00", **shape)
+                rc, out = pull()
+                assert rc == 0 and len(out) == 3 and out[0].startswith(f'{m35} `done` for "Merge brain') and "NOT written" in out[0], out
+                assert why in out[0] and "does not show that a person answered" in out[0] and (dk / "ANSWERS.tsv").read_bytes() == empty, (why, out)
+            print("(17) deck pull filed nothing for 6 open asks, for 1 that ran out of time, or for an answered ask whose reply "
+                  "card is by a session, undone, failed, missing or by another name than max")
+
+            # (18) an answered ask with a person's reply card is filed, with the care `answer` takes; pull twice adds nothing
+            press(m35, "done", "2026-12-10 10:00:00", by="max")
+            press(t01, "01 yes", "2026-12-10 10:02:00")
+            press(arch, "remove archived", "2026-12-10 10:03:00", by="max (desktop)")
+            press(stash, "forget", "2026-12-10 10:04:00")                       # held: a fixed word is taken
+            press(unc, "yes", "2026-12-10 10:05:00")                            # held: an act word is not (push never offers one)
+
+            def more(s):                                                        # two asks no push made, each with a person's card
+                for n, text in ((90, "[vault gone:00000000] A bullet that is on no card"),
+                                (91, f"[vault {rows[num['After merge'] - 1]['key']}] Shall I tidy the notes?")):
+                    s["asks"][f"A{n}"] = {**s["asks"][after], "text": text}
+            book(more)
+            press("A90", "done", "2026-12-10 10:06:00")
+            press("A91", "done", "2026-12-10 10:07:00")
+            rc, out = pull()
+            line = {o.split(" ")[0]: o for o in out}
+            assert rc == 0 and len(out) == 9 and out[-1].startswith("4 rows added to ANSWERS.tsv. Next: python -B workshop"), out
+            assert len(filed(dk)) == 4 and {r[0]: r[1:] for r in filed(dk)} == {
+                rows[num["Ticket 01"] - 1]["key"]: ["01 yes", "Max", "2026-12-10T10:02:00Z", f"deck:{t01}", "deck"],
+                rows[num["remove archived"] - 1]["key"]: ["remove archived", "Max", "2026-12-10T10:03:00Z", f"deck:{arch}", "deck"],
+                rows[num["stash"] - 1]["key"]: ["forget", "Max", "2026-12-10T10:04:00Z", f"deck:{stash}", "deck"],
+                rows[num["brain#35"] - 1]["key"]: ["done", "Max", "2026-12-10T10:00:00Z", f"deck:{m35}", "deck"]}, filed(dk)
+            assert line[t01].endswith("-> Max answered: a session can do it now") and "Max says done" in line[m35], out
+            assert line[arch].endswith("(it must re-confirm with Max before the act)") and "Forgotten by Max" in line[stash], out
+            assert "NOT written. Only the asking session can act on \"yes\"" in line[unc] and "session_fixD" in line[unc], out
+            assert line["A90"] == "A90 `done` for the bullet gone:00000000 -> NOT written. That bullet no longer waits on Max", out
+            assert "NOT written. The ask does not start with the words push writes" in line["A91"], out
+            und_dk = und_now(dk)
+            assert f"[Max answered `01 yes` on 2026-12-10 in Deck (ask {t01})]" in und_dk, und_dk
+            assert f"[Max answered `remove archived` on 2026-12-10 in Deck (ask {arch}): re-confirm with Max before the act]" in und_dk
+            g = group_sizes(und_dk)
+            assert (g["Waits on Max"], g["Max answered: a session can do it now"], g["Max says done"], g["Forgotten by Max"]) == (3, 2, 1, 1), g
+            once = (dk / "ANSWERS.tsv").read_bytes()
+            rc, out = pull()
+            assert rc == 0 and (dk / "ANSWERS.tsv").read_bytes() == once and out[-1].startswith("0 rows added"), out
+            assert "9 (1 open, 1 ran out of time and file nothing, 4 answered with nothing newer" in out[-2], out      # the 4 filed are not named again
+            assert len(out) == 5 and sorted(o.split(" ")[0] for o in out[:3]) == sorted(["A90", "A91", unc]), out
+            rc, text = cli("deck", "pull", here=dk)                             # the command line, with the real day
+            assert rc == 0 and text.endswith("once that commit is merged.\n") and (dk / "ANSWERS.tsv").read_bytes() == once, text
+            # the bullet whose ask ran out of time is asked again, and after `later` not for 7 days
+            rc, out = deck_job(deck_push, dk, DAY)                              # 3 still wait: the refused one, Ticket 02, After merge
+            new02 = next(o for o in out if "Ticket 02" in o).rsplit(" ", 1)[1]
+            assert rc == 0 and sorted(o.split(" -> ")[1] for o in out if "Ticket 02" not in o) == sorted(
+                [f"already open as {after}", f"pushed as A{int(new02[1:]) - 2}"]), out
+            assert len(out) == 3 and new02 not in aid.values() and f"-> pushed as {new02}" in "".join(out), out
+            press(new02, "later", "2026-12-10 10:10:00")
+            assert pull()[1][-1].startswith("1 rows added") and filed(dk)[-1][1:] == ["later", "Max", "2026-12-10T10:10:00Z", f"deck:{new02}", "deck"]
+            rc, out = deck_job(deck_push, dk, DAY)
+            assert rc == 0 and len(out) == 3 and "Ticket 02" in out[-1] and "not asked: Max answered `later` on 2026-12-10" in out[-1], out
+            asks_then = len(book()["asks"])
+            rc, out = deck_job(deck_push, dk, DAY + datetime.timedelta(days=LATER_DAYS))
+            assert rc == 0 and "pushed as" in next(o for o in out if "Ticket 02" in o) and len(book()["asks"]) == asks_then + 1, out
+            print("(18) deck pull filed 4 answers that carry a person's reply card (by Max, at the card's time, via deck:ID): one "
+                  "to re-confirm, one fixed word on a held bullet; not an act word on a held bullet, a bullet that no longer "
+                  "waits, or an ask with other words than push writes; pulled again: 0 rows; `later` in Deck: not asked for 7 days")
+
+            # (19) a reply undone in Deck after it was filed here: one `undo` row, once; answered again, it is filed again
+            def undo(s):                                                        # control.py:76-80 and :127-134
+                next(c for c in s["cards"] if c["verb"] == "reply" and c["params"]["id"] == t01)["undone"] = {"t": "2026-12-10 10:12:00", "who": "max (phone)"}
+                s["asks"][t01] = {k: v for k, v in s["asks"][t01].items() if k not in ("answer", "by", "at")} | {"status": "open"}
+            book(undo)
+            k01 = rows[num["Ticket 01"] - 1]["key"]
+            rc, out = pull()
+            assert rc == 0 and out[-1].startswith("1 rows added") and f"{t01} is not answered in Deck any more" in out[0], out
+            assert "`01 yes`" in out[0] and "taken back" in out[0] and filed(dk)[-1] == [k01, "undo", "Max", "2026-12-10T10:12:00Z", f"deck:{t01}", "deck"]
+            assert k01 in places(dk) and "Max answered `01 yes`" not in und_now(dk)
+            twice = (dk / "ANSWERS.tsv").read_bytes()
+            assert pull()[1][-1].startswith("0 rows added") and (dk / "ANSWERS.tsv").read_bytes() == twice
+            press(t01, "01 no", "2026-12-10 10:13:00")
+            rc, out = pull()
+            assert rc == 0 and out[-1].startswith("1 rows added") and filed(dk)[-1][1:4] == ["01 no", "Max", "2026-12-10T10:13:00Z"], out
+            assert f"[Max answered `01 no` on 2026-12-10 in Deck (ask {t01})]" in und_now(dk)
+            print("(19) the reply undone in Deck: one `undo` row and the bullet waits again; pulled again: 0 rows; answered again: filed")
+
+            # (20) no Deck on the machine: one line, exit 0, nothing written; and the order Deck is looked for in
+            was, calm = (dk / "ANSWERS.tsv").read_bytes(), (box / "deck.json").read_bytes()
+            nowhere, bin_dir, src = Path(tmp) / "nowhere", Path(tmp) / "bin", Path(tmp) / "src"
+            for d in (nowhere, bin_dir, src / "deck", Path(tmp) / "pc" / "deck" / "deck"):
+                d.mkdir(parents=True)
+            del os.environ["GHM_DECK"]
+            os.environ["PATH"] = str(nowhere)
+            keep_here = HERE
+            globals()["HERE"] = Path(tmp) / "pc" / "GithubMaster" / "workshop" / "vaults" / "sessions"
+            try:
+                assert find_deck() == (None, None)
+                for job in (deck_push, deck_pull):
+                    assert deck_job(job, dk, DAY) == (0, [NO_DECK])
+                assert cli("deck", "push", here=dk) == (0, NO_DECK + "\n") == cli("deck", "pull", here=dk)
+                assert (dk / "ANSWERS.tsv").read_bytes() == was and (box / "deck.json").read_bytes() == calm
+                (Path(tmp) / "pc" / "deck" / "deck" / "__main__.py").write_text(STAND_IN, encoding="utf-8")
+                assert find_deck() == ([sys.executable, "-B", "-m", "deck"], str(Path(tmp) / "pc" / "deck"))      # beside the repo
+                (src / "deck" / "__main__.py").write_text(STAND_IN, encoding="utf-8")
+                os.environ["DECK_SRC"] = str(src)
+                assert find_deck() == ([sys.executable, "-B", "-m", "deck"], str(src))                          # DECK_SRC before that
+                rc, out = deck_job(deck_push, dk, DAY, n=1)                     # `python -m deck` run in that checkout
+                made = json.loads((src / "deck" / "deck.json").read_text(encoding="utf-8"))["asks"]
+                assert rc == 0 and out[0].endswith("pushed as A1") and len(made) == 1 and (box / "deck.json").read_bytes() == calm, out
+                for name in ("deck", "deck.cmd"):
+                    (bin_dir / name).write_text("", encoding="utf-8")
+                    (bin_dir / name).chmod(0o755)
+                os.environ["PATH"] = str(bin_dir)
+                assert find_deck() == ([shutil.which("deck")], None) and Path(find_deck()[0][0]).parent == bin_dir      # PATH before DECK_SRC
+                os.environ["GHM_DECK"] = stand_in
+                assert find_deck() == ([sys.executable, "-I", "-S", "-B", str(box / "deck_stand_in.py")], None)           # GHM_DECK before all
+            finally:
+                globals()["HERE"] = keep_here
+            print("(20) no Deck found: push and pull each print one line, exit 0 and write nothing; Deck is looked for in "
+                  "GHM_DECK, then on PATH, then as python -m deck in DECK_SRC, then beside the repo")
+
+            # (21) Deck fails, hangs or prints something else: one line, exit 2, nothing written
+            fresh = Path(tmp) / "fresh"
+            fixture(fresh, cards=WHO_CARDS, meta=WHO_META)                      # bullets with no ask yet, so push must ask
+            keep_wait = DECK_WAIT
+            for mode, why in (("rubbish", "did not print the list of records expected"), ("shape", "did not print the list"),
+                              ("fail", "failed with exit code 4: deck asks: the live link is not reachable"),
+                              ("slow", "did not end in 0.5 seconds"), ("no id", "did not print the id of a new ask")):
+                book(lambda s: s.update(mode=mode))
+                globals()["DECK_WAIT"] = 0.5 if mode == "slow" else keep_wait
+                try:
+                    got = [deck_job(deck_push, fresh, DAY)] + [pull()] * (mode != "no id")
+                finally:
+                    globals()["DECK_WAIT"] = keep_wait
+                for rc, out in got:
+                    assert rc == 2 and len(out) == 1 and why in out[0] and out[0].endswith(". Nothing was written to the vault."), (mode, out)
+                assert (dk / "ANSWERS.tsv").read_bytes() == was and filed(fresh) == [], mode
+            book(lambda s: s.pop("mode"))
+            for named, why in ((str(box / "no-such-program"), "could not be run"), ('"an open quote', "GHM_DECK cannot be read as a command")):
+                os.environ["GHM_DECK"] = named
+                for rc, out in (deck_job(deck_push, fresh, DAY), pull()):
+                    assert rc == 2 and len(out) == 1 and why in out[0], (named, out)
+            os.environ["GHM_DECK"] = stand_in
+            assert cli("deck", "push", "-n", "x", here=dk)[0] == 2 and "whole number" in cli("deck", "push", "--from", here=dk)[1]
+            for argv in (("deck",), ("deck", "pulls"), ("deck", "pull", "now")):
+                rc, text = cli(*argv, here=dk)
+                assert rc == 2 and "asks.py deck pull" in text, (argv, text)
+            assert (dk / "ANSWERS.tsv").read_bytes() == was
+            print("(21) Deck prints no JSON, the wrong JSON or no ask id, fails, runs past the time allowed, or GHM_DECK names "
+                  "no program: one line, exit 2, nothing written")
+        finally:
+            for k, v in keep_env.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
     print("asks selftest ok")
     return 0
 
@@ -883,15 +1420,24 @@ def main(argv, here=HERE):
         pass
     if "--selftest" in argv:
         return selftest()
-    if argv[:1] == ["menu"]:
+    push = argv[:2] == ["deck", "push"]
+    if argv[:1] == ["menu"] or push:
         try:
             n, start = (int(argv[argv.index(flag) + 1]) if flag in argv else std for flag, std in (("-n", 7), ("--from", 1)))
         except (ValueError, IndexError):
-            print("menu: -n and --from each take a whole number, as in `asks.py menu -n 20 --from 8`.")
+            print(("deck push" if push else "menu") + ": -n and --from each take a whole number, as in `asks.py menu -n 20 --from 8`.")
             return 2
+        if push:
+            rc, out = deck_job(deck_push, here, n=n, start=start)
+            print("\n".join(out))
+            return rc
         text, verdict = ask_menu(here, n, start)
         print(text)
         return 1 if verdict == "FAIL" else 0
+    if argv == ["deck", "pull"]:
+        rc, out = deck_job(deck_pull, here)
+        print("\n".join(out))
+        return rc
     if argv[:1] == ["answer"] and len(argv) > 1:
         path = Path(argv[argv.index("--transcript") + 1]) if "--transcript" in argv[:-1] else None
         session = argv[argv.index("--session") + 1] if "--session" in argv[:-1] else None

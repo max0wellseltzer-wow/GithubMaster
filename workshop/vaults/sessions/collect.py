@@ -219,7 +219,9 @@ def undone(cards, states=None, said=None, meta=None):
                 row["answer"] = a = said.get(row["key"])
                 word = a["answer"].strip().lower() if a else "later"
                 if word != "later":                                  # "later" moves nothing
-                    note = f"Max answered `{a['answer']}` on {a['at'][:10]} in session {a['via'].partition(':')[2] or a['via']}"
+                    how, _, where = a["via"].partition(":")             # typed:SESSION from asks.py answer, deck:ASK from asks.py deck pull
+                    note = (f"Max answered `{a['answer']}` on {a['at'][:10]} in "
+                            + (f"Deck (ask {where})" if how == "deck" else f"session {where or a['via']}"))
                     if word in ("done", "forget"):
                         key = "says done" if word == "done" else "forgotten"
                     elif row["held"]:                                # stays: a fresh session cannot do it
@@ -309,6 +311,8 @@ def selftest():
     assert "- E [Max answered `done`" in group_of(und, "Max says done"), und                 # `done` and `forget` are not swapped
     assert "- C old [Max answered `forget`" in group_of(und, "Forgotten by Max"), und
     assert "- say yes to A [Max answered `yes` on 2026-12-10 in session s9] (" in und, und
+    via_deck = build([c], {}, {ask_key("t.md", "say yes to A"): {**row, "answer": "yes", "via": "deck:A7"}})[1]
+    assert "- say yes to A [Max answered `yes` on 2026-12-10 in Deck (ask A7)] (" in via_deck, via_deck     # a row asks.py deck pull filed
     assert "- remove D? [Max answered `remove it` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und
     held = [ln for ln in und.split("## Waits on Max")[1].split("## ")[0].splitlines() if "stash" in ln]
     assert held and "only the asking session can act: https://claude.ai/code/session_x" in held[0], und   # never 'a session can do it'
