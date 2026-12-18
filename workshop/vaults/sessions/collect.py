@@ -267,15 +267,24 @@ def build(cards, states=None, said=None, meta=None, unread=()):
     return "\n".join(idx) + "\n", "\n".join(und)
 
 
+def group_of(und, head):
+    """UNDONE.md text -> the lines of the one group whose heading starts with `head`."""
+    return und.split(f"## {head}")[1].split("\n## ")[0]
+
+
 def selftest():
     sample = ("# T\n- id: session_x\n- dates: 2026-12-01 to 2026-12-02 | status: BLOCKED | kind: k\n"
               "- repo: GithubMaster\n\n## Left undone\n- [max] click merge\n- [claude] fix y\n- none seen\n")
     c = parse(sample)
     assert c["id"] == "session_x" and c["status"] == "BLOCKED", c
+    assert (c["title"], c["dates"], c["repo"]) == ("T", "2026-12-01 to 2026-12-02", "GithubMaster"), c
     assert c["sections"]["left undone"][0] == "[max] click merge"
     c["file"] = "t.md"
-    _, und = build([c])
+    idx, und = build([c])
     assert "Waits on Max (1)" in und and "A session could do it (1)" in und and "Not sorted (0)" in und, und
+    # a card's row in INDEX.md and a bullet's line in UNDONE.md carry the day the session started, not the day it ended
+    assert "1 cards, newest first." in idx and idx.endswith("| 2026-12-01 | BLOCKED | GithubMaster | T | [card](cards/t.md) |\n"), idx
+    assert "- click merge ([T](cards/t.md), 2026-12-01)\n" in und, und
     c["sections"]["left undone"].append("[max] merge #5 and brain#6")
     _, und = build([c], {("GithubMaster", 5): "merged", ("brain", 6): "closed"})
     assert "Waits on Max (1)" in und and "Probably done" in und and "[now: #5 merged, brain#6 closed]" in und, und
@@ -297,11 +306,15 @@ def selftest():
     _, und = build([c], {}, said)
     assert "Max answered: a session can do it now (2)" in und and "Waits on Max (2)" in und, und     # later stays
     assert "Forgotten by Max (1)" in und and "Max says done (1)" in und, und
+    assert "- E [Max answered `done`" in group_of(und, "Max says done"), und                 # `done` and `forget` are not swapped
+    assert "- C old [Max answered `forget`" in group_of(und, "Forgotten by Max"), und
     assert "- say yes to A [Max answered `yes` on 2026-12-10 in session s9] (" in und, und
     assert "- remove D? [Max answered `remove it` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und
     held = [ln for ln in und.split("## Waits on Max")[1].split("## ")[0].splitlines() if "stash" in ln]
     assert held and "only the asking session can act: https://claude.ai/code/session_x" in held[0], und   # never 'a session can do it'
-    assert "match no bullet now (1)" in und and "gone.md:00000000" in und, und                # an orphan is shown, not dropped
+    assert "match no bullet now (1)" in und and "- gone.md:00000000: `yes` on 2026-12-10\n" in und, und   # an orphan is shown, not dropped
+    # the name an answer is filed under is on disk in ANSWERS.tsv: it must not change (spaces in the bullet do not count)
+    assert ask_key("t.md", "B waits") == ask_key("t.md", " B   waits ") == "t:d7e8ed16", ask_key("t.md", "B waits")
     assert build([c], {}) == build([c], {}, {}) and "Max answered" not in build([c], {})[1]   # no answers: nothing new
     c["sections"]["done"] = [c["sections"]["left undone"].pop(0)]                             # the work got done
     assert lost_answers([c], said) == ["gone.md:00000000"] and "a session can do it now (1)" in build([c], {}, said)[1]
@@ -311,6 +324,15 @@ def selftest():
     assert origin_only("preset.txt still modified in the `acu` worktree") and origin_only("Decide what to do with the saved patch.")
     assert not origin_only("the worktree on your PC") and not origin_only("apply the patch from #12")
     assert not origin_only("tell the session; that session is finished; a new one must continue the stash")
+    # the same bullet: held when its session's record says unpushed work, any session's when the record says no or is not there
+    c2 = {**parse(sample), "file": "t.md"}
+    c2["sections"]["left undone"] = ["[max] say push"]
+    yes = {ask_key("t.md", "say push"): {**row, "answer": "yes"}}
+    und = build([c2], {}, yes, {"session_x": ["session_x", "", "", "true"]})[1]
+    assert "- say push [Max answered `yes` on 2026-12-10 in session s9; only the asking session can act: " in group_of(und, "Waits on Max"), und
+    for meta in ({"session_x": ["session_x", "", "", "false"]}, {"session_y": ["session_y", "", "", "true"]}, None):
+        und = build([c2], {}, yes, meta)[1]
+        assert "- say push [Max answered `yes` on 2026-12-10 in session s9] (" in group_of(und, "Max answered"), (meta, und)
     # ANSWERS.tsv as a file: a row that cannot be read is shown, not dropped; `undo` takes the row before it back
     with tempfile.TemporaryDirectory() as tmp:
         key, tail = ask_key("t.md", "B waits"), "Max\t2026-12-10T08:00:00Z\ttyped:s9"
@@ -323,10 +345,30 @@ def selftest():
         und = build([c], {}, answers(Path(tmp)), None, unread)[1]
         assert "cannot be read (2)" in und and f"- `{key} no Max 2026-12-10T08:00:00Z`" in und and "match no bullet now (1)" in und, und
         assert "cannot be read" not in build([c], {}, said)[1]
+        assert "- `" + "x" * 160 + "`\n" in build([c], {}, {}, None, ["x" * 200])[1]        # a long row is shown cut at 160 letters
         with Path(tmp, "ANSWERS.tsv").open("a", encoding="utf-8") as f:
             f.write(f"{key}\tundo\tMax\t2026-12-10T09:00:00Z\ttyped:s9\task-0a0a0a\n")
         assert key not in answers(Path(tmp)) and answer_rows(Path(tmp))[0][key]["answer"] == "undo"
         assert "gone.md:00000000" in answers(Path(tmp))
+        # two rows for one key: the later `at` wins wherever the row sits in the file; the same `at`: the later line
+        Path(tmp, "ANSWERS.tsv").write_text(
+            "k1\tnew\tMax\t2026-12-10T09:00:00Z\ttyped:s9\nk1\told\tMax\t2026-12-10T08:00:00Z\ttyped:s9\n"
+            "k2\tfirst\tMax\t2026-12-10T08:00:00Z\ttyped:s9\nk2\tsecond\tMax\t2026-12-10T08:00:00Z\ttyped:s9\n", encoding="utf-8")
+        assert {k: a["answer"] for k, a in answer_rows(Path(tmp))[0].items()} == {"k1": "new", "k2": "second"}
+    with tempfile.TemporaryDirectory() as tmp:     # SESSION-META.tsv -> AT-RISK.md: the sessions that report unpushed work, last day first
+        here = Path(tmp)
+        assert session_meta(here) is None and at_risk([], here) is None                       # no record file: no page
+        rows = [("s1", "r", "b1", "true", "m1", "o", "sum one", "n", "last one"), ("s2", "", "", "true", "", "", "", "", "last two"),
+                ("s3", "r", "b3", "false", "m3", "o", "sum three", "n", "x"), ("s4", "r", "b4", "true", "m4", "o", "y" * 200, "n", "x"),
+                ("s5", "r", "b5", "true", "m5")]                                              # under 9 fields: not a session's row
+        (here / "SESSION-META.tsv").write_text("# id\trepos\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
+        assert sorted(session_meta(here)) == ["s1", "s2", "s3", "s4"] and session_meta(here)["s1"] == list(rows[0])
+        page = at_risk([{"id": "s1", "title": "One", "file": "c1.md", "dates": "2026-12-01 to 2026-12-09"},
+                        {"id": "s4", "title": "Fo|ur", "file": "c4.md", "dates": "2026-12-05 to 2026-12-06"}], here)
+        assert page.startswith("# Sessions that report work left") and "\n3 sessions have `unpushed_work: true`" in page, page
+        assert page.endswith("| One | b1 | m1 | sum one | [card](cards/c1.md) |\n"               # its summary, else its last act
+                             "| Fo/ur | b4 | m4 | " + "y" * 160 + " | [card](cards/c4.md) |\n"
+                             "| ? | - | - | last two |  |\n"), page                             # no card: still listed
     with tempfile.TemporaryDirectory() as tmp:     # cards in name order on every system, Windows' case-blind path order too
         for name in ("2026-12-04_yoBsCps3.md", "2026-12-04_Zc6rYxBr.md", "2026-12-04_WDowgfhs.md"):
             (Path(tmp) / name).write_text("# t\n", encoding="utf-8")
@@ -339,7 +381,52 @@ def selftest():
             PurePath.__lt__, PurePath.__gt__ = was
         assert got == ["2026-12-04_yoBsCps3.md", "2026-12-04_Zc6rYxBr.md", "2026-12-04_WDowgfhs.md"], got
     selftest_lessons()
+    selftest_switches()
     print("collect selftest ok")
+
+
+def selftest_switches():
+    """main() on a made-up vault in a temp folder: what each switch prints and which files it writes."""
+    import contextlib
+    import io
+    import os
+
+    def run(*argv):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            main(list(argv), here)
+        return out.getvalue(), sorted(f.name for f in here.iterdir())
+
+    was = os.environ.get("GHM_ASK_STUB")
+    os.environ["GHM_ASK_STUB"] = "rule: stop hooks fire too often"            # --lessons must not call a model from a selftest
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            (here / "cards").mkdir()
+            for name, sid in (("2026-12-02_bbbb.md", "session_b"), ("2026-12-01_aaaa.md", "session_a"), ("2026-11-30_none.md", "")):
+                (here / "cards" / name).write_text(
+                    f"# {name[11:15]}\n" + (f"- id: {sid}\n" if sid else "") + f"- dates: {name[:10]} to {name[:10]} | status: DONE\n\n"
+                    f"## Left undone\n- [max] decide {name[11:15]}\n\n## Lessons\n- The stop hook fired.\n", encoding="utf-8")
+            (here / "cards" / "README.md").write_text("# the home's rule\n- id: session_readme\n", encoding="utf-8")
+            (here / "ANSWERS.tsv").write_text("# key\tanswer\nno tabs in this row\n", encoding="utf-8")
+            out, files = run("--ids")                               # newest card first, no card without an id, nothing written
+            assert out == "session_b\nsession_a\n" and files == ["ANSWERS.tsv", "cards"], (out, files)
+            out, files = run("--lessons")                           # writes LESSONS.md only, prints its top part
+            assert files == ["ANSWERS.tsv", "LESSONS.md", "cards"], files
+            assert out.startswith("# Lessons that repeat") and out.endswith("## Proposals for Max (0)\n\n- none\n"), out
+            assert "### stop hooks fire too often [rule] (3 sessions" in (here / "LESSONS.md").read_text(encoding="utf-8")
+            out, files = run()                                      # the two pages; no session record, so no AT-RISK.md
+            assert out == "3 cards -> INDEX.md, UNDONE.md; 1 rows in ANSWERS.tsv cannot be read (listed at the end of UNDONE.md)\n", out
+            assert files == ["ANSWERS.tsv", "INDEX.md", "LESSONS.md", "UNDONE.md", "cards"], files
+            und = (here / "UNDONE.md").read_text(encoding="utf-8")
+            assert "## Waits on Max (3)" in und and "cannot be read (1)" in und and "- `no tabs in this row`" in und, und
+            assert "3 cards, newest first." in (here / "INDEX.md").read_text(encoding="utf-8")
+            (here / "ANSWERS.tsv").unlink()
+            (here / "SESSION-META.tsv").write_text("session_a\tr\tb\ttrue\tm\to\tsum\tn\tlast\n", encoding="utf-8")
+            out, files = run()
+            assert out == "3 cards -> INDEX.md, UNDONE.md, AT-RISK.md\n" and "AT-RISK.md" in files, (out, files)
+            assert "| aaaa | b | m | sum | [card](cards/2026-12-01_aaaa.md) |" in (here / "AT-RISK.md").read_text(encoding="utf-8")
+    finally:
+        os.environ.pop("GHM_ASK_STUB", None) if was is None else os.environ.__setitem__("GHM_ASK_STUB", was)
 
 
 def selftest_lessons():
@@ -351,14 +438,27 @@ def selftest_lessons():
              "A merge conflict came back as master moved.", "Merge conflict again after the rebase.", "Lone lesson here."]
     cards = [{"id": f"s{i}", "file": f"c{i}.md", "sections": {"lessons": [b, "none seen"]}} for i, b in enumerate(lines)]
     assert words("Stop hooks fired, the class") == {"stop", "hook", "fired", "class"}
+    assert words("a fix on CI ran") == {"fix", "ran"}                    # three letters are a word, two are not
     got = group_lessons(cards)
     assert [(g[0], len(g[1])) for g in got] == [(("hook", "stop"), 5), (("conflict", "merge"), 3)], got
+    assert [len(g[2]) for g in got] == [5, 3] and got[0][2][0] == (lines[0], cards[0]), got       # a group holds its own lines
+    # cards with no id count by file name; two pairs seen in as many sessions come out in a-z order, not in card order
+    loose = [{"id": "", "file": f"n{i}.md", "sections": {"lessons": ["zeta yoke", "alpha beta"]}} for i in range(3)]
+    assert [(g[0], sorted(g[1])) for g in group_lessons(loose)] == [
+        (("alpha", "beta"), ["n0.md", "n1.md", "n2.md"]), (("yoke", "zeta"), ["n0.md", "n1.md", "n2.md"])], group_lessons(loose)
     was = os.environ.get("GHM_ASK_STUB")
     try:
         os.environ["GHM_ASK_STUB"] = "fix: the stop hook fires when nothing is wrong\nextra line"
         page = lessons_page(cards)
         assert "## Proposals for Max (1)" in page and "- Propose a fix ticket: the stop hook fires when nothing is wrong (5 sessions" in page, page
         assert "## All groups (2)" in page and "Lone lesson" not in page and "extra line" not in page, page
+        assert "\n9 Lessons lines on 9 cards; 2 groups of 3+ sessions sharing two words.\n" in page, page[:400]
+        assert "- The stop hook fired on uncommitted changes. ([card](cards/c0.md))\n" in page, page       # each line, with its card
+        assert "- Merge conflict again after the rebase. ([card](cards/c7.md))\n" in page, page
+        # a proposal counts sessions, not lines: 5 lines from 3 sessions are a group, not a proposal
+        few = [{"id": f"t{i}", "file": f"t{i}.md", "sections": {"lessons": ["The stop hook fired."] * n}} for i, n in enumerate((3, 1, 1))]
+        page = lessons_page(few)
+        assert "## Proposals for Max (0)\n\n- none\n" in page and "## All groups (1)" in page and page.count("- The stop hook fired. (") == 5, page
         os.environ["GHM_ASK_STUB"] = ""
         assert name_group(("hook", "stop"), got[0][2]) == ("?", "shared words: hook + stop")
         os.environ["GHM_ASK_STUB"] = "Stop hook noise"                  # no kind given: kept as the name, kind unknown
@@ -435,25 +535,26 @@ def lessons_page(cards, propose=PROPOSE):
     return "\n".join(out)
 
 
-def main(argv):
+def main(argv, here=HERE):
+    """here: the vault folder (the selftest gives a made-up one)."""
     if "--selftest" in argv:
         return selftest()
-    cards = load()
+    cards = load(here / "cards")
     if "--lessons" in argv:
         page = lessons_page(cards)
-        (HERE / "LESSONS.md").write_text(page, encoding="utf-8")
+        (here / "LESSONS.md").write_text(page, encoding="utf-8")
         print(page.split("## All groups")[0].rstrip())
         return
     if "--ids" in argv:
         print("\n".join(c["id"] for c in cards if c["id"]))
         return
-    unread = answer_rows()[1]
-    idx, und = build(cards, pr_states(), answers(), session_meta(), unread)
-    (HERE / "INDEX.md").write_text(idx, encoding="utf-8")
-    (HERE / "UNDONE.md").write_text(und, encoding="utf-8")
-    risk = at_risk(cards)
+    unread = answer_rows(here)[1]
+    idx, und = build(cards, pr_states(here), answers(here), session_meta(here), unread)
+    (here / "INDEX.md").write_text(idx, encoding="utf-8")
+    (here / "UNDONE.md").write_text(und, encoding="utf-8")
+    risk = at_risk(cards, here)
     if risk:
-        (HERE / "AT-RISK.md").write_text(risk, encoding="utf-8")
+        (here / "AT-RISK.md").write_text(risk, encoding="utf-8")
     print(f"{len(cards)} cards -> INDEX.md, UNDONE.md" + (", AT-RISK.md" if risk else "")
           + (f"; {len(unread)} rows in ANSWERS.tsv cannot be read (listed at the end of UNDONE.md)" if unread else ""))
 

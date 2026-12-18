@@ -23,6 +23,7 @@ answer  takes the line only when it is a whole message that the transcript named
 The reply line:   ask-3fa2c1: 1 remove archived; 2 01 yes; 3 later
   ask-3fa2c1  names the menu (6 hex made from the bullets it shows). No bullet holds such a word, so a line
               without it ("01 yes") is never read as a reply. A line for a menu that has since changed is refused.
+              Capital letters in the name are read as small ones: a phone keyboard starts a message with one.
   N words     pieces end at ";" or at a new line, never at a comma. N is the menu number with no leading zero;
               every word after it is the answer, so "2 01 yes" answers item 2 with "01 yes". A reply where a comma,
               a menu number and a word follow an answer ("1 yes, 3 later") is refused whole. Items left out stay.
@@ -61,7 +62,7 @@ MORE = re.compile(r"\s*,?\s*(?:or|and)\s+(?:(?:say|type|reply)\s+)?", re.I)
 NAMED = re.compile(r"\s+to\s+(?=[`\"\u201c'])")       # tell the session "its name" to "the answer": skip the name
 STEP2 = re.compile(r"(?:after|once|when|then)\b[^,:.;(]*", re.I)
 ENDS = re.compile(r"[.!?](?=\s|$)")              # what the lint counts as the end of a sentence
-REPLY = re.compile(r"(ask-[0-9a-f]{6}):\s*(\S.*)", re.S)
+REPLY = re.compile(r"(ask-[0-9a-f]{6}):\s*(\S.*)", re.S | re.I)
 PIECE = re.compile(r"([1-9]\d?)\s+(\S.*)")
 NEXT_ITEM = re.compile(r",\s*([1-9]\d?)\s+\S")   # inside one answer: a comma used where ";" was meant
 STAMP = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)?")
@@ -280,7 +281,7 @@ def read_reply(text):
     if not m:
         raise ValueError('the line must start with the menu\'s name (ask- and 6 letters or digits, then ":"); without it a '
                          'line is not read as a reply')
-    code, got = m.group(1), {}
+    code, got = m.group(1).lower(), {}
     if squash(m.group(2)).lower() == UNDO:
         return code, None
     for part in filter(None, (" ".join(p.split()) for p in re.split(r"[;\n]", m.group(2)))):
@@ -401,26 +402,38 @@ FIX_CARDS = {
         "[max] Reply `yes` to commit three `.claude` files and revert `error-atlas.jsonl` (or say otherwise); until then they stay uncommitted."]),
 }
 FIX_META = {"session_fixA": "true", "session_fixB": "true", "session_fixC": "", "session_fixD": "true"}
+FIX_END = "2026-12-09"                           # every fixture session ended this day; its card's name holds the day it started
+# the same bullet on three cards: session A reports unpushed work, B does not, C has no row in SESSION-META.tsv
+WHO_CARDS = {
+    "2026-12-06_whoAAAAA.md": ("Push helper", "session_whoA", ["[max] Say `go` to push the branch.", "[max] Pick a name for the tool."]),
+    "2026-12-05_whoBBBBB.md": ("Clean helper", "session_whoB", ["[max] Say `go` to push the branch.",
+                                                                "[max] Merge brain#35 and Autotrade#7 on your PC."]),
+    "2026-12-04_whoCCCCC.md": ("No record", "session_whoC", ["[max] Say `go` to push the branch."]),
+}
+WHO_META = {"session_whoA": "true", "session_whoB": ""}
 
 
-def fixture(folder, extra=0):
-    """Write the fixture vault into folder; extra adds that many plain [max] bullets on one older card."""
+def fixture(folder, extra=0, cards=FIX_CARDS, meta=FIX_META):
+    """Write a vault into folder (the 7-bullet fixture, or the cards and session records given); extra adds that
+    many plain [max] bullets on one older card."""
     (folder / "cards").mkdir(parents=True, exist_ok=True)
-    cards = dict(FIX_CARDS)
+    cards = dict(cards)
     if extra:
         cards["2026-11-01_padding0.md"] = ("Old session", "session_fixE", [f"[max] Decide old item number {i}." for i in range(extra)])
     for name, (title, sid, bullets) in cards.items():
-        text = f"# {title}\n- id: {sid}\n- dates: {name[:10]} to {name[:10]} | status: BLOCKED | kind: k\n- repo: GithubMaster\n\n"
+        text = f"# {title}\n- id: {sid}\n- dates: {name[:10]} to {FIX_END} | status: BLOCKED | kind: k\n- repo: GithubMaster\n\n"
         (folder / "cards" / name).write_text(text + "## Left undone\n" + "".join(f"- {b}\n" for b in bullets), encoding="utf-8")
     (folder / "SESSION-META.tsv").write_text("# id\trepos\tbranches\tunpushed_work\n" + "".join(
-        f"{sid}\tGithubMaster\tb\t{flag}\t\t\t\t\t\n" for sid, flag in FIX_META.items()), encoding="utf-8")
+        f"{sid}\tGithubMaster\tb\t{flag}\t\t\t\t\t\n" for sid, flag in meta.items()), encoding="utf-8")
     (folder / "PR-STATE.tsv").write_text("# repo\tpr\tstate\nbrain\t35\topen-draft\nGithubMaster\t7\tmerged\n", encoding="utf-8")
     (folder / "ANSWERS.tsv").write_text(TSV_HEAD, encoding="utf-8")
 
 
 def fixture_talk(path, line, typed, at="2026-12-10T08:00:00.000Z"):
     """A transcript where `line` sits in a tool result, a skill body, two machine-made prompts, an assistant
-    message and inside a longer typed message; with typed=True it is also one whole message typed at `at`."""
+    message and inside a longer typed message, and in five records that carry the human mark but are a skill body,
+    a side chain, a compaction summary, a tool result or an assistant's; with typed=True it is also one whole
+    message typed at `at`."""
     human = {"type": "user", "origin": {"kind": "human"}, "turnOrigin": "human", "sessionId": "fix-talk", "timestamp": at}
     rows = [
         {**human, "message": {"role": "user", "content": "what waits on me?"}},
@@ -432,6 +445,11 @@ def fixture_talk(path, line, typed, at="2026-12-10T08:00:00.000Z"):
         {"type": "user", "origin": {"kind": "task-notification"}, "turnOrigin": "task_notification",
          "message": {"role": "user", "content": line}},
         {**human, "message": {"role": "user", "content": f"is this right?\n{line}\nplease check"}},
+        {**human, "isMeta": True, "message": {"role": "user", "content": line}},
+        {**human, "isSidechain": True, "message": {"role": "user", "content": line}},
+        {**human, "isCompactSummary": True, "message": {"role": "user", "content": line}},
+        {**human, "toolUseResult": {"stdout": line}, "message": {"role": "user", "content": line}},
+        {**human, "type": "assistant", "message": {"role": "assistant", "content": line}},
     ]
     if typed:
         rows.append({**human, "message": {"role": "user", "content": f"  {line}\n"}})
@@ -473,6 +491,13 @@ def selftest():
         assert reply_words("Reply `yes` to commit three `.claude` files") == ["yes"]
         assert reply_words('say "twin allowed", or say "rename the fallback".') == ["twin allowed", "rename the fallback"]
         assert reply_words("came after no reply from the bot") == [] and reply_words("Merge brain#35") == []
+        assert reply_words("Reply `" + "y" * 60 + "` or `" + "n" * 61 + "`") == ["y" * 60]         # 60 letters are offered, 61 are not
+        # a heading holds 60 letters at most, cut at a word; a Meaning line holds 300 letters and two sentences at most
+        w11, w59, note = " ".join(["abcd"] * 11), " ".join(["abcd"] * 59), " (cut; the rest is in the card)"
+        assert short_title(w11 + " abcde") == w11 + " abcde" and short_title(w11 + " abcdef") == w11 == short_title(w11 + " abcde tail")
+        assert short_title("Reply `yes` (now).") == "Reply yes (now)"
+        assert cut(w59 + " abcde") == w59 + " abcde" and cut(w59 + " abcde tail") == w59 + note and cut("a\n  b") == "a b"
+        assert cut("One. Two! Three?") == "One. Two!" + note and cut("One. Two.") == "One. Two."
 
         # (1) the menu passes brain's decision-menu lint
         menu, verdict = ask_menu(here, 7, today=DAY)
@@ -542,6 +567,8 @@ def selftest():
         assert "Forgotten by Max" in gone and "forgotten, nothing it names is done" in gone, gone
         assert f'"{code}: undo"' in out[-1], out[-1]
         assert any("answer it there" in o and "session_fixD" in o for o in out), out      # the act answer for a held item
+        assert "(it must re-confirm with Max before the act)" in next(o for o in out if "`remove archived`" in o), out
+        assert "re-confirm" not in next(o for o in out if "`01 yes`" in o), out
         print(f"(2) one typed line: {g0['Waits on Max'] - g1['Waits on Max']} of 7 bullets left Waits on Max "
               f"(2 answered, 1 done, 1 forgotten; 2 `later` and 1 origin-only stayed), 0 card bytes changed")
 
@@ -605,6 +632,7 @@ def selftest():
         a, b, c = num["remove archived"], num["Ticket 01"], num["Ticket 02"]
         for bad, why in ((f"{code}: {a} remove archived, {b} 01 yes, {c} later", "comma"), (f"{code}: ;", "answers no item"),
                          (f"{code}: ; ;", "answers no item"), (f"{code}: {b} undo", "whole reply"),
+                         (f"{code}: {b} `01 yes`", "holds a backtick"), (f"{code}: {b} " + "y" * 121, "over 120 letters"),
                          (f"{code}: undo", "nothing to take back")):
             rc, out = say(nl, bad, "2026-12-10T09:00:00Z")
             assert rc == 2 and out[0].startswith("REFUSED") and why in out[0] and not filed(nl), (bad, out)
@@ -621,8 +649,17 @@ def selftest():
         assert rc == 0 and all("NOT written" in o for o in out[:3]) and "0 rows added" in out[-1] and len(filed(nl)) == 6, out
         rc, out = say(nl, f"{code}: {b} 01 no", "2026-12-10T09:10:00Z")     # the same menu again, answered right this time
         assert rc == 0 and "[Max answered `01 no` on 2026-12-10 in session s9]" in und_now(nl), out
-        print("(8) three answers typed one per line: 3 rows; a comma between items, a reply with no item and `N undo`: "
-              "refused; `ask-xxxxxx: undo` took the 3 rows back and the menu could be answered again")
+        code2 = menu_code(places(nl))                                      # Ticket 01 left the list: the 6 that wait make a menu with a new name
+        rc, out = say(nl, f"{code2}: 1 done", "2026-12-10T09:20:00Z")
+        assert rc == 0 and code2 != code and "Max says done" in out[0], out
+        rc, out = say(nl, f"{code}: undo", "2026-12-10T09:30:00Z")          # takes back what stands under its own menu (`01 no`), nothing else
+        assert rc == 0 and len(out) == 2 and "`01 no`" in out[0] and "taken back" in out[0] and "1 rows added" in out[1], out
+        assert group_sizes(und_now(nl))["Waits on Max"] == 6 and group_sizes(und_now(nl))["Max says done"] == 1, und_now(nl)
+        rc, out = say(nl, f"{code}: undo", "2026-12-10T09:40:00Z")          # undo again: nothing under that menu stands
+        assert rc == 2 and "nothing to take back" in out[0] and len(filed(nl)) == 9, out
+        print("(8) three answers typed one per line: 3 rows; a comma between items, a reply with no item, `N undo`, a "
+              "backtick and 121 letters: refused; `ask-xxxxxx: undo` took the 3 rows back and the menu could be answered again; "
+              "a later undo took back its own menu's answer and left the answer to another menu standing")
 
         # (8b) `drop` is an answer to the bullet (an act), never the word that forgets it: the stash bullet says "dropped"
         dr = Path(tmp) / "dr"
@@ -630,6 +667,7 @@ def selftest():
         st, c = num["stash"], num["Ticket 02"]
         rc, out = say(dr, f"{code}: {st} drop; {c} drop", "2026-12-10T09:00:00Z")
         assert rc == 0 and "answer it there" in out[0] and "NOT written" in out[0], out      # the held stash: only its session
+        assert "(it must re-confirm with Max before the act)" in out[1], out                   # the word alone makes it risky
         assert {r[0]: r[1] for r in filed(dr)} == {rows[c - 1]["key"]: "drop"}, filed(dr)
         und_dr = und_now(dr)
         assert group_sizes(und_dr).get("Forgotten by Max", 0) == 0, und_dr
@@ -660,11 +698,185 @@ def selftest():
         assert "in session session_fixZ]" in und_now(solo)
         print("(9) refused: 3 shapes of transcript with no origin marks, and a session id holding a new line; a cloud "
               "session's cse_ id is filed as session_, the form cards and links use")
+
+        # (10) who can act, read from the session's own record: one bullet on three cards
+        who = Path(tmp) / "who"
+        fixture(who, cards=WHO_CARDS, meta=WHO_META)
+        wrows, wm = waiting(who, DAY), ask_menu(who, today=DAY)[0]
+        item = {i: wm.split(f"## {i}. ")[1].split("\n## ")[0] for i in range(1, 6)}
+        assert [r["card"]["id"][-1] + str(len(r["words"])) for r in wrows] == ["A1", "B1", "C1", "A0", "B0"], wrows
+        assert wm.count("\n## 1. Say go to push the branch\n") == 1, wm
+        assert "- From: Push helper, 2026-12-06 (cards/2026-12-06_whoAAAAA.md)\n" in item[1], item[1]      # the day it started
+        assert "Kind: origin session only" in item[1] and 'the bullet says "push" and its session reports unpushed work' in item[1], item[1]
+        assert collect.SESSION_URL + "session_whoA (" in item[1] and "for example `go`" in item[1] and "`1 go`" not in item[1], item[1]
+        for i in (2, 3):                                               # B: its record says no unpushed work; C: it has no record
+            assert f"- You do: reply in this chat: `{i} go`.\n" in item[i], item[i]
+            assert "- Kind: anywhere (any session can act on your answer)\n" in item[i], item[i]
+        assert ("- Meaning: Pick a name for the tool.\n- You do: reply in this chat: `4` and then your decision in your own words.\n"
+                "- When: NOW\n") in item[4], item[4]
+        assert ("- Kind: anywhere, but its session reports unpushed work; if the act needs those files, answer there: "
+                + collect.SESSION_URL + "session_whoA\n") in item[4], item[4]
+        assert (f" brain#35 is open-draft: https://github.com/{OWNER}/brain/pull/35 The bullet names your PC: that part is yours "
+                "to do there, then `5 done`.\n") in item[5] and "- Kind: anywhere (any session" in item[5], item[5]
+        assert "Autotrade#7 is" not in wm and wm.count("names your PC") == 1, wm          # a PR with no known state gets no line
+        wcode = wm.splitlines()[-1].split('"')[1].split(":")[0]
+        rc, out = say(who, f"{wcode}: 1 go; 2 go; 4 Forge", "2026-12-10T09:00:00Z")
+        assert rc == 0 and "NOT written" in out[0] and "session_whoA" in out[0], out
+        assert "a session can do it now" in out[1] and "re-confirm" not in out[1], out
+        assert {r[0]: r[1] for r in filed(who)} == {wrows[1]["key"]: "go", wrows[3]["key"]: "Forge"}, filed(who)
+        # rows put in ANSWERS.tsv by hand: a `later` whose date cannot be read keeps its bullet in place; the menu counts the other two
+        with (who / "ANSWERS.tsv").open("a", encoding="utf-8") as f:
+            f.write(f"{wrows[0]['key']}\tlater\tMax\tsoon\ttyped:s9\ngone:00000000\tyes\tMax\t2026-12-10T08:00:00Z\ttyped:s9\n"
+                    "no tabs in this row\n")
+        wm2 = ask_menu(who, today=DAY)[0]
+        assert places(who) == [wrows[i]["key"] for i in (0, 2, 4)] and "3 of 3 shown" in wm2 and "at the back, from place" not in wm2, wm2
+        assert "\n1 answers match no bullet now (the card changed); they are listed at the end of UNDONE.md.\n" in wm2, wm2
+        assert "\n1 rows in ANSWERS.tsv cannot be read (fewer than 5 fields); they are listed at the end of UNDONE.md.\n" in wm2, wm2
+        assert "match no bullet" not in wm and "cannot be read" not in wm                 # a clean vault's menu says neither
+        print("(10) one bullet on three cards: origin-only where the session's record says unpushed work, any session's "
+              "where it says none or there is no record; the menu names a PR's state, Max's PC and the day the session started")
+
+        # (11) the smallest menu, the empty vault, a name that fits exactly two menus, an answer that is risky only by its bullet
+        one, bare = Path(tmp) / "one", Path(tmp) / "bare"
+        fixture(one)
+        fixture(bare, cards={"2026-12-03_bareAAAA.md": ("Nothing for Max", "session_bare", ["[claude] Rerun the tests."])}, meta={})
+        assert ask_menu(bare, today=DAY) == ("Nothing waits on Max in the session cards.", None)
+        m1, code1 = ask_menu(one, 1, today=DAY)[0], menu_code(places(one)[:1])
+        assert m1.startswith("# Waits on Max: 1 of 7 shown\n") and m1.endswith(f'\nReply now: "{code1}: 1 later"'), m1
+        assert "Not shown: 6 more" in m1 and ask_menu(one, 0, today=DAY)[0] == m1 == ask_menu(one, -5, today=DAY)[0], m1
+        rc, out = say(one, f"{code1.upper()}: 1 Done", "2026-12-10T09:00:00Z")     # typed in capitals, as a phone keyboard may
+        assert rc == 0 and "Max says done" in out[0] and [r[1::4] for r in filed(one)] == [["Done", code1]], (out, filed(one))
+        assert group_sizes(und_now(one))["Max says done"] == 1 and read_reply("Ask-0A1b2c: 2 x") == ("ask-0a1b2c", {2: "x"})
+        keep = globals()["menu_code"]
+        globals()["menu_code"] = lambda keys: "ask-bbbbbb" if len(keys) == 5 else keep(keys)     # 6 wait: places 1 to 5 and 2 to 6 share a name
+        try:
+            rc, out = say(one, "ask-bbbbbb: 1 later", "2026-12-10T09:10:00Z")
+        finally:
+            globals()["menu_code"] = keep
+        assert rc == 2 and "fits 2 menus" in out[0] and len(filed(one)) == 1, out
+        rc, out = say(one, menu_code(places(one)[:1]) + ": 1 yes please", "2026-12-10T09:20:00Z")
+        assert rc == 0 and "remove archived" in out[0] and "(it must re-confirm with Max before the act)" in out[0], out
+        print("(11) a menu of 1 item took its reply, typed in capitals; an empty vault says nothing waits; a name that fits 2 menus was refused; "
+              "`yes please` to a bullet that says remove must be re-confirmed")
+
+        # (12) the lint and the command line: where menu_lint is looked for, what its verdict does, what each command prints
+        def cli(*argv, here):
+            with contextlib.redirect_stdout(io.StringIO()) as shown:
+                rc = main(list(argv), here)
+            return rc, shown.getvalue()
+
+        def stub_lint(home, verdict):
+            """A stand-in for brain's menu_lint.py under `home`: every menu gets `verdict`."""
+            lint_file = Path(home).joinpath(*LINT_AT)
+            lint_file.parent.mkdir(parents=True, exist_ok=True)
+            res = {"verdict": verdict, "items": [{"n": 1, "problems": ["no default"] * (verdict == "FAIL")}],
+                   "menu_problems": ["no reply line"] * (verdict == "FAIL")}
+            lint_file.write_text(f"def lint(text):\n    return {res!r}\n", encoding="utf-8")
+
+        keep_here, keep_home = HERE, os.environ.pop("BRAIN_HOME", None)
+        globals()["HERE"] = Path(tmp) / "pc" / "GithubMaster" / "workshop" / "vaults" / "sessions"
+        try:
+            assert brain_lint() is None                                    # no BRAIN_HOME and no brain folder beside the repo
+            os.environ["BRAIN_HOME"] = str(Path(tmp) / "nobrain")           # a BRAIN_HOME that holds no lint
+            skipped = ask_menu(big, today=DAY)
+            assert brain_lint() is None and skipped[1] is None, skipped[1]
+            assert skipped[0].splitlines()[1].endswith("menu_lint skipped: no brain checkout found (set BRAIN_HOME)."), skipped[0][:300]
+            stub_lint(Path(tmp) / "pc" / "brain", "PASS")                   # a brain folder beside the repo
+            passed = ask_menu(big, today=DAY)
+            assert passed[1] == "PASS" and passed[0].splitlines()[1] == (
+                "Made by code from the session cards in workshop/vaults/sessions. menu_lint: PASS."), passed[0][:300]
+            rc, text = cli("menu", here=big)
+            assert rc == 0 and text == passed[0] + "\n" and text.startswith("# Waits on Max: 7 of 67 shown\n"), text[:200]
+            rc, text = cli("menu", "-n", "20", "--from", "8", here=big)
+            assert rc == 0 and text.startswith("# Waits on Max: 20 of 67 shown (places 8 to 27 of the list;"), text[:200]
+            rc, text = cli("menu", "--from", "66", "-n", "3", here=big)
+            assert rc == 0 and text.startswith("# Waits on Max: 2 of 67 shown (places 66 to 67 of the list;"), text[:200]
+            assert "(these are the last in the list)" in text and cli("menu", "--from", "0", here=big) == cli("menu", here=big)
+            assert cli("menu", here=bare) == (0, "Nothing waits on Max in the session cards.\n")
+            stub_lint(Path(tmp) / "strict", "FAIL")                         # BRAIN_HOME is looked in first
+            os.environ["BRAIN_HOME"] = str(Path(tmp) / "strict")
+            failed = ask_menu(big, today=DAY)
+            assert failed[1] == "FAIL", failed[1]
+            assert failed[0].splitlines()[1].endswith("menu_lint: FAIL (item 1 no default; no reply line)."), failed[0][:300]
+            rc, text = cli("menu", here=big)
+            assert rc == 1 and text == failed[0] + "\n", text[:200]           # the menu is still printed; the exit code says FAIL
+        finally:
+            globals()["HERE"] = keep_here
+            os.environ.pop("BRAIN_HOME", None) if keep_home is None else os.environ.update(BRAIN_HOME=keep_home)
+        cmd, cmd2, said_file = Path(tmp) / "cmd", Path(tmp) / "cmd2", Path(tmp) / "said.jsonl"
+        fixture(cmd)
+        fixture(cmd2)
+        fixture_talk(said_file, reply, typed=True, at="2026-12-10T09:00:00Z")
+        for argv in (("answer", reply), ("answer", reply, "--transcript"), ("answer", reply, "--session", "s7")):
+            rc, text = cli(*argv, here=cmd)
+            assert rc == 2 and text.startswith("REFUSED: no transcript given") and not filed(cmd), (argv, text)
+        rc, text = cli("answer", reply, "--session", "s7", "--transcript", str(said_file), here=cmd)
+        assert rc == 0 and "1 rows added to ANSWERS.tsv" in text, text
+        assert filed(cmd) == [[rows[b - 1]["key"], "01 yes", "Max", "2026-12-10T09:00:00Z", "typed:s7", code]], filed(cmd)
+        rc, text = cli("answer", reply, "--transcript", str(said_file), "--session", "s8", here=cmd2)       # the flags the other way round
+        assert rc == 0 and filed(cmd2)[0][4] == "typed:s8", text
+        for argv in ((), ("answer",), ("menus",)):
+            rc, text = cli(*argv, here=cmd)
+            assert rc == 2 and "asks.py answer" in text and "REFUSED" not in text and len(filed(cmd)) == 1, (argv, text)
+        print("(12) menu_lint: looked for in BRAIN_HOME, then beside the repo; its verdict is on line 2 and FAIL is the exit "
+              "code of `menu`; `menu` shows 7 from place 1 unless -n and --from say otherwise; `answer` reads --transcript and "
+              "--session in either order; anything else prints the help and exits 2")
+
+        # (13) which records count as typed, and where the session id, the time and the transcript hint come from
+        marks = Path(tmp) / "marks.jsonl"
+        for mark in ({"origin": {"kind": "human"}}, {"turnOrigin": "human"}):                    # either mark alone is enough
+            marks.write_text(json.dumps({"type": "user", **mark, "message": {"content": "hello"}}) + "\n", encoding="utf-8")
+            assert typed_by_user(marks) == ([("hello", "", "marks")], "typed"), mark             # no id on the record: the file's name
+        odd = [{"type": "user", "origin": "human", "message": {"content": "x"}}, {"type": "user", "turnOrigin": "human", "message": None},
+               {"type": "user", "turnOrigin": "human", "message": {"content": ["a bare string"]}},
+               {"type": "user", "turnOrigin": "human", "message": {"content": []}},
+               {"type": "user", "turnOrigin": "human", "sessionId": "s-odd", "timestamp": "2026-12-10T09:00:00Z",
+                "message": {"content": [{"type": "text", "text": "two"}, {"type": "text", "text": "blocks"}]}}]
+        marks.write_text("not json\n[1, 2]\n\"words\"\n\n" + "".join(json.dumps(r) + "\n" for r in odd), encoding="utf-8")
+        assert typed_by_user(marks) == ([("two\nblocks", "2026-12-10T09:00:00Z", "s-odd")], "typed")       # odd lines: passed over, no crash
+        ids, late = Path(tmp) / "ids", Path(tmp) / "late"
+        fixture(ids)
+        fixture(late)
+        keep = os.environ.pop("CLAUDE_CODE_REMOTE_SESSION_ID", None)
+        try:
+            rc, out = say(ids, reply, "2026-12-10T09:00:00Z", session=None)       # no --session and no cloud id: the id on the typed record
+        finally:
+            os.environ.update({} if keep is None else {"CLAUDE_CODE_REMOTE_SESSION_ID": keep})
+        assert rc == 0 and filed(ids)[0][3:5] == ["2026-12-10T09:00:00Z", "typed:fix-talk"], filed(ids)
+        rc, out = say(late, f"{code}: {b} " + "y" * 120, "yesterday")            # 120 letters are an answer; "yesterday" is no timestamp:
+        assert rc == 0 and filed(late)[0][1] == "y" * 120 and STAMP.fullmatch(filed(late)[0][3]), filed(late)       # the time of filing is used
+        home, keep = Path(tmp) / "home", {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+        logs = home / ".claude" / "projects" / "p"
+        logs.mkdir(parents=True)
+        os.environ.update(HOME=str(home), USERPROFILE=str(home))
+        try:
+            none = take_answer(reply, None, here=ids, session="s9", today=DAY)
+            for name, age in (("new.jsonl", 100), ("old.jsonl", 300), ("mid.jsonl", 200)):
+                (logs / name).write_text("{}\n", encoding="utf-8")
+                os.utime(logs / name, (1_800_000_000 - age,) * 2)
+            some = take_answer(reply, None, here=ids, session="s9", today=DAY)
+        finally:
+            for k, v in keep.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+        assert none[0] == 2 and "(none found on this machine)" in none[1][0], none
+        assert some[0] == 2 and f"(newest on this machine: {logs / 'new.jsonl'})" in some[1][0] and len(filed(ids)) == 1, some
+        print("(13) typed: a record with either human mark, text blocks joined; 4 odd lines and 4 odd records passed over; the "
+              "session id comes from --session, the cloud id, the typed record, then the file name; with no transcript given "
+              "the refusal names the newest one on the machine")
+
+        # (14) `collect.py --selftest` runs collect's selftest and builds no page: a broken switch would rebuild the vault's pages
+        #      and still exit 0, so the exit code alone cannot show it
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            collect.main(["--selftest"], bare)
+        assert shown.getvalue() == "collect selftest ok\n", shown.getvalue()
+        assert sorted(p.name for p in bare.iterdir()) == ["ANSWERS.tsv", "PR-STATE.tsv", "SESSION-META.tsv", "cards"]
+        print("(14) collect.py --selftest ran collect's selftest and wrote no page")
     print("asks selftest ok")
     return 0
 
 
-def main(argv):
+def main(argv, here=HERE):
+    """here: the vault folder (the selftest gives a made-up one)."""
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError):
@@ -677,13 +889,13 @@ def main(argv):
         except (ValueError, IndexError):
             print("menu: -n and --from each take a whole number, as in `asks.py menu -n 20 --from 8`.")
             return 2
-        text, verdict = ask_menu(HERE, n, start)
+        text, verdict = ask_menu(here, n, start)
         print(text)
         return 1 if verdict == "FAIL" else 0
     if argv[:1] == ["answer"] and len(argv) > 1:
         path = Path(argv[argv.index("--transcript") + 1]) if "--transcript" in argv[:-1] else None
         session = argv[argv.index("--session") + 1] if "--session" in argv[:-1] else None
-        rc, out = take_answer(argv[1], path, HERE, session)
+        rc, out = take_answer(argv[1], path, here, session)
         print("\n".join(out))
         return rc
     print(__doc__)

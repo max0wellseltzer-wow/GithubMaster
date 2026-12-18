@@ -84,7 +84,7 @@ Quarry (2026-12-18, the files in `measured/`):
 | Repo | Commits with tests | Mined | Fair | NOT fair | Teeth of the fair exams' checks |
 |---|---|---|---|---|---|
 | forge | 7 | 7 | 4 | 3 | 32, 15, 25 and 29 of 40 planted bugs |
-| deck | 244 | the 20 newest | 17 | 3 | 0 to 8 of 10 planted bugs (run of 2026-12-12, at most 10 each) |
+| deck | 244 | the 20 newest | 17 | 3 | 0 to 8 of 10 planted bugs each; 58 of 170 in all; the middle exam's check catches 2 of 10 |
 
 The three NOT fair on Forge: one commit's reference needs a steering file the exam strips, one is red on its own
 tests, one adds a file that is only named like a test. The three on Deck: two proofs ran over the 300-second bound
@@ -165,6 +165,8 @@ Lessons that cost something to learn:
 - A measurement tool that runs other repos' tests is running strangers' code. Quarry's first run on Deck left a
   `deck` command on the machine that pointed into a deleted temp folder. Quarry now watches the PATH folders and
   marks such a commit NOT fair with the path named; Deck's boot script no longer writes that launcher.
+- Quarry's proof of one old Deck commit started the machine's real `claude` program, which outlived the proof's
+  time bound. Quarry now puts a stand-in `claude` first on PATH and ends what a proof leaves running.
 - Timed proofs and a loaded machine do not mix: run one heavy job at a time.
 
 ## Faults found in other tools on the way
@@ -174,6 +176,7 @@ Lessons that cost something to learn:
 | deck `deck/interfaces/boot.py` | Deck's own tests, run as root on Linux with no `deck` on PATH, wrote `/usr/local/bin/deck` pointing at the tested copy. From a temp copy that launcher dies with the folder and breaks `deck` for the whole machine. | fixed on deck#129 |
 | deck `tests/test_gauntlet_core.py` | One test called `python -m deck` from another folder and only passed where Deck was installed. | fixed on deck#129 |
 | deck, the check on Max's PC | Two `test_live` tests (`Everywhere`, `WarmPool`) fail on every run there, `main` included. `test_freeze` and a few other timing tests fail on some runs when several sessions' checks run back to back. No pull request can go green there until these are fixed. | open |
+| ember `ember/quarry.py` (found by its own first runs) | A mined test could write a `deck` command onto the machine, and one started the real `claude` program. | fixed on ember#4: a watch on the PATH folders, a throwaway PATH folder first, a stand-in `claude`, strays ended |
 | forge `tests/` fixture | An old endless-loop fixture could be left running (41 minutes of CPU seen once). | fixed on forge#14 |
 | GithubMaster native ports | `bigwrite_cap` and `again` had drifted from their Python scripts. Found here by hand-run CI. | already fixed on master by PR 410 before this session could report it |
 | GitHub Actions | Hosted jobs on the private repos end with zero steps: the account's payments failed or its spending limit is reached. GithubMaster is public and its hosted check runs. | Max's to fix; `localci/localci.sh` covers Linux meanwhile |
@@ -194,7 +197,7 @@ not reach Max's PC.
 | `briefs/H1.json` to `H14.json` | the fourteen proposals, each with its inspector's verdict |
 | `harness/` | the workflow scripts, as they ran |
 | `reviews/` | what the reviewers reproduced and what the fixers did |
-| `measured/` | quarry's index files: one line per mined commit, fair or NOT fair with the reason |
+| `measured/` | quarry's index files, numbers only: one line per mined commit, fair or NOT fair with the reason and the teeth count. The full rows (each commit's message and file names) are in the private `deck-lab` repo, `docs/hybrids/measured/` |
 | `localci/` | the CI-by-hand script and its results |
 
 The 21 block cards are not here. They describe the insides of Max's private repos and this repo is public, so they
