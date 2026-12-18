@@ -127,7 +127,7 @@ def retire_report(rows: list, repo: Path, current=None, called: dict | None = No
             out.append(f"{piece}: odds() over all its questions: not called COSTS ({calls}). Each row alone is judged at "
                        f"1 in 20, so a row like this comes from noise: not a retirement, no lines given.")
             continue
-        out += [f"  to take it out (nothing here ran this):"]
+        out += ["  to take it out (nothing here ran this):"]
         out += [f"    preset: delete the entry for {piece} in loadout/presets/use/{p}.json, then bench it again (article 5)" for p in presets]
         out += [f"    workspace: python loadout/applyGHM.py <repo> {s} --without {piece}   (removes nothing already installed)" for s in stacks]
         if not presets and not stacks:

@@ -1,5 +1,6 @@
 # command: ghm uninstall {ws}
 {ws}:
+  delete  .claude/hooks/card.py
   delete  .claude/hooks/hookkit.py
   delete  .claude/hooks/idle_handoff.py
   delete  .claude/hooks/save_ladder.py

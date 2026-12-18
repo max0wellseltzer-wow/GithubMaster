@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 HEAD = re.compile(r"^### (\d{3}) `([^`]+)`\s*$")

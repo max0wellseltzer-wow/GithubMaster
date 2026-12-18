@@ -35,6 +35,7 @@ def install(repo: Path) -> Path:
     dest = repo / ".claude" / "hooks" / "count.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "count.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its one small-model call
     settings_merge.ignore(repo, [".claude/count-fit.json"], "index.count: this clone's own fit, made by `count.py fit`")
     return dest
 
@@ -70,15 +71,14 @@ def selftest() -> int:
     bad += ["--within did not let a looser fit answer"] * (estimate("--within", "99999").returncode != 0)
     # what `sent` reads: the three input kinds of usage added; no claude program, or a reply with no usage, refused
     import json
-    import types
-    real_run, real_which = count.subprocess.run, count.shutil.which
+    real_run, real_which = count.ask, count.shutil.which       # the call itself is hookkit.ask
     count.shutil.which = lambda name: "/bin/claude"
-    count.subprocess.run = lambda *a, **k: types.SimpleNamespace(stdout=json.dumps({"usage": {
-        "input_tokens": 5, "cache_creation_input_tokens": 70, "cache_read_input_tokens": 900}}), returncode=0)
+    count.ask = lambda *a, **k: json.dumps({"usage": {
+        "input_tokens": 5, "cache_creation_input_tokens": 70, "cache_read_input_tokens": 900}})
     bad += ["sent did not add the three input kinds"] * (count.sent("x", "m") != 975)
-    count.subprocess.run = lambda *a, **k: types.SimpleNamespace(stdout=json.dumps({"usage": {"input_tokens": 5}}), returncode=0)
+    count.ask = lambda *a, **k: json.dumps({"usage": {"input_tokens": 5}})
     bad += ["sent did not take a missing kind as 0"] * (count.sent("x", "m") != 5)
-    count.subprocess.run = lambda *a, **k: types.SimpleNamespace(stdout="not json", returncode=1)
+    count.ask = lambda *a, **k: None                           # hookkit.ask's answer when the call failed
     try:
         count.sent("x", "m")
         bad += ["a reply with no usage was counted"]
@@ -90,7 +90,7 @@ def selftest() -> int:
         bad += ["a count was made without the claude program"]
     except SystemExit as stop:
         bad += ["no claude program was refused without saying so"] * ("not on PATH" not in str(stop))
-    count.subprocess.run, count.shutil.which = real_run, real_which
+    count.ask, count.shutil.which = real_run, real_which
     bad += ["the worst miss is not given to 2 decimals"] * (skewed["worst_pct"] != round(skewed["worst_pct"], 2))
     bad += ["the median miss is not given to 2 decimals"] * (skewed["median_pct"] != round(skewed["median_pct"], 2))
     bad += [f"the skewed fit's worst miss is {skewed['worst_pct']}%, not the 66.67% worked out"] * (abs(skewed["worst_pct"] - 66.67) > 0.1)

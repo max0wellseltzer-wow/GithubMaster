@@ -1,6 +1,6 @@
 """awayGHM - work while you sleep. A headless `claude -p` run on one task, capped, on its own branch, ending in a stub.
 
-    ghm away "<task>" [--repo <folder>] [--max-usd 5] [--max-tokens 2000000] [--max-minutes 120] [--plan-stop 0.9]
+    ghm away "<task>" [--repo <folder>] [--max-usd 5] [--max-tokens 2000000] [--max-minutes 120] [--plan-stop 0.97]
     python <GithubMaster>/loadout/awayGHM.py "<task>" ...
     python <GithubMaster>/loadout/awayGHM.py --selftest
 
@@ -75,7 +75,7 @@ def tail(text: str, key: str) -> str:
 
 
 def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000, max_minutes: float = 120.0,
-        plan_stop: float = 0.9, claude: list[str] | None = None, plan_check=None, now=time.time) -> dict:
+        plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time) -> dict:
     repo = repo.resolve()
     claude = claude or shlex.split(os.environ.get("AWAY_CLAUDE", "claude"))
     shut = load(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py", "away_shutdown_stub")
@@ -356,7 +356,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--max-usd", type=float, default=5.0)
     ap.add_argument("--max-tokens", type=int, default=2_000_000)
     ap.add_argument("--max-minutes", type=float, default=120.0)
-    ap.add_argument("--plan-stop", type=float, default=0.9)
+    ap.add_argument("--plan-stop", type=float, default=0.97)   # as benchGHM.PLAN_STOP (Max, 2026-12-15)
     a = ap.parse_args(argv)
     r = run(a.task, a.repo, a.max_usd, a.max_tokens, a.max_minutes, a.plan_stop)
     print(f"away {r['state']}: {r['branch']} ({r['worktree']}) {r['why']}".rstrip())

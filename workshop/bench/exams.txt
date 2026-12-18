@@ -1504,3 +1504,6 @@
 2026-12-12T19:44 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,462,067 tokens | 1122 s | $1.21 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
 2026-12-12T20:03 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 2,584,796 tokens | 865 s | $0.86 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
 2026-12-12T20:26 | /home/user/GithubMaster | sonnet | 1/1 right | 0 no key | 0 no answer | 3,077,233 tokens | 1099 s | $0.94 | long-cloud-exam.toml 30ba7e2a13e8 | arm frugal
+2026-12-15T06:39 | /tmp/ship-seed | sonnet | 2/2 right | 0 no key | 0 no answer | 179,087 tokens | 17 s | $0.14 | ship-exam.toml 3cd4b0065114 | arm bare
+2026-12-15T06:39 | /tmp/ship-seed | sonnet | 2/2 right | 0 no key | 0 no answer | 156,192 tokens | 21 s | $0.07 | ship-exam.toml 3cd4b0065114 | arm bare
+2026-12-15T06:40 | /tmp/ship-seed | sonnet | 2/2 right | 0 no key | 0 no answer | 156,452 tokens | 15 s | $0.07 | ship-exam.toml 3cd4b0065114 | arm bare

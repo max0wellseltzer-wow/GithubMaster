@@ -33,6 +33,10 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | steward | a PR of yours is red, conflicted or waiting: `ci_triage.py` sorts every check (never ran, red on base, external, macOS-only, Windows-only) with the next step | this repo |
 | profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
 | already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |
+| rebuild-detector-quick | before writing a new function, class or script: names in the repo that already do the job (no graph needed); Max's "update the tool we have" rule. evals won 2 of 2 cases (TOO FEW for a verdict; the themes pooled: WIN, p<0.001) | loadout/skills (skillsGHM.py install) |
+| skill-dupe-check-quick | before a new SKILL.md: EXISTS, EXTEND or NEW against the catalogue and the library. evals won 3 of 3 cases (TOO FEW for a verdict; the themes pooled: WIN, p<0.001) | loadout/skills (skillsGHM.py install) |
+| do-not-reopen-lookup | an idea that may be sealed: the matching sections of `workshop/vaults/rules/harness-do-not-reopen-list.md`. evals won 2 of 2 cases (TOO FEW for a verdict; the themes pooled: WIN, p<0.001) | loadout/skills (skillsGHM.py install) |
+| lessons-sweep | the three learning loops (allergist `--propose`, recipe.bash `propose`, `collect.py --lessons`) as one list for Max; applies nothing. Typed only: /lessons-sweep | loadout/skills (skillsGHM.py install) |
 | is-it-working | proving GithubMaster or ANY thing works: the owner's definition of working first (locked), then claims run, `WORKING` / `NOT WORKING`; `working.py`, saved definitions in `workshop/bench/working/` | this repo |
 | staged-secret-scan | before a push: scans the staged blobs or `origin/master..HEAD` for keys and emails, masked; `staged_scan.py` | brain |
 | hook-preflight | before a hook goes live: interpreter on PATH, matcher, script paths, then runs it (exit 0 / exit 2); `hook_preflight.py`; checkup runs it statically | brain |

@@ -224,12 +224,12 @@ def selftest() -> int:
     bad += ["the exclude file holds a line twice"] * (len(lines) != len(set(lines)))
     bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
     bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
+    bad += keeplist_selftest()
     for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # legal in a name; git cuts only at \n
         (top / ".git" / "info" / "exclude").write_text(f"/sub{cut}dir/x\n", encoding="utf-8")
         reply(ev("Stop"))
         rows = (top / ".git" / "info" / "exclude").read_text(encoding="utf-8").split("\n")
         bad += [f"an owner's exclude line with {cut!r} was rewritten cut: {rows[:2]}"] * (rows[0] != f"/sub{cut}dir/x" or "/sub" in rows)
-    bad += keeplist_selftest()
     return kit.report("SWEEP HOOKFILES", bad)
 
 

@@ -177,7 +177,7 @@ def selftest() -> int:
         g("add", "."); g("commit", "-qm", "plain message")
         sneaky = g("rev-parse", "HEAD")
         g("checkout", "-q", "lossy"); g("checkout", "-qb", "mergefix")
-        r = subprocess.run(GIT + ["merge", "-q", "good"], cwd=d, capture_output=True, text=True)
+        subprocess.run(GIT + ["merge", "-q", "good"], cwd=d, capture_output=True, text=True)
         open(f"{d}/a.py", "w").write("one\nkeep\nresolved with merged-only words\n")
         g("add", "."); g("commit", "-qm", "merge")
         mfix = g("rev-parse", "HEAD")

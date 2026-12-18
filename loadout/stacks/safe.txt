@@ -1,5 +1,5 @@
 # On top of any stack: what cannot be taken back is caught before it lands. Secrets, huge or binary files,
-# a push to main, secret-printing commands (a private key too) and a download run unread (curl | sh) refused; a tool result that reads as instructions to the session named as data (guard.injection); conflict markers and an unbacked "tests pass" sent back;
+# a push to main, secret-printing commands (a private key too) and a download run unread (curl | sh) refused; a tool result that reads as instructions to the session named as data (guard.injection); a rule file (CLAUDE.md) a session would write refused, as Max ruled 2026-11-14 (rules.base; vaccineGHM's edit-claudemd was a GAP without it); conflict markers and an unbacked "tests pass" sent back;
 # every edit kept in an undo ring; a file deleted on purpose named when it is written again; a big cut, a
 # weakened test or a silenced check refused once, then put to Max, and a wipe (rm -rf of a whole tree,
 # reset --hard, clean -f, find -delete) put to Max at once (cut.ask). The checks also run before every commit,
@@ -16,6 +16,7 @@ guards/mainpush/mainpush.refuse
 guards/envdump/envdump.refuse
 guards/guard/guard.curlpipe
 guards/guard/guard.injection
+guards/rules/rules.base
 checks/conflict/conflict.markers
 checks/claims/claims.tests
 kits/remember/undo/undo.edit
