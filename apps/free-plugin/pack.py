@@ -50,7 +50,7 @@ def selftest() -> int:
     chars = 0
     for n in skills:
         folder = n.split("/")[-2]
-        if router and folder != "ghm" and not re.search(rf"(?<![\w-]){re.escape(folder)}(?![\w-])", router.split("## Playbooks")[-1]):
+        if router and folder != "ghm" and not re.search(rf"(?<![\w-]){re.escape(folder)}(?![\w-])", router):
             bad.append(f"{folder}: not in ghm's routing table, so it would only load by chance")
         desc = [ln for ln in found[n].decode("utf-8").split("---")[1].splitlines() if ln.startswith("description:")]
         chars += len(desc[0]) if desc else 0
@@ -58,7 +58,6 @@ def selftest() -> int:
     rooms = sorted({n.split("/")[-2] for n in found if n.startswith("ghm-free/skills/ghm/rooms/") and n.endswith("/ROOM.md")})
     routes = found.get("ghm-free/skills/ghm/routes.md", b"").decode("utf-8")
     for r in rooms:
-        bad += [f"room {r}: not in ghm's table"] * (not re.search(rf"(?<![\w-]){re.escape(r)}(?![\w-])", router.split("## Playbooks")[-1]))
         bad += [f"room {r}: no line in routes.md"] * (f"**{r}**" not in routes)
         text = found[f"ghm-free/skills/ghm/rooms/{r}/ROOM.md"].decode("utf-8")
         for ref in set(re.findall(r"SKILL_DIR/(scripts/[\w./-]+\.py)", text)):

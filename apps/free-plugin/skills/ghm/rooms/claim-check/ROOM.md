@@ -1,7 +1,4 @@
----
-name: claim-check
-description: "Makes each number and fact computed, cited or flagged as unverified."
----
+<!-- ghm room claim-check: SKILL_DIR below means this folder, rooms/claim-check/ inside the ghm skill -->
 
 # Claim check
 

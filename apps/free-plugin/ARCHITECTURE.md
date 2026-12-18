@@ -1,4 +1,4 @@
-# GHM Jr architecture (v2): one door, many rooms
+# GHM Jr architecture (v3): a usage saver with a door and rooms
 
 GHM Jr is not a small copy of GithubMaster. GHM is built for Claude Code: hooks, a repo, a bench, many sessions.
 A free claude.ai account has none of that. It has a chat, Sonnet, a Python sandbox, Memory, 5 Projects, 1 custom
@@ -19,11 +19,11 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 ## The parts
 
-1. **Door: `ghm` skill.** The only description written to trigger. Holds the reply rules (answer first, exact
-   words, compute in code, claim only what was checked, usage meter) and the routing table.
-2. **Direct skills (6):** code-map, debug-root-cause, code-review, explain, handoff-packet, claim-check. Kept as
-   real skills because they are the most used and can be called by name without the door.
-3. **Rooms (67):** `skills/ghm/rooms/<name>/ROOM.md` plus their scripts. Opened by the door's table, by
+1. **Door: `ghm` skill (1.9 KB), on in every chat via one memory line.** Usage rules only: count the user's
+   messages and offer a fresh chat at 8, 16, 24; never reprint; never echo uploads; short by default. Quality
+   rules were dropped: current Sonnet matched them in every test.
+2. **Direct skills (2):** handoff-packet (packet under 180 words, current values only) and code-map.
+3. **Rooms (73):** `skills/ghm/rooms/<name>/ROOM.md` plus their scripts. Opened by name (`ghm <name>`), by
    `routes.md` when the table is unclear, or by the user ("ghm room steps").
 4. **Tools:** stdlib or PyPI scripts inside the rooms (code-map's graphify map, scrub, seal, notes lint, page
    check, quote check, image cost...). They run in the chat's own sandbox.
@@ -34,12 +34,12 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 - per message: start with `ghm`
 - every chat: memory line `Remember: at the start of every chat, load the ghm skill from ghm-free`
-  (measured: 5-33% more per everyday chat in 3 of 4 chats, no quality gain; per task is the default)
+  (the default in v3: with the handoff offers it cost 58% less on a 24-turn project)
 - per goal: workspace room puts the same line in a Project's instructions
 
 ## How it is checked
 
-- `pack.py --selftest`: every room is in the door's table and in routes.md; every script a room names exists;
+- `pack.py --selftest`: every room has a line in routes.md; every script a room names exists;
   descriptions stay under 330 characters; the zip build is repeatable.
 - Routing bench: one realistic request per skill or room; counts how often the right playbook opens.
 - Hard quality bench: 20 tasks with exact answers checked by code (sums, loans, dates, counting, a needle in a

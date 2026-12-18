@@ -1,7 +1,4 @@
----
-name: debug-root-cause
-description: "Debugs an error: reproduce, rank causes, test, fix the root cause."
----
+<!-- ghm room debug-root-cause: SKILL_DIR below means this folder, rooms/debug-root-cause/ inside the ghm skill -->
 
 # Debug to the root cause
 

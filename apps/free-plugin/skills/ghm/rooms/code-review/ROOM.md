@@ -1,7 +1,4 @@
----
-name: code-review
-description: "Reviews pasted code or a diff for real bugs and security holes."
----
+<!-- ghm room code-review: SKILL_DIR below means this folder, rooms/code-review/ inside the ghm skill -->
 
 # Code review
 

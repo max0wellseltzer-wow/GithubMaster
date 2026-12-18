@@ -1,62 +1,29 @@
 ---
 name: handoff-packet
-description: "Says when a fresh chat would save usage and writes the handoff."
+description: "Writes the shortest packet that lets a fresh chat carry on, when a chat gets long. Use for 'handoff', 'fresh chat', 'new chat', 'this chat is long'."
 ---
 
-# Handoff packet
+# handoff-packet
 
-Every message re-sends the whole chat, so a long chat costs more per message than a fresh one with a short summary. Stable reference files belong in Project knowledge, which is cached and counts less.
+Every message re-sends the whole chat. A fresh chat that starts from a short packet is cheaper from then on.
 
-## When to offer it
-- About 15-20 back-and-forths, or a large file or long code pasted earlier that is no longer needed.
-- The topic changed: the old part is dead weight.
-- Offer once, in one line. Do not nag.
+## The packet: nothing else in the reply, under 180 words
+```
+CARRY ON: <goal in one line, user's words>
+KEEP: <standing rules the user set, e.g. "Sam gets carsick: avoid >1h single-track">
+NOW: <current values only: every number, date, name, code or reference still in use>
+SETTLED: <decisions, incl. "no X", one line each, so the next chat never reopens them>
+OPEN: <what is left, first item first>
+NEXT: <the exact next step or the user's last unanswered ask>
+FILES: <files to re-attach, only if the open work needs them>
+```
+- Current values only: when something changed ("2 nights" then "3 nights"), write the final value, never the
+  history. Keep every reference code, date and figure exactly as typed.
+- Leave out: greetings, recaps, drafts, explanations, options the user did not pick, anything finished and no
+  longer referenced.
+- Mark anything uncertain UNSURE. Write only what this chat shows.
+- Then one line: "Start a new chat, paste this as your first message (attach FILES if any)."
 
-## The packet (under 200 words, nothing else in the reply)
-
-GOAL: one line, in the user's words.
-DONE: what is finished and settled.
-DECISIONS: each choice made and why, one line each.
-OPEN: what is left, in order, first item first.
-FACTS: names, numbers, paths, versions or code snippets the next chat must not re-derive.
-FILES: which files to upload again (only those the open work needs).
-DO NOT REOPEN: paths already tried and closed, and what new fact would justify reopening each. This stops
-the next chat from reviving a dead end out of low-information hope.
-NEXT MOVE: the single highest-value next action, and the one measurement or check that would most reduce
-what is still uncertain.
-
-Then one line: "Open a new chat, paste this packet as your first message, and attach the FILES above."
-
-## What to leave out
-- Long history, superseded drafts, and intermediate status notes. Load history later only if it is needed.
-- Send the smallest load that carries both the method (rules the next chat must keep following) and the
-  position (what is settled, what is open). If the user set standing rules, put them first as "Keep
-  following these until I say otherwise".
-
-## Rules
-- Write only what this chat shows; mark anything unsure as UNSURE.
-- Do not include dead ends unless they stop the next chat repeating them (then one line each under DECISIONS).
-
-## When it pays, and saving as you go
-
-- Fresh chat pays once carrying on costs more than handoff plus re-read. Ski-rental rule: keep going while the extra cost paid since the start is below the price of one fresh start. Example with GHM's numbers: a 3,000-token handoff against a 15,000-token re-read pays back in about 16.7 replies.
-- After more than an hour idle, the next message may re-bill the whole history at full price (Claude Code's cache; the claude.ai chat may differ, so treat as a hint). Hand off big chats before a long break. Work out the break-even before you summarise. In GHM's bench, opening a new chat for every message changed cost by under 3%, so do not split small chats.
-- Save at rungs: at about 8 turns or 400 lines of output, tell the user to save what exists. Write the durable record as each piece is produced, not at the end: work, then prose, then file puts the record where a cutoff destroys it. List at-risk items (unsaved, only in this chat) first.
-
-## What the packet must contain
-
-- Use the six-part shape too if the user wants a compact brief: L0, Now, Changed, Open, Files, Do not redo. Finished work is worded "closed, never do again". Add a Closed list and what only the user can do.
-- Mark each status line: seen live, measured, simulated, read, or not checked.
-- End with: (a) the questions you asked that are still unanswered, (b) the "I will" and "I still need to" lines from your last reply, marked "check before assuming done", (c) the exact next step. In GHM's test an exact next step was missed in 5 of 5 summaries that lacked this line.
-- Size: set a character cap. A part that would cross it is left out whole and named in one closing line, never cut mid-text. Build it from facts plus the user's newest messages verbatim, not from your recap.
-- A fresh chat cannot see earlier output, so every step carries its own inputs. Brief it with: the aim quoted, at most four pages to read first, the output form wanted, the proof of done, and your questions first.
-- At the restart, bring back only edited files (at most 10) and the last ask; load at most three short rule files.
-
-## On resume (reading someone's packet)
-
-- A named blocker or "Next" is a hypothesis about the past. Test it against the live files before repeating it.
-- Check that cited files and versions still match (size, a version line or a hash); spot-check a few lines of the brief.
-- A check that cannot run is not a pass. Confirm the restored rules before answering.
-- Tag each open item `[checked <date>]` or `[carried]`.
-
-Adapted from GithubMaster harness revive/starter-pack-for-other-ais.md
+## Receiving a packet
+When a chat starts with a packet ("Continuing from an earlier chat" or CARRY ON:), do not repeat or summarise it.
+Treat SETTLED as decided, then answer the user's message.

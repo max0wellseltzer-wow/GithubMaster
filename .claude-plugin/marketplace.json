@@ -26,8 +26,8 @@
     {
       "name": "ghm-free",
       "source": "./apps/free-plugin",
-      "version": "2.0.0",
-      "description": "GithubMaster Jr for free Claude accounts (Sonnet). Only 7 skills installed (about 338 tokens per message); start a message with 'ghm' and it opens one of 67 playbooks stored inside it: code, writing, planning, claim checks, long chats, uploaded repos, and Project workspaces that keep state across chats.",
+      "version": "3.0.0",
+      "description": "GithubMaster Jr for free Claude accounts: a usage saver. Keeps chats lean and offers a fresh chat with a short handoff at the right time (measured: a 24-turn project cost 58% less, every fact kept). 3 skills installed (+226 tokens per message), 73 playbooks opened only on request.",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },

@@ -1,7 +1,4 @@
----
-name: explain
-description: "Explains a concept fully, in plain words, for a newcomer."
----
+<!-- ghm room explain: SKILL_DIR below means this folder, rooms/explain/ inside the ghm skill -->
 
 # A plain explanation
 
