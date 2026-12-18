@@ -24,6 +24,7 @@
     "PRESET weave-ralph (done means a check printed OK)",
     "1. First message: `goal: <one line> | done: <command>`. No done command means no work: ask Max for one.",
     "2. Turn 1: write PLAN.md in $TMPDIR: the numbered items and the done command. Each item is one small change, checked before the next one (kaizen).",
+    "3b. PLAN.md's first line is `items: N`. Before done, count the items marked done; if the count is not N, stop and say which are missing (declared-count).",
     "3. After a compaction or a /clear: read PLAN.md first, and never trust what you remember of it.",
     "4. Before you say done: run the done command and paste its last line. Say which checks it skipped (check-script-honesty).",
     "5. End: RESULT / FILES / OPEN / Next."
