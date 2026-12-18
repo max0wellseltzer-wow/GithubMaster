@@ -631,6 +631,14 @@ def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
             if (repo / ".claude/hooks").is_dir():
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
             settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+            board = work / ".claude/switchboard.json"
+            if board.is_file():           # kits/limit/switchboard: each slot is timed as the hook it was, beside the board
+                for slot in json.loads(board.read_text(encoding="utf-8-sig")).get("slots", []):
+                    if slot.get("mode", "on") != "off":
+                        group = {"hooks": [{"type": "command", "command": slot["command"],
+                                            "timeout": slot.get("timeout", 600)}]}
+                        settings.setdefault("hooks", {}).setdefault(slot["event"], []).append(
+                            {"matcher": slot["matcher"], **group} if slot.get("matcher") else group)
             env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
