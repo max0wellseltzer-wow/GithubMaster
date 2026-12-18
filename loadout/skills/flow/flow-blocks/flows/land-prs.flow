@@ -1,0 +1,10 @@
+# land-prs: walk every open PR once in the merge-queue order (small and clean first): land, fix, hold or close.
+goal: every open PR has a verdict, the ready ones the owner asked for are merged, the rest have one question each
+budget: steps=50
+ask-once
+gather from="open PRs: gh api repos/OWNER/REPO/pulls?state=open&per_page=100" order="small and conflict-free first"
+loop max=10 until=pick-next:none
+  pick-next
+  pr-sort
+  pr-green
+handoff
