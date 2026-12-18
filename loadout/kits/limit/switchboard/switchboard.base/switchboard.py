@@ -112,7 +112,7 @@ def slot_name(command: str) -> str:
     """memory.py --start -> memory.start; rtk hook claude -> rtk.hook"""
     scripts = list(re.finditer(r"([\w.+-]+)\.(?:py|sh|js)\b\"?", command))
     if scripts:
-        after = command[scripts[-1].end():].split()
+        after = command[scripts[-1].end():].split()[:1]          # only the script's own first argument
         word = next((w.strip("\"'-") for w in after if re.fullmatch(r"-{0,2}[A-Za-z][\w-]*", w.strip("\"'"))), "")
         name = scripts[-1].group(1)
     else:
@@ -576,6 +576,8 @@ def selftest() -> int:
         def start_ctx(source: str = "startup") -> str:
             return (run("SessionStart", {"source": source})[1].get("hookSpecificOutput") or {}).get("additionalContext", "")
 
+        assert slot_name('F="$D/fresh_start.py"; [ -f "$F" ] && python -S -B "$F" || true') == "fresh_start"
+        assert slot_name('python -S -B "$D/memory.py" --start') == "memory.start"
         board = adopt(repo)
         wired = json_in(repo, SETTINGS)
         assert len(board["slots"]) == 7, board["slots"]
