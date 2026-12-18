@@ -23,6 +23,11 @@ the chain alone; missed = it did not), law, holder, stands (the long prompt of a
     ghm spell list | laws | shrink           every spell; the laws and their holders; the ~ words and their savings
     ghm spell show <word> | echo <word> | run <word> [<folder>]
     ghm spell prove <word> --verdict match|miss [--reading "<what the blind reader said>"]
+    ghm spell blind <word> | --all [--max 5]  a small model sees ONLY the chain and guesses; scored against the meaning
+                                              (overlap >= 0.2 = match) and recorded by prove; one model call a spell
+    ghm spell propose [--top 10]              recurring phrases in handoffs/, memory/, workshop/vaults/sessions/ that
+                                              would make good ~ words, with the line to save each; writes nothing
+    python <GithubMaster>/loadout/spellGHM.py --fuzz [N]    random books and expressions against the invariants
     python <GithubMaster>/loadout/spellGHM.py --selftest
 
 A chain with no symbol is read: saved words in it are swapped for their meanings, and spells it matches are listed.
@@ -48,7 +53,7 @@ PART = re.compile(r"[a-z][a-z0-9']{0,39}|\?")
 LAWS = ("refused", "built", "checked", "told")          # strongest first, as CONSTITUTION.md holds its articles
 KINDS = {"guard": "guards", "check": "checks", "kit": "kits"}
 COLUMNS = ("date", "chain", "word", "meaning", "button", "proof", "law", "holder", "stands", "drift")
-ACTS = ("list", "laws", "shrink", "show", "echo", "run", "prove")
+ACTS = ("list", "laws", "shrink", "show", "echo", "run", "prove", "blind", "propose")
 SMALL = set("a an the and or of to in on at for with by is it its be as that this from then than but not no".split())
 HEAD = ("# word-math spell book (Max's coined words)\n\n"
         "One row a spell. Written by `ghm spell` (GithubMaster loadout/spellGHM.py); ask Max before adding.\n"
@@ -58,8 +63,34 @@ HEAD = ("# word-math spell book (Max's coined words)\n\n"
 
 # ---------------------------------------------------------------- the book
 
+def norm(text: str) -> str:
+    return " ".join(str(text).split())              # one line, single spaces: what a cell holds
+
+
 def cell(text: str) -> str:
-    return " ".join(str(text).replace("|", "/").split())
+    """A table cell: one line; `\\` and `|` escaped (`\\\\`, `\\|`) so a meaning with a pipe survives write/read."""
+    return norm(text).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def unescape_row(line: str) -> list[str]:
+    """The cells of one table line, honouring the escapes cell() writes."""
+    cells, cur, i, closed = [], [], 0, False
+    text = line.strip()
+    while i < len(text):
+        ch = text[i]
+        closed = False
+        if ch == "\\" and text[i + 1:i + 2] in ("\\", "|"):
+            cur.append(text[i + 1])
+            i += 1
+        elif ch == "|":
+            cells.append("".join(cur).strip())
+            cur, closed = [], True
+        else:
+            cur.append(ch)
+        i += 1
+    if not closed:
+        cells.append("".join(cur).strip())
+    return cells[1:]                                # the text before the leading |
 
 
 def read(book: Path) -> list[dict]:
@@ -68,7 +99,7 @@ def read(book: Path) -> list[dict]:
         return []
     rows = []
     for line in book.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.lstrip().startswith("|") else []
+        cells = unescape_row(line) if line.lstrip().startswith("|") else []
         if len(cells) < 4 or cells[0] in ("date", "") or set(cells[0]) <= set("-: "):
             continue
         row = dict(zip(COLUMNS, cells + [""] * (len(COLUMNS) - len(cells))))
@@ -277,6 +308,80 @@ def tokens(text: str) -> int:
     return max(1, round(len(text) / 4))          # about 4 characters a token: an estimate, said as one
 
 
+BLIND_MATCH = 0.2        # a blind guess matches when its content words overlap the saved meaning by at least this (Jaccard)
+BLIND_SYSTEM = ("You are shown a coined word-math chain: words joined by -, multiplied left to right into one new meaning "
+                "(order matters). Answer with ONE line: what the chain means. No preamble.")
+
+
+def blind(book: Path, word: str) -> tuple[str, float, dict] | None:
+    """Blind proof: a small model sees ONLY the chain, guesses a one-line meaning; the guess is scored against the saved
+    meaning with drift() and recorded with prove(): match if overlap >= BLIND_MATCH, else miss (the guess is the reading).
+    None, and the book untouched, if the model gave nothing."""
+    row = find(read(book), word)
+    if not row["chain"]:
+        raise SystemExit(f"REFUSED: {word!r} has no chain to prove blind (a ~ word stands for a prompt)")
+    sys.path.insert(0, str(LOADOUT / "kits"))
+    import hookkit
+    guess = " ".join((hookkit.ask(row["chain"].split(" > ")[0], system=BLIND_SYSTEM) or "").split()[:60])
+    if not content(guess):
+        return None
+    score, _ = drift(book, word, guess)
+    overlap = round(1 - score, 2)
+    return guess, overlap, prove(book, word, "match" if overlap >= BLIND_MATCH else "miss", guess)
+
+
+def blind_all(book: Path, most: int = 5) -> list[str]:
+    """Blind-prove spells still at proof `told`, at most `most` (each is a model call). One report line each."""
+    todo = [r["word"] for r in read(book) if r["proof"] == "told" and r["chain"]][:max(0, most)]
+    out = []
+    for word in todo:
+        got = blind(book, word)
+        out.append(f"  {word}: NO ANSWER, unchanged" if got is None else
+                   f"  {word}: {got[2]['proof'].split(':')[0]} (overlap {got[1]}; guess: {got[0]})")
+    return out or ["  nothing at proof told"]
+
+
+STOP = SMALL | set("i you we they he she was were are am been has have had do does did will would can could should may "
+                   "might must so if when which who what there here also just only very more most into over out up "
+                   "down about after before all any each our your their his her my me us them these those".split())
+
+
+def propose(root: Path, top: int = 10, book: Path | None = None) -> list[dict]:
+    """Recurring 2-4 word phrases in the repo's own prose (handoffs/, memory/, workshop/vaults/sessions/; never
+    archived/) that would make good ~ shorthands. Writes nothing. Each: phrase, count, saved (tokens a use), word, cmd."""
+    seen: dict = {}
+    for sub in ("handoffs", "memory", "workshop/vaults/sessions"):
+        for path in sorted((root / sub).rglob("*")) if (root / sub).is_dir() else []:
+            if not path.is_file() or "archived" in path.parts or path.suffix not in (".md", ".txt", ".tsv") \
+                    or path.stat().st_size > 2_000_000:
+                continue
+            for sentence in re.split(r"[.!?;:,()\[\]{}|\"\n\t`*#>]+", path.read_text(encoding="utf-8", errors="replace").lower()):
+                words = re.findall(r"[a-z][a-z0-9']*", sentence)
+                for n in (2, 3, 4):
+                    for i in range(len(words) - n + 1):
+                        gram = words[i:i + n]
+                        if gram[0] in STOP or gram[-1] in STOP or sum(w not in STOP for w in gram) < 2:
+                            continue
+                        seen[" ".join(gram)] = seen.get(" ".join(gram), 0) + 1
+    have = {r["word"] for r in read(book)} if book else set()
+    stands = {r["stands"].lower() for r in read(book)} if book else set()
+    kept = {p: c for p, c in seen.items() if c >= 3 and p not in stands}
+    for p in sorted(kept, key=len):                   # a phrase inside a longer one that is nearly as common adds nothing
+        if any(p != q and p in q and kept[q] * 5 >= kept[p] * 4 for q in kept):
+            del kept[p]
+    out = []
+    for phrase, count in kept.items():
+        short = "".join(w[:4] for w in phrase.split() if w not in STOP)[:12]  # content words only
+        short = short.replace("'", "")[:12]
+        while short in have and len(short) < 20:
+            short += "x"
+        saved = tokens(phrase) - tokens(short)
+        if saved >= 3 and WORD.fullmatch(short):          # under 3 tokens a use is not worth a word to learn
+            out.append({"phrase": phrase, "count": count, "saved": saved, "word": short, "total": count * saved,
+                        "cmd": "ghm spell '" + f"{short} ~ {phrase}".replace("'", "'\\''") + "'"})
+    return sorted(out, key=lambda r: (-r["total"], r["phrase"]))[:max(0, top)]
+
+
 # ---------------------------------------------------------------- the rest of ghm
 
 def chains():
@@ -302,6 +407,10 @@ def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
         return selftest()
+    if argv[:1] == ["--fuzz"]:
+        bad = fuzz(int(argv[1]) if argv[1:2] else 300)
+        print("\n".join(bad) or "spellGHM fuzz OK")
+        return 1 if bad else 0
     if argv[:1] == ["spell"]:
         argv = argv[1:]
     if argv and argv[0] in ("add", "solve", "expand"):          # the first words; the expression says it all now
@@ -312,14 +421,32 @@ def main(argv: list | None = None) -> int:
     for flag in ("--meaning", "--button", "--holder", "--verdict", "--reading", "--book"):
         parser.add_argument(flag, default="")
     parser.add_argument("--folder", default=".")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--max", type=int, default=5)
+    parser.add_argument("--top", type=int, default=10)
     args = parser.parse_args(argv)
     args.what, args.word, args.where = (args.words + ["", "", ""])[:3] if args.words else ("list", "", "")
     book = Path(args.book) if args.book else Path(args.folder) / BOOK
     rows = read(book)
     act = args.what if args.what in ACTS else "say"
-    if act in ("show", "echo", "run", "prove") and not args.word:
-        raise SystemExit(f"REFUSED: ghm spell {act} <word>")
-    if act == "list":
+    if act in ("show", "echo", "run", "prove") or (act == "blind" and not args.all):
+        if not args.word:
+            raise SystemExit(f"REFUSED: ghm spell {act} <word>")
+    if act == "blind":
+        if args.all:
+            print("\n".join(blind_all(book, args.max)))
+            return 0
+        got = blind(book, args.word)
+        if got is None:
+            print(f"NO ANSWER from the model: {args.word} unchanged")
+            return 1
+        print(f"BLIND {args.word}: {got[2]['proof'].split(':')[0]} (overlap {got[1]}, match at {BLIND_MATCH}); guess: {got[0]}")
+    elif act == "propose":
+        found = propose(Path(args.folder), args.top, book)
+        print("".join(f"  {r['count']:>4}x  ~{r['saved']} tokens a use  {r['phrase']}\n      {r['cmd']}\n" for r in found)
+              or "NO RECURRING PHRASES\n", end="")
+        print("Nothing written: the book says ask Max before adding.")
+    elif act == "list":
         print("".join(line(row) + "\n" for row in rows) or f"NO SPELLS YET in {book}\n", end="")
     elif act == "laws":
         laws = sorted((r for r in rows if r["law"]), key=lambda r: LAWS.index(r["law"]) if r["law"] in LAWS else len(LAWS))
@@ -368,6 +495,61 @@ def main(argv: list | None = None) -> int:
                   or "NOT IN THE BOOK: multiply it in the session; save it with = if Max says yes\n", end="")
             return 0 if hits or spell["what"] == "read" else 1
     return 0
+
+
+# ---------------------------------------------------------------- fuzz
+
+def fuzz(n: int = 300, seed: int = 7) -> list[str]:
+    """Random books and expressions against the invariants: write/read round-trips every cell (whitespace folded),
+    every refusal is a SystemExit starting with REFUSED, family() ends, nothing else is ever raised. Fixed seed."""
+    import random
+    rng, bad = random.Random(seed), []
+    atoms = ["river", "clock", "a", "b", "x1", "don't", "é", "ünï", "it's", "q'", "'", "-", "", " ", "?", "A", "9", "~", "!", "^", "%",
+             ">", "=", "wave|want", "k\\", "ping", "pong", "ab", "cd", "ef"]
+    meanings = ["time that flows", "a | b", "line one\nline two", "   ", "", "|", "||", "x\\", "\\|", "\\\\|", "ünï côde", "it's it's",
+                "a |b| c", "---", ":--", "tab\there", "= word", "`code`", "end |"]
+    def word():
+        return rng.choice(["river", "clock", "ping", "pong", "ab", "cd", "ef", "x9", "é", "a-b", "", "?", "Q", "it's"] + [
+            "".join(rng.choice("abcdef") for _ in range(rng.randint(1, 3)))])
+    def expr():
+        chain = "-".join(rng.choice(atoms) for _ in range(rng.randint(1, 4)))
+        tail = rng.choice(["", " = " + word(), " = " + word(), " > " + word() + " = " + word(), " ~ " + rng.choice(meanings),
+                           "^", "%", " !checked", " = " + word() + " !" + rng.choice(["told", "built", "bogus"])])
+        return chain + tail if rng.random() < .85 else rng.choice(atoms) + rng.choice(atoms) + " " + rng.choice(atoms)
+    def calm(name, call):
+        try:
+            return call()
+        except SystemExit as stop:
+            msg = str(stop.code)
+            if not (msg.startswith("REFUSED") or msg.startswith("NOT IN THE BOOK")):
+                bad.append(f"{name}: SystemExit not starting REFUSED: {msg[:80]!r}")
+        except Exception as err:                       # noqa: BLE001  an uncaught exception is the bug
+            bad.append(f"{name}: uncaught {type(err).__name__}: {err}")
+    with tempfile.TemporaryDirectory() as tmp:
+        for rnd in range(max(1, n // 20)):
+            book = Path(tmp) / f"b{rnd}.md"
+            for _ in range(20):
+                text = expr()
+                calm(f"parse {text!r}", lambda: parse(text))
+                calm(f"add {text!r}", lambda: add(book, text, rng.choice(meanings), today="2026-12-04"))
+                calm(f"expand {text!r}", lambda: expand(read(book), text))
+                calm(f"solve {text!r}", lambda: solve(read(book), text))
+                rows = read(book)
+                if rows:
+                    pick = rng.choice(rows)["word"]
+                    calm(f"family {pick}", lambda: family(rows, pick))
+                    calm(f"drift {pick}", lambda: drift(book, pick, rng.choice(meanings)))
+                    calm(f"prove {pick}", lambda: prove(book, pick, rng.choice(["match", "miss", "?"]), rng.choice(meanings)))
+            rows = read(book)
+            raw = [dict(r, meaning=rng.choice(meanings), proof=rng.choice(["told", "missed: a | b"])) for r in rows]
+            write(book, raw)
+            want = [{c: norm(r.get(c, "")) for c in COLUMNS} for r in raw]
+            got = [{c: r[c] for c in COLUMNS} for r in read(book)]
+            if got != want:
+                bad.append(f"round trip changed the rows: {[(g, w) for g, w in zip(got, want) if g != w][:1]}")
+            for r in rows:
+                calm(f"family {r['word']}", lambda: family(rows, r["word"]))
+    return bad
 
 
 # ---------------------------------------------------------------- selftest
@@ -445,8 +627,8 @@ def selftest() -> int:
         expect("one letter names no piece", "a: 0 pieces" in breed("a-b > piece"), True)
         refused("> needs what to breed", lambda: parse("a-b >"))
         # the book and proof
-        blind = echo(find(read(book), "wavewant"))
-        expect("echo hides word and meaning", ("wavewant" in blind, "waves" in blind, "hunger-river-clock" in blind),
+        hidden = echo(find(read(book), "wavewant"))
+        expect("echo hides word and meaning", ("wavewant" in hidden, "waves" in hidden, "hunger-river-clock" in hidden),
                (False, False, True))
         expect("prove match", prove(book, "flowtime", "match")["proof"], "checked")
         expect("prove miss", prove(book, "wavewant", "miss", "a flood")["proof"], "missed: a flood")
@@ -461,6 +643,44 @@ def selftest() -> int:
         expect("refused button wrote no row", "evil" in [r["word"] for r in read(book)], False)
         write(book, [*read(book), {"date": "2026-01-01", "chain": "a-b", "word": "planted", "meaning": "m", "button": "taken", "proof": "told"}])
         refused("a hand-edited book naming another button", lambda: main(["run", "planted", "--book", str(book)]))
+        # a pipe and a newline in a meaning survive the table
+        add(book, "pipe-line = pipeline", "a | b\nc \\| d \\", today="2026-12-04")
+        expect("pipe, newline, backslash round-trip", find(read(book), "pipeline")["meaning"], "a | b c \\| d \\")
+        expect("a pipe row keeps its columns", find(read(book), "pipeline")["proof"], "told")
+        # blind proof (GHM_ASK_STUB stands in for the model: no call, no cost)
+        import os
+        os.environ["GHM_ASK_STUB"] = "time that moves on its own"
+        expect("blind match", blind(book, "flowtime")[2]["proof"], "checked")
+        os.environ["GHM_ASK_STUB"] = "a cheap lunch"
+        got = blind(book, "flowtime")
+        expect("blind miss keeps the guess", (got[2]["proof"], got[0]), ("missed: a cheap lunch", "a cheap lunch"))
+        os.environ["GHM_ASK_STUB"] = ""
+        expect("blind with no answer changes nothing", (blind(book, "flowtime"), find(read(book), "flowtime")["proof"]),
+               (None, "missed: a cheap lunch"))
+        refused("blind a ~ word", lambda: blind(book, "deepcheck"))
+        refused("blind an unknown word", lambda: blind(book, "nope"))
+        os.environ["GHM_ASK_STUB"] = "time that moves on its own"
+        with contextlib.redirect_stdout(io.StringIO()):
+            expect("cli blind --all caps at --max", len(blind_all(book, 1)), 1)
+            expect("cli blind word", main(["blind", "flowtime", "--book", str(book)]), 0)
+        expect("blind --all only takes told", all(r["proof"] != "told" for r in read(book) if r["word"] == "flowtime"), True)
+        del os.environ["GHM_ASK_STUB"]
+        # propose: recurring phrases, writes nothing
+        prose = Path(tmp) / "repo"
+        for sub, name in (("handoffs", "h.md"), ("memory/facts", "m.md"), ("archived", "z.md"), ("workshop/archived", "z.md")):
+            (prose / sub).mkdir(parents=True, exist_ok=True)
+            (prose / sub / name).write_text("Run the verify gate before you commit. " * (9 if "archived" in sub else 4)
+                                            + "The pre-commit gate is slow.\n", encoding="utf-8")
+        before = sorted(p.name for p in prose.rglob("*"))
+        found = propose(prose, 5, book)
+        expect("propose finds the phrase", found[0]["phrase"] == "gate before you commit", True)
+        expect("propose counts only live prose", {r["count"] for r in found}, {8})
+        expect("propose gives the save line", found[0]["cmd"].startswith("ghm spell '") and " ~ " in found[0]["cmd"], True)
+        expect("propose skips stopword-only phrases", any(r["phrase"] in ("the pre", "before you") for r in found), False)
+        expect("propose writes nothing", sorted(p.name for p in prose.rglob("*")), before)
+        with contextlib.redirect_stdout(io.StringIO()):
+            expect("cli propose", main(["propose", "--folder", str(prose), "--book", str(book)]), 0)
+        expect("fuzz holds its invariants", fuzz(60), [])
         # the command line, quietly
         with contextlib.redirect_stdout(io.StringIO()) as said:
             expect("cli list", main(["list", "--book", str(book)]), 0)
