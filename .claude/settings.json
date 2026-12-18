@@ -233,17 +233,6 @@
         ]
       }
     ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run SessionStart",
-            "timeout": 1830
-          }
-        ]
-      }
-    ],
     "PreModelSwitch": [
       {
         "hooks": [
@@ -306,6 +295,17 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run SessionEnd",
+            "timeout": 1830
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" run SessionStart",
             "timeout": 1830
           }
         ]

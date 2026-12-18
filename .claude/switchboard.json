@@ -69,7 +69,7 @@
       "id": "PreToolUse:save_ladder",
       "event": "PreToolUse",
       "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0
@@ -132,7 +132,7 @@
       "id": "Stop:save_ladder",
       "event": "Stop",
       "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0
@@ -147,125 +147,8 @@
       "cap": 0
     },
     {
-      "id": "SessionStart:graph_map",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:rtk_guard.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:doctorGHM.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:fractal.hook",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/fractal/fractal.base/fractal.py\" hook",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:state_packet",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:compact_keep.after",
-      "event": "SessionStart",
-      "matcher": "compact",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" --after",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:readyGHM.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:memory.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:acupuncturistGHM.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/acupuncturistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:coronerGHM.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/coronerGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:somnologistGHM.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/somnologistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:plan_guard",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:goal_line.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py\" --start",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:rejected",
-      "event": "SessionStart",
+      "id": "Stop:rejected",
+      "event": "Stop",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rejected.py\"",
       "timeout": 1800,
@@ -273,19 +156,10 @@
       "cap": 0
     },
     {
-      "id": "SessionStart:read_ledger",
-      "event": "SessionStart",
+      "id": "Stop:loom_deck.hook",
+      "event": "Stop",
       "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
-      "timeout": 1800,
-      "mode": "on",
-      "cap": 0
-    },
-    {
-      "id": "SessionStart:shutdown_stub.start",
-      "event": "SessionStart",
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --start",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loom_deck.py\" --hook",
       "timeout": 1800,
       "mode": "on",
       "cap": 0
@@ -321,7 +195,7 @@
       "id": "PostToolUse:read_ledger",
       "event": "PostToolUse",
       "matcher": "Read|Bash|PowerShell|Edit|Write|MultiEdit",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0
@@ -384,7 +258,7 @@
       "id": "UserPromptSubmit:plan_guard",
       "event": "UserPromptSubmit",
       "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
       "timeout": 90,
       "mode": "on",
       "cap": 0
@@ -420,7 +294,7 @@
       "id": "UserPromptSubmit:save_ladder",
       "event": "UserPromptSubmit",
       "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 90,
       "mode": "on",
       "cap": 0
@@ -457,6 +331,15 @@
       "event": "SessionEnd",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:cache_startpack.hook",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py\" --hook",
       "timeout": 1800,
       "mode": "on",
       "cap": 0

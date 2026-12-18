@@ -70,6 +70,8 @@ every later change is judged by.
 
 New stack `loom` (opt-in, on top of frugal): bench row 1,695 B at start, holds ✓.
 
-**Left for Max** (each changes how every session runs, so not switched on here): put this repo's 15 SessionStart
-hooks behind cache.startpack (`cache_startpack.py adopt .`); wire `loom_deck.py --hook` and `rejected.py` as Stop hooks;
-`ghm chain on day-start <ws>`; schedule `loom_deck.py findings --go` and `atlasGHM.py --snapshot`; decide #74.
+**Switched on 2026-12-18 (Max: "approved", "do it all to full completion")**: PR #416 merged; this repo's 16 SessionStart
+hooks now run behind cache.startpack (`.claude/startpack.txt`, one SessionStart entry); `rejected.py` and
+`loom_deck.py --hook` are Stop hooks; day-start, day-end and rent-day ship as chain starters.
+**Left for Max**: `ghm chain on day-start <ws>` on your PC (triggers are per machine); scheduling `loom_deck.py findings --go`
+and `atlasGHM.py --snapshot`; decide #74.
