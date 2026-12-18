@@ -774,6 +774,13 @@ def selftest() -> int:
         library_stays = kit.is_file()
         (hooks / "uses_kit.py").unlink()
         kit.unlink(missing_ok=True)
+        board = repo / ".claude" / "switchboard.json"
+        inbox.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
+        board.write_text(json.dumps({"slots": [{"id": "Stop:inbox", "command": 'python "$CLAUDE_PROJECT_DIR/loadout/x/obsidian_inbox.py"'}]}), encoding="utf-8")
+        board_runs = not_run(inbox, runners(repo)) is False and "obsidian_inbox.py" not in unserved(repo) and inbox.is_file()
+        board.unlink()
+        inbox.unlink(missing_ok=True)
+        cases += [("a hook only a switchboard.json slot runs is not 'not run' and stays", board_runs)]
         cases += [("a hook another preset left, which a hook here runs, stays", wired_stays),
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
                   ("a library another hook imports stays", library_stays)]
