@@ -55,18 +55,22 @@ COMMON = 3        # a name defined in this many files is in none of their lines
 SKIP = ("archived/", "graphify-out/", "scratch/", "node_modules/")
 ASK = ("Find code through the graph, one Bash call, before grep or opening files: `graphify def <name>` (where), "
        "`graphify callers <name>` (who calls it), `graphify outline <file>`, `graphify affected <name>` (what a "
-       "change touches), `graphify query \"<words>\" --budget 600` (fuzzy). Grep only what the graph misses. No "
-       "graphify skill needed (52 KB in every request).")
+       "change touches), `graphify query \"<words>\" --budget 600` (fuzzy). Grep only what the graph misses.")
 INTRO = ("WHAT ALREADY EXISTS HERE (code graph, {files} code files, {notes} notes). " + ASK + " Before you create "
-         "a file, a function or a class, find it below or ask. Extend what exists. Do not build a second one.")
+         "a file, a function or a class, find it below: extend it, never build a second.")
 AGAIN = ("The map is printed at start and after a clear or a compaction, not on resume. " + ASK + " Before you "
-         "create a file, a function or a class, ask the graph. Extend what exists. Do not build a second one.")
+         "create a file, a function or a class, ask the graph: extend it, never build a second.")
 
 
 def about() -> list:
     """What this repo is, in the first words of its own README, so a session is told what it is in before
     it is shown the names in it. The README is the one beside the graph that is mapped: in a git worktree,
-    the worktree's own. Nothing if there is no README."""
+    the worktree's own. Nothing if there is no README, or if the repo's CLAUDE.md already sends the session to
+    README.md: Claude Code loads that file at every start, so the line would say it twice (GithubMaster's own
+    start, 2026-12-16: 273 B a session)."""
+    claude_md = GRAPH.parents[1] / "CLAUDE.md"
+    if claude_md.is_file() and "README.md" in claude_md.read_text(encoding="utf-8", errors="replace"):
+        return []
     readme = GRAPH.parents[1] / "README.md"
     blocks = readme.read_text(encoding="utf-8", errors="replace").split("\n\n") if readme.is_file() else []
     for block in blocks:
@@ -185,8 +189,8 @@ def selftest() -> int:
             if "load_prices" in said({"source": source}) or "graphify query" not in said({"source": source}):
                 problems.append(f"a {source} was given the whole map again, or was not told how to ask the graph")
         for source in ("startup", "resume"):
-            if "--budget 600" not in said({"source": source}) or "graphify skill" not in said({"source": source}):
-                problems.append(f"a {source} was not given the budgeted query, or was not told the skill is not needed")
+            if "--budget 600" not in said({"source": source}):
+                problems.append(f"a {source} was not given the budgeted query")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         # a folder of repos (a cloud session's /home/user): each repo has a graph, the folder none. It was told to run
         # `graphify update .`, which would graph every repo again as one (2026-12-11), right after graph_fresh said
@@ -202,6 +206,16 @@ def selftest() -> int:
         (Path(tmp) / "tool.py").write_text("x = 1\n", encoding="utf-8")     # code of its own: it does need a graph
         if "graphify update ." not in said({"source": "startup"}):
             problems.append("a folder with code of its own and no graph was not told to build one")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        GRAPH = HOME = Path(tmp) / "graphify-out" / "graph.json"
+        GRAPH.parent.mkdir()
+        GRAPH.write_text('{"nodes": [], "links": []}', encoding="utf-8")
+        (Path(tmp) / "README.md").write_text("A tool that sorts prices.\n", encoding="utf-8")
+        if "THIS REPO: A tool that sorts prices." not in "\n".join(about()):
+            problems.append("a repo with a README and no CLAUDE.md was not told what it is")
+        (Path(tmp) / "CLAUDE.md").write_text("Read README.md first.\n", encoding="utf-8")
+        if about():
+            problems.append("a repo whose CLAUDE.md already names README.md was told what it is a second time")
     warn = for_hook("No code graph yet: run `graphify update .`")
     if not warn.startswith('{"systemMessage"') or for_hook("map: x") != "map: x":
         problems.append("the no-graph warning was not sent to the owner only, or the map was wrapped")

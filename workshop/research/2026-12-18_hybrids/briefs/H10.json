@@ -1,0 +1,175 @@
+{
+ "id": "H10",
+ "pids": [
+  "successor-2"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "rent = primordial soup loop_rent.py x deck companions [graft]",
+  "kind": "successor",
+  "parents": [
+   "the killed Primordial Soup's rent organ: /home/user/brain/brain/ideas/2026-11-01_primordial-soup/loop_rent.py (and the STRUCTURES finding that the soup's food web is a star)",
+   "deck companions, the cross-repo read-only reporters: /home/user/deck/deck/companions/ (_scan.py, twins.py, __init__.py) over /home/user/deck/deck/remember/repos.py"
+  ],
+  "operator": "graft (cross-breed table: a new scion on a proven rootstock; breed_plan.choose_operator('modules','1:1') lists graft). Scion: the rent rule. Rootstock: the companions walker that already visits every checkout beside deck.",
+  "goal_taken_from": "The soup's loop_rent.py: 'A loop pays rent when its output changed a later action; one that never does is named for deletion; nothing here deletes.' The goal is an ecology where every output is eaten by something, and the ones nothing eats are named.",
+  "hardest_limit_taken_from": "deck companions: 'None of them writes anything ... None calls a model or the network' (companions/__init__.py). The report covers every repo Deck knows, runs nothing it finds, and is found from code, not from a hand-kept list.",
+  "clash": [
+   "Evidence. Rent: run-time proof that an output was consumed (a later row, an mtime, a commit). Companions: only what the code text says. Child: three grades instead of two. UNREAD = no other file names the output; WIRED = a reader exists in code; PAID = run-time evidence too. A cloud container with none of Max's PC state can only say UNREAD or WIRED, and says so.",
+   "Subjects. Rent: eight soup loops named by hand in one folder. Companions: every .py in every checkout, discovered. Child: write and read sites are discovered by an ast walk (chimera named the unmet requirement 'a list of loops and their output files'); a hand list is kept only as the answer key that scores the scan.",
+   "Clock. Rent reads mtimes and timestamps. Companions use none. Child: the static scan uses no clock; run-time rows come only from running loop_rent.py itself as a subprocess when brain is among the repos, and are labelled as such.",
+   "What happens to the unpaid. Rent: 'named for deletion' after 14 days, a person deletes. Companions: a report, exit 0. Child: prints only, exit 0 unless `--strict`; an UNREAD row is offered as a return path to build (in the hybrid title grammar), not as something to delete. This is the house rule 'lands at the periphery with no authority'.",
+   "The soup is under Max's STOP (judges may not be automated). Child runs no judge and no forge2.py; whether code reads a file is a fact, not a verdict on quality, and nothing is kept or culled by it."
+  ],
+  "what_it_does": "The soup's own notes say why it stalled as an ecology: no kept skill writes a row another reads. The same question has never been asked of Max's tools, and the joint list was made by hand. After the slice, from /home/user/deck:\n- `python3 -B -m deck.companions rent` prints one row per data file any tool writes: `UNREAD|WIRED|PAID  <file>  written by repo/file:line  read by repo/file:line`.\n- `python3 -B -m deck.companions rent --unread` lists only outputs nothing else reads, each also as a title line `? = <writer> x <nearest reader> [conjugation]` ready for `check.py new`.\n- `python3 -B -m deck.companions rent --json` gives the same rows to other tools.\n- `python3 -B -m deck.companions rent --key tests/rent_key.json` scores the scan against known joints and look-alikes.\nMax can then ask one command which outputs of which tool are dead ends, and a session choosing the next hybrid starts from a measured list of missing return paths instead of from reading seven repos.",
+  "data_flow": [
+   "/home/user/deck/deck/remember/repos.py `all_repos()` (line 13) -> {repo name: folder} for every git checkout beside deck (today 12 names, including brain, ember, forge, assay, GithubMaster, skill-maestro) -> new /home/user/deck/deck/companions/rent.py.",
+   "/home/user/deck/deck/companions/_scan.py `files(root, ('.py',))` (line 21) and `read(root, rel)` (line 37); its SKIP set already drops archived, skills-extras and graphify-out -> source text -> rent.py ast walk: a string constant ending .jsonl, .tsv, .json, .txt, .fzm or .lock inside `open(..., 'a'|'w')`, `write_text` or `json.dump` is a write site; anywhere else it is a read site.",
+   "rent.py joins sites on file name plus one parent-folder word -> rows {file, writers: [repo, rel, line], readers: [repo, rel, line], grade} -> stdout rows and `--json`.",
+   "`python3 -I -B /home/user/brain/brain/ideas/2026-11-01_primordial-soup/loop_rent.py` stdout lines `PAID|UNPAID <loop> <evidence>` (I ran it today: 4 paid, 4 unpaid: digest, drift_reread, card_close, records) -> merged by rent.py as run-time rows for the soup's own files, only when brain is among the repos.",
+   "/home/user/deck/deck/companions/__init__.py `NAMES` (line 18) and its doc list -> one more name `rent` -> `python -m deck.companions rent` through __main__.py's importlib dispatch.",
+   "Answer key /home/user/deck/tests/rent_key.json -> expected joints, each confirmed today in the reader's file: heavy-job.lock (deck/run/heavy.py -> GithubMaster/loadout/kits/find/graphify/graphify.base/graph_fresh.py:146), living_verdicts.jsonl (soup living_judge.py -> assay/assay/assay.py:382), cards.jsonl (skill-maestro cards -> brain/brain/atlas/build.py:352), usage.txt (GithubMaster/workshop/bench -> deck/deck/sessions/ledger.py:218 import_bench); a fifth, brain's *.fzm packs -> deck/remember/packs.py, is from the joint list and not opened by me. Look-alikes that must stay quiet: errors.jsonl (deck's own DECK_HOME file vs .forge/ and .ember/ files of the same name), results.jsonl (generic)."
+  ],
+  "new_code": [
+   "/home/user/deck/deck/companions/rent.py: new, about 220 lines, standard library. Smallest slice first (about 110 lines): ast write/read sites, the join, UNREAD and WIRED rows, `--json`. Then `--key`, the loop_rent.py merge, `--unread` title lines.",
+   "/home/user/deck/deck/companions/__init__.py: +2 lines (NAMES and the doc list).",
+   "/home/user/deck/tests/test_companions.py: +1 test class, about 70 lines, on throwaway repos as the existing tests do: a real joint is found, a same-name look-alike is not, a file written and never read is UNREAD.",
+   "/home/user/deck/tests/rent_key.json: new, about 30 lines (5 joints, 2 look-alikes).",
+   "Later slice, not the first: read the first row of an UNREAD file that exists on disk and match its keys to readers of other files, to name the nearest eater. /home/user/deck-lab/docs/MAP.md is generated and would need its generator re-run."
+  ],
+  "vigor_metric": "Keyed cross-repo joints found minus look-alikes wrongly reported, out of 5, higher is better.\n- Parent A today: 0. `python3 -I -B /home/user/brain/brain/ideas/2026-11-01_primordial-soup/loop_rent.py` reports eight loops, all inside the soup folder.\n- Parent B today: 0. `cd /home/user/deck && python3 -B -m deck.companions twins --json` reports copied functions, which are not read/write edges (read from twins.py's docstring; I did not run it).\n- A scratch regex prototype I ran today over the 12 checkouts scored 1: it found 2 of the 5 (living_verdicts.jsonl, cards.jsonl), wrongly reported the errors.jsonl look-alike, missed heavy-job.lock, usage.txt and the packs, and printed 28 raw cross-repo edges and 156 raw unread names, mostly selftest fixtures.\n- Child bar: 4 or more with 0 look-alikes.\nCommand: `cd /home/user/deck && python3 -B -m deck.companions rent --key tests/rent_key.json`, which prints `joints found K of 5, look-alikes wrongly reported F of 2, score K-F`. Falsifier: score under 4; then the cross is STERILE and stays on file with the prototype numbers.",
+  "expression_site": "The hybrid choice Max is making now: the `--unread` list over /home/user is the backlog of missing return paths. Two rows the notes already predict, which the scan should reproduce on its own: skill-maestro's state ledger ('read by no other tool') and ember's .ember/runs.jsonl (no reader outside ember). Its own rent is the test: if no later session or file reads its output within 14 days, it is named for retirement by its own rule.",
+  "why_not_average_or_copy": "A copy of loop_rent would be eight more hand-named loops; a copy of a companion would be twins under another name. An average would be a config list of 'loops' for Deck to print. The child keeps the soup organ's goal (every output must be eaten, and the uneaten are named) and submits it to the companions' hardest limit (found from code across every repo, nothing run, nothing written, no model). That forces the one new part neither parent has, discovery of who writes and who reads, and moves the soup's question from skills, where it needed a judge Max forbade, to tools, where the answer is a fact in the code.",
+  "risks": [
+   "Static matching of file names gives false edges (same basename, different file) and misses paths built at run time, as the scratch prototype showed. UNREAD means 'no reader found', never 'proven unread'; the output must say so on every run.",
+   "WIRED is not PAID: code that could read a file may never run. Without Max's PC state the run-time half is empty in the cloud.",
+   "The raw unread list is noisy until skip rules are right (skill-library scripts and selftest fixtures dominated the prototype); the first real list still needs a living read before any row becomes a hybrid.",
+   "Deck just retired 92 never-run commands (commit 3662c51). A new companion can be the 93rd; the 14-day rent rule on itself is the guard, and it should stay out of `deck` top-level help.",
+   "It runs loop_rent.py from the stopped soup. That script calls no model and deletes nothing, but touching anything in the soup folder is worth one line to Max first.",
+   "Both parents score 0 on the metric by construction, so the bar (4 of 5, 0 look-alikes) carries the claim, not the comparison."
+  ],
+  "skills_used": [
+   "cross-breed (operator taken from its table; ran breed_plan.choose_operator('modules','1:1') and breed_plan.vigor)",
+   "chimera (ran chimerize on the two parents: 4 clashing invariants; the unmet requirement 'a list of loops and their output files' became the ast discovery step)"
+  ],
+  "angle": "successor",
+  "pid": "successor-2"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "No writer/reader scan of data files exists: /home/user/deck/deck/companions/ holds census, claims, stamps, ps5, knotmine, hotspots, twins and _scan.py only (ls; __init__.py:18 NAMES). No rent.py there.",
+   "NAME ALREADY TAKEN: /home/user/deck/deck/see/rent.py is the existing `deck rent` (context rent by source: tokens x turns carried), referenced from deck/handoff/hooks.py:242,529 and deck/work/crossbred.py:447. A companion called `rent` would be a second, unrelated meaning of the same word in the same repo.",
+   "Parent A exists and runs: /home/user/brain/brain/ideas/2026-11-01_primordial-soup/loop_rent.py (92 lines). I ran it: `4 paid, 4 unpaid: ['digest', 'drift_reread', 'card_close', 'records']`; --selftest PASS. Its eight loops and card ids are hand-coded (loop_rent.py:63-68).",
+   "The soup already asked the food-web question of skills by regex: /home/user/brain/brain/ideas/2026-11-01_primordial-soup/structures.py:1-17 ('hub files (files most skills read), the food web's shape', PATH and WRITES regexes); finding at STRUCTURES_2026-11-05.md:24.",
+   "A code-level map of Deck by ast already exists, for import edges not data files: /home/user/deck-lab/bench/map/deckmap.py:1-12 (importers, entry reach, breaks-if-gone, session runs) -> /home/user/deck-lab/docs/MAP.md.",
+   "The answer the child is supposed to deliver for Max's current choice is already on file, made by hand: /tmp/claude-0/s/384849942045/scratchpad/house-hybrid-and-joints.txt lines 67-131 list all five keyed joints (heavy-job.lock, packs, usage.txt/import_bench, cards via atlas/build.py) and both 'predicted' UNREAD rows (skill-maestro ledger 'read by no other tool'; ember .ember/runs.jsonl with no reader outside ember).",
+   "Near-miss that is not the same thing: GithubMaster/loadout/coronerGHM.py:18 'orphaned' means uncommitted edits, not unread outputs. grep for unread/orphan/dead-end/read-by-no across deck, deck-lab, forge, ember, assay, skill-maestro, GithubMaster loadout+bench, brain/brain found no output-consumer report."
+  ],
+  "what_is_left_new": "One thing: a static cross-repo table of which code writes and which code reads each data file, with an UNREAD list and a scored answer key. Everything else is existing parts: the walker (_scan.py), the dispatch (__main__.py), the PAID rows (loop_rent.py's own stdout re-printed, for 8 soup loops that are not file rows), and the title grammar. The new part is harder than the proposal says: my read-only ast probe over the 12 checkouts (39 s, /tmp/claude-0/s/384849942045/scratchpad/h10/probe.py) shows the stated write-site rule finds zero writers for 3 of the 5 keyed joints.",
+  "interfaces_checked": [
+   {
+    "claim": "repos.all_repos() at repos.py line 13 returns {name: folder} for every git checkout beside deck, today 12 names",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/remember/repos.py:13. Ran it: 12 names: deck, GithubMaster, SLOPGITREPOS_andOtherpeoplesFormats, SLOPOG, SLOPprotocols, assay, autotrade.2, brain, deck-lab, ember, forge, skill-maestro. Three of the 12 are SLOP repos (835 .py files) the proposal does not mention; they will add noise rows unless excluded."
+   },
+   {
+    "claim": "_scan.files(root, ('.py',)) line 21 and read(root, rel) line 37; SKIP drops archived, skills-extras, graphify-out",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/companions/_scan.py:21, :37, SKIP at :7-8. SKIP does NOT drop skill-library (brain has 3,373 .py files, mostly there) nor vendored copies: brain/brain/assay/assay.py, assay/plugins/assay/skills/assay/assay.py, GithubMaster/.claude/skills/skill-maestro/, .claude/hooks/graph_fresh.py in brain and forge."
+   },
+   {
+    "claim": "companions NAMES at __init__.py line 18; one more name is dispatched by __main__.py importlib",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/companions/__init__.py:18; /home/user/deck/deck/companions/__main__.py:11 import_module, :12-14 prints mod.__doc__ for --help, :15 mod.main(argv[1:]). The new module needs main(argv: list) -> int and a docstring. `python3 -B -m deck.companions` printed the list."
+   },
+   {
+    "claim": "Write site = a string constant ending .jsonl/.tsv/.json/.txt/.fzm/.lock inside open(...,'a'|'w'), write_text or json.dump; anywhere else is a read site",
+    "verdict": "wrong",
+    "evidence": "Probe run today: living_verdicts.jsonl has 16 literal sites and 0 inside a write call (writer is a module constant: brain/brain/ideas/2026-11-01_primordial-soup/living_judge.py:23 `VERDICTS = HERE / \"living_verdicts.jsonl\"`); cards.jsonl 30 sites, 0 in a write call; heavy-job.lock 4 sites, 0 in a write call. Across all repos only ~1,590 of ~10,880 such literals sit inside a direct write call. Under the stated rule those writers are classed as readers and the files get no row ('one row per data file any tool writes')."
+   },
+   {
+    "claim": "Key joint heavy-job.lock: deck/run/heavy.py -> GithubMaster/loadout/kits/find/graphify/graphify.base/graph_fresh.py:146",
+    "verdict": "wrong",
+    "evidence": "Reader side real: graph_fresh.py:146 `home / \"locks\" / \"heavy-job.lock\"`. Writer side not discoverable as claimed: /home/user/deck/deck/run/heavy.py:30 is `LOCK = \"heavy-job\"` (the .lock literal appears only in its docstring, lines 4-5); the file is made by store.lock (deck/base/store.py:128). The only code literal in deck is a read at deck/hookrun.py:234. Copies of graph_fresh.py at brain/.claude/hooks/graph_fresh.py:146 and forge/.claude/hooks/graph_fresh.py:146 would triple the edge."
+   },
+   {
+    "claim": "Key joint living_verdicts.jsonl: soup living_judge.py -> assay/assay/assay.py:382",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/assay.py:382 `for r in jl(soup / \"living_verdicts.jsonl\")`, soup path at :376 names brain/ideas/2026-11-01_primordial-soup. Same line also in assay/plugins/assay/skills/assay/assay.py:382 and brain/brain/assay/assay.py:382 (vendored copies; the last makes it an in-repo read too)."
+   },
+   {
+    "claim": "Key joint cards.jsonl: skill-maestro cards -> brain/brain/atlas/build.py:352",
+    "verdict": "real",
+    "evidence": "/home/user/brain/brain/atlas/build.py:352 reads base / \"cards.jsonl\" where base (build.py:347) is home_root()/skill-maestro/cards or lib_root()/skill-maestro/cards, i.e. an installed or library COPY, not the skill-maestro checkout. 30 literal sites compete: 5 in skill-maestro, 5 in GithubMaster/.claude/skills copy, 20 in brain (skill-library maestro-08..12 versions)."
+   },
+   {
+    "claim": "Key joint usage.txt: GithubMaster/workshop/bench -> deck/deck/sessions/ledger.py:218 import_bench",
+    "verdict": "wrong",
+    "evidence": "import_bench is real at /home/user/deck/deck/sessions/ledger.py:218 but takes `path` as an argument (`deck route import PATH`); no literal ties it to GithubMaster except its docstring at :219. The only usage.txt literal in ledger.py is :31 `FILE = \"usage.txt\"`, Deck's OWN DECK_HOME file. Statically this joint is identical to the errors.jsonl look-alike (same basename, different roots, written in both repos: probe shows usage.txt written in deck, GithubMaster and deck-lab). A basename join cannot report one and stay quiet on the other."
+   },
+   {
+    "claim": "Key joint *.fzm packs -> deck/remember/packs.py (not opened by the proposer)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/remember/packs.py:41 glob \"*.fzm\"; docstring :1-8 names brain/fractal-memory/packs. Writer is brain's fz.py with the output path from argv (`pack SRC -o OUT.fzm`); probe found 1 direct-write .fzm literal in brain and 32 elsewhere."
+   },
+   {
+    "claim": "loop_rent.py stdout lines `PAID|UNPAID <loop> <evidence>`, 4 paid 4 unpaid (digest, drift_reread, card_close, records), mergeable as run-time rows",
+    "verdict": "real",
+    "evidence": "Ran `python3 -I -B .../loop_rent.py`: output matches exactly; brain tree stayed clean (git status empty). But rows are LOOPS (predict/score, digest, repair...), not files, so merging into a file table needs a hand map loop->file; and `digest` is judged by DAILY.md's mtime (loop_rent.py:33-34, 43-45), which in a cloud clone is checkout time, and card_close by `git log -n 400` (:69). The cloud PAID column is therefore an artefact."
+   },
+   {
+    "claim": "Existing tests run on throwaway repos, so a new test class of about 70 lines fits",
+    "verdict": "real",
+    "evidence": "/home/user/deck/tests/test_companions.py:20-37 `class Repo(Base)` with make(name, files) (git init + commit) and run_main(mod, *argv); Twins test at :130-143 builds two repos. Entry test at :145."
+   },
+   {
+    "claim": "`--unread` title lines `? = <writer> x <nearest reader> [conjugation]` are ready for `check.py new`",
+    "verdict": "wrong",
+    "evidence": "/home/user/brain/brain/hybrids/check.py:220 `write_new(slug)` takes a slug and writes a blank TEMPLATE file into brain/hybrids; it does not accept a title line. The shape check also demands Parent A be a brain file with sha256 and Parent B carry an http(s) source (check.py:141), which a tool x tool line cannot satisfy."
+   },
+   {
+    "claim": "breed_plan.choose_operator('modules','1:1') lists graft",
+    "verdict": "real",
+    "evidence": "Ran it from /home/user/brain/skill-library/cross-breed: [reassortment, graft, symbiogenesis]."
+   },
+   {
+    "claim": "Deck retired 92 never-run commands in commit 3662c51",
+    "verdict": "real",
+    "evidence": "`git show --stat 3662c51` in /home/user/deck: 'Sculpt: retire 92 never-run metaphor commands and 36 MCP tools; map Deck by code. Evidence: Max's PC ... ran 15 of 324 deck commands'. The retired list includes `loops`, `links`, `lineage`, `mycelium`, `trace`: reports of the same family as this one."
+   },
+   {
+    "claim": "/home/user/deck-lab/docs/MAP.md is generated and needs its generator re-run",
+    "verdict": "real",
+    "evidence": "/home/user/deck-lab/docs/MAP.md:3 'Generated by `python3 -I -B bench/map/deckmap.py --deck . --md docs/MAP.md`. Do not hand-edit.' Its rows for every companion show 'imported by 0, reached from companions.__main__' only (MAP.md:144-193)."
+   },
+   {
+    "claim": "Parent B scores 0: `deck.companions twins --json` reports copied functions, not read/write edges",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/companions/twins.py docstring and :78 (--json). True, but it is 0 by type, not by measurement: twins never emits file joints."
+   },
+   {
+    "claim": "The soup is under Max's STOP (judges may not be automated)",
+    "verdict": "not-found",
+    "evidence": "No STOP file in /home/user/brain/brain/ideas/2026-11-01_primordial-soup/ (ls); the mechanism is documented at GROWTH_2026-11-05.md:180 ('To stop the soup: create STOP in the soup folder') and FOSSIL_2026-11-02.md:125 lists a STOP hash. The words 'judges may not be automated' were not found by grep in brain/CONTEXT.md, brain/hybrids, the soup's .md files or _lineage.md. Treat as unverified in this checkout."
+   }
+  ],
+  "repo_rules_broken": [
+   "The proposal's own hardest limit, taken from companions ('runs nothing it finds'; __init__.py:16-17 'None of them writes anything ... None calls a model or the network'): the child subprocess-runs brain's loop_rent.py, which itself runs `git log` and reads mtimes (loop_rent.py:43-45, :69). That is running found code and using a clock, both of which the clash table says the child does not do.",
+   "House hybrid rule (scratchpad lines 1-23, 'kept only if the child beats BOTH parents on a number'): both parents are 0 by construction on the chosen metric, as the proposal admits, so the rule is met only vacuously. A cross whose parents cannot score is not tested by it.",
+   "brain/CLAUDE.md SAVE MODE 2 ('Ask Max before saving ... plans as files'): only if the `--unread` title lines are fed to `check.py new`, which writes files into brain/hybrids. Printing them breaks nothing.",
+   "Not a written law but Deck's standing direction (commit 3662c51: commands with no recorded session run are retired): a new report with no use receipt is exactly what was just cut. No companion has a recorded session run in deck-lab/docs/MAP.md.",
+   "Naming, not a law: `rent` already means context rent in Deck (deck/see/rent.py, `deck rent SID`).",
+   "Nothing broken in forge/LAWS.md, ember/LAWS.md, GithubMaster CONSTITUTION.md, config/checks.txt or assay native.REJECTED: the build touches only /home/user/deck and reads the others. deck/CLAUDE.md (standard library, Python 3.11+, unittest) is respected."
+  ],
+  "feasibility": 7,
+  "smallest_slice": "Static half only, no loop_rent, no PAID, no title lines. Add /home/user/deck/deck/companions/flow.py (not `rent`; about 130 lines, standard library): (1) ast walk per file that first binds module-level names to path expressions holding a data-file literal (`OUT = HERE / \"x.jsonl\"`), then marks a write when that NAME or a literal is used in `.open('a'|'w')`, `open(NAME,'a'|'w')`, `.write_text`, `json.dump`, and a read otherwise; (2) a cross-repo edge only when the reader's path literal or its enclosing function text names the writer's repo or shares two or more path segments, never on basename alone; (3) rows collapsed across identical-content files so vendored copies count once; (4) prints `UNREAD|WIRED file  written by repo/file:line  read by repo/file:line`, `--json`, always a last line 'UNREAD means no reader found, not proven unread', exit 0. Edit /home/user/deck/deck/companions/__init__.py (+2 lines: NAMES and the doc list). Add class Flow(Repo) to /home/user/deck/tests/test_companions.py using Repo.make (lines 20-31) with four tests: a name-bound writer in repo a and a reader in repo b naming `a/data/verdicts.jsonl` gives WIRED; two repos that each write and read their own errors.jsonl give no cross edge; a file written and never read is UNREAD; a byte-identical copy of the reader in a third repo does not add a second row. Proof: `cd /home/user/deck && DECK_LIVE_URL=tests.test_deck.NO_LINK python3 -B -m unittest tests.test_companions -q` passes, then `python3 -B -m deck.companions flow --json` over /home/user completes (expect about 40 s; the parse-only probe took 39.4 s) and the count of joints found against the key is printed as it is, whatever it is.",
+  "corrections": "1. Replace the write-site rule. As written it finds no writer for living_verdicts.jsonl (0 of 16 sites), cards.jsonl (0 of 30) or heavy-job.lock (0 of 4). Name binding is the minimum; writes through helpers (deck's store.path/store.lock/_write_json) still escape it, so say 'writer not found' as its own grade instead of dropping the row.\n2. Replace the join rule. 'File name plus one parent-folder word' cannot report the usage.txt joint and stay quiet on errors.jsonl: both are same basename, different root, written on both sides. The usage.txt joint exists only through a CLI argument and a docstring (ledger.py:218-219). Either take usage.txt out of the key or declare that docstring/path text naming the other repo counts as evidence.\n3. Fix the key. heavy-job.lock's writer is not in deck/run/heavy.py as a literal; cards.jsonl is read from a copy, not the skill-maestro checkout. Five items chosen by the author who then tunes the scanner on them is a training set, not a test. Tune on these five and score on a held-out set drawn from the other file joints in the joint list (shared skill-maestro ledger.jsonl, book.chain.jsonl shape, route_priors.json, LINEAGE.jsonl at assay.py:385, runs.jsonl, results.jsonl).\n4. Change the baseline. Parents score 0 by type. The honest rivals are the regex prototype (score 1) and one `grep -rl BASENAME` per file, plus the hand joint list that already has 5 of 5. State the child's number against those.\n5. Drop the PAID grade and the loop_rent merge from the claim, or keep it as a separate labelled section: its rows are loops not files, its evidence is clone-time mtimes in the cloud, and it contradicts 'runs nothing it finds'. Without it this is a new companion, not a graft of rent; say so.\n6. Rename: `rent` is taken by deck/see/rent.py.\n7. Dedupe vendored copies and exclude SLOPOG, SLOPprotocols, SLOPGITREPOS_andOtherpeoplesFormats, brain/skill-library and selftest/tests fixtures by default; otherwise the 156-name unread list of the prototype repeats.\n8. Remove 'ready for check.py new': check.py new takes a slug and its shape needs a brain file and an http source.\n9. 'Today 12 names' is true but hides that 3 are SLOP repos.\n10. Give it a use receipt before building further: name the session or file that will read the UNREAD list this week, or it is the 93rd never-run command by Deck's own rule.",
+  "average_or_copy": false,
+  "vigor_measurable": false,
+  "symbiosis": "commensalism",
+  "value": 3,
+  "boldness": 5,
+  "strongest_objection": "The list this tool would hand Max already exists and is better than the tool can be made in one session. The hand-made joint list (scratchpad lines 67-131) holds all five keyed joints and both UNREAD rows the scan is meant to 'reproduce on its own'; the proposer's own prototype scored 1 of 5 with 156 noisy unread names, and my probe shows why: three of the five joints have no statically visible writer under the stated rule, and the fourth (usage.txt) is indistinguishable from the look-alike it must stay quiet on. Reaching 4 of 5 therefore means tuning rules on the same five items that score it, against parents that are 0 by construction, so the vigor number proves nothing either way. What is left is a companion-shaped static scan wearing the soup's word: the run-time evidence that made rent rent is dropped (cloud PAID rows are clone-time mtimes of eight loops in a stopped project), which is the MIMICRY pattern for that half even though the scan itself is new code. For Max, who pays per token and picks from a menu: one build session spent, a 40-second report he would run once, about zero uses per week after that, in a repo that five days ago retired 92 reports for never being run. Parent A gains nothing back. If built at all, build the static slice under another name, score it on held-out joints, and keep it only if a later hybrid choice actually starts from its output."
+ }
+}

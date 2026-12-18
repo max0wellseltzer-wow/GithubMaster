@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 161 `route.briefsize`
+### 161 route.briefsize
 - bred: `route.dispatch` x `subagent-brief-memory`, heterosis (it checks size and needed files in one gate; dispatch only routes, brief-memory only audits after the fact)
 - asks: how many bytes is this subagent brief, and does it name the files the job needs?
 - runs: PreToolUse, matcher `Task`: counts brief bytes, flags a brief over 4,000 bytes or with no file path in it, prints one line; writes `scratch/route/briefs.tsv`.
@@ -20,10 +20,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no extra bytes on a clean resume; no false mismatch in 20 resumes.
 - dies if: the mismatch line never changes what the user does in 10 resumes.
 
-### 163 `route.preamble`
+### 163 route.preamble
 - bred: `subagents.lean` x `subagent-preamble`, grafting (lean already trims what a worker gets; the preamble adds the rules once, in one fixed block, so no brief repeats them)
 - asks: does every subagent get the session's rules once, and nothing else extra?
-- runs: PreToolUse, matcher `Task`: if the brief lacks the marker line, prepends a block read from `route/preamble.txt` (capped 600 bytes) through updatedInput.
+- runs: PreToolUse, matcher `Task`: if the brief lacks the marker line, prepends a block read from route/preamble.txt (capped 600 bytes) through updatedInput.
 - costs: one hook run per spawn; block of at most 600 bytes per spawn.
 - rests on: subagents.lean; brain `subagent-preamble`.
 - floor: right answers on the wide task no worse; bytes per spawn up by at most 600.
@@ -38,7 +38,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: right answers no worse on the wide task.
 - dies if: saved bytes over 20 spawns are under 5% of brief bytes.
 
-### 165 `route.fanout`
+### 165 route.fanout
 - bred: `route.pool` x `broadcast-spawn`, pollination (pool holds helpers; broadcast-spawn spawns many with no cap; the child counts live spawns and stops the runaway)
 - asks: how many subagents are running now, and is that over the cap?
 - runs: PreToolUse matcher `Task` adds one to a counter file; SubagentStop takes one off; over the cap (default 6) it exits 2 with one line.
@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no legitimate batch of 6 or fewer blocked.
 - dies if: it blocks a batch the user wanted in 10 sessions, or the counter drifts by more than 1 after 50 spawns.
 
-### 166 `route.survival`
+### 166 route.survival
 - bred: `broadcast-spawn` x `route.helpcost`, heterosis (helpcost prices one helper; broadcast-spawn reports survival; the child prints survived/spawned and cost per survivor)
 - asks: of the helpers spawned this session, how many produced a kept result, and at what cost each?
 - runs: SubagentStop appends one row (id, bytes returned, kept yes/no from a marker in the report) to `scratch/route/survival.tsv`; `survival.py` prints the rate and bytes per kept result.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: reads only; no change to answers.
 - dies if: the printed rate differs from a hand count by more than 1 in 20 rows.
 
-### 167 `route.echo`
+### 167 route.echo
 - bred: `route.reader` x `subagent-preamble`, crossover (reader makes the parent read a report cheaply; the preamble tells the worker its format; the child checks the report matched the format)
 - asks: did the worker report in the length and shape its brief asked?
 - runs: SubagentStop: compares report lines to the `at most N lines` in the brief (read from the transcript) and prints one line when it is over.
@@ -74,7 +74,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: right answers no worse; ids unique over 1,000 spawns.
 - dies if: a later tool call cannot be traced to an id by `grep` on the file in 10 spawn trees.
 
-### 169 `route.cheapfirst`
+### 169 route.cheapfirst
 - bred: `route.ladder` x `openrouter-model-routing`, far crossover (ladder is a fixed table; the routing skill classifies by task kind; the child classifies a prompt by words and prints the cheapest setting that kept the result)
 - asks: for this prompt, what is the cheapest model and effort the ladder says held the answer?
 - runs: UserPromptSubmit: counts verbs (find, list, rename vs design, debug) and long-word ratio, looks up `route/ladder.json`, prints one line of at most 120 bytes.

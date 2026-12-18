@@ -178,9 +178,13 @@ session's edit to any file git tracks in the main folder, and answers with the c
 
 ## Proof
 
+Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
+
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
+    python workshop/bench/benchGHM.py --selftests --changed   # before a commit: only the selftests your change reaches,
+                                                   # on the gate's hostile machine (about 20 s; the gate's full pass 20+ min)
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
                                                    # repo's memory; its own code grades them; a line in exams.txt

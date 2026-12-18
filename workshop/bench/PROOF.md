@@ -5,6 +5,17 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-18 (session_012R3Cndbdj9SiBqCKBFC8Gg): flow blocks for GHM's own loops; three old claims rerun
+
+Asked by Max: build the flow blocks GHM most needs. 13 blocks and 7 flows (pickup, forge, fix, undone-sweep,
+land-prs, stale-claims, whole-session); the runner learns `stop=` (a decide step ends the run).
+`python -B loadout/skills/flow/flow-blocks/flow.py --selftest` -> `FLOW OK (48 blocks, 18 flows)` (it was red
+before: 10 bench blocks were missing from the SKILL.md index). First real run, `stale-claims`, three claims:
+- skillsGHM selftest (its `loadout/skillsGHM.py` line further down): HOLDS, `selftest: ok (282 skills)` (was 268).
+- compact_keep word for word: HOLDS, `COMPACT KEEP OK`.
+- speed budget: HOLDS, `SPEED OK (883 selftests, 36 hooks; machine 0.66x)`; 34 hooks and selftests have no budget yet.
+Open: 46 more PROOF.md command lines never rerun; `run stale-claims` takes the next ones.
+
 ## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
 
 Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
@@ -71,13 +82,30 @@ The paired half (session_012R3CndTmSV566b4XnkkxRJ, PR 394):
 - Bench fix: a `<preset>@KEY=value` arm ran its session, then died writing its row (`pieces_sha` got the whole
   arm name); `arm_preset(arm)` now, with a selftest. presetGHM's steps limit is 1,200 B, as fractal prints.
 
+Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
+- Exam copies made clean: `exam_told` marks the doctor's faults in each copy as already told (found once per arm,
+  written to the copy's git folder), so a session's start gets one "known faults" line, not 26. Checked in a
+  lean-deep copy: `doctorGHM.py --start` printed 1 line in place of 26; `exam_told_selftest` in `--selftests`.
+  Start bytes for every arm that runs the doctor drop alike; rows before this pool with a louder start.
+- Memory sheet: `workshop/vaults/wayfinder/first-whole-preset/memory-task/memory-exam.toml`, six answers that live
+  only in memory notes (`--keys`: every key gives one truth). lean-deep carries no memory.base, so the pair is
+  `spark-long` against `spark-long@GHM_START=full` (GHM_START now declared in spark-long; the arm dry-run sets it).
+- Favourites: `loadout/presets/experiments/drafts/FAVOURITES.md`, 30 ranked from usage.txt and `--odds`.
+
+Task 7's start cuts, paired (2026-12-18, Max's yes; haiku, 3 runs a side; bench stop now 99.5% of the window):
+- headroom-exam: `--paired lean-deep lean-deep@GHM_START=full`: **WIN for the cut start**, better on 6 of 6
+  questions, right 18/18 against 12/18, sign test p = 0.031. Cost a run $0.18-0.19 against $0.14-0.18. The cut stays.
+  One cut-arm run (2026-12-16) predates exam_told, so it started with the louder doctor list; it still went 6/6.
+- memory-exam: `--paired spark-long spark-long@GHM_START=full`: **TIE**, right 13/18 against 14/18, one question
+  parted (copy-cells, 1/3 against 2/3: a note neither start shows, so not the cut). memory.py's cut stays.
+- effort-price was WRONG in all 6 runs, both arms: every session ran `soupGHM genes` and answered the live price,
+  -26.4, saying the 2026-12-14 note's -30 is stale. The sessions were right about the repo; the question asked the
+  note's number without saying so. Both arms alike, so the verdict stands; the next version of the sheet should ask
+  for the note's figure by date. Found on the way: the soupGHM gene-prices memory note has drifted from the tool.
+- Spent (exams.txt lines): $1.09 list, headroom 5 runs $0.85 and memory 6 runs $0.24, plus a partial memory round lost to a restart.
+
 Open:
-- headroom-exam, same pair, 3 runs a side (started 2026-12-16 03:22; rows land in usage.txt): read it with the
-  `--paired` line above. A LOSS for `lean-deep` puts the old start back (`GHM_START=full` is the old text).
-- memory's cut cannot be benched yet: no exam copy holds memory notes. A sheet whose answers live only in
-  memory notes would prove or reverse it.
-- In an exam copy the doctor prints 17 "not working" lines (old base, no remote, the arm's own .claude); it hits
-  both arms alike, and a session sometimes adds a line about it after its answer.
+- memory-exam's effort-price asks for a number the repo now gives two ways: reword (a new sheet label) before reuse.
 
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
@@ -506,14 +534,15 @@ start. (3) The soup predicts, and the bench grades it. A 4-lens finder workflow 
 and 19 survived. Six isolated builders landed them on branches, each with VERIFY OK, and they were merged here.
 Before and after are in soup.txt (`soupGHM.py metrics`; snapshots of 2026-12-12 and 2026-12-13).
 
-The default. soup-champion is everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
+The default (since 2026-12-18): bone-ledger (bone-layers for some hours before it), on the held-out start-layers bench
+(workshop/research/2026-12-17_start-layers/RESULTS.md). Until then: soup-champion was everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
 another session set at 07:07). Folders on spark-long keep it, GithubMaster included.
 `soupGHM.py proven soup-champion`: 7 runs beside bare, 0.47x cost, +16 RIGHT points; PROVEN.
 spark-long: 4 runs, 4/4 RIGHT, 0.65x; needs 6.
 soup-winner-2 (the bred winner after workflow genes): 2/3 RIGHT, 0.44x; not good enough to replace the default.
 
 The ledger (each is in git, with the command that shows it):
- 1. Default = soup-champion (everywhereGHM DEFAULT, REPLACES; README rows).
+ 1. Default = bone-ledger since 2026-12-18 (bone-layers for some hours before) (everywhereGHM DEFAULT, REPLACES; README rows); soup-champion before.
  2. `soup proven [PRESET]`: exit 0 only if 6+ runs beside bare are cheaper and lose at most 1 RIGHT point.
  3. checkup `default`: the build fails if the everywhere default is not proven by rows (37 checks).
  4. `soup predict PRESET --record`: the guess is kept in soup.txt BEFORE the bench runs.

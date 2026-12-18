@@ -1,0 +1,11 @@
+# memory-gauntlet: add sessions and mid-project corrections until arms break; the arm that breaks last wins memory.
+goal: the start layers or preset that keep every ruling and correction across the most sessions
+budget: steps=40 usd=25
+pre-register
+hold-out-exam
+loop max=5 until=ceiling-check:pass
+  arm-tournament
+  ceiling-check
+  hold-out-exam
+paired-verdict
+handoff

@@ -1,6 +1,7 @@
 """reads.hash: refuse a Read of a file part whose bytes are unchanged since this session last read it.
 
     PreToolUse (Read) hook:  python -S -B .claude/hooks/reads_hash.py --hook
+    PreToolUse (Read) hook, advice only:  python -S -B .claude/hooks/reads_hash.py --hook --advise
     python reads_hash.py --selftest
 
 The session already holds the text of a file it read: the same Read again pays for it a second time, and every byte in
@@ -11,6 +12,9 @@ compaction came since; changed bytes, another offset or limit, a missing file, o
 all let it through. The refusal says to use the text above or read another part.
 Differs from reads.once, which lets the Read run and then swaps its output for one line (PostToolUse); this one refuses
 before the read, so the result never enters the context, and it needs the transcript to see a compaction.
+--advise (or GHM_READS_HASH=advise; Crucible restriction on IDEAS.md #6, 2026-12-18: a refused Read can trip the
+harness's own file-state tracking, and another process may have changed what the session holds) never refuses: the Read
+runs and the session is given one line saying the part is unchanged since its read number N of this session.
 Cost every session: one hook run per Read (a file hash, one small JSON in the git folder that keeps the last 20
 sessions); no tokens unless it refuses.
 Measured: not measured.
@@ -37,6 +41,10 @@ def compactions(ev: dict) -> int:
     return sum(1 for r in kit.transcript(ev) if r.get("subtype") == "compact_boundary" or r.get("isCompactSummary"))
 
 
+def advise() -> bool:
+    return "--advise" in sys.argv[1:] or os.environ.get("GHM_READS_HASH") == "advise"
+
+
 def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") != "PreToolUse" or ev.get("tool_name") != "Read":
         return None
@@ -56,9 +64,14 @@ def reply(ev: dict) -> dict | None:
     for old in list(state)[:-KEEP]:
         del state[old]
     era, seen = compactions(ev), mine.get(part)
-    mine[part] = [digest, era]
+    mine["#"] = number = mine.get("#", 0) + 1
+    if seen is None or seen[:2] != [digest, era]:
+        seen, mine[part] = None, [digest, era, number]
     kit.save(top, STATE, state)
-    if seen == [digest, era]:
+    if seen and advise():
+        return kit.context("PreToolUse", f"[reads.hash] {path.name} is unchanged since your read #{seen[2] if len(seen) > 2 else '?'} "
+                           "this session (same bytes, same part, no compaction since); its text is above. This read still runs.")
+    if seen:
         return kit.deny(f"REFUSED by reads.hash: {path.name} is unchanged since this session read it (same bytes, same part); "
                         "its text is already in your context above. Use that, or read another part with offset/limit.")
     return None
@@ -76,7 +89,7 @@ def selftest() -> int:
             log.write_text("".join(__import__("json").dumps(r) + "\n" for r in records), encoding="utf-8")
             ev["transcript_path"] = str(log)
         got = reply(ev)
-        return got and got["hookSpecificOutput"]["permissionDecision"]
+        return got and got["hookSpecificOutput"].get("permissionDecision", "advise")
     cut = {"type": "system", "subtype": "compact_boundary"}
     bad += ["first read refused"] * bool(say("notes.md", "one"))
     bad += ["unchanged second read allowed"] * (say("notes.md", "one") != "deny")
@@ -97,6 +110,14 @@ def selftest() -> int:
     bad += [f"{len(kept)} sessions kept, not at most {KEEP}: the state grows forever"] * (len(kept) > KEEP)
     bad += ["the newest session was dropped"] * ("s29|" not in kept)
     bad += ["spoke on another tool"] * (reply({"hook_event_name": "PreToolUse", "tool_name": "Grep", "cwd": str(top)}) is not None)
+    sys.argv.append("--advise")
+    bad += ["advise mode: first read spoke"] * bool(say("adv.md", "a", session="adv"))
+    bad += ["advise mode: unchanged re-read was not advised (or was refused)"] * (say("adv.md", "a", session="adv") != "advise")
+    got = reply({"hook_event_name": "PreToolUse", "tool_name": "Read", "session_id": "adv", "cwd": str(top),
+                 "tool_input": {"file_path": "adv.md"}})
+    bad += ["advise mode: the line does not name the first read's number"] * ("read #1" not in str(got))
+    bad += ["advise mode: changed bytes advised"] * bool(say("adv.md", "b", session="adv"))
+    sys.argv.remove("--advise")
     return kit.report("reads.hash", bad)
 
 
