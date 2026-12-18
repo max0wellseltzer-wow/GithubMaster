@@ -8,7 +8,7 @@ description: "Maps an uploaded repo, zip or notes folder so questions are answer
 Use when the user uploads a zip, a repo, code files or notes/docs and asks: where is X defined, what calls X, what breaks if X changes, what does this codebase do, map my files, where did I write about X.
 
 ## Rule
-When the user uploads a zip, a repo, or 5+ code or note files, run map.py init first, before reading any file; answer from the graph; open only line ranges (`sed -n 82,120p FILE`) the graph points to. Never cat whole files or the whole repo.
+Size first: if the upload is small (under about 40 files and 300 KB of text), just read the needed files; the map costs more than it saves there (measured: on a mid-size repo plain reading was as correct at half the cost). For bigger uploads, run map.py init first, before reading any file; answer from the graph; open only line ranges (`sed -n 82,120p FILE`) the graph points to. Never cat whole files or the whole repo.
 
 ## Setup (once per chat)
 1. Limits: 30MB per file, 20 files per chat. Ask the user to zip the folder (no node_modules, .git, venv) and upload one zip.

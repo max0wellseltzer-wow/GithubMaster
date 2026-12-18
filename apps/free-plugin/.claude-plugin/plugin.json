@@ -1,11 +1,21 @@
 {
   "name": "ghm-free",
   "displayName": "GithubMaster Jr (for free Claude accounts)",
-  "version": "1.0.0",
-  "description": "GithubMaster's usage savers for the Claude chat app, made for free accounts: short and exact replies, plain explanations, all questions in one round, a size quote for big asks, every change in one reply, full steps when you must act, token estimates, and a handoff packet when a fresh chat costs less.",
-  "author": { "name": "GithubMaster", "url": "https://github.com/max0wellseltzer-wow/GithubMaster" },
+  "version": "1.1.0",
+  "description": "GithubMaster Jr for free Claude accounts (Sonnet): 73 chat skills. Start a message with 'ghm' or save one memory line, and it keeps replies short and exact and loads the right skill for code, writing, planning, claim checks, long chats and uploaded repos.",
+  "author": {
+    "name": "GithubMaster",
+    "url": "https://github.com/max0wellseltzer-wow/GithubMaster"
+  },
   "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin",
   "repository": "https://github.com/max0wellseltzer-wow/GithubMaster",
   "license": "MIT",
-  "keywords": ["githubmaster", "usage", "tokens", "brevity", "free"]
+  "keywords": [
+    "githubmaster",
+    "free",
+    "usage",
+    "tokens",
+    "sonnet",
+    "skills"
+  ]
 }
