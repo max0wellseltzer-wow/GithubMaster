@@ -111,16 +111,22 @@ def entries(top: Path) -> list:
 
 
 def parse(stdout: str) -> tuple:
-    """(context text, system message) from one hook's stdout: its JSON fields, or the plain text as context."""
+    """(context text, system message) from one hook's stdout: its JSON fields, or the plain text as context.
+    A plain line printed before the JSON (graph_map on a fresh clone: graph_fresh's notice, then its owner-only
+    systemMessage) stays context, and the JSON on the last line is read as JSON, not shown to the model as text."""
     text = stdout.strip()
-    if text.startswith("{"):
+    head, _, last = text.rpartition("\n")
+    for before, body in ((("", text),) if text.startswith("{") else ()) + (((head.strip(), last.strip()),) if head else ()):
+        if not body.startswith("{"):
+            continue
         try:
-            got = json.loads(text)
+            got = json.loads(body)
         except ValueError:
-            got = None
+            continue
         if isinstance(got, dict):
             inner = got.get("hookSpecificOutput") if isinstance(got.get("hookSpecificOutput"), dict) else {}
-            return str(inner.get("additionalContext") or "").strip(), str(got.get("systemMessage") or "").strip()
+            said = str(inner.get("additionalContext") or "").strip()
+            return "\n".join(t for t in (before, said) if t), str(got.get("systemMessage") or "").strip()
     return text, ""
 
 
@@ -416,6 +422,10 @@ def main(argv: list) -> int:
 
 
 def selftest() -> int:
+    mixed = parse('graph rebuilding\n{"systemMessage": "for Max", "suppressOutput": true}')
+    if mixed != ("graph rebuilding", "for Max") or parse('{"systemMessage": "x"}') != ("", "x") or parse("a\n{b") != ("a\n{b", ""):
+        print(f"  a plain line then a JSON line was not split into context and system message: {mixed!r}", file=sys.stderr)
+        return 1
     top = kit.sandbox()
     os.environ["GHM_STARTBYTES"] = str(top / "ledger.tsv")
     py = Path(sys.executable).as_posix()
