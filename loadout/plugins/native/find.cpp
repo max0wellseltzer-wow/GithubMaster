@@ -9,11 +9,14 @@
 #endif
 #include "hookkit.hpp"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <set>
 #include <sys/stat.h>
+#include <unordered_map>
 
 using kit::Json;
 
@@ -267,16 +270,6 @@ std::string fd_session(const Json& ev) {          // re.sub(r"[^A-Za-z0-9_-]", "
     return out.empty() ? "none" : out;
 }
 
-std::string fd_normcase(const std::string& p) {                                   // os.path.normcase
-#ifdef _WIN32
-    std::string out = p;
-    for (char& c : out) { if (c == '/') c = '\\'; else if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a'); }
-    return out;
-#else
-    return p;
-#endif
-}
-
 bool fd_stat(const fs::path& p, double& mtime, long long& size) {                // os.stat: follows links
 #ifdef _WIN32
     struct _stat64 st;
@@ -440,6 +433,194 @@ GHM_HOOK(recent_files) {
 }
 
 // ---- find/reads/reads.once ---------------------------------------------------------------------------------
+namespace {
+std::string once_fsdecode(const std::string& b) {              // os.fsdecode on POSIX: a byte that is not UTF-8 is
+    std::string out;                                            // the lone surrogate U+DC00 + byte, as parse keeps one
+    auto tail = [&](size_t i) { return i < b.size() && (static_cast<unsigned char>(b[i]) & 0xC0) == 0x80; };
+    for (size_t i = 0; i < b.size();) {
+        unsigned char c = static_cast<unsigned char>(b[i]), d = i + 1 < b.size() ? static_cast<unsigned char>(b[i + 1]) : 0;
+        size_t len = 0;
+        if (c < 0x80) len = 1;
+        else if (c >= 0xC2 && c <= 0xDF && tail(i + 1)) len = 2;
+        else if (c >= 0xE0 && c <= 0xEF && tail(i + 1) && tail(i + 2) && !(c == 0xE0 && d < 0xA0) && !(c == 0xED && d > 0x9F)) len = 3;
+        else if (c >= 0xF0 && c <= 0xF4 && tail(i + 1) && tail(i + 2) && tail(i + 3) && !(c == 0xF0 && d < 0x90) &&
+                 !(c == 0xF4 && d > 0x8F)) len = 4;
+        if (len) { out.append(b, i, len); i += len; continue; }
+        out += char(0xED);
+        out += char(0xB0 | (c >> 6));
+        out += char(0x80 | (c & 0x3F));
+        ++i;
+    }
+    return out;
+}
+
+std::string once_realpath(const std::string& given) {          // os.path.normcase(os.path.realpath(given))
+#ifdef _WIN32
+    fs::path p = fs::u8path(given);
+    std::string out = (given.find('\0') != std::string::npos ? fs::absolute(p).lexically_normal() : kit::resolve(p)).u8string();
+    for (char& c : out) { if (c == '/') c = '\\'; else if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a'); }
+    return out;
+#else
+    if (kit::unencodable(given)) throw 0;                      // os.lstat's ValueError: the hook fails, nothing kept
+    return once_fsdecode(kit::resolve(given).string());
+#endif
+}
+
+size_t once_len(const std::string& s) {                        // len(str): characters, a lone surrogate is one
+    size_t n = 0;
+    for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+    return n;
+}
+
+std::vector<std::string> once_lines(const std::string& s) {    // str.splitlines(keepends=True)
+    std::vector<std::string> out;
+    size_t start = 0, i = 0, n = s.size();
+    auto at = [&](size_t k) { return k < n ? static_cast<unsigned char>(s[k]) : 0; };
+    while (i < n) {
+        unsigned char c = at(i);
+        size_t len = 0;
+        if (c == '\r') len = at(i + 1) == '\n' ? 2 : 1;
+        else if (c == '\n' || c == 0x0B || c == 0x0C || (c >= 0x1C && c <= 0x1E)) len = 1;
+        else if (c == 0xC2 && at(i + 1) == 0x85) len = 2;
+        else if (c == 0xE2 && at(i + 1) == 0x80 && (at(i + 2) == 0xA8 || at(i + 2) == 0xA9)) len = 3;
+        if (!len) { ++i; continue; }
+        out.push_back(s.substr(start, i + len - start));
+        i += len;
+        start = i;
+    }
+    if (start < n) out.push_back(s.substr(start));
+    return out;
+}
+
+// difflib.SequenceMatcher(None, a, b) over lines, each line a number: the same blocks as Python, tie for tie
+struct OnceMatcher {
+    std::vector<int> a, b;
+    std::vector<std::vector<int>> b2j;                          // line -> where it stands in b, rising
+    std::vector<int> len_at, fresh;                             // j2len and newj2len, at j + 1
+
+    OnceMatcher(const std::vector<std::string>& old, const std::vector<std::string>& now) {
+        std::unordered_map<std::string, int> ids;
+        auto id = [&](const std::string& line) { return ids.emplace(line, static_cast<int>(ids.size())).first->second; };
+        for (auto& line : now) b.push_back(id(line));
+        for (auto& line : old) a.push_back(id(line));
+        b2j.resize(ids.size());
+        for (size_t j = 0; j < b.size(); ++j) b2j[b[j]].push_back(static_cast<int>(j));
+        if (b.size() >= 200) {                                  // autojunk: a line on more than 1% + 1 of b's lines
+            size_t ntest = b.size() / 100 + 1;
+            for (auto& at : b2j) if (at.size() > ntest) at.clear();
+        }
+        len_at.assign(b.size() + 1, 0);
+        fresh.assign(b.size() + 1, 0);
+    }
+
+    std::array<int, 3> longest(int alo, int ahi, int blo, int bhi) {              // find_longest_match
+        int besti = alo, bestj = blo, bestsize = 0;
+        std::vector<int> last, made;
+        for (int i = alo; i < ahi; ++i) {
+            made.clear();
+            for (int j : b2j[a[i]]) {
+                if (j < blo) continue;
+                if (j >= bhi) break;
+                int k = fresh[j + 1] = len_at[j] + 1;
+                made.push_back(j + 1);
+                if (k > bestsize) { besti = i - k + 1; bestj = j - k + 1; bestsize = k; }
+            }
+            for (int at : last) len_at[at] = 0;
+            for (int at : made) { len_at[at] = fresh[at]; fresh[at] = 0; }
+            last.swap(made);
+        }
+        for (int at : last) len_at[at] = 0;
+        while (besti > alo && bestj > blo && a[besti - 1] == b[bestj - 1]) { --besti; --bestj; ++bestsize; }
+        while (besti + bestsize < ahi && bestj + bestsize < bhi && a[besti + bestsize] == b[bestj + bestsize]) ++bestsize;
+        return {besti, bestj, bestsize};
+    }
+
+    std::vector<std::array<int, 3>> blocks() {                                    // get_matching_blocks
+        int la = static_cast<int>(a.size()), lb = static_cast<int>(b.size());
+        std::vector<std::array<int, 4>> queue{{0, la, 0, lb}};
+        std::vector<std::array<int, 3>> found, out;
+        while (!queue.empty()) {
+            auto [alo, ahi, blo, bhi] = queue.back();
+            queue.pop_back();
+            auto x = longest(alo, ahi, blo, bhi);
+            int i = x[0], j = x[1], k = x[2];
+            if (!k) continue;
+            found.push_back(x);
+            if (alo < i && blo < j) queue.push_back({alo, i, blo, j});
+            if (i + k < ahi && j + k < bhi) queue.push_back({i + k, ahi, j + k, bhi});
+        }
+        std::sort(found.begin(), found.end());
+        int i1 = 0, j1 = 0, k1 = 0;
+        for (auto& [i2, j2, k2] : found) {
+            if (i1 + k1 == i2 && j1 + k1 == j2) { k1 += k2; continue; }
+            if (k1) out.push_back({i1, j1, k1});
+            i1 = i2; j1 = j2; k1 = k2;
+        }
+        if (k1) out.push_back({i1, j1, k1});
+        out.push_back({la, lb, 0});
+        return out;
+    }
+};
+
+struct OnceCode { char tag; int i1, i2, j1, j2; };             // 'e'qual, 'r'eplace, 'd'elete, 'i'nsert
+
+std::string once_range(int start, int stop) {                  // difflib._format_range_unified
+    int beginning = start + 1, length = stop - start;
+    if (length == 1) return std::to_string(beginning);
+    if (!length) --beginning;
+    return std::to_string(beginning) + "," + std::to_string(length);
+}
+
+// list(difflib.unified_diff(old, now, fromfile="last read", tofile="now", n=3))
+std::vector<std::string> once_diff(const std::vector<std::string>& old, const std::vector<std::string>& now) {
+    const int n = 3;
+    std::vector<OnceCode> codes;
+    int i = 0, j = 0;
+    for (auto& [ai, bj, size] : OnceMatcher(old, now).blocks()) {                 // get_opcodes
+        char tag = i < ai && j < bj ? 'r' : i < ai ? 'd' : j < bj ? 'i' : 0;
+        if (tag) codes.push_back({tag, i, ai, j, bj});
+        i = ai + size;
+        j = bj + size;
+        if (size) codes.push_back({'e', ai, i, bj, j});
+    }
+    if (codes.empty()) codes.push_back({'e', 0, 1, 0, 1});                        // get_grouped_opcodes
+    if (codes.front().tag == 'e') {
+        OnceCode& c = codes.front();
+        c.i1 = std::max(c.i1, c.i2 - n);
+        c.j1 = std::max(c.j1, c.j2 - n);
+    }
+    if (codes.back().tag == 'e') {
+        OnceCode& c = codes.back();
+        c.i2 = std::min(c.i2, c.i1 + n);
+        c.j2 = std::min(c.j2, c.j1 + n);
+    }
+    std::vector<std::vector<OnceCode>> groups;
+    std::vector<OnceCode> group;
+    for (OnceCode c : codes) {
+        if (c.tag == 'e' && c.i2 - c.i1 > n + n) {
+            group.push_back({'e', c.i1, std::min(c.i2, c.i1 + n), c.j1, std::min(c.j2, c.j1 + n)});
+            groups.push_back(group);
+            group.clear();
+            c.i1 = std::max(c.i1, c.i2 - n);
+            c.j1 = std::max(c.j1, c.j2 - n);
+        }
+        group.push_back(c);
+    }
+    if (!group.empty() && !(group.size() == 1 && group[0].tag == 'e')) groups.push_back(group);
+    std::vector<std::string> out;
+    for (auto& g : groups) {
+        if (out.empty()) { out.push_back("--- last read\n"); out.push_back("+++ now\n"); }
+        out.push_back("@@ -" + once_range(g.front().i1, g.back().i2) + " +" + once_range(g.front().j1, g.back().j2) + " @@\n");
+        for (auto& c : g) {
+            if (c.tag == 'e') { for (int k = c.i1; k < c.i2; ++k) out.push_back(" " + old[k]); continue; }
+            if (c.tag != 'i') for (int k = c.i1; k < c.i2; ++k) out.push_back("-" + old[k]);
+            if (c.tag != 'd') for (int k = c.j1; k < c.j2; ++k) out.push_back("+" + now[k]);
+        }
+    }
+    return out;
+}
+}  // namespace
+
 GHM_HOOK(read_once) {
     const Json& event = ev["hook_event_name"];
     fs::path ledger = kit::temp_dir() / "ghm-read-once" / fd_session(ev);
@@ -459,7 +640,7 @@ GHM_HOOK(read_once) {
     const std::string& text = file["content"].str;
     Json key_list = Json::array();
     key_list.arr.push_back(fd_or(ev["agent_id"]));
-    key_list.arr.push_back(fd_normcase(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"])));
+    key_list.arr.push_back(once_realpath(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"])));
     key_list.arr.push_back(ask["offset"]);
     key_list.arr.push_back(ask["limit"]);
     std::string key = fd_dumps(key_list);
@@ -472,11 +653,30 @@ GHM_HOOK(read_once) {
     Json entry = Json::object();
     entry.set("sha", digest);
     entry.set("n", fd_plus_one(before.has("n") ? before["n"] : Json(0)));
+    if (once_len(text) < 40000) entry.set("text", text);
     seen.set(key, entry);
     kit::write_file(ledger, fd_dumps(seen));
     if (!before.truthy()) return Json();
     if (!before.has("sha")) throw 0;
-    if (!fd_is(before["sha"], digest.c_str()) || kit::encoded(text).size() < 400) return Json();
+    bool same = fd_is(before["sha"], digest.c_str()), big = kit::encoded(text).size() >= 400;
+    if (!same && before["text"].is_str() && big) {              // a change of at most 3 lines: the diff, not the file
+        std::vector<std::string> diff = once_diff(once_lines(before["text"].str), once_lines(text));
+        size_t moved = 0;
+        std::string body;
+        for (auto& d : diff) {
+            moved += (d[0] == '+' || d[0] == '-') && d.compare(0, 3, "+++") != 0 && d.compare(0, 3, "---") != 0;
+            body += d;
+        }
+        if (!diff.empty() && moved <= 3) {
+            Json changed_file = file;
+            changed_file.set("content", "[read.once: changed since you last read it; only the change follows. If you need the "
+                                        "whole file, Read it again with offset 1.]\n" + body);
+            Json changed = out;
+            changed.set("file", changed_file);
+            return fd_said("PostToolUse", changed);
+        }
+    }
+    if (!same || !big) return Json();
     std::string note = "[read.once: unchanged since you last read it in this context (" +
                        (file.has("numLines") ? fd_str(file["numLines"]) : std::string("?")) +
                        " lines, the same bytes); use that copy. If it is not in your context, Read it again with offset 1.]";
