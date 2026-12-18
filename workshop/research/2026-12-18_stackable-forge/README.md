@@ -97,3 +97,9 @@ bone-ledger's RIGHT rows were run at 08:xx, when the doctor said nothing. Fixed 
 `loadout/<tool>` inside a GHM copy. The leaked answers were taken out of the main folder (saved to
 /tmp/usageGHM-leaked-exam-answers.diff). With no `base`, an exam sheet copies the working tree, so a dirty main folder spoils
 later copies. Rows written after 10:18 count; rows before it do not.
+
+## 7. Result (2026-12-18, 20:36-21:24 UTC): forge-max PROVEN
+After the void rows, forge-max had 7 clean headroom runs (haiku): 6 RIGHT, 0.502x bare's cost, +14.3 RIGHT points
+(`soupGHM.py proven forge-max`). bone-ledger on the same cell: 8 runs, 0.531x, +28.6 points. forge-max costs about 5% less
+and is 14 points less right; on 7 runs against 8 the gap is wide, but only one of its runs was wrong. It passes the
+default's bar, so it stays the default. A second exam would show which of the two really fits better.
