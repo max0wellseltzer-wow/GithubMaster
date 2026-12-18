@@ -68,7 +68,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 
 ### 079 `budget.plot`
 - asks: at which turn did this session get dear?
-- runs: `plot.py <transcript>`: cost a turn as a text chart, the largest jump named with the tool output that came before it.
+- ran (retired 2026-12-16 into budget.bill): cost a turn as a text chart, the largest jump named with the tool output that came before it.
 - costs: none.
 - rests on: far parent `bintext` (found mostly unnecessary: build the plot, not the bisection).
 - floor: it finds a planted bloat turn, 10 of 10.
