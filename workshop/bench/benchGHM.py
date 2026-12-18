@@ -106,9 +106,10 @@ NOMACHINE = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "cor
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 # Where paid runs stop: the plan window's share. Max, 2026-12-15: "fix what ever is causing benches to be blocked"
-# (the old 0.7 left 30% for the owner and held every bench at a 92% reading). 0.97 still stops short of the real
+# (the old 0.7 left 30% for the owner and held every bench at a 92% reading). Max, 2026-12-16: 0.97 still held a
+# bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
-PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.97)
+PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -201,6 +202,8 @@ APPLY = stack_tool()
 # A replay is a few calls seconds apart, never resumed: a 5-minute prompt cache (1.25x input to write) does what the
 # subscription's 1-hour default (2x) does, for less. long-exam-5m.toml measured it on whole tasks, 2026-11-23.
 SHORT_CACHE = {**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"}
+# A lone, tool-less call is never resumed: a cache write (2x input, 1 h) is pure cost (memory fact 2026-12-18).
+NO_CACHE = {**os.environ, "DISABLE_PROMPT_CACHING": "1"}
 
 
 def pieces_sha(name: str) -> str | None:
@@ -244,6 +247,12 @@ def split_arm(arm: str) -> tuple[str, str, str] | None:
     return (head, key, value) if at and eq and key and value else None
 
 
+def arm_preset(arm: str) -> str:
+    """The preset an arm is made from: `p`, `p~piece` and `p@KEY=value` all give `p`. Every lookup by preset name
+    goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
+    return re.split("[~@]", arm)[0]
+
+
 def arm_unknown(arm: str, known: dict) -> bool:
     """True when the arm names no preset (or piece) it holds, or a limit key the preset does not set."""
     limit = split_arm(arm)
@@ -265,7 +274,7 @@ def apply_arm(arm: str, copy: Path) -> None:
     try:
         apply_arm_now(arm, copy)
     finally:
-        name = re.split(r"[~@]", arm)[0]
+        name = arm_preset(arm)
         presets = copy / "loadout" / "presets"
         if presets.is_dir() and not any(presets.rglob(name + ".json")):
             if before is None:
@@ -296,6 +305,8 @@ def arm_selftest() -> bool:
     known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
+        return False
+    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
@@ -516,9 +527,12 @@ def hook_argv(line: str) -> list[str]:
     return [shell, "-c", line] if shell else shlex.split(line)
 
 
-def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, int]:
+def run_hooks(repo: Path, event: str, tool: str = "", texts: list | None = None, prompt: str | None = None,
+              runs: int = 3) -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
-    Returns (hooks run, bytes printed, milliseconds, how many refused)."""
+    Returns (hooks run, bytes printed, milliseconds, how many refused). `texts`, when given, is filled with
+    (command, what it printed) for each hook of the last run: start_bytes compares two starts byte for byte.
+    `prompt`: a UserPromptSubmit's typed text, under a new session id each call (once-per-session hooks speak raw)."""
     wired = repo / ".claude/settings.json"          # a stack that wires no hook (skills.lang alone) writes none
     settings = json.loads(wired.read_text(encoding="utf-8")) if wired.is_file() else {}
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
@@ -526,10 +540,14 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                "tool_response": {"stdout": LONG_OUTPUT, "stderr": "", "interrupted": False, "isImage": False},
                "tool_input": {"command": "git status"} if tool == "Bash" else
                {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
+    if prompt is not None:
+        payload.update(prompt=prompt, session_id="bench-" + os.urandom(6).hex())
     env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
     best = None
-    for _ in range(3):                       # the fastest of three: one run mostly measures what else the PC is doing
+    for _ in range(runs):                       # the fastest of three: one run mostly measures what else the PC is doing
         count = size = refused = 0
+        if texts is not None:
+            texts.clear()
         began = time.perf_counter()
         for group in settings.get("hooks", {}).get(event, []):
             if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
@@ -542,6 +560,8 @@ def run_hooks(repo: Path, event: str, tool: str = "") -> tuple[int, int, float, 
                 done = subprocess.run(hook_argv(line), input=json.dumps(payload), capture_output=True, text=True, cwd=repo,
                                       env=env, encoding="utf-8", errors="replace")
                 count, size, refused = count + 1, size + len(done.stdout.encode()), refused + (done.returncode == 2)
+                if texts is not None:
+                    texts.append((hook["command"], done.stdout))
         took = (time.perf_counter() - began) * 1000
         best = best if best and best[2] <= took else (count, size, took, refused)
         if took > 2000:                      # a slow event (a Stop gate running every check) is measured once:
@@ -561,17 +581,51 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
     does it there), and its median milliseconds and the bytes it prints are reported. A hook slower than two seconds
     is run once; an async hook is listed and not run, since no turn waits for it. Nothing is written: the table is
     printed. Returns its lines."""
+    repo = Path(repo).resolve()
+    rows = meter_rows(repo, runs)
+    if isinstance(rows, str):
+        return [rows]
+    out = [f"Hook meter for {repo.as_posix()}: each hook's own median of {runs} runs, in a throwaway worktree.", "",
+           "| event | hook | median ms | bytes printed | exit |", "|---|---|---|---|---|"]
+    for row in rows:
+        out.append(f"| {row['event']} | `{row['name'][:60]}` | async, not timed | - | - |" if row["ms"] is None else
+                   f"| {row['event']} | `{row['name'][:60]}` | {row['ms']:.0f} | {row['size']} | {row['code']} |")
+    total = sum(row["ms"] or 0 for row in rows)
+    return out + ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
+
+
+def meter_key(event: str, tool: str, command: str, work: Path) -> str:
+    """A hook's name in the meter and in the speed budget: `<event>[ <tool>] | <script> <flags without a path>`."""
+    command = command.replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+    words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
+    at = next((i for i, word in enumerate(words) if word.rstrip(";").endswith(".py")), None)
+    shell = any(mark in command for mark in (";", "&&", "||"))         # a shell line: its script alone names it
+    name = command if at is None else " ".join([Path(words[at].rstrip(";")).name] + (
+        [] if shell else [word for word in words[at + 1:] if "/" not in word]))
+    return f"{event}{' ' + tool if tool else ''} | {name}"
+
+
+def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
+    """The meter's rows: [{"event", "name", "key", "ms" (median, None when async), "size", "code"}], or a refusal
+    string. keep(key) -> bool picks the hooks to run (the speed proof runs only those it budgets); between() is
+    called before each run (the speed proof takes a calibration sample there, under the same load). The worktree
+    carries the workspace's uncommitted changes, so a hook edited and not yet committed is the one timed."""
     import statistics
 
     repo = Path(repo).resolve()
-    out = [f"Hook meter for {repo.as_posix()}: each hook's own median of {runs} runs, in a throwaway worktree.", "",
-           "| event | hook | median ms | bytes printed | exit |", "|---|---|---|---|---|"]
+    rows: list = []
     with tempfile.TemporaryDirectory(prefix="meter-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp) / "meter"
         added = subprocess.run(["git", "-C", str(repo), "worktree", "add", "--detach", str(work)], capture_output=True, text=True)
         if added.returncode:
-            return [f"REFUSED: no worktree could be made of {repo.as_posix()} (is it a git repo with a commit?): {added.stderr.strip()[:200]}"]
+            return f"REFUSED: no worktree could be made of {repo.as_posix()} (is it a git repo with a commit?): {added.stderr.strip()[:200]}"
         try:
+            changed = subprocess.run(["git", "-C", str(repo), "ls-files", "--modified", "--others", "--exclude-standard"],
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.splitlines()
+            for name in changed:                                 # uncommitted edits: the hooks as they are now
+                if (repo / name).is_file():
+                    (work / name).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(repo / name, work / name)
             for name in (".claude/settings.json", ".claude/settings.local.json"):   # a workspace that does not commit them
                 if (repo / name).is_file() and not (work / name).is_file():
                     (work / name).parent.mkdir(parents=True, exist_ok=True)
@@ -579,41 +633,50 @@ def meter(repo: Path, runs: int = 5) -> list[str]:
             if (repo / ".claude/hooks").is_dir():
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
             settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
+            board = work / ".claude/switchboard.json"
+            if board.is_file():           # kits/limit/switchboard: each slot is timed as the hook it was, beside the board
+                for slot in json.loads(board.read_text(encoding="utf-8-sig")).get("slots", []):
+                    if slot.get("mode", "on") != "off":
+                        group = {"hooks": [{"type": "command", "command": slot["command"],
+                                            "timeout": slot.get("timeout", 600)}]}
+                        settings.setdefault("hooks", {}).setdefault(slot["event"], []).append(
+                            {"matcher": slot["matcher"], **group} if slot.get("matcher") else group)
             env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
-            total = 0.0
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
                 for group in settings.get("hooks", {}).get(event, []):
                     if tool and group.get("matcher") not in (None, "", "*") and not re.fullmatch(group["matcher"], tool):  # "*": every tool
                         continue
                     for hook in group.get("hooks", []):
-                        command = hook.get("command", "").replace("$CLAUDE_PROJECT_DIR", work.as_posix())
-                        words = shlex.split(command) if command.count('"') % 2 == 0 else command.split()
-                        at = next((i for i, word in enumerate(words) if word.endswith(".py")), None)
-                        name = command if at is None else " ".join(   # the script, and its flags without a path
-                            [Path(words[at]).name] + [word for word in words[at + 1:] if "/" not in word])
-                        if hook.get("async"):                      # Claude Code runs it in the background: no turn waits
-                            out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | async, not timed | - | - |")
+                        raw = hook.get("command", "")
+                        key = meter_key(event, tool, raw, work)
+                        row = {"event": event + (" " + tool if tool else ""), "name": key.split(" | ", 1)[1], "key": key,
+                               "ms": None, "size": "-", "code": "-"}
+                        if keep is not None and not keep(key):
                             continue
-                        times, size, code = [], 0, ""
+                        if hook.get("async"):                      # Claude Code runs it in the background: no turn waits
+                            rows.append(row)
+                            continue
+                        command = raw.replace("$CLAUDE_PROJECT_DIR", work.as_posix())
+                        times = []
                         for _ in range(runs):
+                            if between:
+                                between()
                             began = time.perf_counter()
                             try:
                                 done = subprocess.run(hook_argv(command), input=payload, capture_output=True, text=True,
                                                       cwd=work, env=env, encoding="utf-8", errors="replace", timeout=300)
-                                size, code = len((done.stdout + done.stderr).encode()), str(done.returncode)
+                                row["size"], row["code"] = len((done.stdout + done.stderr).encode()), str(done.returncode)
                             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-                                code = type(error).__name__
+                                row["code"] = type(error).__name__
                             times.append((time.perf_counter() - began) * 1000)
                             if times[-1] > 2000:
                                 break
-                        median = statistics.median(times)
-                        total += median
-                        out.append(f"| {event}{' ' + tool if tool else ''} | `{name[:60]}` | {median:.0f} | {size} | {code} |")
-            out += ["", f"Sum of the medians: {total:.0f} ms. A tool call pays only its own event's rows."]
+                        row["ms"] = statistics.median(times)
+                        rows.append(row)
         finally:
             subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(work)], capture_output=True)
-    return out
+    return rows
 
 
 def measure(repo: Path) -> dict:
@@ -674,6 +737,46 @@ def crlf_selftests() -> int:
         Path(site, "sitecustomize.py").write_text(CRLF_SITE, encoding="utf-8", newline="\n")
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [site, os.environ.get("PYTHONPATH")]))}
         return subprocess.run([sys.executable, "-B", __file__, "--selftests"], env=env).returncode
+
+
+CHANGED: set | None = None     # --changed: the repo-relative files the working tree touches; None runs everything
+
+
+def changed_files() -> set:
+    """Every file the working tree differs from HEAD in (staged, unstaged, untracked), repo-relative, '/'-separated."""
+    root = G.parent
+    out = set()
+    for args in (["diff", "--name-only", "HEAD"], ["diff", "--name-only", "--cached"],
+                 ["ls-files", "--others", "--exclude-standard"]):
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+        out |= {line.strip() for line in done.stdout.splitlines() if line.strip()}
+    return out
+
+
+def touched(path: Path, changed: set) -> bool:
+    """A selftest the change reaches: its own file, any file in its piece's folder (an install.py tests the hook
+    beside it), or, for presetGHM, any preset file (it checks every preset's steps, 900 bytes at most)."""
+    rel = path.relative_to(G.parent).as_posix()
+    folder = rel.rsplit("/", 1)[0] + "/"
+    if rel == "loadout/presets/presetGHM.py" and any(c.startswith("loadout/presets/") for c in changed):
+        return True
+    piece = path.parent != G and path.parent.parent != G     # loadout/<file> and loadout/<kind>/<file> are no piece folder
+    return rel in changed or (piece and any(c.startswith(folder) for c in changed))
+
+
+def touched_selftest() -> bool:
+    """--changed reaches a piece's other files, presetGHM from a preset, and nothing from an unrelated file."""
+    layers = G / "kits/guide/start/start.layers"
+    hook, setup, preset = layers / "layers.py", layers / "install.py", G / "presets/presetGHM.py"
+    cases = [(setup, {"loadout/kits/guide/start/start.layers/layers.py"}, True),
+             (hook, {"loadout/kits/guide/start/start.layers/layers.py"}, True),
+             (preset, {"loadout/presets/use/bone-layers.json"}, True),
+             (setup, {"README.md"}, False), (preset, {"loadout/kits/guide/README.md"}, False),
+             (G / "settings_merge.py", {"loadout/presetGHM.txt"}, False)]
+    bad = [f"{path.name} with {sorted(changed)}" for path, changed, want in cases if touched(path, changed) != want]
+    for line in bad:
+        print("  touched wrong: " + line)
+    return not bad
 
 
 def selftests() -> list[tuple[str, bool]]:
@@ -746,6 +849,8 @@ def selftests_in() -> list[tuple[str, bool]]:
     plugins += sorted([*(G.parent / ".claude" / "hooks").glob("*.py"), *(G.parent / ".claude" / "skills").glob("*/*.py")])
     paths = [path for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins
              if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
+    if CHANGED is not None:
+        paths = [path for path in paths if touched(path, CHANGED)]
     env = machine                                  # (CLAUDE_PROJECT_DIR is left out of it: a session's project dir would aim a selftest's hooks at the real repo)
 
     def one(path):
@@ -790,7 +895,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
                                    ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
-                                   ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"))),
+                                   ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
+                                   ("speedGHM", "bench speed (speedGHM)"))),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
                                    ("constitution_selftest", "checkup constitution"))),
@@ -805,11 +911,11 @@ def selftests_in() -> list[tuple[str, bool]]:
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
-              ("bench --rent, --startload", rent_selftest), ("bench --hindsight", hindsight_selftest),
+              ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
-              ("bench --paired", paired_selftest), ("bench sprt", sprt_selftest),
+              ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
@@ -819,7 +925,10 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: a copy has no remote", remotes_selftest),
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
-              ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest)]
+              ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
+              ("bench --selftests --changed reaches the right selftests", touched_selftest)]
+    if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
+        tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
 
     def tool_passes(tool):
@@ -1284,7 +1393,7 @@ def plan_probe() -> dict:
     done = subprocess.run([shutil.which("claude") or "claude", "-p", "ok", "--model", "haiku", "--max-turns", "1", "--output-format",
                            "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project",
                            "--strict-mcp-config", "--disable-slash-commands", "--tools", ""], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300, cwd=tempfile.gettempdir())
+                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300, cwd=tempfile.gettempdir(), env=NO_CACHE)
     plan = {}
     for line in done.stdout.splitlines():
         try:
@@ -1661,6 +1770,51 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
     return True
 
 
+def exam_told(copy: Path, known: dict, arm: str, faults=None) -> int:
+    """Mark the doctor's faults in an exam copy as already told, so the session's start gets the doctor's one
+    "known faults" line in place of a list. A copy is a snapshot of GithubMaster wearing another preset, with no
+    remote, no cloud receipt and an old base: in 2026-12-16's lean-deep pair the doctor told every session 17 to 26
+    "PIECES NOT WORKING ... Tell Max" lines, made by the bench, not by the arm, and a session added a line about them
+    after its answer, which the grader reads last. The faults are found once per arm (38 s in a copy) and written to
+    the copy's own git folder, where the doctor keeps what it told (doctorGHM.TOLD). A copy whose hooks do not run
+    the doctor is left alone. Returns how many faults were marked."""
+    try:
+        if "doctorGHM" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return 0
+    except OSError:
+        return 0
+    if not (copy / ".git").is_dir():
+        return 0
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import doctorGHM
+    if arm not in known:
+        known[arm] = (faults or (lambda where: doctorGHM.faults(where, starting=True)))(copy)
+    (copy / ".git" / doctorGHM.TOLD).write_text(json.dumps(dict.fromkeys(known[arm], time.time()), indent=1),
+                                                 encoding="utf-8")
+    return len(known[arm])
+
+
+def exam_told_selftest() -> bool:
+    """Made-up faults: the doctor's start in a copy marked by exam_told says they are known, and lists none."""
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import doctorGHM
+    made = ["guards      Edit(x) is no longer denied", "backup      there is no remote"]
+    asked = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        copy, known = Path(tmp), {}
+        subprocess.run(["git", "init", "-q"], cwd=copy, capture_output=True)
+        (copy / ".claude").mkdir()
+        (copy / ".claude" / "settings.json").write_text('{"x": "doctorGHM.py --start"}', encoding="utf-8")
+        marked = exam_told(copy, known, "a", faults=lambda where: asked.append(where) or made)
+        again = exam_told(copy, known, "a", faults=lambda where: asked.append(where) or made)
+        said = doctorGHM.report(copy, made, {"source": "startup"})
+        (copy / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        plain = exam_told(copy, {}, "b", faults=lambda where: made)
+    return marked == again == 2 and len(asked) == 1 and "NOT WORKING" not in said and "known fault" in said and plain == 0
+
+
 def exam_setup(copy: Path, command: str, folder: Path) -> str:
     """Run a question's `setup` in its copy, after the arm is put in and before any session: "" when it exits 0, else
     the end of what it printed. A word naming a file beside the sheet becomes that file's path, so a setup script
@@ -1746,6 +1900,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
     the copy falls back to the files as they stand, and says so (exam_base)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
+    told: dict = {}                       # exam_told: the doctor's faults in this sheet's copies, found once per arm
     try:                                  # a fill that cannot be pasted stops the exam before any session is asked
         for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
             exam_fill(repo, item)
@@ -1812,6 +1967,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)
+                exam_told(copy, told, arm)    # the bench's own faults in the copy: told once, not listed each start
                 if (copy / GATE).is_file() and (copy / ".githooks").is_dir():
                     # an arm with the gate runs the repo's checks, and GithubMaster's ask for its hook switched on, as
                     # in every clone: a fresh copy never had it, so sure-quality failed its preflight (2026-12-11)
@@ -1941,7 +2097,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm.split("~")[0]),
+                       "pieces_sha": pieces_sha(arm_preset(arm)),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
@@ -2418,18 +2574,27 @@ def start_bytes(repo: Path) -> dict:
     # A hook may print less on its first run in a fresh repo (fractal: "first build started" while its index builds in
     # the background; ticket 24: deep-read 3,803 once, 4,212 four times). So run until two runs in a row print the
     # same size: that is what a session in a settled workspace is told.
-    hooks = run_hooks(repo, "SessionStart")[1]
+    # Settled means the same BYTES, not only the same size: the prompt cache keeps a prefix only while it is identical,
+    # so a counter or a clock in start text makes every session pay for all that follows it again (cache writes cost
+    # 1.25x, reads 0.1x). A hook still printing something new after 10 starts is named in `unstable`.
+    before: list = []
+    hooks = run_hooks(repo, "SessionStart", texts=before)[1]
     for _ in range(10):
         time.sleep(0.5)
-        again = run_hooks(repo, "SessionStart")[1]
-        settled, hooks = again == hooks, again
+        now: list = []
+        hooks = run_hooks(repo, "SessionStart", texts=now)[1]
+        settled, unstable, before = now == before, [c for (c, a), (_, b) in zip(now, before) if a != b], now
         if settled:
             break
     skills = sum(skill_bytes(head) for head in model_skills(repo).values())
+    # each subagent's name and description is in the Agent tool's listing at every start, as a skill's is in the skill list
+    agents = sum(skill_bytes(match.group(1)) for page in sorted((repo / ".claude" / "agents").glob("*.md"))
+                 if (match := re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)))
     rules = sum(len(page.read_bytes()) for page in sorted((repo / ".claude" / "rules").glob("*.md"))
                 if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes(), re.S))
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
-    return {"hooks": hooks, "skills": skills, "rules": rules, "claude_md": claude, "total": hooks + skills + rules + claude}
+    return {"hooks": hooks, "skills": skills, "agents": agents, "rules": rules, "claude_md": claude,
+            "total": hooks + skills + agents + rules + claude, "unstable": [] if settled else unstable}
 
 
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
@@ -2460,7 +2625,11 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
                 os.close(kept)
                 os.close(quiet)
             parts, budget = start_bytes(repo), known.get(name, {}).get("start_bytes")
-        said = f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})"
+        said = (f"{name:22} {parts['total']:>7,} bytes (hooks {parts['hooks']:,}, skills {parts['skills']:,}, agents {parts['agents']:,}, "
+                f"rules {parts['rules']:,}, CLAUDE.md {parts['claude_md']:,})")
+        for command in parts["unstable"]:
+            faults.append(f"{name}: a start hook prints different bytes at every start, so no session can reuse the cached "
+                          f"prefix after it: {command[:90]}")
         if budget is None:
             lines.append(said + " | no budget set")
         elif parts["total"] > budget:
@@ -2510,6 +2679,7 @@ def startgate_selftest() -> bool:
         for path, text in ((".claude/hooks/say.py", "print('x' * 99)"), (".claude/skills/a/SKILL.md", '---\nname: "a"\ndescription: "twelve chars"\nother: 1\n---\nbody ' * 1 + "y" * 500),
                            (".claude/skills/hid/SKILL.md", '---\nname: hid\ndescription: "user only, never listed"\ndisable-model-invocation: true\n---\nz'),
                            (".claude/skills/off/SKILL.md", '---\nname: off\ndescription: "overridden to user only"\n---\nz'),
+                           (".claude/agents/r.md", '---\nname: r\ndescription: "five"\ntools: Read\n---\nbody ' + "v" * 300),
                            (".claude/rules/always.md", "z" * 40), (".claude/rules/scoped.md", '---\npaths:\n  - "src/**"\n---\n' + "w" * 400), ("CLAUDE.md", "q" * 7)):
             (repo / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).write_text(text, encoding="utf-8")
@@ -2521,9 +2691,12 @@ def startgate_selftest() -> bool:
         (repo / ".claude" / "hooks" / "say.py").write_text(      # a hook that is brief on its first run only (fractal's first build)
             "import pathlib\nm = pathlib.Path(__file__).with_name('seen')\nprint('x' * (99 if m.exists() else 5))\nm.touch()\n", encoding="utf-8")
         first = start_bytes(repo)["hooks"]
+        (repo / ".claude" / "hooks" / "say.py").write_text("import time\nprint(time.time_ns())\n", encoding="utf-8")   # a clock
+        clock = start_bytes(repo)["unstable"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "rules": 40, "claude_md": 7, "total": 183} and listed == ["a"]
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
+                                         "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
 
@@ -3157,6 +3330,62 @@ def odds_selftest() -> bool:
             and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
 
 
+def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
+    """Max's favourites=33 (2026-12-16): every arm ranked against `bare` on the same sheet and model, phase-1 rows.
+    Quality: the arm's RIGHT share minus bare's in each cell both sides ran twice or more, weighted by the smaller
+    side's runs and shrunk toward 0 by w/(w+10), so 7 lucky runs cannot top 200 steady ones. Cost: the arm's list
+    cost a run over bare's in the same cells. Score = quality + 0.1 x (1 - cost). An arm whose quality is below 0 is
+    listed after the ranked ones as "trades quality" (Max: never trade quality); one at -0.01 or above is a tie.
+    The table loadout/presets/experiments/drafts/FAVOURITES.md was read from this. Reads only."""
+    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
+                                          if line.strip()] if USAGE.is_file() else []
+    cell: dict = {}
+    for r in rows:
+        arm, verdict = r.get("arm"), r.get("verdict")
+        if not arm or verdict not in ("RIGHT", "WRONG", "NO ANSWER") or r.get("phase", 1) != 1:
+            continue
+        c = cell.setdefault((arm, (r.get("sheet") or "?").split()[0], r.get("model", "")), [0, 0, 0.0])
+        c[0], c[1], c[2] = c[0] + (verdict == "RIGHT"), c[1] + 1, c[2] + all_cost(r)
+    arms: dict = {}
+    for (arm, sheet, model), (right, n, cost) in cell.items():
+        bare = cell.get(("bare", sheet, model))
+        if arm == "bare" or not bare or bare[1] < 2 or n < 2:
+            continue
+        w = min(n, bare[1])
+        ratio = (cost / n) / (bare[2] / bare[1]) if bare[2] else 1.0
+        a = arms.setdefault(arm, [0.0, 0, 0.0, 0, set()])
+        a[0], a[1], a[2], a[3] = a[0] + (right / n - bare[0] / bare[1]) * w, a[1] + w, a[2] + ratio * w, a[3] + n
+        a[4].add(sheet)
+    table = []
+    for arm, (lift, w, ratio, n, sheets) in arms.items():
+        if w < 6:
+            continue
+        quality, cost = lift / w * w / (w + 10), ratio / w
+        table.append((arm, quality + 0.1 * (1 - cost), quality, cost, n, len(sheets)))
+    kept = sorted((t for t in table if t[2] >= -0.01), key=lambda t: (-(t[1] if t[2] >= 0 else t[1] - 1), t[0]))[:top]
+    out = [f"FAVOURITES: {len(kept)} of {len(table)} arms with 6+ runs against bare on shared sheets "
+           "(score = quality shrunk + 0.1 x (1 - cost); a tie is quality -0.01 to 0)",
+           "| # | arm | score | quality | cost | runs | sheets |", "|---|---|---|---|---|---|---|"]
+    out += [f"| {i} | {a} | {'tie' if q < 0 else f'{sc:+.3f}'} | {q:+.3f} | x{c:.2f} | {n} | {k} |"
+            for i, (a, sc, q, c, n, k) in enumerate(kept, 1)]
+    worse = sorted((t for t in table if t[2] < -0.01), key=lambda t: t[2])
+    out.append("trades quality: " + (", ".join(f"{a} ({q:+.3f})" for a, _, q, *_ in worse) or "none"))
+    return out
+
+
+def favourites_selftest() -> bool:
+    """A steady arm outranks a worse one, cost breaks a quality tie, an arm that loses quality is listed apart."""
+    row = lambda arm, ok, cost, sheet="s": {"arm": arm, "verdict": "RIGHT" if ok else "WRONG",  # noqa: E731
+                                            "cost_list_usd": cost, "sheet": sheet + " abc", "model": "haiku"}
+    rows = [row("bare", i % 2, 1.0) for i in range(10)]
+    rows += [row("good", True, 0.5) for _ in range(10)] + [row("dear", True, 1.0) for _ in range(10)]
+    rows += [row("bad", False, 0.2) for _ in range(10)] + [row("thin", True, 0.1) for _ in range(2)]
+    rows += [row("lost", True, 0.1, "other") for _ in range(10)]
+    got = favourites(rows)
+    names = [line.split(" | ")[1] for line in got[3:-1]]
+    return names == ["good", "dear"] and got[-1].startswith("trades quality: bad (") and "thin" not in "".join(got)
+
+
 def rent(rows: list[dict] | None = None) -> list[str]:
     """Max's rent ledger (PROTOCOL_RENT_LEDGER: "every order billed against evidence"), for pieces: each
     `<preset>~<piece>` arm against `<preset>` on the same sheet, question, phase, model and implements. A piece's
@@ -3228,7 +3457,7 @@ def start_session(repo: Path, model: str, extra: list[str]) -> dict:
     done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
                            "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
                            *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          stdin=subprocess.DEVNULL, **CHILD, timeout=600)
+                          stdin=subprocess.DEVNULL, **CHILD, timeout=600, env=NO_CACHE)
     init, out = {}, {}
     for line in done.stdout.splitlines():
         try:
@@ -4163,6 +4392,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--relay", action="store_true", help="lay STACKS.md out again as this bench writes it (selftests list "
                     "and pair grid wrapped), proving nothing: every result stays the one already written (under a second)")
     ap.add_argument("--selftests", action="store_true", help="only run every piece's --selftest (GithubMaster's own gate)")
+    ap.add_argument("--changed", action="store_true", help="with --selftests: only the selftests the working tree "
+                    "touches (a piece's whole folder; presetGHM for any preset), on the same hostile machine: seconds, "
+                    "run before a commit so the gate's full pass does not find it 20 minutes later")
     ap.add_argument("--crlf", action="store_true", help="with --selftests: every Path.write_text writes \\r\\n, as on "
                     "Windows, so a Linux run finds the newline bugs only Windows showed (deep.check, 2026-12-02)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
@@ -4183,7 +4415,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=PLAN_STOP, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
-                    "or the newest row hit the usage limit; default PLAN_STOP (0.97, or GHM_PLAN_STOP); 1.01 stops only at the limit")
+                    "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
@@ -4198,6 +4430,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "the kind it claims to fix and a quiet case; it must act on the first and not on the second. No tokens")
     ap.add_argument("--startgate", nargs="*", metavar="PRESET", help="what each preset's own files put in front of every session, "
                     "in bytes, against the budget its json names (`start_bytes`); every preset when none is named. No tokens")
+    ap.add_argument("--budgeted", action="store_true", help="with --startgate and no names: only the presets that set "
+                    "`start_bytes` (12, about 2 minutes; every preset is 217 and half an hour). verifyGHM runs this")
     ap.add_argument("--paired", nargs=2, metavar=("ARM", "OTHER"), help="did ARM answer better than OTHER on the same frozen "
                     "questions, or is it a tie: WIN, LOSS or TIE by an exact sign test over the questions that parted them "
                     "(usage.txt rows; --model narrows it)")
@@ -4205,6 +4439,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "a side each saving size needs before a test can see it (--model narrows it). No session, no tokens")
     ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
                     "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
+    ap.add_argument("--favourites", action="store_true", help="every arm ranked against bare on shared sheets: quality "
+                    "(shrunk), cost, runs, sheets; Max's favourites=33. Reads only")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -4390,7 +4626,8 @@ def main() -> int:
     if a.refs:
         return refs_main(a.refs)
     if a.startgate is not None:
-        lines, faults = startgate(a.startgate or None)
+        known = preset_tool().presets() if a.budgeted and not a.startgate else {}
+        lines, faults = startgate(a.startgate or sorted(n for n, p in known.items() if p.get("start_bytes")) or None)
         print("\n".join(lines + faults))
         return 1 if faults else 0
     if a.paired:
@@ -4404,6 +4641,9 @@ def main() -> int:
         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
     if a.rent:
         print("\n".join(rent()))
+        return 0
+    if a.favourites:
+        print("\n".join(favourites()))
         return 0
     if a.ttl:
         paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]
@@ -4458,6 +4698,13 @@ def main() -> int:
     if a.crlf and not a.selftests:
         print("REFUSED: --crlf goes with --selftests", file=sys.stderr)
         return 2
+    if a.changed and not a.selftests:
+        print("REFUSED: --changed goes with --selftests", file=sys.stderr)
+        return 2
+    if a.changed:
+        global CHANGED
+        CHANGED = changed_files()
+        print(f"changed: {len(CHANGED)} files; only the selftests they reach", flush=True)
     if a.selftests and a.crlf:
         return crlf_selftests()
     if a.selftests:

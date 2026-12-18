@@ -23,6 +23,23 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
+  # CLAUDE.md is Max's: he edits it on GitHub (a push to master, never a PR). A pull request that changes it fails here,
+  # so the merge-readiness check never calls it ready and only Max can take it in (2026-12-16). The layout guard refuses
+  # the edit inside a session; this catches what slips past it.
+  claude-md-locked:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: a pull request does not change CLAUDE.md
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qx 'CLAUDE.md'; then
+            echo "::error file=CLAUDE.md::CLAUDE.md is Max's; only he changes it, on GitHub. Take the change out of this PR."
+            exit 1
+          fi
   checks:
     name: checks (${{ matrix.os }}, python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}

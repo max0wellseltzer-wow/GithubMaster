@@ -5,6 +5,7 @@
                                                      breed, judge, cull; the nursery, the lineage, the operator census
                      [--matches 6]                   each of the 22 curated pairings (MATCHES) bred N times a generation
                      [--hybrid]                      the four hybrid organs: immune memory, oscillator, cut-off, rootstock
+                     [--predators]                   a co-evolving predator population: skeptics as graph lookups
     python -B matter.py operators                    the 22 reproduction operators, one line each, and their pairing
     python -B matter.py --selftest
 
@@ -424,6 +425,14 @@ MATCHES = [
 #                              cut text goes back into the FOOD as source `soup`; the soup eats its own answers.
 #   PROPHECY ROOTSTOCK         (the history soup: files edited 2+ times in 10 commits get fixed 8x more): a GHM parent
 #                              is drawn with weight 1 / (1 + its edits in the last 50 commits): stable rootstock first.
+#   PREDATORS (--predators)    (skills red-queen, evolution-arena; 2026-12-15): the kill judge's question, "does GHM
+#                              already have it?", as a population. A predator is a query of PREY_WORDS words; it
+#                              looks them up in GHM's own pieces (a word index, the graph's cheap cousin) and catches
+#                              a child by how much it resembles the GHM piece the query finds (word-5-gram Jaccard,
+#                              scaled so 0.5 is a full catch). A caught child keeps (1 - 0.7 caught) of its fitness.
+#                              Each generation the half of the predators that caught least die, and new ones are
+#                              built from the words of the children that escaped: the hunters follow the prey.
+PREDATORS, PREY_WORDS = 24, 6
 MUTATORS = {"point", "transposon", "duplication", "frameshift", "inversion", "parthenogenesis", "apoptosis", "neoteny",
             "mediant"}
 
@@ -454,6 +463,45 @@ class Pot:
         self.by_name = {o["name"]: o for o in orgs}
         self.alive_sh: list = []
         self.hybrid, self.antibodies, self.stable = False, [], {}
+        self.tally: Counter = Counter()
+        self.hunting, self.ghm_words = False, {}   # --predators: word -> the GHM pieces (food indexes) holding it
+        for k, (o, _) in enumerate(self.food_sh):
+            if o.get("repo") == "ghm":
+                for w in o.get("words", ()):
+                    self.ghm_words.setdefault(w, []).append(k)
+        pool = sorted(self.ghm_words)
+        self.predators = [frozenset(rng.sample(pool, min(PREY_WORDS, len(pool)))) for _ in range(PREDATORS)] if pool else []
+
+    def hunt(self, ch: dict, tally: Counter | None = None) -> float:
+        """How caught a child is: 0 (no predator's lookup finds anything like it) .. 1 (GHM has it)."""
+        words, sh, best = set(ch.get("words") or re.findall(r"[a-z][a-z0-9_]{3,20}", ch["text"].lower())), None, 0.0
+        for q in self.predators:
+            if len(q & words) < 3:          # the query does not even describe this child
+                continue
+            found = Counter(k for w in q for k in self.ghm_words.get(w, ()))
+            for k, _ in found.most_common(3):
+                sh = sh if sh is not None else shingles(ch["text"])
+                other = self.food_sh[k][1]
+                j = len(sh & other) / max(1, len(sh | other))
+                if min(1.0, 2 * j) > best:
+                    best = min(1.0, 2 * j)
+                if tally is not None and j >= 0.1:
+                    tally[q] += 1
+        return round(best, 3)
+
+    def red_queen(self, survivors: list[dict], tally: Counter) -> int:
+        """The half of the predators that caught least die; new ones are drawn from the escaped children's words."""
+        if not self.predators:
+            return 0
+        ranked = sorted(self.predators, key=lambda q: -tally.get(q, 0))
+        keep = ranked[: len(ranked) // 2]
+        escaped = [c for c in survivors if c.get("caught", 0) < 0.2 and c.get("words")]
+        born = []
+        while len(keep) + len(born) < PREDATORS and escaped:
+            ws = self.rng.choice(escaped)["words"]
+            born.append(frozenset(self.rng.sample(ws, min(PREY_WORDS, len(ws)))))
+        self.predators = keep + born + ranked[len(ranked) // 2:][: PREDATORS - len(keep) - len(born)]
+        return len(born)
 
     def mate(self, opname: str, parents: list[str] | None = None) -> dict | None:
         fn, n, level, _ = OPS[opname]
@@ -527,14 +575,17 @@ class Pot:
         if self.antibodies:
             j = max(len(sh & a) / max(1, len(sh | a)) for a in self.antibodies)
             immune = 1 - 0.7 * j
+        caught = self.hunt(ch, self.tally) if self.hunting else 0.0
         ch.update(novelty=round(nov, 3), heredity=round(her, 3), density=round(dens, 3), outcross=out,
-                  immune=round(immune, 3), fitness=round(nov * her * (0.6 + dens) * (1 + out) * immune, 4))
+                  immune=round(immune, 3), caught=caught,
+                  fitness=round(nov * her * (0.6 + dens) * (1 + out) * immune * (1 - 0.7 * caught), 4))
         return ch["fitness"]
 
     def boil(self, gens: int, brood: int, keep: int, ops: list[str], quiet: bool = False, matches: int = 0):
         log, survivors, deaths = [], [], Counter()
         for g in range(gens):
             kids, before = [], Counter(deaths)
+            self.tally = Counter()
             pmut = 0.5 + 0.4 * math.sin(2 * math.pi * g / 6) if self.hybrid else None
             muts, crosses = [o for o in ops if o in MUTATORS], [o for o in ops if o not in MUTATORS]
             def draw():
@@ -585,6 +636,7 @@ class Pot:
                                 self.index.setdefault(gram, []).append(len(self.food_sh) - 1)
                             self.by_name[cut["name"]] = cut
                             cuts += 1
+            reborn = self.red_queen(survivors, self.tally) if self.hunting else 0
             self.living = self.food + [c for c in survivors if c["lines"]]
             self.alive_sh = [(c, shingles(c["text"])) for c in survivors]
             best = survivors[0] if survivors else None
@@ -598,7 +650,10 @@ class Pot:
                                               Counter(c["op"] for c in survivors).values()), 3) if survivors else 0,
                         "killed": dict(deaths - before),  # the kill-count table: who died of what, this generation
                         **({"p_mutate": round(pmut, 2), "antibodies": len(self.antibodies), "cut_fed": cuts}
-                           if self.hybrid else {})})
+                           if self.hybrid else {}),
+                        **({"predators": len(self.predators), "predators_born": reborn,
+                            "caught": round(sum(c.get("caught", 0) for c in survivors) / max(1, len(survivors)), 3)}
+                           if self.hunting else {})})
             if not quiet:
                 print(f"  gen {g + 1:2d}  born {len(kids):4d}  alive {len(survivors):4d}  best {log[-1]['best']:.3f}  "
                       f"deepest lineage {log[-1]['deepest']}  entropy {log[-1]['entropy']:.2f}  " + (f"p_mut {pmut:.2f} antibodies "
@@ -623,6 +678,7 @@ def boil(args: dict) -> dict:
     pot = Pot(orgs, rng)
     if args.get("hybrid"):
         pot.hybrid, pot.stable = True, stability(orgs)
+    pot.hunting = bool(args.get("predators"))
     surv, log, deaths = pot.boil(int(args.get("gens", 12)), int(args.get("brood", 600)),
                                             int(args.get("keep", 160)), ops, bool(args.get("quiet")),
                                             int(args.get("matches", 6)))
@@ -649,7 +705,7 @@ def boil(args: dict) -> dict:
            "deaths": dict(deaths), "operators": {op: opsurv.get(op, 0) for op in OPS},
            "hybrid": bool(args.get("hybrid")), "food_end": len(pot.food), "curated_alive": sum(1 for c in surv if c.get("curated")),
            "survivors": [{k: c[k] for k in ("name", "title", "op", "level", "gen", "parents", "roots", "repos", "curated", "fitness",
-                                             "novelty", "heredity", "density")} for c in surv]}
+                                             "novelty", "heredity", "density", "caught")} for c in surv]}
     (HERE / f"matter-{args.get('seed', 1)}.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print("\ndeaths: " + ", ".join(f"{k} {v}" for k, v in deaths.most_common()))
     print("operator census (survivors): " + ", ".join(f"{k} {v}" for k, v in opsurv.most_common()))
@@ -696,6 +752,21 @@ def selftest() -> int:
         bad.append("log lacks the census entropy or the per-generation kill count")
     if sum(sum(r["killed"].values()) for r in log) != sum(deaths.values()):
         bad.append("per-generation kill counts do not add up to the deaths")
+    prey = Pot([a, b, c], random.Random(3))
+    prey.predators = [frozenset(a["words"][:6])]
+    copycat = {"text": a["text"], "words": a["words"]}
+    if prey.hunt(copycat) < 0.9:
+        bad.append(f"a predator did not catch a copy of a GHM piece ({prey.hunt(copycat)})")
+    if prey.hunt({"text": b["text"], "words": b["words"]}) > 0.2:
+        bad.append("a predator caught a child GHM has nothing like")
+    prey.predators = [frozenset(["nothing", "matches", "these", "words"])]
+    if prey.hunt(copycat) != 0.0:
+        bad.append("a predator whose query finds nothing still caught")
+    hunted = Pot([a, b, c], random.Random(4))
+    hunted.hunting = True
+    surv2, log2, _ = hunted.boil(2, 60, 20, list(OPS), quiet=True)
+    if not all("predators" in r and "caught" in r for r in log2) or not surv2 or len(hunted.predators) != PREDATORS:
+        bad.append("--predators: the log lacks the predator census, or the population size changed")
     for p in bad:
         print("  -", p)
     print("MATTER OK" if not bad else "MATTER FAILED")

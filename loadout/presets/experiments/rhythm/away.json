@@ -25,7 +25,7 @@
     "1. The prompt says: the goal and its done command; what may change; what must not; the caps (--max-turns, --max-budget-usd); where the result goes.",
     "2. Only what can be undone: no push to master, no deletes, no settings changes. Max's decisions go on the OPEN list.",
     "3. Commit on a branch at each checked step, so a stopped run leaves work, not a mess.",
-    "4. End: RESULT / FILES / OPEN / Next. The shutdown stub carries it to the next `deep` session."
+    "4. End: RESULT / FILES / OPEN / Next; a reply to a question ends on its answer. The shutdown stub carries it to the next `deep` session."
   ],
   "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
 }

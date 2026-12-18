@@ -27,7 +27,7 @@
     "2. Give each group to a helper (they run on haiku here) with the exact files and the check. Run them together.",
     "3. One review pass over all results at the end, not one per task: diff, run the check, keep or redo.",
     "4. A task that needs real design goes on the OPEN list for a `deep` session.",
-    "5. End: task / result / check, then RESULT / FILES / OPEN."
+    "5. End: task / result / check, then RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
 }
