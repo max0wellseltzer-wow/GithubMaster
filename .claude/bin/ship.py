@@ -16,8 +16,8 @@ merge master into a branch to unstick CI (16), re-run failed jobs (17), fix conf
 Each took turns of a large model. Here they are one command; the session reads one line per step.
 
 The last line says what is next, and the exit code says the same:
-    SHIP READY: <url>             every check green. This never merges; a session merges when Max asks, or after
-                                  queue_status.py says READY (Max, 2026-12-14).                        exit 0
+    SHIP READY: <url>             every check green. This never merges; a session merges when Max asks, before CI
+                                  when it recommends an immediate merge, or on READY (merge-self).                        exit 0
     SHIP WAITING: <what>          checks still running, or a flake re-run once. Look again later.          exit 0
     SHIP STOP: <why>              a person or a real fix is needed; the lines above say which.             exit 2
 Never waits or polls: one look per call (a session is woken by PR events instead).

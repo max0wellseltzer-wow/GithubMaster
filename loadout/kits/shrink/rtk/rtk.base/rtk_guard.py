@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
@@ -53,11 +54,7 @@ def alive() -> str:
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
-    try:    # a switchboard beside the settings runs the hooks its slots name: a slot that is not off is wired
-        slots = json.loads((SOURCES[0].parent / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
-        wired += json.dumps([s.get("command", "") for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off"])
-    except (OSError, ValueError, AttributeError):
-        pass
+    wired += boarded(wired, ROOT / ".claude" / "switchboard.json")
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
@@ -70,6 +67,20 @@ def alive() -> str:
     # RTK on and wired: nothing to say. "RTK is on: N tokens saved" was told to every session and changed nothing
     # it did (2026-12-14: start bytes cut); `rtk gain -p` prints the tally for whoever asks.
     return pytest_raw().strip()
+
+
+def boarded(wired: str, manifest: Path) -> str:
+    """The PreToolUse hooks a switchboard runs (kits/limit/switchboard): the settings then hold one
+    `switchboard.py run PreToolUse` entry and the manifest holds the hooks. Read alone, the settings said RTK IS OFF
+    at every session start and the installer ran again each time (2026-12-18). A slot switched off runs nothing."""
+    if "switchboard.py" not in wired or "run PreToolUse" not in wired:
+        return ""
+    try:
+        slots = json.loads(manifest.read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return json.dumps([slot.get("command") for slot in slots if isinstance(slot, dict)
+                       and slot.get("event") == "PreToolUse" and slot.get("mode", "on") != "off"])
 
 
 # rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
@@ -177,19 +188,8 @@ def selftest_start() -> list:
         SOURCES, os.environ["PATH"] = [Path(tmp) / "settings.json", Path(tmp) / "none.json"], tmp + os.pathsep + path
         try:
             unwired = alive()
-            slot = {"command": "rtk hook claude && rtk_guard.py", "mode": "on"}    # wired by a switchboard slot only
-            (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [slot]}), encoding="utf-8")
-            globals()["pytest_raw"], real = (lambda: ""), pytest_raw   # wired is the question: the stand-in rtk is not run
-            try:
-                by_slot = alive()
-            finally:
-                globals()["pytest_raw"] = real
-            (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [{**slot, "mode": "off"}]}), encoding="utf-8")
-            slot_off = alive()
         finally:
             SOURCES, os.environ["PATH"] = held, path
-    bad += [f"hooks a switchboard slot runs were called missing: {by_slot!r:.80}"] * bool(by_slot)
-    bad += ["a switchboard slot that is off counted as wired"] * (not slot_off)
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
         "RTK IS OFF" not in unwired and "put back" not in unwired))
     return bad
@@ -268,6 +268,16 @@ def selftest() -> int:
             bad.append(f"rtk-wrapped denied command gave {got!r}")
     finally:
         rules, unreadable = saved
+    with tempfile.TemporaryDirectory() as tmp:
+        board, entry = Path(tmp) / "switchboard.json", 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'
+        slot = {"event": "PreToolUse", "command": "rtk hook claude", "mode": "on"}
+        for name, slots, held in [("a slot of the board", [slot], True), ("a slot switched off", [{**slot, "mode": "off"}], False),
+                                  ("another event's slot", [{**slot, "event": "Stop"}], False)]:
+            board.write_text(json.dumps({"slots": slots}), encoding="utf-8")
+            if ("rtk hook claude" in boarded(entry, board)) != held:
+                bad.append(f"{name} was read as {'not ' * held}wired")
+        if boarded("rtk hook claude", board) or boarded(entry, Path(tmp) / "none.json"):
+            bad.append("settings with no board entry, or no manifest, read as a board's hooks")
     bad += selftest_start()
     for line in bad:
         print("  " + line)
