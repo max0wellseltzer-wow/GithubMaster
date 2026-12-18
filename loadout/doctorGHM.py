@@ -392,7 +392,8 @@ def untwin(repo: Path) -> list[str]:
     old file as settings.local.json.bak. Run at every session start (--start), so a twin is gone by the next start,
     whatever wrote it. On 2026-11-25 and again on 2026-11-28 a cloud setup script ran older code than the session
     and wrote 6-13 twins; a fix in the writer alone cannot reach a writer that runs older code. A settings.local.json
-    git tracks is the repo's own: never changed. Returns what was dropped."""
+    git tracks is the repo's own: never changed. Returns what was dropped. settings.json is read through its
+    switchboard (through_board): read alone it holds one dispatcher line per event, and 18 twins stayed (2026-12-18)."""
     claude = Path(repo) / ".claude"
     local, shared_file = claude / "settings.local.json", claude / "settings.json"
     if not (local.is_file() and shared_file.is_file()):
@@ -403,7 +404,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a switchboard's slots run too
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -738,6 +739,14 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        boarded = Path(tmp) / "boarded"
+        (boarded / ".claude").mkdir(parents=True)
+        (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+        (boarded / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py"'}]}), encoding="utf-8")
+        (boarded / ".claude" / "settings.local.json").write_text(json.dumps(start("/elsewhere/.claude/hooks/fractal.py")), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is taken out of settings.local.json", untwin(boarded) == ["SessionStart fractal.py"])]
         cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
         (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
         cases += [("a hook that starts a program that is not there is broken, also behind an environment word",
