@@ -195,7 +195,7 @@ def kept(top, path=None) -> list:
     """Paths (relative to the checkout, / separators) a session listed as left uncommitted on purpose, in the clone's
     own <git dir>/info/keep-uncommitted: one per line, '#' starts a comment. Never committed. sweep.hookfiles
     writes it (`keep`, `unkeep`) and hides each path from git status; savepoint.autosave never commits one."""
-    path = git_path(top, KEEP_LIST)
+    path = git_path(top, KEEP_LIST) if path is None else Path(path)      # given: a caller that already asked git
     if path is None:
         return []
     try:
