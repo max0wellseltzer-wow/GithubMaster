@@ -1,3 +1,0 @@
-{"inputs": {"skills": "", "maestro": "", "project": "", "state": ""},
- "steps": ["selftest", "health", "graph", "findable", "eval"],
- "max_depth": 3}

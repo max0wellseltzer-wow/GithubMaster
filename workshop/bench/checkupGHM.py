@@ -804,7 +804,8 @@ def paths() -> list:
 def retired() -> list:
     """A name git has seen renamed or deleted, that nothing in the tree or the code still carries, is written in
     backticks on a page. Backticks say "this exists, use it"; history is told in plain words."""
-    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line for part in line.split("\t")[1].split("/")}
+    gone = {part for line in git(*ASKED[3]).splitlines() if "\t" in line   # workshop/archived went to a branch whole
+            and not line.split("\t")[1].startswith("workshop/archived/") for part in line.split("\t")[1].split("/")}
     live = set()
     for _, folders, names in os.walk(GM):
         folders[:] = [name for name in folders if name not in (".git", "graphify-out", "worktrees", "__pycache__")]
@@ -992,6 +993,15 @@ def constitution_selftest() -> bool:
             and "tally is not true" in " ".join(constitution(good.replace("1 checked", "1 refused"))))
 
 
+def idle_pieces() -> list:
+    """WARNINGS, not faults: retireGHM's idle list, pieces no preset, stack or code names and nothing measured. On
+    2026-12-18 198 of 543 had piled up unseen; each one tried and sorted (workshop/research/2026-12-18_idle-triage.md).
+    Named at every checkup so a new idle piece is wired into a stack or retired while its maker still remembers it."""
+    usage = GM / "workshop/bench/usage.txt"
+    return load(GM / "workshop/bench/retireGHM.py").retire_idle(
+        GM, usage.read_text(encoding="utf-8", errors="ignore") if usage.is_file() else "")
+
+
 def small_verdicts(root: Path | None = None) -> list:
     """WARNINGS, not faults: a skill eval's RESULTS.md that reports TIE, WIN or LOSS on fewer than MIN_CASES (6)
     cases. Under 6 no sign test can be under ALPHA, so such a verdict is TOO FEW, not a TIE or a WIN (benchGHM.
@@ -1122,8 +1132,12 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     found = faults(parallel="--serial" not in sys.argv)
     small = small_verdicts()
+    idle = idle_pieces()
     print("".join(line + "\n" for line in found) + (f"WARN {len(small)} skill evals report TIE, WIN or LOSS on under 6 cases "
           f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES): " + ", ".join(small) + "\n" if small else "")
+          + (f"WARN {len(idle)} idle pieces (no preset, stack or code uses them, nothing measured them; "
+             f"`python -B workshop/bench/retireGHM.py idle`, then wire each into a stack or retire it): "
+             + ", ".join(p.rsplit("/", 1)[-1] for p in idle) + "\n" if idle else "")
           + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)

@@ -12,10 +12,16 @@ Floor: right answers no worse on the wide task; the brief is not changed.
 Builds the core only: it matches the opening of a block, not the whole block, so an edited paste can still match and an
 unrelated file with the same three lines matches too. Cost every session: one hook run per spawn; 0 at start.
 Measured: not measured.
+Carries the brief size note (a brief over 4000 bytes, or naming no file path) from route.briefsize (folded 2026-12-18).
+Carries the relative-to-absolute path rewrite from route.cwdpin (folded 2026-12-18). Both are off unless
+GHM_PASTECAP_EXTRA lists them ("size", "abs", or "size,abs"); the abs mode answers with updatedInput, so see
+route's README: only one piece per stack should rewrite the Task prompt. Cost: unchanged when the variable is unset.
 """
 
 from __future__ import annotations
 
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +30,34 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 RUN = 40
+LIMIT = 4000
+FILE = re.compile(r"[\w.-]+/[\w./-]+|[\w-]+\.(?:py|md|txt|json|tsv|toml|yaml|yml|ts|js|go|rs|sh|sql|html|css)\b")
+REL = re.compile(r"(?<![\w./-])((?:\.{1,2}/)?[\w.-]+(?:/[\w.-]+)+)")
+
+
+def extra() -> set:
+    return {w.strip() for w in os.environ.get("GHM_PASTECAP_EXTRA", "").split(",") if w.strip()}
+
+
+def size_note(text: str) -> str:
+    """Why a brief is flagged ("" when it passes), worded to follow 'this brief'."""
+    size = len(text.encode("utf-8"))
+    why = ([f"is {size} bytes, over {LIMIT}"] if size > LIMIT else []) + ([] if FILE.search(text) else ["names no file path"])
+    return " and ".join(why)
+
+
+def absolute(text: str, cwd: Path) -> tuple:
+    """The brief with each relative path that exists under cwd made absolute, and the (old, new) pairs."""
+    done = []
+
+    def fix(match: re.Match) -> str:
+        found = cwd / match.group(1)
+        if not found.exists():
+            return match.group(1)
+        done.append((match.group(1), str(found.resolve())))
+        return str(found.resolve())
+
+    return REL.sub(fix, text), done
 
 
 def blocks(text: str) -> list:
@@ -72,15 +106,20 @@ def answer(ev: dict) -> dict | None:
         return None
     ask = ev.get("tool_input")
     text = str(ask.get("prompt") or "") if isinstance(ask, dict) else ""
-    top = kit.root(ev)
+    top, more = kit.root(ev), extra()
     hits = []
     for block in blocks(text):
         for name in matches(top, block)[:1]:
             hits.append(f"{name} ({len(block.encode('utf-8'))} bytes)")
-    if not hits:
-        return None
-    return kit.context("PreToolUse", "route.pastecap: the brief pastes " + "; ".join(hits)
-                       + ". Name the path to the worker instead of pasting it.")
+    lines = ["route.pastecap: the brief pastes " + "; ".join(hits) + ". Name the path to the worker instead of pasting it."] if hits else []
+    why = size_note(text) if "size" in more and text else ""
+    lines += [f"route.pastecap: this brief {why}. Spawn not blocked."] * bool(why)
+    out = {"additionalContext": "\n".join(lines)} if lines else {}
+    if "abs" in more and text:
+        new, done = absolute(text, Path(ev.get("cwd") or os.getcwd()).resolve())
+        if done:
+            out["updatedInput"] = {**ask, "prompt": new}
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", **out}} if out else None
 
 
 def reply(ev: dict) -> dict | None:
@@ -103,6 +142,18 @@ def selftest() -> int:
     bad += ["a block matching no file was named"] * (answer(ev("```\n" + "\n".join(f"other {n}" for n in range(50))
                                                               + "\n```")) is not None)
     bad += ["a Bash call was checked"] * (answer(ev("cat x", "Bash")) is not None)
+    os.environ["GHM_PASTECAP_EXTRA"] = "size,abs"
+    (top / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    got = answer(ev("x" * 5000 + " see src/a.py")) or {}
+    out = got.get("hookSpecificOutput", {})
+    bad += ["size note missing or ungrammatical"] * ("this brief is 5" not in out.get("additionalContext", ""))
+    bad += ["existing path not made absolute"] * (str((top / "src" / "a.py").resolve()) not in str(out.get("updatedInput")))
+    got = answer(ev("please tidy things up")) or {}
+    text = got.get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad += ["no-file note ungrammatical"] * ("this brief names no file path." not in text)
+    bad += ["missing path rewritten"] * ("updatedInput" in str(got))
+    os.environ["GHM_PASTECAP_EXTRA"] = ""
+    bad += ["extras spoke while off"] * (answer(ev("tidy up, see src/a.py and " + "y" * 5000)) is not None)
     return kit.report("route.pastecap", bad)
 
 

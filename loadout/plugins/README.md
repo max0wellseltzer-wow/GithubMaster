@@ -8,6 +8,7 @@ Each folder here is one plugin. Its hooks run the pieces' own files in place, so
 | `run.sh` | every hook's launcher: finds a Python 3.9+ on Windows, macOS, Linux; `--check` at start | hand |
 | `<plugin>/pieces.txt` | the pieces the plugin carries, one per line, as a stack names them | hand |
 | `<plugin>/skills.txt` | optional: `.claude/skills/<name>` per line (each ~50 tokens a session) | hand |
+| `<plugin>/mcp.json` | optional: `{"mcpServers": ...}` the plugin registers, named from `${CLAUDE_PLUGIN_ROOT}`; `build` writes them into its marketplace entry (ghm-lean: the `ghm` server, `apps/mcp/ghm_mcp.py`) | hand |
 | `<plugin>/hooks.json` | the plugin's hooks | `build` only |
 | `<plugin>/public/` | LICENSE and icon.png for the public copy (ghm-lean's are shared by all four). `public/README.md` is written by `pluginGHM.py build` from the pieces: do not edit it by hand | hand, README built |
 | `../../.claude-plugin/marketplace.json` | this repo as a marketplace; the ghm-* entries | `build` only |

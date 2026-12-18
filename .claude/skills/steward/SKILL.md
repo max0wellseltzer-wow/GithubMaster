@@ -41,6 +41,6 @@ It counts commits against the branch's old remote copy. When the work there was 
 ## When to stop watching
 
 Merged or closed: done (the subscription ends itself). Green and no conflict: if Max asked for the work and you
-recommend merging, merge it yourself (merge-queue rule 4; Max, 2026-12-18: "for all githubmaster sessions").
+recommend merging, merge it yourself (flow block `merge-self`).
 Otherwise, waiting only on the owner: say once that it is ready and how to merge, cancel any check-in, and stay
 quiet until an event.

@@ -4,6 +4,7 @@
     python ledger.py decide --task T --model M --arm A --decided "cut" --because "COSTS, 3 runs a side"
     python ledger.py from-usage <usage.txt>      # every bench row not yet in the ledger
     python ledger.py show
+    python ledger.py failures <transcript.jsonl>   failed tool calls counted per tool (is_error results; census rows too)
     python ledger.py --selftest
 
 The file (config/ledger.md unless --file) is indra's codebook form. L2 is the log: one row a run or a decision,
@@ -14,6 +15,8 @@ file that is not UTF-8 is refused by name and nothing is written. A bench row is
 are plain one-line text (no `|`, no `#` in q) and its cost a finite number; any other row is skipped and counted,
 never guessed at, so two runs never share a key. A row of a two-phase question has `#<phase>` after its task.
 Standard library only.
+Carries per-tool failure counts from receipts.census (folded 2026-12-18) as the `failures` verb, read from a transcript
+rather than a PostToolUse hook: this kit writes no hook, and the transcript already holds every failed call.
 """
 from __future__ import annotations
 
@@ -152,10 +155,36 @@ def usage_rows(usage: Path) -> list[list[str]]:
     return read_usage(usage)[0]
 
 
+def failure_counts(lines: list[str]) -> dict:
+    """{tool: failed calls} from a Claude transcript (tool_use blocks matched to is_error tool_results) or from
+    census rows ({"tool", "exit"|"error"})."""
+    names: dict = {}
+    count: dict = {}
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        if row.get("tool") and (row.get("exit") or row.get("error")):
+            count[str(row["tool"])] = count.get(str(row["tool"]), 0) + 1
+        body = (row.get("message") or {}).get("content") if isinstance(row.get("message"), dict) else None
+        for block in body if isinstance(body, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                names[block.get("id")] = str(block.get("name"))
+            elif block.get("type") == "tool_result" and block.get("is_error") is True:
+                name = names.get(block.get("tool_use_id"), "?")
+                count[name] = count.get(name, 0) + 1
+    return count
+
+
 def main(argv: list[str]) -> int:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("verb", choices=["add", "decide", "from-usage", "show", "selftest"])
+    ap.add_argument("verb", choices=["add", "decide", "from-usage", "show", "failures", "selftest"])
     ap.add_argument("usage", nargs="?", type=Path)
     ap.add_argument("--file", type=Path, default=Path("config/ledger.md"))
     for name in ("task", "model", "arm", "verdict", "usd", "transcript", "row", "decided", "because", "date"):
@@ -166,6 +195,12 @@ def main(argv: list[str]) -> int:
         return selftest()
     if a.verb == "show":
         print(read(a.file).split(L2)[0] if a.file.is_file() else "no ledger yet")
+        return 0
+    if a.verb == "failures":
+        if not (a.usage and a.usage.is_file()):
+            ap.error("failures needs a transcript (or census.jsonl) file")
+        got = failure_counts(read(a.usage).splitlines())
+        print("\n".join(f"{n} failed {tool}" for tool, n in sorted(got.items(), key=lambda x: (-x[1], x[0]))) or "no failed tool calls")
         return 0
     if a.verb == "from-usage":
         if not (a.usage and a.usage.is_file()):
@@ -272,6 +307,14 @@ def selftest() -> int:
     bad += [f"add: {added.returncode} {added.stdout!r}"] * (added.returncode != 0 or added.stdout.strip() != "ledger: 1 row added")
     seen = cli("show")
     bad += [f"show after an add: {seen.stdout[-80:]!r}"] * (seen.returncode != 0 or "t|m|a" not in seen.stdout.replace(" ", ""))
+    calls = [{"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "Bash"},
+                                                          {"type": "tool_use", "id": "b", "name": "Edit"}, {"type": "tool_use", "id": "c", "name": "Bash"}]}},
+             {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "is_error": True},
+                                                      {"type": "tool_result", "tool_use_id": "b"}, {"type": "tool_result", "tool_use_id": "c", "is_error": True}]}},
+             {"tool": "Write", "exit": 1, "error": "x"}]
+    got = failure_counts([json.dumps(c) for c in calls] + ["not json"])
+    bad += [f"failure counts {got}"] * (got != {"Bash": 2, "Write": 1})
+    bad += ["a clean run counted failures"] * bool(failure_counts([json.dumps(calls[0])]))
     for item in bad:
         print("  " + item)
     print("LEDGER FAILED" if bad else f"LEDGER OK (5 runs kept, {len(malformed)} malformed skipped, second read added 0)")

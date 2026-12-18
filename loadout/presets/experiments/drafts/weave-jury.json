@@ -1,0 +1,30 @@
+{
+  "name": "weave-jury",
+  "for": "Decide by a vote, never by one look. Mixes: self-consistency (sample several answers, take the majority), LLM-as-judge (the judge sees both orders, A-B and B-A, because judges favour the first one), Tree of Thoughts (branches, then prune), and GHM's opsGHM bracket/refute operators. Skills: experimental-design, statistical-claim-multiplicity, code-review-checklist, sharp-edges. Family weave (2026-12-18), see WEAVE.md.",
+  "pieces": [
+    "deny.base",
+    "goal.line",
+    "budget.fresh",
+    "shutdown.stub"
+  ],
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "skillListingBudgetFraction": 0.001
+  },
+  "workflow": [
+    "PRESET weave-jury (a vote, not one look)",
+    "1. For a choice that matters, write 3 options. Send each to its own reader subagent that has not seen the others.",
+    "2. Judge in pairs, both orders (A-B and B-A). A winner that flips when the order flips is a tie.",
+    "3. Count every comparison you made, the ones you report and the ones you don't. Name the count in the verdict (statistical-claim-multiplicity).",
+    "4. Review: context first (the problem, the requirement, the files changed, the tests), then the code. If misuse is one default away, say so (sharp-edges).",
+    "5. Before fanning out to subagents, check the plan window; stop at 70%.",
+    "6. End: VERDICT / votes / FILES / OPEN."
+  ],
+  "leaves_out": "the code graph and the commit gate; the subagent model setting makes it cheaper, but nobody has measured that",
+  "measured": "not measured"
+}

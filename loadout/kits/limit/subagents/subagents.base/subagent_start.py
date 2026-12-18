@@ -14,7 +14,9 @@ once; the preset's rules come first, then the card index, then the state packet,
 CAP takes the least of it; lines meant for the session that started (RTK savings, the doctor's report) are
 left out; a group whose matcher names another source (compact) is not run. Hooks run with GHM_SUBAGENT=1,
 so the ones that write state (the doctor's told stamp, a graph rebuild) can leave it alone. A lean-reader or
-Explore agent gets the card index only. What the hooks said is kept TTL seconds (GHM_SUBAGENT_CACHE,
+Explore agent gets the card index only. Any other part (kind "other": notices, fault lists, reminders) is
+given as its first line only, at most HEADLINE bytes: the subagent learns it exists, the owner's detail stays
+with the owner (idea #11, 2026-12-18: 4,058 B fed '{}' before, measured after in build-A.md). What the hooks said is kept TTL seconds (GHM_SUBAGENT_CACHE,
 default 60, 0 for none) per settings file and mtime, so a fan-out runs them once.
 
     --selftest
@@ -38,6 +40,7 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 CAP = 4_000
 EACH = 1_600
+HEADLINE = 300   # an "other" part is told as its first line, cut here
 
 
 def ttl() -> float:
@@ -198,6 +201,8 @@ def told(event: dict) -> str:
         if text in seen or (wanted is not None and kind not in wanted):
             continue                              # the same block printed by two hooks is told once
         seen.add(text)
+        if kind == "other":
+            text = clip(text.splitlines()[0], HEADLINE)
         kept.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
     return clip("\n\n".join(kept), CAP)
 
@@ -250,6 +255,7 @@ def selftest() -> int:
                                               "command": f'python -S -B "$CLAUDE_PROJECT_DIR/{where}/count_hook.py"' + "".join(" " + a for a in args)}]}
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
             say("OTHER FIRST"), run(".claude/hooks"), run("loadout"), say("OTHER FIRST"),
+            say("OTHER HEAD\nOTHER LINE TWO"),
             dict(say("ONLY AT COMPACT"), matcher="compact")]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
         ran = (hooks / "ran.txt").read_text() if (hooks / "ran.txt").is_file() else ""
@@ -261,6 +267,8 @@ def selftest() -> int:
             problems.append("the parts are not in order: preset rules, card index, then the rest")
         if any(f"{n}. " not in text for n in ("1", "2", "3", "4", "5")):
             problems.append("the preset's rules were cut")
+        if "OTHER LINE TWO" in told({"agent_type": "lean-worker"}) or "OTHER HEAD" not in text:
+            problems.append("an 'other' part was given whole, or lost its first line")
         if "RTK is on" in text or "ONLY AT COMPACT" in text:
             problems.append("a main-session line, or a hook matched to compact only, reached the subagent")
         lean = told({"agent_type": "lean-reader"})

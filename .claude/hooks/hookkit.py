@@ -310,6 +310,33 @@ def prompt(ev: dict) -> str:
     return from_person(str(ev.get("prompt") or ""))
 
 
+ASK_LONG = 1200         # a prompt longer than this is read as a paste with the person's ask around it
+_LISTED = re.compile(r"^\s*(\d+[.)]\s|[-*\u2022>|]\s?|#)")
+
+
+def own_words(text: str) -> str:
+    """The person's own ask in a prompt. A short prompt is all theirs. A long one is mostly pasted (an answer, a
+    list, a log): its first and last paragraphs are kept, without list, table, quote, heading and code lines.
+    Keyword hooks read this, so a word inside the pasted part does not cue them: on 2026-12-18 three keyword hooks
+    spoke 6 times on 20 prompts, every time on a word in an answer Max had pasted back (benched in
+    workshop/research/2026-12-18_burst-control/prompt_replay.py)."""
+    if len(text) <= ASK_LONG:
+        return text
+    kept, fenced = [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        kept.append("" if fenced or _LISTED.match(line) else line)
+    paras = [p.strip() for p in "\n".join(kept).split("\n\n") if p.strip()]
+    return "\n\n".join(paras[:1] + paras[-1:] if len(paras) > 1 else paras)
+
+
+def asked(ev: dict) -> str:
+    """prompt(ev), cut to own_words: for hooks that cue on words the person used."""
+    return own_words(prompt(ev))
+
+
 def command(ev: dict) -> str:
     ask = ev.get("tool_input") or {}
     return str(ask.get("command") or "") if isinstance(ask, dict) else ""
@@ -1109,6 +1136,9 @@ def selftest() -> int:
     os.environ["PATH"] = ""
     bad += ["ask without claude on PATH was not None"] * (ask("x") is not None)
     os.environ["PATH"] = saved_path
+    pasted = "Please fix the CI.\n\n" + "\n".join(f"{i}. merge every session" for i in range(60)) + "\n\n| a |\n\nDo it now."
+    bad += ["own_words kept a pasted list"] * (own_words(pasted) != "Please fix the CI.\n\nDo it now.")
+    bad += ["own_words cut a short prompt"] * (own_words("merge all sessions") != "merge all sessions")
     return report("HOOKKIT", bad)
 
 

@@ -38,16 +38,11 @@
     "skillListingMaxDescChars": 250
   },
   "workflow": [
-    "PRESET spark-long (long projects, giant contexts)",
-    "START: one goal. Rules and parts word for word to $TMPDIR/RULES.md.",
-    "FIND: one graphify call (def, callers, outline) before grep. Line ranges, not whole files.",
-    "EACH TURN: batch independent calls in one reply. No recap.",
+    "PRESET spark-long",
+    "READ: line ranges, not whole files.",
     "EACH PART: write its proving command first (red), edit, same command green.",
-    "RULE CHANGE: fix the rule in RULES.md, grep every earlier part for the old form, fix, then go on.",
-    "AFTER COMPACTION: re-read RULES.md and the goal before any edit.",
-    "FRESH START cheaper (budget line says so): write the state, the owner runs /clear.",
-    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins.",
-    "END: RESULT / FILES / OPEN; a reply to a question ends on its answer."
+    "AFTER COMPACTION: re-read the goal before any edit.",
+    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins."
   ],
   "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported).",
   "measured": "Not yet on a bench sheet of its own: long-cloud (sonnet, 5 runs, against frugal) is running since 2026-12-12. Made the everywhere default by Max's word (2026-12-12: \"make it fully done\", \"why else would I ask you again?\") ahead of that row. Its parts: frugal (level with bare, long-cloud 2026-12-12) plus code-run keepers; no piece in it sends a session back. Revert: everywhereGHM.py on frugal."

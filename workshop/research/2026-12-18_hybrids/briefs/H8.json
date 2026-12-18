@@ -1,0 +1,175 @@
+{
+ "id": "H8",
+ "pids": [
+  "opposite-souls-2"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "precedent = Assay judge_file x Forge cut [graft]",
+  "kind": "cross",
+  "parents": [
+   "assay: the one gate and learned laws (/home/user/assay/assay/native.py judge_file, <repo>/.assay/laws.json)",
+   "forge: the refuse-then-ask piece form (/home/user/forge/forge/pieces/cut.py) and its one-hook runtime"
+  ],
+  "operator": "graft: a new scion on a proven rootstock (cross-breed operator table; breed_plan.choose_operator('modules','1:1') lists graft). Scion: Assay's judge of what a file has always kept. Rootstock: Forge's cut piece, which refuses once and then asks the person.",
+  "goal_taken_from": "Assay: say, in the file's own history, when a change breaks what the file has always kept, and treat the break as a question (mistake or decision?).",
+  "hardest_limit_taken_from": "Forge: a rule is only as strong as what holds it (refused > built > checked > told). Assay's hook is 'told', the weakest tier. The rule must be held before the act by a piece whose own examples kill planted bugs.",
+  "clash": [
+   "Where the rule comes from. Forge cut: hand-written numbers (lines=40, keeps under half). Assay: the file's history (held N versions). Child: history only; its one number is ask_at = Assay's LAW_AT (3).",
+   "May it stop the act. Assay's hook: 'never blocks'. Forge: a hook stops the act. Child: stops once for the model to rethink, then asks the person. It never ends in a final refusal, so a break stays a question, but the question is held before the edit.",
+   "Who is asked. Assay's hook writes its question into additionalContext, so it asks the model, which cannot know whether Max decided. Forge's ask reaches the person. Child: the model first, the person second.",
+   "When. Assay names a break after the edit landed (PostToolUse). Forge acts before. Child: before, on the would-be bytes, through the same gate Assay's check, ci and hook use.",
+   "Which laws earn an alarm. Forge holds every rule it has. Assay drops alarms that never earned their place (NOTICE: keeps_its_headings, 28 breaks none undone; TRIVIAL). Child: Assay's lists win; those laws stay silent.",
+   "Proof of the piece. Forge wants examples that kill mutants with no outside dependency; Assay is an outside dependency. Child: the examples carry a small stub native.py in their `files`; the real joint is tested in tests/ only when an Assay checkout sits beside Forge.",
+   "Failure. Both fail open (run.py swallows a piece's exception; hook.py prints nothing on error). No clash; the child is silent without laws.json or without the Assay path."
+  ],
+  "what_it_does": "Today Assay's laws reach nobody before an edit lands: its hook is installed nowhere and, when on, only tells the model afterwards. Forge stops line collapses by a fixed number and knows nothing about data files. After the child: `python3 -I -B /home/user/assay/assay/assay.py run --repo <ws>` (writes <ws>/.assay/laws.json), then `python3 -m forge apply <ws> law --set law.assay=/home/user/assay/assay`. A session's Write or Edit that would break a law held 3+ versions is refused once with the law's own sentence (e.g. the file has never lost a line through 14 versions; this edit removes 2) plus Assay's honest caveat for that law; a second try is put to the person as an ask. `python3 -m forge learn <ws>` then counts how often it fired. A second slice records the person's answer as a ruling, the label Assay says it lacks (it cannot tell a decision from a loss).",
+  "data_flow": [
+   "`python3 -I -B /home/user/assay/assay/assay.py run --repo <ws>` (assay.py place() line 1881, write at line 1321) -> <ws>/.assay/laws.json with keys native {path: {law: held}} and families {pattern: {members, laws}}. Confirmed today with --out on ember: 14 files, 123 laws.",
+   "`python3 -m forge apply <ws> law --set law.assay=/home/user/assay/assay` (/home/user/forge/forge/workspace.py apply) -> copies pieces/law.py to <ws>/.forge/pieces/ and stores the option in <ws>/.forge/forge.lock.json.",
+   "Claude Code PreToolUse for Write, Edit or MultiEdit -> event JSON on stdin -> <ws>/.forge/run.py answers() (/home/user/forge/forge/runtime/run.py:51) -> law.handle(ev, kit).",
+   "law.handle -> kit.tool_input(ev) (/home/user/forge/forge/runtime/kit.py:50) gives file_path and content, or old_string/new_string, or edits; previous bytes are the file on disk; would-be bytes are built in memory -> imports native.py from the folder named by kit.option(ev, 'law', 'assay', '') (kit.py:75) -> native.judge_file(rel, prev_bytes, cur_bytes, laws['native'].get(rel), laws['families'], least=ask_at) (/home/user/assay/assay/native.py:612) -> list of (law, held, note).",
+   "law.handle -> drops laws in native.NOTICE and native.TRIVIAL; builds the sentence with native.say(path, law, held, note) (native.py:569) plus native.CAVEAT[law] -> first time for this file and law in this session (kit.State(ev, 'law'), kit.py:89) returns kit.deny(text) (kit.py:20); second time returns kit.ask(text) (kit.py:24), the same form as /home/user/forge/forge/pieces/cut.py handle().",
+   "run.py compose() (run.py:83) -> hookSpecificOutput with permissionDecision deny or ask and the reason text -> Claude Code. run.py log_call() appends {\"a\": [[\"law\", \"deny\"|\"ask\"]]} to <ws>/.forge/calls.jsonl -> `python3 -m forge learn <ws>` (/home/user/forge/forge/report.py) counts it."
+  ],
+  "new_code": [
+   "Smallest slice: /home/user/forge/forge/pieces/law.py, new, about 85 lines (started with `python3 -m forge new law --event PreToolUse --layer sure`): PIECE with strength 'asks', options {assay: '', laws: '.assay/laws.json', ask_at: 3}, eight or more examples that write a stub native.py and a laws.json through `files`, and handle().",
+   "/home/user/forge/forge/stacks/sure.txt: one line. The piece is inert until law.assay is set and laws.json exists, so it lands with no authority.",
+   "/home/user/forge/docs/03-pieces.md: regenerated by `python3 -m forge catalog`.",
+   "/home/user/forge/tests/test_law_assay.py, new, about 50 lines, skipped unless ../assay/assay/native.py exists: a temp git repo with five versions of a .jsonl, laws mined by native.mine, then a breaking Write gives deny then ask and an appending Write gives nothing.",
+   "/home/user/forge/tests/drill_law.py, new, about 70 lines: the planted-break drill below as a repo command.",
+   "Second slice: /home/user/forge/forge/pieces/ruling.py, new, about 50 lines (PostToolUse): when an asked edit is on disk with the asked sha256, append {path, law, held, sha256, answer} to <ws>/.forge/rulings.jsonl.",
+   "Third slice, needs Max's word because it touches how Assay matches rulings (native.ruled, line 576, is pinned to a commit today): assay.py run reads rulings.jsonl into acks."
+  ],
+  "vigor_metric": "Share of planted law breaks stopped before they land (higher is better). Plants: Assay's own smallest breaking edit (remedy.break_law) on the HEAD bytes of every file with a law held 3+ versions, mined today from deck, brain, GithubMaster (without workshop/archived), autotrade.2, skill-maestro, ember and forge, each sent as a Write event. Command: `python3 -B /tmp/claude-0/s/384849942045/scratchpad/os_probe/wall_probe2.py 3 /home/user/deck /home/user/brain /home/user/GithubMaster /home/user/autotrade.2 /home/user/skill-maestro /home/user/ember /home/user/forge`. Assay alone 0/630 (hook.py answers PreToolUse with additionalContext only; read at assay/hook.py:83-90, not run). Forge alone 191/630 = 0.30 (cut stops 186 of 207 line collapses, bigwrite 5; 0 of 165 parse breaks, 0 of 4 never_loses_a_line, 0 of 3 append_only). Child 629/630. breed_plan.vigor(0, 0.30, 0.998) = KEEP. Burden: over the 1,405 real version steps of those files the same judge speaks 5 times (0.36%) at held 3+, once at held 10+ (approximate: HEAD's laws applied to earlier steps). Stated plainly: the plants and the judge are both Assay's, so 629 is near-certain by construction; the numbers that could have gone the other way are Forge's 0.30 and the burden.",
+  "expression_site": "A temp copy of /home/user/GithubMaster first (107 files have laws today, e.g. .claude/settings.json keeps its keys through 14 versions, .claude/error-atlas.jsonl has never lost a line): `forge apply <copy> law` and replay the drill through the real hook. Then one workspace Max turns it on in; autotrade.2 is the natural one (.claude/settings.json keeps its keys through 7 versions, and its handoff's open hole is a rewritten record line), once its chain files are old enough to have laws.",
+  "why_not_average_or_copy": "A copy is the thin adapter Assay's notes already name: hook.py wrapped as a piece, the same context line to the model. Or cut with more thresholds. An average would be a firmer-sounding context line. The child has what neither parent has: the rule comes from the file's history and is held before the edit, and the question goes to the person. On the drill Forge stops 30% and none of the data-file or parse breaks before landing, and Assay stops none.",
+  "risks": [
+   "Assay's own record says most breaks are decisions (Autotrade: 46 breaks in 18 commits, mostly Max's rulings; 8 of the 77 rows in results/autotrade/breaks.tsv later undone). The child could nag. The burden measured here is 0.36% of real steps; how many asks were worth asking is unknown until the ruling slice collects answers.",
+   "The 629/630 is near-certain by construction (Assay's judge on Assay's plants). It shows the wiring works on real files, not that the alarms are wanted.",
+   "Ask behaviour in headless or auto-accept runs is unverified: Forge's docs say hook output formats were checked from memory, not the live docs. An ask nobody can answer may act as a refusal.",
+   "laws.json goes stale after edits and needs `assay.py run` per repo (a heavy job; Deck's heavy lock applies). Only files with 4+ first-parent versions have their own laws (in deck 573 of 651 files are too young); newborn files depend on family laws.",
+   "Overlap with cut on line collapses: both would refuse the same edit. Forge's harmony proof will show it; settle by letting law stay silent when the only broken law is keeps_its_lines and cut is in the lock.",
+   "Building would-be bytes for Edit and MultiEdit must match Claude Code exactly (first occurrence, replace_all, a missing old_string); a mismatch means a wrong verdict, so the piece stays silent when old_string is not found.",
+   "The stub in the examples proves the piece's own logic, not Assay's judge; the real joint is tested only where both checkouts exist.",
+   "Culled on evidence while choosing, kept as a finding: history as the judge of Forge's hand-written guards (replay every committed version as a Write; /tmp/claude-0/s/384849942045/scratchpad/os_probe/earned_probe.py). Too thin here: 7 secrets alarms in 7 repos, 1 later undone, mostly test fixtures; bigwrite fired only on committed zips and images."
+  ],
+  "skills_used": [
+   "cross-breed (operator table; ran breed_plan.choose_operator and breed_plan.vigor)",
+   "chimera (ran chimerize on the two parents' invariants to get the clash rows)",
+   "plant-the-bug (planted breaks on copies, each verdict counted, plants and judge named as the same author)",
+   "librarian (find.py)"
+  ],
+  "angle": "opposite-souls",
+  "pid": "opposite-souls-2"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "The joint itself is not built: no forge<->assay call exists. grep for judge_file / laws.json / assay across forge, ember, deck/deck, GithubMaster (archived excluded) found only forge/docs/06-sources.md:424 (an unrelated skill name) and Deck's operate-only /home/user/deck/deck/systems/assay.toml (check, laws, selftest, test, run). No workspace under /home/user has a .forge or .assay folder, and no */.claude/settings.json names .forge/run.py or assay hook.py.",
+   "Assay already speaks BEFORE an edit: /home/user/assay/assay/hook.py:81-88 answers PreToolUse with the file's laws as additionalContext, and /home/user/assay/plugins/assay/hooks/hooks.json wires PreToolUse + PostToolUse (Edit|Write) + SessionStart. The proposal's 'only tells the model afterwards' is true of the break, not of the laws.",
+   "Assay already has a refuse-before-it-ships gate on learned laws: native.keep(..., gate=True) at /home/user/assay/assay/native.py:416-432 returns REFUSED; README line 27 `assay.py keep NAME - --gate` (exit 1). It is for piped outputs, not session edits.",
+   "Assay already records a person's ruling: `assay.py ack COMMIT PATH --by WHO --reason WHY` writes .assay/acks.jsonl (/home/user/assay/assay/assay.py:1450-1460), read back at assay.py:1310. So slice 2's 'the label Assay lacks' half exists; what is missing is capturing it at the ask.",
+   "Forge already has the refuse-once-then-ask form with per-session state: /home/user/forge/forge/pieces/cut.py:81-91; and it already names parse breaks and conflict markers in the same turn, after the edit: /home/user/forge/forge/pieces/syntax.py (PostToolUse, strength tells).",
+   "GithubMaster already ported one Assay law by hand, at commit time not edit time: /home/user/GithubMaster/loadout/checks/logs/logs.append/append_check.py:9 ('The law comes from assay (native.py, never lost a line)').",
+   "The joints file lists this as an unbuilt seed twice ('assay x Deck edit path', 'assay laws as GHM checks / forge gate') and states 'NO JOINT ... assay <-> forge'."
+  ],
+  "what_is_left_new": "One file, forge/pieces/law.py: build the would-be bytes of a Write/Edit, pass them to Assay's real judge with laws mined from the file's git history, and hold the result at PreToolUse as deny-once-then-ask-the-person. New behaviour that neither parent has today: parse, key, header and data-row breaks of history-learned laws are stopped before the bytes land, and the second try reaches a person instead of the model. Capturing the person's answer at the ask (slice 2) is also new; storing rulings is not (assay ack exists).",
+  "interfaces_checked": [
+   {
+    "claim": "native.judge_file(rel, prev_bytes, cur_bytes, own, fams, least=ask_at) at native.py:612 returns [(law, held, note)]",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/native.py:612-621, signature exact. Called it under `python3 -I -S -B`: returns e.g. [('never_loses_a_line', 9, '1 earlier line(s) are gone')]. Import costs 28 ms; one judge on a 1.3 MB .jsonl took 357 ms."
+   },
+   {
+    "claim": "the child goes 'through the same gate Assay's check, ci and hook use'",
+    "verdict": "wrong",
+    "evidence": "Assay's gate caller file_breaks (/home/user/assay/assay/assay.py:1432-1447) judges the working tree against the blob at the commit the laws were mined at (doc['head']) and merges commons_families(). The child judges disk bytes against would-be bytes with laws['families'] only. I ran both: a session fixing its own just-appended row is a break with disk-prev ([never_loses_a_line, append_only]) and no break with HEAD-prev; a cut 100->60->35 lines passes both edits per-edit but breaks keeps_its_lines against HEAD."
+   },
+   {
+    "claim": "sentence = native.say(path, law, held, note) (native.py:569) plus native.CAVEAT[law]",
+    "verdict": "wrong",
+    "evidence": "say is real at native.py:569-573 (printed: 'l.jsonl had never lost a line through 14 versions; now 2 earlier line(s) are gone'). CAVEAT (native.py:55-71) has no key for parses, every_line_parses, rows_match_header, and column laws are keyed 'unique:col'. CAVEAT[law] raises KeyError; run.py:65-66 swallows it, so the piece would silently miss every parse break (165 of the 630 plants). Needs CAVEAT.get(law.split(':')[0])."
+   },
+   {
+    "claim": "laws in native.NOTICE and native.TRIVIAL stay silent",
+    "verdict": "real",
+    "evidence": "native.py:43 TRIVIAL = ('utf8','no_conflict_markers'); :46 NOTICE = {'keeps_its_headings'}; :47 LAW_AT = 3. judge() already drops NOTICE (native.py:634); TRIVIAL must be dropped by the piece, as hook.py:78 does."
+   },
+   {
+    "claim": "`assay.py run --repo <ws>` writes <ws>/.assay/laws.json with keys native {path:{law:held}} and families (place() line 1881, write line 1321)",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/assay.py:1881-1889 and :1321. The cited ember output /tmp/claude-0/s/384849942045/scratchpad/os_probe/assay_ember/laws.json has keys at, families, head, laws, native, snapshots; 14 native files, 123 laws, 1 family."
+   },
+   {
+    "claim": "`python3 -m forge apply <ws> law --set law.assay=PATH` stores the option in .forge/forge.lock.json; kit.option(ev,'law','assay','') reads it (kit.py:75)",
+    "verdict": "real",
+    "evidence": "`forge apply --help` shows `folder words... --set PIECE.OPTION=VALUE`; /home/user/forge/forge/workspace.py:114-116 (the --set piece must be applied), :186-190 writes options into the lock; run.py:53 passes them as ev['_forge_options']; kit.py:75-86. The value is an absolute path stored in the workspace, so it does not travel between the PC (C:\\assay) and cloud (/home/user/assay)."
+   },
+   {
+    "claim": "PreToolUse -> .forge/run.py answers() (run.py:51) -> law.handle(ev, kit); compose() (run.py:83) emits permissionDecision deny or ask; log_call writes {\"a\": [[piece, kind]]} to calls.jsonl",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/runtime/run.py:51-67 answers, :84-90 compose (def is line 84, not 83), :70-81 log_call. Note run.py:63-64: the first deny stops later pieces, so with cut ahead of law in one lock a line collapse is refused twice (cut, then law) before any ask."
+   },
+   {
+    "claim": "kit.tool_input (kit.py:50), kit.State (kit.py:89), kit.deny (kit.py:20), kit.ask (kit.py:24), same form as cut.handle()",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/runtime/kit.py:20, 24, 50, 89-108; /home/user/forge/forge/pieces/cut.py:81-91 is the deny-then-ask form keyed on path|reason per session."
+   },
+   {
+    "claim": "examples can carry a stub native.py and a laws.json through `files`",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/selftest.py:66-73 writes each files entry as UTF-8 text into the sandbox root (CLAUDE_PROJECT_DIR) and unlinks it after the example; options come from the example's `options` (:80). The assay option must therefore accept a path relative to the workspace."
+   },
+   {
+    "claim": "`python3 -m forge new law --event PreToolUse --layer sure` and `python3 -m forge learn <ws>` counts fires from calls.jsonl",
+    "verdict": "real",
+    "evidence": "`forge new --help` shows --event and --layer; /home/user/forge/forge/report.py:207-238 reads calls.1.jsonl and calls.jsonl and counts r['a'] pairs."
+   },
+   {
+    "claim": "Assay's hook is installed nowhere and answers PreToolUse with additionalContext only (hook.py:83-90)",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/hook.py:11 'NOT INSTALLED by anything here', :81-88 PreToolUse context, :89-93 the break is named at PostToolUse. No settings file under /home/user references it. PC state not visible from here."
+   },
+   {
+    "claim": "vigor command wall_probe2.py measures Forge alone, Assay alone and the child",
+    "verdict": "wrong",
+    "evidence": "The script exists and runs (I ran it on forge + ember: planted 52, forge_alone 12, child 52, 0 asks on 77 real steps). But its 'child' is native.judge_file called directly on the plant bytes (wall_probe2.py:38); no piece, no run.py, no Edit event, no laws.json. Assay's 0 is a constant (line 48). 18 of my 52 plants were byte-order-mark prefixes; in the full run 630 - 207 - 165 - 4 - 3 leaves 251 plants of that kind unaccounted for in the proposal (full run not repeated)."
+   },
+   {
+    "claim": "breed_plan.choose_operator('modules','1:1') lists graft; breed_plan.vigor(0, 0.30, 0.998) = KEEP",
+    "verdict": "real",
+    "evidence": "Ran /home/user/brain/skill-library/cross-breed/breed_plan.py: [reassortment, graft, symbiogenesis]; 'KEEP (hybrid vigor)'. vigor() only compares three numbers; it cannot see that one is fixed by construction."
+   },
+   {
+    "claim": "remedy.break_law makes the plants; native.ruled (line 576) is pinned to a commit",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/remedy.py:132-138; /home/user/assay/assay/native.py:576-581 matches a ruling by commit prefix + path + law."
+   },
+   {
+    "claim": "Forge's docs say hook output formats were checked from memory",
+    "verdict": "real",
+    "evidence": "/home/user/forge/docs/05-proofs.md:38. Ask behaviour in headless or auto-accept runs stays unverified."
+   }
+  ],
+  "repo_rules_broken": [
+   "Forge CLAUDE.md 'Code is standard-library Python 3.11+. No dependencies' and kit.py:3-4 ('a workspace keeps working even if Forge itself is removed'): law.py imports another repo's module from an absolute path. It fails open, so this bends the rule but does not crash; the piece is dead on any machine where that path is absent.",
+   "Assay CLAUDE.md 'run everything as python -I -B': Forge's hook runs `python3 -S -B` (workspace.py hook_command), so native.py would run without -I.",
+   "Assay README:76-77 and hook.py:11: turning an Assay hook on 'is Max's call', and Assay's stance is 'a fact about the file, not a block'. Landing the piece inert is fine; setting law.assay in any real workspace needs Max's word.",
+   "Assay CLAUDE.md names judge_file, LAW_AT and the shape of laws.json as interfaces expensive to reverse. Slice 1 only reads them, but adds an outside consumer pinned to them; slice 3 changes how rulings match (native.ruled) and needs Max, as the proposal says.",
+   "Forge LAWS.md law 2 (no saver without a receipt) and law 1 (claim only what you checked): PIECE['evidence'] must stay 'unmeasured'; 629/630 is not a receipt because the child was not built or run and the judge wrote its own exam.",
+   "Forge LAWS.md law 7 (a piece proves itself): examples against a stub native.py prove the stub's contract, not the joint. Allowed, but the real proof then lives in a test that skips when Assay is absent.",
+   "Assay CLAUDE.md 'one heavy job at a time': every re-mine (`assay.py run`) is a heavy job, and the child needs one per repo whenever laws go stale.",
+   "No GithubMaster rule is broken by the temp-copy drill; config/checks.txt is not touched. Applying Forge to the real GithubMaster would add a second hook host with no clash list (the joints file names that gap)."
+  ],
+  "feasibility": 8,
+  "smallest_slice": "Buildable and testable here today: both checkouts sit side by side, no key, no PC state.\n\nAdd:\n- /home/user/forge/forge/pieces/law.py (about 90 lines): PreToolUse, tools Write/Edit/MultiEdit, strength asks, options {assay: '', laws: '.assay/laws.json', ask_at: 3}. The assay option resolves relative to the workspace when not absolute. Silent when the option, laws.json or old_string is missing.\n- one line in /home/user/forge/forge/stacks/safe.txt (it asks; `sure` is the tells stack), after cut.\n- /home/user/forge/docs/03-pieces.md regenerated by `python3 -m forge catalog`.\n- /home/user/forge/tests/test_law_assay.py, skipped unless ../assay/assay/native.py exists: temp git repo, five commits of a .jsonl and a .json, laws from the real native.mine written as laws.json, `workspace.apply(tmp, ['law'], {'law': {'assay': ...}})`, then events sent through the real hook with workspace.run_hook (workspace.py:254).\n\nThe test that proves it, all through run.py, not judge_file directly:\n1. Write that drops a row: deny, text holds 'had never lost a line through'. Same Write again: ask.\n2. Edit (old_string/new_string) that removes a top-level key of the .json: deny.\n3. Write that breaks parsing: deny, not a KeyError in .forge/errors.jsonl (the CAVEAT bug).\n4. Appending Write: no output.\n5. A file already unparsable on disk, edited again: no output.\n6. No laws.json: no output.\n\nThen `python3 -m unittest discover -s tests -q` and `python3 -m forge prove` (mutate floor 0.75, harmony) must both pass.",
+  "corrections": "1. CAVEAT lookup: use native.CAVEAT.get(law.split(':')[0]). As written, every parse break raises KeyError and is swallowed.\n2. Pick the 'previous' on purpose. Assay's gate compares against the blob at laws.json's head, not the file on disk. Disk-prev flags a session correcting its own new row and lets a cut done in two edits through. Judge against HEAD's blob (one git call per edit), or state that the child is a different gate.\n3. State laws re-fire. If the file already breaks parses/unique/vocabulary on disk (for example after the person said yes), judge returns the break again on every later edit until a re-mine. Only raise a state law the previous bytes kept.\n4. Line endings: a CRLF file on disk plus an LF Write is an append_only break ('earlier bytes changed'). I reproduced it. Normalise before judging, or Max's Windows PC gets false asks.\n5. Path option: an absolute path in forge.lock.json dies on the other machine. Accept a relative or sibling path.\n6. Families: pass commons families too if 'same gate' is claimed, or drop the claim.\n7. Stack: safe, not sure. With cut ahead in the lock a collapse is denied twice before any ask; the silence rule for keeps_its_lines must be in slice 1, read from .forge/forge.lock.json.\n8. Vigor metric: replace it. Build the piece, replay REAL history steps as Write and as Edit events through run.py, and score breaks that were later undone (Assay's breaks.tsv has put_back_by) per ask raised: child against cut+bigwrite against Assay's hook. Report the plant drill separately, without byte-order-mark plants, and say that on line collapses cut already stops 186 of 207.\n9. Wording: Assay's hook does tell the laws before an edit, and `keep --gate` already refuses before a ship; `ack` already stores rulings. The new part is the session-edit hold and the ask reaching a person.\n10. Expression site: no workspace here runs Forge. Name the one workspace where Max would run Forge's hook, or the child has nowhere to be expressed.",
+  "average_or_copy": false,
+  "vigor_measurable": true,
+  "symbiosis": "commensalism",
+  "value": 3,
+  "boldness": 5,
+  "strongest_objection": "The KEEP verdict rests on a number that could not lose, and the numbers that could lose say the child will almost never speak, and will mostly be wrong to when it does.\n\n- The '629/630 child' was never built. The probe calls Assay's judge on plants made by Assay's own breaker (wall_probe2.py:38). In my two-repo rerun 18 of 52 plants were byte-order-mark prefixes, which a session's Write almost never produces.\n- Where plants are plentiful, Forge already wins: cut stops 186 of 207 line collapses, and syntax names a parse break in the same turn. Where the child is unique (never_loses_a_line, append_only) there are 7 plants across seven repos.\n- On real history the same judge speaks 5 times in 1,405 steps. Assay's own record (native.py:47) says about 25% of breaks at held 3+ are later undone, and a higher bar buys nothing until 20. So roughly three asks in four would be Max's own decisions.\n- Each of those now costs a refused tool call (a paid model turn) plus a prompt to Max, where today it costs nothing. Add a judge call on every edit (28 ms import, up to about 360 ms on a large file) and a heavy re-mine per repo to keep laws fresh.\n- No workspace under /home/user runs Forge's hook or has a laws.json. The site named as natural, autotrade.2, already holds append-only with a hash chain and its chain files are too young for laws.\n\nPer week Max gets close to zero events and one more thing to keep fresh. It is cheap insurance against a rare data-file wipe, not hybrid vigor shown. The child is a real graft (mutualism only if slice 3 returns rulings to Assay, which needs Max); slice 1 alone gives Assay expression and nothing back."
+ }
+}

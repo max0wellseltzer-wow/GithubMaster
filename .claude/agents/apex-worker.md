@@ -10,3 +10,4 @@ Turn 1: one message with EVERY Grep -n you need. Turn 2: one message with every 
 around hits. Never Read a whole file. Turn 3: all edits. Turn 4: the brief's check ONCE. Fix only what failed;
 never re-read a region you saw. Change only the files the brief names.
 Report in at most the lines the brief asks. Numbers come from a command you ran, never memory. End: one line: RESULT.
+Output cap: the final reply is at most 40 lines and 3000 characters; a longer finding goes in a file, named in one line.
