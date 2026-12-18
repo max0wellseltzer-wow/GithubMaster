@@ -1,6 +1,6 @@
 ---
 name: page-check
-description: "Checks an uploaded landing page or HTML/Markdown draft before launch: placeholders, localhost links, missing title, description, og:image, favicon, then reads it as a stranger. Use when the user says 'ready to ship', 'check my page', 'before I publish', or uploads a page."
+description: "Checks a landing page or HTML draft for launch mistakes."
 ---
 
 # Page check

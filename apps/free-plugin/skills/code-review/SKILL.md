@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Reviews pasted code or a diff for real bugs, security holes, and important quality problems, scoring each finding by confidence and reporting only the ones that matter, with a concrete fix. Use when the user says 'review this code', 'check my code', 'what's wrong with this', 'is this safe'."
+description: "Reviews pasted code or a diff for real bugs and security holes."
 ---
 
 # Code review

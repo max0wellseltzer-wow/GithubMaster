@@ -1,6 +1,6 @@
 ---
 name: notes-pack
-description: "Answers a question from a big uploaded notes file by packing the best ~1,500 tokens of sections, chosen by heading and word match, instead of reading everything. Use when the user uploads a long notes, wiki, docs, journal or markdown file and asks 'what did I write about X', 'find my notes on'."
+description: "Answers from a big notes file using only its best ~1,500 tokens."
 ---
 
 # Notes pack

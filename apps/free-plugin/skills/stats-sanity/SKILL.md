@@ -1,6 +1,6 @@
 ---
 name: stats-sanity
-description: "Sanity checks for numbers: name the estimand and unit first, test on held-out data, count every variant tried, use controls and nulls, check magnitude, QC uploaded data. Use when asked to analyze data, is it significant, correlation, p-value, or does this make sense."
+description: "Sanity checks for numbers, stats and benchmarks."
 ---
 
 # Stats sanity

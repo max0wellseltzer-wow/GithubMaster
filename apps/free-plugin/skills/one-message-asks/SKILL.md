@@ -1,6 +1,6 @@
 ---
 name: one-message-asks
-description: "Gather everything needed in one round so a task takes fewer messages - ask all clarifying questions at once, answer all parts of a multi-part message together, and propose the full plan before doing it. Use when a request is unclear, has several parts."
+description: "Asks every needed question in one message to save rounds."
 ---
 
 # One-message asks

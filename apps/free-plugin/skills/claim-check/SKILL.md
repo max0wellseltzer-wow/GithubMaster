@@ -1,6 +1,6 @@
 ---
 name: claim-check
-description: "Makes every number and factual claim in a reply either computed, cited, or flagged as unverified, grades how sure each claim is, and runs one last sweep of the draft before sending. Use when the user asks for facts, figures, calculations, statistics, research, 'are you sure', 'double-check'."
+description: "Makes each number and fact computed, cited or flagged as unverified."
 ---
 
 # Claim check

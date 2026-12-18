@@ -1,6 +1,6 @@
 ---
 name: bet-first
-description: "Writes a short bet or pre-registration before any run or fix, hashes it, and settles it after as HELD, FAILED or UNREPRESENTATIVE. Use when asked to fix, test a hypothesis, compare options, tune something, or 'predict then check'. Stops moving the goalposts."
+description: "Writes a sealed prediction before a test or fix, then settles it after."
 ---
 
 # Bet first

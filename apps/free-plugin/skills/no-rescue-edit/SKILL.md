@@ -1,6 +1,6 @@
 ---
 name: no-rescue-edit
-description: "Keeps the repair of a failed check separate from the failure, instead of editing the check until it passes. Use when a test, validation or review fails and the quick fix is to change the test, loosen the threshold or reword the criterion, or when the user says 'just make the test pass'."
+description: "Fixes the cause of a failed check instead of editing the check."
 ---
 
 # No rescue edit

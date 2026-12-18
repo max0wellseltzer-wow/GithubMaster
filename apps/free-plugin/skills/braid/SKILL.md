@@ -1,6 +1,6 @@
 ---
 name: braid
-description: "Speaks, reads and checks BRAID v2.3, a small proof-marked language for honest status talk: every line says what is known and how, what is still open, and how the thinking moved. Use when the user writes a BRAID line, says BRAID, or sends words like where bound, plain, prove, shrink or cost."
+description: "Proof-marked status language: each line says what is known and how."
 ---
 
 # BRAID v2.3

@@ -1,6 +1,6 @@
 ---
 name: steps
-description: "Make the next reply a complete step-by-step guide the user can follow without guessing. Use for 'step by step', 'walk me through', 'exactly what do I click', or when the user asked how twice."
+description: "A complete click-by-click guide the user can follow."
 ---
 
 # A step-by-step guide

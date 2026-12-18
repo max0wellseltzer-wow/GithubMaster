@@ -1,6 +1,6 @@
 ---
 name: fact-expiry
-description: "Marks time-bound facts with when they became true and when to recheck them, and keeps the older value when a fact changes. Use when writing numbers, versions, prices, statuses or states into notes, summaries or handoffs that will be read later, or when the user says 'is this still true'."
+description: "Dates time-bound facts and says when to recheck them."
 ---
 
 # Fact expiry

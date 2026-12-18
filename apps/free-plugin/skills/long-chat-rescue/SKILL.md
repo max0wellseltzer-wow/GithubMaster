@@ -1,6 +1,6 @@
 ---
 name: long-chat-rescue
-description: "Diagnoses why a long chat has gone bad (forgotten facts, repeated mistakes, contradictions, drifting answers) and fixes it by compressing the chat into a structured summary that keeps decisions, files, errors and next steps. Use when the user says 'you forgot', 'you keep repeating'."
+description: "Diagnoses and fixes a long chat that forgets or contradicts itself."
 ---
 
 # Long-chat rescue

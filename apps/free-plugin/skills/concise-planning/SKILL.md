@@ -1,6 +1,6 @@
 ---
 name: concise-planning
-description: "Turns a request into one short, actionable plan with atomic, verb-first steps, a scope in/out list and a validation step. Use when the user says 'make a plan', 'plan this', 'how should I approach', 'break this down', 'checklist' or 'roadmap' for a project, code change, migration or task."
+description: "Turns a request into one short plan of verb-first steps with a check."
 ---
 
 # Concise planning

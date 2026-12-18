@@ -1,6 +1,6 @@
 ---
 name: sutra-glyph
-description: "Turns long text, number tables or datasets into dense PNG images or charts that Claude reads for about 2.5-55x fewer tokens, with tested safety limits. Use when the user says send this as an image to save tokens, wants to paste a long document, log, register, table or dataset into a chat cheaply."
+description: "Turns long text or tables into images Claude reads for fewer tokens."
 ---
 
 # sutra-glyph

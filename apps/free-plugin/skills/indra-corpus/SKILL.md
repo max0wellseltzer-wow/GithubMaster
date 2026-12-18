@@ -1,6 +1,6 @@
 ---
 name: indra-corpus
-description: "Turns a large body of uploaded material (notes, papers, chat exports, drafts) into a tested layered indra memory that fits in a chat, using a bundled script to split, de-duplicate and batch the files. Use when the user uploads long material and wants Claude to remember, carry or work across it."
+description: "Turns a large upload of notes or papers into tested layered memory."
 ---
 
 # indra-corpus

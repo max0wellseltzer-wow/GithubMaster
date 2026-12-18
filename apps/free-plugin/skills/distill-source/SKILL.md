@@ -1,6 +1,6 @@
 ---
 name: distill-source
-description: "Distills a long pasted or uploaded source into at most 10-12 bullets that are verbatim quotes, then checks every quote against the source and drops made-up ones. Use when asked to summarize, extract key points, pull quotes, or 'what does this say' from a long file."
+description: "Cuts a long source to at most 12 verbatim quotes, each checked."
 ---
 
 # Distill a source into checked quotes

@@ -1,6 +1,6 @@
 ---
 name: big-file-reading
-description: "Reads long uploaded files or pasted text cheaply: outline first, then only the needed line ranges in windows of 400 lines or fewer, locating by search and never re-printing text already in the chat. Use when the user uploads a big file, log, book, transcript, codebase file or long paste."
+description: "Reads long uploads cheaply: outline first, then only the needed line ranges."
 ---
 
 # Big file reading

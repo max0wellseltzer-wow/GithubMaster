@@ -1,6 +1,6 @@
 ---
 name: idea-triage
-description: "Pulls open ideas out of notes or documents in one unscored pass, then judges them in a separate harsh pass with info/(1+cost) and a DO/LATER/DROP verdict. Use when asked what to try next, to sort a backlog, mine notes for ideas, or pick the best idea to test."
+description: "Pulls ideas out of notes, then judges them in a separate harsh pass."
 ---
 
 # Idea triage

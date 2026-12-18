@@ -1,6 +1,6 @@
 ---
 name: test-a-saving
-description: "Checks whether a tip, prompt style, habit or setting really saves usage or improves answers, by comparing against normal variation, counting its own cost, and refusing to trust the user's or the assistant's first impression. Use when the user asks 'does this actually save tokens'."
+description: "Checks if a tip or setting really saves usage, against a baseline."
 ---
 
 # Test a saving

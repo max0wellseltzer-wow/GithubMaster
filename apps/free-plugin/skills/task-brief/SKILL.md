@@ -1,6 +1,6 @@
 ---
 name: task-brief
-description: "Turns a loose ramble into a fixed brief (Goal, Done when, Where, Don't, Then) using four questions. Use when the user says 'fix it', 'make it better', pastes a long rambling request, or asks to write a brief, prompt or task before starting."
+description: "Turns a ramble into a brief: goal, done when, where, don't, then."
 ---
 
 # Task brief

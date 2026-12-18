@@ -1,6 +1,6 @@
 ---
 name: notes-lint
-description: "Runs a read-only script over uploaded notes to find missing cited paths and names, one key with two numbers, near-duplicate notes, and stale or unverified entries, then audits claims. Use when the user says 'check my notes', 'lint my docs', 'find contradictions', or uploads a folder of notes."
+description: "Scans uploaded notes for broken names, clashing numbers and near-duplicates."
 ---
 
 # Notes lint

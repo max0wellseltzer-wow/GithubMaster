@@ -1,6 +1,6 @@
 ---
 name: lean-reply
-description: "Load this before writing ANY reply - every question, explanation, how-to, code request or plan, including simple ones."
+description: "Shortest replies that keep every fact, number and code line."
 ---
 
 # Lean reply

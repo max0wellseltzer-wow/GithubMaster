@@ -1,6 +1,6 @@
 ---
 name: confabulation-check
-description: "Finds because/so/due-to explanations in a text and flags each one that has no linked evidence such as a number, file name, link, test name or witnessing phrase. Use when the user pastes an explanation of why something failed or a result moved and says 'is this explanation backed up'."
+description: "Flags because/so explanations in a text that have no evidence."
 ---
 
 # Confabulation check

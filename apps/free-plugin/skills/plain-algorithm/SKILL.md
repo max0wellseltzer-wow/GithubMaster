@@ -1,6 +1,6 @@
 ---
 name: plain-algorithm
-description: "Reduces a metaphor-named idea to the plain algorithm it is, so the name stops doing the work. Use when the user shares an idea, feature or method with a poetic or borrowed name (ant colony, immune system, tide, gardening, chemotaxis, 'organic') and asks 'what is this really'."
+description: "Reduces a metaphor-named idea to the plain algorithm it is."
 ---
 
 # Plain algorithm

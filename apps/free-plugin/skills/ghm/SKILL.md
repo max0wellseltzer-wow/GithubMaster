@@ -5,6 +5,10 @@ description: "GithubMaster Jr start skill for free Claude accounts. Load it firs
 
 # ghm: start here
 
+**First, before writing any reply:** find the row in the table at the end that fits the user's task, and load that
+skill now with the Skill tool (for example `ghm-free:debug-root-cause`). Then answer using it. Skip this only when
+no row fits. Do this again whenever the task changes.
+
 Loaded once, this holds for the rest of the chat. Free plans have a 5-hour and a weekly limit, and every reply is
 re-sent with each later message, so short exact replies and fewer rounds make the limit last.
 
@@ -38,7 +42,7 @@ Offer it once per chat, never again after the user declines.
 
 ## Load the matching skill (by name) when the task fits
 
-Load at most two skills per task. When nothing fits, these rules alone are enough.
+Load the first skill in the row before replying; load the second only if the task also needs it. When no row fits, these rules alone are enough.
 
 | The user wants | Load |
 |---|---|

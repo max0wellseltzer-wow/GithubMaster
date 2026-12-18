@@ -1,6 +1,6 @@
 ---
 name: ask-ledger
-description: "Rebuilds every ask and promise from the chat, oldest first, as DONE / NOT DONE / BLOCKED with checkable evidence before the final reply. Use when the user says 'did you do everything', 'what's left', 'check you got it all', or a long chat is about to be called finished."
+description: "Lists every ask in the chat as done, not done or blocked, with evidence."
 ---
 
 # Ask ledger

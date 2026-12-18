@@ -1,6 +1,6 @@
 ---
 name: decision-menu
-description: "Formats open choices as blocks (meaning, what you do, NOW/LATER/DONE, default) ending in one reply line the user can type. Use when the user says 'what do I need to decide', 'which can I do now', 'explain my options', or a reply has 3+ pending decisions."
+description: "Formats open choices as short blocks with a default and a one-line reply."
 ---
 
 # Decision menu

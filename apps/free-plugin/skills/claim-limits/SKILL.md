@@ -1,6 +1,6 @@
 ---
 name: claim-limits
-description: "Makes every claim carry its limit or say NO LIMIT, says works or passes only after running it this turn, and tags claims [CHECKED], [INFERRED] or [GUESS]. Use when the user asks 'are you sure', 'does this work', 'is this correct', 'did you test it', wants a verified answer."
+description: "Makes each claim state its limits; says works only after running it."
 ---
 
 # Claim limits

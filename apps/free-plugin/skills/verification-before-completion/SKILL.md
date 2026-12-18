@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-description: "Requires evidence before any claim that something is done, fixed, working or passing: no success claim without output the user pasted or a run you actually made. Use when about to say 'done', 'fixed', 'this works', 'tests pass', or when the user asks 'is it fixed', 'did that work', 'are you sure'."
+description: "No done or fixed claim without shown evidence."
 ---
 
 # Verification before completion

@@ -1,6 +1,6 @@
 ---
 name: one-gate-at-a-time
-description: "Works a hard problem as one small, fully checked step at a time: fix a short list of allowed facts, open one finite question, trace every constant or drop the claim. Use when working a proof, calculation, derivation or spec step by step."
+description: "Works a hard problem one small, fully checked step at a time."
 ---
 
 # One gate at a time

@@ -1,6 +1,6 @@
 ---
 name: avoid-ai-writing
-description: "Audits and rewrites prose so it stops reading as machine-generated. Use when the user says 'remove AI-isms', 'make this sound less like AI', 'clean up this draft', 'does this sound like ChatGPT' or pastes a README, changelog, email, bio, post or essay to humanize."
+description: "Rewrites prose so it stops sounding machine-written."
 ---
 
 # Avoid AI Writing

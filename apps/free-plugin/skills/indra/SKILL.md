@@ -1,6 +1,6 @@
 ---
 name: indra
-description: "Writes layered memory notes for long projects: a one-line core, live decisions with their reasons, details on demand, in terse sutra form. Use when the user says remember this, wants project notes, a handoff or a summary to carry into a new chat."
+description: "Writes layered memory notes for long projects across chats."
 ---
 
 # indra

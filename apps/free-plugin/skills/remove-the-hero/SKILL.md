@@ -1,6 +1,6 @@
 ---
 name: remove-the-hero
-description: "Extracts the cause and effect sides of the causal statements in a text, deletes the most-cited cause, and tests whether any other statement still explains each outcome. Use when a story credits one hero cause and the user asks 'is that the only explanation', 'what else could explain this'."
+description: "Tests a cause-and-effect story by removing its main cause."
 ---
 
 # Remove the hero

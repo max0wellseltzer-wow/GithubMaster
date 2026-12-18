@@ -1,6 +1,6 @@
 ---
 name: code-map
-description: "Maps uploaded repos, zips, notes and docs (.md, .txt) into a graph so Claude answers where X is defined, what calls it, or where the user wrote about X, without reading every file. Use for map my files, docs folder, uploaded notes, codebase overview."
+description: "Maps an uploaded repo, zip or notes folder so questions are answered without reading every file."
 ---
 
 # code-map

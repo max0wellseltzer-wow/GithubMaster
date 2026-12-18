@@ -1,6 +1,6 @@
 ---
 name: honest-ledger-closeout
-description: "Ends a long job with a ledger of what was tried, killed, found and left open, with counts, instead of showing only the wins. Use when a task or research session wraps up and the user says 'wrap up', 'summarize what we did', 'final report', 'what's the result'."
+description: "Ends a long job with counts of what was tried, killed, found and left open."
 ---
 
 # Honest ledger closeout

@@ -1,6 +1,6 @@
 ---
 name: instructions-diet
-description: "Audits pasted standing instructions, custom instructions or memory by token cost and a two-yes keep rule, tags lines KEEP / CODE-SAYS / STALE-PATH, and proposes cuts for approval. Use when the user says 'trim my instructions', 'my memory is too long', 'too many rules', or pastes a long CLAUDE.md or profile text."
+description: "Trims custom instructions or memory by token cost."
 ---
 
 # Instructions diet

@@ -1,6 +1,6 @@
 ---
 name: cheapest-slice
-description: "When a request is too big for one good reply, say so up front and offer the cheapest useful slice or a split into parts, instead of trying it all and cutting off half-done. Use for requests like 'build the whole app', 'rewrite all of this', 'review everything'."
+description: "Says when a request is too big and offers the cheapest useful part."
 ---
 
 # Cheapest slice

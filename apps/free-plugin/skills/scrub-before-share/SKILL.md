@@ -1,6 +1,6 @@
 ---
 name: scrub-before-share
-description: "Masks keys, passwords, emails, home paths and names in text or files before it is shared, pasted, or sent to a tool, shows exactly what would go out, and rescans. Use when asked to redact, anonymize, sanitize, remove secrets, or 'is this safe to share/post'."
+description: "Masks keys, passwords, emails and names before sharing."
 ---
 
 # Scrub before sharing

@@ -1,6 +1,6 @@
 ---
 name: ops-lean
-description: "Defines short handle words for token-lean protocols on big multi-chat projects: handoffs (seal, handbrief), small startup, focused loading, memory patches, plain-language bridge. Use when the user uses OPS terms such as seal, handbrief, rollcost, wasline, focuspack, bootcap."
+description: "Short handle words for lean multi-chat projects."
 ---
 
 # OPS: operating terms for token-lean work on big projects

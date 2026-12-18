@@ -1,6 +1,6 @@
 ---
 name: readme-writer
-description: "Writes or fixes a README by asking who reads it first, then using the template and section list for the project type. Use when the user says 'write a README', 'improve my README', 'document this project', 'my README is stale', or pastes a project and wants docs."
+description: "Writes or fixes a README for its first reader."
 ---
 
 # README writer

@@ -1,6 +1,6 @@
 ---
 name: profile-first
-description: "Finds where time goes before anyone parallelizes, caches or raises a timeout: names the cost terms, picks the dominant one, benchmarks with a declared baseline. Use when the user says 'this is slow', 'make it faster', 'speed up', 'it hangs', or pastes a slow script."
+description: "Finds where time goes before speeding code up."
 ---
 
 # Profile first

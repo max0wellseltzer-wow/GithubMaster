@@ -1,6 +1,6 @@
 ---
 name: sutra
-description: "Writes and reads token-lean shorthand (terse English plus named-concept pointers, about 38% fewer Claude tokens, all facts kept). Use when the user says /sutra, sutra mode, compress my notes, make this shorter to save tokens, or wants to save usage; stays on until the user says stop sutra."
+description: "Token-lean shorthand for long notes, about 38% fewer tokens."
 ---
 
 # sutra

@@ -1,6 +1,6 @@
 ---
 name: option-map
-description: "Maps one thing onto fixed rows: an outside survey's ideas against your project (built, here, open), a user's situation to one option, or two options compared. Use when asked 'what do we lack', 'which option fits', 'compare these two', or 'is this already covered'."
+description: "Maps one thing onto fixed rows: ideas vs project, situation vs options."
 ---
 
 # Option map

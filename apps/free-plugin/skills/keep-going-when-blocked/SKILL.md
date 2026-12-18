@@ -1,6 +1,6 @@
 ---
 name: keep-going-when-blocked
-description: "When a path is blocked, a tool or feature is missing, or the chat cannot do exactly what was asked, finds and delivers the still-possible version of the work instead of stopping to ask the user to fix it. Use when the user says 'don't stop', 'keep going', 'finish it', 'just do it'."
+description: "Finds the next-best route when a tool or path is blocked."
 ---
 
 # Keep going when blocked

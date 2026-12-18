@@ -1,6 +1,6 @@
 ---
 name: idea-sweep
-description: "Runs a structured brainstorm of a concept across 17 domains (animals to software to the imagined) at six stretch levels from literal to imaginary, then keeps only the useful cells. Use when the user says 'brainstorm', 'give me ideas', 'what else is like this', 'think outside the box'."
+description: "Brainstorms one concept across 17 domains at six stretch levels."
 ---
 
 # Idea sweep

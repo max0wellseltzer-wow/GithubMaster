@@ -1,6 +1,6 @@
 ---
 name: test-first
-description: "Runs a test-first loop for code: agree the public seams, write one failing test per seam, watch it fail for the stated reason, then the minimal code, then a hostile rerun. Use when asked to write code with tests, TDD, 'make sure it works', or to prove a script correct."
+description: "Test-first coding: one failing test per seam, then the code."
 ---
 
 # Test first

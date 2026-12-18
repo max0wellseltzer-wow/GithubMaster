@@ -1,6 +1,6 @@
 ---
 name: status-line-honesty
-description: "Labels every method, tool, prompt or claim as Tested, Selftest only, or Method only, so nobody mistakes a good description for evidence. Use when the user asks 'does this actually work', 'is this proven', 'how sure are we', or when reporting on skills, tools, scripts or ideas."
+description: "Labels each method or claim Tested, Selftest only or Method only."
 ---
 
 # Status line honesty

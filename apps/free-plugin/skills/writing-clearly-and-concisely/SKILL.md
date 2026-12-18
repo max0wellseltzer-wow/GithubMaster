@@ -1,6 +1,6 @@
 ---
 name: writing-clearly-and-concisely
-description: "Applies Strunk's rules of clear, forceful writing, plus a list of puffy machine-prose habits to avoid, to anything people will read. Use when the user says 'make this clearer', 'tighten this', 'edit my writing', 'too wordy', 'proofread', or asks for documentation, an email, a report."
+description: "Applies Strunk's rules to make writing clear and short."
 ---
 
 # Writing clearly and concisely

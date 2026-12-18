@@ -1,6 +1,6 @@
 ---
 name: handoff-packet
-description: "Tell the user when a chat has grown long enough that a fresh chat would save usage, and write the handoff packet they paste into it. Use when the chat passes about 15-20 exchanges or holds a large file, when replies get slow, or when the user says 'handoff', 'fresh chat', 'new chat'."
+description: "Says when a fresh chat would save usage and writes the handoff."
 ---
 
 # Handoff packet

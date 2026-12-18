@@ -1,6 +1,6 @@
 ---
 name: memory-drill
-description: "Tests a memory, summary or handoff note by giving it alone to a restart quiz of real tasks and planted-fact questions, scoring right / unknown / wrong and listing each gap. Use when the user says 'is my summary enough', 'test my handoff', 'will a new chat pick this up'."
+description: "Tests a memory, summary or handoff note with a restart quiz."
 ---
 
 # Memory drill

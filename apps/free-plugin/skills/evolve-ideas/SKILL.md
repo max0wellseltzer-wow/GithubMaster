@@ -1,6 +1,6 @@
 ---
 name: evolve-ideas
-description: "Improves ideas, designs, names, plans or drafts by running rounds of variation, selection and recombination against an honest scoring rule, with creative moves such as invert, ablate, rescale and squeeze. Use when the user says 'brainstorm', 'give me better versions', 'improve this idea'."
+description: "Improves ideas, names or drafts by rounds of variation and selection."
 ---
 
 # Evolve ideas

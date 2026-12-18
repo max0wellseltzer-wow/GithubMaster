@@ -1,6 +1,6 @@
 ---
 name: do-not-reopen
-description: "Keeps and checks a list of killed and settled ideas with the evidence and the new object needed to reopen each. Use when the user says 'we already tried that', 'why did we drop', 'should we revisit', 'kill this idea', or before building something that may repeat a dead idea."
+description: "Keeps settled and killed ideas, with what would reopen each."
 ---
 
 # Do not reopen

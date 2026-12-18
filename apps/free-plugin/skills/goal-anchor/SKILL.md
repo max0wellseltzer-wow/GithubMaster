@@ -1,6 +1,6 @@
 ---
 name: goal-anchor
-description: "Keep a long session on its goal - pin the goal, tag every turn OBJECT or META, stop and ask the user when meta-work runs too long, and close with an honest ledger. Use for long or multi-day sessions, sessions that span a break, or when work keeps building tools about the task."
+description: "Keeps a long chat on its goal and flags drift into side work."
 ---
 
 # Goal anchor (watch)

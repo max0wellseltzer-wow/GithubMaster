@@ -1,6 +1,6 @@
 ---
 name: powershell-windows
-description: "Writes Windows PowerShell 5 scripts that run the first time: parentheses around each cmdlet in -and/-or, ASCII only, no && chaining, ConvertTo-Json -Depth 10, null checks. Use when the user asks for a PowerShell script, a .ps1 fix, or hits 'parameter or' or 'Unexpected token' errors."
+description: "Writes Windows PowerShell 5 scripts that run the first time."
 ---
 
 # PowerShell on Windows

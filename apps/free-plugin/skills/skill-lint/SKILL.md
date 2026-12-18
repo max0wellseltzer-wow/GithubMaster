@@ -1,6 +1,6 @@
 ---
 name: skill-lint
-description: "Lints a custom claude.ai skill before upload: name and description header, description length, what-plus-when form, and listing cost per chat. Use when the user says 'check my skill', 'skill does not trigger', 'write a SKILL.md', or uploads a skill folder or zip."
+description: "Checks a custom claude.ai skill before upload."
 ---
 
 # Skill lint

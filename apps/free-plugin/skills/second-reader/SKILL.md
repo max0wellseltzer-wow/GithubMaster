@@ -1,6 +1,6 @@
 ---
 name: second-reader
-description: "Has a fresh chat check finished work from the item and the criterion alone: recompute each claim, plant bugs, label TRUE, FALSE or UNCHECKABLE. Use when asked to review, double-check, audit, verify, or get a second opinion on a draft, code, numbers or a summary."
+description: "Has a fresh chat re-check finished work from the criteria alone."
 ---
 
 # Second reader

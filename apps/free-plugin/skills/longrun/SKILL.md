@@ -1,6 +1,6 @@
 ---
 name: longrun
-description: "Token-saving protocol for long chats and big projects: what to load, in what form, when to start a fresh chat, and how to pull only the relevant passages from uploaded files with a bundled script. Use when a chat runs long, usage limits are near, the user asks to save tokens or usage."
+description: "Token-saving plan for long chats and big projects."
 ---
 
 # longrun
