@@ -29,10 +29,15 @@ MIN_RUNS = 3
 TOLERANCE = 0.02            # --escalate: right-rate points a cheaper policy may give up and still win
 
 
+def worked(row: dict) -> bool:
+    """A run the API killed measured the outage, not the model (2026-11-25: 1,031 of them logged as WRONG)."""
+    return row.get("stop") != "api_error"
+
+
 def table(rows: list, sheet_only: str = "", arm_only: str = "", wrong_ok: int = 0) -> list[str]:
     groups = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        if row.get("verdict") == "NO KEY" or (sheet_only and sheet_only not in row["sheet"]):
+        if row.get("verdict") == "NO KEY" or not worked(row) or (sheet_only and sheet_only not in row["sheet"]):
             continue
         if arm_only and row["arm"] != arm_only:
             continue
@@ -57,7 +62,7 @@ def escalation(rows: list, cheap: str = "haiku", dear: str = "sonnet") -> list[s
     """Expected cost and right-rate of always cheap, always dear, and cheap-then-dear-on-WRONG, per task kind and overall."""
     per = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        if row.get("verdict") in ("RIGHT", "WRONG") and row.get("model") in (cheap, dear):
+        if row.get("verdict") in ("RIGHT", "WRONG") and row.get("model") in (cheap, dear) and worked(row):
             per[(row.get("q") or "?", row["sheet"])][row["model"]].append(row)
     kinds = defaultdict(list)                                   # q -> [(c1, p1, c2, p2)] one per sheet with both models
     for (q, _sheet), by in per.items():
@@ -105,12 +110,13 @@ def selftest() -> int:
     # k1: haiku 0.1 right 2/4, sonnet 1.0 right 4/4 -> escalate cost 0.1+0.5*1.0=0.6, right 100%; k2: haiku always right
     syn = pair("k1", "haiku", 0.1, ["RIGHT", "RIGHT", "WRONG", "WRONG"]) + pair("k1", "sonnet", 1.0, ["RIGHT"] * 4)
     syn += pair("k2", "haiku", 0.1, ["RIGHT"] * 3) + pair("k2", "sonnet", 1.0, ["RIGHT"] * 3) + pair("k3", "haiku", 0.1, ["RIGHT"])
+    syn += [dict(r, stop="api_error") for r in pair("k2", "haiku", 0.5, ["WRONG"] * 3)]   # an outage is not haiku's WRONG
     esc = "\n".join(escalation(syn))
     first = esc.split("task kind k2")[0]
     bad += [] if "cost $0.6000  right 100.0%" in first and "WINS: haiku then sonnet" in first else ["k1 escalation cost or right-rate is wrong"]
     bad += [] if "task kind k3" not in esc else ["a kind with 1 run was scored"]
     bad += [] if "OVERALL (2 sheets)" in esc else ["no overall block"]
-    bad += [] if "always haiku" in esc.split("task kind k2")[1].split("WINS: ")[1] else ["k2: always haiku should win (always right, cheapest)"]
+    bad += [] if esc.split("task kind k2")[1].split("WINS: ")[1].startswith("always haiku") else ["k2: always haiku should win (always right, cheapest)"]
     print("\n".join(bad) or "MODEL ROUTE OK")
     return 1 if bad else 0
 
