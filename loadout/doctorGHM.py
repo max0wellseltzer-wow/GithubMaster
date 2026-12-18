@@ -21,6 +21,7 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   different on purpose is listed in .claude/hooks/kept-local.txt ("file.py sha12 why",
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
+    off           a hook file is there and only a .claude/switchboard.json slot switched off names it
     broken        a hook in the settings runs a file that is not there
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
@@ -222,6 +223,18 @@ def switchboard_commands(repo: Path) -> str:
     return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
 
 
+def switched_off(repo: Path) -> dict[str, str]:
+    """Slot id by command for each .claude/switchboard.json slot switched off (mode `off`). Its hook file is
+    installed and nothing runs it, on purpose: told `off`, not `not run`, and never taken out as unserved, so
+    switching the slot back on finds it there."""
+    try:
+        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {str(s.get("command", "")): str(s.get("id", s.get("event", "?"))) for s in slots
+            if isinstance(s, dict) and s.get("mode") == "off"} if isinstance(slots, list) else {}
+
+
 def not_run(path: Path, runs: str) -> bool:
     """Nothing runs this hook file: no runner names it, no other hook file imports or calls it, and it is not one a
     person runs by hand (BY_HAND)."""
@@ -260,7 +273,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         sys.path.insert(0, str(repo / "workshop" / "bench"))
         import checkupGHM
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
-    runs = runners(repo)
+    runs, off = runners(repo), switched_off(repo)
     kept = kept_local(hooks)
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
@@ -274,7 +287,10 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
         if source and not_run(path, runs):
-            out.append(f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
+            ids = [ident for command, ident in off.items() if not not_run(path, command)]
+            out.append(f"off         {path.name} is installed and its switchboard slot is switched off ({', '.join(ids)}): "
+                       f"`switchboard.py on <id>` runs it again" if ids else
+                       f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
@@ -648,7 +664,7 @@ def unserved(repo: Path) -> list[str]:
         return gone
     # A graph server in ~/.claude.json does graph_serve.py's job without running it: the copy is idle, so it goes
     # (seen 2026-12-15: no process ran it; spark-long's graphify.nomcp takes it out anyway). The fault stays untold.
-    runs, kept = runners(repo, servers=False), kept_local(hooks)
+    runs, kept = runners(repo, servers=False) + "\n".join(switched_off(repo)), kept_local(hooks)   # an off slot's hook stays
     for path in sorted(hooks.glob("*.py")):
         source = SHIPPED.get(path.name)
         if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
@@ -898,6 +914,18 @@ def selftest() -> int:
         (board / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
             {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"'}]}]}}), encoding="utf-8")
         cases += [("untwin takes out a settings.local.json twin of a hook a switchboard slot runs", untwin(board) == ["Stop a.py"])]
+        (board / ".claude" / "settings.local.json").unlink()
+        (board / ".claude" / "hooks").mkdir(exist_ok=True)       # a shipped hook only an off slot names: switched off
+        idle = board / ".claude" / "hooks" / "obsidian_inbox.py"   # on purpose, not unwired, and kept for switching on
+        idle.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
+        off = {**slot, "id": "Stop:obsidian_inbox", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py"', "mode": "off"}
+        slots(off)
+        told = [f for f in faults(board) if "obsidian_inbox" in f]
+        cases += [("a hook only an off slot names is told switched off, not unrun",
+                   len(told) == 1 and told[0].startswith("off ") and "Stop:obsidian_inbox" in told[0]),
+                  ("and its copy is not taken out as unserved", unserved(board) == [] and idle.is_file())]
+        slots({**off, "mode": "quiet"})
+        cases += [("a quiet slot runs its hook: nothing is told", not any("obsidian_inbox" in f for f in faults(board)))]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
