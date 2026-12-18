@@ -429,6 +429,9 @@ def same_place(value, top: Path):
               re.sub(r"[^A-Za-z0-9]", "-", str(top))]         # a transcript folder's slug
     for form in forms:
         text = text.replace(form, "<top>")
+    # a wall-clock stamp inside a hook's text (prompts.log's "2026-12-18 10:33") differs when the two runs straddle a
+    # minute: Windows CI failed on 10:33 vs 10:34 (2026-12-18). Like "time" fields, the clock is not what is compared.
+    text = re.sub(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?", "<when>", text)
     return json.loads(text)
 
 
